@@ -34,7 +34,7 @@ func TestCoreReplayLockTimePerNetwork(t *testing.T) {
 		lockTime uint32
 		other    uint32
 	}{
-		{name: "betanet", lockTime: 499999999, other: 499999998},
+		{name: "default", lockTime: 499999999, other: 499999998},
 		{name: "mainnet", lockTime: 499999998, other: 499999999},
 	}
 	for _, network := range networks {
@@ -91,5 +91,20 @@ func TestCoreReplayLockTimePerNetwork(t *testing.T) {
 			})
 			require.ErrorContains(t, err, "non-final", "the raw send path must stamp the same locktime")
 		})
+	}
+}
+
+func waitForCoreBalance(t *testing.T, ctx context.Context, backend *wallet.CoreBackend, walletID string) {
+	t.Helper()
+	for {
+		confirmed, _, _, err := backend.Balance(ctx, walletID)
+		if err == nil && confirmed > 0 {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("wallet %s has no confirmed balance: %v", walletID, err)
+		case <-time.After(500 * time.Millisecond):
+		}
 	}
 }

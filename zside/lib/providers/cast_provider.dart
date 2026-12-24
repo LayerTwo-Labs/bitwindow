@@ -4,8 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/bitcoin.dart';
-import 'package:sidechain_core/rpcs/zside_rpc.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:zside/providers/zside_provider.dart';
 
 const lowestCastValueSats = 1;
@@ -27,18 +26,19 @@ const billDayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 /// The name of the weekday a bill of [powerOf] broadcasts on.
 String billDayName(int powerOf) => billDayNames[billWeekday(powerOf) - 1];
 
-/// The fee each shield and deshield pays, in sats.
-const shieldFeeSats = 10000;
-
-/// Up to 4 bills that cast [sats], largest first, as powerOf values; each bill is above the fee.
-List<int> billsForAmount(int sats) {
+/// Up to 4 bills that [sats] pays for with [feeSats] on each deshield, largest first, as powerOf values.
+/// Each bill is above the fee.
+List<int> billsForAmount(int sats, int feeSats) {
   final bills = <int>[];
   var left = sats;
-  while (bills.length < 4 && left > shieldFeeSats) {
-    final powerOf = min(left.bitLength, maxCastFactor);
-    if (1 << (powerOf - 1) <= shieldFeeSats) break;
+  while (bills.length < 4 && left > feeSats) {
+    final powerOf = min((left - feeSats).bitLength, maxCastFactor);
+    final bill = 1 << (powerOf - 1);
+    if (bill <= feeSats) {
+      break;
+    }
     bills.add(powerOf);
-    left -= 1 << (powerOf - 1);
+    left -= bill + feeSats;
   }
   return bills;
 }
@@ -123,7 +123,7 @@ class CastProvider extends ChangeNotifier {
     for (int i = 1; i <= maxCastFactor; i++) {
       final newBill = PendingCastBill(
         powerOf: i,
-        executeAction: () => _executeCast(i, 0),
+        executeAction: () => unawaited(executeCast(i)),
       );
 
       futureCasts[i] = newBill;
@@ -158,26 +158,37 @@ class CastProvider extends ChangeNotifier {
     }
   }
 
-  void _executeCast(int powerOf, int iteration) async {
-    try {
-      final bill = futureCasts.elementAt(powerOf);
-      log.t('executing powerOf=${bill.powerOf} with amount=${bill.castAmount}');
+  /// Deshields every pending cast of [powerOf], then schedules the next one. The first failure stops the cast.
+  @visibleForTesting
+  Future<void> executeCast(int powerOf) async {
+    final bill = futureCasts[powerOf];
+    log.t('executing powerOf=$powerOf with amount=${bill.castAmount}');
 
-      for (final pending in bill.pendingShields) {
-        final opid = await _rpc.deshield(pending.fromUTXO, pending.amount);
-        log.i('casted utxo=${pending.fromUTXO.amount} pow=$powerOf opid=$opid');
+    for (final pending in [...bill.pendingShields]) {
+      if (!bill.pendingShields.remove(pending)) {
+        break;
       }
-
-      final newBill = PendingCastBill(
-        powerOf: bill.powerOf,
-        executeAction: () => _executeCast(powerOf, iteration + 1),
-      );
-      futureCasts[bill.powerOf] = newBill;
-
-      await _zsideProvider.fetch();
-    } catch (error) {
-      log.e('could not cast ${error.toString()}');
+      try {
+        final txid = await _rpc.deshield(pending.fromUTXO, pending.amount);
+        log.i('casted utxo=${pending.fromUTXO.amount} pow=$powerOf txid=$txid');
+      } catch (error) {
+        log.e('could not cast pow=$powerOf: $error');
+        bill.pendingShields.clear();
+        GetIt.I.get<NotificationProvider>().add(
+          title: 'Cast stopped',
+          content: 'Could not deshield ${pending.amount} BTC: $error',
+          dialogType: DialogType.error,
+        );
+        break;
+      }
     }
+
+    futureCasts[powerOf] = PendingCastBill(
+      powerOf: powerOf,
+      executeAction: () => unawaited(executeCast(powerOf)),
+    )..pendingShields.addAll(bill.pendingShields);
+    notifyListeners();
+    await _zsideProvider.fetch();
   }
 
   /// Every scheduled deshield, soonest first.

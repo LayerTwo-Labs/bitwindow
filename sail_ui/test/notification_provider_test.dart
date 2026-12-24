@@ -195,8 +195,8 @@ void main() {
 
       provider.add(
         id: 'net-1',
-        title: 'The blocks on disk are from Betanet',
-        content: 'You selected eCash. Switch to Betanet?',
+        title: 'The blocks on disk are from Signet',
+        content: 'You selected eCash. Switch to Signet?',
         dialogType: DialogType.error,
         style: NotificationStyle.modalThenBanner,
       );
@@ -298,12 +298,12 @@ void main() {
       dialogType: DialogType.error,
       timestamp: DateTime.utc(2026, 9, 25),
       style: NotificationStyle.modalThenBanner,
-      data: const {'detected': 'betanet', 'selected': 'ecash'},
+      data: const {'detected': 'signet', 'selected': 'ecash'},
     );
 
     final restored = NotificationItem.fromMap(original.toMap());
 
-    expect(restored.data['detected'], 'betanet');
+    expect(restored.data['detected'], 'signet');
     expect(restored.data['selected'], 'ecash');
     expect(restored.style, NotificationStyle.modalThenBanner);
   });

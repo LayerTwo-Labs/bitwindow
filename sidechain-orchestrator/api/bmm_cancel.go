@@ -77,6 +77,7 @@ func (h *BMMHandler) CancelBid(
 
 	address, err := h.wallet.GetNewAddress(ctx, &wpb.GetNewAddressRequest{
 		WalletId: walletID,
+		Fresh:    true,
 	})
 	if err != nil {
 		return nil, err

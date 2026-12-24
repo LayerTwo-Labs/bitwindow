@@ -1486,6 +1486,86 @@ func (x *GetWalletUtxosResponse) GetUtxosJson() string {
 	return ""
 }
 
+type GetWalletStxosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosRequest) Reset() {
+	*x = GetWalletStxosRequest{}
+	mi := &file_thunder_v1_thunder_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosRequest) ProtoMessage() {}
+
+func (x *GetWalletStxosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_thunder_v1_thunder_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosRequest.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosRequest) Descriptor() ([]byte, []int) {
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{34}
+}
+
+type GetWalletStxosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StxosJson     string                 `protobuf:"bytes,1,opt,name=stxos_json,json=stxosJson,proto3" json:"stxos_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosResponse) Reset() {
+	*x = GetWalletStxosResponse{}
+	mi := &file_thunder_v1_thunder_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosResponse) ProtoMessage() {}
+
+func (x *GetWalletStxosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_thunder_v1_thunder_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosResponse.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosResponse) Descriptor() ([]byte, []int) {
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetWalletStxosResponse) GetStxosJson() string {
+	if x != nil {
+		return x.StxosJson
+	}
+	return ""
+}
+
 type ListUtxosRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1494,7 +1574,7 @@ type ListUtxosRequest struct {
 
 func (x *ListUtxosRequest) Reset() {
 	*x = ListUtxosRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[34]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1586,7 @@ func (x *ListUtxosRequest) String() string {
 func (*ListUtxosRequest) ProtoMessage() {}
 
 func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[34]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1599,7 @@ func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosRequest.ProtoReflect.Descriptor instead.
 func (*ListUtxosRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{34}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{36}
 }
 
 type ListUtxosResponse struct {
@@ -1531,7 +1611,7 @@ type ListUtxosResponse struct {
 
 func (x *ListUtxosResponse) Reset() {
 	*x = ListUtxosResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[35]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1623,7 @@ func (x *ListUtxosResponse) String() string {
 func (*ListUtxosResponse) ProtoMessage() {}
 
 func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[35]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1636,7 @@ func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosResponse.ProtoReflect.Descriptor instead.
 func (*ListUtxosResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{35}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListUtxosResponse) GetUtxosJson() string {
@@ -1575,7 +1655,7 @@ type RemoveFromMempoolRequest struct {
 
 func (x *RemoveFromMempoolRequest) Reset() {
 	*x = RemoveFromMempoolRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[36]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1667,7 @@ func (x *RemoveFromMempoolRequest) String() string {
 func (*RemoveFromMempoolRequest) ProtoMessage() {}
 
 func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[36]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1680,7 @@ func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolRequest.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{36}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RemoveFromMempoolRequest) GetTxid() string {
@@ -1618,7 +1698,7 @@ type RemoveFromMempoolResponse struct {
 
 func (x *RemoveFromMempoolResponse) Reset() {
 	*x = RemoveFromMempoolResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[37]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1630,7 +1710,7 @@ func (x *RemoveFromMempoolResponse) String() string {
 func (*RemoveFromMempoolResponse) ProtoMessage() {}
 
 func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[37]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1643,7 +1723,7 @@ func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolResponse.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{37}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{39}
 }
 
 type GetLatestFailedWithdrawalBundleHeightRequest struct {
@@ -1654,7 +1734,7 @@ type GetLatestFailedWithdrawalBundleHeightRequest struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[38]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1666,7 +1746,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightRequest) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[38]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1679,7 +1759,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protorefle
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightRequest.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{38}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{40}
 }
 
 type GetLatestFailedWithdrawalBundleHeightResponse struct {
@@ -1692,7 +1772,7 @@ type GetLatestFailedWithdrawalBundleHeightResponse struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[39]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1704,7 +1784,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightResponse) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[39]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1717,7 +1797,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protorefl
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightResponse.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{39}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) GetHeight() int64 {
@@ -1735,7 +1815,7 @@ type GenerateMnemonicRequest struct {
 
 func (x *GenerateMnemonicRequest) Reset() {
 	*x = GenerateMnemonicRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[40]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1827,7 @@ func (x *GenerateMnemonicRequest) String() string {
 func (*GenerateMnemonicRequest) ProtoMessage() {}
 
 func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[40]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1840,7 @@ func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{40}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{42}
 }
 
 type GenerateMnemonicResponse struct {
@@ -1772,7 +1852,7 @@ type GenerateMnemonicResponse struct {
 
 func (x *GenerateMnemonicResponse) Reset() {
 	*x = GenerateMnemonicResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[41]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1784,7 +1864,7 @@ func (x *GenerateMnemonicResponse) String() string {
 func (*GenerateMnemonicResponse) ProtoMessage() {}
 
 func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[41]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1797,7 +1877,7 @@ func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{41}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GenerateMnemonicResponse) GetMnemonic() string {
@@ -1816,7 +1896,7 @@ type SetSeedFromMnemonicRequest struct {
 
 func (x *SetSeedFromMnemonicRequest) Reset() {
 	*x = SetSeedFromMnemonicRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[42]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1828,7 +1908,7 @@ func (x *SetSeedFromMnemonicRequest) String() string {
 func (*SetSeedFromMnemonicRequest) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[42]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1841,7 +1921,7 @@ func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{42}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SetSeedFromMnemonicRequest) GetMnemonic() string {
@@ -1859,7 +1939,7 @@ type SetSeedFromMnemonicResponse struct {
 
 func (x *SetSeedFromMnemonicResponse) Reset() {
 	*x = SetSeedFromMnemonicResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[43]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +1951,7 @@ func (x *SetSeedFromMnemonicResponse) String() string {
 func (*SetSeedFromMnemonicResponse) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[43]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +1964,7 @@ func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{43}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{45}
 }
 
 type CallRawRequest struct {
@@ -1897,7 +1977,7 @@ type CallRawRequest struct {
 
 func (x *CallRawRequest) Reset() {
 	*x = CallRawRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[44]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1909,7 +1989,7 @@ func (x *CallRawRequest) String() string {
 func (*CallRawRequest) ProtoMessage() {}
 
 func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[44]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1922,7 +2002,7 @@ func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawRequest.ProtoReflect.Descriptor instead.
 func (*CallRawRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{44}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CallRawRequest) GetMethod() string {
@@ -1948,7 +2028,7 @@ type CallRawResponse struct {
 
 func (x *CallRawResponse) Reset() {
 	*x = CallRawResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[45]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2040,7 @@ func (x *CallRawResponse) String() string {
 func (*CallRawResponse) ProtoMessage() {}
 
 func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[45]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +2053,7 @@ func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawResponse.ProtoReflect.Descriptor instead.
 func (*CallRawResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{45}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CallRawResponse) GetResultJson() string {
@@ -1991,7 +2071,7 @@ type ListWalletTransactionsRequest struct {
 
 func (x *ListWalletTransactionsRequest) Reset() {
 	*x = ListWalletTransactionsRequest{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[46]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2003,7 +2083,7 @@ func (x *ListWalletTransactionsRequest) String() string {
 func (*ListWalletTransactionsRequest) ProtoMessage() {}
 
 func (x *ListWalletTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[46]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2016,7 +2096,7 @@ func (x *ListWalletTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWalletTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListWalletTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{46}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{48}
 }
 
 type ListWalletTransactionsResponse struct {
@@ -2031,7 +2111,7 @@ type ListWalletTransactionsResponse struct {
 
 func (x *ListWalletTransactionsResponse) Reset() {
 	*x = ListWalletTransactionsResponse{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[47]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2043,7 +2123,7 @@ func (x *ListWalletTransactionsResponse) String() string {
 func (*ListWalletTransactionsResponse) ProtoMessage() {}
 
 func (x *ListWalletTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[47]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2056,7 +2136,7 @@ func (x *ListWalletTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWalletTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListWalletTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{47}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListWalletTransactionsResponse) GetTransactions() []*SidechainWalletTransaction {
@@ -2091,7 +2171,7 @@ type SidechainWalletTransaction struct {
 
 func (x *SidechainWalletTransaction) Reset() {
 	*x = SidechainWalletTransaction{}
-	mi := &file_thunder_v1_thunder_proto_msgTypes[48]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2103,7 +2183,7 @@ func (x *SidechainWalletTransaction) String() string {
 func (*SidechainWalletTransaction) ProtoMessage() {}
 
 func (x *SidechainWalletTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_thunder_v1_thunder_proto_msgTypes[48]
+	mi := &file_thunder_v1_thunder_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2116,7 +2196,7 @@ func (x *SidechainWalletTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SidechainWalletTransaction.ProtoReflect.Descriptor instead.
 func (*SidechainWalletTransaction) Descriptor() ([]byte, []int) {
-	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{48}
+	return file_thunder_v1_thunder_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SidechainWalletTransaction) GetTxid() string {
@@ -2248,7 +2328,11 @@ const file_thunder_v1_thunder_proto_rawDesc = "" +
 	"\x15GetWalletUtxosRequest\"7\n" +
 	"\x16GetWalletUtxosResponse\x12\x1d\n" +
 	"\n" +
-	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x12\n" +
+	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x17\n" +
+	"\x15GetWalletStxosRequest\"7\n" +
+	"\x16GetWalletStxosResponse\x12\x1d\n" +
+	"\n" +
+	"stxos_json\x18\x01 \x01(\tR\tstxosJson\"\x12\n" +
 	"\x10ListUtxosRequest\"2\n" +
 	"\x11ListUtxosResponse\x12\x1d\n" +
 	"\n" +
@@ -2286,7 +2370,7 @@ const file_thunder_v1_thunder_proto_rawDesc = "" +
 	"\n" +
 	"block_time\x18\x05 \x01(\x03R\tblockTime\x12\x1c\n" +
 	"\tconfirmed\x18\x06 \x01(\bR\tconfirmed\x12\x12\n" +
-	"\x04vout\x18\a \x01(\rR\x04vout2\x99\x11\n" +
+	"\x04vout\x18\a \x01(\rR\x04vout2\xf2\x11\n" +
 	"\x0eThunderService\x12K\n" +
 	"\n" +
 	"GetBalance\x12\x1d.thunder.v1.GetBalanceRequest\x1a\x1e.thunder.v1.GetBalanceResponse\x12T\n" +
@@ -2305,7 +2389,8 @@ const file_thunder_v1_thunder_proto_rawDesc = "" +
 	"\x19GetBestMainchainBlockHash\x12,.thunder.v1.GetBestMainchainBlockHashRequest\x1a-.thunder.v1.GetBestMainchainBlockHashResponse\x12x\n" +
 	"\x19GetBestSidechainBlockHash\x12,.thunder.v1.GetBestSidechainBlockHashRequest\x1a-.thunder.v1.GetBestSidechainBlockHashResponse\x12]\n" +
 	"\x10GetBmmInclusions\x12#.thunder.v1.GetBmmInclusionsRequest\x1a$.thunder.v1.GetBmmInclusionsResponse\x12W\n" +
-	"\x0eGetWalletUtxos\x12!.thunder.v1.GetWalletUtxosRequest\x1a\".thunder.v1.GetWalletUtxosResponse\x12H\n" +
+	"\x0eGetWalletUtxos\x12!.thunder.v1.GetWalletUtxosRequest\x1a\".thunder.v1.GetWalletUtxosResponse\x12W\n" +
+	"\x0eGetWalletStxos\x12!.thunder.v1.GetWalletStxosRequest\x1a\".thunder.v1.GetWalletStxosResponse\x12H\n" +
 	"\tListUtxos\x12\x1c.thunder.v1.ListUtxosRequest\x1a\x1d.thunder.v1.ListUtxosResponse\x12`\n" +
 	"\x11RemoveFromMempool\x12$.thunder.v1.RemoveFromMempoolRequest\x1a%.thunder.v1.RemoveFromMempoolResponse\x12\x9c\x01\n" +
 	"%GetLatestFailedWithdrawalBundleHeight\x128.thunder.v1.GetLatestFailedWithdrawalBundleHeightRequest\x1a9.thunder.v1.GetLatestFailedWithdrawalBundleHeightResponse\x12]\n" +
@@ -2329,7 +2414,7 @@ func file_thunder_v1_thunder_proto_rawDescGZIP() []byte {
 	return file_thunder_v1_thunder_proto_rawDescData
 }
 
-var file_thunder_v1_thunder_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_thunder_v1_thunder_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_thunder_v1_thunder_proto_goTypes = []any{
 	(*GetBalanceRequest)(nil),                             // 0: thunder.v1.GetBalanceRequest
 	(*GetBalanceResponse)(nil),                            // 1: thunder.v1.GetBalanceResponse
@@ -2365,24 +2450,26 @@ var file_thunder_v1_thunder_proto_goTypes = []any{
 	(*GetBmmInclusionsResponse)(nil),                      // 31: thunder.v1.GetBmmInclusionsResponse
 	(*GetWalletUtxosRequest)(nil),                         // 32: thunder.v1.GetWalletUtxosRequest
 	(*GetWalletUtxosResponse)(nil),                        // 33: thunder.v1.GetWalletUtxosResponse
-	(*ListUtxosRequest)(nil),                              // 34: thunder.v1.ListUtxosRequest
-	(*ListUtxosResponse)(nil),                             // 35: thunder.v1.ListUtxosResponse
-	(*RemoveFromMempoolRequest)(nil),                      // 36: thunder.v1.RemoveFromMempoolRequest
-	(*RemoveFromMempoolResponse)(nil),                     // 37: thunder.v1.RemoveFromMempoolResponse
-	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 38: thunder.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 39: thunder.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	(*GenerateMnemonicRequest)(nil),                       // 40: thunder.v1.GenerateMnemonicRequest
-	(*GenerateMnemonicResponse)(nil),                      // 41: thunder.v1.GenerateMnemonicResponse
-	(*SetSeedFromMnemonicRequest)(nil),                    // 42: thunder.v1.SetSeedFromMnemonicRequest
-	(*SetSeedFromMnemonicResponse)(nil),                   // 43: thunder.v1.SetSeedFromMnemonicResponse
-	(*CallRawRequest)(nil),                                // 44: thunder.v1.CallRawRequest
-	(*CallRawResponse)(nil),                               // 45: thunder.v1.CallRawResponse
-	(*ListWalletTransactionsRequest)(nil),                 // 46: thunder.v1.ListWalletTransactionsRequest
-	(*ListWalletTransactionsResponse)(nil),                // 47: thunder.v1.ListWalletTransactionsResponse
-	(*SidechainWalletTransaction)(nil),                    // 48: thunder.v1.SidechainWalletTransaction
+	(*GetWalletStxosRequest)(nil),                         // 34: thunder.v1.GetWalletStxosRequest
+	(*GetWalletStxosResponse)(nil),                        // 35: thunder.v1.GetWalletStxosResponse
+	(*ListUtxosRequest)(nil),                              // 36: thunder.v1.ListUtxosRequest
+	(*ListUtxosResponse)(nil),                             // 37: thunder.v1.ListUtxosResponse
+	(*RemoveFromMempoolRequest)(nil),                      // 38: thunder.v1.RemoveFromMempoolRequest
+	(*RemoveFromMempoolResponse)(nil),                     // 39: thunder.v1.RemoveFromMempoolResponse
+	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 40: thunder.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 41: thunder.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	(*GenerateMnemonicRequest)(nil),                       // 42: thunder.v1.GenerateMnemonicRequest
+	(*GenerateMnemonicResponse)(nil),                      // 43: thunder.v1.GenerateMnemonicResponse
+	(*SetSeedFromMnemonicRequest)(nil),                    // 44: thunder.v1.SetSeedFromMnemonicRequest
+	(*SetSeedFromMnemonicResponse)(nil),                   // 45: thunder.v1.SetSeedFromMnemonicResponse
+	(*CallRawRequest)(nil),                                // 46: thunder.v1.CallRawRequest
+	(*CallRawResponse)(nil),                               // 47: thunder.v1.CallRawResponse
+	(*ListWalletTransactionsRequest)(nil),                 // 48: thunder.v1.ListWalletTransactionsRequest
+	(*ListWalletTransactionsResponse)(nil),                // 49: thunder.v1.ListWalletTransactionsResponse
+	(*SidechainWalletTransaction)(nil),                    // 50: thunder.v1.SidechainWalletTransaction
 }
 var file_thunder_v1_thunder_proto_depIdxs = []int32{
-	48, // 0: thunder.v1.ListWalletTransactionsResponse.transactions:type_name -> thunder.v1.SidechainWalletTransaction
+	50, // 0: thunder.v1.ListWalletTransactionsResponse.transactions:type_name -> thunder.v1.SidechainWalletTransaction
 	0,  // 1: thunder.v1.ThunderService.GetBalance:input_type -> thunder.v1.GetBalanceRequest
 	2,  // 2: thunder.v1.ThunderService.GetBlockCount:input_type -> thunder.v1.GetBlockCountRequest
 	4,  // 3: thunder.v1.ThunderService.Stop:input_type -> thunder.v1.StopRequest
@@ -2400,39 +2487,41 @@ var file_thunder_v1_thunder_proto_depIdxs = []int32{
 	28, // 15: thunder.v1.ThunderService.GetBestSidechainBlockHash:input_type -> thunder.v1.GetBestSidechainBlockHashRequest
 	30, // 16: thunder.v1.ThunderService.GetBmmInclusions:input_type -> thunder.v1.GetBmmInclusionsRequest
 	32, // 17: thunder.v1.ThunderService.GetWalletUtxos:input_type -> thunder.v1.GetWalletUtxosRequest
-	34, // 18: thunder.v1.ThunderService.ListUtxos:input_type -> thunder.v1.ListUtxosRequest
-	36, // 19: thunder.v1.ThunderService.RemoveFromMempool:input_type -> thunder.v1.RemoveFromMempoolRequest
-	38, // 20: thunder.v1.ThunderService.GetLatestFailedWithdrawalBundleHeight:input_type -> thunder.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	40, // 21: thunder.v1.ThunderService.GenerateMnemonic:input_type -> thunder.v1.GenerateMnemonicRequest
-	42, // 22: thunder.v1.ThunderService.SetSeedFromMnemonic:input_type -> thunder.v1.SetSeedFromMnemonicRequest
-	44, // 23: thunder.v1.ThunderService.CallRaw:input_type -> thunder.v1.CallRawRequest
-	46, // 24: thunder.v1.ThunderService.ListWalletTransactions:input_type -> thunder.v1.ListWalletTransactionsRequest
-	1,  // 25: thunder.v1.ThunderService.GetBalance:output_type -> thunder.v1.GetBalanceResponse
-	3,  // 26: thunder.v1.ThunderService.GetBlockCount:output_type -> thunder.v1.GetBlockCountResponse
-	5,  // 27: thunder.v1.ThunderService.Stop:output_type -> thunder.v1.StopResponse
-	7,  // 28: thunder.v1.ThunderService.GetNewAddress:output_type -> thunder.v1.GetNewAddressResponse
-	9,  // 29: thunder.v1.ThunderService.Withdraw:output_type -> thunder.v1.WithdrawResponse
-	11, // 30: thunder.v1.ThunderService.Transfer:output_type -> thunder.v1.TransferResponse
-	13, // 31: thunder.v1.ThunderService.GetSidechainWealth:output_type -> thunder.v1.GetSidechainWealthResponse
-	15, // 32: thunder.v1.ThunderService.CreateDeposit:output_type -> thunder.v1.CreateDepositResponse
-	17, // 33: thunder.v1.ThunderService.GetPendingWithdrawalBundle:output_type -> thunder.v1.GetPendingWithdrawalBundleResponse
-	19, // 34: thunder.v1.ThunderService.ConnectPeer:output_type -> thunder.v1.ConnectPeerResponse
-	21, // 35: thunder.v1.ThunderService.ListPeers:output_type -> thunder.v1.ListPeersResponse
-	23, // 36: thunder.v1.ThunderService.Mine:output_type -> thunder.v1.MineResponse
-	25, // 37: thunder.v1.ThunderService.GetBlock:output_type -> thunder.v1.GetBlockResponse
-	27, // 38: thunder.v1.ThunderService.GetBestMainchainBlockHash:output_type -> thunder.v1.GetBestMainchainBlockHashResponse
-	29, // 39: thunder.v1.ThunderService.GetBestSidechainBlockHash:output_type -> thunder.v1.GetBestSidechainBlockHashResponse
-	31, // 40: thunder.v1.ThunderService.GetBmmInclusions:output_type -> thunder.v1.GetBmmInclusionsResponse
-	33, // 41: thunder.v1.ThunderService.GetWalletUtxos:output_type -> thunder.v1.GetWalletUtxosResponse
-	35, // 42: thunder.v1.ThunderService.ListUtxos:output_type -> thunder.v1.ListUtxosResponse
-	37, // 43: thunder.v1.ThunderService.RemoveFromMempool:output_type -> thunder.v1.RemoveFromMempoolResponse
-	39, // 44: thunder.v1.ThunderService.GetLatestFailedWithdrawalBundleHeight:output_type -> thunder.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	41, // 45: thunder.v1.ThunderService.GenerateMnemonic:output_type -> thunder.v1.GenerateMnemonicResponse
-	43, // 46: thunder.v1.ThunderService.SetSeedFromMnemonic:output_type -> thunder.v1.SetSeedFromMnemonicResponse
-	45, // 47: thunder.v1.ThunderService.CallRaw:output_type -> thunder.v1.CallRawResponse
-	47, // 48: thunder.v1.ThunderService.ListWalletTransactions:output_type -> thunder.v1.ListWalletTransactionsResponse
-	25, // [25:49] is the sub-list for method output_type
-	1,  // [1:25] is the sub-list for method input_type
+	34, // 18: thunder.v1.ThunderService.GetWalletStxos:input_type -> thunder.v1.GetWalletStxosRequest
+	36, // 19: thunder.v1.ThunderService.ListUtxos:input_type -> thunder.v1.ListUtxosRequest
+	38, // 20: thunder.v1.ThunderService.RemoveFromMempool:input_type -> thunder.v1.RemoveFromMempoolRequest
+	40, // 21: thunder.v1.ThunderService.GetLatestFailedWithdrawalBundleHeight:input_type -> thunder.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	42, // 22: thunder.v1.ThunderService.GenerateMnemonic:input_type -> thunder.v1.GenerateMnemonicRequest
+	44, // 23: thunder.v1.ThunderService.SetSeedFromMnemonic:input_type -> thunder.v1.SetSeedFromMnemonicRequest
+	46, // 24: thunder.v1.ThunderService.CallRaw:input_type -> thunder.v1.CallRawRequest
+	48, // 25: thunder.v1.ThunderService.ListWalletTransactions:input_type -> thunder.v1.ListWalletTransactionsRequest
+	1,  // 26: thunder.v1.ThunderService.GetBalance:output_type -> thunder.v1.GetBalanceResponse
+	3,  // 27: thunder.v1.ThunderService.GetBlockCount:output_type -> thunder.v1.GetBlockCountResponse
+	5,  // 28: thunder.v1.ThunderService.Stop:output_type -> thunder.v1.StopResponse
+	7,  // 29: thunder.v1.ThunderService.GetNewAddress:output_type -> thunder.v1.GetNewAddressResponse
+	9,  // 30: thunder.v1.ThunderService.Withdraw:output_type -> thunder.v1.WithdrawResponse
+	11, // 31: thunder.v1.ThunderService.Transfer:output_type -> thunder.v1.TransferResponse
+	13, // 32: thunder.v1.ThunderService.GetSidechainWealth:output_type -> thunder.v1.GetSidechainWealthResponse
+	15, // 33: thunder.v1.ThunderService.CreateDeposit:output_type -> thunder.v1.CreateDepositResponse
+	17, // 34: thunder.v1.ThunderService.GetPendingWithdrawalBundle:output_type -> thunder.v1.GetPendingWithdrawalBundleResponse
+	19, // 35: thunder.v1.ThunderService.ConnectPeer:output_type -> thunder.v1.ConnectPeerResponse
+	21, // 36: thunder.v1.ThunderService.ListPeers:output_type -> thunder.v1.ListPeersResponse
+	23, // 37: thunder.v1.ThunderService.Mine:output_type -> thunder.v1.MineResponse
+	25, // 38: thunder.v1.ThunderService.GetBlock:output_type -> thunder.v1.GetBlockResponse
+	27, // 39: thunder.v1.ThunderService.GetBestMainchainBlockHash:output_type -> thunder.v1.GetBestMainchainBlockHashResponse
+	29, // 40: thunder.v1.ThunderService.GetBestSidechainBlockHash:output_type -> thunder.v1.GetBestSidechainBlockHashResponse
+	31, // 41: thunder.v1.ThunderService.GetBmmInclusions:output_type -> thunder.v1.GetBmmInclusionsResponse
+	33, // 42: thunder.v1.ThunderService.GetWalletUtxos:output_type -> thunder.v1.GetWalletUtxosResponse
+	35, // 43: thunder.v1.ThunderService.GetWalletStxos:output_type -> thunder.v1.GetWalletStxosResponse
+	37, // 44: thunder.v1.ThunderService.ListUtxos:output_type -> thunder.v1.ListUtxosResponse
+	39, // 45: thunder.v1.ThunderService.RemoveFromMempool:output_type -> thunder.v1.RemoveFromMempoolResponse
+	41, // 46: thunder.v1.ThunderService.GetLatestFailedWithdrawalBundleHeight:output_type -> thunder.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	43, // 47: thunder.v1.ThunderService.GenerateMnemonic:output_type -> thunder.v1.GenerateMnemonicResponse
+	45, // 48: thunder.v1.ThunderService.SetSeedFromMnemonic:output_type -> thunder.v1.SetSeedFromMnemonicResponse
+	47, // 49: thunder.v1.ThunderService.CallRaw:output_type -> thunder.v1.CallRawResponse
+	49, // 50: thunder.v1.ThunderService.ListWalletTransactions:output_type -> thunder.v1.ListWalletTransactionsResponse
+	26, // [26:51] is the sub-list for method output_type
+	1,  // [1:26] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name
 	1,  // [1:1] is the sub-list for extension extendee
 	0,  // [0:1] is the sub-list for field type_name
@@ -2449,7 +2538,7 @@ func file_thunder_v1_thunder_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_thunder_v1_thunder_proto_rawDesc), len(file_thunder_v1_thunder_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   49,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

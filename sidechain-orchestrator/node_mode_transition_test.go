@@ -14,23 +14,18 @@ import (
 func nodeModeECashFixture(t *testing.T, endpoint string) *Orchestrator {
 	t.Helper()
 	previous := config.ECashEndpoints()
-	previousID := config.ECashNetworkID()
-	entry, ok := netcatalog.Embedded().ByID("betanet")
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: endpoint}}
 	config.SetECashEndpoints(entry)
-	config.SetECashNetworkID(entry.ID)
-	t.Cleanup(func() {
-		config.SetECashEndpoints(previous)
-		config.SetECashNetworkID(previousID)
-	})
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
 	return planFixture(t, "ecash")
 }
 
 func TestNodeModeFullKeepsSidechainUntilDataDirSelection(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := nodeModeECashFixture(t, server.URL)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	t.Cleanup(func() {
 		o.StopAllMonitors()
 		require.NoError(t, o.closeRemoteEnforcer())
@@ -74,7 +69,7 @@ func TestNodeModeFullAllowsInitialDataDirSelection(t *testing.T) {
 
 func TestNodeModeFullStopsSidechainAfterDataDirSelection(t *testing.T) {
 	o := nodeModeECashFixture(t, "")
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	require.NoError(t, o.SetDatadirForCurrentNetwork(t.TempDir()))
 	cfg := o.Configs()["thunder"]
 	o.process.processes[cfg.Name] = &ManagedProcess{Config: cfg}

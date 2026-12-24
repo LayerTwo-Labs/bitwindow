@@ -19,7 +19,7 @@ import (
 func sidechainStartFixture(t *testing.T) (*Orchestrator, BinaryConfig, StartOpts, string) {
 	t.Helper()
 	o := newTestOrchestrator(t)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	o.NetParams = wallet.StaticParams(&chaincfg.SigNetParams)
 	o.WalletSvc = newSeededWalletService(t)
 	cfg, env, argsPath := installRemoteTestDaemon(t, o)
@@ -183,7 +183,7 @@ func TestSidechainWindowOpensWithALockedWallet(t *testing.T) {
 			if mode == NodeModeLight {
 				server := remoteValidatorServer(t, 42, nil)
 				setRemoteTestEndpoint(t, config.NetworkSignet, server.URL)
-				require.NoError(t, WriteNodeMode(o.BitwindowDir, mode))
+				require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), mode))
 			}
 			resolver := func(BinaryConfig) (sidechainVariantSpec, bool) {
 				return sidechainVariantSpec{BinaryName: "test-thunder"}, true

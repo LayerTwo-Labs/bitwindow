@@ -363,13 +363,13 @@ void main() {
     final reads = rpc.fakeMisc.reads;
     await tester.tap(find.widgetWithText(SailButton, '👍 ${formatSatoshis(900)}'));
     await tester.pumpAndSettle();
-    expect(find.byType(ReactionDialog), findsOneWidget);
+    expect(find.byType(ReactionForm), findsOneWidget);
     expect(find.text('👍 ${formatSatoshis(900)} → ${formatSatoshis(900 + 141)}'), findsOneWidget);
     await tester.tap(find.widgetWithText(SailButton, 'Send'));
     await tester.pumpAndSettle();
 
     expect(rpc.fakeMisc.reacted.single, (parent: 'c1', emoji: '👍', fee: 141));
-    expect(find.byType(ReactionDialog), findsNothing);
+    expect(find.byType(ReactionForm), findsNothing);
     expect(rpc.fakeMisc.reads, greaterThan(reads));
 
     await tester.tap(find.text('React'));
@@ -378,6 +378,10 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, '😂'));
     await tester.pumpAndSettle();
     expect(find.text('😂 ${formatSatoshis(0)} → ${formatSatoshis(141)}'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SailButton, '🔥 ${formatSatoshis(1500)}'));
+    await tester.pumpAndSettle();
+    expect(find.text('🔥 ${formatSatoshis(1500)} → ${formatSatoshis(1500 + 141)}'), findsOneWidget);
   });
 
   testWidgets('the feed row shows the kind and the NSFW mark of a story', (tester) async {
@@ -474,17 +478,18 @@ void main() {
 
     await tester.tap(find.textContaining('👎'));
     await tester.pumpAndSettle();
-    expect(find.text('Add a reaction'), findsOneWidget);
+    expect(find.byType(ReactionForm), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).last, '8000');
+    await tester.enterText(find.descendant(of: find.byType(ReactionForm), matching: find.byType(TextField)), '8000');
     await tester.pumpAndSettle();
+    expect(find.text('8 000'), findsOneWidget);
     expect(find.textContaining('→'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(SailButton, 'Send'));
     await tester.pumpAndSettle();
 
     expect(rpc.fakeMisc.reacted.single, (parent: _itemId, emoji: '👎', fee: 8000));
-    expect(find.text('Add a reaction'), findsNothing);
+    expect(find.byType(ReactionForm), findsNothing);
   });
 
   testWidgets('a story link opens after the warning, and the warning can stay off', (tester) async {
@@ -539,9 +544,7 @@ void main() {
     });
   }
 
-  testWidgets('the modern story keeps its comments and the comment form in one card, with no status bar', (
-    tester,
-  ) async {
+  testWidgets('the modern story has no card, no Back and no status bar of its own', (tester) async {
     rpc.fakeMisc.comments = [
       Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
       Comment(itemId: 'c2', parentId: _itemId, body: 'Withdrawals next.', feeSats: Int64(20000), pending: true),
@@ -557,29 +560,19 @@ void main() {
       style: SailThemeStyle.bitwindowV2,
     );
 
-    final card = find.byType(SailCard);
-    expect(find.descendant(of: card, matching: find.text('Withdrawals next.')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.byKey(const Key('coin_news_composer'))), findsOneWidget);
-    expect(find.descendant(of: card, matching: commentButton), findsOneWidget);
+    expect(find.byType(SailCard), findsNothing);
+    expect(find.text('Withdrawals next.'), findsOneWidget);
+    expect(find.byKey(const Key('coin_news_composer')), findsOneWidget);
+    expect(commentButton, findsOneWidget);
     expect(find.textContaining('or more'), findsNothing);
     expect(find.textContaining('characters or less'), findsNothing);
     expect(find.text('${formatSatoshis(20000)} · Pending', findRichText: true), findsOneWidget);
-    expect(find.widgetWithText(SailButton, 'Back'), findsOneWidget);
+    expect(find.widgetWithText(SailButton, 'Back'), findsNothing);
     expect(find.text('< Back'), findsNothing);
 
     await tester.tap(find.widgetWithText(SailButton, 'Add a reaction'));
     await tester.pumpAndSettle();
-    expect(find.byType(ReactionDialog), findsOneWidget);
-  });
-
-  testWidgets('Back in the modern story goes to the feed', (tester) async {
-    await pumpWindow(tester, [story()], open: _itemId, style: SailThemeStyle.bitwindowV2);
-
-    await tester.tap(find.widgetWithText(SailButton, 'Back'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Broadcast…'), findsOneWidget);
-    expect(find.text('Comments (0)'), findsNothing);
+    expect(find.byType(ReactionForm), findsOneWidget);
   });
 
   testWidgets('a story read while pending stays read after its block', (tester) async {

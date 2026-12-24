@@ -27,6 +27,9 @@ const (
 	// BitcoinConfServiceGetBitcoinConfigProcedure is the procedure name of the BitcoinConfService's
 	// GetBitcoinConfig RPC.
 	BitcoinConfServiceGetBitcoinConfigProcedure = "/orchestrator.v1.BitcoinConfService/GetBitcoinConfig"
+	// BitcoinConfServiceGetBitcoinNetworkInfoProcedure is the procedure name of the
+	// BitcoinConfService's GetBitcoinNetworkInfo RPC.
+	BitcoinConfServiceGetBitcoinNetworkInfoProcedure = "/orchestrator.v1.BitcoinConfService/GetBitcoinNetworkInfo"
 	// BitcoinConfServiceWatchBitcoinConfigProcedure is the procedure name of the BitcoinConfService's
 	// WatchBitcoinConfig RPC.
 	BitcoinConfServiceWatchBitcoinConfigProcedure = "/orchestrator.v1.BitcoinConfService/WatchBitcoinConfig"
@@ -39,15 +42,15 @@ const (
 	// BitcoinConfServiceTakeNewNetworksProcedure is the procedure name of the BitcoinConfService's
 	// TakeNewNetworks RPC.
 	BitcoinConfServiceTakeNewNetworksProcedure = "/orchestrator.v1.BitcoinConfService/TakeNewNetworks"
-	// BitcoinConfServicePlanECashSwitchProcedure is the procedure name of the BitcoinConfService's
-	// PlanECashSwitch RPC.
-	BitcoinConfServicePlanECashSwitchProcedure = "/orchestrator.v1.BitcoinConfService/PlanECashSwitch"
 	// BitcoinConfServiceSetBitcoinConfigNetworkProcedure is the procedure name of the
 	// BitcoinConfService's SetBitcoinConfigNetwork RPC.
 	BitcoinConfServiceSetBitcoinConfigNetworkProcedure = "/orchestrator.v1.BitcoinConfService/SetBitcoinConfigNetwork"
 	// BitcoinConfServiceSetBitcoinConfigDataDirProcedure is the procedure name of the
 	// BitcoinConfService's SetBitcoinConfigDataDir RPC.
 	BitcoinConfServiceSetBitcoinConfigDataDirProcedure = "/orchestrator.v1.BitcoinConfService/SetBitcoinConfigDataDir"
+	// BitcoinConfServiceGetBitcoinDataDirProcedure is the procedure name of the BitcoinConfService's
+	// GetBitcoinDataDir RPC.
+	BitcoinConfServiceGetBitcoinDataDirProcedure = "/orchestrator.v1.BitcoinConfService/GetBitcoinDataDir"
 	// BitcoinConfServiceWriteBitcoinConfigProcedure is the procedure name of the BitcoinConfService's
 	// WriteBitcoinConfig RPC.
 	BitcoinConfServiceWriteBitcoinConfigProcedure = "/orchestrator.v1.BitcoinConfService/WriteBitcoinConfig"
@@ -59,6 +62,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("GetBitcoinConfig"),
 			Procedure:  BitcoinConfServiceGetBitcoinConfigProcedure,
+		}
+	})
+	bitcoinConfServiceGetBitcoinNetworkInfoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("GetBitcoinNetworkInfo"),
+			Procedure:  BitcoinConfServiceGetBitcoinNetworkInfoProcedure,
 		}
 	})
 	bitcoinConfServiceWatchBitcoinConfigSpec = sync.OnceValue(func() connect.Spec {
@@ -89,13 +99,6 @@ var (
 			Procedure:  BitcoinConfServiceTakeNewNetworksProcedure,
 		}
 	})
-	bitcoinConfServicePlanECashSwitchSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("PlanECashSwitch"),
-			Procedure:  BitcoinConfServicePlanECashSwitchProcedure,
-		}
-	})
 	bitcoinConfServiceSetBitcoinConfigNetworkSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -108,6 +111,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("SetBitcoinConfigDataDir"),
 			Procedure:  BitcoinConfServiceSetBitcoinConfigDataDirProcedure,
+		}
+	})
+	bitcoinConfServiceGetBitcoinDataDirSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("GetBitcoinDataDir"),
+			Procedure:  BitcoinConfServiceGetBitcoinDataDirProcedure,
 		}
 	})
 	bitcoinConfServiceWriteBitcoinConfigSpec = sync.OnceValue(func() connect.Spec {
@@ -123,6 +133,8 @@ var (
 type BitcoinConfServiceClient interface {
 	// Get current Bitcoin Core configuration state.
 	GetBitcoinConfig(context.Context, *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error)
+	// The Core settings of the active network that hold no secret.
+	GetBitcoinNetworkInfo(context.Context, *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error)
 	// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
 	// later frames only a changed state or a heartbeat.
 	WatchBitcoinConfig(context.Context, *v1.WatchBitcoinConfigRequest) (BitcoinConfServiceWatchBitcoinConfigClientStream, error)
@@ -135,15 +147,13 @@ type BitcoinConfServiceClient interface {
 	// can name them in a notice. Reporting a network also marks it told: a
 	// second call returns it no more. A first run reports nothing.
 	TakeNewNetworks(context.Context, *v1.TakeNewNetworksRequest) (*v1.TakeNewNetworksResponse, error)
-	// What a move to another eCash network costs. Both fork mainnet, so the
-	// blocks below the lower fork height are shared and the move is a reset
-	// rather than a resync. Side-effect free.
-	PlanECashSwitch(context.Context, *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error)
-	// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+	// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
 	// name (signet, mainnet, ecash, regtest).
 	SetBitcoinConfigNetwork(context.Context, *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error)
 	// Set the Bitcoin Core datadir for a specific network.
 	SetBitcoinConfigDataDir(context.Context, *v1.SetBitcoinConfigDataDirRequest) (*v1.SetBitcoinConfigDataDirResponse, error)
+	// The Bitcoin Core data directory of the current network. Holds no secret.
+	GetBitcoinDataDir(context.Context, *v1.GetBitcoinDataDirRequest) (*v1.GetBitcoinDataDirResponse, error)
 	// Write raw Bitcoin Core configuration content.
 	WriteBitcoinConfig(context.Context, *v1.WriteBitcoinConfigRequest) (*v1.WriteBitcoinConfigResponse, error)
 }
@@ -179,6 +189,8 @@ func (s BitcoinConfServiceWatchBitcoinConfigClientStream) Close() error {
 type BitcoinConfServiceHandler interface {
 	// Get current Bitcoin Core configuration state.
 	GetBitcoinConfig(context.Context, *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error)
+	// The Core settings of the active network that hold no secret.
+	GetBitcoinNetworkInfo(context.Context, *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error)
 	// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
 	// later frames only a changed state or a heartbeat.
 	WatchBitcoinConfig(context.Context, *v1.WatchBitcoinConfigRequest, BitcoinConfServiceWatchBitcoinConfigServerStream) error
@@ -191,15 +203,13 @@ type BitcoinConfServiceHandler interface {
 	// can name them in a notice. Reporting a network also marks it told: a
 	// second call returns it no more. A first run reports nothing.
 	TakeNewNetworks(context.Context, *v1.TakeNewNetworksRequest) (*v1.TakeNewNetworksResponse, error)
-	// What a move to another eCash network costs. Both fork mainnet, so the
-	// blocks below the lower fork height are shared and the move is a reset
-	// rather than a resync. Side-effect free.
-	PlanECashSwitch(context.Context, *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error)
-	// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+	// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
 	// name (signet, mainnet, ecash, regtest).
 	SetBitcoinConfigNetwork(context.Context, *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error)
 	// Set the Bitcoin Core datadir for a specific network.
 	SetBitcoinConfigDataDir(context.Context, *v1.SetBitcoinConfigDataDirRequest) (*v1.SetBitcoinConfigDataDirResponse, error)
+	// The Bitcoin Core data directory of the current network. Holds no secret.
+	GetBitcoinDataDir(context.Context, *v1.GetBitcoinDataDirRequest) (*v1.GetBitcoinDataDirResponse, error)
 	// Write raw Bitcoin Core configuration content.
 	WriteBitcoinConfig(context.Context, *v1.WriteBitcoinConfigRequest) (*v1.WriteBitcoinConfigResponse, error)
 }
@@ -210,13 +220,14 @@ func RegisterBitcoinConfServiceHandler(server *connect.Server, svc BitcoinConfSe
 	adapter := bitcoinConfServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: bitcoinConfServiceGetBitcoinConfigSpec(), Handler: adapter.getBitcoinConfig},
+		connect.Method{Spec: bitcoinConfServiceGetBitcoinNetworkInfoSpec(), Handler: adapter.getBitcoinNetworkInfo},
 		connect.Method{Spec: bitcoinConfServiceWatchBitcoinConfigSpec(), Handler: adapter.watchBitcoinConfig},
 		connect.Method{Spec: bitcoinConfServicePrepareNetworkChangeSpec(), Handler: adapter.prepareNetworkChange},
 		connect.Method{Spec: bitcoinConfServiceListNetworksSpec(), Handler: adapter.listNetworks},
 		connect.Method{Spec: bitcoinConfServiceTakeNewNetworksSpec(), Handler: adapter.takeNewNetworks},
-		connect.Method{Spec: bitcoinConfServicePlanECashSwitchSpec(), Handler: adapter.planECashSwitch},
 		connect.Method{Spec: bitcoinConfServiceSetBitcoinConfigNetworkSpec(), Handler: adapter.setBitcoinConfigNetwork},
 		connect.Method{Spec: bitcoinConfServiceSetBitcoinConfigDataDirSpec(), Handler: adapter.setBitcoinConfigDataDir},
+		connect.Method{Spec: bitcoinConfServiceGetBitcoinDataDirSpec(), Handler: adapter.getBitcoinDataDir},
 		connect.Method{Spec: bitcoinConfServiceWriteBitcoinConfigSpec(), Handler: adapter.writeBitcoinConfig},
 	)
 }
@@ -244,6 +255,10 @@ func (UnimplementedBitcoinConfServiceHandler) GetBitcoinConfig(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.GetBitcoinConfig is not implemented")
 }
 
+func (UnimplementedBitcoinConfServiceHandler) GetBitcoinNetworkInfo(context.Context, *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.GetBitcoinNetworkInfo is not implemented")
+}
+
 func (UnimplementedBitcoinConfServiceHandler) WatchBitcoinConfig(context.Context, *v1.WatchBitcoinConfigRequest, BitcoinConfServiceWatchBitcoinConfigServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.WatchBitcoinConfig is not implemented")
 }
@@ -260,16 +275,16 @@ func (UnimplementedBitcoinConfServiceHandler) TakeNewNetworks(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.TakeNewNetworks is not implemented")
 }
 
-func (UnimplementedBitcoinConfServiceHandler) PlanECashSwitch(context.Context, *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.PlanECashSwitch is not implemented")
-}
-
 func (UnimplementedBitcoinConfServiceHandler) SetBitcoinConfigNetwork(context.Context, *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.SetBitcoinConfigNetwork is not implemented")
 }
 
 func (UnimplementedBitcoinConfServiceHandler) SetBitcoinConfigDataDir(context.Context, *v1.SetBitcoinConfigDataDirRequest) (*v1.SetBitcoinConfigDataDirResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.SetBitcoinConfigDataDir is not implemented")
+}
+
+func (UnimplementedBitcoinConfServiceHandler) GetBitcoinDataDir(context.Context, *v1.GetBitcoinDataDirRequest) (*v1.GetBitcoinDataDirResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.GetBitcoinDataDir is not implemented")
 }
 
 func (UnimplementedBitcoinConfServiceHandler) WriteBitcoinConfig(context.Context, *v1.WriteBitcoinConfigRequest) (*v1.WriteBitcoinConfigResponse, error) {
@@ -283,6 +298,14 @@ type bitcoinConfServiceClient struct {
 func (c *bitcoinConfServiceClient) GetBitcoinConfig(ctx context.Context, req *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error) {
 	var res v1.GetBitcoinConfigResponse
 	if err := c.client.CallUnary(ctx, bitcoinConfServiceGetBitcoinConfigSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bitcoinConfServiceClient) GetBitcoinNetworkInfo(ctx context.Context, req *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error) {
+	var res v1.GetBitcoinNetworkInfoResponse
+	if err := c.client.CallUnary(ctx, bitcoinConfServiceGetBitcoinNetworkInfoSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -320,14 +343,6 @@ func (c *bitcoinConfServiceClient) TakeNewNetworks(ctx context.Context, req *v1.
 	return &res, nil
 }
 
-func (c *bitcoinConfServiceClient) PlanECashSwitch(ctx context.Context, req *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error) {
-	var res v1.PlanECashSwitchResponse
-	if err := c.client.CallUnary(ctx, bitcoinConfServicePlanECashSwitchSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
 func (c *bitcoinConfServiceClient) SetBitcoinConfigNetwork(ctx context.Context, req *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error) {
 	var res v1.SetBitcoinConfigNetworkResponse
 	if err := c.client.CallUnary(ctx, bitcoinConfServiceSetBitcoinConfigNetworkSpec(), req, &res); err != nil {
@@ -339,6 +354,14 @@ func (c *bitcoinConfServiceClient) SetBitcoinConfigNetwork(ctx context.Context, 
 func (c *bitcoinConfServiceClient) SetBitcoinConfigDataDir(ctx context.Context, req *v1.SetBitcoinConfigDataDirRequest) (*v1.SetBitcoinConfigDataDirResponse, error) {
 	var res v1.SetBitcoinConfigDataDirResponse
 	if err := c.client.CallUnary(ctx, bitcoinConfServiceSetBitcoinConfigDataDirSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bitcoinConfServiceClient) GetBitcoinDataDir(ctx context.Context, req *v1.GetBitcoinDataDirRequest) (*v1.GetBitcoinDataDirResponse, error) {
+	var res v1.GetBitcoinDataDirResponse
+	if err := c.client.CallUnary(ctx, bitcoinConfServiceGetBitcoinDataDirSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -360,6 +383,18 @@ func (h bitcoinConfServiceHandler) getBitcoinConfig(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.GetBitcoinConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bitcoinConfServiceHandler) getBitcoinNetworkInfo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetBitcoinNetworkInfoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBitcoinNetworkInfo(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -410,18 +445,6 @@ func (h bitcoinConfServiceHandler) takeNewNetworks(ctx context.Context, _ connec
 	return stream.Send(res)
 }
 
-func (h bitcoinConfServiceHandler) planECashSwitch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.PlanECashSwitchRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PlanECashSwitch(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
 func (h bitcoinConfServiceHandler) setBitcoinConfigNetwork(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.SetBitcoinConfigNetworkRequest
 	if err := stream.Receive(&req); err != nil {
@@ -440,6 +463,18 @@ func (h bitcoinConfServiceHandler) setBitcoinConfigDataDir(ctx context.Context, 
 		return err
 	}
 	res, err := h.svc.SetBitcoinConfigDataDir(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bitcoinConfServiceHandler) getBitcoinDataDir(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetBitcoinDataDirRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBitcoinDataDir(ctx, &req)
 	if err != nil {
 		return err
 	}

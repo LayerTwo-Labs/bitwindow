@@ -39,6 +39,8 @@ class _Lounge implements OrchestratorMultisigLoungeRPC {
   String? requestedTxid;
   String? importWalletId;
   List<int> importedWalletKeys = [1];
+  Object? syncError;
+  int restores = 0;
 
   @override
   Future<lounge.ImportGroupFromTxidResponse> importGroupFromTxid({
@@ -73,14 +75,22 @@ class _Lounge implements OrchestratorMultisigLoungeRPC {
   }
 
   @override
-  Future<lounge.SyncGroupResponse> syncGroup({required lounge.GroupData group, required String walletId}) async =>
-      lounge.SyncGroupResponse();
+  Future<lounge.SyncGroupResponse> syncGroup({required lounge.GroupData group, required String walletId}) async {
+    final error = syncError;
+    if (error != null) {
+      throw error;
+    }
+    return lounge.SyncGroupResponse();
+  }
 
   @override
   Future<lounge.RestoreHistoryResponse> restoreHistory({
     required lounge.GroupData group,
     required String walletId,
-  }) async => lounge.RestoreHistoryResponse();
+  }) async {
+    restores++;
+    return lounge.RestoreHistoryResponse();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -216,6 +226,50 @@ void main() {
     final group = api.multisig.groups.single;
     expect(group.txid, _txid.toLowerCase());
     expect(group.keys.where((key) => key.isWallet).single.owner, 'Bob');
+  });
+
+  testWidgets('TXID import shows a failed sync and saves no group', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      Builder(
+        builder: (c) {
+          context = c;
+          return const SizedBox();
+        },
+      ),
+    );
+    misc.message = null;
+    orchestrator.multisigLounge.syncError = Exception('Bitcoin Core does not answer');
+    final vm = ImportTxidModalViewModel()..txidController.text = _txid;
+    addTearDown(vm.dispose);
+
+    await vm.importFromTxid(context);
+
+    expect(vm.modalError, contains('Bitcoin Core does not answer'));
+    expect(api.multisig.groups, isEmpty);
+    expect(orchestrator.multisigLounge.restores, 0);
+  });
+
+  testWidgets('TXID import restores the history one time', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      Builder(
+        builder: (c) {
+          context = c;
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+    misc.message = null;
+    final vm = ImportTxidModalViewModel()..txidController.text = _txid;
+    addTearDown(vm.dispose);
+
+    await vm.importFromTxid(context);
+
+    expect(vm.modalError, isNull);
+    expect(api.multisig.groups.single.id, 'qa-group');
+    expect(orchestrator.multisigLounge.restores, 1);
   });
 
   testWidgets('TXID import rejects a group without a key for the selected wallet', (tester) async {

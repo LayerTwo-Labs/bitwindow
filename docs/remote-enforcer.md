@@ -37,7 +37,7 @@ Light mode gives it the network's Esplora URL.
 Both modes start local sidechain daemons and use their wallet RPCs.
 Full mode also starts local Core and enforcer.
 Light mode uses `services.enforcer.url` from the network catalog.
-The betanet endpoint is `https://enforcer.beta.ecash.ninja`.
+The eCash endpoint is `https://seed.ecash.eu.com/enforcer`.
 The orchestrator supplies each daemon with a loopback HTTP/2 bridge to that HTTPS endpoint.
 It checks validator health before daemon startup.
 

@@ -2033,9 +2033,8 @@ String? latestEnforcerLog(String root, BitcoinNetwork network) {
 }
 
 bool _enforcerChainDirMatches(BitcoinNetwork network, String fork, String chain) {
-  final eCashFork = fork == 'ecash' || fork.startsWith('ecash-');
   return switch (network) {
-    BitcoinNetwork.BITCOIN_NETWORK_ECASH => eCashFork && chain == 'mainnet',
+    BitcoinNetwork.BITCOIN_NETWORK_ECASH => fork == 'ecash' && chain == 'mainnet',
     BitcoinNetwork.BITCOIN_NETWORK_MAINNET => fork == 'bitcoin' && chain == 'mainnet',
     BitcoinNetwork.BITCOIN_NETWORK_SIGNET => fork == 'bitcoin' && (chain == 'signet' || chain.startsWith('signet_')),
     BitcoinNetwork.BITCOIN_NETWORK_REGTEST => fork == 'bitcoin' && chain == 'regtest',

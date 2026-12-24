@@ -248,11 +248,10 @@ func TestOrchestrator_ListCoreVariants(t *testing.T) {
 
 // The incident this layout fixes: a stale stock Core sat in the shared
 // bin/bitcoind, the boot check stated that path, and Core ran chain=main
-// against the eCash datadir. Each variant must own its own file, and the
-// eCash network must ride in the subfolder so a rollover moves too.
+// against the eCash datadir. Each variant must own its own file.
 func TestCoreBinaryPathSeparatesEveryVariant(t *testing.T) {
 	dir := t.TempDir()
-	cfg := expandECashPlaceholder(makeBitcoindCoreConfig("http://example/"), "drynet4")
+	cfg := expandECashPlaceholder(makeBitcoindCoreConfig("http://example/"))
 
 	seen := map[string]string{}
 	for id, v := range cfg.Variants {
@@ -266,9 +265,7 @@ func TestCoreBinaryPathSeparatesEveryVariant(t *testing.T) {
 
 }
 
-// The shipped chains_config.json is the real composition: it is the file that
-// gives eCash a {ecash} subfolder, so the generation has to reach the path.
-func TestCoreBinaryPathCarriesTheECashGeneration(t *testing.T) {
+func TestCoreBinaryPathCarriesTheECashID(t *testing.T) {
 	dir := t.TempDir()
 	configs := LoadConfigFile("chains_config.json", zerolog.Nop())
 	require.NotEmpty(t, configs, "the shipped chains_config.json must parse")
@@ -282,15 +279,12 @@ func TestCoreBinaryPathCarriesTheECashGeneration(t *testing.T) {
 	}
 	require.NotEmpty(t, core.Variants, "no mainchain core config in chains_config.json")
 
-	four := expandECashPlaceholder(core, "drynet4").Variants["ecash"]
-	five := expandECashPlaceholder(core, "drynet5").Variants["ecash"]
-	assert.Equal(t, filepath.Join(BinDir(dir), "drynet4", "bitcoind"), CoreBinaryPath(dir, four, "bitcoind"))
-	assert.NotEqual(t, CoreBinaryPath(dir, four, "bitcoind"), CoreBinaryPath(dir, five, "bitcoind"),
-		"a generation rollover must resolve to a new file")
+	ecash := expandECashPlaceholder(core).Variants["ecash"]
+	assert.Equal(t, filepath.Join(BinDir(dir), "ecash", "bitcoind"), CoreBinaryPath(dir, ecash, "bitcoind"))
 
 	// Every shipped variant keeps its own file, stock Core included.
 	seen := map[string]string{}
-	for id, v := range expandECashPlaceholder(core, "drynet4").Variants {
+	for id, v := range expandECashPlaceholder(core).Variants {
 		path := CoreBinaryPath(dir, v, "bitcoind")
 		require.NotEqual(t, BinaryPath(dir, "bitcoind"), path, "variant %s must not use the flat path", id)
 		if other, clash := seen[path]; clash {

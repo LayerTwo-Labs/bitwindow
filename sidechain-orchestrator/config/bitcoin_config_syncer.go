@@ -54,10 +54,20 @@ func isForknetConfig(config *BitcoinConfig) bool {
 	default:
 		return false
 	}
-	if IsECashUAComment(config.GetEffectiveSetting("uacomment", "main")) {
+	if IsECashConfig(config) {
 		return false
 	}
 	return config.GetEffectiveSetting("drivechain", "main") == "1"
+}
+
+// renameECashUAComment writes the eCash marker over the "ecash-<catalog id>"
+// one the release before wrote. Without it an eCash install reads as mainnet.
+func renameECashUAComment(config *BitcoinConfig) bool {
+	if config.GetSetting("uacomment", "main") != oldECashUAComment {
+		return false
+	}
+	config.SetSetting("uacomment", ECashUAComment, "main")
+	return true
 }
 
 const generatedRawBlockPublisher = "tcp://127.0.0.1:29003"
@@ -250,10 +260,14 @@ var bitcoinConfMigrations = []BitcoinConfMigration{
 		Apply:         applySignetCatalogValues,
 		WipeChainData: []Network{NetworkSignet},
 	},
+	{
+		Version: 16,
+		Apply:   renameECashUAComment,
+	},
 }
 
 // BitcoinConfMigrationsVersion is the highest migration version.
-var BitcoinConfMigrationsVersion = 15
+var BitcoinConfMigrationsVersion = 16
 
 // RunBitcoinConfMigrations applies pending migrations to a BitcoinConfig.
 // Returns whether any migration was applied, plus the networks whose chain
@@ -367,12 +381,6 @@ func (m *BitcoinConfManager) loadStateFromConfig(fallbackNetwork Network) {
 
 	m.Network = NetworkFromConfig(m.Config, fallbackNetwork)
 	m.DetectedDataDir = m.Config.GetEffectiveSetting("datadir", CoreSectionForNetwork(m.Network))
-
-	// Bitcoin Core exits with a bare assertion (code -6) when the datadir is
-	// absent. A start creates it again, and reports what stops it.
-	if err := m.CreateDataDir(); err != nil {
-		m.log.Warn().Err(err).Msg("cannot create the data directory")
-	}
 	if m.DetectedDataDir == "" {
 		return
 	}
@@ -401,6 +409,9 @@ func (m *BitcoinConfManager) writeConfigFile() error {
 		return nil
 	}
 
+	if err := m.Config.CheckLines(); err != nil {
+		return err
+	}
 	confInfo := m.getConfigFileInfo()
 	if err := os.MkdirAll(filepath.Dir(confInfo.path), 0755); err != nil {
 		return fmt.Errorf("create dir: %w", err)
@@ -437,11 +448,11 @@ func (m *BitcoinConfManager) saveConfig() error {
 
 // GetCurrentConfigContent returns the current configuration content as string.
 // Dart: getCurrentConfigContent (L747)
-func (m *BitcoinConfManager) GetCurrentConfigContent() string {
+func (m *BitcoinConfManager) GetCurrentConfigContent() (string, error) {
 	if m.Config == nil {
 		return m.GetDefaultConfig()
 	}
-	return m.Config.Serialize()
+	return m.Config.Serialize(), nil
 }
 
 // WriteConfig writes raw configuration content to the appropriate file.
@@ -559,7 +570,10 @@ func (m *BitcoinConfManager) UpdateDataDir(dataDir string, forNetwork Network) e
 		return fmt.Errorf("bitcoin config not loaded")
 	}
 
-	cleanDataDir := strings.ReplaceAll(strings.TrimSpace(dataDir), "\\ ", " ")
+	cleanDataDir, err := CleanDataDir(dataDir)
+	if err != nil {
+		return err
+	}
 
 	group := DatadirGroupForNetwork(forNetwork)
 	m.Config.SetGroupDatadir(group, GroupDatadirForPick(group, cleanDataDir))
@@ -626,21 +640,22 @@ func (m *BitcoinConfManager) RefreshMainSectionDefaults() error {
 	if m.Config == nil || m.HasPrivateConf {
 		return nil
 	}
-	m.applyMainSectionDefaults(m.Network)
+	if err := m.applyMainSectionDefaults(m.Network); err != nil {
+		return err
+	}
 	return m.SaveConfig()
 }
 
 // applyMainSectionDefaults ensures master's [main] section matches what the
-// active network expects. eCash wants drivechain=1 + the alternate ports;
-// real mainnet/the default group want those keys absent. signet/test/regtest
-// don't read [main], so this is a no-op for them.
-func (m *BitcoinConfManager) applyMainSectionDefaults(n Network) {
+// active network expects. eCash wants its ports and peer; real mainnet wants
+// those keys absent. signet/test/regtest don't read [main].
+func (m *BitcoinConfManager) applyMainSectionDefaults(n Network) error {
 	if m.Config == nil {
-		return
+		return nil
 	}
 	// Keys that identify a specific chain=main network (eCash vs real
 	// mainnet). Strip them first so a swap never leaves a sibling's port or
-	// peer behind — only eCash sets addnode/uacomment.
+	// peer behind. Only eCash sets port and addnode.
 	mainVariantKeys := []string{
 		"port", "rpcport", "rpcbind", "rpcallowip", "addnode", "uacomment",
 		"assumevalid", "minimumchainwork", "listenonion", "drivechain", "fallbackfee",
@@ -649,28 +664,17 @@ func (m *BitcoinConfManager) applyMainSectionDefaults(n Network) {
 		m.Config.RemoveSetting(k, "main")
 	}
 
-	var defaults []struct{ k, v string }
-	switch n {
-	case NetworkECash:
-		defaults = []struct{ k, v string }{
-			{"port", "8301"},
-			{"rpcport", "18302"},
-			{"addnode", m.ECashPeer()},
-			{"uacomment", ECashUAComment(m.ResolvedECashID())},
-			{"assumevalid", "0000000000000000000000000000000000000000000000000000000000000000"},
-			{"minimumchainwork", "0x00"},
-			{"listenonion", "0"},
-			{"drivechain", "1"},
-			{"fallbackfee", "0.00021"},
-		}
+	if n != NetworkECash {
+		return nil
 	}
-	for _, kv := range defaults {
-		// An unpublished peer must not become `addnode=`, which bitcoind rejects.
-		if kv.v == "" {
-			continue
-		}
-		m.Config.SetSetting(kv.k, kv.v, "main")
+	settings, err := eCashMainSettings()
+	if err != nil {
+		return err
 	}
+	for _, s := range settings {
+		m.Config.SetSetting(s.k, s.v, "main")
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

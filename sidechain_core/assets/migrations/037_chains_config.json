@@ -1,0 +1,20 @@
+{
+  "version": 37,
+  "migration": "patch",
+  "binaries": {
+    "zside": {
+      "download": {
+        "files": {
+          "default": {
+            "windows-x86_64": "thunder-orchard-\\d+\\.\\d+\\.\\d+-x86_64-pc-windows-gnu\\.exe$"
+          }
+        },
+        "cli": {
+          "files": {
+            "windows-x86_64": "thunder-orchard-cli-\\d+\\.\\d+\\.\\d+-x86_64-pc-windows-gnu\\.exe$"
+          }
+        }
+      }
+    }
+  }
+}

@@ -181,8 +181,12 @@ static void titlebar_method_cb(FlMethodChannel* channel, FlMethodCall* call, gpo
     FlValue* args = fl_method_call_get_args(call);
     if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_INT) {
       const guint32 rgb = static_cast<guint32>(fl_value_get_int(args)) & 0xffffff;
+      // Light text on a dark bar.
+      const guint32 luma = 299 * ((rgb >> 16) & 0xff) + 587 * ((rgb >> 8) & 0xff) + 114 * (rgb & 0xff);
+      const guint32 text = luma < 128000 ? 0xffffff : 0x000000;
       g_autofree gchar* css = g_strdup_printf(
-          "headerbar, headerbar:backdrop { background-image: none; background-color: #%06x; }", rgb);
+          "headerbar, headerbar:backdrop { background-image: none; background-color: #%06x; color: #%06x; }", rgb,
+          text);
       self->titlebar_css = gtk_css_provider_new();
       gtk_css_provider_load_from_data(self->titlebar_css, css, -1, nullptr);
       gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(self->titlebar_css),

@@ -8,9 +8,9 @@ package hubv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1alpha "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -156,8 +156,8 @@ func (*ListClaimsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListClaimsResponse struct {
-	state         protoimpl.MessageState            `protogen:"open.v1"`
-	Transactions  []*v1alpha.GetTransactionResponse `protobuf:"bytes,1,rep,name=transactions,proto3" json:"transactions,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transactions  []*Claim               `protobuf:"bytes,1,rep,name=transactions,proto3" json:"transactions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -192,9 +192,81 @@ func (*ListClaimsResponse) Descriptor() ([]byte, []int) {
 	return file_hub_v1_faucet_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *ListClaimsResponse) GetTransactions() []*v1alpha.GetTransactionResponse {
+func (x *ListClaimsResponse) GetTransactions() []*Claim {
 	if x != nil {
 		return x.Transactions
+	}
+	return nil
+}
+
+// Field numbers are those of btc-buf's GetTransactionResponse, which
+// ListClaims used to return, so clients built against that still decode this.
+type Claim struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In BTC.
+	Amount        float64 `protobuf:"fixed64,1,opt,name=amount,proto3" json:"amount,omitempty"`
+	Confirmations int32   `protobuf:"varint,3,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
+	Txid          string  `protobuf:"bytes,10,opt,name=txid,proto3" json:"txid,omitempty"`
+	// When the faucet's wallet first saw the transaction.
+	Time          *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=time,proto3" json:"time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Claim) Reset() {
+	*x = Claim{}
+	mi := &file_hub_v1_faucet_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Claim) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Claim) ProtoMessage() {}
+
+func (x *Claim) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_faucet_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Claim.ProtoReflect.Descriptor instead.
+func (*Claim) Descriptor() ([]byte, []int) {
+	return file_hub_v1_faucet_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Claim) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *Claim) GetConfirmations() int32 {
+	if x != nil {
+		return x.Confirmations
+	}
+	return 0
+}
+
+func (x *Claim) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
+func (x *Claim) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
 	}
 	return nil
 }
@@ -207,7 +279,7 @@ type GetStatusRequest struct {
 
 func (x *GetStatusRequest) Reset() {
 	*x = GetStatusRequest{}
-	mi := &file_hub_v1_faucet_proto_msgTypes[4]
+	mi := &file_hub_v1_faucet_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -219,7 +291,7 @@ func (x *GetStatusRequest) String() string {
 func (*GetStatusRequest) ProtoMessage() {}
 
 func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_faucet_proto_msgTypes[4]
+	mi := &file_hub_v1_faucet_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -232,7 +304,7 @@ func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetStatusRequest) Descriptor() ([]byte, []int) {
-	return file_hub_v1_faucet_proto_rawDescGZIP(), []int{4}
+	return file_hub_v1_faucet_proto_rawDescGZIP(), []int{5}
 }
 
 type GetStatusResponse struct {
@@ -249,7 +321,7 @@ type GetStatusResponse struct {
 
 func (x *GetStatusResponse) Reset() {
 	*x = GetStatusResponse{}
-	mi := &file_hub_v1_faucet_proto_msgTypes[5]
+	mi := &file_hub_v1_faucet_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +333,7 @@ func (x *GetStatusResponse) String() string {
 func (*GetStatusResponse) ProtoMessage() {}
 
 func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_faucet_proto_msgTypes[5]
+	mi := &file_hub_v1_faucet_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,7 +346,7 @@ func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetStatusResponse) Descriptor() ([]byte, []int) {
-	return file_hub_v1_faucet_proto_rawDescGZIP(), []int{5}
+	return file_hub_v1_faucet_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetStatusResponse) GetAvailable() float64 {
@@ -302,15 +374,21 @@ var File_hub_v1_faucet_proto protoreflect.FileDescriptor
 
 const file_hub_v1_faucet_proto_rawDesc = "" +
 	"\n" +
-	"\x13hub/v1/faucet.proto\x12\x06hub.v1\x1a&bitcoin/bitcoind/v1alpha/bitcoin.proto\x1a\x1bbuf/validate/validate.proto\"`\n" +
+	"\x13hub/v1/faucet.proto\x12\x06hub.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"`\n" +
 	"\x14DispenseCoinsRequest\x12(\n" +
 	"\vdestination\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\vdestination\x12\x1e\n" +
 	"\x06amount\x18\x02 \x01(\x01B\x06\xbaH\x03\xc8\x01\x01R\x06amount\"+\n" +
 	"\x15DispenseCoinsResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x13\n" +
-	"\x11ListClaimsRequest\"j\n" +
-	"\x12ListClaimsResponse\x12T\n" +
-	"\ftransactions\x18\x01 \x03(\v20.bitcoin.bitcoind.v1alpha.GetTransactionResponseR\ftransactions\"\x12\n" +
+	"\x11ListClaimsRequest\"G\n" +
+	"\x12ListClaimsResponse\x121\n" +
+	"\ftransactions\x18\x01 \x03(\v2\r.hub.v1.ClaimR\ftransactions\"\x89\x01\n" +
+	"\x05Claim\x12\x16\n" +
+	"\x06amount\x18\x01 \x01(\x01R\x06amount\x12$\n" +
+	"\rconfirmations\x18\x03 \x01(\x05R\rconfirmations\x12\x12\n" +
+	"\x04txid\x18\n" +
+	" \x01(\tR\x04txid\x12.\n" +
+	"\x04time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\x12\n" +
 	"\x10GetStatusRequest\"e\n" +
 	"\x11GetStatusResponse\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\x01R\tavailable\x12\x18\n" +
@@ -336,29 +414,31 @@ func file_hub_v1_faucet_proto_rawDescGZIP() []byte {
 	return file_hub_v1_faucet_proto_rawDescData
 }
 
-var file_hub_v1_faucet_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_hub_v1_faucet_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_hub_v1_faucet_proto_goTypes = []any{
-	(*DispenseCoinsRequest)(nil),           // 0: hub.v1.DispenseCoinsRequest
-	(*DispenseCoinsResponse)(nil),          // 1: hub.v1.DispenseCoinsResponse
-	(*ListClaimsRequest)(nil),              // 2: hub.v1.ListClaimsRequest
-	(*ListClaimsResponse)(nil),             // 3: hub.v1.ListClaimsResponse
-	(*GetStatusRequest)(nil),               // 4: hub.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),              // 5: hub.v1.GetStatusResponse
-	(*v1alpha.GetTransactionResponse)(nil), // 6: bitcoin.bitcoind.v1alpha.GetTransactionResponse
+	(*DispenseCoinsRequest)(nil),  // 0: hub.v1.DispenseCoinsRequest
+	(*DispenseCoinsResponse)(nil), // 1: hub.v1.DispenseCoinsResponse
+	(*ListClaimsRequest)(nil),     // 2: hub.v1.ListClaimsRequest
+	(*ListClaimsResponse)(nil),    // 3: hub.v1.ListClaimsResponse
+	(*Claim)(nil),                 // 4: hub.v1.Claim
+	(*GetStatusRequest)(nil),      // 5: hub.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),     // 6: hub.v1.GetStatusResponse
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_hub_v1_faucet_proto_depIdxs = []int32{
-	6, // 0: hub.v1.ListClaimsResponse.transactions:type_name -> bitcoin.bitcoind.v1alpha.GetTransactionResponse
-	0, // 1: hub.v1.FaucetService.DispenseCoins:input_type -> hub.v1.DispenseCoinsRequest
-	2, // 2: hub.v1.FaucetService.ListClaims:input_type -> hub.v1.ListClaimsRequest
-	4, // 3: hub.v1.FaucetService.GetStatus:input_type -> hub.v1.GetStatusRequest
-	1, // 4: hub.v1.FaucetService.DispenseCoins:output_type -> hub.v1.DispenseCoinsResponse
-	3, // 5: hub.v1.FaucetService.ListClaims:output_type -> hub.v1.ListClaimsResponse
-	5, // 6: hub.v1.FaucetService.GetStatus:output_type -> hub.v1.GetStatusResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: hub.v1.ListClaimsResponse.transactions:type_name -> hub.v1.Claim
+	7, // 1: hub.v1.Claim.time:type_name -> google.protobuf.Timestamp
+	0, // 2: hub.v1.FaucetService.DispenseCoins:input_type -> hub.v1.DispenseCoinsRequest
+	2, // 3: hub.v1.FaucetService.ListClaims:input_type -> hub.v1.ListClaimsRequest
+	5, // 4: hub.v1.FaucetService.GetStatus:input_type -> hub.v1.GetStatusRequest
+	1, // 5: hub.v1.FaucetService.DispenseCoins:output_type -> hub.v1.DispenseCoinsResponse
+	3, // 6: hub.v1.FaucetService.ListClaims:output_type -> hub.v1.ListClaimsResponse
+	6, // 7: hub.v1.FaucetService.GetStatus:output_type -> hub.v1.GetStatusResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_hub_v1_faucet_proto_init() }
@@ -372,7 +452,7 @@ func file_hub_v1_faucet_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_faucet_proto_rawDesc), len(file_hub_v1_faucet_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

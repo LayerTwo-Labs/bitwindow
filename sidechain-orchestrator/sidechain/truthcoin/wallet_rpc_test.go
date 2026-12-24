@@ -52,7 +52,7 @@ func callRecorder(t *testing.T, result string) (string, int, *[]recordedCall) {
 func recordingHandler(t *testing.T, result string) (*Handler, *[]recordedCall) {
 	t.Helper()
 	host, port, calls := callRecorder(t, result)
-	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, port)}), calls
+	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, port)}, nil), calls
 }
 
 // create_transfer and create_withdrawal take a fee rate in sat/byte. A null
@@ -117,7 +117,7 @@ func TestVotecoinTransferSendsUnitsAndNoMemo(t *testing.T) {
 		assert.Equal(t, "transfer_votecoin", call.Method)
 	}
 	assert.JSONEq(t, `["dest",250000,2]`, string((*calls)[0].Params))
-	assert.JSONEq(t, `["dest",250000,null]`, string((*calls)[1].Params))
+	assert.JSONEq(t, `["dest",250000,null,null]`, string((*calls)[1].Params))
 }
 
 // votecoin_balance answers votecoin units.

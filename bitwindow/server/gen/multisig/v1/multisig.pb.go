@@ -860,8 +860,10 @@ type MultisigTransaction struct {
 	Inputs             []*UtxoDetail          `protobuf:"bytes,15,rep,name=inputs,proto3" json:"inputs,omitempty"`
 	Confirmations      int32                  `protobuf:"varint,16,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
 	RequiredSignatures int32                  `protobuf:"varint,17,opt,name=required_signatures,json=requiredSignatures,proto3" json:"required_signatures,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Each output that the transaction pays. Empty for a draft and a deposit.
+	Payees        []*TxPayee `protobuf:"bytes,18,rep,name=payees,proto3" json:"payees,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MultisigTransaction) Reset() {
@@ -1013,6 +1015,65 @@ func (x *MultisigTransaction) GetRequiredSignatures() int32 {
 	return 0
 }
 
+func (x *MultisigTransaction) GetPayees() []*TxPayee {
+	if x != nil {
+		return x.Payees
+	}
+	return nil
+}
+
+type TxPayee struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	AmountSats    int64                  `protobuf:"varint,2,opt,name=amount_sats,json=amountSats,proto3" json:"amount_sats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TxPayee) Reset() {
+	*x = TxPayee{}
+	mi := &file_multisig_v1_multisig_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TxPayee) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TxPayee) ProtoMessage() {}
+
+func (x *TxPayee) ProtoReflect() protoreflect.Message {
+	mi := &file_multisig_v1_multisig_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TxPayee.ProtoReflect.Descriptor instead.
+func (*TxPayee) Descriptor() ([]byte, []int) {
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *TxPayee) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *TxPayee) GetAmountSats() int64 {
+	if x != nil {
+		return x.AmountSats
+	}
+	return 0
+}
+
 type ListTransactionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional: filter by group
@@ -1023,7 +1084,7 @@ type ListTransactionsRequest struct {
 
 func (x *ListTransactionsRequest) Reset() {
 	*x = ListTransactionsRequest{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[10]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1096,7 @@ func (x *ListTransactionsRequest) String() string {
 func (*ListTransactionsRequest) ProtoMessage() {}
 
 func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[10]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1109,7 @@ func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{10}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListTransactionsRequest) GetGroupId() string {
@@ -1067,7 +1128,7 @@ type ListTransactionsResponse struct {
 
 func (x *ListTransactionsResponse) Reset() {
 	*x = ListTransactionsResponse{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[11]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +1140,7 @@ func (x *ListTransactionsResponse) String() string {
 func (*ListTransactionsResponse) ProtoMessage() {}
 
 func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[11]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +1153,7 @@ func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{11}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListTransactionsResponse) GetTransactions() []*MultisigTransaction {
@@ -1111,7 +1172,7 @@ type GetTransactionRequest struct {
 
 func (x *GetTransactionRequest) Reset() {
 	*x = GetTransactionRequest{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[12]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1123,7 +1184,7 @@ func (x *GetTransactionRequest) String() string {
 func (*GetTransactionRequest) ProtoMessage() {}
 
 func (x *GetTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[12]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1136,7 +1197,7 @@ func (x *GetTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransactionRequest.ProtoReflect.Descriptor instead.
 func (*GetTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{12}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetTransactionRequest) GetTransactionId() string {
@@ -1155,7 +1216,7 @@ type GetTransactionByTxidRequest struct {
 
 func (x *GetTransactionByTxidRequest) Reset() {
 	*x = GetTransactionByTxidRequest{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[13]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1228,7 @@ func (x *GetTransactionByTxidRequest) String() string {
 func (*GetTransactionByTxidRequest) ProtoMessage() {}
 
 func (x *GetTransactionByTxidRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[13]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,7 +1241,7 @@ func (x *GetTransactionByTxidRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransactionByTxidRequest.ProtoReflect.Descriptor instead.
 func (*GetTransactionByTxidRequest) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{13}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetTransactionByTxidRequest) GetTxid() string {
@@ -1199,7 +1260,7 @@ type SaveTransactionRequest struct {
 
 func (x *SaveTransactionRequest) Reset() {
 	*x = SaveTransactionRequest{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[14]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1272,7 @@ func (x *SaveTransactionRequest) String() string {
 func (*SaveTransactionRequest) ProtoMessage() {}
 
 func (x *SaveTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[14]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1285,7 @@ func (x *SaveTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveTransactionRequest.ProtoReflect.Descriptor instead.
 func (*SaveTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{14}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SaveTransactionRequest) GetTransaction() *MultisigTransaction {
@@ -1243,7 +1304,7 @@ type SaveTransactionResponse struct {
 
 func (x *SaveTransactionResponse) Reset() {
 	*x = SaveTransactionResponse{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[15]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1255,7 +1316,7 @@ func (x *SaveTransactionResponse) String() string {
 func (*SaveTransactionResponse) ProtoMessage() {}
 
 func (x *SaveTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[15]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1268,7 +1329,7 @@ func (x *SaveTransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveTransactionResponse.ProtoReflect.Descriptor instead.
 func (*SaveTransactionResponse) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{15}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SaveTransactionResponse) GetTransaction() *MultisigTransaction {
@@ -1291,7 +1352,7 @@ type SoloKey struct {
 
 func (x *SoloKey) Reset() {
 	*x = SoloKey{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[16]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1364,7 @@ func (x *SoloKey) String() string {
 func (*SoloKey) ProtoMessage() {}
 
 func (x *SoloKey) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[16]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1377,7 @@ func (x *SoloKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SoloKey.ProtoReflect.Descriptor instead.
 func (*SoloKey) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{16}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SoloKey) GetXpub() string {
@@ -1363,7 +1424,7 @@ type ListSoloKeysResponse struct {
 
 func (x *ListSoloKeysResponse) Reset() {
 	*x = ListSoloKeysResponse{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[17]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1436,7 @@ func (x *ListSoloKeysResponse) String() string {
 func (*ListSoloKeysResponse) ProtoMessage() {}
 
 func (x *ListSoloKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[17]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1449,7 @@ func (x *ListSoloKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSoloKeysResponse.ProtoReflect.Descriptor instead.
 func (*ListSoloKeysResponse) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{17}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListSoloKeysResponse) GetKeys() []*SoloKey {
@@ -1407,7 +1468,7 @@ type AddSoloKeyRequest struct {
 
 func (x *AddSoloKeyRequest) Reset() {
 	*x = AddSoloKeyRequest{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[18]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1480,7 @@ func (x *AddSoloKeyRequest) String() string {
 func (*AddSoloKeyRequest) ProtoMessage() {}
 
 func (x *AddSoloKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[18]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1493,7 @@ func (x *AddSoloKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddSoloKeyRequest.ProtoReflect.Descriptor instead.
 func (*AddSoloKeyRequest) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{18}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AddSoloKeyRequest) GetKey() *SoloKey {
@@ -1452,7 +1513,7 @@ type GetNextAccountIndexRequest struct {
 
 func (x *GetNextAccountIndexRequest) Reset() {
 	*x = GetNextAccountIndexRequest{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[19]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +1525,7 @@ func (x *GetNextAccountIndexRequest) String() string {
 func (*GetNextAccountIndexRequest) ProtoMessage() {}
 
 func (x *GetNextAccountIndexRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[19]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +1538,7 @@ func (x *GetNextAccountIndexRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNextAccountIndexRequest.ProtoReflect.Descriptor instead.
 func (*GetNextAccountIndexRequest) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{19}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetNextAccountIndexRequest) GetAdditionalUsedIndices() []int32 {
@@ -1496,7 +1557,7 @@ type GetNextAccountIndexResponse struct {
 
 func (x *GetNextAccountIndexResponse) Reset() {
 	*x = GetNextAccountIndexResponse{}
-	mi := &file_multisig_v1_multisig_proto_msgTypes[20]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1508,7 +1569,7 @@ func (x *GetNextAccountIndexResponse) String() string {
 func (*GetNextAccountIndexResponse) ProtoMessage() {}
 
 func (x *GetNextAccountIndexResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisig_v1_multisig_proto_msgTypes[20]
+	mi := &file_multisig_v1_multisig_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1521,7 +1582,7 @@ func (x *GetNextAccountIndexResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNextAccountIndexResponse.ProtoReflect.Descriptor instead.
 func (*GetNextAccountIndexResponse) Descriptor() ([]byte, []int) {
-	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{20}
+	return file_multisig_v1_multisig_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetNextAccountIndexResponse) GetNextIndex() int32 {
@@ -1600,7 +1661,7 @@ const file_multisig_v1_multisig_proto_rawDesc = "" +
 	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x12\n" +
 	"\x04psbt\x18\x02 \x01(\tR\x04psbt\x12\x1b\n" +
 	"\tis_signed\x18\x03 \x01(\bR\bisSigned\x127\n" +
-	"\tsigned_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bsignedAt\"\x97\x05\n" +
+	"\tsigned_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bsignedAt\"\xc5\x05\n" +
 	"\x13MultisigTransaction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12!\n" +
@@ -1619,7 +1680,12 @@ const file_multisig_v1_multisig_proto_rawDesc = "" +
 	"\x03fee\x18\x0e \x01(\x01R\x03fee\x12/\n" +
 	"\x06inputs\x18\x0f \x03(\v2\x17.multisig.v1.UtxoDetailR\x06inputs\x12$\n" +
 	"\rconfirmations\x18\x10 \x01(\x05R\rconfirmations\x12/\n" +
-	"\x13required_signatures\x18\x11 \x01(\x05R\x12requiredSignatures\"4\n" +
+	"\x13required_signatures\x18\x11 \x01(\x05R\x12requiredSignatures\x12,\n" +
+	"\x06payees\x18\x12 \x03(\v2\x14.multisig.v1.TxPayeeR\x06payees\"D\n" +
+	"\aTxPayee\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
+	"\vamount_sats\x18\x02 \x01(\x03R\n" +
+	"amountSats\"4\n" +
 	"\x17ListTransactionsRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\"`\n" +
 	"\x18ListTransactionsResponse\x12D\n" +
@@ -1690,7 +1756,7 @@ func file_multisig_v1_multisig_proto_rawDescGZIP() []byte {
 }
 
 var file_multisig_v1_multisig_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_multisig_v1_multisig_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_multisig_v1_multisig_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_multisig_v1_multisig_proto_goTypes = []any{
 	(TxStatus)(0),                       // 0: multisig.v1.TxStatus
 	(TxType)(0),                         // 1: multisig.v1.TxType
@@ -1704,25 +1770,26 @@ var file_multisig_v1_multisig_proto_goTypes = []any{
 	(*DeleteGroupRequest)(nil),          // 9: multisig.v1.DeleteGroupRequest
 	(*KeyPSBTStatus)(nil),               // 10: multisig.v1.KeyPSBTStatus
 	(*MultisigTransaction)(nil),         // 11: multisig.v1.MultisigTransaction
-	(*ListTransactionsRequest)(nil),     // 12: multisig.v1.ListTransactionsRequest
-	(*ListTransactionsResponse)(nil),    // 13: multisig.v1.ListTransactionsResponse
-	(*GetTransactionRequest)(nil),       // 14: multisig.v1.GetTransactionRequest
-	(*GetTransactionByTxidRequest)(nil), // 15: multisig.v1.GetTransactionByTxidRequest
-	(*SaveTransactionRequest)(nil),      // 16: multisig.v1.SaveTransactionRequest
-	(*SaveTransactionResponse)(nil),     // 17: multisig.v1.SaveTransactionResponse
-	(*SoloKey)(nil),                     // 18: multisig.v1.SoloKey
-	(*ListSoloKeysResponse)(nil),        // 19: multisig.v1.ListSoloKeysResponse
-	(*AddSoloKeyRequest)(nil),           // 20: multisig.v1.AddSoloKeyRequest
-	(*GetNextAccountIndexRequest)(nil),  // 21: multisig.v1.GetNextAccountIndexRequest
-	(*GetNextAccountIndexResponse)(nil), // 22: multisig.v1.GetNextAccountIndexResponse
-	nil,                                 // 23: multisig.v1.MultisigKey.ActivePsbtsEntry
-	nil,                                 // 24: multisig.v1.MultisigKey.InitialPsbtsEntry
-	(*timestamppb.Timestamp)(nil),       // 25: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),               // 26: google.protobuf.Empty
+	(*TxPayee)(nil),                     // 12: multisig.v1.TxPayee
+	(*ListTransactionsRequest)(nil),     // 13: multisig.v1.ListTransactionsRequest
+	(*ListTransactionsResponse)(nil),    // 14: multisig.v1.ListTransactionsResponse
+	(*GetTransactionRequest)(nil),       // 15: multisig.v1.GetTransactionRequest
+	(*GetTransactionByTxidRequest)(nil), // 16: multisig.v1.GetTransactionByTxidRequest
+	(*SaveTransactionRequest)(nil),      // 17: multisig.v1.SaveTransactionRequest
+	(*SaveTransactionResponse)(nil),     // 18: multisig.v1.SaveTransactionResponse
+	(*SoloKey)(nil),                     // 19: multisig.v1.SoloKey
+	(*ListSoloKeysResponse)(nil),        // 20: multisig.v1.ListSoloKeysResponse
+	(*AddSoloKeyRequest)(nil),           // 21: multisig.v1.AddSoloKeyRequest
+	(*GetNextAccountIndexRequest)(nil),  // 22: multisig.v1.GetNextAccountIndexRequest
+	(*GetNextAccountIndexResponse)(nil), // 23: multisig.v1.GetNextAccountIndexResponse
+	nil,                                 // 24: multisig.v1.MultisigKey.ActivePsbtsEntry
+	nil,                                 // 25: multisig.v1.MultisigKey.InitialPsbtsEntry
+	(*timestamppb.Timestamp)(nil),       // 26: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),               // 27: google.protobuf.Empty
 }
 var file_multisig_v1_multisig_proto_depIdxs = []int32{
-	23, // 0: multisig.v1.MultisigKey.active_psbts:type_name -> multisig.v1.MultisigKey.ActivePsbtsEntry
-	24, // 1: multisig.v1.MultisigKey.initial_psbts:type_name -> multisig.v1.MultisigKey.InitialPsbtsEntry
+	24, // 0: multisig.v1.MultisigKey.active_psbts:type_name -> multisig.v1.MultisigKey.ActivePsbtsEntry
+	25, // 1: multisig.v1.MultisigKey.initial_psbts:type_name -> multisig.v1.MultisigKey.InitialPsbtsEntry
 	2,  // 2: multisig.v1.MultisigGroup.keys:type_name -> multisig.v1.MultisigKey
 	3,  // 3: multisig.v1.MultisigGroup.receive_addresses:type_name -> multisig.v1.AddressInfo
 	3,  // 4: multisig.v1.MultisigGroup.change_addresses:type_name -> multisig.v1.AddressInfo
@@ -1730,43 +1797,44 @@ var file_multisig_v1_multisig_proto_depIdxs = []int32{
 	5,  // 6: multisig.v1.ListGroupsResponse.groups:type_name -> multisig.v1.MultisigGroup
 	5,  // 7: multisig.v1.SaveGroupRequest.group:type_name -> multisig.v1.MultisigGroup
 	5,  // 8: multisig.v1.SaveGroupResponse.group:type_name -> multisig.v1.MultisigGroup
-	25, // 9: multisig.v1.KeyPSBTStatus.signed_at:type_name -> google.protobuf.Timestamp
+	26, // 9: multisig.v1.KeyPSBTStatus.signed_at:type_name -> google.protobuf.Timestamp
 	10, // 10: multisig.v1.MultisigTransaction.key_psbts:type_name -> multisig.v1.KeyPSBTStatus
 	0,  // 11: multisig.v1.MultisigTransaction.status:type_name -> multisig.v1.TxStatus
 	1,  // 12: multisig.v1.MultisigTransaction.type:type_name -> multisig.v1.TxType
-	25, // 13: multisig.v1.MultisigTransaction.created:type_name -> google.protobuf.Timestamp
-	25, // 14: multisig.v1.MultisigTransaction.broadcast_time:type_name -> google.protobuf.Timestamp
+	26, // 13: multisig.v1.MultisigTransaction.created:type_name -> google.protobuf.Timestamp
+	26, // 14: multisig.v1.MultisigTransaction.broadcast_time:type_name -> google.protobuf.Timestamp
 	4,  // 15: multisig.v1.MultisigTransaction.inputs:type_name -> multisig.v1.UtxoDetail
-	11, // 16: multisig.v1.ListTransactionsResponse.transactions:type_name -> multisig.v1.MultisigTransaction
-	11, // 17: multisig.v1.SaveTransactionRequest.transaction:type_name -> multisig.v1.MultisigTransaction
-	11, // 18: multisig.v1.SaveTransactionResponse.transaction:type_name -> multisig.v1.MultisigTransaction
-	18, // 19: multisig.v1.ListSoloKeysResponse.keys:type_name -> multisig.v1.SoloKey
-	18, // 20: multisig.v1.AddSoloKeyRequest.key:type_name -> multisig.v1.SoloKey
-	26, // 21: multisig.v1.MultisigService.ListGroups:input_type -> google.protobuf.Empty
-	7,  // 22: multisig.v1.MultisigService.SaveGroup:input_type -> multisig.v1.SaveGroupRequest
-	9,  // 23: multisig.v1.MultisigService.DeleteGroup:input_type -> multisig.v1.DeleteGroupRequest
-	12, // 24: multisig.v1.MultisigService.ListTransactions:input_type -> multisig.v1.ListTransactionsRequest
-	14, // 25: multisig.v1.MultisigService.GetTransaction:input_type -> multisig.v1.GetTransactionRequest
-	15, // 26: multisig.v1.MultisigService.GetTransactionByTxid:input_type -> multisig.v1.GetTransactionByTxidRequest
-	16, // 27: multisig.v1.MultisigService.SaveTransaction:input_type -> multisig.v1.SaveTransactionRequest
-	26, // 28: multisig.v1.MultisigService.ListSoloKeys:input_type -> google.protobuf.Empty
-	20, // 29: multisig.v1.MultisigService.AddSoloKey:input_type -> multisig.v1.AddSoloKeyRequest
-	21, // 30: multisig.v1.MultisigService.GetNextAccountIndex:input_type -> multisig.v1.GetNextAccountIndexRequest
-	6,  // 31: multisig.v1.MultisigService.ListGroups:output_type -> multisig.v1.ListGroupsResponse
-	8,  // 32: multisig.v1.MultisigService.SaveGroup:output_type -> multisig.v1.SaveGroupResponse
-	26, // 33: multisig.v1.MultisigService.DeleteGroup:output_type -> google.protobuf.Empty
-	13, // 34: multisig.v1.MultisigService.ListTransactions:output_type -> multisig.v1.ListTransactionsResponse
-	11, // 35: multisig.v1.MultisigService.GetTransaction:output_type -> multisig.v1.MultisigTransaction
-	11, // 36: multisig.v1.MultisigService.GetTransactionByTxid:output_type -> multisig.v1.MultisigTransaction
-	17, // 37: multisig.v1.MultisigService.SaveTransaction:output_type -> multisig.v1.SaveTransactionResponse
-	19, // 38: multisig.v1.MultisigService.ListSoloKeys:output_type -> multisig.v1.ListSoloKeysResponse
-	26, // 39: multisig.v1.MultisigService.AddSoloKey:output_type -> google.protobuf.Empty
-	22, // 40: multisig.v1.MultisigService.GetNextAccountIndex:output_type -> multisig.v1.GetNextAccountIndexResponse
-	31, // [31:41] is the sub-list for method output_type
-	21, // [21:31] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	12, // 16: multisig.v1.MultisigTransaction.payees:type_name -> multisig.v1.TxPayee
+	11, // 17: multisig.v1.ListTransactionsResponse.transactions:type_name -> multisig.v1.MultisigTransaction
+	11, // 18: multisig.v1.SaveTransactionRequest.transaction:type_name -> multisig.v1.MultisigTransaction
+	11, // 19: multisig.v1.SaveTransactionResponse.transaction:type_name -> multisig.v1.MultisigTransaction
+	19, // 20: multisig.v1.ListSoloKeysResponse.keys:type_name -> multisig.v1.SoloKey
+	19, // 21: multisig.v1.AddSoloKeyRequest.key:type_name -> multisig.v1.SoloKey
+	27, // 22: multisig.v1.MultisigService.ListGroups:input_type -> google.protobuf.Empty
+	7,  // 23: multisig.v1.MultisigService.SaveGroup:input_type -> multisig.v1.SaveGroupRequest
+	9,  // 24: multisig.v1.MultisigService.DeleteGroup:input_type -> multisig.v1.DeleteGroupRequest
+	13, // 25: multisig.v1.MultisigService.ListTransactions:input_type -> multisig.v1.ListTransactionsRequest
+	15, // 26: multisig.v1.MultisigService.GetTransaction:input_type -> multisig.v1.GetTransactionRequest
+	16, // 27: multisig.v1.MultisigService.GetTransactionByTxid:input_type -> multisig.v1.GetTransactionByTxidRequest
+	17, // 28: multisig.v1.MultisigService.SaveTransaction:input_type -> multisig.v1.SaveTransactionRequest
+	27, // 29: multisig.v1.MultisigService.ListSoloKeys:input_type -> google.protobuf.Empty
+	21, // 30: multisig.v1.MultisigService.AddSoloKey:input_type -> multisig.v1.AddSoloKeyRequest
+	22, // 31: multisig.v1.MultisigService.GetNextAccountIndex:input_type -> multisig.v1.GetNextAccountIndexRequest
+	6,  // 32: multisig.v1.MultisigService.ListGroups:output_type -> multisig.v1.ListGroupsResponse
+	8,  // 33: multisig.v1.MultisigService.SaveGroup:output_type -> multisig.v1.SaveGroupResponse
+	27, // 34: multisig.v1.MultisigService.DeleteGroup:output_type -> google.protobuf.Empty
+	14, // 35: multisig.v1.MultisigService.ListTransactions:output_type -> multisig.v1.ListTransactionsResponse
+	11, // 36: multisig.v1.MultisigService.GetTransaction:output_type -> multisig.v1.MultisigTransaction
+	11, // 37: multisig.v1.MultisigService.GetTransactionByTxid:output_type -> multisig.v1.MultisigTransaction
+	18, // 38: multisig.v1.MultisigService.SaveTransaction:output_type -> multisig.v1.SaveTransactionResponse
+	20, // 39: multisig.v1.MultisigService.ListSoloKeys:output_type -> multisig.v1.ListSoloKeysResponse
+	27, // 40: multisig.v1.MultisigService.AddSoloKey:output_type -> google.protobuf.Empty
+	23, // 41: multisig.v1.MultisigService.GetNextAccountIndex:output_type -> multisig.v1.GetNextAccountIndexResponse
+	32, // [32:42] is the sub-list for method output_type
+	22, // [22:32] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_multisig_v1_multisig_proto_init() }
@@ -1780,7 +1848,7 @@ func file_multisig_v1_multisig_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_multisig_v1_multisig_proto_rawDesc), len(file_multisig_v1_multisig_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

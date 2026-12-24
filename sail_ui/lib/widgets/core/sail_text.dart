@@ -207,6 +207,7 @@ class SailText {
     String label, {
     TextAlign? textAlign,
     bool bold = false,
+    bool italic = false,
     Color? color,
     int? maxLines,
     TextOverflow? overflow,
@@ -219,6 +220,7 @@ class SailText {
           style: SailStyleValues.fourteen.copyWith(
             color: color ?? theme.colors.text,
             fontWeight: bold ? SailStyleValues.boldWeight : null,
+            fontStyle: italic ? FontStyle.italic : null,
           ),
           maxLines: maxLines,
           overflow: overflow,

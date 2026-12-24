@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/wallet/wallet_consolidate.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
@@ -14,6 +15,7 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
+import 'fake_address_book.dart';
 
 final _wallet = WalletData(
   version: 1,
@@ -126,9 +128,6 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_ECASH;
 
   @override
-  String ecashNetworkId = 'ecash';
-
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -154,6 +153,7 @@ void main() {
     GetIt.I.registerSingleton<ConsolidationProvider>(_FakeConsolidation());
     GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
     GetIt.I.registerSingleton<PsbtDraftProvider>(_FakeDrafts());
+    GetIt.I.registerSingleton<AddressBookProvider>(FakeAddressBook());
   });
 
   tearDown(() async {
@@ -293,6 +293,17 @@ void main() {
     expect(find.text('Hidden address label'), findsNothing);
   });
 
+  testWidgets('a coin shows the label the user gave its address in Receive', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
+    final coin = transactions.utxos.first..label = 'Node label';
+    (GetIt.I<AddressBookProvider>() as FakeAddressBook).labels = {coin.address: 'Savings'};
+    await _pump(tester, phone: false, size: const Size(1280, 800));
+
+    expect(find.text('Savings'), findsOneWidget);
+    expect(find.text('Node label'), findsNothing);
+  });
+
   testWidgets('the button is off, with the reason under it, while the last run waits', (tester) async {
     const reason =
         'The last consolidation still waits. Let it confirm, or unfreeze its coins, before you start another.';
@@ -311,6 +322,37 @@ void main() {
     await tester.pump();
     expect(tester.widget<SailButton>(button).disabled, isFalse);
     expect(find.text(reason), findsNothing);
+  });
+
+  testWidgets('the plan button is off while the coin read fails, and comes back after a good read', (tester) async {
+    (GetIt.I<ConsolidationProvider>() as _FakeConsolidation)
+      ..running = false
+      ..startBlockReason = null;
+    for (final phone in [false, true]) {
+      final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions
+        ..error = null
+        ..notifyListeners();
+      await _pump(tester, phone: phone);
+      final button = find.widgetWithText(SailButton, 'Consolidate 3 coins');
+      if (phone) {
+        await tester.scrollUntilVisible(button, 200, scrollable: find.byType(Scrollable).first);
+      }
+      expect(tester.widget<SailButton>(button).disabled, isFalse, reason: 'phone=$phone');
+
+      transactions
+        ..error = 'Bitcoin Core does not answer. Make sure it runs, then try again.'
+        ..notifyListeners();
+      await tester.pump();
+      expect(tester.widget<SailButton>(button).disabled, isTrue, reason: 'phone=$phone');
+      expect(find.textContaining('Bitcoin Core does not answer'), findsOneWidget);
+
+      transactions
+        ..error = null
+        ..notifyListeners();
+      await tester.pump();
+      expect(tester.widget<SailButton>(button).disabled, isFalse, reason: 'phone=$phone');
+    }
+    await tester.binding.setSurfaceSize(null);
   });
 
   testWidgets('the desktop plan is the side panel, and Select all, Clear, Stop and Show sit in "…" menus', (

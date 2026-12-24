@@ -43,7 +43,7 @@ func capturingRPC(t *testing.T, result string) (*Handler, *[]json.RawMessage) {
 	portNum, err := strconv.Atoi(port)
 	require.NoError(t, err)
 
-	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, portNum)}), &params
+	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, portNum)}, nil), &params
 }
 
 func TestMarketCreateSendsRequestObject(t *testing.T) {

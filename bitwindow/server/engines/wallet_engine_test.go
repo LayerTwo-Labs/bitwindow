@@ -343,3 +343,19 @@ func TestWalletEngineLockState(t *testing.T) {
 		require.Equal(t, connectv2.CodeUnauthenticated, connectv2.CodeOf(err))
 	})
 }
+
+func TestDeniabilityPaysAnElectrumWalletAFreshAddress(t *testing.T) {
+	walletEngine, orch := newSeedTestEngine(t)
+	orch.EXPECT().GetNewAddress(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ any, req *orchpb.GetNewAddressRequest) (*orchpb.GetNewAddressResponse, error) {
+			if !req.Fresh {
+				return &orchpb.GetNewAddressResponse{Address: "shown-receive-address"}, nil
+			}
+			return &orchpb.GetNewAddressResponse{Address: "fresh-address"}, nil
+		})
+	engine := &DeniabilityEngine{walletEngine: walletEngine}
+
+	address, err := engine.getNewAddress(t.Context(), WalletTypeElectrum, "electrum")
+	require.NoError(t, err)
+	require.Equal(t, "fresh-address", address, "a hop must not pay the receive address the user shows")
+}

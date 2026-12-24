@@ -47,6 +47,9 @@ func (s *Service) saveSentTx(ctx context.Context, network, walletID string, tx E
 		network, walletID, tx.TxID, tx.Status.BlockTime); err != nil {
 		return fmt.Errorf("save send time of %s: %w", tx.TxID, err)
 	}
+	if err := insertSpends(ctx, dbTx, network, walletID, tx); err != nil {
+		return err
+	}
 	if err := dbTx.Commit(); err != nil {
 		return fmt.Errorf("save sent transaction %s: %w", tx.TxID, err)
 	}
@@ -59,10 +62,12 @@ func (s *Service) deleteSentTx(ctx context.Context, network, walletID, txid stri
 	if db == nil {
 		return errors.New("the wallet database is not open")
 	}
-	if _, err := db.ExecContext(ctx,
-		`DELETE FROM electrum_sent WHERE network = ? AND wallet_id = ? AND txid = ?`,
-		network, walletID, txid); err != nil {
-		return fmt.Errorf("delete sent transaction %s: %w", txid, err)
+	for _, table := range []string{"electrum_sent", "electrum_spends"} {
+		if _, err := db.ExecContext(ctx,
+			"DELETE FROM "+table+" WHERE network = ? AND wallet_id = ? AND txid = ?",
+			network, walletID, txid); err != nil {
+			return fmt.Errorf("delete sent transaction %s: %w", txid, err)
+		}
 	}
 	return nil
 }

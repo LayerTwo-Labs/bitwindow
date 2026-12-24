@@ -58,7 +58,7 @@ class BumpFeeChoices {
       showOverride: preview.canReplace && !hasChange && !pickOutput && hasPayableOutput,
       showAccelerate: showAccelerate,
       showCancel: preview.hasCancel() || (preview.canReplace && preview.cancelReason.isNotEmpty),
-      cancelReason: preview.hasCancel() ? '' : preview.cancelReason,
+      cancelReason: preview.hasCancel() ? '' : reasonSentence(preview.cancelReason),
       reason: _reason(preview, ownsAnOutput: ownsAnOutput, showAccelerate: showAccelerate),
     );
   }
@@ -71,21 +71,32 @@ class BumpFeeChoices {
     if (preview.reason.isEmpty) {
       return '';
     }
+    final reason = reasonSentence(preview.reason);
     if (preview.hasChild && preview.outputs.any((o) => o.isMine && o.spent)) {
-      return '${preview.reason}. Bump the fee of that transaction instead.';
+      return '$reason Bump the fee of that transaction instead.';
     }
     if (showAccelerate) {
-      return '${preview.reason}. We suggest CPFP instead.';
+      return '$reason We suggest CPFP instead.';
     }
     if (!preview.canReplace && preview.notInMempool) {
-      return '${preview.reason}. The node dropped it from its mempool, so CPFP cannot speed it up either. Send it again first.';
+      return '$reason The node dropped it from its mempool, so CPFP cannot speed it up either. Send it again first.';
     }
     if (!preview.canReplace && ownsAnOutput && preview.childReason.isNotEmpty) {
-      return '${preview.reason}. CPFP cannot speed it up either, because ${preview.childReason}.';
+      return '$reason CPFP cannot speed it up either, because ${preview.childReason}.';
     }
     if (!preview.canReplace && !ownsAnOutput) {
-      return '${preview.reason}. This wallet owns no output of it, so CPFP cannot speed it up either.';
+      return '$reason This wallet owns no output of it, so CPFP cannot speed it up either.';
     }
-    return preview.reason;
+    return reason;
   }
+}
+
+/// [reason] from the backend as a sentence: a capital first letter and a period at the end.
+String reasonSentence(String reason) {
+  final text = reason.trim();
+  if (text.isEmpty) {
+    return '';
+  }
+  final capital = '${text[0].toUpperCase()}${text.substring(1)}';
+  return capital.endsWith('.') ? capital : '$capital.';
 }

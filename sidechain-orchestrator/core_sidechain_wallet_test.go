@@ -118,7 +118,7 @@ func (f *fakeCoreNode) answer(method, walletName string, param func(int) string,
 	case "listdescriptors":
 		listed := []any{}
 		for _, desc := range f.descs[walletName] {
-			listed = append(listed, map[string]any{"desc": desc, "active": true, "timestamp": 1})
+			listed = append(listed, map[string]any{"desc": desc, "active": true, "internal": strings.Contains(desc, "/1/*)"), "timestamp": 1})
 		}
 		return map[string]any{"descriptors": listed}, 0, ""
 	}

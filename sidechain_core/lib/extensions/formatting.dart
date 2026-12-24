@@ -1,15 +1,31 @@
 import 'package:intl/intl.dart';
 
-final _defaultFormats = <String, DateFormat>{};
+final _dateFormats = <(String, String), DateFormat>{};
 
-/// The default [DateFormat] of [locale], built on first use.
-DateFormat defaultDateFormat(String locale) => _defaultFormats.putIfAbsent(locale, () => DateFormat(null, locale));
-
-extension FormatTime on DateTime {
-  String format() {
-    return defaultDateFormat(Intl.getCurrentLocale()).format(toLocal());
-  }
+DateFormat _dateFormat(String pattern) {
+  final locale = Intl.getCurrentLocale();
+  return _dateFormats.putIfAbsent((pattern, locale), () => DateFormat(pattern, locale));
 }
+
+/// The local day of [time]: "Today", "Yesterday", "Oct 31", or "Oct 31 2025" in another year.
+String formatDay(DateTime time, {DateTime? now}) {
+  final local = time.toLocal();
+  final at = now ?? DateTime.now();
+  final day = DateTime(local.year, local.month, local.day);
+  if (day == DateTime(at.year, at.month, at.day)) {
+    return 'Today';
+  }
+  if (day == DateTime(at.year, at.month, at.day - 1)) {
+    return 'Yesterday';
+  }
+  return _dateFormat(local.year == at.year ? 'MMM d' : 'MMM d yyyy').format(local);
+}
+
+/// The local clock of [time], as 21:37.
+String formatClock(DateTime time) => _dateFormat('HH:mm').format(time.toLocal());
+
+/// The local day and clock of [time], such as "Today 21:37" or "Oct 31 21:37".
+String formatTime(DateTime time, {DateTime? now}) => '${formatDay(time, now: now)} ${formatClock(time)}';
 
 /// A USD amount: cents under \$1000, whole dollars from \$1000.
 String formatUsd(double usd) {

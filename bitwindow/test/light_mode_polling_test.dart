@@ -51,7 +51,7 @@ void main() {
     await provider.fetch();
 
     expect(rpc.api.statsCalls, 0);
-    expect(provider.error, isNull);
+    expect(provider.error, NetworkProvider.lightModeError);
   });
 
   // A switch to light mode leaves the last reading on the cards and in the
@@ -66,7 +66,7 @@ void main() {
     await provider.fetch();
 
     expect(provider.stats, isNull);
-    expect(provider.error, isNull);
+    expect(provider.error, NetworkProvider.lightModeError);
     expect(provider.bandwidthHistory, isEmpty);
   });
 

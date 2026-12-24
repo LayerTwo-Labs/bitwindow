@@ -92,6 +92,7 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
     $core.Iterable<SpendDestination>? destinations,
     $core.double? feeRateSatVb,
     $core.bool? subtractFeeFromOutputs,
+    $core.Iterable<MultisigHistoryInput>? heldInputs,
   }) {
     final result = CreateSpendPsbtRequest._();
     if (group != null) result.group = group;
@@ -99,6 +100,7 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
     if (destinations != null) result.destinations.addAll(destinations);
     if (feeRateSatVb != null) result.feeRateSatVb = feeRateSatVb;
     if (subtractFeeFromOutputs != null) result.subtractFeeFromOutputs = subtractFeeFromOutputs;
+    if (heldInputs != null) result.heldInputs.addAll(heldInputs);
     return result;
   }
 
@@ -119,6 +121,8 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
     ..pPM<SpendDestination>(3, _omitFieldNames ? '' : 'destinations', subBuilder: SpendDestination.$_createMessage)
     ..aD(4, _omitFieldNames ? '' : 'feeRateSatVb')
     ..aOB(5, _omitFieldNames ? '' : 'subtractFeeFromOutputs')
+    ..pPM<MultisigHistoryInput>(6, _omitFieldNames ? '' : 'heldInputs',
+        subBuilder: MultisigHistoryInput.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -184,6 +188,10 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
   $core.bool hasSubtractFeeFromOutputs() => $_has(4);
   @$pb.TagNumber(5)
   void clearSubtractFeeFromOutputs() => $_clearField(5);
+
+  /// Coins of open drafts. The PSBT does not spend them.
+  @$pb.TagNumber(6)
+  $pb.PbList<MultisigHistoryInput> get heldInputs => $_getList(5);
 }
 
 class CreateSpendPsbtResponse extends $pb.GeneratedMessage {
@@ -712,6 +720,7 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
     $core.Iterable<MultisigHistoryInput>? inputs,
     $fixnum.Int64? feeSats,
     $core.Iterable<$core.int>? signerKeyIndices,
+    $core.Iterable<MultisigHistoryPayee>? payees,
   }) {
     final result = MultisigHistoryTx._();
     if (txid != null) result.txid = txid;
@@ -725,6 +734,7 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
     if (inputs != null) result.inputs.addAll(inputs);
     if (feeSats != null) result.feeSats = feeSats;
     if (signerKeyIndices != null) result.signerKeyIndices.addAll(signerKeyIndices);
+    if (payees != null) result.payees.addAll(payees);
     return result;
   }
 
@@ -751,6 +761,7 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
     ..pPM<MultisigHistoryInput>(10, _omitFieldNames ? '' : 'inputs', subBuilder: MultisigHistoryInput.$_createMessage)
     ..aInt64(11, _omitFieldNames ? '' : 'feeSats')
     ..p<$core.int>(12, _omitFieldNames ? '' : 'signerKeyIndices', $pb.PbFieldType.KU3)
+    ..pPM<MultisigHistoryPayee>(13, _omitFieldNames ? '' : 'payees', subBuilder: MultisigHistoryPayee.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -865,6 +876,76 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
   /// Index in group.keys of each key whose signature is on every group input.
   @$pb.TagNumber(12)
   $pb.PbList<$core.int> get signerKeyIndices => $_getList(10);
+
+  /// Each output that a spend pays, in output order. Empty for a deposit.
+  @$pb.TagNumber(13)
+  $pb.PbList<MultisigHistoryPayee> get payees => $_getList(11);
+}
+
+class MultisigHistoryPayee extends $pb.GeneratedMessage {
+  factory MultisigHistoryPayee({
+    $core.String? address,
+    $fixnum.Int64? amountSats,
+  }) {
+    final result = MultisigHistoryPayee._();
+    if (address != null) result.address = address;
+    if (amountSats != null) result.amountSats = amountSats;
+    return result;
+  }
+
+  MultisigHistoryPayee._();
+
+  factory MultisigHistoryPayee.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MultisigHistoryPayee()..mergeFromBuffer(data, registry);
+  factory MultisigHistoryPayee.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MultisigHistoryPayee()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MultisigHistoryPayee',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'multisiglounge.v1'),
+      createEmptyInstance: MultisigHistoryPayee.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..aInt64(2, _omitFieldNames ? '' : 'amountSats')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MultisigHistoryPayee clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MultisigHistoryPayee copyWith(void Function(MultisigHistoryPayee) updates) =>
+      super.copyWith((message) => updates(message as MultisigHistoryPayee)) as MultisigHistoryPayee;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MultisigHistoryPayee() / MultisigHistoryPayee.new instead')
+  static MultisigHistoryPayee create() => MultisigHistoryPayee._();
+  static $pb.GeneratedMessage $_createMessage() => MultisigHistoryPayee._();
+  @$core.override
+  MultisigHistoryPayee createEmptyInstance() => MultisigHistoryPayee._();
+  @$core.pragma('dart2js:noInline')
+  static MultisigHistoryPayee getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MultisigHistoryPayee>(MultisigHistoryPayee.$_createMessage);
+  static MultisigHistoryPayee? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get amountSats => $_getI64(1);
+  @$pb.TagNumber(2)
+  set amountSats($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAmountSats() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAmountSats() => $_clearField(2);
 }
 
 class RestoreHistoryResponse extends $pb.GeneratedMessage {
@@ -2575,6 +2656,17 @@ class MultisigLoungeServiceApi {
   $async.Future<CreateSpendPsbtResponse> createSpendPsbt($pb.ClientContext? ctx, CreateSpendPsbtRequest request) =>
       _client.invoke<CreateSpendPsbtResponse>(
           ctx, 'MultisigLoungeService', 'CreateSpendPsbt', request, CreateSpendPsbtResponse());
+
+  /// GetGroupBalance returns the balance and UTXOs of the group's watch-only
+  /// wallet. It does not create the wallet: a missing wallet gives NotFound.
+  $async.Future<SyncGroupResponse> getGroupBalance($pb.ClientContext? ctx, SyncGroupRequest request) =>
+      _client.invoke<SyncGroupResponse>(ctx, 'MultisigLoungeService', 'GetGroupBalance', request, SyncGroupResponse());
+
+  /// GetGroupHistory returns the history that RestoreHistory returns. It does
+  /// not create the wallet: a missing wallet gives NotFound.
+  $async.Future<RestoreHistoryResponse> getGroupHistory($pb.ClientContext? ctx, RestoreHistoryRequest request) =>
+      _client.invoke<RestoreHistoryResponse>(
+          ctx, 'MultisigLoungeService', 'GetGroupHistory', request, RestoreHistoryResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

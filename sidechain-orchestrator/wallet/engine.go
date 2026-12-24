@@ -121,7 +121,11 @@ func (e *WalletEngine) CreatePSBT(ctx context.Context, walletID string, req Send
 	if err != nil {
 		return "", err
 	}
-	return b.CreatePSBT(ctx, walletID, req)
+	psbt, err := b.CreatePSBT(ctx, walletID, req)
+	if err != nil {
+		return "", e.svc.ExplainShortfall(ctx, e.backend, walletID, req.RequiredInputs, err)
+	}
+	return psbt, nil
 }
 
 // SignPSBT adds the wallet's signatures to a base64 PSBT.
@@ -194,6 +198,23 @@ func (e *WalletEngine) ElectrumAvailable() bool {
 		return false
 	}
 	return eb.Available()
+}
+
+// BroadcastWalletTx sends a transaction that walletID signed. An Electrum
+// wallet records it as its own send, so balance and history show it at once.
+func (e *WalletEngine) BroadcastWalletTx(ctx context.Context, walletID, txHex string) (string, error) {
+	w := e.svc.GetWalletByID(walletID)
+	if w == nil {
+		return "", fmt.Errorf("wallet %s not found", walletID)
+	}
+	if w.WalletType != WalletTypeElectrum {
+		return e.ChainForWallet(walletID).Broadcast(ctx, txHex)
+	}
+	eb, err := e.electrumBackend()
+	if err != nil {
+		return "", err
+	}
+	return eb.BroadcastSigned(ctx, walletID, txHex)
 }
 
 // RefreshElectrumScan scans an electrum wallet again over its chain source. A

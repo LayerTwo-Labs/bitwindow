@@ -16,10 +16,15 @@ import 'test_utils.dart';
 const _address = 'bcrt1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 
 class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
+  @override
+  String? modelError;
+
   _FakeCheckProvider({this.funded = false});
 
   final bool funded;
   int sweepCalls = 0;
+  int fundCalls = 0;
+  final fundCompleter = Completer<String>();
 
   @override
   List<bwpb.Cheque> checks = [];
@@ -38,7 +43,37 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   );
 
   @override
-  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) {
+  Future<SweepQuote> quoteSweep(String privateKeyWif) async => SweepQuote(
+    privateKeyWif: privateKeyWif,
+    destinationAddress: _address,
+    preview: SweepPreview(
+      address: _address,
+      addressKind: bwpb.SweepAddressKind.SWEEP_ADDRESS_KIND_P2WPKH,
+      amountSats: 210000000,
+      outputCount: 1,
+      feeSatPerVbyte: 1,
+      feeSats: 110,
+      receiveSats: 209999890,
+    ),
+  );
+
+  @override
+  Future<FundQuote> quoteFunding(bwpb.Cheque check) async => FundQuote(
+    walletId: 'wallet-1',
+    address: check.address,
+    amountSats: checkMissingSats(check),
+    feeRateSatPerVbyte: 1,
+    preview: wmpb.PreviewSendResponse(feeSats: Int64(141)),
+  );
+
+  @override
+  Future<String> fundCheck(FundQuote quote) {
+    fundCalls++;
+    return fundCompleter.future;
+  }
+
+  @override
+  Future<SweepChequeResult> sweepCheck(SweepQuote quote) {
     sweepCalls++;
     return sweepCompleter.future;
   }
@@ -64,27 +99,6 @@ class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
 }
 
 class _FakeOrchestratorWallet implements OrchestratorWalletRPC {
-  int sendCalls = 0;
-  final sendCompleter = Completer<wmpb.SendTransactionResponse>();
-
-  @override
-  Future<wmpb.SendTransactionResponse> sendTransaction({
-    required String walletId,
-    required Map<String, int> destinations,
-    double? feeRateSatPerVbyte,
-    int? fixedFeeSats,
-    bool subtractFeeFromAmount = false,
-    String subtractFeeFromAddress = '',
-    String? opReturnMessage,
-    String? opReturnHex,
-    List<bwpb.UnspentOutput>? requiredInputs,
-    bwpb.UnspentOutput? notificationInput,
-    bool allowReplay = false,
-  }) {
-    sendCalls++;
-    return sendCompleter.future;
-  }
-
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -106,6 +120,22 @@ void main() {
     await GetIt.I.reset();
   });
 
+  testWidgets('the page shows the fee before Fund with Wallet', (tester) async {
+    GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider());
+    GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+    GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
+
+    await tester.pumpSailPage(const CheckDetailPage(checkId: 1));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('To the check'), findsOneWidget);
+    expect(find.text('2.10000000 ${activeTicker.symbol}'), findsWidgets);
+    expect(find.text('0.00000141 ${activeTicker.symbol}'), findsOneWidget);
+    expect(find.text('2.10000141 ${activeTicker.symbol}'), findsOneWidget);
+  });
+
   testWidgets('tapping Fund with Wallet twice sends one transaction', (tester) async {
     GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider());
     GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
@@ -119,8 +149,8 @@ void main() {
     await tester.tap(find.text('Fund with Wallet'));
     await tester.tap(find.text('Fund with Wallet'));
 
-    final wallet = GetIt.I.get<OrchestratorRPC>().wallet as _FakeOrchestratorWallet;
-    expect(wallet.sendCalls, 1);
+    final checks = GetIt.I.get<CheckProvider>() as _FakeCheckProvider;
+    expect(checks.fundCalls, 1);
   });
 
   testWidgets('sweep a cheque once on a double click', (tester) async {
@@ -142,7 +172,7 @@ void main() {
     expect(checks.sweepCalls, 1);
   });
 
-  testWidgets('sweep a cheque again after a sweep error', (tester) async {
+  testWidgets('sweep a cheque again after a sweep error and a new read', (tester) async {
     final checks = _FakeCheckProvider(funded: true);
     GetIt.I.registerSingleton<CheckProvider>(checks);
     GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
@@ -159,6 +189,9 @@ void main() {
     expect(find.textContaining('Failed to sweep check'), findsOneWidget);
 
     checks.sweepCompleter = Completer<SweepChequeResult>();
+    await tester.tap(find.text('Sweep Check to Wallet'));
+    await tester.pump();
+    expect(checks.sweepCalls, 1);
     await tester.tap(find.text('Sweep Check to Wallet'));
     checks.sweepCompleter.completeError(Exception('stop'));
     await tester.pump();

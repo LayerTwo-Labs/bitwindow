@@ -310,12 +310,34 @@ class TruthcoinBot {
     report('Sealed a ballot on ${ballot.length} decisions of period $pid');
   }
 
+  /// Reveals each sealed ballot once its period closes, and drops it once the node can no longer count it.
   Future<void> _reveal() async {
     for (final pid in _sealed.toList()..sort()) {
+      final period = await rpc('vote_period', [pid]) as Map<String, dynamic>?;
+      final status = period?['status'];
+      if (status == null || status == 'Resolved') {
+        _sealed.remove(pid);
+        report('Lost the vote of period $pid: the period resolved before the reveal', error: true);
+        continue;
+      }
+      if (status != 'Closed') {
+        continue;
+      }
       try {
         await rpc('vote_reveal', [pid, null, null]);
       } catch (e) {
-        if (!'$e'.toLowerCase().contains('already')) {
+        final message = extractConnectException(e).replaceFirst('Exception: ', '');
+        final lower = message.toLowerCase();
+        if (lower.contains('not revealing')) {
+          continue;
+        }
+        if (lower.contains('no sealed ballot')) {
+          _sealed.remove(pid);
+          report('Lost the vote of period $pid: the node has no sealed ballot', error: true);
+          continue;
+        }
+        if (!lower.contains('already')) {
+          report('Could not reveal the ballot of period $pid: $message', error: true);
           continue;
         }
       }

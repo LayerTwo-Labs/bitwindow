@@ -92,6 +92,14 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.StreamLogsResponse.new,
   );
 
+  /// Stream the log file of a binary: the last lines first, then each new line.
+  static const streamLogFile = connect.Spec(
+    '/$name/StreamLogFile',
+    connect.StreamType.server,
+    orchestratorv1orchestrator.StreamLogFileRequest.new,
+    orchestratorv1orchestrator.StreamLogFileResponse.new,
+  );
+
   /// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
   static const startWithL1 = connect.Spec(
     '/$name/StartWithL1',
@@ -144,26 +152,6 @@ abstract final class OrchestratorService {
     connect.StreamType.unary,
     orchestratorv1orchestrator.GetSnapshotStatusRequest.new,
     orchestratorv1orchestrator.GetSnapshotStatusResponse.new,
-  );
-
-  /// The eCash network published but not switched to yet. Feeds the upgrade
-  /// prompt; pending_network_id is empty when already on the newest one.
-  static const getPendingNetworkGeneration = connect.Spec(
-    '/$name/GetPendingNetworkGeneration',
-    connect.StreamType.unary,
-    orchestratorv1orchestrator.GetPendingNetworkGenerationRequest.new,
-    orchestratorv1orchestrator.GetPendingNetworkGenerationResponse.new,
-  );
-
-  /// Record the user's go-ahead to switch to the published eCash network.
-  /// Nothing is stopped or deleted here: the caller must restart the backends,
-  /// and the switch runs on the next start. Wallets survive, chain history and
-  /// its transactions do not — only call with the user's confirmation.
-  static const confirmPendingNetworkGeneration = connect.Spec(
-    '/$name/ConfirmPendingNetworkGeneration',
-    connect.StreamType.unary,
-    orchestratorv1orchestrator.ConfirmPendingNetworkGenerationRequest.new,
-    orchestratorv1orchestrator.ConfirmPendingNetworkGenerationResponse.new,
   );
 
   /// Shutdown all running binaries.
@@ -385,39 +373,6 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.GetForkStatusResponse.new,
   );
 
-  /// Read the migration plan from the daemon without changes to node files.
-  static const previewECashMigration = connect.Spec(
-    '/$name/PreviewECashMigration',
-    connect.StreamType.unary,
-    orchestratorv1orchestrator.PreviewECashMigrationRequest.new,
-    orchestratorv1orchestrator.PreviewECashMigrationResponse.new,
-  );
-
-  /// Start or resume a migration that continues after the client disconnects.
-  static const startECashMigration = connect.Spec(
-    '/$name/StartECashMigration',
-    connect.StreamType.unary,
-    orchestratorv1orchestrator.StartECashMigrationRequest.new,
-    orchestratorv1orchestrator.StartECashMigrationResponse.new,
-  );
-
-  /// Read the saved migration state from the daemon.
-  static const getECashMigrationStatus = connect.Spec(
-    '/$name/GetECashMigrationStatus',
-    connect.StreamType.unary,
-    orchestratorv1orchestrator.GetECashMigrationStatusRequest.new,
-    orchestratorv1orchestrator.GetECashMigrationStatusResponse.new,
-  );
-
-  /// Stream the GetECashMigrationStatus status. The first frame holds the
-  /// status, later frames only a changed status or a heartbeat.
-  static const watchECashMigrationStatus = connect.Spec(
-    '/$name/WatchECashMigrationStatus',
-    connect.StreamType.server,
-    orchestratorv1orchestrator.WatchECashMigrationStatusRequest.new,
-    orchestratorv1orchestrator.WatchECashMigrationStatusResponse.new,
-  );
-
   /// Read the network the blocks on disk belong to, next to the one the app
   /// runs. The blocks name the chain, so a datadir from another network says so
   /// before a rollback throws the balance away.
@@ -477,5 +432,21 @@ abstract final class OrchestratorService {
     connect.StreamType.unary,
     orchestratorv1orchestrator.SetBallotAutoRevealRequest.new,
     orchestratorv1orchestrator.SetBallotAutoRevealResponse.new,
+  );
+
+  /// Read whether the apps lock chains_config.json against updates.
+  static const getParanoidMode = connect.Spec(
+    '/$name/GetParanoidMode',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.GetParanoidModeRequest.new,
+    orchestratorv1orchestrator.GetParanoidModeResponse.new,
+  );
+
+  /// Turn paranoid mode on or off. The apps read it at their next launch.
+  static const setParanoidMode = connect.Spec(
+    '/$name/SetParanoidMode',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.SetParanoidModeRequest.new,
+    orchestratorv1orchestrator.SetParanoidModeResponse.new,
   );
 }

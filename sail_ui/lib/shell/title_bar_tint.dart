@@ -12,7 +12,9 @@ Future<void> tintTitleBar(SailThemeData theme) async {
   if (kIsWeb || !Platform.isLinux) {
     return;
   }
-  final argb = theme.isClassic ? classicTitleBar(theme.windowColor ?? classicHighlight).toARGB32() : null;
+  final argb = theme.isClassic
+      ? classicTitleBar(theme.windowColor ?? classicHighlight, dark: !theme.isLightMode()).toARGB32()
+      : null;
   if (argb == _sent) {
     return;
   }

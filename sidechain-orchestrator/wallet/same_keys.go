@@ -21,23 +21,21 @@ type walletKeys struct {
 }
 
 func keysOf(w *WalletData, net *chaincfg.Params) (walletKeys, error) {
-	descs, err := WalletDescriptors(w, net)
+	// A legacy twin takes the legacy chain, so it is no copy of w.
+	descs, err := WalletDescriptors(w, true, net)
 	if err != nil {
 		return walletKeys{}, err
 	}
 	out := walletKeys{held: map[string]bool{}}
 	for _, desc := range descs {
-		var keys []string
-		for _, k := range desc.Keys {
-			key, err := extendedKeyID(k.Account)
-			if err != nil {
-				return walletKeys{}, err
-			}
-			keys = append(keys, key)
-			out.held[key] = out.held[key] || k.Account.IsPrivate() || w.HardwareDeviceType() != ""
+		coin, keys, err := coinOf(desc)
+		if err != nil {
+			return walletKeys{}, err
 		}
-		slices.Sort(keys)
-		out.coins = append(out.coins, fmt.Sprintf("%s %d %s", desc.Kind, desc.Threshold, strings.Join(keys, ",")))
+		for i, key := range keys {
+			out.held[key] = out.held[key] || desc.Keys[i].Account.IsPrivate() || w.HardwareDeviceType() != ""
+		}
+		out.coins = append(out.coins, coin)
 	}
 	if w.Multisig != nil {
 		for _, c := range w.Multisig.Cosigners {
@@ -56,6 +54,51 @@ func keysOf(w *WalletData, net *chaincfg.Params) (walletKeys, error) {
 		}
 	}
 	return out, nil
+}
+
+// coinOf names the coins of a descriptor by its kind, threshold and sorted
+// keys, and gives the key of each of its keys in order.
+func coinOf(desc *Descriptor) (string, []string, error) {
+	keys := make([]string, len(desc.Keys))
+	for i, k := range desc.Keys {
+		key, err := extendedKeyID(k.Account)
+		if err != nil {
+			return "", nil, err
+		}
+		keys[i] = key
+	}
+	sorted := slices.Sorted(slices.Values(keys))
+	return fmt.Sprintf("%s %d %s", desc.Kind, desc.Threshold, strings.Join(sorted, ",")), keys, nil
+}
+
+// LegacyTwin reports whether another of wallets is a legacy wallet that signs
+// for the legacy chain of w. Such a twin holds that chain in place of w.
+func LegacyTwin(w *WalletData, wallets []WalletData, net *chaincfg.Params) (bool, error) {
+	if w == nil || w.Master.SeedHex == "" || !slices.Contains(ReceiveKinds(w, false), ScriptLegacy) {
+		return false, nil
+	}
+	desc, err := DescriptorFor(w, ScriptLegacy, net)
+	if err != nil {
+		return false, err
+	}
+	coin, keys, err := coinOf(desc)
+	if err != nil {
+		return false, err
+	}
+	for i := range wallets {
+		other := &wallets[i]
+		if other.ID == w.ID || !slices.Equal(ReceiveKinds(other, true), []ScriptKind{ScriptLegacy}) {
+			continue
+		}
+		have, err := keysOf(other, net)
+		if err != nil {
+			return false, fmt.Errorf("read the keys of wallet %q: %w", other.Name, err)
+		}
+		if slices.Contains(have.coins, coin) && have.held[keys[0]] {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // copies reports whether a wallet with keys k watches only coins that have
@@ -81,6 +124,13 @@ func (s *Service) keyParams() *chaincfg.Params {
 		return config.ChainParamsFor(n)
 	}
 	return &chaincfg.TestNet3Params
+}
+
+// LegacyTwin reports whether another wallet holds the legacy chain of w.
+func (s *Service) LegacyTwin(w *WalletData) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return LegacyTwin(w, s.wallets, s.keyParams())
 }
 
 // extendedKeyID is the public key and chain code, the same for an xprv and its

@@ -147,17 +147,6 @@ func (r *BackendRouter) EnsureAll(ctx context.Context) (int, error) {
 	return r.chain.EnsureAll(ctx)
 }
 
-// ReleaseStranded sends the release to the chain backend. Electrum wallets
-// read their state from the server, so no other backend holds a stranded
-// transaction.
-func (r *BackendRouter) ReleaseStranded(ctx context.Context, retiredLockTimes []uint32) (bool, error) {
-	releaser, ok := r.chain.(StrandedReleaser)
-	if !ok {
-		return true, nil
-	}
-	return releaser.ReleaseStranded(ctx, retiredLockTimes)
-}
-
 func (r *BackendRouter) Balance(ctx context.Context, walletID string) (float64, float64, float64, error) {
 	p, err := r.pick(walletID)
 	if err != nil {
@@ -267,7 +256,11 @@ func (r *BackendRouter) Send(ctx context.Context, walletID string, req SendReque
 	if err != nil {
 		return "", err
 	}
-	return p.Send(ctx, walletID, req)
+	txid, err := p.Send(ctx, walletID, req)
+	if err != nil {
+		return "", r.svc.ExplainShortfall(ctx, p, walletID, req.RequiredInputs, err)
+	}
+	return txid, nil
 }
 
 func (r *BackendRouter) PreviewSend(ctx context.Context, walletID string, req SendRequest) (*SendPreview, error) {
@@ -275,7 +268,11 @@ func (r *BackendRouter) PreviewSend(ctx context.Context, walletID string, req Se
 	if err != nil {
 		return nil, err
 	}
-	return p.PreviewSend(ctx, walletID, req)
+	preview, err := p.PreviewSend(ctx, walletID, req)
+	if err != nil {
+		return nil, r.svc.ExplainShortfall(ctx, p, walletID, req.RequiredInputs, err)
+	}
+	return preview, nil
 }
 
 func (r *BackendRouter) SignTransaction(ctx context.Context, walletID, rawHex string) (*SignRawTransactionResult, error) {

@@ -113,6 +113,7 @@ type ElectrumBackend struct {
 	spends      map[string]uint64        // walletID -> sends folded into the cache, so a walk can tell it is older
 	lastScan    map[string][]byte        // walletID -> last persisted scan bytes (skip rewrites)
 	firstSeen   map[string]int64         // network/walletID/txid -> unix time the wallet first saw it unconfirmed
+	spendsSaved map[string]bool          // network/walletID/txid -> the coins it spends are in electrum_spends
 	// addrSpots holds walletID -> address -> where it sits on the derivation
 	// chains, with the window each chain derives through.
 	addrSpots       map[string]map[string]addressSpot
@@ -172,6 +173,7 @@ func NewElectrumBackend(svc *Service, client ChainDataSource, params ParamsFunc,
 		spends:      make(map[string]uint64),
 		lastScan:    make(map[string][]byte),
 		firstSeen:   make(map[string]int64),
+		spendsSaved: make(map[string]bool),
 
 		addrSpots:       make(map[string]map[string]addressSpot),
 		addrSpotWindows: make(map[string]map[walletChain]uint32),
@@ -288,6 +290,7 @@ type electrumScan struct {
 	byAddr    map[string]scannedAddr
 	keys      mapKeySource
 	watchOnly bool // no seed: addresses derive from an xpub, cannot sign
+	kinds     []ScriptKind
 }
 
 func (s *electrumScan) owns(address string) bool {
@@ -456,6 +459,10 @@ func (p *ElectrumBackend) ListTransactionsRange(ctx context.Context, walletID st
 	}
 
 	txByID := scanTxs(scan)
+	replaced, err := p.replacedTxs(ctx, walletID, txByID)
+	if err != nil {
+		return nil, err
+	}
 
 	now := time.Now().Unix()
 	var rows []WalletTransaction
@@ -464,7 +471,10 @@ func (p *ElectrumBackend) ListTransactionsRange(ctx context.Context, walletID st
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, walletRowsForTx(tx, scan, tip, at)...)
+		for _, row := range walletRowsForTx(tx, scan, tip, at) {
+			row.WalletConflicts = replaced[tx.TxID]
+			rows = append(rows, row)
+		}
 	}
 	dropped, err := p.droppedSends(ctx, walletID, scan, txByID)
 	if err != nil {
@@ -760,7 +770,11 @@ func (p *ElectrumBackend) receiveTarget(walletID string, kind ScriptKind) (*Wall
 	}
 	// Serving a kind the wallet doesn't derive would yield an address it can
 	// neither track nor spend, so reject it rather than silently downgrade.
-	if !lo.Contains(p.receiveKinds(w), target) {
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, ScriptUnknown, err
+	}
+	if !lo.Contains(kinds, target) {
 		return nil, ScriptUnknown, connect.Errorf(
 			connect.CodeUnimplemented,
 			"electrum wallet does not derive %s addresses", target,
@@ -942,12 +956,18 @@ func (p *ElectrumBackend) signAndBroadcast(ctx context.Context, walletID string,
 		p.logRejectedPacket(packet, err)
 		return "", err
 	}
+	return p.broadcastRecorded(ctx, walletID, hexToSend, effect, packet)
+}
+
+// broadcastRecorded saves a signed send, broadcasts it, and folds it into the
+// cached scan, so balance and history show it before the index pushes it.
+func (p *ElectrumBackend) broadcastRecorded(ctx context.Context, walletID, hexToSend string, effect *spendEffect, packet *psbt.Packet) (string, error) {
 	txid, err := signedTxID(hexToSend)
 	if err != nil {
 		return "", err
 	}
 	network := p.svc.Network()
-	sent := buildSentTx(txid, effect, packet, net, time.Now().Unix())
+	sent := buildSentTx(txid, effect, packet, p.params(), time.Now().Unix())
 	if err := p.svc.saveSentTx(ctx, network, walletID, sent, hexToSend); err != nil {
 		return "", err
 	}
@@ -958,13 +978,81 @@ func (p *ElectrumBackend) signAndBroadcast(ctx context.Context, walletID string,
 		}
 		return "", err
 	}
-	txid = broadcastID
-	// We already know exactly what the spend changed — the inputs it consumed and
-	// the change it created — so apply that to the cached scan directly instead of
-	// re-walking the whole wallet over Esplora. Balance/utxo reads reflect the
-	// send immediately; the next block's scan reconciles against the chain.
-	p.applySpend(walletID, txid, effect, packet)
-	return txid, nil
+	p.applySpend(walletID, broadcastID, effect, packet)
+	return broadcastID, nil
+}
+
+// BroadcastSigned sends a transaction the wallet signed outside Send, such as
+// a saved draft, and records it as Send does.
+func (p *ElectrumBackend) BroadcastSigned(ctx context.Context, walletID, txHex string) (string, error) {
+	scan, err := p.scanWallet(ctx, walletID)
+	if err != nil {
+		return "", err
+	}
+	raw, err := hex.DecodeString(txHex)
+	if err != nil {
+		return "", fmt.Errorf("decode signed transaction: %w", err)
+	}
+	var tx wire.MsgTx
+	if err := tx.Deserialize(bytes.NewReader(raw)); err != nil {
+		return "", fmt.Errorf("decode signed transaction: %w", err)
+	}
+	if lo.ContainsBy(scan.addrs, func(a scannedAddr) bool { return holdsTx(a.txs, tx.TxHash().String()) }) {
+		return p.client.Broadcast(ctx, txHex)
+	}
+	effect, err := p.signedTxEffect(ctx, walletID, scan, &tx)
+	if err != nil {
+		return "", err
+	}
+	return p.broadcastRecorded(ctx, walletID, txHex, effect, &psbt.Packet{UnsignedTx: &tx})
+}
+
+// signedTxEffect finds the wallet coins tx spends and the outputs it pays back
+// to the wallet.
+func (p *ElectrumBackend) signedTxEffect(ctx context.Context, walletID string, scan *electrumScan, tx *wire.MsgTx) (*spendEffect, error) {
+	pool := p.spendableUTXOs(scan)
+	effect := &spendEffect{}
+	inputs := make([]RequiredInput, 0, len(tx.TxIn))
+	for _, in := range tx.TxIn {
+		txid, vout := in.PreviousOutPoint.Hash.String(), int(in.PreviousOutPoint.Index)
+		inputs = append(inputs, RequiredInput{TxID: txid, Vout: vout})
+		if u, ok := findUTXO(pool, txid, vout); ok {
+			effect.spent = append(effect.spent, u)
+			continue
+		}
+		prev, err := p.client.Tx(ctx, txid)
+		if err != nil {
+			return nil, fmt.Errorf("read input tx %s: %w", txid, err)
+		}
+		if vout >= len(prev.Vout) {
+			return nil, fmt.Errorf("input %s:%d names no output", txid, vout)
+		}
+		out := prev.Vout[vout]
+		if scan.owns(out.ScriptPubKeyAddress) {
+			effect.spent = append(effect.spent, electrumUTXO{txid: txid, vout: vout, address: out.ScriptPubKeyAddress, amountSats: out.Value})
+			continue
+		}
+		effect.external = append(effect.external, ExternalInput{TxID: txid, Vout: vout, AmountSats: out.Value, ScriptPubKeyHex: out.ScriptPubKey})
+	}
+	if txid, evicted, ok := replacedChain(scan, inputs); ok {
+		effect.replaces, effect.replacedTxID, effect.evicted = true, txid, evicted
+	}
+	for i, out := range tx.TxOut {
+		_, addrs, _, err := txscript.ExtractPkScriptAddrs(out.PkScript, p.params())
+		if err != nil || len(addrs) == 0 {
+			continue
+		}
+		sa, ok := scan.byAddr[addrs[0].EncodeAddress()]
+		if !ok {
+			if sa, ok, err = p.addrPastScan(walletID, scan, addrs[0].EncodeAddress()); err != nil {
+				return nil, err
+			}
+		}
+		if ok {
+			effect.credited = append(effect.credited, walletCredit{addr: sa, sats: out.Value, vout: i})
+		}
+	}
+	return effect, nil
 }
 
 // signedTxID is the txid of a signed transaction in hex.
@@ -1244,6 +1332,7 @@ func copyScan(s *electrumScan) *electrumScan {
 		byAddr:    make(map[string]scannedAddr, len(s.byAddr)),
 		keys:      make(mapKeySource, len(s.keys)),
 		watchOnly: s.watchOnly,
+		kinds:     s.kinds,
 	}
 }
 
@@ -2109,6 +2198,10 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 	if reason := w.cannotSign(signCancel); reason != "" {
 		return &CancelPreview{Reason: reason}, nil
 	}
+	d, err := p.walletDescriptor(w)
+	if err != nil {
+		return nil, err
+	}
 
 	var own []RequiredInput
 	for _, vin := range tx.Vin {
@@ -2140,9 +2233,10 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 		VsizeVBytes:          int64(math.Ceil(float64(tx.Weight) / 4)),
 		OwnInputs:            own,
 		EvictedFeeSats:       evictedSats,
+		InputVsize:           int64(walletInputVsize(d)),
 		IncrementalSatPerKvB: electrumIncrementalSatPerKvB,
 		RateSatPerVB:         rate,
-		ChangeKind:           w.scriptKind(),
+		ChangeKind:           d.Kind,
 		Descendants:          descendants,
 	})
 	return &CancelPreview{Plan: plan, Reason: reason}, nil
@@ -2882,7 +2976,12 @@ func (p *ElectrumBackend) scan(ctx context.Context, walletID string, allowCache 
 	if behind := p.blocksBehind(ctx, network, walletID); behind > 0 {
 		p.svc.syncReporter.publish(walletID, catchupProgress(behind))
 	}
-	for _, kind := range p.receiveKinds(w) {
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, err
+	}
+	scan.kinds = kinds
+	for _, kind := range kinds {
 		derivers, err := p.kindDerivers(w, kind)
 		if err != nil {
 			return nil, err
@@ -3081,6 +3180,17 @@ func (p *ElectrumBackend) lockScan(walletID string) func() {
 // cache after one cheap TipHeight call instead of a full re-walk. Returns nil
 // when there is no cache or a new block has arrived (the caller re-walks once
 // and refreshes the cache).
+// holdsKinds reports whether a scan walked the kinds the wallet owns now. A
+// legacy twin added or removed since then changes them.
+func (p *ElectrumBackend) holdsKinds(walletID string, scan *electrumScan) bool {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return false
+	}
+	kinds, err := p.receiveKinds(w)
+	return err == nil && slices.Equal(kinds, scan.kinds)
+}
+
 func (p *ElectrumBackend) cachedScan(ctx context.Context, walletID string) *electrumScan {
 	p.mu.Lock()
 	scan := p.warmScan[walletID]
@@ -3094,7 +3204,7 @@ func (p *ElectrumBackend) cachedScan(ctx context.Context, walletID string) *elec
 	// TipHeight resolves the current network and can switch it, which drops the
 	// caches — but not this already-checked-out scan.
 	tip, err := p.client.TipHeight(ctx)
-	if gen != p.chainGeneration() {
+	if gen != p.chainGeneration() || !p.holdsKinds(walletID, scan) {
 		return nil
 	}
 	if err != nil {
@@ -3199,8 +3309,16 @@ func (p *ElectrumBackend) rebuildScanFromDisk(network, walletID string, w *Walle
 		keys:      make(mapKeySource),
 		watchOnly: w.IsWatchOnly(),
 	}
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, nil, false
+	}
+	scan.kinds = kinds
 	descByKind := make(map[ScriptKind]*Descriptor)
 	for _, pa := range ps.Addrs {
+		if !lo.Contains(kinds, pa.Kind) {
+			continue
+		}
 		d, ok := descByKind[pa.Kind]
 		if !ok {
 			var err error
@@ -3220,7 +3338,7 @@ func (p *ElectrumBackend) rebuildScanFromDisk(network, walletID string, w *Walle
 		a.txs = pa.Txs
 		scan.addrs = append(scan.addrs, a)
 	}
-	for _, kind := range p.receiveKinds(w) {
+	for _, kind := range kinds {
 		if descByKind[kind] == nil {
 			return nil, nil, false
 		}
@@ -3280,8 +3398,12 @@ func (p *ElectrumBackend) persistScan(network, walletID string, scan *electrumSc
 // chainDeriver derives the address+key at an index of one derivation chain.
 type chainDeriver func(index uint32) (scannedAddr, error)
 
-func (p *ElectrumBackend) receiveKinds(w *WalletData) []ScriptKind {
-	return ReceiveKinds(w)
+func (p *ElectrumBackend) receiveKinds(w *WalletData) ([]ScriptKind, error) {
+	legacyTwin, err := p.svc.LegacyTwin(w)
+	if err != nil {
+		return nil, err
+	}
+	return ReceiveKinds(w, legacyTwin), nil
 }
 
 // kindDerivers returns the external (index 0) and change (index 1) address
@@ -3783,6 +3905,29 @@ func (p *ElectrumBackend) txTime(ctx context.Context, walletID, txid string, sta
 	p.firstSeen[key] = seen
 	p.mu.Unlock()
 	return seen, nil
+}
+
+// replacedTxs stores the coins each new unconfirmed tx of txByID spends, and
+// maps each tx of txByID to the wallet txs it took the place of.
+func (p *ElectrumBackend) replacedTxs(ctx context.Context, walletID string, txByID map[string]EsploraTx) (map[string][]string, error) {
+	network := p.svc.Network()
+	var unsaved []EsploraTx
+	p.mu.Lock()
+	for txid, tx := range txByID {
+		if !tx.Status.Confirmed && !p.spendsSaved[network+"/"+walletID+"/"+txid] {
+			unsaved = append(unsaved, tx)
+		}
+	}
+	p.mu.Unlock()
+	if err := p.svc.saveSpends(ctx, network, walletID, unsaved); err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	for _, tx := range unsaved {
+		p.spendsSaved[network+"/"+walletID+"/"+tx.TxID] = true
+	}
+	p.mu.Unlock()
+	return p.svc.replacedTxs(ctx, network, walletID, txByID)
 }
 
 // walletRowsForTx maps one Esplora tx to listtransactions-style rows: a send

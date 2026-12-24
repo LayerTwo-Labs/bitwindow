@@ -205,6 +205,14 @@ func TestOrchestrator_StatusNotRunning(t *testing.T) {
 	assert.Equal(t, 6009, status.Port)
 }
 
+func TestOrchestrator_StatusCarriesTheSlot(t *testing.T) {
+	o := newTestOrchestrator(t)
+	for _, c := range AllSidechains() {
+		assert.Equal(t, c.Slot, o.Status(c.Name).Slot, c.Name)
+	}
+	assert.Zero(t, o.Status("bitcoind").Slot)
+}
+
 func TestOrchestrator_ListAll(t *testing.T) {
 	o := newTestOrchestrator(t)
 	assert.Equal(t, len(AllDefaults()), len(o.ListAll()))

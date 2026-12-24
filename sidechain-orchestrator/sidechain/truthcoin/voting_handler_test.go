@@ -41,7 +41,7 @@ func votingStubNode(t *testing.T, result string, method, params *string) *Handle
 	require.NoError(t, err)
 	portNum, err := strconv.Atoi(port)
 	require.NoError(t, err)
-	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, portNum)})
+	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, portNum)}, nil)
 }
 
 func TestVotingHandlersCallNodeMethods(t *testing.T) {
@@ -159,7 +159,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 				return resp.Txid, nil
 			},
 			wantMethod: "vote_submit",
-			wantParams: `[[{"decision_id":"002a0001","vote_value":1.0},{"decision_id":"002a0002","vote_value":null}],null]`,
+			wantParams: `[[{"decision_id":"002a0001","vote_value":1.0},{"decision_id":"002a0002","vote_value":null}],null,null]`,
 			wantResult: `votetx`,
 		},
 		{
@@ -207,6 +207,77 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 			wantMethod: "transfer_votecoin",
 			wantParams: `["tNdest",5,2]`,
 			wantResult: `vctx`,
+		},
+		{
+			name:   "TransferVotecoin from a sender",
+			result: `"vctx"`,
+			call: func(ctx context.Context, h *Handler) (string, error) {
+				sender := "tNsender"
+				resp, err := h.TransferVotecoin(ctx, &pb.TransferVotecoinRequest{Dest: "tNdest", VotecoinUnits: 5, Sender: &sender})
+				if err != nil {
+					return "", err
+				}
+				return resp.Txid, nil
+			},
+			wantMethod: "transfer_votecoin",
+			wantParams: `["tNdest",5,null,"tNsender"]`,
+			wantResult: `vctx`,
+		},
+		{
+			name:   "VoterAddresses",
+			result: `[{"address":"tNvoter","votecoin_balance":5,"total_votes":0,"is_active":false}]`,
+			call: func(ctx context.Context, h *Handler) (string, error) {
+				resp, err := h.VoterAddresses(ctx, &pb.VoterAddressesRequest{})
+				if err != nil {
+					return "", err
+				}
+				return resp.VotersJson, nil
+			},
+			wantMethod: "voter_addresses",
+			wantParams: ``,
+			wantResult: `[{"address":"tNvoter","votecoin_balance":5,"total_votes":0,"is_active":false}]`,
+		},
+		{
+			name:   "MarketBuyPreview",
+			result: `{"cost_sats":510,"trading_fee_sats":3,"new_price":0.52}`,
+			call: func(ctx context.Context, h *Handler) (string, error) {
+				resp, err := h.MarketBuyPreview(ctx, &pb.MarketBuyPreviewRequest{MarketId: "m1", OutcomeIndex: 1, SharesAmount: 1000})
+				if err != nil {
+					return "", err
+				}
+				return resp.ResultJson, nil
+			},
+			wantMethod: "market_buy",
+			wantParams: `[{"market_id":"m1","outcome_index":1,"shares_amount":1000,"dry_run":true}]`,
+			wantResult: `{"cost_sats":510,"trading_fee_sats":3,"new_price":0.52}`,
+		},
+		{
+			name:   "MarketSellPreview",
+			result: `{"proceeds_sats":480,"trading_fee_sats":2,"net_proceeds_sats":478,"new_price":0.48}`,
+			call: func(ctx context.Context, h *Handler) (string, error) {
+				resp, err := h.MarketSellPreview(ctx, &pb.MarketSellPreviewRequest{MarketId: "m1", OutcomeIndex: 1, SharesAmount: 1000, SellerAddress: "tNseller"})
+				if err != nil {
+					return "", err
+				}
+				return resp.ResultJson, nil
+			},
+			wantMethod: "market_sell",
+			wantParams: `[{"market_id":"m1","outcome_index":1,"shares_amount":1000,"seller_address":"tNseller","dry_run":true}]`,
+			wantResult: `{"proceeds_sats":480,"trading_fee_sats":2,"net_proceeds_sats":478,"new_price":0.48}`,
+		},
+		{
+			name:   "MarketPriceHistory",
+			result: `[{"height":3,"block_hash":"00","timestamp":1700000000,"prices":[0.5,0.5]}]`,
+			call: func(ctx context.Context, h *Handler) (string, error) {
+				resp, err := h.MarketPriceHistory(ctx, &pb.MarketPriceHistoryRequest{MarketId: "m1"})
+				if err != nil {
+					return "", err
+				}
+				return resp.PointsJson, nil
+			},
+			wantMethod: "market_price_history",
+			wantParams: `["m1"]`,
+			wantResult: `[{"height":3,"block_hash":"00","timestamp":1700000000,"prices":[0.5,0.5]}]`,
 		},
 	}
 

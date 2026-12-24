@@ -39,6 +39,9 @@ class _Overview extends ChangeNotifier implements OverviewViewModel {
   @override
   bool get filtered => false;
 
+  @override
+  bool get walletSigns => true;
+
   final saved = <String, String>{};
   final feeDialog = Completer<void>();
 
@@ -61,9 +64,6 @@ class _Overview extends ChangeNotifier implements OverviewViewModel {
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork get network => BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
-
-  @override
-  String get ecashNetworkId => '';
 
   @override
   String get currentNetworkOptionId => '';

@@ -1955,3 +1955,22 @@ func TestService_CoinNewsTextFromTheChain(t *testing.T) {
 		assert.Equal(t, "http://example.org/\ufffd", comment.Url)
 	}
 }
+
+func TestService_ListOPReturnTexts(t *testing.T) {
+	t.Parallel()
+
+	db := database.Test(t)
+	topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+	require.NoError(t, err)
+	story, err := opreturns.EncodeNewsMessageNewFormat(topic, "QA headline", "QA body")
+	require.NoError(t, err)
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+		{TxID: "news", Vout: 1, Data: story},
+		{TxID: "outside", Vout: 0, Data: []byte("outside op_return")},
+	}))
+	cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db))
+
+	resp, err := cli.ListOPReturnTexts(t.Context(), &miscv1.ListOPReturnTextsRequest{Txids: []string{"news", "outside", "payment"}})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"news": "QA headline", "outside": "outside op_return"}, resp.Texts)
+}

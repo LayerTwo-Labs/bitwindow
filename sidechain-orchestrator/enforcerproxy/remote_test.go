@@ -42,7 +42,7 @@ func testServer(handler http.Handler) *httptest.Server {
 	return server
 }
 
-func TestRemoteForwardsTLSAndTrailers(t *testing.T) {
+func TestRemoteForwardsTLSAndTrailersWithoutCallerSecrets(t *testing.T) {
 	frame := []byte{0, 0, 0, 0, 0}
 	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/enforcer/cusf.mainchain.v1.ValidatorService/GetChainTip", r.URL.Path)

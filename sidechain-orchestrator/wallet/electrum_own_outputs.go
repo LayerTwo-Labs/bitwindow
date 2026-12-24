@@ -43,9 +43,13 @@ func outputsNotOwned(scan *electrumScan) []string {
 
 // chainWindows reports how far each chain of a wallet derives for a lookup: the
 // whole window past the highest index the scan saw in use.
-func (p *ElectrumBackend) chainWindows(w *WalletData, scan *electrumScan) map[walletChain]uint32 {
+func (p *ElectrumBackend) chainWindows(w *WalletData, scan *electrumScan) (map[walletChain]uint32, error) {
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, err
+	}
 	windows := make(map[walletChain]uint32)
-	for _, kind := range p.receiveKinds(w) {
+	for _, kind := range kinds {
 		for _, change := range []bool{false, true} {
 			windows[walletChain{kind, change}] = electrumOwnOutputWindow
 		}
@@ -62,7 +66,7 @@ func (p *ElectrumBackend) chainWindows(w *WalletData, scan *electrumScan) map[wa
 			windows[chain] = end
 		}
 	}
-	return windows
+	return windows, nil
 }
 
 // addressSpots maps each address a wallet derives inside the given windows to
@@ -72,8 +76,12 @@ func (p *ElectrumBackend) addressSpots(w *WalletData, windows map[walletChain]ui
 	if net == nil {
 		return nil, fmt.Errorf("no chain params for this network; cannot derive wallet addresses")
 	}
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, err
+	}
 	spots := make(map[string]addressSpot)
-	for _, kind := range p.receiveKinds(w) {
+	for _, kind := range kinds {
 		d, err := p.walletDescriptorFor(w, kind)
 		if err != nil {
 			return nil, err
@@ -95,7 +103,10 @@ func (p *ElectrumBackend) addressSpots(w *WalletData, windows map[walletChain]ui
 // spotsFor serves the address map from the per-wallet cache, building it again
 // when a chain used an index past the window the cached map covers.
 func (p *ElectrumBackend) spotsFor(walletID string, w *WalletData, scan *electrumScan) (map[string]addressSpot, error) {
-	windows := p.chainWindows(w, scan)
+	windows, err := p.chainWindows(w, scan)
+	if err != nil {
+		return nil, err
+	}
 	p.mu.Lock()
 	spots, covered := p.addrSpots[walletID], p.addrSpotWindows[walletID]
 	p.mu.Unlock()
@@ -103,7 +114,7 @@ func (p *ElectrumBackend) spotsFor(walletID string, w *WalletData, scan *electru
 		return spots, nil
 	}
 	gen := p.chainGeneration()
-	spots, err := p.addressSpots(w, windows)
+	spots, err = p.addressSpots(w, windows)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +130,32 @@ func (p *ElectrumBackend) spotsFor(walletID string, w *WalletData, scan *electru
 	// A wider map can hold an address the last one missed.
 	delete(p.otherAddrs, walletID)
 	return spots, nil
+}
+
+// addrPastScan derives a wallet address the scan does not hold, such as change
+// past the walked window.
+func (p *ElectrumBackend) addrPastScan(walletID string, scan *electrumScan, address string) (scannedAddr, bool, error) {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return scannedAddr{}, false, fmt.Errorf("wallet %s not found", walletID)
+	}
+	spots, err := p.spotsFor(walletID, w, scan)
+	if err != nil {
+		return scannedAddr{}, false, err
+	}
+	spot, ok := spots[address]
+	if !ok {
+		return scannedAddr{}, false, nil
+	}
+	d, err := p.walletDescriptorFor(w, spot.kind)
+	if err != nil {
+		return scannedAddr{}, false, err
+	}
+	a, err := p.deriveAddr(d, spot.change, spot.index)
+	if err != nil {
+		return scannedAddr{}, false, err
+	}
+	return a, a.address == address, nil
 }
 
 // unchecked drops the addresses a previous scan already looked up and did not
@@ -151,10 +188,15 @@ func (p *ElectrumBackend) rememberOther(walletID string, addresses []string) {
 	}
 }
 
-// windowsCover reports whether a built map reaches through every window asked for.
+// windowsCover reports whether a built map holds the chains asked for and no
+// other, and reaches through every window.
 func windowsCover(covered, want map[walletChain]uint32) bool {
+	if len(covered) != len(want) {
+		return false
+	}
 	for chain, end := range want {
-		if covered[chain] < end {
+		reached, ok := covered[chain]
+		if !ok || reached < end {
 			return false
 		}
 	}

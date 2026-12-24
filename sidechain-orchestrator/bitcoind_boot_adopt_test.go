@@ -32,10 +32,7 @@ func fakeCoreFixture(t *testing.T, binary string) *Orchestrator {
 	cfg := o.configs["bitcoind"]
 	cfg.BinaryName = "bitcoind-" + strings.ToLower(strings.ReplaceAll(t.Name(), "/", "-"))
 	o.configs["bitcoind"] = cfg
-
-	target := o.download.ResolveTarget(cfg, o.Network, DownloadOptions{})
-	require.NoError(t, os.MkdirAll(filepath.Dir(target.BinPath), 0o755))
-	require.NoError(t, os.WriteFile(target.BinPath, []byte(binary), 0o755)) //nolint:gosec // a test daemon must be executable
+	installFakeCore(t, o, binary)
 
 	t.Cleanup(func() {
 		_ = o.process.StopAll(context.Background(), true)
@@ -43,6 +40,15 @@ func fakeCoreFixture(t *testing.T, binary string) *Orchestrator {
 	})
 	stopOnCleanup(t, o.process, "bitcoind")
 	return o
+}
+
+// installFakeCore writes binary where the current network boots bitcoind. Each
+// Core variant has its own path, and a network swap can select another variant.
+func installFakeCore(t *testing.T, o *Orchestrator, binary string) {
+	t.Helper()
+	target := o.download.ResolveTarget(o.Configs()["bitcoind"], o.CurrentNetwork(), DownloadOptions{})
+	require.NoError(t, os.MkdirAll(filepath.Dir(target.BinPath), 0o755))
+	require.NoError(t, os.WriteFile(target.BinPath, []byte(binary), 0o755)) //nolint:gosec // a test daemon must be executable
 }
 
 // useCoreChecker makes every bitcoind boot poll checker.
@@ -118,7 +124,7 @@ func (s bootSink) failures(t *testing.T) []string {
 
 const lockConflictError = "bitcoind exited immediately (code 1): exit status 1\n" +
 	"stderr: Error: Cannot obtain a lock on directory /mnt/ecash. " +
-	"Bitcoin Core (eCash betanet) is probably already running."
+	"Bitcoin Core (eCash) is probably already running."
 
 // TestStartBitcoindOnly_AdoptsExternalCoreWhenThePingLoses is the guard for
 // the chain that lost its L1 on every restart. The boot asked the RPC alone

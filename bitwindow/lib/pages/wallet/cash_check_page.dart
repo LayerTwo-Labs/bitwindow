@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/check_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -90,15 +91,12 @@ class _CashCheckForm extends StatefulWidget {
 }
 
 class _CashCheckFormState extends State<_CashCheckForm> {
-  final BitwindowRPC _bitwindowRPC = GetIt.I.get<BitwindowRPC>();
-  final OrchestratorWalletRPC _orchestratorWallet = GetIt.I.get<OrchestratorRPC>().wallet;
   final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
   final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
   final TextEditingController _wifController = TextEditingController();
   bool _isCashing = false;
   bool _isChecking = false;
-  SweepPreview? _preview;
-  String? _destination;
+  SweepQuote? _quote;
   String? _error;
   Timer? _debounce;
 
@@ -116,7 +114,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
     final hasKey = value.trim().isNotEmpty;
     setState(() {
       _error = null;
-      _preview = null;
+      _quote = null;
       _isChecking = hasKey;
     });
     if (hasKey) {
@@ -128,24 +126,14 @@ class _CashCheckFormState extends State<_CashCheckForm> {
   Future<void> _check() async {
     final wif = _wif;
     try {
-      final walletId = _walletReader.activeWalletId;
-      if (walletId == null) {
-        throw Exception('No active wallet');
-      }
-      final destination = (await _orchestratorWallet.getNewAddress(walletId)).address;
-      final preview = await _bitwindowRPC.wallet.previewSweep(wif, destinationAddress: destination);
+      final quote = await _checkProvider.quoteSweep(wif);
       if (!mounted || _wif != wif) {
         return;
       }
       setState(() {
         _isChecking = false;
-        _destination = destination;
-        _preview = preview.hasFunds ? preview : null;
-        _error = !preview.hasFunds
-            ? 'This key holds no coins.'
-            : preview.invalidReason.isEmpty
-            ? null
-            : '${preview.invalidReason[0].toUpperCase()}${preview.invalidReason.substring(1)}.';
+        _quote = quote;
+        _error = quote.problem;
       });
     } catch (e) {
       if (!mounted || _wif != wif) {
@@ -153,7 +141,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
       }
       setState(() {
         _isChecking = false;
-        _error = 'Failed to cash check: $e';
+        _error = 'Failed to cash check: ${errorReason(e)}';
       });
     }
   }
@@ -179,7 +167,8 @@ class _CashCheckFormState extends State<_CashCheckForm> {
             'Paste the private key from the check you received. The funds will be swept to your wallet.',
           ),
           field,
-          if (_preview case final preview?) _SweepPreviewRows(preview: preview, phone: false),
+          if (_quote case final quote? when quote.preview.hasFunds)
+            _SweepPreviewRows(preview: quote.preview, phone: false),
           if (_error != null) SailInlineError(_error!),
           SailButton(
             label: 'Cash Check',
@@ -202,7 +191,8 @@ class _CashCheckFormState extends State<_CashCheckForm> {
           textAlign: phone ? TextAlign.start : TextAlign.center,
         ),
         field,
-        if (_preview case final preview?) _SweepPreviewRows(preview: preview, phone: phone),
+        if (_quote case final quote? when quote.preview.hasFunds)
+          _SweepPreviewRows(preview: quote.preview, phone: phone),
         SailRow(
           spacing: SailStyleValues.padding08,
           mainAxisAlignment: MainAxisAlignment.end,
@@ -225,13 +215,11 @@ class _CashCheckFormState extends State<_CashCheckForm> {
     );
   }
 
-  bool get _canCash => _preview?.invalidReason.isEmpty ?? false;
+  bool get _canCash => _quote?.canSweep ?? false;
 
   Future<void> _cashCheck() async {
-    final wif = _wif;
-    final preview = _preview;
-    final destinationAddress = _destination;
-    if (preview == null || !_canCash || destinationAddress == null) {
+    final quote = _quote;
+    if (quote == null || !quote.canSweep) {
       return;
     }
 
@@ -241,7 +229,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
     });
 
     try {
-      final result = await _checkProvider.sweepCheck(wif, destinationAddress, preview.feeSatPerVbyte);
+      final result = await _checkProvider.sweepCheck(quote);
 
       if (!mounted) {
         return;
@@ -280,7 +268,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
           setState(() => _error = 'Backend wallet not initialized. Please restart the app.');
         }
       } else {
-        setState(() => _error = 'Failed to cash check: $e');
+        setState(() => _error = 'Failed to cash check: ${errorReason(e)}');
       }
     } finally {
       if (mounted) {

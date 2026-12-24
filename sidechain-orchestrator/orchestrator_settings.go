@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,28 +18,9 @@ const orchestratorSettingsFile = "orchestrator_settings.json"
 // OrchestratorSettings is the on-disk shape of orchestrator_settings.json.
 type OrchestratorSettings struct {
 	CoreVariant string `json:"core_variant"`
-	// ECashNetworkID pins the eCash network the user picked from the catalog
-	// ("betanet"). Empty means no pick: the installed conf, then ECashChainID,
-	// then the first catalog entry name the network.
-	ECashNetworkID string `json:"ecash_network_id"`
-	// ECashChainID is the eCash network whose blocks this install holds. The
-	// pick above is the user's choice; this is the record of what runs, and it
-	// outlives the conf sentinel, which a swap to another network strips.
-	ECashChainID string `json:"ecash_chain_id,omitempty"`
 	// SeenNetworkIDs are the catalog ids this install already told the user
 	// about. TakeNewNetworks reports the rest once, then adds them here.
 	SeenNetworkIDs []string `json:"seen_network_ids"`
-	// RewoundBlockHash is the block an eCash switch dropped. Core bars that
-	// branch for good, so a move back to the network it dropped must clear the
-	// mark first.
-	RewoundBlockHash string `json:"rewound_block_hash"`
-	// PendingEnforcerWipe is the eCash network whose enforcer validator chain a
-	// switch left behind. The enforcer keeps one chain per network, not per
-	// fork, so it has to go before the enforcer runs on the new one.
-	PendingEnforcerWipe string `json:"pending_enforcer_wipe,omitempty"`
-	// StrandedReleasedFor is the eCash network whose Core wallets had their
-	// stranded transactions abandoned.
-	StrandedReleasedFor string `json:"stranded_released_for,omitempty"`
 	// ElectrumServerURL overrides the network's default Esplora endpoint for
 	// electrum wallets. Empty means "use the network default".
 	ElectrumServerURL string `json:"electrum_server_url"`
@@ -55,6 +37,8 @@ type OrchestratorSettings struct {
 	// BallotAutoReveal reveals each sealed truthcoin ballot of the wallet once
 	// its period reveals. Default true.
 	BallotAutoReveal bool `json:"ballot_auto_reveal"`
+	// RemoteEnforcerURLs holds the user remote enforcer URL of each network.
+	RemoteEnforcerURLs map[string]string `json:"remote_enforcer_urls,omitempty"`
 	// CoinShiftBTC is how CoinShift follows BTC, by network name ("regtest").
 	CoinShiftBTC map[string]CoinShiftBTCSettings `json:"coinshift_btc,omitempty"`
 	// CoinShiftLTC is how CoinShift follows LTC, by network name ("regtest").
@@ -304,52 +288,6 @@ func (s *SettingsStore) SetTorConfig(enabled bool, proxy string) (bool, string, 
 	return prevEnabled, prevProxy, nil
 }
 
-// ECashNetworkID returns the eCash network the user picked, empty when they
-// picked none.
-func (s *SettingsStore) ECashNetworkID() string {
-	return s.Get().ECashNetworkID
-}
-
-// SetECashNetworkID persists the picked eCash network and returns the previous
-// value.
-func (s *SettingsStore) SetECashNetworkID(id string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	prev := s.current.ECashNetworkID
-	if prev == id {
-		return prev, nil
-	}
-	next := s.current
-	next.ECashNetworkID = id
-	if err := SaveSettings(s.bitwindowDir, next); err != nil {
-		return prev, err
-	}
-	s.current = next
-	return prev, nil
-}
-
-// ECashChainID returns the eCash network whose blocks this install holds,
-// empty when it holds none.
-func (s *SettingsStore) ECashChainID() string {
-	return s.Get().ECashChainID
-}
-
-// SetECashChainID persists the eCash network this install runs.
-func (s *SettingsStore) SetECashChainID(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current.ECashChainID == id {
-		return nil
-	}
-	next := s.current
-	next.ECashChainID = id
-	if err := SaveSettings(s.bitwindowDir, next); err != nil {
-		return err
-	}
-	s.current = next
-	return nil
-}
-
 // SeenNetworkIDs returns the catalog ids this install already told the user
 // about, nil when it told them none yet.
 func (s *SettingsStore) SeenNetworkIDs() []string {
@@ -367,77 +305,6 @@ func (s *SettingsStore) SetSeenNetworkIDs(ids []string) error {
 	}
 	s.current = next
 	return nil
-}
-
-// PendingEnforcerWipe returns the network whose enforcer chain still has to go,
-// empty when none does.
-func (s *SettingsStore) PendingEnforcerWipe() string {
-	return s.Get().PendingEnforcerWipe
-}
-
-// SetPendingEnforcerWipe persists enforcer cleanup a switch could not finish.
-// An empty id clears it.
-func (s *SettingsStore) SetPendingEnforcerWipe(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current.PendingEnforcerWipe == id {
-		return nil
-	}
-	next := s.current
-	next.PendingEnforcerWipe = id
-	if err := SaveSettings(s.bitwindowDir, next); err != nil {
-		return err
-	}
-	s.current = next
-	return nil
-}
-
-// StrandedReleasedFor returns the eCash network whose stranded transactions
-// were released, empty when no release ran.
-func (s *SettingsStore) StrandedReleasedFor() string {
-	return s.Get().StrandedReleasedFor
-}
-
-// SetStrandedReleasedFor persists the eCash network whose stranded
-// transactions were released.
-func (s *SettingsStore) SetStrandedReleasedFor(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current.StrandedReleasedFor == id {
-		return nil
-	}
-	next := s.current
-	next.StrandedReleasedFor = id
-	if err := SaveSettings(s.bitwindowDir, next); err != nil {
-		return err
-	}
-	s.current = next
-	return nil
-}
-
-// RewoundBlockHash returns the block an eCash switch dropped, empty when none.
-func (s *SettingsStore) RewoundBlockHash() string {
-	return s.Get().RewoundBlockHash
-}
-
-// SetRewoundBlockHash persists the block an eCash switch dropped. A rollback
-// uses it to put the previous mark back, so it leaves any drop still waiting
-// alone — that work outlives the switch that failed.
-func (s *SettingsStore) SetRewoundBlockHash(hash string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := s.current
-	next.RewoundBlockHash = hash
-	if err := SaveSettings(s.bitwindowDir, next); err != nil {
-		return err
-	}
-	s.current = next
-	return nil
-}
-
-// CommitRewind records the block a drop barred, so a later switch can lift it.
-func (s *SettingsStore) CommitRewind(hash string) error {
-	return s.SetRewoundBlockHash(hash)
 }
 
 // StratumSettings returns the persisted Stratum target.
@@ -500,4 +367,41 @@ func (s *SettingsStore) SetBallotAutoReveal(enabled bool) error {
 	}
 	s.current = next
 	return nil
+}
+
+// RemoteEnforcerURL returns the user remote enforcer URL of network, or "".
+func (s *SettingsStore) RemoteEnforcerURL(network string) string {
+	return s.Get().RemoteEnforcerURLs[network]
+}
+
+// SetRemoteEnforcerURL persists the user remote enforcer URL of network. An
+// empty url clears it.
+func (s *SettingsStore) SetRemoteEnforcerURL(network, url string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current.RemoteEnforcerURLs[network] == url {
+		return nil
+	}
+	next := s.current
+	next.RemoteEnforcerURLs = withRemoteEnforcerURL(s.current.RemoteEnforcerURLs, network, url)
+	if err := SaveSettings(s.bitwindowDir, next); err != nil {
+		return err
+	}
+	s.current = next
+	return nil
+}
+
+// withRemoteEnforcerURL returns a copy of urls with the url of network set, or
+// removed when url is empty. A reader of the old map never sees a write.
+func withRemoteEnforcerURL(urls map[string]string, network, url string) map[string]string {
+	next := maps.Clone(urls)
+	if url == "" {
+		delete(next, network)
+		return next
+	}
+	if next == nil {
+		next = make(map[string]string)
+	}
+	next[network] = url
+	return next
 }

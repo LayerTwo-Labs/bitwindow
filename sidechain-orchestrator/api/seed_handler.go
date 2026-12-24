@@ -36,7 +36,11 @@ func (h *WalletHandler) exploreWallet(ctx context.Context, req *pb.ExploreSeedRe
 		if w.ID != req.WalletId {
 			continue
 		}
-		out, err := wallet.ExploreWallet(&w, req.BasePath, req.StartIndex, req.Count, h.engine.Network())
+		legacyTwin, err := h.svc.LegacyTwin(&w)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		}
+		out, err := wallet.ExploreWallet(&w, legacyTwin, req.BasePath, req.StartIndex, req.Count, h.engine.Network())
 		if errors.Is(err, wallet.ErrNoSingleSeed) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 		}

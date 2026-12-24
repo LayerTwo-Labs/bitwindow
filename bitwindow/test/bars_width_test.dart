@@ -4,7 +4,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/root_page.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/peers_provider.dart';
-import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:flutter/material.dart';
@@ -61,9 +60,6 @@ class _Bitwindow extends _Connection implements BitwindowRPC {
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
-
-  @override
-  String ecashNetworkId = '';
 
   @override
   bool get networkSupportsSidechains => true;
@@ -207,7 +203,6 @@ void main() {
     GetIt.I.registerSingleton<UpdateProvider>(_Update());
     GetIt.I.registerSingleton<TransactionProvider>(_Transactions());
     GetIt.I.registerSingleton<NotificationProvider>(NotificationProvider());
-    GetIt.I.registerSingleton<ECashMigrationProvider>(ECashMigrationProvider());
     sync = SyncProvider(
       startTimer: false,
       additionalConnection: SyncConnection(rpc: bitwindow, name: 'BitWindow'),

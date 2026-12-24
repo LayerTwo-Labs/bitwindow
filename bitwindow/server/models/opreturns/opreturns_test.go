@@ -837,3 +837,117 @@ func TestListPendingCoinNews_ShowsTheHeadWhileAChunkIsMissing(t *testing.T) {
 	assert.Equal(t, "Head body.", stories[0].Content)
 	assert.Empty(t, stories[0].URL)
 }
+
+func TestTextsByTxIDGivesTheHistoryTextOfTheFirstOPReturn(t *testing.T) {
+	ctx := t.Context()
+	db := database.Test(t)
+	topic := codec.Topic{0xa1, 0xa1, 0xa1, 0xa1}
+	story, err := codec.EncodeStory(codec.Story{Topic: topic, Headline: "QA headline"})
+	require.NoError(t, err)
+	creation, err := codec.EncodeTopicCreation(codec.TopicCreation{Topic: topic, RetentionDays: 7, Name: "US Weekly"})
+	require.NoError(t, err)
+	now := time.Now()
+	height := uint32(102)
+
+	require.NoError(t, Persist(ctx, db, []OPReturn{
+		{TxID: "story", Vout: 1, Data: story, CreatedAt: &now},
+		{TxID: "topic", Vout: 0, Data: creation, Height: &height, CreatedAt: &now},
+		{TxID: "text", Vout: 2, Data: []byte("second"), CreatedAt: &now},
+		{TxID: "text", Vout: 0, Data: []byte("outside op_return"), CreatedAt: &now},
+		{TxID: "binary", Vout: 0, Data: []byte{0x00, 0xff}, CreatedAt: &now},
+	}))
+
+	texts, err := TextsByTxID(ctx, db, []string{"story", "topic", "text", "binary", "unknown"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{
+		"story":  "QA headline",
+		"topic":  "US Weekly",
+		"text":   "outside op_return",
+		"binary": "00ff",
+	}, texts)
+
+	bad, err := codec.EncodeStory(codec.Story{Topic: topic, Headline: "Head\x00line \xff"})
+	require.NoError(t, err)
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: "bad", Vout: 0, Data: bad, CreatedAt: &now}}))
+	many := make([]string, 3*textBatchSize)
+	for i := range many {
+		many[i] = fmt.Sprintf("tx%d", i)
+	}
+	texts, err = TextsByTxID(ctx, db, append(many, "bad", "text"))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"bad": "Head line \ufffd", "text": "outside op_return"}, texts)
+
+	empty, err := TextsByTxID(ctx, db, nil)
+	require.NoError(t, err)
+	assert.Empty(t, empty)
+}
+
+// TestListCoinNews_KeepsStoryWithBadContinuation proves that a continuation
+// that breaks spec §9 is dropped, and the story stays with the chunks before it.
+func TestListCoinNews_KeepsStoryWithBadContinuation(t *testing.T) {
+	t.Parallel()
+	longBody := strings.Repeat("the full body that did not fit in eighty bytes. ", 3)
+	tlvBytes, err := codec.SerialiseTLVs([]codec.TLV{{Tag: codec.TLVBody, Value: []byte(longBody)}})
+	require.NoError(t, err)
+	var authorChunks [][]byte
+	for off := 0; off < len(tlvBytes); off += codec.ContinuationChunk {
+		authorChunks = append(authorChunks, tlvBytes[off:min(off+codec.ContinuationChunk, len(tlvBytes))])
+	}
+	type chunk struct {
+		seq  byte
+		vout uint32
+		data []byte
+	}
+	authored := func(extra ...chunk) []chunk {
+		out := make([]chunk, 0, len(authorChunks)+len(extra))
+		for i, c := range authorChunks {
+			out = append(out, chunk{seq: byte(i), vout: uint32(i + 1), data: c})
+		}
+		return append(out, extra...)
+	}
+	next := byte(len(authorChunks))
+
+	for _, tc := range []struct {
+		name   string
+		chunks []chunk
+		body   string
+	}{
+		{name: "sequence gap", chunks: authored(chunk{seq: next + 3, vout: 20, data: []byte{0x01}}), body: longBody},
+		{name: "bytes that do not decode", chunks: authored(chunk{seq: next, vout: 20, data: []byte{0x01, 0x7f}}), body: longBody},
+		{name: "chunk before the chunk of the seq before", chunks: authored(chunk{seq: next, vout: 0, data: []byte{0x01, 0x00}}), body: longBody},
+		{name: "only a bad chunk", chunks: []chunk{{seq: 0, vout: 1, data: []byte{0xff}}}, body: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			topic := mustTopicID(t, "a1a1a1a1")
+			db := database.Test(t)
+			seedCurrentTopic(t, ctx, db, topic, "Topic", 0, 99)
+			seedCurrentNews(t, ctx, db, topic, "Headline", "", "story1", 0, 100, time.Now())
+
+			var itemID []byte
+			require.NoError(t, db.QueryRowContext(ctx, `SELECT item_id FROM cn_stories`).Scan(&itemID))
+			var head codec.ItemID
+			copy(head[:], itemID)
+			for i, c := range tc.chunks {
+				require.NoError(t, cnstore.Index(ctx, db, cnstore.IndexEnv{
+					Pos: cnstore.BlockPos{
+						BlockHeight: 100,
+						TxIndex:     1,
+						VoutIndex:   c.vout,
+						BlockTime:   time.Now(),
+						TxID:        fmt.Sprintf("%064x", 8000+i),
+					},
+					TypeTag: codec.TypeContinuation,
+					Msg:     &codec.Continuation{Head: head, Seq: c.seq, Chunk: c.data},
+				}))
+			}
+
+			news, err := ListCoinNews(ctx, db)
+			require.NoError(t, err)
+			require.Len(t, news, 1)
+			assert.Equal(t, "Headline", news[0].Headline)
+			assert.Equal(t, tc.body, news[0].Content)
+		})
+	}
+}

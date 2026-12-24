@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
 )
 
@@ -89,7 +90,7 @@ func P2PPortForNetwork(n Network) int {
 	case NetworkMainnet:
 		return 8333
 	case NetworkECash:
-		return 8301
+		return netcatalog.EmbeddedECashP2PPort()
 	case NetworkTestnet:
 		return 18333
 	case NetworkRegtest:

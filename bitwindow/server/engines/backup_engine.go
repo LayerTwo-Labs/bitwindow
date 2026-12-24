@@ -583,6 +583,10 @@ func (e *BackupEngine) exportTransactionsJSON(ctx context.Context) ([]byte, erro
 			if err != nil {
 				return nil, fmt.Errorf("list inputs for transaction %s: %w", tx.ID, err)
 			}
+			payees, err := e.multisigStore.ListTxPayees(ctx, tx.ID)
+			if err != nil {
+				return nil, fmt.Errorf("list payees for transaction %s: %w", tx.ID, err)
+			}
 
 			tm := map[string]interface{}{
 				"id":                 tx.ID,
@@ -629,6 +633,15 @@ func (e *BackupEngine) exportTransactionsJSON(ctx context.Context) ([]byte, erro
 				})
 			}
 			tm["inputs"] = inList
+
+			var payeeList []map[string]interface{}
+			for _, p := range payees {
+				payeeList = append(payeeList, map[string]interface{}{
+					"address":    p.Address,
+					"amountSats": p.AmountSats,
+				})
+			}
+			tm["payees"] = payeeList
 
 			allTxns = append(allTxns, tm)
 		}

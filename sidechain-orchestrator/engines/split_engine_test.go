@@ -155,10 +155,10 @@ func TestSplitEngineTrustsOnlyTheNetworkLocktime(t *testing.T) {
 		wantCalls int
 		wantSplit bool
 	}{
-		{name: "betanet stamp on betanet", network: 499999999, stamped: 499999999},
+		{name: "default stamp on default", network: 499999999, stamped: 499999999},
 		{name: "mainnet stamp on mainnet", network: 499999998, stamped: 499999998},
-		{name: "betanet stamp on mainnet", network: 499999998, stamped: 499999999, wantCalls: 1, wantSplit: true},
-		{name: "mainnet stamp on betanet", network: 499999999, stamped: 499999998, wantCalls: 1, wantSplit: true},
+		{name: "default stamp on mainnet", network: 499999998, stamped: 499999999, wantCalls: 1, wantSplit: true},
+		{name: "mainnet stamp on default", network: 499999999, stamped: 499999998, wantCalls: 1, wantSplit: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -327,6 +327,7 @@ class _MessagesCard extends StatelessWidget {
             ),
             onChanged: (_) => model.onInboxChanged(),
           ),
+          if (model.addressError != null) SailInlineError(model.addressError!),
           if (model.inboxError != null) SailInlineError(model.inboxError!),
           if (review != null) ...[
             SailText.primary13(review.title, bold: true),
@@ -439,7 +440,7 @@ class _ChannelPanel extends StatelessWidget {
                   ? 'The close waits out its window.'
                   : 'It pays out from block ${channel.windowEnd}. Keep the app running until then.',
             ),
-            if (!channel.postedByMe)
+            if (!channel.postedByMe && !channel.hasEvidence)
               SailButton(
                 plainLabel: true,
                 label: 'Accept and pay out now',
@@ -547,7 +548,7 @@ class _TradeForm extends StatelessWidget {
           label: 'Propose trade',
           loading: model.working,
           disabled: !model.canPropose,
-          onPressed: () async => model.propose(channel),
+          onPressed: () async => model.propose(context, channel),
         ),
       ],
     );
@@ -570,6 +571,7 @@ class ChannelsViewModel extends BaseViewModel {
 
   List<OwnChannel> channels = [];
   List<String> addresses = [];
+  String? addressError;
   bool isLoading = false;
   String? loadError;
 
@@ -588,6 +590,9 @@ class ChannelsViewModel extends BaseViewModel {
   ChannelMessage? incoming;
   MessageReview? review;
   String? inboxError;
+
+  /// The openings this wallet built in this session, by channel id.
+  final Map<String, OpenedChannel> _openings = {};
 
   bool buying = true;
   int outcomeIndex = 0;
@@ -628,7 +633,10 @@ class ChannelsViewModel extends BaseViewModel {
     }
     try {
       addresses = await _rpc.getWalletAddresses();
-    } catch (_) {}
+      addressError = null;
+    } catch (e) {
+      addressError = 'Failed to read the wallet addresses: ${extractConnectException(e)}';
+    }
     isLoading = false;
     notifyListeners();
 
@@ -661,14 +669,11 @@ class ChannelsViewModel extends BaseViewModel {
   }
 
   /// A balance in words: "12,000 sats · 400 Yes".
-  String describe(OwnChannel channel, ChannelBalance balance) {
-    final labels = outcomeLabels(channel);
-    return [
-      '${_count(balance.sats)} sats',
-      for (final (index, shares) in balance.shares.indexed)
-        if (shares > 0) '${_count(shares)} ${index < labels.length ? labels[index] : 'shares'}',
-    ].join(' · ');
-  }
+  String describe(OwnChannel channel, ChannelBalance balance) => describeBalance(balance, outcomeLabels(channel));
+
+  List<String> _marketLabels(String marketId) => [
+    for (final outcome in _markets.marketDetails[marketId]?.outcomes ?? []) outcome.label as String,
+  ];
 
   void setBuying(bool value) {
     buying = value;
@@ -715,32 +720,57 @@ class ChannelsViewModel extends BaseViewModel {
     return ok;
   }
 
-  /// Builds a trade, signs its update, and writes the message that offers it.
-  Future<void> propose(OwnChannel channel) async {
+  /// Builds a trade, asks the user, signs its update, and writes the message that offers it.
+  Future<void> propose(BuildContext context, OwnChannel channel) async {
     if (!canPropose) return;
     final other = channel.otherParty;
     if (other == null) return;
+    final shares = _shares;
+    final sats = _sats;
+    final buy = buying;
+    final fee = '${formatCount(channel.stepFeeSats * 2)} sats, paid by ${feeOnMe ? 'you' : 'them'}';
+    final warning = overpriced ? 'This pays more than the shares can ever be worth.' : null;
+    final labels = outcomeLabels(channel);
+    final outcome = outcomeIndex < labels.length ? labels[outcomeIndex] : 'shares';
 
-    final ok = await _run(() async {
+    late ChannelStateData update;
+    late Object? lockIn;
+    final built = await _run(() async {
       final proposal = await _rpc.channelPropose(
         channelId: channel.channelId,
         party: channel.party,
         trade: {
           'outcome_index': outcomeIndex,
-          'shares': buying ? _shares : -_shares,
-          'sats': buying ? _sats : -_sats,
+          'shares': buy ? shares : -shares,
+          'sats': buy ? sats : -sats,
           'fee_payer': feeOnMe ? channel.party : other,
         },
       );
-      final update = await _rpc.channelSign(
-        state: proposal['update'] as Map<String, dynamic>,
-        signer: channel.party,
-      );
+      update = ChannelStateData.parse(proposal['update']);
+      lockIn = proposal['lock_in'];
+    });
+    if (!built || !context.mounted) return;
+
+    final confirmed = await _confirmStep(
+      context,
+      title: 'Propose trade',
+      action: 'Propose',
+      rows: [
+        ('Trade', '${buy ? 'Buy' : 'Sell'} ${formatCount(shares)} $outcome'),
+        (buy ? 'You pay' : 'You receive', '${formatCount(sats)} sats'),
+        ('Price', formatChance(sats / shares)),
+        ('Fee', fee),
+        ('You then hold', describe(channel, update.balances[channel.myIndex])),
+        ('They then hold', describe(channel, update.balances[1 - channel.myIndex])),
+      ],
+      warning: warning,
+    );
+    if (!confirmed) return;
+
+    final ok = await _run(() async {
+      final signed = await _rpc.channelSign(state: update.raw, signer: channel.party);
       _send(
-        ChannelMessage(ChannelMessageKind.propose, channel.channelId, {
-          'update': update,
-          'lock_in': proposal['lock_in'],
-        }),
+        ChannelMessage(ChannelMessageKind.propose, channel.channelId, {'update': signed, 'lock_in': lockIn}),
         'Trade offer ready. Send it, then paste their answer below.',
       );
     });
@@ -792,6 +822,29 @@ class ChannelsViewModel extends BaseViewModel {
 
   /// Pays out the other party's posted state without the wait.
   Future<void> acceptPost(BuildContext context, OwnChannel channel) async {
+    final posted = channel.pendingBalances;
+    final number = channel.pendingNumber;
+    if (posted.length != 2 || number == null) {
+      actionError = 'The node reports no posted state.';
+      notifyListeners();
+      return;
+    }
+    final confirmed = await _confirmStep(
+      context,
+      title: 'Accept their close',
+      action: 'Accept',
+      rows: [
+        ('You get', describe(channel, posted[channel.myIndex])),
+        ('They get', describe(channel, posted[1 - channel.myIndex])),
+        ('Posted state', '$number'),
+        ('Your last state', '${channel.stateNumber}'),
+      ],
+      warning: number < channel.stateNumber
+          ? 'They posted an old state. Do not accept it. The node answers with your later state while it runs.'
+          : null,
+    );
+    if (!confirmed) return;
+
     final ok = await _run(
       () async => _rpc.channelClose(channelId: channel.channelId, closer: channel.party, accept: true),
     );
@@ -805,8 +858,11 @@ class ChannelsViewModel extends BaseViewModel {
   }
 
   Future<void> openChannel(BuildContext context) async {
-    final message = await showOpenChannelDialog(context, addresses: addresses);
-    if (message != null) _send(message, 'The other party puts shares in. Send this for their signature.');
+    final opened = await showOpenChannelDialog(context, addresses: addresses, addressError: addressError);
+    if (opened != null) {
+      _openings[opened.message.channelId] = opened;
+      _send(opened.message, 'The other party puts shares in. Send this for their signature.');
+    }
     await load();
   }
 
@@ -861,6 +917,9 @@ class ChannelsViewModel extends BaseViewModel {
         } on _Refused catch (e) {
           inboxError = e.reason;
           incoming = null;
+        } on FormatException {
+          inboxError = _damaged;
+          incoming = null;
         }
       }
     }
@@ -875,19 +934,25 @@ class ChannelsViewModel extends BaseViewModel {
 
   ChannelStateData _state(ChannelMessage message, String key, {bool signed = true}) {
     final value = message.map(key);
-    final Object? state = signed ? (value?['state']) : value;
-    if (state is! Map<String, dynamic> || state['channel_id'] != message.channelId) {
-      throw const _Refused('The message is damaged. Ask for it again.');
-    }
-    return ChannelStateData(state);
+    final state = ChannelStateData.parse(signed ? (value?['state']) : value);
+    if (state.channelId != message.channelId) throw const _Refused(_damaged);
+    return state;
+  }
+
+  /// The split of [state], refused when its share slots differ from those of [channel].
+  List<ChannelBalance> _split(OwnChannel channel, ChannelStateData state) {
+    final balances = state.balances;
+    final slots = channel.balances.firstOrNull?.shares.length;
+    if (balances.any((balance) => balance.shares.length != slots)) throw const _Refused(_damaged);
+    return balances;
   }
 
   /// What the trade in [next] changes for this party of [channel].
   List<(String, String)> _tradeRows(OwnChannel channel, ChannelStateData next) {
     final now = channel.mine!;
-    final then = next.balances[channel.myIndex];
+    final then = _split(channel, next)[channel.myIndex];
     final labels = outcomeLabels(channel);
-    String signed(int delta, String unit) => '${delta > 0 ? '+' : '−'}${_count(delta.abs())} $unit';
+    String signed(int delta, String unit) => '${delta > 0 ? '+' : '−'}${formatCount(delta.abs())} $unit';
     return [
       for (final (index, shares) in then.shares.indexed)
         if (index < now.shares.length && shares != now.shares[index])
@@ -903,23 +968,33 @@ class ChannelsViewModel extends BaseViewModel {
         final party = message.body['party'];
         final balance = message.map('balance');
         if (party is! String || balance == null || message.map('transaction') == null) {
-          throw const _Refused('The message is damaged. Ask for it again.');
+          throw const _Refused(_damaged);
         }
-        if (!addresses.contains(party)) throw const _Refused('The opening names an address of another wallet.');
+        if (addressError == null && !addresses.contains(party)) {
+          throw const _Refused('The opening names an address of another wallet.');
+        }
         final put = ChannelBalance.fromJson(balance);
         return MessageReview(
           title: 'They ask you to join a channel',
           rows: [
             ('Your address', shortAddress(party)),
-            ('You put in', '${_count(put.sats)} sats · shares ${put.shares.join(' / ')}'),
+            ('You put in', '${formatCount(put.sats)} sats · shares ${put.shares.join(' / ')}'),
           ],
           action: 'Sign the opening',
           warning: 'Your shares move into the channel when it opens.',
         );
       case ChannelMessageKind.openSigned:
-        return const MessageReview(
+        if (message.body['authorization'] == null) throw const _Refused(_damaged);
+        final opened = _openings[message.channelId];
+        if (opened == null) {
+          throw const _Refused('The app does not know the amounts of this opening. Forget it and open it again.');
+        }
+        return MessageReview(
           title: 'They signed the opening',
-          rows: [('Next', 'This wallet sends the opening to the chain')],
+          rows: [
+            ('Market', _markets.marketDetails[opened.marketId]?.title ?? shortAddress(opened.marketId)),
+            ...openingRows(opened.opening, _marketLabels(opened.marketId)),
+          ],
           action: 'Open the channel',
         );
       case ChannelMessageKind.propose:
@@ -951,7 +1026,7 @@ class ChannelsViewModel extends BaseViewModel {
         }
         return MessageReview(
           title: 'They accepted your trade',
-          rows: [('You then hold', describe(channel, update.balances[channel.myIndex]))],
+          rows: [('You then hold', describe(channel, _split(channel, update)[channel.myIndex]))],
           action: 'Finish the trade',
         );
       case ChannelMessageKind.finish:
@@ -959,18 +1034,19 @@ class ChannelsViewModel extends BaseViewModel {
         final lockIn = _state(message, 'lock_in');
         return MessageReview(
           title: 'They finished the trade',
-          rows: [('You now hold', describe(channel, lockIn.balances[channel.myIndex]))],
+          rows: [('You now hold', describe(channel, _split(channel, lockIn)[channel.myIndex]))],
           action: 'Save it',
         );
       case ChannelMessageKind.close:
         final channel = _channelOf(message);
         final close = _state(message, 'state');
         if (!close.isClose) throw const _Refused('The message holds no close.');
+        final split = _split(channel, close);
         return MessageReview(
           title: 'They ask to close the channel',
           rows: [
-            ('You get', describe(channel, close.balances[channel.myIndex])),
-            ('They get', describe(channel, close.balances[1 - channel.myIndex])),
+            ('You get', describe(channel, split[channel.myIndex])),
+            ('They get', describe(channel, split[1 - channel.myIndex])),
           ],
           action: 'Close and pay out',
           warning: close.number < channel.stateNumber ? 'This close is older than your last trade.' : null,
@@ -981,7 +1057,12 @@ class ChannelsViewModel extends BaseViewModel {
   /// Carries out the reviewed message, and writes the answer when there is one.
   Future<void> acceptMessage(BuildContext context) async {
     final message = incoming;
-    if (message == null) return;
+    final reviewed = review;
+    if (message == null || reviewed == null) return;
+    if (message.kind == ChannelMessageKind.openSigned) {
+      final confirmed = await _confirmStep(context, title: 'Open channel', action: 'Open', rows: reviewed.rows);
+      if (!confirmed) return;
+    }
     String? done;
 
     final ok = await _run(() async {
@@ -998,6 +1079,7 @@ class ChannelsViewModel extends BaseViewModel {
           );
         case ChannelMessageKind.openSigned:
           await _rpc.channelSendOpen(channelId: message.channelId, actorProof: message.body['authorization']);
+          _openings.remove(message.channelId);
           done = 'Channel opening sent';
         case ChannelMessageKind.propose:
           final channel = _channelOf(message);
@@ -1053,11 +1135,52 @@ class ChannelsViewModel extends BaseViewModel {
   }
 }
 
+const _damaged = 'The message is damaged. Ask for it again.';
+
+/// Asks before a channel step that moves funds. Answers true on confirm.
+Future<bool> _confirmStep(
+  BuildContext context, {
+  required String title,
+  required String action,
+  required List<(String, String)> rows,
+  String? warning,
+}) async {
+  final confirmed = await showThemedDialog<bool>(
+    context: context,
+    builder: (dialogContext) => SailDialog(
+      title: title,
+      maxWidth: 440,
+      actions: [
+        SailButton(
+          plainLabel: true,
+          label: 'Back',
+          variant: ButtonVariant.secondary,
+          onPressed: () async => Navigator.of(dialogContext).pop(false),
+        ),
+        SailButton(
+          plainLabel: true,
+          label: 'Confirm ${action.toLowerCase()}',
+          onPressed: () async => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+      child: SailColumn(
+        spacing: SailStyleValues.padding12,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SailDetailGroup(
+            children: [for (final (label, value) in rows) SailDetailLine(wrap: true, label: label, value: value)],
+          ),
+          if (warning != null) SailAlert(variant: SailAlertVariant.warning, description: warning),
+        ],
+      ),
+    ),
+  );
+  return confirmed ?? false;
+}
+
 class _Refused implements Exception {
   final String reason;
 
   const _Refused(this.reason);
 }
-
-/// 12000 as 12,000.
-String _count(int value) => value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (match) => '${match[1]},');

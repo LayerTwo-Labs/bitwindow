@@ -858,6 +858,11 @@ class MockTruthcoinRPC extends TruthcoinRPC {
     return Future.value(null);
   }
 
+  @override
+  Future<Map<String, dynamic>> voteSimulate(Map<String, dynamic> scenario) {
+    return Future.value({});
+  }
+
   // Votecoin
   @override
   Future<String> votecoinTransfer({

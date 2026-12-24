@@ -8,7 +8,7 @@ import (
 func TestDefaultConfigHasNoRawBlockPublisher(t *testing.T) {
 	for _, network := range []Network{NetworkECash, NetworkSignet, NetworkRegtest} {
 		m := &BitcoinConfManager{Network: network}
-		if strings.Contains(m.GetDefaultConfig(), "zmqpubrawblock") {
+		if strings.Contains(mustDefaultConfig(t, m), "zmqpubrawblock") {
 			t.Errorf("%s default config publishes raw blocks", network)
 		}
 	}

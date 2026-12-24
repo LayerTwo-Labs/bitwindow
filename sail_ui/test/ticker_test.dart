@@ -7,15 +7,6 @@ void main() {
       expect(tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH), Ticker.ecash);
     });
 
-    test('each eCash test network names its own coin', () {
-      expect(tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, ecashNetworkId: 'betanet'), Ticker.betanet);
-      expect(tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, ecashNetworkId: 'gammanet'), Ticker.ecash);
-    });
-
-    test('an eCash network id only names the eCash network', () {
-      expect(tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_SIGNET, ecashNetworkId: 'betanet'), Ticker.ecash);
-    });
-
     test('only Bitcoin mainnet is Bitcoin', () {
       expect(tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_MAINNET), Ticker.bitcoin);
       for (final n in [
@@ -35,16 +26,12 @@ void main() {
       expect(Ticker.ecash.subunitLabel, 'Szats');
       expect(Ticker.ecash.feeRate, 'szat/vB');
 
-      expect(Ticker.betanet.symbol, 'bECX');
-      expect(Ticker.betanet.subunit, 'szats');
-
       expect(Ticker.bitcoin.symbol, 'BTC');
       expect(Ticker.bitcoin.subunit, 'sats');
       expect(Ticker.bitcoin.feeRate, 'sat/vB');
 
       expect(Ticker.bitcoin.name, 'Bitcoin');
       expect(Ticker.ecash.name, 'eCash');
-      expect(Ticker.betanet.name, 'eCash');
     });
   });
 

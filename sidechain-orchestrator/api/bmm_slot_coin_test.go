@@ -198,9 +198,14 @@ func (w *fakeBidWallet) ListUnspent(
 	return &wpb.ListUnspentResponse{Utxos: utxos}, nil
 }
 
+// GetNewAddress returns the shown receive address until a request asks for a
+// fresh one, as the wallet handler does.
 func (w *fakeBidWallet) GetNewAddress(
-	_ context.Context, _ *wpb.GetNewAddressRequest,
+	_ context.Context, req *wpb.GetNewAddressRequest,
 ) (*wpb.GetNewAddressResponse, error) {
+	if !req.Fresh {
+		return &wpb.GetNewAddressResponse{Address: "shown-receive-address"}, nil
+	}
 	w.addresses++
 	return &wpb.GetNewAddressResponse{
 		Address: fmt.Sprintf("address-%d", w.addresses),

@@ -33,6 +33,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/addressbook"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/cheques"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/deniability"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/preferences"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/transactions"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
@@ -336,11 +337,16 @@ func (s *Server) ListTransactions(ctx context.Context, c *pb.ListTransactionsReq
 		noteMap[n.TxID] = n.Note
 	}
 
+	texts, err := opreturns.TextsByTxID(ctx, s.database, lo.Map(txs, func(tx *pb.WalletTransaction, _ int) string { return tx.Txid }))
+	if err != nil {
+		return nil, err
+	}
 	for _, tx := range txs {
 		if tx.AddressLabel == "" {
 			tx.AddressLabel = labels[tx.Address]
 		}
 		tx.Note = noteMap[tx.Txid]
+		tx.OpReturnText = texts[tx.Txid]
 	}
 	return &pb.ListTransactionsResponse{Transactions: txs}, nil
 }
@@ -829,13 +835,18 @@ func (s *Server) listUnspentElectrum(ctx context.Context, walletID string, label
 	if err != nil {
 		return nil, err
 	}
+	denials, err := deniability.List(ctx, s.database)
+	if err != nil {
+		return nil, fmt.Errorf("electrum: list denials: %w", err)
+	}
 	utxos := make([]*pb.UnspentOutput, 0, len(raw))
 	for _, u := range raw {
 		utxos = append(utxos, &pb.UnspentOutput{
-			Output:    fmt.Sprintf("%s:%d", u.Txid, u.Vout),
-			Address:   u.Address,
-			Label:     labels[u.Address],
-			ValueSats: uint64(u.AmountSats),
+			Output:     fmt.Sprintf("%s:%d", u.Txid, u.Vout),
+			Address:    u.Address,
+			Label:      labels[u.Address],
+			ValueSats:  uint64(u.AmountSats),
+			DenialInfo: s.addDenialInfo(u.Txid, u.Vout, denials),
 		})
 	}
 	return utxos, nil
@@ -878,14 +889,14 @@ func (s *Server) listUnspentBitcoinCore(ctx context.Context, walletID string, la
 			Label:      labels[utxo.Address],
 			ValueSats:  valueSats,
 			IsChange:   false,
-			DenialInfo: s.addDenialInfoForCore(utxo.Txid, int32(utxo.Vout), denials),
+			DenialInfo: s.addDenialInfo(utxo.Txid, int32(utxo.Vout), denials),
 		})
 	}
 
 	return utxosWithInfo, nil
 }
 
-func (s *Server) addDenialInfoForCore(txid string, vout int32, denials []deniability.Denial) *bitwindowdv1.DenialInfo {
+func (s *Server) addDenialInfo(txid string, vout int32, denials []deniability.Denial) *bitwindowdv1.DenialInfo {
 	sort.Slice(denials, func(i, j int) bool {
 		return denials[i].UpdatedAt.Before(denials[j].UpdatedAt)
 	})
@@ -1271,6 +1282,57 @@ func (s *Server) ListCheques(ctx context.Context, c *pb.ListChequesRequest) (*pb
 	for i, ch := range chequeList {
 		pbCheques[i], err = s.chequeToPb(ctx, &ch, unlocked)
 		if err != nil {
+			return nil, keepConnectCode(err)
+		}
+	}
+
+	return &pb.ListChequesResponse{
+		Cheques:   pbCheques,
+		ScanError: scanError,
+	}, nil
+}
+
+// ListChequeStates implements walletv1connect.WalletServiceHandler.
+func (s *Server) ListChequeStates(ctx context.Context, c *pb.ListChequeStatesRequest) (*pb.ListChequesResponse, error) {
+	walletID := c.WalletId
+
+	if _, err := s.walletEngine.GetWalletBackendType(ctx, walletID); err != nil {
+		return nil, fmt.Errorf("get wallet type: %w", err)
+	}
+
+	var scanError string
+	if c.Scan {
+		unlocked, err := s.walletEngine.IsUnlocked(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if unlocked {
+			if _, err := s.chequeEngine.RecoverWallet(ctx, walletID); err != nil {
+				scanError = fmt.Sprintf("find the checks of this wallet on the chain: %s", err)
+			}
+		}
+	}
+
+	stored, err := cheques.List(ctx, s.database, walletID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("list cheques: %s", err)).WithCause(err)
+	}
+	for i := range stored {
+		if stored[i].SweepConfirmed() {
+			continue
+		}
+		if _, err := s.chequeEngine.CheckFunding(ctx, &stored[i]); err != nil {
+			return nil, err
+		}
+	}
+
+	chequeList, err := cheques.List(ctx, s.database, walletID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("list cheques: %s", err)).WithCause(err)
+	}
+	pbCheques := make([]*pb.Cheque, len(chequeList))
+	for i := range chequeList {
+		if pbCheques[i], err = s.chequeToPb(ctx, &chequeList[i], false); err != nil {
 			return nil, keepConnectCode(err)
 		}
 	}

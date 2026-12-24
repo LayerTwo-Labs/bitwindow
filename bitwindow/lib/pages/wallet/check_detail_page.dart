@@ -2,7 +2,7 @@ import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:auto_route/auto_route.dart' hide AutoRouterX;
 import 'package:bitwindow/pages/wallet/wallet_checks.dart';
 import 'package:bitwindow/providers/check_provider.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:collection/collection.dart';
@@ -17,8 +17,6 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 class CheckDetailViewModel extends BaseViewModel {
   Logger get log => GetIt.I.get<Logger>();
   final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
-  final TransactionProvider _transactionProvider = GetIt.I.get<TransactionProvider>();
-  final OrchestratorWalletRPC _orchestratorWallet = GetIt.I.get<OrchestratorRPC>().wallet;
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
   final int checkId;
 
@@ -27,11 +25,31 @@ class CheckDetailViewModel extends BaseViewModel {
   @override
   String? modelError;
   String? actionError;
+  String? fundError;
   bool _funding = false;
+  FundQuote? _fundQuote;
+  String? _fundQuotedKey;
+  bool _fundQuoting = false;
   bool _sweeping = false;
+  SweepQuote? _sweepQuote;
+  String? _quotedKey;
+  bool _quoting = false;
 
   Cheque? get check => _check;
+
+  /// Why the last read of the checks of this wallet failed, or null.
+  String? get readError => _checkProvider.modelError;
+
+  /// What Sweep Check to Wallet moves and its fee, or null while it is read.
+  SweepQuote? get sweepQuote => _sweepQuote;
+  bool get isQuoting => _quoting;
+  bool get canSweep => !_sweeping && !_quoting;
   bool get isLoading => _isLoading;
+
+  /// What Fund with Wallet pays and its fee, or null while it is read.
+  FundQuote? get fundQuote => _fundQuote;
+  bool get isFundQuoting => _fundQuoting;
+  bool get canFund => !_funding && !_fundQuoting;
 
   CheckDetailViewModel(this.checkId) {
     _check = _checkProvider.checks.firstWhereOrNull((c) => c.id.toInt() == checkId);
@@ -54,11 +72,83 @@ class CheckDetailViewModel extends BaseViewModel {
       modelError = null;
     } catch (e) {
       _check = null;
-      modelError = e.toString().contains('cheque not found') ? 'Check not found' : 'Failed to load check: $e';
+      modelError = e.toString().contains('cheque not found')
+          ? 'Check not found'
+          : 'Failed to load check: ${errorReason(e)}';
     }
 
     _isLoading = false;
     notifyListeners();
+    await Future.wait([_quoteSweep(), _quoteFunding()]);
+  }
+
+  /// Reads the payment of the sats the check still needs again when they change.
+  Future<void> _quoteFunding() async {
+    final check = _check;
+    final missing = check == null || check.sweptTxid.isNotEmpty ? 0 : checkMissingSats(check);
+    final key = missing > 0 ? '${check!.address}:$missing:${check.fundedTxids.join(',')}' : null;
+    if (key == _fundQuotedKey || _funding) {
+      return;
+    }
+    _fundQuotedKey = key;
+    _fundQuote = null;
+    fundError = null;
+    if (key == null) {
+      notifyListeners();
+      return;
+    }
+    _fundQuoting = true;
+    notifyListeners();
+    try {
+      final quote = await _checkProvider.quoteFunding(check!);
+      if (_fundQuotedKey == key) {
+        _fundQuote = quote;
+      }
+    } catch (e) {
+      if (_fundQuotedKey == key) {
+        _fundQuotedKey = null;
+        fundError = 'Failed to read the payment: ${errorReason(e)}';
+      }
+    } finally {
+      if (_fundQuotedKey == key || _fundQuotedKey == null) {
+        _fundQuoting = false;
+      }
+      notifyListeners();
+    }
+  }
+
+  /// Reads the sweep of the coins on the check again when they change.
+  Future<void> _quoteSweep() async {
+    final check = _check;
+    final holdsCoins = check != null && check.sweptTxid.isEmpty && check.onCheckSats > 0;
+    final wif = holdsCoins && check.hasPrivateKeyWif() ? check.privateKeyWif : '';
+    final key = wif.isEmpty ? null : '$wif:${check!.onCheckSats}:${check.fundedTxids.join(',')}';
+    if (key == _quotedKey || _sweeping) {
+      return;
+    }
+    _quotedKey = key;
+    _sweepQuote = null;
+    if (key == null) {
+      notifyListeners();
+      return;
+    }
+    _quoting = true;
+    _setActionError(null);
+    try {
+      final quote = await _checkProvider.quoteSweep(wif);
+      if (_quotedKey == key) {
+        _sweepQuote = quote;
+        actionError = quote.problem;
+      }
+    } catch (e) {
+      if (_quotedKey == key) {
+        _quotedKey = null;
+        actionError = 'Failed to read the sweep: ${errorReason(e)}';
+      }
+    } finally {
+      _quoting = false;
+      notifyListeners();
+    }
   }
 
   @override
@@ -79,29 +169,25 @@ class CheckDetailViewModel extends BaseViewModel {
     showSailToast(context, 'Transaction ID copied to clipboard');
   }
 
+  /// Pays the quote that the screen shows. With no quote, it reads the
+  /// payment again, so the user sees the numbers before a send.
   /// [onDone] runs after the funding transaction is sent.
   Future<void> fundWithWallet(BuildContext context, {required VoidCallback onDone}) async {
-    if (_check == null || _funding) {
+    if (_check == null || _funding || _fundQuoting) {
+      return;
+    }
+    final quote = _fundQuote;
+    if (quote == null) {
+      _fundQuotedKey = null;
+      await _quoteFunding();
       return;
     }
 
     _funding = true;
-    _setActionError(null);
+    fundError = null;
+    notifyListeners();
     try {
-      final walletId = _walletReader.activeWalletId;
-      if (walletId == null) {
-        throw Exception('No active wallet');
-      }
-
-      final amountSats = checkMissingSats(_check!);
-      if (amountSats <= 0) {
-        throw Exception('The check is already funded');
-      }
-
-      final txid = (await _orchestratorWallet.sendTransaction(
-        walletId: walletId,
-        destinations: {_check!.address: amountSats},
-      )).txid;
+      final txid = await _checkProvider.fundCheck(quote);
 
       final network = GetIt.I.get<BitcoinConfProvider>().network;
       GetIt.I.get<NotificationProvider>().add(
@@ -116,9 +202,12 @@ class CheckDetailViewModel extends BaseViewModel {
       }
       onDone();
     } catch (e) {
-      _setActionError('Failed to fund check: $e');
+      _fundQuote = null;
+      _fundQuotedKey = null;
+      fundError = 'Failed to fund check: ${errorReason(e)}';
     } finally {
       _funding = false;
+      notifyListeners();
     }
   }
 
@@ -129,7 +218,13 @@ class CheckDetailViewModel extends BaseViewModel {
 
   /// [onDone] runs after the sweep transaction is sent.
   Future<void> sweepCheck(BuildContext context, {required VoidCallback onDone}) async {
-    if (_sweeping) {
+    if (_sweeping || _quoting) {
+      return;
+    }
+    if (!(_sweepQuote?.canSweep ?? false) && (_check?.privateKeyWif.isNotEmpty ?? false)) {
+      // After a failed read or a refused quote the user sees the new numbers before a sweep.
+      _quotedKey = null;
+      await _quoteSweep();
       return;
     }
 
@@ -146,21 +241,19 @@ class CheckDetailViewModel extends BaseViewModel {
       return;
     }
 
-    _setActionError(null);
-    final destinationAddress = _transactionProvider.address;
-    if (destinationAddress.isEmpty) {
-      _setActionError('No receive address available');
-      return;
-    }
-
     if (!_check!.hasPrivateKeyWif() || _check!.privateKeyWif.isEmpty) {
       _setActionError('Private key not available - wallet may be locked');
       return;
     }
 
+    final quote = _sweepQuote;
+    if (quote == null || !quote.canSweep) {
+      return;
+    }
+
+    _setActionError(null);
     try {
-      // 0 means "use the backend's electrum fee estimate".
-      final txid = (await _checkProvider.sweepCheck(_check!.privateKeyWif, destinationAddress, 0)).txid;
+      final txid = (await _checkProvider.sweepCheck(quote)).txid;
 
       if (!context.mounted) {
         return;
@@ -191,7 +284,9 @@ class CheckDetailViewModel extends BaseViewModel {
           _setActionError('Backend wallet not initialized. Please restart the app.');
         }
       } else {
-        _setActionError('Failed to sweep check: $e');
+        _sweepQuote = null;
+        _quotedKey = null;
+        _setActionError('Failed to sweep check: ${errorReason(e)}');
       }
     }
   }
@@ -307,6 +402,11 @@ class CheckDetailPage extends StatelessWidget {
                                 SailText.primary13(swept ? 'Swept' : _statusLabel(check)),
                               ],
                             ),
+                            if (model.readError case final error?)
+                              SizedBox(
+                                width: buttonWidth,
+                                child: SailInlineError('Failed to read the checks: $error'),
+                              ),
                             if (!awaitingFunding)
                               SizedBox(
                                 width: phone ? double.infinity : 520,
@@ -401,30 +501,35 @@ class CheckDetailPage extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                            if (awaitingFunding)
+                            if (model.fundQuote case final quote? when awaitingFunding || partlyFunded)
+                              SizedBox(
+                                width: phone ? double.infinity : 520,
+                                child: CheckFundPreview(quote: quote),
+                              ),
+                            if (awaitingFunding || partlyFunded)
                               SizedBox(
                                 width: buttonWidth,
-                                child: SailButton(
-                                  label: 'Fund with Wallet',
-                                  onPressed: () async =>
-                                      model.fundWithWallet(context, onDone: () => Navigator.of(context).pop()),
+                                child: _FundButton(
+                                  model: model,
+                                  partlyFunded: partlyFunded,
+                                  onDone: () => Navigator.of(context).pop(),
                                 ),
                               ),
-                            if (partlyFunded)
+                            if (model.fundError != null && (awaitingFunding || partlyFunded))
+                              SizedBox(width: buttonWidth, child: SailInlineError(model.fundError!)),
+                            if (model.sweepQuote case final quote?
+                                when !swept && check.onCheckSats > 0 && quote.preview.hasFunds)
                               SizedBox(
-                                width: buttonWidth,
-                                child: SailButton(
-                                  label: 'Fund the Rest with Wallet',
-                                  variant: ButtonVariant.secondary,
-                                  onPressed: () async =>
-                                      model.fundWithWallet(context, onDone: () => Navigator.of(context).pop()),
-                                ),
+                                width: phone ? double.infinity : 520,
+                                child: CheckSweepPreview(preview: quote.preview),
                               ),
                             if (!swept && check.onCheckSats > 0)
                               SizedBox(
                                 width: buttonWidth,
                                 child: SailButton(
                                   label: 'Sweep Check to Wallet',
+                                  loading: model.isQuoting,
+                                  disabled: !model.canSweep,
                                   onPressed: () async =>
                                       model.sweepCheck(context, onDone: () => Navigator.of(context).pop()),
                                 ),
@@ -444,13 +549,6 @@ class CheckDetailPage extends StatelessWidget {
       },
     );
   }
-}
-
-/// The sats the check address still needs to hold the check amount.
-int checkMissingSats(Cheque check) {
-  final onCheck = check.hasActualAmountSats() ? check.actualAmountSats.toInt() : 0;
-  final missing = check.expectedAmountSats.toInt() - onCheck;
-  return missing > 0 ? missing : 0;
 }
 
 String formatCheckSats(int sats) => '${(sats / 100000000).toStringAsFixed(8)} ${activeTicker.symbol}';
@@ -613,6 +711,7 @@ class _CheckPanelBody extends StatelessWidget {
     final colors = SailTheme.of(context).colors;
     final swept = check.sweptTxid.isNotEmpty;
     final awaitingFunding = !swept && check.fundedTxids.isEmpty;
+    final partlyFunded = !swept && check.fundedTxids.isNotEmpty && !check.funded;
     final funded = check.hasActualAmountSats() ? check.actualAmountSats.toInt() : 0;
     final cashed = check.cashedSats.toInt();
     final holdsCoins = !swept && check.onCheckSats > 0;
@@ -628,14 +727,17 @@ class _CheckPanelBody extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: SailStatusPill(label: checkStatusLabel(check), tone: checkStatusTone(check)),
         ),
-        if (awaitingFunding)
-          SailButton(
-            label: 'Fund with Wallet',
-            onPressed: () async => model.fundWithWallet(context, onDone: onClose),
-          ),
+        if (model.fundQuote case final quote? when awaitingFunding || partlyFunded) CheckFundPreview(quote: quote),
+        if (awaitingFunding || partlyFunded)
+          _FundButton(model: model, partlyFunded: partlyFunded, onDone: () => onClose()),
+        if (model.fundError != null && (awaitingFunding || partlyFunded)) SailInlineError(model.fundError!),
+        if (model.sweepQuote case final quote? when holdsCoins && quote.preview.hasFunds)
+          CheckSweepPreview(preview: quote.preview),
         if (holdsCoins)
           SailButton(
             label: 'Sweep Check to Wallet',
+            loading: model.isQuoting,
+            disabled: !model.canSweep,
             onPressed: () async => model.sweepCheck(context, onDone: () => onClose()),
           ),
         if (model.actionError != null) SailInlineError(model.actionError!),
@@ -728,6 +830,64 @@ class _CheckPanelBody extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// What a sweep of the check moves, its fee and what the wallet receives.
+class CheckSweepPreview extends StatelessWidget {
+  final SweepPreview preview;
+
+  const CheckSweepPreview({super.key, required this.preview});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailDetailGroup(
+      fill: SailDetailFill.canvas,
+      children: [
+        SailDetailLine(wrap: true, label: 'On the check', value: formatCheckSats(preview.amountSats)),
+        SailDetailLine(wrap: true, label: 'Network fee', value: formatCheckSats(preview.feeSats)),
+        SailDetailLine(wrap: true, label: 'You receive', value: formatCheckSats(preview.receiveSats)),
+      ],
+    );
+  }
+}
+
+/// What Fund with Wallet pays to the check, its fee, and what leaves the wallet.
+class CheckFundPreview extends StatelessWidget {
+  final FundQuote quote;
+
+  const CheckFundPreview({super.key, required this.quote});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailDetailGroup(
+      fill: SailDetailFill.canvas,
+      children: [
+        SailDetailLine(wrap: true, label: 'To the check', value: formatCheckSats(quote.amountSats)),
+        SailDetailLine(wrap: true, label: 'Network fee', value: formatCheckSats(quote.feeSats)),
+        SailDetailLine(wrap: true, label: 'From your wallet', value: formatCheckSats(quote.totalSats)),
+      ],
+    );
+  }
+}
+
+/// Fund with Wallet, or Fund the Rest with Wallet for a check that holds part of its amount.
+class _FundButton extends StatelessWidget {
+  final CheckDetailViewModel model;
+  final bool partlyFunded;
+  final VoidCallback onDone;
+
+  const _FundButton({required this.model, required this.partlyFunded, required this.onDone});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailButton(
+      label: partlyFunded ? 'Fund the Rest with Wallet' : 'Fund with Wallet',
+      variant: partlyFunded ? ButtonVariant.secondary : ButtonVariant.primary,
+      loading: model.isFundQuoting,
+      disabled: !model.canFund,
+      onPressed: () async => model.fundWithWallet(context, onDone: onDone),
     );
   }
 }

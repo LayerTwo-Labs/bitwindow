@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:truthcoin/models/market_creation.dart';
 
@@ -93,13 +94,14 @@ void main() {
       final draft = NewDecisionDraft(periodIndex: 3)
         ..type = NewDecisionType.category
         ..header.text = 'Which chain wins?'
-        ..optionLabels.text = 'Thunder';
+        ..optionLabels[0].text = 'Thunder';
 
       expect(draft.error, 'Write 2 or more option labels.');
 
-      draft.optionLabels.text = 'Thunder, BitNames , ';
+      draft.optionLabels[1].text = ' Paris, Texas ';
+      draft.optionLabels.add(TextEditingController());
       expect(draft.error, null);
-      expect(draft.toDimension()['option_labels'], ['Thunder', 'BitNames']);
+      expect(draft.toDimension()['option_labels'], ['Thunder', 'Paris, Texas']);
       expect(draft.outcomeCount, 2);
     });
 

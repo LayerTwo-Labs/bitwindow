@@ -39,9 +39,12 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Balance implements BalanceProvider {
+class _Balance extends ChangeNotifier implements BalanceProvider {
   @override
   double balance = 1.5;
+
+  @override
+  String? error;
 
   @override
   Future<void> fetch() async {}
@@ -51,6 +54,9 @@ class _Balance implements BalanceProvider {
 }
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  String? coinsError;
+
   @override
   List<UnspentOutput> utxos = [UnspentOutput(output: 'aa:0', valueSats: Int64(150000000), safe: true)];
 
@@ -155,6 +161,7 @@ class _Orchestrator implements OrchestratorRPC {
 
 class _DepositWallet implements WalletAPI {
   final deposits = <({String walletId, int slot, String destination, double amount, double fee})>[];
+  Object? refusal;
 
   @override
   Future<String> createSidechainDeposit(
@@ -164,6 +171,9 @@ class _DepositWallet implements WalletAPI {
     double amount,
     double fee,
   ) async {
+    if (refusal case final error?) {
+      throw error;
+    }
     deposits.add((walletId: walletId, slot: slot, destination: destination, amount: amount, fee: fee));
     return 'txid-1';
   }
@@ -396,6 +406,16 @@ void main() {
       expect(model.depositError, isNull);
     });
 
+    test('a refused deposit shows the reason of the server, with no class name', () async {
+      bitwindow.wallet.refusal = WalletException('slot 9 holds no active sidechain');
+      model.recipients.single.addressController.text = _address;
+      model.recipients.single.amountController.text = '0.25';
+
+      await model.depositNow();
+
+      expect(model.depositShownError, 'Could not create deposit: slot 9 holds no active sidechain');
+    });
+
     test('a deposit above the balance deposits nothing', () async {
       model.recipients.single.addressController.text = _address;
       model.recipients.single.amountController.text = '1.5';
@@ -403,6 +423,20 @@ void main() {
       await model.depositNow();
 
       expect(model.sendError, 'The amount and the fee are more than the available balance');
+      expect(bitwindow.wallet.deposits, isEmpty);
+    });
+
+    test('a deposit while the balance read fails shows the failure and deposits nothing', () async {
+      const down = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+      (GetIt.I<BalanceProvider>() as _Balance)
+        ..balance = 100
+        ..error = down;
+      model.recipients.single.addressController.text = _address;
+      model.recipients.single.amountController.text = '1.5';
+
+      await model.depositNow();
+
+      expect(model.sendError, down);
       expect(bitwindow.wallet.deposits, isEmpty);
     });
   });

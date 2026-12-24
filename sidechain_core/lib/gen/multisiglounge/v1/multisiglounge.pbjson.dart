@@ -38,6 +38,7 @@ const CreateSpendPsbtRequest$json = {
     {'1': 'destinations', '3': 3, '4': 3, '5': 11, '6': '.multisiglounge.v1.SpendDestination', '10': 'destinations'},
     {'1': 'fee_rate_sat_vb', '3': 4, '4': 1, '5': 1, '10': 'feeRateSatVb'},
     {'1': 'subtract_fee_from_outputs', '3': 5, '4': 1, '5': 8, '10': 'subtractFeeFromOutputs'},
+    {'1': 'held_inputs', '3': 6, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryInput', '10': 'heldInputs'},
   ],
 };
 
@@ -47,7 +48,9 @@ final $typed_data.Uint8List createSpendPsbtRequestDescriptor =
         'UudjEuR3JvdXBEYXRhUgVncm91cBIbCgl3YWxsZXRfaWQYAiABKAlSCHdhbGxldElkEkcKDGRl'
         'c3RpbmF0aW9ucxgDIAMoCzIjLm11bHRpc2lnbG91bmdlLnYxLlNwZW5kRGVzdGluYXRpb25SDG'
         'Rlc3RpbmF0aW9ucxIlCg9mZWVfcmF0ZV9zYXRfdmIYBCABKAFSDGZlZVJhdGVTYXRWYhI5Chlz'
-        'dWJ0cmFjdF9mZWVfZnJvbV9vdXRwdXRzGAUgASgIUhZzdWJ0cmFjdEZlZUZyb21PdXRwdXRz');
+        'dWJ0cmFjdF9mZWVfZnJvbV9vdXRwdXRzGAUgASgIUhZzdWJ0cmFjdEZlZUZyb21PdXRwdXRzEk'
+        'gKC2hlbGRfaW5wdXRzGAYgAygLMicubXVsdGlzaWdsb3VuZ2UudjEuTXVsdGlzaWdIaXN0b3J5'
+        'SW5wdXRSCmhlbGRJbnB1dHM=');
 
 @$core.Deprecated('Use createSpendPsbtResponseDescriptor instead')
 const CreateSpendPsbtResponse$json = {
@@ -164,6 +167,7 @@ const MultisigHistoryTx$json = {
     {'1': 'inputs', '3': 10, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryInput', '10': 'inputs'},
     {'1': 'fee_sats', '3': 11, '4': 1, '5': 3, '9': 0, '10': 'feeSats', '17': true},
     {'1': 'signer_key_indices', '3': 12, '4': 3, '5': 13, '10': 'signerKeyIndices'},
+    {'1': 'payees', '3': 13, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryPayee', '10': 'payees'},
   ],
   '8': [
     {'1': '_fee_sats'},
@@ -182,7 +186,22 @@ final $typed_data.Uint8List multisigHistoryTxDescriptor =
         'CWZpbmFsX2hleBgJIAEoCVIIZmluYWxIZXgSPwoGaW5wdXRzGAogAygLMicubXVsdGlzaWdsb3'
         'VuZ2UudjEuTXVsdGlzaWdIaXN0b3J5SW5wdXRSBmlucHV0cxIeCghmZWVfc2F0cxgLIAEoA0gA'
         'UgdmZWVTYXRziAEBEiwKEnNpZ25lcl9rZXlfaW5kaWNlcxgMIAMoDVIQc2lnbmVyS2V5SW5kaW'
-        'Nlc0ILCglfZmVlX3NhdHNKBAgGEAc=');
+        'NlcxI/CgZwYXllZXMYDSADKAsyJy5tdWx0aXNpZ2xvdW5nZS52MS5NdWx0aXNpZ0hpc3RvcnlQ'
+        'YXllZVIGcGF5ZWVzQgsKCV9mZWVfc2F0c0oECAYQBw==');
+
+@$core.Deprecated('Use multisigHistoryPayeeDescriptor instead')
+const MultisigHistoryPayee$json = {
+  '1': 'MultisigHistoryPayee',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'amount_sats', '3': 2, '4': 1, '5': 3, '10': 'amountSats'},
+  ],
+};
+
+/// Descriptor for `MultisigHistoryPayee`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List multisigHistoryPayeeDescriptor =
+    $convert.base64Decode('ChRNdWx0aXNpZ0hpc3RvcnlQYXllZRIYCgdhZGRyZXNzGAEgASgJUgdhZGRyZXNzEh8KC2Ftb3'
+        'VudF9zYXRzGAIgASgDUgphbW91bnRTYXRz');
 
 @$core.Deprecated('Use restoreHistoryResponseDescriptor instead')
 const RestoreHistoryResponse$json = {
@@ -568,6 +587,12 @@ const $core.Map<$core.String, $core.dynamic> MultisigLoungeServiceBase$json = {
       '2': '.multisiglounge.v1.CreateSpendPsbtRequest',
       '3': '.multisiglounge.v1.CreateSpendPsbtResponse'
     },
+    {'1': 'GetGroupBalance', '2': '.multisiglounge.v1.SyncGroupRequest', '3': '.multisiglounge.v1.SyncGroupResponse'},
+    {
+      '1': 'GetGroupHistory',
+      '2': '.multisiglounge.v1.RestoreHistoryRequest',
+      '3': '.multisiglounge.v1.RestoreHistoryResponse'
+    },
   ],
 };
 
@@ -600,6 +625,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> MultisigLo
   '.multisiglounge.v1.RestoreHistoryResponse': RestoreHistoryResponse$json,
   '.multisiglounge.v1.MultisigHistoryTx': MultisigHistoryTx$json,
   '.multisiglounge.v1.MultisigHistoryInput': MultisigHistoryInput$json,
+  '.multisiglounge.v1.MultisigHistoryPayee': MultisigHistoryPayee$json,
   '.multisiglounge.v1.CreateSpendPsbtRequest': CreateSpendPsbtRequest$json,
   '.multisiglounge.v1.SpendDestination': SpendDestination$json,
   '.multisiglounge.v1.CreateSpendPsbtResponse': CreateSpendPsbtResponse$json,
@@ -628,4 +654,7 @@ final $typed_data.Uint8List multisigLoungeServiceDescriptor =
         'ZS52MS5SZXN0b3JlSGlzdG9yeVJlcXVlc3QaKS5tdWx0aXNpZ2xvdW5nZS52MS5SZXN0b3JlSG'
         'lzdG9yeVJlc3BvbnNlEmgKD0NyZWF0ZVNwZW5kUHNidBIpLm11bHRpc2lnbG91bmdlLnYxLkNy'
         'ZWF0ZVNwZW5kUHNidFJlcXVlc3QaKi5tdWx0aXNpZ2xvdW5nZS52MS5DcmVhdGVTcGVuZFBzYn'
-        'RSZXNwb25zZQ==');
+        'RSZXNwb25zZRJcCg9HZXRHcm91cEJhbGFuY2USIy5tdWx0aXNpZ2xvdW5nZS52MS5TeW5jR3Jv'
+        'dXBSZXF1ZXN0GiQubXVsdGlzaWdsb3VuZ2UudjEuU3luY0dyb3VwUmVzcG9uc2USZgoPR2V0R3'
+        'JvdXBIaXN0b3J5EigubXVsdGlzaWdsb3VuZ2UudjEuUmVzdG9yZUhpc3RvcnlSZXF1ZXN0Giku'
+        'bXVsdGlzaWdsb3VuZ2UudjEuUmVzdG9yZUhpc3RvcnlSZXNwb25zZQ==');

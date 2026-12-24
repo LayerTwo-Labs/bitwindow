@@ -14,8 +14,9 @@ import (
 
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
+	walletpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 // TestGetBitcoinConfig_ReturnsRpcCredentials guards a contract bitwindowd
@@ -110,39 +111,35 @@ func TestGetBitcoinConfigReportsCookieCredentials(t *testing.T) {
 	assert.Equal(t, "s3cret", resp.RpcPassword)
 }
 
-// The pick clears the retired eCash chain and moves what the next boot runs.
-// A request the RPC goes on to refuse must leave both alone, so nothing may
-// change until every requirement passes.
-func TestSetBitcoinConfigNetwork_RefusesBeforeMovingTheECashPick(t *testing.T) {
-	bitwindowDir := t.TempDir()
-	confPath := filepath.Join(bitwindowDir, "bitwindow-bitcoin.conf")
-	require.NoError(t, os.WriteFile(confPath, []byte("chain=signet\n[signet]\nrpcuser=u\nrpcpassword=p\n"), 0o644))
+func TestDataDirSettersRefuseAnUncleanPath(t *testing.T) {
+	ctx := context.Background()
+	orch := orchestrator.New(t.TempDir(), "signet", t.TempDir(), []orchestrator.BinaryConfig{}, zerolog.New(io.Discard))
+	bad := t.TempDir() + "\nblocknotify=touch /tmp/x"
 
-	orch := orchestrator.New(t.TempDir(), "signet", bitwindowDir, []orchestrator.BinaryConfig{}, zerolog.New(io.Discard))
-	require.NotNil(t, orch.BitcoinConf)
-	// A cancelled context keeps the live catalog out of the package globals.
-	offline, cancel := context.WithCancel(context.Background())
-	cancel()
-	orch.ResolveNetworkCatalog(offline)
+	_, err := NewBitcoinConfHandler(orch).SetBitcoinConfigDataDir(ctx, &pb.SetBitcoinConfigDataDirRequest{Network: "signet", DataDir: bad})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
-	// Two eCash rows, so the request names a network the pick is not already on.
-	orch.Catalog = netcatalog.Catalog{Networks: []netcatalog.Network{
-		{ID: "drynet4", Family: netcatalog.FamilyECash, ForkHeight: 961632},
-		{ID: "betanet", Family: netcatalog.FamilyECash, ForkHeight: 963648},
-		// The resolve above pins the embedded generation, and a switch away
-		// from it reads its fork height.
-		{ID: netcatalog.EmbeddedECashID(), Family: netcatalog.FamilyECash, ForkHeight: 967680},
-	}}
-	require.NoError(t, orch.SelectECashNetwork("drynet4"))
-	require.Equal(t, "drynet4", orch.RunningECashID(orch.Catalog))
+	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
+	require.NoError(t, svc.Init())
+	t.Cleanup(svc.Close)
+	h := NewWalletHandler(svc)
+	h.SetOrchestrator(orch)
+	_, err = h.SwitchWallet(ctx, &walletpb.SwitchWalletRequest{DataDir: bad})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.SwitchWallet(ctx, &walletpb.SwitchWalletRequest{DataDir: "relative/dir"})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
+	conf, err := os.ReadFile(filepath.Join(orch.BitcoinConf.BitwindowDir, "bitwindow-bitcoin.conf"))
+	if err == nil {
+		require.NotContains(t, string(conf), "blocknotify")
+	}
+}
+
+func TestSetBitcoinConfigNetworkRefusesAnUncleanDataDir(t *testing.T) {
+	orch := orchestrator.New(t.TempDir(), "signet", t.TempDir(), []orchestrator.BinaryConfig{}, zerolog.New(io.Discard))
 	h := NewBitcoinConfHandler(orch)
-	_, err := h.SetBitcoinConfigNetwork(context.Background(), &pb.SetBitcoinConfigNetworkRequest{
-		Network: "betanet",
-		DataDir: filepath.Join(confPath, "not-a-directory"),
-	})
-	require.Error(t, err, "an unwritable datadir must be refused")
-
-	assert.Equal(t, "drynet4", orch.RunningECashID(orch.Catalog),
-		"a refused request must not move the pick")
+	for _, dir := range []string{t.TempDir() + "\nblocknotify=touch /tmp/x", "relative/dir", t.TempDir() + "/../x"} {
+		_, err := h.SetBitcoinConfigNetwork(context.Background(), &pb.SetBitcoinConfigNetworkRequest{Network: "regtest", DataDir: dir})
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), dir)
+	}
 }

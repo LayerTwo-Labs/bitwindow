@@ -50,6 +50,11 @@ on:
         required: true
         type: string
 
+# A new master push cancels the master build before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 env:
   GO_VERSION: "1.27"
   FLUTTER_VERSION: "3.47.9"
@@ -69,12 +74,30 @@ jobs:
       coinshift: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'coinshift') || steps.filter.outputs.coinshift }}
       bitwindow: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'bitwindow') || steps.filter.outputs.bitwindow }}
       build_all: ${{ steps.filter.outputs.build_all }}
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
+      # Diff against the last master build that was not cancelled, so this
+      # build also covers the clients of the builds it cancelled.
+      - name: Find the change base
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch master \
+            --event push --status completed --limit 100 --json headSha,conclusion \
+            --jq '[.[] | select(.conclusion != "cancelled")][0].headSha // empty')
+          echo "sha=${sha:-$BEFORE}" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@v4
         if: github.event_name != 'workflow_dispatch'
         id: filter
         with:
+          base: ${{ steps.base.outputs.sha }}
           filters: |
             thunder:
               - 'scripts/**'

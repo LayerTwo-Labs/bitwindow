@@ -335,7 +335,10 @@ class CopyButton extends StatefulWidget {
   final String text;
   final bool secret;
 
-  const CopyButton({super.key, required this.text, this.secret = false});
+  /// Null keeps the standard padding.
+  final EdgeInsets? padding;
+
+  const CopyButton({super.key, required this.text, this.secret = false, this.padding});
 
   @override
   State<CopyButton> createState() => _CopyButtonState();
@@ -372,7 +375,7 @@ class _CopyButtonState extends State<CopyButton> {
       variant: ButtonVariant.icon,
       icon: _copied ? SailSVGAsset.iconCheck : SailSVGAsset.iconCopy,
       textColor: _copied ? SailColorScheme.green : null,
-      padding: EdgeInsets.all(9.5),
+      padding: widget.padding ?? EdgeInsets.all(9.5),
       onPressed: () async {
         await (widget.secret ? copySecretToClipboard(widget.text) : Clipboard.setData(ClipboardData(text: widget.text)))
             .then((_) {

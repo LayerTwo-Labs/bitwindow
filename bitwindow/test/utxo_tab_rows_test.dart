@@ -1,6 +1,7 @@
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -17,6 +18,7 @@ import 'test_utils.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 
 import 'fake_drafts.dart';
+import 'fake_address_book.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
@@ -77,6 +79,7 @@ void main() {
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     GetIt.I.registerSingleton<CoinSelectionProvider>(CoinSelectionProvider());
     GetIt.I.registerSingleton<PsbtDraftProvider>(FakeDrafts());
+    GetIt.I.registerSingleton<AddressBookProvider>(FakeAddressBook());
     GetIt.I.registerSingleton<WalletReaderProvider>(_Wallet());
     GetIt.I.registerSingleton<ConsolidationProvider>(_Consolidation());
   });
@@ -216,5 +219,25 @@ void main() {
 
     expect(find.textContaining('connection refused'), findsOneWidget);
     expect(find.text("m/84'/1'/0'/0/1"), findsOneWidget, reason: 'the last good rows stay');
+  });
+
+  testWidgets('the address cell shows and copies the same form in each style', (tester) async {
+    const node = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
+    const shown = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+    final coin = _coin(0)..address = node;
+
+    for (final style in [SailThemeStyle.classic, SailThemeStyle.bitwindowV2]) {
+      await tester.pumpSailPage(
+        UTXOTable(entries: [coin], model: LatestUTXOsViewModel()),
+        style: style,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byWidgetPredicate((w) => w is SailTableCell && w.value == shortenId(shown) && w.copyValue == shown),
+        findsOneWidget,
+        reason: '$style',
+      );
+    }
   });
 }

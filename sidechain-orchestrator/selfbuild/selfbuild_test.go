@@ -66,3 +66,18 @@ func TestAskTreatsNoEndpointAsAnotherBuild(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, runs)
 }
+
+func TestHandlerHidesAFailedCheck(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(file, []byte("x"), 0o600))
+	req := httptest.NewRequest(http.MethodGet, RunsPath+"?path="+file+"/under", nil)
+	rec := httptest.NewRecorder()
+	Handler().ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "no", rec.Body.String())
+
+	rec = httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, RunsPath+"?path="+file+"-missing", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "no", rec.Body.String())
+}

@@ -17,7 +17,7 @@ class VotingProvider extends ChangeNotifier {
   /// Keeps the sealed ballots across restarts.
   final File? file;
 
-  /// Holds the auto reveal switch. Null leaves the switch on and unsaved.
+  /// Holds the auto reveal switch. Null leaves the switch unknown.
   final OrchestratorRPC? orchestrator;
 
   VotingProvider({this.file, this.orchestrator});
@@ -43,8 +43,15 @@ class VotingProvider extends ChangeNotifier {
   /// The ballots this app revealed.
   final Set<(int, String?)> revealedBallots = {};
 
-  /// When set, the backend reveals each sealed ballot once its period closes.
-  bool autoReveal = true;
+  /// When true, the backend reveals each sealed ballot once its period closes.
+  /// Null until a read of the switch succeeds.
+  bool? autoReveal;
+
+  /// Why the last read of the auto reveal switch failed.
+  String? autoRevealReadError;
+
+  /// Why the last save of the sealed ballots failed. A restart then forgets them.
+  String? saveError;
 
   final Set<(int, String?)> _revealing = {};
 
@@ -54,12 +61,20 @@ class VotingProvider extends ChangeNotifier {
     unawaited(readAutoReveal());
   }
 
-  Future<void> readAutoReveal() async {
+  /// Reads the auto reveal switch of the backend. Returns false when the read fails.
+  Future<bool> readAutoReveal() async {
+    final orchestrator = this.orchestrator;
+    if (orchestrator == null) return autoReveal != null;
     try {
-      autoReveal = await orchestrator?.getBallotAutoReveal() ?? autoReveal;
+      autoReveal = await orchestrator.getBallotAutoReveal();
+      autoRevealReadError = null;
       notifyListeners();
+      return true;
     } catch (e) {
-      _log.e('Failed to read the auto reveal switch: $e');
+      autoRevealReadError = 'Failed to read auto reveal: ${extractConnectException(e)}';
+      _log.e(autoRevealReadError);
+      notifyListeners();
+      return false;
     }
   }
 
@@ -70,6 +85,8 @@ class VotingProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await orchestrator?.setBallotAutoReveal(value);
+      autoRevealReadError = null;
+      notifyListeners();
       return null;
     } catch (e) {
       autoReveal = before;
@@ -111,7 +128,7 @@ class VotingProvider extends ChangeNotifier {
 
     _revealing.remove(ballot);
     notifyListeners();
-    unawaited(_saveState());
+    await _saveState();
     return problem;
   }
 
@@ -127,21 +144,21 @@ class VotingProvider extends ChangeNotifier {
     sealedBallots.remove(ballot);
     revealedBallots.add(ballot);
     notifyListeners();
-    unawaited(_saveState());
+    await _saveState();
   }
 
   /// Drops the sealed ballots of periods before [period]. Their reveal window has passed.
-  void forgetBefore(int period) {
+  Future<void> forgetBefore(int period) async {
     final before = sealedBallots.length;
     sealedBallots.removeWhere((ballot) => ballot.$1 < period);
     if (sealedBallots.length == before) return;
     notifyListeners();
-    unawaited(_saveState());
+    await _saveState();
   }
 
-  void _markSealed(int period, String? owner) {
+  Future<void> _markSealed(int period, String? owner) async {
     sealedBallots.add((period, owner));
-    unawaited(_saveState());
+    await _saveState();
   }
 
   Future<void> _loadState() async {
@@ -173,9 +190,12 @@ class VotingProvider extends ChangeNotifier {
           ],
         }),
       );
+      saveError = null;
     } catch (e) {
-      _log.e('Failed to save the voting state: $e');
+      saveError = 'Failed to save the sealed ballots: $e. Reveal each ballot by hand.';
+      _log.e(saveError);
     }
+    notifyListeners();
   }
 
   /// Load slot system status
@@ -313,6 +333,7 @@ class VotingProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+    if (autoReveal == null) await readAutoReveal();
 
     try {
       final votesList = pendingVotes.entries
@@ -326,7 +347,9 @@ class VotingProvider extends ChangeNotifier {
 
       final txid = await _rpc.voteSubmit(votes: votesList, voter: voter);
       _log.i('Submitted ${pendingVotes.length} votes: $txid');
-      if (currentPeriod case final period?) _markSealed(period.periodId, owner ?? voter);
+      if (currentPeriod case final period?) {
+        await _markSealed(period.periodId, owner ?? voter);
+      }
       clearPendingVotes();
       // Reload votes
       await loadCurrentPeriod();
@@ -334,7 +357,9 @@ class VotingProvider extends ChangeNotifier {
     } catch (e) {
       final message = extractConnectException(e);
       if (message.toLowerCase().contains('already submitted')) {
-        if (currentPeriod case final period?) _markSealed(period.periodId, owner ?? voter);
+        if (currentPeriod case final period?) {
+          await _markSealed(period.periodId, owner ?? voter);
+        }
         error = 'This address already sealed a ballot in this period. A period takes one ballot per address.';
       } else {
         error = 'Failed to submit votes: $message';

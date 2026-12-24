@@ -22,7 +22,7 @@ import (
 func thunderClientFor(t *testing.T, proxy *sidechain.JSONRPCProxy) svc.ThunderServiceClient {
 	t.Helper()
 	server := connect.NewServer(sidechain.KeepErrorText())
-	svc.RegisterThunderServiceHandler(server, NewHandler(proxy))
+	svc.RegisterThunderServiceHandler(server, NewHandler(proxy, nil))
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
 	httpServer := httptest.NewServer(mux)

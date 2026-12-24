@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bitcoin_conf.pb.dart" as orchestratorv1bitcoin_conf;
 
 abstract final class BitcoinConfService {
@@ -16,6 +17,14 @@ abstract final class BitcoinConfService {
     connect.StreamType.unary,
     orchestratorv1bitcoin_conf.GetBitcoinConfigRequest.new,
     orchestratorv1bitcoin_conf.GetBitcoinConfigResponse.new,
+  );
+
+  /// The Core settings of the active network that hold no secret.
+  static const getBitcoinNetworkInfo = connect.Spec(
+    '/$name/GetBitcoinNetworkInfo',
+    connect.StreamType.unary,
+    orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoRequest.new,
+    orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoResponse.new,
   );
 
   /// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
@@ -54,17 +63,7 @@ abstract final class BitcoinConfService {
     orchestratorv1bitcoin_conf.TakeNewNetworksResponse.new,
   );
 
-  /// What a move to another eCash network costs. Both fork mainnet, so the
-  /// blocks below the lower fork height are shared and the move is a reset
-  /// rather than a resync. Side-effect free.
-  static const planECashSwitch = connect.Spec(
-    '/$name/PlanECashSwitch',
-    connect.StreamType.unary,
-    orchestratorv1bitcoin_conf.PlanECashSwitchRequest.new,
-    orchestratorv1bitcoin_conf.PlanECashSwitchResponse.new,
-  );
-
-  /// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+  /// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
   /// name (signet, mainnet, ecash, regtest).
   static const setBitcoinConfigNetwork = connect.Spec(
     '/$name/SetBitcoinConfigNetwork',
@@ -79,6 +78,14 @@ abstract final class BitcoinConfService {
     connect.StreamType.unary,
     orchestratorv1bitcoin_conf.SetBitcoinConfigDataDirRequest.new,
     orchestratorv1bitcoin_conf.SetBitcoinConfigDataDirResponse.new,
+  );
+
+  /// The Bitcoin Core data directory of the current network. Holds no secret.
+  static const getBitcoinDataDir = connect.Spec(
+    '/$name/GetBitcoinDataDir',
+    connect.StreamType.unary,
+    orchestratorv1bitcoin_conf.GetBitcoinDataDirRequest.new,
+    orchestratorv1bitcoin_conf.GetBitcoinDataDirResponse.new,
   );
 
   /// Write raw Bitcoin Core configuration content.

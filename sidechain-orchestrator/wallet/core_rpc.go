@@ -302,7 +302,20 @@ func (c *CoreRPCClient) importDescriptors(ctx context.Context, client *http.Clie
 	if err := json.Unmarshal(result, &results); err != nil {
 		return nil, fmt.Errorf("decode importdescriptors: %w", err)
 	}
+	// Core quotes the refused descriptor, and the caller logs and shows the message.
+	for _, r := range results {
+		if r.Error != nil {
+			r.Error.Message = withoutPrivateKeys(r.Error.Message)
+		}
+	}
 	return results, nil
+}
+
+var extendedPrivateKey = regexp.MustCompile(`[xt]prv[1-9A-HJ-NP-Za-km-z]{100,}`)
+
+// withoutPrivateKeys returns text with each extended private key replaced.
+func withoutPrivateKeys(text string) string {
+	return extendedPrivateKey.ReplaceAllString(text, "<private key>")
 }
 
 // ============================================================================
@@ -423,29 +436,61 @@ func (c *CoreRPCClient) ListTransactions(ctx context.Context, walletName string,
 // ListTransactionsRange returns wallet transactions in a sliding window,
 // skipping the first `skip` entries (cursor-based scan). Use to incrementally
 // process new wallet activity without re-walking the entire history each tick.
-// CountActiveDescriptors reports how many active descriptors a wallet holds. A
-// wallet created by a run whose import then failed holds none, and one whose
-// import landed in part holds fewer than the run asked for.
-func (c *CoreRPCClient) CountActiveDescriptors(ctx context.Context, walletName string) (int, error) {
+// DescriptorSlot is a script form and a branch. Core holds at most one active
+// descriptor for each slot.
+type DescriptorSlot struct {
+	Script   string
+	Internal bool
+}
+
+var descriptorScript = regexp.MustCompile(`^(?:[a-z_]+\()+`)
+
+// SlotOf returns the slot of desc, such as "wpkh(" or "sh(wpkh(" on its branch.
+func SlotOf(desc string, internal bool) DescriptorSlot {
+	return DescriptorSlot{Script: descriptorScript.FindString(desc), Internal: internal}
+}
+
+// HeldDescriptor is an active descriptor of a Core wallet.
+type HeldDescriptor struct {
+	Slot        DescriptorSlot
+	Fingerprint string
+}
+
+// FingerprintOf returns the master key fingerprint of desc in lowercase hex,
+// empty for a descriptor with no key origin.
+func FingerprintOf(desc string) string {
+	_, origin, ok := strings.Cut(desc, "[")
+	if !ok {
+		return ""
+	}
+	fp, _, _ := strings.Cut(origin, "/")
+	return strings.ToLower(fp)
+}
+
+// ActiveDescriptors returns the active descriptors a wallet holds. A wallet
+// whose import failed holds none.
+func (c *CoreRPCClient) ActiveDescriptors(ctx context.Context, walletName string) ([]HeldDescriptor, error) {
 	result, err := c.call(ctx, walletName, "listdescriptors")
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var res struct {
 		Descriptors []struct {
-			Active bool `json:"active"`
+			Desc     string `json:"desc"`
+			Active   bool   `json:"active"`
+			Internal bool   `json:"internal"`
 		} `json:"descriptors"`
 	}
 	if err := json.Unmarshal(result, &res); err != nil {
-		return 0, fmt.Errorf("decode listdescriptors: %w", err)
+		return nil, fmt.Errorf("decode listdescriptors: %w", err)
 	}
-	n := 0
+	var held []HeldDescriptor
 	for _, d := range res.Descriptors {
 		if d.Active {
-			n++
+			held = append(held, HeldDescriptor{Slot: SlotOf(d.Desc, d.Internal), Fingerprint: FingerprintOf(d.Desc)})
 		}
 	}
-	return n, nil
+	return held, nil
 }
 
 // ActiveDescriptorTimestamps returns the birthday of each active descriptor, in
@@ -494,11 +539,7 @@ func (c *CoreRPCClient) ActiveDescriptorFingerprints(ctx context.Context, wallet
 		if !d.Active {
 			continue
 		}
-		fp := ""
-		if _, origin, ok := strings.Cut(d.Desc, "["); ok {
-			fp, _, _ = strings.Cut(origin, "/")
-		}
-		fingerprints = append(fingerprints, fp)
+		fingerprints = append(fingerprints, FingerprintOf(d.Desc))
 	}
 	return fingerprints, nil
 }
@@ -548,6 +589,34 @@ func (c *CoreRPCClient) ListUnspentMinConf(ctx context.Context, walletName strin
 		return nil, fmt.Errorf("decode listunspent: %w", err)
 	}
 	return utxos, nil
+}
+
+// ListUnspentWithImmature lists every coin of the wallet, unconfirmed ones and
+// coinbase coins that cannot be spent yet included.
+func (c *CoreRPCClient) ListUnspentWithImmature(ctx context.Context, walletName string) ([]UTXO, error) {
+	result, err := c.call(ctx, walletName, "listunspent", 0, 9999999, []string{}, true,
+		map[string]any{"include_immature_coinbase": true})
+	if err != nil {
+		return nil, err
+	}
+	var utxos []UTXO
+	if err := json.Unmarshal(result, &utxos); err != nil {
+		return nil, fmt.Errorf("decode listunspent: %w", err)
+	}
+	return utxos, nil
+}
+
+// ListLockUnspent lists the outputs that Core holds locked.
+func (c *CoreRPCClient) ListLockUnspent(ctx context.Context, walletName string) ([]RawInput, error) {
+	result, err := c.call(ctx, walletName, "listlockunspent")
+	if err != nil {
+		return nil, err
+	}
+	var locked []RawInput
+	if err := json.Unmarshal(result, &locked); err != nil {
+		return nil, fmt.Errorf("decode listlockunspent: %w", err)
+	}
+	return locked, nil
 }
 
 // LockUnspent locks or unlocks outputs, so Core's own coin selection leaves
@@ -768,6 +837,23 @@ func (c *CoreRPCClient) TxIndexReady(ctx context.Context) (bool, error) {
 		return false, fmt.Errorf("decode getindexinfo: %w", err)
 	}
 	return info.TxIndex != nil && info.TxIndex.Synced, nil
+}
+
+// chainSynced reports whether Core holds every block of its best header.
+func (c *CoreRPCClient) chainSynced(ctx context.Context) (bool, error) {
+	raw, err := c.GetBlockchainInfo(ctx)
+	if err != nil {
+		return false, err
+	}
+	var info struct {
+		Blocks               int64 `json:"blocks"`
+		Headers              int64 `json:"headers"`
+		InitialBlockDownload bool  `json:"initialblockdownload"`
+	}
+	if err := json.Unmarshal(raw, &info); err != nil {
+		return false, fmt.Errorf("decode getblockchaininfo: %w", err)
+	}
+	return !info.InitialBlockDownload && info.Headers > 0 && info.Blocks >= info.Headers, nil
 }
 
 // ListReceivedByAddress returns the receive addresses of the wallet and what

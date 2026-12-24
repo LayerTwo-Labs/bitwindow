@@ -1041,6 +1041,7 @@ func (h *BMMHandler) splitBMMCoins(
 	for range count {
 		addr, err := h.wallet.GetNewAddress(ctx, &wpb.GetNewAddressRequest{
 			WalletId: walletID,
+			Fresh:    true,
 		})
 		if err != nil {
 			return "", err

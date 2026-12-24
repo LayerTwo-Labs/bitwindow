@@ -72,6 +72,9 @@ const (
 	// BitAssetsServiceGetWalletUtxosProcedure is the procedure name of the BitAssetsService's
 	// GetWalletUtxos RPC.
 	BitAssetsServiceGetWalletUtxosProcedure = "/bitassets.v1.BitAssetsService/GetWalletUtxos"
+	// BitAssetsServiceGetWalletStxosProcedure is the procedure name of the BitAssetsService's
+	// GetWalletStxos RPC.
+	BitAssetsServiceGetWalletStxosProcedure = "/bitassets.v1.BitAssetsService/GetWalletStxos"
 	// BitAssetsServiceListUtxosProcedure is the procedure name of the BitAssetsService's ListUtxos RPC.
 	BitAssetsServiceListUtxosProcedure = "/bitassets.v1.BitAssetsService/ListUtxos"
 	// BitAssetsServiceRemoveFromMempoolProcedure is the procedure name of the BitAssetsService's
@@ -284,6 +287,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_bitassets_v1_bitassets_proto.Services().ByName("BitAssetsService").Methods().ByName("GetWalletUtxos"),
 			Procedure:  BitAssetsServiceGetWalletUtxosProcedure,
+		}
+	})
+	bitAssetsServiceGetWalletStxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_bitassets_v1_bitassets_proto.Services().ByName("BitAssetsService").Methods().ByName("GetWalletStxos"),
+			Procedure:  BitAssetsServiceGetWalletStxosProcedure,
 		}
 	})
 	bitAssetsServiceListUtxosSpec = sync.OnceValue(func() connect.Spec {
@@ -536,6 +546,8 @@ type BitAssetsServiceClient interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -642,6 +654,8 @@ type BitAssetsServiceHandler interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -727,6 +741,7 @@ func RegisterBitAssetsServiceHandler(server *connect.Server, svc BitAssetsServic
 		connect.Method{Spec: bitAssetsServiceGetBestSidechainBlockHashSpec(), Handler: adapter.getBestSidechainBlockHash},
 		connect.Method{Spec: bitAssetsServiceGetBmmInclusionsSpec(), Handler: adapter.getBmmInclusions},
 		connect.Method{Spec: bitAssetsServiceGetWalletUtxosSpec(), Handler: adapter.getWalletUtxos},
+		connect.Method{Spec: bitAssetsServiceGetWalletStxosSpec(), Handler: adapter.getWalletStxos},
 		connect.Method{Spec: bitAssetsServiceListUtxosSpec(), Handler: adapter.listUtxos},
 		connect.Method{Spec: bitAssetsServiceRemoveFromMempoolSpec(), Handler: adapter.removeFromMempool},
 		connect.Method{Spec: bitAssetsServiceGetLatestFailedWithdrawalBundleHeightSpec(), Handler: adapter.getLatestFailedWithdrawalBundleHeight},
@@ -833,6 +848,10 @@ func (UnimplementedBitAssetsServiceHandler) GetBmmInclusions(context.Context, *v
 
 func (UnimplementedBitAssetsServiceHandler) GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "bitassets.v1.BitAssetsService.GetWalletUtxos is not implemented")
+}
+
+func (UnimplementedBitAssetsServiceHandler) GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "bitassets.v1.BitAssetsService.GetWalletStxos is not implemented")
 }
 
 func (UnimplementedBitAssetsServiceHandler) ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
@@ -1098,6 +1117,14 @@ func (c *bitAssetsServiceClient) GetBmmInclusions(ctx context.Context, req *v1.G
 func (c *bitAssetsServiceClient) GetWalletUtxos(ctx context.Context, req *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	var res v1.GetWalletUtxosResponse
 	if err := c.client.CallUnary(ctx, bitAssetsServiceGetWalletUtxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bitAssetsServiceClient) GetWalletStxos(ctx context.Context, req *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	var res v1.GetWalletStxosResponse
+	if err := c.client.CallUnary(ctx, bitAssetsServiceGetWalletStxosSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1555,6 +1582,18 @@ func (h bitAssetsServiceHandler) getWalletUtxos(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.GetWalletUtxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bitAssetsServiceHandler) getWalletStxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletStxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletStxos(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -184,7 +184,7 @@ func (o *Orchestrator) gatherRegtestReset() (regtestReset, error) {
 			return regtestReset{}, err
 		}
 		if inside {
-			out.paths = append(out.paths, existing(dir, ecashSidechainStateNames)...)
+			out.paths = append(out.paths, existing(dir, sidechainStateNames)...)
 		}
 	}
 	return out, nil
@@ -399,3 +399,6 @@ func (o *Orchestrator) deleteRegtestState(reset regtestReset, say func(string, e
 		}
 	}
 }
+
+// sidechainStateNames are the entries a sidechain datadir holds for one chain.
+var sidechainStateNames = append(append([]string{}, config.SidechainChainDataNames...), sidechainWalletFile, walletStampFile)

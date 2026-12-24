@@ -541,7 +541,7 @@ class _DraftPanelState extends State<DraftPanel> {
   }
 
   String _inputLabel(walletpb.TransactionInput input) {
-    final address = _shortAddress(displayAddress(input.address));
+    final address = _shortAddress(input.address);
     final received = _receivedDate('${input.prevTxid}:${input.prevVout}');
     if (received == null) {
       return address;
@@ -552,7 +552,7 @@ class _DraftPanelState extends State<DraftPanel> {
   String? _receivedDate(String outpoint) {
     for (final utxo in _transactions.utxos) {
       if (utxo.output == outpoint && utxo.hasReceivedAt()) {
-        return formatDate(utxo.receivedAt.toDateTime(), long: false);
+        return formatTime(utxo.receivedAt.toDateTime());
       }
     }
     return null;
@@ -730,15 +730,17 @@ class _DraftPanelState extends State<DraftPanel> {
     if (elapsed.inHours < 1) {
       return '${compactDuration(elapsed)} ago';
     }
-    return formatDate(at, long: false);
+    return formatTime(at);
   }
 }
 
+/// [address] in the form shown, cut to its first 6 and last 4 characters.
 String _shortAddress(String address) {
-  if (address.length <= 14) {
-    return address;
+  final shown = displayAddress(address);
+  if (shown.length <= 14) {
+    return shown;
   }
-  return '${address.substring(0, 6)}…${address.substring(address.length - 4)}';
+  return '${shown.substring(0, 6)}…${shown.substring(shown.length - 4)}';
 }
 
 /// The name of a saved transaction in its tab and its panel.
@@ -1116,7 +1118,7 @@ class DraftDetailsGroup extends StatelessWidget {
       title: 'Details',
       children: [
         for (final payment in payments)
-          SailDetailLine(label: 'Pays', value: _shortAddress(displayAddress(payment.address)), monospace: true),
+          SailDetailLine(label: 'Pays', value: _shortAddress(payment.address), monospace: true),
         SailDetailLine(
           label: 'Amount',
           value: fmt(payments.fold<int>(0, (sum, o) => sum + o.valueSats.toInt())),

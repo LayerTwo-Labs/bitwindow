@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -42,6 +41,8 @@ type Config struct {
 	APIHost   string `long:"api.host" env:"API_HOST" description:"public address for the connect server (default: localhost:30301)"`
 	Datadir   string `long:"datadir" env:"BITWINDOWD_DATADIR" description:"Path to the data directory"`
 	PprofAddr string `long:"pprof.addr" env:"BITWINDOWD_PPROF_ADDR" description:"host:port for the pprof debug server; empty disables it"`
+
+	AllowedHosts []string `long:"allowed-host" description:"Host name the listener also answers, such as a Tailscale MagicDNS name. A web UI page on that name may call bitwindowd (can be repeated)"`
 
 	LogPath  string `long:"log.path" description:"Path to write logs to"`
 	LogLevel string `long:"log.level" description:"Log level" default:"info" env:"LOG_LEVEL"`
@@ -130,9 +131,6 @@ func (c *Config) Finalize(network Network) error {
 
 	c.BitcoinCoreNetwork = network
 	c.Datadir = filepath.Join(c.baseDatadir, string(network))
-	if err := adoptLegacyECashDatadir(c.baseDatadir, network); err != nil {
-		return err
-	}
 
 	if c.baseLogPath == "" {
 		c.LogPath = logfile.Path(c.baseDatadir)
@@ -159,36 +157,4 @@ func IsFullChainNetwork(n Network) bool {
 // eCash is enabled, where difficulty restarts at 1 from the fork block.
 func IsMineableNetwork(n Network) bool {
 	return n == NetworkECash
-}
-
-// legacyECashDatadir is the folder name the eCash runtime went out with.
-const legacyECashDatadir = "drynet"
-
-// adoptLegacyECashDatadir moves the legacy eCash datadir, which holds user data, to its current name.
-func adoptLegacyECashDatadir(base string, network Network) error {
-	if network != NetworkECash || base == "" {
-		return nil
-	}
-	legacy := filepath.Join(base, legacyECashDatadir)
-	current := filepath.Join(base, string(NetworkECash))
-	_, err := os.Stat(legacy)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		return fmt.Errorf("stat %s: %w", legacy, err)
-	}
-	_, err = os.Stat(current)
-	switch {
-	case err == nil:
-		// Both exist: the current one is what this build already wrote to, so
-		// it wins and the old folder stays for the user to look at.
-		return nil
-	case !errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("stat %s: %w", current, err)
-	}
-	if err := os.Rename(legacy, current); err != nil {
-		return fmt.Errorf("adopt the legacy eCash data directory: %w", err)
-	}
-	return nil
 }

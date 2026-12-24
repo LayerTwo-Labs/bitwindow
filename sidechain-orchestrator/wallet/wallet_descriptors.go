@@ -16,8 +16,8 @@ import (
 
 // WalletDescriptors returns every descriptor a wallet derives, its receive
 // default first.
-func WalletDescriptors(w *WalletData, net *chaincfg.Params) ([]*Descriptor, error) {
-	kinds := ReceiveKinds(w)
+func WalletDescriptors(w *WalletData, legacyTwin bool, net *chaincfg.Params) ([]*Descriptor, error) {
+	kinds := ReceiveKinds(w, legacyTwin)
 	out := make([]*Descriptor, 0, len(kinds))
 	for _, kind := range kinds {
 		d, err := DescriptorFor(w, kind, net)
@@ -72,7 +72,8 @@ func SigningKey(w *WalletData, net *chaincfg.Params, address, hdPath string) (*b
 		return nil, fmt.Errorf("derivation path %q of address %s names no receive or change key", hdPath, address)
 	}
 	change := chain == 1
-	descriptors, err := WalletDescriptors(w, net)
+	// The seed of w signs on every chain it derives, a twin's chain included.
+	descriptors, err := WalletDescriptors(w, false, net)
 	if err != nil {
 		return nil, err
 	}

@@ -4,22 +4,21 @@ import (
 	"context"
 	"testing"
 
-	connectv1 "connectrpc.com/connect"
 	"connectrpc.com/connect/v2"
 	pb "github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen/hub/v1"
-	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
-	"github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1"
+	btcrpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1/bitcoindv1connect"
 	"github.com/btcsuite/btcd/btcutil"
 )
 
 type fakeBitcoind struct {
-	bitcoindv1alphaconnect.BitcoinServiceClient
+	btcrpc.BitcoinServiceClient
 	sent []float64
 }
 
-func (f *fakeBitcoind) SendToAddress(_ context.Context, req *connectv1.Request[btcpb.SendToAddressRequest]) (*connectv1.Response[btcpb.SendToAddressResponse], error) {
-	f.sent = append(f.sent, req.Msg.Amount)
-	return connectv1.NewResponse(&btcpb.SendToAddressResponse{Txid: "txid"}), nil
+func (f *fakeBitcoind) SendToAddress(_ context.Context, req *btcpb.SendToAddressRequest) (*btcpb.SendToAddressResponse, error) {
+	f.sent = append(f.sent, req.Amount)
+	return &btcpb.SendToAddressResponse{Txid: "txid"}, nil
 }
 
 func dispense(s *Server, amount float64) error {

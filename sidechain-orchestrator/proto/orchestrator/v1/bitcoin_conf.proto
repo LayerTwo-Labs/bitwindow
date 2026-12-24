@@ -6,6 +6,9 @@ service BitcoinConfService {
   // Get current Bitcoin Core configuration state.
   rpc GetBitcoinConfig(GetBitcoinConfigRequest) returns (GetBitcoinConfigResponse);
 
+  // The Core settings of the active network that hold no secret.
+  rpc GetBitcoinNetworkInfo(GetBitcoinNetworkInfoRequest) returns (GetBitcoinNetworkInfoResponse);
+
   // Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
   // later frames only a changed state or a heartbeat.
   rpc WatchBitcoinConfig(WatchBitcoinConfigRequest) returns (stream WatchBitcoinConfigResponse);
@@ -22,17 +25,15 @@ service BitcoinConfService {
   // second call returns it no more. A first run reports nothing.
   rpc TakeNewNetworks(TakeNewNetworksRequest) returns (TakeNewNetworksResponse);
 
-  // What a move to another eCash network costs. Both fork mainnet, so the
-  // blocks below the lower fork height are shared and the move is a reset
-  // rather than a resync. Side-effect free.
-  rpc PlanECashSwitch(PlanECashSwitchRequest) returns (PlanECashSwitchResponse);
-
-  // Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+  // Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
   // name (signet, mainnet, ecash, regtest).
   rpc SetBitcoinConfigNetwork(SetBitcoinConfigNetworkRequest) returns (SetBitcoinConfigNetworkResponse);
 
   // Set the Bitcoin Core datadir for a specific network.
   rpc SetBitcoinConfigDataDir(SetBitcoinConfigDataDirRequest) returns (SetBitcoinConfigDataDirResponse);
+
+  // The Bitcoin Core data directory of the current network. Holds no secret.
+  rpc GetBitcoinDataDir(GetBitcoinDataDirRequest) returns (GetBitcoinDataDirResponse);
 
   // Write raw Bitcoin Core configuration content.
   rpc WriteBitcoinConfig(WriteBitcoinConfigRequest) returns (WriteBitcoinConfigResponse);
@@ -61,8 +62,6 @@ message GetBitcoinConfigResponse {
   // restored on the next swap into that group. Empty = no path stored.
   string default_datadir = 11;
   string ecash_datadir = 13;
-  // Live eCash network id ("betanet").
-  string ecash_network_id = 14;
   // True when the current network and wallet backend need a datadir the user
   // has not chosen yet. Drives the boot-time prompt.
   bool must_select_datadir = 15;
@@ -79,20 +78,34 @@ message GetBitcoinConfigResponse {
   string esplora_url = 18;
 }
 
+// GetBitcoinNetworkInfo
+
+message GetBitcoinNetworkInfoRequest {}
+
+message GetBitcoinNetworkInfoResponse {
+  string network = 1; // signet, mainnet, ecash, testnet, regtest
+  bool has_private_conf = 2; // true if user has their own bitcoin.conf
+  string signet_challenge = 3; // empty off signet or when the conf sets none
+  repeated string addnodes = 4; // addnode peers, in file order
+  repeated string connect_peers = 5; // connect peers, in file order
+}
+
 // ListNetworks
 
 message ListNetworksRequest {}
 
 // NetworkOption is one row of the network picker.
 message NetworkOption {
-  // Catalog id ("betanet", "bitcoin"), or "regtest" for the local-only row.
+  // Catalog id ("ecash", "bitcoin"), or "regtest" for the local-only row.
   string id = 1;
-  // Name to show the user ("Betanet").
+  // Name to show the user ("eCash").
   string display_name = 2;
   // Slot this row runs in: mainnet | signet | ecash | regtest.
   string network = 3;
   // True for the network this install runs right now.
   bool is_current = 4;
+  // Host of the block explorer of this network, empty when the catalog names none.
+  string explorer_host = 5;
 }
 
 message ListNetworksResponse {
@@ -108,28 +121,6 @@ message WatchBitcoinConfigResponse {
   repeated NetworkOption networks = 2;
   // True for an idle keepalive frame that carries no state.
   bool heartbeat = 3;
-}
-
-// PlanECashSwitch
-
-message PlanECashSwitchRequest {
-  string network_id = 1; // catalog id to move to
-}
-
-message PlanECashSwitchResponse {
-  string from_id = 1;
-  string to_id = 2;
-  // Block the switch drops, one below the lower fork height. Core parks under
-  // it and follows the new network from there. Zero when nothing is dropped.
-  uint32 rewind_height = 3;
-  bool needs_rollback = 4;
-  // True when the switch cannot run: neither network publishes the fork height
-  // that says where the chains part, so no rewind reaches shared history.
-  bool blocked = 5;
-  // True when the ECX data directory has chain files.
-  bool has_chain_data = 6;
-  // The retained ECX chain ID. Empty when no chain files exist.
-  string chain_id = 7;
 }
 
 // TakeNewNetworks
@@ -181,6 +172,17 @@ message SetBitcoinConfigNetworkRequest {
 
 message SetBitcoinConfigNetworkResponse {
   NetworkChangePlan applied = 1;
+}
+
+// GetBitcoinDataDir
+
+message GetBitcoinDataDirRequest {}
+
+message GetBitcoinDataDirResponse {
+  string network = 1; // signet, mainnet, ecash, testnet, regtest
+  string data_dir = 2; // the data directory of the network, empty for the default
+  bool has_private_conf = 3; // true if the user's own bitcoin.conf sets it
+  string picked_dir = 4; // the folder SetBitcoinConfigDataDir takes to give data_dir
 }
 
 // SetBitcoinConfigDataDir

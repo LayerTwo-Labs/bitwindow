@@ -3,6 +3,7 @@ package watch
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -76,4 +77,37 @@ func TestChangesBeatsDuringASlowRead(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("a slow read stopped the heartbeat")
 	}
+}
+
+// A send after the handler returns panics in net/http.
+func TestChangesReturnsAfterTheLastHeartbeat(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var returned, late atomic.Bool
+	beating := make(chan struct{}, 1)
+	done := make(chan struct{})
+
+	go func() {
+		_ = Changes(ctx, nil, time.Hour, time.Millisecond,
+			func() (int, error) { return 1, nil },
+			func(a, b int) bool { return a == b },
+			func(int) error { return nil },
+			func() error {
+				select {
+				case beating <- struct{}{}:
+				default:
+				}
+				time.Sleep(20 * time.Millisecond)
+				late.Store(late.Load() || returned.Load())
+				return nil
+			},
+		)
+		returned.Store(true)
+		close(done)
+	}()
+
+	<-beating
+	cancel()
+	<-done
+	time.Sleep(50 * time.Millisecond)
+	require.False(t, late.Load(), "a heartbeat ran after Changes returned")
 }

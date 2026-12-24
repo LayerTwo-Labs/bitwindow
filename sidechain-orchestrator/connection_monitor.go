@@ -296,6 +296,15 @@ func (m *ConnectionMonitor) SetConnectionError(errMsg string) {
 	m.notifyChange()
 }
 
+// ClearCrashError drops the error of a run that a later start replaced.
+func (m *ConnectionMonitor) ClearCrashError() {
+	m.mu.Lock()
+	m.connectionError = ""
+	m.hasCrashError = false
+	m.mu.Unlock()
+	m.notifyChange()
+}
+
 // SetOnChange sets the callback fired whenever connection state changes.
 func (m *ConnectionMonitor) SetOnChange(fn func()) {
 	m.mu.Lock()

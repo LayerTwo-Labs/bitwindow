@@ -222,3 +222,31 @@ func TestBackendOnlyBareStartNamesTheStarter(t *testing.T) {
 	}
 	require.NotEmpty(t, starter, "the start names no starter: %v", proc.Cmd.Args)
 }
+
+// A ForceBackend start on a daemon that opens windows starts the bare node, so
+// a host with no GUI libraries can run a chain.
+func TestForceBackendStartTakesTheDaemonSlot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the process launch path differs on Windows")
+	}
+	dataDir := t.TempDir()
+	config := makeSidechainConfig("http://127.0.0.1/")
+	o := New(dataDir, "signet", t.TempDir(), []BinaryConfig{config}, testLogger(t))
+	o.process.SidechainVariant = func(c BinaryConfig) (sidechainVariantSpec, bool) {
+		return sidechainVariantSpec{BinaryName: c.AltBinaryName}, true
+	}
+
+	prodPath := filepath.Join(BinDir(dataDir), config.BinaryName)
+	require.NoError(t, os.MkdirAll(filepath.Dir(prodPath), 0o755))
+	require.NoError(t, os.WriteFile(prodPath, buildFakeSidechainBinary(t), 0o755))
+
+	pid, err := o.Start(context.Background(), config.Name, nil, nil, StartBinaryOptions{ForceBackend: true})
+	require.NoError(t, err)
+	require.NotZero(t, pid)
+	stopOnCleanup(t, o.process, config.Name)
+
+	time.Sleep(250 * time.Millisecond)
+	require.True(t, o.process.IsRunning(config.Name), "the daemon slot must hold the process")
+	require.False(t, o.process.IsRunning(sidechainGUIProcessName(config.Name)), "the window slot must stay empty")
+	require.Contains(t, o.process.Get(config.Name).Cmd.Args, "--headless")
+}

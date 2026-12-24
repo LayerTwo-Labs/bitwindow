@@ -1764,6 +1764,98 @@ class GetWalletUtxosResponse extends $pb.GeneratedMessage {
   void clearUtxosJson() => $_clearField(1);
 }
 
+class GetWalletStxosRequest extends $pb.GeneratedMessage {
+  factory GetWalletStxosRequest() => GetWalletStxosRequest._();
+
+  GetWalletStxosRequest._();
+
+  factory GetWalletStxosRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletStxosRequest()..mergeFromBuffer(data, registry);
+  factory GetWalletStxosRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletStxosRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWalletStxosRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'thunder.v1'),
+      createEmptyInstance: GetWalletStxosRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletStxosRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletStxosRequest copyWith(void Function(GetWalletStxosRequest) updates) =>
+      super.copyWith((message) => updates(message as GetWalletStxosRequest)) as GetWalletStxosRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWalletStxosRequest() / GetWalletStxosRequest.new instead')
+  static GetWalletStxosRequest create() => GetWalletStxosRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetWalletStxosRequest._();
+  @$core.override
+  GetWalletStxosRequest createEmptyInstance() => GetWalletStxosRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetWalletStxosRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetWalletStxosRequest>(GetWalletStxosRequest.$_createMessage);
+  static GetWalletStxosRequest? _defaultInstance;
+}
+
+class GetWalletStxosResponse extends $pb.GeneratedMessage {
+  factory GetWalletStxosResponse({
+    $core.String? stxosJson,
+  }) {
+    final result = GetWalletStxosResponse._();
+    if (stxosJson != null) result.stxosJson = stxosJson;
+    return result;
+  }
+
+  GetWalletStxosResponse._();
+
+  factory GetWalletStxosResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletStxosResponse()..mergeFromBuffer(data, registry);
+  factory GetWalletStxosResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletStxosResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWalletStxosResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'thunder.v1'),
+      createEmptyInstance: GetWalletStxosResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'stxosJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletStxosResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletStxosResponse copyWith(void Function(GetWalletStxosResponse) updates) =>
+      super.copyWith((message) => updates(message as GetWalletStxosResponse)) as GetWalletStxosResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWalletStxosResponse() / GetWalletStxosResponse.new instead')
+  static GetWalletStxosResponse create() => GetWalletStxosResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetWalletStxosResponse._();
+  @$core.override
+  GetWalletStxosResponse createEmptyInstance() => GetWalletStxosResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetWalletStxosResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetWalletStxosResponse>(GetWalletStxosResponse.$_createMessage);
+  static GetWalletStxosResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get stxosJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set stxosJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStxosJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStxosJson() => $_clearField(1);
+}
+
 class ListUtxosRequest extends $pb.GeneratedMessage {
   factory ListUtxosRequest() => ListUtxosRequest._();
 
@@ -2666,6 +2758,10 @@ class ThunderServiceApi {
   /// Get wallet UTXOs.
   $async.Future<GetWalletUtxosResponse> getWalletUtxos($pb.ClientContext? ctx, GetWalletUtxosRequest request) => _client
       .invoke<GetWalletUtxosResponse>(ctx, 'ThunderService', 'GetWalletUtxos', request, GetWalletUtxosResponse());
+
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  $async.Future<GetWalletStxosResponse> getWalletStxos($pb.ClientContext? ctx, GetWalletStxosRequest request) => _client
+      .invoke<GetWalletStxosResponse>(ctx, 'ThunderService', 'GetWalletStxos', request, GetWalletStxosResponse());
 
   /// List all UTXOs.
   $async.Future<ListUtxosResponse> listUtxos($pb.ClientContext? ctx, ListUtxosRequest request) =>

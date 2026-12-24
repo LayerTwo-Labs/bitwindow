@@ -58,24 +58,27 @@ void main() {
     });
   });
 
-  group('topicsOnChain', () {
-    test('drops the topics of another network', () {
-      expect(provider.topicsOnChain(['a2a2a2a2', otherNetworkTopic]), ['a2a2a2a2']);
+  group('shownTopics', () {
+    test('shows each topic of this chain that is not hidden', () {
+      expect(provider.shownTopics(['a2a2a2a2']), ['a1a1a1a1']);
+      expect(provider.shownTopics([]), ['a1a1a1a1', 'a2a2a2a2']);
     });
 
-    test('gives each topic when no saved topic is on this chain', () {
-      expect(provider.topicsOnChain([otherNetworkTopic]), ['a1a1a1a1', 'a2a2a2a2']);
-      expect(provider.topicsOnChain(null), ['a1a1a1a1', 'a2a2a2a2']);
+    test('a hidden topic of another network hides nothing', () {
+      expect(provider.shownTopics([otherNetworkTopic]), ['a1a1a1a1', 'a2a2a2a2']);
     });
 
-    test('keeps an empty choice', () {
-      expect(provider.topicsOnChain([]), isEmpty);
+    test('a topic that the user subscribes to later shows', () {
+      final hidden = toggleHidden([], 'a2a2a2a2');
+      provider.topics = [...provider.topics, Topic(topic: 'c5c5c5c5', name: 'Later', confirmed: true)];
+      expect(provider.shownTopics(hidden), ['a1a1a1a1', 'c5c5c5c5']);
     });
+  });
 
-    test('keeps the saved topics when no topic list exists', () {
-      provider.topics = [];
-      expect(provider.topicsOnChain([otherNetworkTopic]), [otherNetworkTopic]);
-      expect(provider.topicsOnChain(null), isEmpty);
+  group('toggleHidden', () {
+    test('hides a shown topic and shows a hidden topic', () {
+      expect(toggleHidden(['a1a1a1a1'], 'a2a2a2a2'), ['a1a1a1a1', 'a2a2a2a2']);
+      expect(toggleHidden(['a1a1a1a1', 'a2a2a2a2'], 'a1a1a1a1'), ['a2a2a2a2']);
     });
   });
 
@@ -138,7 +141,7 @@ void main() {
   testWidgets('the topic filter counts and shows only the topics of this chain', (tester) async {
     await loadBundledFonts();
     final model = CoinNewsViewModel();
-    await model.setSelectedTopics([otherNetworkTopic, 'c8c8c8c8']);
+    await model.toggleTopic(otherNetworkTopic);
     await tester.pumpSailPage(
       ViewModelBuilder<CoinNewsViewModel>.reactive(
         viewModelBuilder: () => model,
@@ -152,10 +155,47 @@ void main() {
     expect(find.text('US story'), findsOneWidget);
     expect(find.text('Japan story'), findsOneWidget);
 
-    await model.setSelectedTopics(['a2a2a2a2', otherNetworkTopic]);
+    await model.toggleTopic('a1a1a1a1');
     await tester.pumpAndSettle();
     expect(find.text('1 topic'), findsOneWidget);
     expect(find.text('US story'), findsNothing);
     expect(find.text('Japan story'), findsOneWidget);
+  });
+
+  testWidgets('the modern Coin News card shows a topic that the user subscribes to after a topic toggle', (
+    tester,
+  ) async {
+    await loadBundledFonts();
+    final model = FeeCoinNewsTopicsViewModel();
+    await tester.pumpSailPage(
+      ViewModelBuilder<FeeCoinNewsTopicsViewModel>.reactive(
+        viewModelBuilder: () => model,
+        builder: (context, model, child) => const FeeCoinNewsTopicsView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => model.toggleTopic('a2a2a2a2'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 topic'), findsOneWidget);
+
+    provider.topics = [...provider.topics, Topic(topic: 'c5c5c5c5', name: 'QA Later', confirmed: true)];
+    provider.news = [...provider.news, _story('c5c5c5c5', 'Later story')];
+    provider.notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(model.selectedTopics, ['a1a1a1a1', 'c5c5c5c5']);
+    expect(find.text('2 topics'), findsOneWidget);
+    expect(find.text('Later story'), findsOneWidget);
+    expect(find.text('Japan story'), findsNothing);
+  });
+
+  testWidgets('the Hacker Coin News card shows a topic that the user subscribes to after a topic toggle', (
+    tester,
+  ) async {
+    final model = CoinNewsViewModel();
+    await tester.runAsync(() => model.toggleTopic('a2a2a2a2'));
+    provider.topics = [...provider.topics, Topic(topic: 'c5c5c5c5', name: 'QA Later', confirmed: true)];
+
+    expect(model.selectedTopicIds, ['a1a1a1a1', 'c5c5c5c5']);
   });
 }

@@ -406,6 +406,9 @@ abstract class BitwindowAPI {
 
   // Address book methods here
   Future<List<AddressBookEntry>> listAddressBook();
+
+  /// Sends the entries of the active wallet, then the entries again on each change.
+  Stream<WatchAddressBookResponse> watchAddressBook();
   Future<void> createAddressBookEntry(String label, String address, Direction direction);
   Future<void> updateAddressBookEntry(Int64 id, String label);
   Future<void> deleteAddressBookEntry(Int64 id);
@@ -497,6 +500,9 @@ class _BitwindowAPILive implements BitwindowAPI {
     final response = await _client.listAddressBook(Empty());
     return response.entries;
   }
+
+  @override
+  Stream<WatchAddressBookResponse> watchAddressBook() => _client.watchAddressBook(Empty());
 
   @override
   Future<void> createAddressBookEntry(String label, String address, Direction direction) async {
@@ -1357,6 +1363,9 @@ class NewsFeeEstimate {
 abstract class MiscAPI {
   /// Lists the newest 1000 OP_RETURNs that match the request.
   Future<List<OPReturn>> listOPReturns(ListOPReturnRequest request);
+
+  /// The text of the first OP_RETURN of each of [txids] that the index holds, by txid.
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids);
   Future<ListCoinNewsResponse> listCoinNews();
 
   /// Lists the topics that the user subscribes to.
@@ -1429,6 +1438,16 @@ class _MiscAPILive implements MiscAPI {
     } catch (e) {
       final error = 'could not list op returns: ${extractConnectException(e)}';
       throw BitwindowException(error);
+    }
+  }
+
+  @override
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids) async {
+    try {
+      final response = await _client.listOPReturnTexts(ListOPReturnTextsRequest(txids: txids));
+      return response.texts;
+    } catch (e) {
+      throw BitwindowException('could not list op return texts: ${extractConnectException(e)}');
     }
   }
 
@@ -1939,11 +1958,8 @@ class _BitDriveAPILive implements BitDriveAPI {
   }
 }
 
-class BitDriveException implements Exception {
-  final String message;
-  BitDriveException(this.message);
-  @override
-  String toString() => 'BitDriveException: $message';
+class BitDriveException extends ApiException {
+  BitDriveException(super.message);
 }
 
 // ─── MultisigAPI ──────────────────────────────────────────────────
@@ -2072,11 +2088,8 @@ class _MultisigAPILive implements MultisigAPI {
   }
 }
 
-class MultisigException implements Exception {
-  final String message;
-  MultisigException(this.message);
-  @override
-  String toString() => 'MultisigException: $message';
+class MultisigException extends ApiException {
+  MultisigException(super.message);
 }
 
 // ─── WalletPsbtAPI ────────────────────────────────────────────────
@@ -2170,18 +2183,12 @@ class _ConsolidationAPILive implements ConsolidationAPI {
   }
 }
 
-class ConsolidationException implements Exception {
-  final String message;
-  ConsolidationException(this.message);
-  @override
-  String toString() => 'ConsolidationException: $message';
+class ConsolidationException extends ApiException {
+  ConsolidationException(super.message);
 }
 
-class WalletPsbtException implements Exception {
-  final String message;
-  WalletPsbtException(this.message);
-  @override
-  String toString() => 'WalletPsbtException: $message';
+class WalletPsbtException extends ApiException {
+  WalletPsbtException(super.message);
 }
 
 abstract class UtilsAPI {
@@ -2319,35 +2326,22 @@ class _UtilsAPILive implements UtilsAPI {
   }
 }
 
-class UtilsException implements Exception {
-  final String message;
-  UtilsException(this.message);
-  @override
-  String toString() => 'UtilsException: $message';
+class UtilsException extends ApiException {
+  UtilsException(super.message);
 }
 
-class WalletException implements Exception {
-  final String message;
-
+class WalletException extends ApiException {
   /// The RPC status code, when the server sent one.
   final Code? code;
-  WalletException(this.message, {this.code});
-  @override
-  String toString() => 'WalletException: $message';
+  WalletException(super.message, {this.code});
 }
 
-class BitwindowException implements Exception {
-  final String message;
-  BitwindowException(this.message);
-  @override
-  String toString() => 'BitwindowException: $message';
+class BitwindowException extends ApiException {
+  BitwindowException(super.message);
 }
 
-class DrivechainException implements Exception {
-  final String message;
-  DrivechainException(this.message);
-  @override
-  String toString() => 'DrivechainException: $message';
+class DrivechainException extends ApiException {
+  DrivechainException(super.message);
 }
 
 // Helper extension

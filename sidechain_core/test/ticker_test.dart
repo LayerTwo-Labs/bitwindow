@@ -8,9 +8,6 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_ECASH;
 
   @override
-  String ecashNetworkId = '';
-
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -22,13 +19,6 @@ void main() {
       expect(ticker.symbol, 'ECX');
       expect(ticker.subunit, 'szats');
       expect(ticker.subunitLabel, 'Szats');
-      expect(ticker.feeRate, 'szat/vB');
-    });
-
-    test('betanet names the coin bECX', () {
-      final ticker = tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, ecashNetworkId: 'betanet');
-
-      expect(ticker.symbol, 'bECX');
       expect(ticker.feeRate, 'szat/vB');
     });
 
@@ -56,16 +46,9 @@ void main() {
   group('activeTicker', () {
     tearDown(() => GetIt.I.reset());
 
-    test('names the coin of the live eCash network', () {
-      GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf()..ecashNetworkId = 'betanet');
-
-      expect(activeTicker.symbol, 'bECX');
-    });
-
-    test('an empty network id takes the eCash network the build shipped with', () {
+    test('names the coin of the eCash network', () {
       GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
 
-      expect(activeTicker, tickerForNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, ecashNetworkId: ecashNetworkId()));
       expect(activeTicker, Ticker.ecash);
     });
   });

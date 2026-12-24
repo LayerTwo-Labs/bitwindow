@@ -320,7 +320,10 @@ class _SailMenuBarState extends State<SailMenuBar> {
             padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4 * context.sailTheme.chrome.density.spacingScale),
             decoration: BoxDecoration(
               color: context.sailTheme.isClassic
-                  ? classicMenuBar(context.sailTheme.windowColor ?? classicHighlight)
+                  ? classicMenuBar(
+                      context.sailTheme.windowColor ?? classicHighlight,
+                      dark: !context.sailTheme.isLightMode(),
+                    )
                   : context.sailTheme.colors.background,
               border: Border(bottom: BorderSide(color: context.sailTheme.colors.border)),
             ),

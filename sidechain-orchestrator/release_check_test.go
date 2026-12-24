@@ -6,8 +6,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -440,4 +442,63 @@ func TestStatusReportsTheFileTimeWithoutAProbe(t *testing.T) {
 	assert.False(t, status.UpdateAvailable)
 	assert.True(t, status.RemoteTimestamp.IsZero())
 	assert.Equal(t, built, status.LocalTimestamp.UTC())
+}
+
+// An old enforcer refuses blocks the chain needs, so a start installs the
+// published build first.
+func TestStartEnforcerWhenReady_UpdatesAnOldBuildFirst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake enforcer is a shell script")
+	}
+	published := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	o := newTestOrchestrator(t)
+	cfg, err := o.getConfig("enforcer")
+	require.NoError(t, err)
+
+	var gets atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Last-Modified", published.Format(http.TimeFormat))
+		if r.Method != http.MethodGet {
+			return
+		}
+		gets.Add(1)
+		_, _ = w.Write(makeZipBytes(t, map[string][]byte{cfg.BinaryName: []byte("#!/bin/sh\necho new-enforcer >&2\nexit 3\n")}))
+	}))
+	t.Cleanup(server.Close)
+
+	cfg.DownloadURLs = map[string]string{"default": server.URL + "/"}
+	cfg.Files = map[string]string{currentPlatform(): "enforcer-latest.zip"}
+	o.UpdateConfigs([]BinaryConfig{cfg})
+	o.getOrCreateMonitor("enforcer", &mockChecker{}, enforcerStartupPatterns)
+
+	binPath := BinaryPath(o.DataDir, cfg.BinaryName)
+	require.NoError(t, os.MkdirAll(filepath.Dir(binPath), 0o755))
+	require.NoError(t, os.WriteFile(binPath, []byte("#!/bin/sh\necho old-enforcer >&2\nexit 3\n"), 0o755))
+	old := published.Add(-90 * 24 * time.Hour)
+	require.NoError(t, os.Chtimes(binPath, old, old))
+	o.releases.Refresh(context.Background(), cfg, "signet")
+
+	start := func() error {
+		t.Helper()
+		prefetched := make(chan error)
+		close(prefetched)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		err := o.startEnforcerWhenReady(ctx, StartOpts{}, prefetched)
+		o.process.WaitForExit("enforcer", 5*time.Second)
+		return err
+	}
+
+	err = start()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "new-enforcer")
+	assert.NotContains(t, err.Error(), "old-enforcer")
+	assert.Equal(t, int32(1), gets.Load())
+
+	// The new build is newer than the release, so the next start downloads nothing.
+	o.releases.Refresh(context.Background(), cfg, "signet")
+	err = start()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "new-enforcer")
+	assert.Equal(t, int32(1), gets.Load())
 }

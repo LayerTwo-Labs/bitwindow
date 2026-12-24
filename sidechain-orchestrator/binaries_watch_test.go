@@ -39,30 +39,6 @@ func TestDownloadStateWakesSubscriber(t *testing.T) {
 	}
 }
 
-func TestMigrationChangeWakesSubscriber(t *testing.T) {
-	o := New(t.TempDir(), "regtest", t.TempDir(), nil, zerolog.New(io.Discard))
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	changed := o.SubscribeECashMigration(ctx)
-	if err := o.endFailedStart(ECashMigrationStatus{Phase: "prepare", Error: "download failed"}); err != nil {
-		t.Fatal(err)
-	}
-
-	select {
-	case <-changed:
-	case <-time.After(time.Second):
-		t.Fatal("a migration change did not wake the subscriber")
-	}
-	status, err := o.ECashMigrationStatus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status.Error != "download failed" {
-		t.Fatalf("status error = %q", status.Error)
-	}
-}
-
 type staticCheck struct{ err error }
 
 func (c staticCheck) Check(context.Context) error { return c.err }

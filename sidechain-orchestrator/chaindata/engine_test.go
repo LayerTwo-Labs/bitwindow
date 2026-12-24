@@ -318,6 +318,25 @@ func TestWroteMarksWalletReadsStaleOnlyForAWrite(t *testing.T) {
 	require.Eventually(t, func() bool { return fetches.Load() == 2 }, time.Second, time.Millisecond)
 }
 
+func TestPsbtReadsLeaveWalletReadsCached(t *testing.T) {
+	core := newFakeCore()
+	e := startEngine(t, core)
+	var fetches atomic.Int32
+	fetch := func(context.Context) (json.RawMessage, error) {
+		fetches.Add(1)
+		return json.RawMessage(`[]`), nil
+	}
+	_, err := e.Call(t.Context(), "", "listwallets", nil, fetch)
+	require.NoError(t, err)
+	writes := e.Writes()
+
+	e.Wrote("converttopsbt")
+	e.Wrote("walletprocesspsbt")
+	time.Sleep(50 * time.Millisecond)
+	require.Equal(t, int32(1), fetches.Load())
+	require.Equal(t, writes, e.Writes())
+}
+
 func TestRestartStopsTheZMQFeed(t *testing.T) {
 	core := newFakeCore()
 	e := startEngine(t, core)

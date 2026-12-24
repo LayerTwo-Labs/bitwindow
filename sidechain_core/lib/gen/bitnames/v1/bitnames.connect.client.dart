@@ -314,6 +314,24 @@ extension type BitnamesServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  Future<bitnamesv1bitnames.GetWalletStxosResponse> getWalletStxos(
+    bitnamesv1bitnames.GetWalletStxosRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitnamesService.getWalletStxos,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// List all UTXOs.
   Future<bitnamesv1bitnames.ListUtxosResponse> listUtxos(
     bitnamesv1bitnames.ListUtxosRequest input, {

@@ -165,9 +165,6 @@ func (c *cliNetworkCache) Networks(ctx context.Context, path string) (networks [
 // networkLabel names the network the node runs, for a message to the user.
 func (o *Orchestrator) networkLabel() string {
 	id := o.CurrentNetwork()
-	if id == string(config.NetworkECash) {
-		id = config.ECashNetworkID()
-	}
 	if n, ok := o.Catalog.ByID(id); ok && n.DisplayName != "" {
 		return n.DisplayName
 	}
@@ -190,7 +187,7 @@ func (o *Orchestrator) sidechainUnavailable(ctx context.Context, cfg BinaryConfi
 // wantedSidechainNetwork is the --network value a sidechain gets on the
 // network the node runs.
 func (o *Orchestrator) wantedSidechainNetwork() string {
-	return config.CusfNetworkName(config.Network(o.CurrentNetwork()), config.ECashNetworkID())
+	return config.CusfNetworkName(config.Network(o.CurrentNetwork()))
 }
 
 // errSidechainNoBuild marks a start that stopped because the build has no

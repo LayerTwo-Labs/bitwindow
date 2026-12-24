@@ -360,3 +360,9 @@ func awaitResetReplay(
 		emit(step)
 	}
 }
+
+// isBlockNotFound reports whether Core refused a call because it holds no such
+// block.
+func isBlockNotFound(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "RPC error -5")
+}

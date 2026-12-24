@@ -45,6 +45,7 @@ abstract class WalletServiceBase extends $pb.GeneratedService {
   $async.Future<$3.GetChequePrivateKeyResponse> getChequePrivateKey(
       $pb.ServerContext ctx, $3.GetChequePrivateKeyRequest request);
   $async.Future<$3.ListChequesResponse> listCheques($pb.ServerContext ctx, $3.ListChequesRequest request);
+  $async.Future<$3.ListChequesResponse> listChequeStates($pb.ServerContext ctx, $3.ListChequeStatesRequest request);
   $async.Future<$3.CheckChequeFundingResponse> checkChequeFunding(
       $pb.ServerContext ctx, $3.CheckChequeFundingRequest request);
   $async.Future<$3.PreviewSweepResponse> previewSweep($pb.ServerContext ctx, $3.PreviewSweepRequest request);
@@ -100,6 +101,8 @@ abstract class WalletServiceBase extends $pb.GeneratedService {
         return $3.GetChequePrivateKeyRequest();
       case 'ListCheques':
         return $3.ListChequesRequest();
+      case 'ListChequeStates':
+        return $3.ListChequeStatesRequest();
       case 'CheckChequeFunding':
         return $3.CheckChequeFundingRequest();
       case 'PreviewSweep':
@@ -172,6 +175,8 @@ abstract class WalletServiceBase extends $pb.GeneratedService {
         return getChequePrivateKey(ctx, request as $3.GetChequePrivateKeyRequest);
       case 'ListCheques':
         return listCheques(ctx, request as $3.ListChequesRequest);
+      case 'ListChequeStates':
+        return listChequeStates(ctx, request as $3.ListChequeStatesRequest);
       case 'CheckChequeFunding':
         return checkChequeFunding(ctx, request as $3.CheckChequeFundingRequest);
       case 'PreviewSweep':

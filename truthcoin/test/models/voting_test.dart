@@ -191,6 +191,28 @@ void main() {
         expect(market.outcomes.last.name, 'No');
         expect(market.outcomes.last.probability, 0.35);
       });
+
+      test('a scaled market maps the price of each share to its scale value', () {
+        final market = MarketData.fromJson({
+          ...TestData.sampleMarketDetail,
+          'dimensions': [
+            {
+              'decision_id': 'd1',
+              'name': 'S&P 500',
+              'kind': {'type': 'scaled', 'min': 4000, 'max': 8000},
+            },
+          ],
+        });
+
+        final scale = market.scale!;
+        expect(scale.scaleValueAt(1, 0.8), 7200);
+        expect(scale.scaleValueAt(0, 0.2), 7200);
+        expect(scale.scaleValueAt(0, 0.75), 5000);
+      });
+
+      test('a binary market has no scale', () {
+        expect(MarketData.fromJson(TestData.sampleMarketDetail).scale, isNull);
+      });
     });
 
     group('SharePosition', () {

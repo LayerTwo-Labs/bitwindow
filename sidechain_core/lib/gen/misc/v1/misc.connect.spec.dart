@@ -21,6 +21,14 @@ abstract final class MiscService {
     miscv1misc.ListOPReturnResponse.new,
   );
 
+  /// Gives the text of the first OP_RETURN of each transaction that the index holds.
+  static const listOPReturnTexts = connect.Spec(
+    '/$name/ListOPReturnTexts',
+    connect.StreamType.unary,
+    miscv1misc.ListOPReturnTextsRequest.new,
+    miscv1misc.ListOPReturnTextsResponse.new,
+  );
+
   static const broadcastNews = connect.Spec(
     '/$name/BroadcastNews',
     connect.StreamType.unary,

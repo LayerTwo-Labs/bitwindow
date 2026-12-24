@@ -89,18 +89,11 @@ class NewsProvider extends ChangeNotifier {
     return topics.elementAtOrNull(fallback)?.topic ?? topics.firstOrNull?.topic;
   }
 
-  /// The topics of [saved] that this chain has. Null, or a list with no topic
-  /// of this chain, gives each topic of this chain. With no topic list, [saved].
-  List<String> topicsOnChain(List<String>? saved) {
-    if (topics.isEmpty) {
-      return saved ?? [];
-    }
-    final known = saved?.where(_onChain).toList();
-    if (known == null || (known.isEmpty && saved!.isNotEmpty)) {
-      return topics.map((t) => t.topic).toList();
-    }
-    return known;
-  }
+  /// The topics of this chain that [hidden] does not hold.
+  List<String> shownTopics(List<String> hidden) => [
+    for (final topic in topics)
+      if (!hidden.contains(topic.topic)) topic.topic,
+  ];
 
   /// The text of a story list that shows no current story of [topicIds], with [search] as its search text.
   /// Empty until news and topics both read one time: before that, no text is true.
@@ -242,3 +235,7 @@ class NewsProvider extends ChangeNotifier {
 /// The name of [topic] for the user, with its identifier first when another topic of [topics] has the same name.
 String topicLabel(Topic topic, List<Topic> topics) =>
     topics.any((t) => t.topic != topic.topic && t.name == topic.name) ? '${topic.topic} · ${topic.name}' : topic.name;
+
+/// [hidden] with [topic] taken out when it holds it, else added.
+List<String> toggleHidden(List<String> hidden, String topic) =>
+    hidden.contains(topic) ? hidden.where((t) => t != topic).toList() : [...hidden, topic];

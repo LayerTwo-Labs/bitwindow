@@ -12,6 +12,7 @@ import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/lock_wallet_action.dart';
 import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
@@ -25,7 +26,6 @@ import 'package:bitwindow/main.dart';
 import 'package:bitwindow/pages/merchants/chain_merchants_dialog.dart';
 import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/pages/wallet/bitcoin_uri_dialog.dart';
-import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/widgets/bar_price.dart';
 import 'package:bitwindow/widgets/last_block_age.dart';
@@ -36,7 +36,6 @@ import 'package:bitwindow/widgets/no_wallet_card.dart';
 import 'package:bitwindow/widgets/node_mode_chip.dart';
 import 'package:bitwindow/widgets/nav_controls.dart';
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
-import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
 import 'package:bitwindow/widgets/edit_wallet_flow.dart';
 import 'package:bitwindow/widgets/fork_countdown_timer.dart';
 import 'package:bitwindow/widgets/proof_of_funds_modal.dart';
@@ -123,11 +122,6 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   void _showTab(int id) {
     _rail.showL1();
     _routerKey.currentState?.controller?.setActiveIndex(_tabIndex(id));
-  }
-
-  void _openSoftForks() {
-    SettingsPage.setSection(SettingsPage.sectionIndex('Soft forks'));
-    _showTab(TabIndices.settings);
   }
 
   @override
@@ -230,10 +224,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         label: 'Restore',
         category: 'Wallet',
         onSelected: () => GetIt.I.get<AppRouter>().push(
-          sail_routes.RestoreWalletRoute(
-            bootBinaries: (log) async => rebootBitwindowBackend(log),
-            binariesToStop: [BitcoinCore(), Enforcer(), BitWindow()],
-          ),
+          const sail_routes.RestoreWalletRoute(),
         ),
       ),
       CommandItem(
@@ -441,6 +432,8 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   @override
   Widget build(BuildContext context) {
     final app = SailApp.of(context);
+    // Rebuild on a style change: the style sets the router's tab order.
+    SailTheme.of(context);
 
     // Reuse menu list identity across rebuilds. PlatformMenuBar on macOS
     // pushes the menus to the native NSMenu on every fresh list — that close
@@ -554,10 +547,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       label: 'Restore',
                       onSelected: () async {
                         await GetIt.I.get<AppRouter>().push(
-                          sail_routes.RestoreWalletRoute(
-                            bootBinaries: (log) async => rebootBitwindowBackend(log),
-                            binariesToStop: [BitcoinCore(), Enforcer(), BitWindow()],
-                          ),
+                          const sail_routes.RestoreWalletRoute(),
                         );
                       },
                     ),
@@ -569,6 +559,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                   onEncrypt: () {
                     showThemedDialog(context: context, builder: (context) => const EncryptWalletDialog());
                   },
+                  onLock: () => unawaited(lockWalletNow(context)),
                   onChangePassword: () {
                     showThemedDialog(context: context, builder: (context) => const ChangePasswordDialog());
                   },
@@ -951,7 +942,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                           if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
                         ]),
                         builder: (context, _) => WalletDropdown(
-                          maxWidth: railMode ? double.infinity : 200,
+                          maxWidth: 200,
                           summaries: walletMenuSummaries(),
                           moreActions: [
                             WalletMenuAction(
@@ -1062,13 +1053,16 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       backgroundColor: theme.colors.background,
                       body: ChainRailLayout(
                         rail: _rail,
-                        wallet: walletControl,
-                        network: networkControl,
                         sidechains: _confProvider.drivechainFeaturesAvailable,
-                        onSoftForks: _confProvider.drivechainFeaturesAvailable ? _openSoftForks : null,
                         child: ListenableBuilder(
                           listenable: _rail,
-                          builder: (context, _) => _railContent(context, tabsRouter, l1Page),
+                          builder: (context, _) => _railContent(
+                            context,
+                            tabsRouter,
+                            l1Page,
+                            wallet: walletControl,
+                            network: networkControl,
+                          ),
                         ),
                       ),
                     ),
@@ -1114,7 +1108,13 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
       SailAppLook(theme: look.theme, font: look.font, fontScale: 1, style: look.style);
 
   /// The page right of the rail: L1 with its tabs, or the view of the selected sidechain.
-  Widget _railContent(BuildContext context, TabsRouter controller, Widget l1Page) {
+  Widget _railContent(
+    BuildContext context,
+    TabsRouter controller,
+    Widget l1Page, {
+    required Widget wallet,
+    required Widget network,
+  }) {
     Widget navEnd({Widget? newWindow}) => SailRow(
       spacing: SailStyleValues.padding08,
       children: [
@@ -1149,27 +1149,24 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: SailTheme.of(context).chrome.density.topNavHeight,
-          child: TopNav(
-            height: SailTheme.of(context).chrome.density.topNavHeight,
-            locked: _homepageProvider.editing,
-            showBell: false,
-            routes: withGroupSeparators([
-              for (final (i, t) in _navTabs.indexed)
-                if (t.id != TabIndices.sidechains)
-                  (
-                    id: t.id,
-                    nav: TopNavRoute(
-                      label: t.nav.label,
-                      icon: t.nav.icon,
-                      optionalKey: i,
-                      onTap: () => controller.setActiveIndex(i),
-                    ),
+        RailL1TopNav(
+          locked: _homepageProvider.editing,
+          wallet: wallet,
+          network: network,
+          end: navEnd(),
+          routes: withGroupSeparators([
+            for (final (i, t) in _navTabs.indexed)
+              if (t.id != TabIndices.sidechains)
+                (
+                  id: t.id,
+                  nav: TopNavRoute(
+                    label: t.nav.label,
+                    icon: t.nav.icon,
+                    optionalKey: i,
+                    onTap: () => controller.setActiveIndex(i),
                   ),
-            ], classic: SailTheme.of(context).isClassic),
-            endWidget: navEnd(),
-          ),
+                ),
+          ], classic: SailTheme.of(context).isClassic),
         ),
         Expanded(child: l1Page),
         if (!_homepageProvider.editing) const StatusBar(),
@@ -1368,23 +1365,10 @@ class _StatusBarState extends State<StatusBar> {
 
   @override
   Widget build(BuildContext context) {
-    final migration = GetIt.I.get<ECashMigrationProvider>();
-    return ListenableBuilder(listenable: migration, builder: (context, _) => _bottomNav(context, migration));
-  }
-
-  Widget _bottomNav(BuildContext context, ECashMigrationProvider migration) {
-    final swap = migration.status;
     final compact = MediaQuery.sizeOf(context).width < statusBarFullWidth;
     return CompactBarsWidth(
       width: statusBarFullWidth,
       child: BottomNav(
-        statusOverride: migration.swapping && swap != null
-            ? BottomNavStatusOverride(
-                label: migration.navLabel,
-                onTap: () =>
-                    unawaited(openECashMigration(context, fromId: swap.fromId, toId: swap.toId, initialStatus: swap)),
-              )
-            : null,
         additionalConnection: ConnectionMonitor(rpc: bitwindow, name: 'BitWindow'),
         balance: GetIt.I.isRegistered<AccountsProvider>() ? const AccountsStatusBalance() : null,
         modeChip: const NodeModeChip(),
@@ -1445,7 +1429,7 @@ class _StatusBarState extends State<StatusBar> {
 
 extension on Block {
   String toPretty() {
-    return 'Block $height\nBlockTime=${blockTime.toDateTime().toLocal().format()}\nHash=$hash';
+    return 'Block $height\nBlockTime=${formatTime(blockTime.toDateTime())}\nHash=$hash';
   }
 }
 
@@ -1454,11 +1438,13 @@ List<PlatformMenuItem> encryptionMenuGroups({
   required bool encrypted,
   required bool hasWallet,
   required VoidCallback onEncrypt,
+  required VoidCallback onLock,
   required VoidCallback onChangePassword,
   required VoidCallback onRemoveEncryption,
 }) {
   final members = [
     if (!encrypted && hasWallet) PlatformMenuItem(label: 'Encrypt Wallet', onSelected: onEncrypt),
+    if (encrypted) PlatformMenuItem(label: 'Lock Wallet', onSelected: onLock),
     if (encrypted) PlatformMenuItem(label: 'Change Password', onSelected: onChangePassword),
     if (encrypted) PlatformMenuItem(label: 'Remove Encryption', onSelected: onRemoveEncryption),
   ];

@@ -2,7 +2,6 @@ package localauth
 
 import (
 	"context"
-	"net/http"
 
 	"connectrpc.com/connect/v2"
 )
@@ -30,14 +29,5 @@ func ClientInterceptor(dir string) connect.ClientInterceptor {
 
 // ServerInterceptor checks the local auth token for each v2 call.
 func ServerInterceptor(dir string) connect.ServerInterceptor {
-	return func(next connect.ServerFunc) connect.ServerFunc {
-		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
-			info, _ := connect.CallInfoForServerContext(ctx)
-			ctx, err := verifyToken(ctx, http.Header{authHeader: {info.RequestHeader().Get(authHeader)}}, dir)
-			if err != nil {
-				return connect.NewError(connect.Code(err.Code()), err.Message()).WithCause(err)
-			}
-			return next(ctx, spec, stream)
-		}
-	}
+	return Guard{Dir: dir}.ServerInterceptor()
 }

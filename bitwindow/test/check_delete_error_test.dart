@@ -11,6 +11,9 @@ import 'test_utils.dart';
 
 class _CheckProvider extends ChangeNotifier implements CheckProvider {
   @override
+  String? modelError;
+
+  @override
   Future<void> deleteCheck(int id) async => throw WalletException('cannot delete funded cheque');
 
   @override

@@ -16,6 +16,7 @@ import 'test_utils.dart';
 
 class _Binaries extends ChangeNotifier implements BinaryProvider {
   final List<Binary> downloads = [];
+  final List<String> starts = [];
   Object? failure;
 
   @override
@@ -29,6 +30,9 @@ class _Binaries extends ChangeNotifier implements BinaryProvider {
 
   @override
   bool hasWindow(Binary binary) => false;
+
+  @override
+  Future<void> start(Binary binary, {bool background = false}) async => starts.add('${binary.name} $background');
 
   @override
   Future<void> download(Binary binary, {bool shouldUpdate = false}) async {
@@ -158,6 +162,26 @@ void main() {
 
     expect(find.text('Could not download Thunder: Bad state: the orchestrator is down'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a downloaded chain that does not run offers Start, which starts it in the background', (tester) async {
+    final thunder = Thunder();
+    binaries.binaries = [
+      thunder.copyWith(
+        metadata: thunder.metadata.copyWith(
+          remoteTimestamp: null,
+          downloadedTimestamp: DateTime(2026),
+          binaryPath: File('/tmp/thunder'),
+          updateable: true,
+        ),
+      ),
+    ];
+    await pumpCard(tester, 'Thunder');
+
+    await tester.tap(find.byKey(const ValueKey('chain_stopped_start')));
+    await settle(tester);
+
+    expect(binaries.starts, ['Thunder true']);
   });
 
   testWidgets('the card names the tabs as the big tab row does', (tester) async {

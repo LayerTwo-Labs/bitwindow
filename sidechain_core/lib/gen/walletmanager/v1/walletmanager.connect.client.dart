@@ -101,6 +101,41 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Remote enforcer endpoint of the current network for light mode.
+  Future<walletmanagerv1walletmanager.GetRemoteEnforcerResponse> getRemoteEnforcer(
+    walletmanagerv1walletmanager.GetRemoteEnforcerRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getRemoteEnforcer,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<walletmanagerv1walletmanager.SetRemoteEnforcerResponse> setRemoteEnforcer(
+    walletmanagerv1walletmanager.SetRemoteEnforcerRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.setRemoteEnforcer,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.GenerateWalletResponse> generateWallet(
     walletmanagerv1walletmanager.GenerateWalletRequest input, {
     connect.Headers? headers,
@@ -203,6 +238,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Checks the wallet password and changes nothing. A wallet with no password
+  /// gives FailedPrecondition.
+  Future<walletmanagerv1walletmanager.CheckWalletPasswordResponse> checkWalletPassword(
+    walletmanagerv1walletmanager.CheckWalletPasswordRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.checkWalletPassword,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.ListWalletsResponse> listWallets(
     walletmanagerv1walletmanager.ListWalletsRequest input, {
     connect.Headers? headers,
@@ -246,6 +300,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.WalletManagerService.updateWalletMetadata,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  /// Empty when the wallet has none.
+  Future<walletmanagerv1walletmanager.GetWalletPictureResponse> getWalletPicture(
+    walletmanagerv1walletmanager.GetWalletPictureRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getWalletPicture,
       input,
       signal: signal,
       headers: headers,
@@ -668,6 +741,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// ListFrozenCoins names the coins the frontend froze and the inputs of the
+  /// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  Future<walletmanagerv1walletmanager.ListFrozenCoinsResponse> listFrozenCoins(
+    walletmanagerv1walletmanager.ListFrozenCoinsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.listFrozenCoins,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   Future<walletmanagerv1walletmanager.CreateDepositResponse> createDeposit(
     walletmanagerv1walletmanager.CreateDepositRequest input, {
@@ -892,24 +984,6 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.WalletManagerService.deriveAddresses,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// ListEcxBurns lists every burn of the current eCash network, newest first.
-  Future<walletmanagerv1walletmanager.ListEcxBurnsResponse> listEcxBurns(
-    walletmanagerv1walletmanager.ListEcxBurnsRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.WalletManagerService.listEcxBurns,
       input,
       signal: signal,
       headers: headers,

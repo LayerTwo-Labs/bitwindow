@@ -41,6 +41,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/transactions"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/price"
 	service "github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/utils/bandwidth"
 	mempoolpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1"
@@ -62,7 +63,7 @@ func New(
 	mempoolWatcher *engines.MempoolWatcher,
 	pools *miningpools.Registry,
 	config config.Config,
-	recycle func(ctx context.Context, network config.Network, networkID string, resetFrom uint32) error,
+	recycle func(ctx context.Context, network config.Network) error,
 ) *Server {
 	s := &Server{
 		onShutdown:       onShutdown,
@@ -87,9 +88,10 @@ type Server struct {
 	mempoolWatcher   *engines.MempoolWatcher
 	pools            *miningpools.Registry
 	bandwidthTracker *bandwidth.Tracker
-	recycle          func(ctx context.Context, network config.Network, networkID string, resetFrom uint32) error
+	recycle          func(ctx context.Context, network config.Network) error
 	tipChanged       func(ctx context.Context) <-chan struct{}
 	mempool          mempoolrpc.MempoolServiceClient
+	price            *price.Feed
 
 	config config.Config
 
@@ -179,30 +181,6 @@ func (s *Server) UpdateNetwork(ctx context.Context, req *pb.UpdateNetworkRequest
 	if target == "" {
 		target = req.Network
 	}
-	// Planned before the switch runs: once it has, the plan reads as a no-op.
-	var resetFrom uint32
-	if network == config.NetworkECash && req.NetworkId != "" {
-		plan, err := confClient.PlanECashSwitch(ctx, &orchpb.PlanECashSwitchRequest{
-			NetworkId: req.NetworkId,
-		})
-		if err != nil {
-			return nil, connect.NewError(connect.CodeOf(err), fmt.Sprintf("orchestrator.PlanECashSwitch: %s", err)).WithCause(err)
-		}
-		if plan.NeedsRollback {
-			resetFrom = plan.RewindHeight + 1
-		} else {
-			// A completed migration already moved Core, so the switch plan has no rollback.
-			client := dial.Orchestrator(s.config.OrchestratorAddr, s.config.BitwindowDir())
-			status, err := client.GetECashMigrationStatus(ctx, &orchpb.GetECashMigrationStatusRequest{})
-			if err != nil {
-				return nil, connect.NewError(connect.CodeOf(err), fmt.Sprintf("orchestrator.GetECashMigrationStatus: %s", err)).WithCause(err)
-			}
-			migration := status.GetStatus()
-			if migration.GetComplete() && migration.GetToId() == target && !migration.GetWalletOnly() {
-				resetFrom = uint32(migration.GetCommonHeight()) + 1
-			}
-		}
-	}
 	if _, err := confClient.SetBitcoinConfigNetwork(ctx, &orchpb.SetBitcoinConfigNetworkRequest{
 		Network: target,
 		DataDir: req.DataDir,
@@ -210,7 +188,7 @@ func (s *Server) UpdateNetwork(ctx context.Context, req *pb.UpdateNetworkRequest
 		return nil, connect.NewError(connect.CodeOf(err), fmt.Sprintf("orchestrator.SetBitcoinConfigNetwork: %s", err)).WithCause(err)
 	}
 
-	if err := s.recycle(ctx, network, target, resetFrom); err != nil {
+	if err := s.recycle(ctx, network); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("recycle runtime to %s: %s", network, err)).WithCause(err)
 	}
 
@@ -538,19 +516,24 @@ func (s *Server) ListAddressBook(ctx context.Context, req *emptypb.Empty) (*pb.L
 	if err != nil {
 		return nil, err
 	}
+	entries, err := s.listAddressBook(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListAddressBookResponse{Entries: entries}, nil
+}
+
+// listAddressBook returns the entries that the wallet of walletID sees.
+func (s *Server) listAddressBook(ctx context.Context, walletID string) ([]*pb.AddressBookEntry, error) {
 	entries, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-
-	var pbEntries []*pb.AddressBookEntry
+	pbEntries := make([]*pb.AddressBookEntry, 0, len(entries))
 	for i := range entries {
 		pbEntries = append(pbEntries, EntryToProto(&entries[i]))
 	}
-
-	return &pb.ListAddressBookResponse{
-		Entries: pbEntries,
-	}, nil
+	return pbEntries, nil
 }
 
 func (s *Server) UpdateAddressBookEntry(ctx context.Context, req *pb.UpdateAddressBookEntryRequest) (*emptypb.Empty, error) {
@@ -877,6 +860,11 @@ const (
 // fireplaceStats returns the stats at now, and the time at which the oldest
 // counted block or story leaves its window. That time is zero when no item counts.
 func (s *Server) fireplaceStats(ctx context.Context, now time.Time) (*pb.GetFireplaceStatsResponse, time.Time, error) {
+	// Light mode processes no blocks, so the database holds no current counts.
+	if !s.walletEngine.NodeMode().RunsLocalNode(ctx) {
+		return nil, time.Time{}, connect.NewError(connect.CodeFailedPrecondition,
+			"dashboard stats need full mode, which runs a local Bitcoin node")
+	}
 	blockWindow, err := blocks.WindowSince(ctx, s.db, now.Add(-blockStatsWindow))
 	if err != nil {
 		return nil, time.Time{}, connect.NewError(connect.CodeInternal, fmt.Sprintf("get block stats: %s", err)).WithCause(err)
@@ -1196,6 +1184,7 @@ func (s *Server) recentConfirmed(ctx context.Context, bitcoind corerpc.BitcoinSe
 				Txid:             tx.Txid,
 				FeeSats:          uint64(fee),
 				ConfirmedInBlock: &blockRes.Msg.Height,
+				BlockHash:        blockRes.Msg.Hash,
 			})
 		}
 		currentHash = blockRes.Msg.PreviousBlockHash

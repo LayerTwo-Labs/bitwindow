@@ -118,6 +118,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) ChangePassword(arg0, arg1 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangePassword", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ChangePassword), arg0, arg1)
 }
 
+// CheckWalletPassword mocks base method.
+func (m *MockWalletManagerServiceClient) CheckWalletPassword(arg0 context.Context, arg1 *walletmanagerv1.CheckWalletPasswordRequest) (*walletmanagerv1.CheckWalletPasswordResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckWalletPassword", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.CheckWalletPasswordResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckWalletPassword indicates an expected call of CheckWalletPassword.
+func (mr *MockWalletManagerServiceClientMockRecorder) CheckWalletPassword(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWalletPassword", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).CheckWalletPassword), arg0, arg1)
+}
+
 // CloseDevice mocks base method.
 func (m *MockWalletManagerServiceClient) CloseDevice(arg0 context.Context, arg1 *walletmanagerv1.CloseDeviceRequest) (*walletmanagerv1.CloseDeviceResponse, error) {
 	m.ctrl.T.Helper()
@@ -583,6 +598,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetNodeMode(arg0, arg1 any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNodeMode", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetNodeMode), arg0, arg1)
 }
 
+// GetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceClient) GetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.GetRemoteEnforcerRequest) (*walletmanagerv1.GetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRemoteEnforcer indicates an expected call of GetRemoteEnforcer.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetRemoteEnforcer), arg0, arg1)
+}
+
 // GetSidechainDepositTotals mocks base method.
 func (m *MockWalletManagerServiceClient) GetSidechainDepositTotals(arg0 context.Context, arg1 *walletmanagerv1.GetSidechainDepositTotalsRequest) (*walletmanagerv1.GetSidechainDepositTotalsResponse, error) {
 	m.ctrl.T.Helper()
@@ -626,6 +656,21 @@ func (m *MockWalletManagerServiceClient) GetTransactionDetails(arg0 context.Cont
 func (mr *MockWalletManagerServiceClientMockRecorder) GetTransactionDetails(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTransactionDetails", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetTransactionDetails), arg0, arg1)
+}
+
+// GetWalletPicture mocks base method.
+func (m *MockWalletManagerServiceClient) GetWalletPicture(arg0 context.Context, arg1 *walletmanagerv1.GetWalletPictureRequest) (*walletmanagerv1.GetWalletPictureResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetWalletPicture", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetWalletPictureResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetWalletPicture indicates an expected call of GetWalletPicture.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetWalletPicture(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWalletPicture", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetWalletPicture), arg0, arg1)
 }
 
 // GetWalletSeed mocks base method.
@@ -718,19 +763,19 @@ func (mr *MockWalletManagerServiceClientMockRecorder) ListDerivationPaths(arg0, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDerivationPaths", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ListDerivationPaths), arg0, arg1)
 }
 
-// ListEcxBurns mocks base method.
-func (m *MockWalletManagerServiceClient) ListEcxBurns(arg0 context.Context, arg1 *walletmanagerv1.ListEcxBurnsRequest) (*walletmanagerv1.ListEcxBurnsResponse, error) {
+// ListFrozenCoins mocks base method.
+func (m *MockWalletManagerServiceClient) ListFrozenCoins(arg0 context.Context, arg1 *walletmanagerv1.ListFrozenCoinsRequest) (*walletmanagerv1.ListFrozenCoinsResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEcxBurns", arg0, arg1)
-	ret0, _ := ret[0].(*walletmanagerv1.ListEcxBurnsResponse)
+	ret := m.ctrl.Call(m, "ListFrozenCoins", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.ListFrozenCoinsResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListEcxBurns indicates an expected call of ListEcxBurns.
-func (mr *MockWalletManagerServiceClientMockRecorder) ListEcxBurns(arg0, arg1 any) *gomock.Call {
+// ListFrozenCoins indicates an expected call of ListFrozenCoins.
+func (mr *MockWalletManagerServiceClientMockRecorder) ListFrozenCoins(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEcxBurns", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ListEcxBurns), arg0, arg1)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFrozenCoins", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ListFrozenCoins), arg0, arg1)
 }
 
 // ListReceiveAddresses mocks base method.
@@ -1123,6 +1168,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) SetNodeMode(arg0, arg1 any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetNodeMode", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SetNodeMode), arg0, arg1)
 }
 
+// SetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceClient) SetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.SetRemoteEnforcerRequest) (*walletmanagerv1.SetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.SetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetRemoteEnforcer indicates an expected call of SetRemoteEnforcer.
+func (mr *MockWalletManagerServiceClientMockRecorder) SetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SetRemoteEnforcer), arg0, arg1)
+}
+
 // SetTorConfig mocks base method.
 func (m *MockWalletManagerServiceClient) SetTorConfig(arg0 context.Context, arg1 *walletmanagerv1.SetTorConfigRequest) (*walletmanagerv1.SetTorConfigResponse, error) {
 	m.ctrl.T.Helper()
@@ -1400,6 +1460,21 @@ func (m *MockWalletManagerServiceHandler) ChangePassword(arg0 context.Context, a
 func (mr *MockWalletManagerServiceHandlerMockRecorder) ChangePassword(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangePassword", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ChangePassword), arg0, arg1)
+}
+
+// CheckWalletPassword mocks base method.
+func (m *MockWalletManagerServiceHandler) CheckWalletPassword(arg0 context.Context, arg1 *walletmanagerv1.CheckWalletPasswordRequest) (*walletmanagerv1.CheckWalletPasswordResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckWalletPassword", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.CheckWalletPasswordResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckWalletPassword indicates an expected call of CheckWalletPassword.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) CheckWalletPassword(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWalletPassword", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).CheckWalletPassword), arg0, arg1)
 }
 
 // CloseDevice mocks base method.
@@ -1867,6 +1942,21 @@ func (mr *MockWalletManagerServiceHandlerMockRecorder) GetNodeMode(arg0, arg1 an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNodeMode", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetNodeMode), arg0, arg1)
 }
 
+// GetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceHandler) GetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.GetRemoteEnforcerRequest) (*walletmanagerv1.GetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRemoteEnforcer indicates an expected call of GetRemoteEnforcer.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetRemoteEnforcer), arg0, arg1)
+}
+
 // GetSidechainDepositTotals mocks base method.
 func (m *MockWalletManagerServiceHandler) GetSidechainDepositTotals(arg0 context.Context, arg1 *walletmanagerv1.GetSidechainDepositTotalsRequest) (*walletmanagerv1.GetSidechainDepositTotalsResponse, error) {
 	m.ctrl.T.Helper()
@@ -1910,6 +2000,21 @@ func (m *MockWalletManagerServiceHandler) GetTransactionDetails(arg0 context.Con
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetTransactionDetails(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTransactionDetails", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetTransactionDetails), arg0, arg1)
+}
+
+// GetWalletPicture mocks base method.
+func (m *MockWalletManagerServiceHandler) GetWalletPicture(arg0 context.Context, arg1 *walletmanagerv1.GetWalletPictureRequest) (*walletmanagerv1.GetWalletPictureResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetWalletPicture", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetWalletPictureResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetWalletPicture indicates an expected call of GetWalletPicture.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetWalletPicture(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWalletPicture", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetWalletPicture), arg0, arg1)
 }
 
 // GetWalletSeed mocks base method.
@@ -2002,19 +2107,19 @@ func (mr *MockWalletManagerServiceHandlerMockRecorder) ListDerivationPaths(arg0,
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDerivationPaths", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ListDerivationPaths), arg0, arg1)
 }
 
-// ListEcxBurns mocks base method.
-func (m *MockWalletManagerServiceHandler) ListEcxBurns(arg0 context.Context, arg1 *walletmanagerv1.ListEcxBurnsRequest) (*walletmanagerv1.ListEcxBurnsResponse, error) {
+// ListFrozenCoins mocks base method.
+func (m *MockWalletManagerServiceHandler) ListFrozenCoins(arg0 context.Context, arg1 *walletmanagerv1.ListFrozenCoinsRequest) (*walletmanagerv1.ListFrozenCoinsResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEcxBurns", arg0, arg1)
-	ret0, _ := ret[0].(*walletmanagerv1.ListEcxBurnsResponse)
+	ret := m.ctrl.Call(m, "ListFrozenCoins", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.ListFrozenCoinsResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListEcxBurns indicates an expected call of ListEcxBurns.
-func (mr *MockWalletManagerServiceHandlerMockRecorder) ListEcxBurns(arg0, arg1 any) *gomock.Call {
+// ListFrozenCoins indicates an expected call of ListFrozenCoins.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) ListFrozenCoins(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEcxBurns", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ListEcxBurns), arg0, arg1)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFrozenCoins", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ListFrozenCoins), arg0, arg1)
 }
 
 // ListReceiveAddresses mocks base method.
@@ -2404,6 +2509,21 @@ func (m *MockWalletManagerServiceHandler) SetNodeMode(arg0 context.Context, arg1
 func (mr *MockWalletManagerServiceHandlerMockRecorder) SetNodeMode(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetNodeMode", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SetNodeMode), arg0, arg1)
+}
+
+// SetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceHandler) SetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.SetRemoteEnforcerRequest) (*walletmanagerv1.SetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.SetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetRemoteEnforcer indicates an expected call of SetRemoteEnforcer.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) SetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SetRemoteEnforcer), arg0, arg1)
 }
 
 // SetTorConfig mocks base method.

@@ -397,8 +397,12 @@ class PortfolioViewModel extends BaseViewModel {
   /// The first address stands for the wallet in the page header.
   String? get headlineAddress => addresses.isEmpty ? null : addresses.first;
 
+  /// A trade shows in the positions only after the block that confirms it.
+  SidechainTipWatch? _tipWatch;
+
   void init() {
     _marketProvider.addListener(_onProviderChange);
+    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_TRUTHCOIN, () => unawaited(load()));
     load();
   }
 
@@ -504,6 +508,7 @@ class PortfolioViewModel extends BaseViewModel {
 
   @override
   void dispose() {
+    _tipWatch?.dispose();
     _marketProvider.removeListener(_onProviderChange);
     super.dispose();
   }

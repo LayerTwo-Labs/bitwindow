@@ -50,12 +50,12 @@ func ExploreSeed(mnemonic, passphrase, basePath string, start, count uint32, net
 	if err != nil {
 		return SeedExplorer{}, err
 	}
-	return exploreSeedBytes(MnemonicToSeed(normal, passphrase), nil, basePath, start, count, net)
+	return exploreSeedBytes(MnemonicToSeed(normal, passphrase), nil, false, basePath, start, count, net)
 }
 
 // ExploreWallet explores the seed of w, passphrase included. An empty basePath
 // takes the receive chain of the default address type of w.
-func ExploreWallet(w *WalletData, basePath string, start, count uint32, net *chaincfg.Params) (SeedExplorer, error) {
+func ExploreWallet(w *WalletData, legacyTwin bool, basePath string, start, count uint32, net *chaincfg.Params) (SeedExplorer, error) {
 	if w.Multisig != nil || w.Master.SeedHex == "" {
 		return SeedExplorer{}, noSingleSeedError(w)
 	}
@@ -63,7 +63,7 @@ func ExploreWallet(w *WalletData, basePath string, start, count uint32, net *cha
 	if err != nil {
 		return SeedExplorer{}, fmt.Errorf("decode seed of wallet %s: %w", w.ID, err)
 	}
-	return exploreSeedBytes(seed, w, basePath, start, count, net)
+	return exploreSeedBytes(seed, w, legacyTwin, basePath, start, count, net)
 }
 
 // noSingleSeedError names the wallet as the user sees it, and its kind.
@@ -79,7 +79,7 @@ func noSingleSeedError(w *WalletData) error {
 	}
 }
 
-func exploreSeedBytes(seed []byte, w *WalletData, basePath string, start, count uint32, net *chaincfg.Params) (SeedExplorer, error) {
+func exploreSeedBytes(seed []byte, w *WalletData, legacyTwin bool, basePath string, start, count uint32, net *chaincfg.Params) (SeedExplorer, error) {
 	if net == nil {
 		return SeedExplorer{}, errors.New("no chain params")
 	}
@@ -91,7 +91,7 @@ func exploreSeedBytes(seed []byte, w *WalletData, basePath string, start, count 
 	}
 	chains := map[string]ScriptKind{}
 	if w != nil {
-		for _, kind := range ReceiveKinds(w) {
+		for _, kind := range ReceiveKinds(w, legacyTwin) {
 			account, err := accountPathFor(w, kind, net)
 			if err != nil {
 				return SeedExplorer{}, err

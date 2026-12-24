@@ -40,7 +40,7 @@ func TestBuildWatchWalletDataResponseStartersAttachToEnforcer(t *testing.T) {
 	}
 
 	resp := buildWatchWalletDataResponse(
-		[]wallet.WalletData{enforcer, core},
+		[]wallet.WalletData{enforcer, core}, nil,
 		core.ID, enforcer.ID, // active wallet is the Core wallet, NOT the enforcer
 		wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
 	)
@@ -110,7 +110,7 @@ func TestBuildWatchWalletDataResponseEnforcerSidechainsRoundTrip(t *testing.T) {
 	}
 
 	resp := buildWatchWalletDataResponse(
-		[]wallet.WalletData{enforcer}, enforcer.ID, enforcer.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
+		[]wallet.WalletData{enforcer}, nil, enforcer.ID, enforcer.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
 	)
 
 	w := resp.GetWallets()[0]
@@ -151,7 +151,7 @@ func TestBuildWatchWalletDataResponseBip47Populated(t *testing.T) {
 	}
 
 	resp := buildWatchWalletDataResponse(
-		[]wallet.WalletData{hot, watchOnly},
+		[]wallet.WalletData{hot, watchOnly}, nil,
 		hot.ID, hot.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
 	)
 
@@ -190,7 +190,7 @@ func TestBuildWatchWalletDataResponseBip47ErrorSurfaces(t *testing.T) {
 	cb := func(id string, err error) { seenID = id; seenErr = err }
 
 	resp := buildWatchWalletDataResponse(
-		[]wallet.WalletData{bad}, bad.ID, bad.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, cb,
+		[]wallet.WalletData{bad}, nil, bad.ID, bad.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, cb,
 	)
 
 	if resp.GetWallets()[0].GetBip47PaymentCode() != "" {
@@ -220,7 +220,7 @@ func TestBuildWatchWalletDataResponseLegacyWalletTypeStarters(t *testing.T) {
 		Sidechains: []wallet.SidechainWallet{{Slot: 9, Name: "Thunder", Mnemonic: "legacy-side"}},
 	}
 	resp := buildWatchWalletDataResponse(
-		[]wallet.WalletData{legacy}, legacy.ID, legacy.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
+		[]wallet.WalletData{legacy}, nil, legacy.ID, legacy.ID, wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
 	)
 	w := resp.GetWallets()[0]
 	if w.GetMasterMnemonic() != "legacy master" {
@@ -255,7 +255,7 @@ func TestBuildWatchWalletDataResponseSeedHasPassphrase(t *testing.T) {
 		w := starter("starter", tc.passphrase)
 		other := starter("other", "TREZOR")
 		resp := buildWatchWalletDataResponse(
-			[]wallet.WalletData{w, other}, w.ID, w.ID,
+			[]wallet.WalletData{w, other}, nil, w.ID, w.ID,
 			wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
 		)
 		for _, md := range resp.GetWallets() {

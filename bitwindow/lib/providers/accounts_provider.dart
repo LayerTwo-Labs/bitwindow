@@ -151,8 +151,6 @@ class AccountsProvider extends ChangeNotifier {
     _hosted?.addListener(_onSessions);
     _onSessions();
     unawaited(_loadStored());
-    _otherWalletTimer = Timer.periodic(const Duration(minutes: 1), (_) => unawaited(_loadOtherWallets()));
-    unawaited(_loadOtherWallets());
   }
 
   int get totalSats => accounts.fold(0, (sum, a) => sum + a.balanceSats);
@@ -169,7 +167,6 @@ class AccountsProvider extends ChangeNotifier {
 
   late final ClientSettings _settings;
   final FundingWalletBalances _otherWallets = FundingWalletBalances();
-  Timer? _otherWalletTimer;
   Map<String, Map<String, int>> _stored = {};
   final Map<String, _WithdrawalReader> _readers = {};
   final Map<String, Listenable> _sessionSources = {};
@@ -250,13 +247,9 @@ class AccountsProvider extends ChangeNotifier {
     _schedule();
   }
 
-  Future<void> _loadOtherWallets() async {
-    final active = _walletReader.activeWalletId;
-    await _otherWallets.load(_walletReader.wallets.map((w) => w.id).where((id) => id != active));
-  }
-
   void _rebuild() {
     final wallet = _walletReader.activeWallet;
+    _otherWallets.follow(_walletReader.wallets.map((w) => w.id).where((id) => id != _walletReader.activeWalletId));
     final watchOnly = wallet?.isWatchOnly ?? false;
     final histories = <SidechainHistory>[];
     final next = <AccountInfo>[
@@ -432,7 +425,6 @@ class AccountsProvider extends ChangeNotifier {
       for (final reader in _readers.values) {
         reader.dispose();
       }
-      _otherWalletTimer?.cancel();
       _addressRetry?.cancel();
       _otherWallets.dispose();
     }

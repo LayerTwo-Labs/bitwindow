@@ -12,7 +12,6 @@ import 'package:bitwindow/widgets/pagination.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart' show Intl;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -341,8 +340,12 @@ class _LargeColumn extends StatelessWidget {
     if (viewModel.noTopics) {
       return NoNewsTopics(withAction: withTopicAction);
     }
+    final emptyText = viewModel.emptyTextFor(topic);
+    if (entries.isEmpty && emptyText.isEmpty) {
+      return const SizedBox.shrink();
+    }
     if (entries.isEmpty && outdatedCount > 0) {
-      return Center(child: SailText.secondary12(viewModel.emptyTextFor(topic), textAlign: TextAlign.center));
+      return Center(child: SailText.secondary12(emptyText, textAlign: TextAlign.center));
     }
     if (entries.isEmpty) {
       return Center(
@@ -382,7 +385,7 @@ class _LargeStoryRowState extends State<_LargeStoryRow> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final date = storyTime(widget.entry, (time) => time.toLocal().toIso8601String().substring(0, 10));
+    final date = storyTime(widget.entry, formatDay);
     final topicName = GetIt.I.get<NewsProvider>().topicLabelOf(widget.entry.topic);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -501,7 +504,7 @@ class CoinNewsViewModel extends BaseViewModel {
 
   // Pagination state
   int _currentPage = 1;
-  int pageSize = 5;
+  int pageSize = PageSizeSetting().value;
 
   /// The selected page, kept inside the pages that the filtered entries fill.
   int get currentPage => _currentPage.clamp(1, totalPages);
@@ -647,8 +650,8 @@ class CoinNewsViewModel extends BaseViewModel {
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
 
-  List<String>? _selectedTopicIds = [];
-  List<String> get selectedTopicIds => _newsProvider.topicsOnChain(_selectedTopicIds);
+  List<String> _hiddenTopicIds = [];
+  List<String> get selectedTopicIds => _newsProvider.shownTopics(_hiddenTopicIds);
 
   /// The topic for a new story: the one selected topic, or null when more topics are selected.
   String? get broadcastTopic => selectedTopicIds.length == 1 ? selectedTopicIds.single : null;
@@ -683,7 +686,7 @@ class CoinNewsViewModel extends BaseViewModel {
     }
 
     final setting = await _settings.getValue(SelectedTopicsSetting());
-    _selectedTopicIds = setting.value.selectedTopics;
+    _hiddenTopicIds = setting.value.hiddenTopics;
     notifyListeners();
   }
 
@@ -698,23 +701,19 @@ class CoinNewsViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> setSelectedTopics(List<String> topicIds) async {
-    _selectedTopicIds = topicIds;
+  /// Shows only [topicIds] of the topics of this chain.
+  Future<void> setSelectedTopics(List<String> topicIds) => _setHiddenTopics([
+    for (final topic in topics)
+      if (!topicIds.contains(topic.topic)) topic.topic,
+  ]);
+
+  Future<void> toggleTopic(String topicId) => _setHiddenTopics(toggleHidden(_hiddenTopicIds, topicId));
+
+  Future<void> _setHiddenTopics(List<String> hidden) async {
+    _hiddenTopicIds = hidden;
     _currentPage = 1;
-
-    await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(selectedTopics: topicIds));
-
     notifyListeners();
-  }
-
-  Future<void> toggleTopic(String topicId) async {
-    final newSelection = List<String>.of(selectedTopicIds);
-    if (newSelection.contains(topicId)) {
-      newSelection.remove(topicId);
-    } else {
-      newSelection.add(topicId);
-    }
-    await setSelectedTopics(newSelection);
+    await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(hiddenTopics: hidden));
   }
 
   void sortEntries(String column) {
@@ -772,27 +771,28 @@ List<CoinNews> get dummyData => [
 ];
 
 class TopicsConfigData {
-  final List<String>? selectedTopics;
+  /// The topics that the Hacker Coin News card does not show. A new topic shows.
+  final List<String> hiddenTopics;
   final String? leftTopic;
   final String? rightTopic;
 
-  TopicsConfigData({this.selectedTopics, this.leftTopic, this.rightTopic});
+  TopicsConfigData({this.hiddenTopics = const [], this.leftTopic, this.rightTopic});
 
   Map<String, dynamic> toMap() {
-    return {'selectedTopics': selectedTopics, 'leftTopic': leftTopic, 'rightTopic': rightTopic};
+    return {'hiddenTopics': hiddenTopics, 'leftTopic': leftTopic, 'rightTopic': rightTopic};
   }
 
   factory TopicsConfigData.fromMap(Map<String, dynamic> map) {
     return TopicsConfigData(
-      selectedTopics: map['selectedTopics'] == null ? null : List<String>.from(map['selectedTopics']),
+      hiddenTopics: map['hiddenTopics'] == null ? const [] : List<String>.from(map['hiddenTopics']),
       leftTopic: map['leftTopic'] as String?,
       rightTopic: map['rightTopic'] as String?,
     );
   }
 
-  TopicsConfigData copyWith({List<String>? selectedTopics, String? leftTopic, String? rightTopic}) {
+  TopicsConfigData copyWith({List<String>? hiddenTopics, String? leftTopic, String? rightTopic}) {
     return TopicsConfigData(
-      selectedTopics: selectedTopics ?? this.selectedTopics,
+      hiddenTopics: hiddenTopics ?? this.hiddenTopics,
       leftTopic: leftTopic ?? this.leftTopic,
       rightTopic: rightTopic ?? this.rightTopic,
     );
@@ -890,11 +890,7 @@ class _CoinNewsEntryState extends State<CoinNewsEntry> {
       return compactDuration(difference);
     }
 
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    if (date.year != now.year) {
-      return "${months[date.month - 1]} '${date.year.toString().substring(2)}";
-    }
-    return '${date.day} ${months[date.month - 1]}';
+    return formatDay(date);
   }
 
   @override
@@ -1044,17 +1040,12 @@ class CoinNewsTable extends StatelessWidget {
 
                 return [
                   if (condensed) ...[
-                    SailTableCell(value: storyTime(entry, formatDate)),
+                    SailTableCell(value: storyTime(entry, formatTime)),
                     SailTableCell(value: formatter.formatSats(entry.feeSats.toInt())),
                     SailTableCell(value: entry.headline),
                   ] else ...[
                     SailTableCell(
-                      value: phone
-                          ? storyTime(
-                              entry,
-                              (time) => cachedDateFormat('MMM d', Intl.getCurrentLocale()).format(time.toLocal()),
-                            )
-                          : storyTime(entry, formatDate),
+                      value: storyTime(entry, phone ? formatDay : formatTime),
                       width: phone ? _phoneDateWidth : null,
                     ),
                     SailTableCell(value: topicName ?? ''),
@@ -1119,13 +1110,18 @@ void showCoinNewsArticle(BuildContext context, CoinNews news) {
     unawaited(
       showSailDialog<void>(
         context: context,
-        builder: (context) => SailDialog(
+        builder: (context) => SailModal(
           key: const Key('coin_news_dialog'),
-          title: 'Coin News',
-          withCloseButton: true,
-          maxWidth: 960,
-          maxHeight: 760,
-          child: SizedBox(height: 640, child: CoinNewsWindow(story: storyKey(news))),
+          constraints: const BoxConstraints(maxWidth: 960),
+          // A SailDialog scrolls its body, so a short window put the composer below the edge.
+          child: SailCard(
+            title: 'Coin News',
+            withCloseButton: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 640),
+              child: CoinNewsWindow(story: storyKey(news)),
+            ),
+          ),
         ),
       ),
     );

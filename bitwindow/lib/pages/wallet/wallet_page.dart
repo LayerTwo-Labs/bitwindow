@@ -87,9 +87,20 @@ class WalletPageViewModel extends BaseViewModel {
   }
 }
 
-/// Height the wallet tabs keep for their own header, so the claim card above
-/// them can never take the whole page.
-const double _minimumTabsHeight = 120;
+/// Height the wallet tabs keep: their header, the Overview strip and a few rows.
+const double walletTabsMinHeight = 320;
+
+/// Height the claim card keeps on a short window. It scrolls the rest.
+const double claimCardMinHeight = 150;
+
+/// The most the claim card may take of [available], so the tabs below it fit.
+double claimCardMaxHeight(double available) {
+  if (available == double.infinity) {
+    return double.infinity;
+  }
+  final floor = available < claimCardMinHeight ? available : claimCardMinHeight;
+  return (available - walletTabsMinHeight).clamp(floor, available);
+}
 
 @RoutePage()
 class WalletPage extends StatelessWidget {
@@ -187,9 +198,7 @@ class WalletPage extends StatelessWidget {
                 builder: (context, constraints) {
                   // The claim card grows with the coin count, so it takes what
                   // the tabs do not need and scrolls the rest.
-                  final bannerMaxHeight = constraints.hasBoundedHeight
-                      ? (constraints.maxHeight - _minimumTabsHeight).clamp(0.0, constraints.maxHeight)
-                      : double.infinity;
+                  final bannerMaxHeight = claimCardMaxHeight(constraints.maxHeight);
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

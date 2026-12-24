@@ -949,6 +949,81 @@ class ListAddressBookResponse extends $pb.GeneratedMessage {
   $pb.PbList<AddressBookEntry> get entries => $_getList(0);
 }
 
+class WatchAddressBookResponse extends $pb.GeneratedMessage {
+  factory WatchAddressBookResponse({
+    $core.Iterable<AddressBookEntry>? entries,
+    $core.String? walletId,
+    $core.bool? heartbeat,
+  }) {
+    final result = WatchAddressBookResponse._();
+    if (entries != null) result.entries.addAll(entries);
+    if (walletId != null) result.walletId = walletId;
+    if (heartbeat != null) result.heartbeat = heartbeat;
+    return result;
+  }
+
+  WatchAddressBookResponse._();
+
+  factory WatchAddressBookResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchAddressBookResponse()..mergeFromBuffer(data, registry);
+  factory WatchAddressBookResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchAddressBookResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WatchAddressBookResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitwindowd.v1'),
+      createEmptyInstance: WatchAddressBookResponse.$_createMessage)
+    ..pPM<AddressBookEntry>(1, _omitFieldNames ? '' : 'entries', subBuilder: AddressBookEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'walletId')
+    ..aOB(3, _omitFieldNames ? '' : 'heartbeat')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchAddressBookResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchAddressBookResponse copyWith(void Function(WatchAddressBookResponse) updates) =>
+      super.copyWith((message) => updates(message as WatchAddressBookResponse)) as WatchAddressBookResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WatchAddressBookResponse() / WatchAddressBookResponse.new instead')
+  static WatchAddressBookResponse create() => WatchAddressBookResponse._();
+  static $pb.GeneratedMessage $_createMessage() => WatchAddressBookResponse._();
+  @$core.override
+  WatchAddressBookResponse createEmptyInstance() => WatchAddressBookResponse._();
+  @$core.pragma('dart2js:noInline')
+  static WatchAddressBookResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WatchAddressBookResponse>(WatchAddressBookResponse.$_createMessage);
+  static WatchAddressBookResponse? _defaultInstance;
+
+  /// The entries that the wallet of wallet_id sees.
+  @$pb.TagNumber(1)
+  $pb.PbList<AddressBookEntry> get entries => $_getList(0);
+
+  /// The active wallet when the server read the entries.
+  @$pb.TagNumber(2)
+  $core.String get walletId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set walletId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWalletId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWalletId() => $_clearField(2);
+
+  /// True for an idle keepalive frame that carries no entries.
+  @$pb.TagNumber(3)
+  $core.bool get heartbeat => $_getBF(2);
+  @$pb.TagNumber(3)
+  set heartbeat($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHeartbeat() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHeartbeat() => $_clearField(3);
+}
+
 class UpdateAddressBookEntryRequest extends $pb.GeneratedMessage {
   factory UpdateAddressBookEntryRequest({
     $fixnum.Int64? id,
@@ -1851,6 +1926,102 @@ class GetFireplaceStatsResponse extends $pb.GeneratedMessage {
   $core.bool hasBlockCount24h() => $_has(2);
   @$pb.TagNumber(3)
   void clearBlockCount24h() => $_clearField(3);
+}
+
+class GetPriceResponse extends $pb.GeneratedMessage {
+  factory GetPriceResponse({
+    $core.double? usd,
+    $core.String? symbol,
+    $0.Timestamp? updatedAt,
+    $core.String? error,
+  }) {
+    final result = GetPriceResponse._();
+    if (usd != null) result.usd = usd;
+    if (symbol != null) result.symbol = symbol;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  GetPriceResponse._();
+
+  factory GetPriceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPriceResponse()..mergeFromBuffer(data, registry);
+  factory GetPriceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPriceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetPriceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitwindowd.v1'),
+      createEmptyInstance: GetPriceResponse.$_createMessage)
+    ..aD(1, _omitFieldNames ? '' : 'usd')
+    ..aOS(2, _omitFieldNames ? '' : 'symbol')
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'updatedAt', subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(4, _omitFieldNames ? '' : 'error')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPriceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPriceResponse copyWith(void Function(GetPriceResponse) updates) =>
+      super.copyWith((message) => updates(message as GetPriceResponse)) as GetPriceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetPriceResponse() / GetPriceResponse.new instead')
+  static GetPriceResponse create() => GetPriceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetPriceResponse._();
+  @$core.override
+  GetPriceResponse createEmptyInstance() => GetPriceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetPriceResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetPriceResponse>(GetPriceResponse.$_createMessage);
+  static GetPriceResponse? _defaultInstance;
+
+  /// USD price of one whole coin. Zero before the first good read.
+  @$pb.TagNumber(1)
+  $core.double get usd => $_getN(0);
+  @$pb.TagNumber(1)
+  set usd($core.double value) => $_setDouble(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsd() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsd() => $_clearField(1);
+
+  /// Unit symbol of the coin, "BTC" or "ECX".
+  @$pb.TagNumber(2)
+  $core.String get symbol => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set symbol($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSymbol() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSymbol() => $_clearField(2);
+
+  /// Time of the last good read. Unset before it.
+  @$pb.TagNumber(3)
+  $0.Timestamp get updatedAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set updatedAt($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUpdatedAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUpdatedAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureUpdatedAt() => $_ensure(2);
+
+  /// Error of the last read. Empty when it went well.
+  @$pb.TagNumber(4)
+  $core.String get error => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set error($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasError() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearError() => $_clearField(4);
 }
 
 class WatchFireplaceStatsResponse extends $pb.GeneratedMessage {
@@ -2945,7 +3116,7 @@ class ListMiningPoolsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearRegistryAvailable() => $_clearField(6);
 
-  /// The registry URL, or "built-in" while the compiled-in seed is in use.
+  /// The registry URL.
   @$pb.TagNumber(7)
   $core.String get registrySource => $_getSZ(6);
   @$pb.TagNumber(7)
@@ -3128,6 +3299,7 @@ class RecentTransaction extends $pb.GeneratedMessage {
     $core.String? txid,
     $fixnum.Int64? feeSats,
     $core.int? confirmedInBlock,
+    $core.String? blockHash,
   }) {
     final result = RecentTransaction._();
     if (virtualSize != null) result.virtualSize = virtualSize;
@@ -3135,6 +3307,7 @@ class RecentTransaction extends $pb.GeneratedMessage {
     if (txid != null) result.txid = txid;
     if (feeSats != null) result.feeSats = feeSats;
     if (confirmedInBlock != null) result.confirmedInBlock = confirmedInBlock;
+    if (blockHash != null) result.blockHash = blockHash;
     return result;
   }
 
@@ -3155,6 +3328,7 @@ class RecentTransaction extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'txid')
     ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'feeSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..aI(5, _omitFieldNames ? '' : 'confirmedInBlock', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(6, _omitFieldNames ? '' : 'blockHash')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3224,6 +3398,16 @@ class RecentTransaction extends $pb.GeneratedMessage {
   $core.bool hasConfirmedInBlock() => $_has(4);
   @$pb.TagNumber(5)
   void clearConfirmedInBlock() => $_clearField(5);
+
+  /// Hash of the block that holds the transaction. Empty for a mempool transaction.
+  @$pb.TagNumber(6)
+  $core.String get blockHash => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set blockHash($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBlockHash() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBlockHash() => $_clearField(6);
 }
 
 class ListBlocksRequest extends $pb.GeneratedMessage {
@@ -4029,8 +4213,7 @@ class UpdateNetworkRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDataDir() => $_clearField(2);
 
-  /// Catalog id of the picked row ("betanet"). The eCash rows share one
-  /// network, so only the id names the fork. Empty falls back to network.
+  /// Catalog id of the picked row. Empty falls back to network.
   @$pb.TagNumber(3)
   $core.String get networkId => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -4109,6 +4292,12 @@ class BitwindowdServiceApi {
           ctx, 'BitwindowdService', 'CreateAddressBookEntry', request, CreateAddressBookEntryResponse());
   $async.Future<ListAddressBookResponse> listAddressBook($pb.ClientContext? ctx, $1.Empty request) => _client
       .invoke<ListAddressBookResponse>(ctx, 'BitwindowdService', 'ListAddressBook', request, ListAddressBookResponse());
+
+  /// Stream ListAddressBook. The first frame holds the entries, later frames
+  /// only changed entries or a heartbeat.
+  $async.Future<WatchAddressBookResponse> watchAddressBook($pb.ClientContext? ctx, $1.Empty request) =>
+      _client.invoke<WatchAddressBookResponse>(
+          ctx, 'BitwindowdService', 'WatchAddressBook', request, WatchAddressBookResponse());
   $async.Future<$1.Empty> updateAddressBookEntry($pb.ClientContext? ctx, UpdateAddressBookEntryRequest request) =>
       _client.invoke<$1.Empty>(ctx, 'BitwindowdService', 'UpdateAddressBookEntry', request, $1.Empty());
   $async.Future<$1.Empty> deleteAddressBookEntry($pb.ClientContext? ctx, DeleteAddressBookEntryRequest request) =>
@@ -4144,6 +4333,11 @@ class BitwindowdServiceApi {
   $async.Future<WatchFireplaceStatsResponse> watchFireplaceStats($pb.ClientContext? ctx, $1.Empty request) =>
       _client.invoke<WatchFireplaceStatsResponse>(
           ctx, 'BitwindowdService', 'WatchFireplaceStats', request, WatchFireplaceStatsResponse());
+
+  /// The USD price of the coin of the active network, from a cache that
+  /// bitwindowd refreshes in the background.
+  $async.Future<GetPriceResponse> getPrice($pb.ClientContext? ctx, $1.Empty request) =>
+      _client.invoke<GetPriceResponse>(ctx, 'BitwindowdService', 'GetPrice', request, GetPriceResponse());
 
   /// Lists the most recent transactions, both confirmed and unconfirmed.
   $async.Future<ListRecentTransactionsResponse> listRecentTransactions(

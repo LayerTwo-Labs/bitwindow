@@ -290,6 +290,7 @@ const MultisigTransaction$json = {
     {'1': 'inputs', '3': 15, '4': 3, '5': 11, '6': '.multisig.v1.UtxoDetail', '10': 'inputs'},
     {'1': 'confirmations', '3': 16, '4': 1, '5': 5, '10': 'confirmations'},
     {'1': 'required_signatures', '3': 17, '4': 1, '5': 5, '10': 'requiredSignatures'},
+    {'1': 'payees', '3': 18, '4': 3, '5': 11, '6': '.multisig.v1.TxPayee', '10': 'payees'},
   ],
 };
 
@@ -306,7 +307,22 @@ final $typed_data.Uint8List multisigTransactionDescriptor =
         'YXN0VGltZRIWCgZhbW91bnQYDCABKAFSBmFtb3VudBIgCgtkZXN0aW5hdGlvbhgNIAEoCVILZG'
         'VzdGluYXRpb24SEAoDZmVlGA4gASgBUgNmZWUSLwoGaW5wdXRzGA8gAygLMhcubXVsdGlzaWcu'
         'djEuVXR4b0RldGFpbFIGaW5wdXRzEiQKDWNvbmZpcm1hdGlvbnMYECABKAVSDWNvbmZpcm1hdG'
-        'lvbnMSLwoTcmVxdWlyZWRfc2lnbmF0dXJlcxgRIAEoBVIScmVxdWlyZWRTaWduYXR1cmVz');
+        'lvbnMSLwoTcmVxdWlyZWRfc2lnbmF0dXJlcxgRIAEoBVIScmVxdWlyZWRTaWduYXR1cmVzEiwK'
+        'BnBheWVlcxgSIAMoCzIULm11bHRpc2lnLnYxLlR4UGF5ZWVSBnBheWVlcw==');
+
+@$core.Deprecated('Use txPayeeDescriptor instead')
+const TxPayee$json = {
+  '1': 'TxPayee',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'amount_sats', '3': 2, '4': 1, '5': 3, '10': 'amountSats'},
+  ],
+};
+
+/// Descriptor for `TxPayee`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List txPayeeDescriptor =
+    $convert.base64Decode('CgdUeFBheWVlEhgKB2FkZHJlc3MYASABKAlSB2FkZHJlc3MSHwoLYW1vdW50X3NhdHMYAiABKA'
+        'NSCmFtb3VudFNhdHM=');
 
 @$core.Deprecated('Use listTransactionsRequestDescriptor instead')
 const ListTransactionsRequest$json = {
@@ -500,6 +516,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> MultisigSe
   '.multisig.v1.MultisigTransaction': MultisigTransaction$json,
   '.multisig.v1.KeyPSBTStatus': KeyPSBTStatus$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
+  '.multisig.v1.TxPayee': TxPayee$json,
   '.multisig.v1.GetTransactionRequest': GetTransactionRequest$json,
   '.multisig.v1.GetTransactionByTxidRequest': GetTransactionByTxidRequest$json,
   '.multisig.v1.SaveTransactionRequest': SaveTransactionRequest$json,

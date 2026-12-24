@@ -81,7 +81,7 @@ class ForkProvider extends ChangeNotifier implements NetworkScoped {
   bool simulated = false;
   int forkHeight = 0;
 
-  /// Name of the fork being counted down to ("Betanet"), from the published
+  /// Name of the fork being counted down to ("eCash"), from the published
   /// catalog. Empty until it resolves.
   String networkName = '';
 
@@ -544,7 +544,7 @@ class ForkProvider extends ChangeNotifier implements NetworkScoped {
     final claim = claims.firstWhere((c) => c.walletId == walletId);
     final inputs = _claimInputs(claim, outpoints);
     final amountSats = inputs.fold<int>(0, (sum, u) => sum + u.valueSats.toInt());
-    final address = (await _wallet.getNewAddress(walletId)).address;
+    final address = (await _wallet.issueAddress(walletId)).address;
 
     _log.i(
       'Claiming eCash: wallet="${claim.walletName}" id=$walletId '

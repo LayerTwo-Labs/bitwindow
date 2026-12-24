@@ -19,6 +19,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
+
+import 'test_utils.dart';
+
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as pb show CoinSelectionStrategy;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
@@ -37,9 +41,12 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Balance implements BalanceProvider {
+class _Balance extends ChangeNotifier implements BalanceProvider {
   @override
   double balance = 0;
+
+  @override
+  String? error;
 
   @override
   Future<void> fetch() async {}
@@ -49,6 +56,9 @@ class _Balance implements BalanceProvider {
 }
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  String? coinsError;
+
   @override
   List<UnspentOutput> utxos = [];
 
@@ -89,12 +99,18 @@ class _Settings extends ChangeNotifier implements SettingsProvider {
   BitcoinUnit bitcoinUnit = BitcoinUnit.btc;
 
   @override
+  BitwindowSettings bitwindowSettings = BitwindowSettings();
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _AddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
   Future<void> fetch() async {}
+
+  @override
+  List<AddressBookEntry> get sendEntries => const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -362,6 +378,49 @@ void main() {
       expect(model.hasSend, isFalse);
       expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), isNull);
       expect(orchestrator.wallet.psbtDestinations, isNull);
+    });
+
+    for (final (name, typed, error) in [
+      (
+        'an address of another network',
+        'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
+        'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx is not a Regtest address',
+      ),
+      ('a text that is no address', 'hello', 'Invalid address'),
+      ('a text with an underscore in the classic look', 'bad_address', 'Invalid address'),
+    ]) {
+      testWidgets('$name shows a field error, and prices and builds nothing', (tester) async {
+        model.recipients.single.addressController.text = typed;
+        model.recipients.single.amountController.text = '0.001';
+        model.feeController.text = '0.00001000';
+        await tester.pumpSailPage(
+          ViewModelBuilder<SendPageViewModel>.nonReactive(
+            viewModelBuilder: () => model,
+            disposeViewModel: false,
+            builder: (context, model, child) => const PayToCard(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(error), findsOneWidget);
+        expect(model.hasSend, isFalse);
+        expect(orchestrator.wallet.previewFixedFees, isEmpty);
+
+        expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(PayToCard))), isNull);
+        expect(model.sendError, error);
+        expect(orchestrator.wallet.psbtDestinations, isNull);
+      });
+    }
+
+    testWidgets('an address in the form shown is no field error', (tester) async {
+      model.recipients.single.addressController.text = displayAddress('bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69');
+      model.recipients.single.amountController.text = '0.001';
+      model.feeController.text = '0.00001000';
+      await tester.pumpWidget(const SizedBox());
+
+      expect(model.addressErrorOf(model.recipients.single), isNull);
+      expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), 'unsigned');
+      expect(orchestrator.wallet.psbtDestinations, {'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69': 100000});
     });
 
     tearDown(() async {
@@ -676,6 +735,44 @@ void main() {
         expect(model.totalSats, 50001000);
       });
 
+      testWidgets('prices the form again once a failed wallet read works again', (tester) async {
+        const down = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+        orchestrator.wallet.fixedFeePreview = (fee) =>
+            transactions.coinsError == null ? wmpb.PreviewSendResponse(feeSats: Int64(fee)) : null;
+        fill('0.00013000');
+        await tester.pump();
+        expect(model.totalSats, 14000);
+
+        transactions
+          ..coinsError = down
+          ..notifyListeners();
+        model.recipients.single.amountController.text = '0.00020000';
+        await tester.pump(feePreviewErrorDelay * 2);
+        expect(model.shownError, contains('insufficient funds'));
+
+        transactions
+          ..coinsError = null
+          ..notifyListeners();
+        await tester.pump();
+
+        expect(model.feeFailed, isFalse);
+        expect(model.shownError, isNull);
+        expect(model.totalSats, 21000);
+      });
+
+      testWidgets('shows no balance after the send while the balance read fails', (tester) async {
+        fill('0.00013000');
+        await tester.pump();
+        expect(balanceAfterSats(model.balanceSats, model.totalSats), 136000);
+
+        balance
+          ..error = 'Bitcoin Core does not answer. Make sure it runs, then try again.'
+          ..notifyListeners();
+
+        expect(model.balanceSats, isNull);
+        expect(balanceAfterSats(model.balanceSats, model.totalSats), isNull);
+      });
+
       testWidgets('shows no failure of another wallet', (tester) async {
         final reader = GetIt.I<WalletReaderProvider>() as _WalletReader;
         orchestrator.wallet.fixedFeePreview = (fee) =>
@@ -895,6 +992,22 @@ void main() {
 
       expect(model.recipients.single.amountController.text, isEmpty);
       expect(model.shownError, coinsNotReadError);
+    });
+
+    test('MAX fills nothing from old coins while the coin read fails', () async {
+      const down = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+      transactions.coinsError = down;
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, isEmpty);
+      expect(model.shownError, down);
+
+      transactions
+        ..coinsError = null
+        ..notifyListeners();
+
+      expect(model.shownError, isNull);
     });
 
     test('MAX says why it fills nothing when only unconfirmed coins of other wallets are free', () async {

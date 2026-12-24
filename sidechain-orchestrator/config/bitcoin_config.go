@@ -85,12 +85,6 @@ func ParseBitcoinConfig(content string) *BitcoinConfig {
 			rest := trimmed[len(datadirSlotCommentPrefix):]
 			if eq := strings.Index(rest, "="); eq > 0 {
 				group := DatadirGroup(strings.TrimSpace(rest[:eq]))
-				// The eCash slot went out as "drynet". It is read, never
-				// written: dropping it makes an upgraded install ask for a
-				// directory it already holds a chain in.
-				if group == legacyECashDatadirGroup {
-					group = DatadirGroupECash
-				}
 				path := strings.TrimSpace(rest[eq+1:])
 				if group == DatadirGroupDefault || group == DatadirGroupECash {
 					config.DatadirSlots[group] = path
@@ -274,6 +268,14 @@ func (c *BitcoinConfig) GetEffectiveSetting(key, network string) string {
 		}
 	}
 	return c.GlobalSettings[key]
+}
+
+// GetEffectiveValues returns every value of key for a network, in file order. A network section that sets key overrides the global values.
+func (c *BitcoinConfig) GetEffectiveValues(key, network string) []string {
+	if values := c.values(key, network); len(values) > 0 {
+		return values
+	}
+	return c.values(key, "")
 }
 
 func (c *BitcoinConfig) SetSetting(key, value string, section ...string) {

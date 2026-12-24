@@ -194,6 +194,16 @@ String extractConnectException(Object error) {
   return error.toString();
 }
 
+/// A failed backend call. Its text is only the reason, so a screen can show it as is.
+abstract class ApiException implements Exception {
+  final String message;
+
+  ApiException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 /// Errors that are expected during boot and don't deserve a stack-trace in
 /// the console. Polling providers spam these every 100ms while daemons are
 /// still coming up — collapse them to a single debug line.

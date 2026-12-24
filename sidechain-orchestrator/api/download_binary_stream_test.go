@@ -148,7 +148,7 @@ func TestStartWithL1WaitsForResult(t *testing.T) {
 			orch := newTestOrchHandlerWithBinary(t, orchestrator.BinaryConfig{
 				Name: tc.name, BinaryName: tc.name, ChainLayer: tc.layer, IsBitcoinCore: true,
 			})
-			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeLight))
+			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeLight))
 			client, stop := startTestOrchService(t, orch)
 			defer stop()
 
@@ -200,7 +200,7 @@ func TestStartWithL1KeepsRequestContext(t *testing.T) {
 				DownloadURLs:   map[string]string{"default": binaryServer.URL + "/"},
 				Files:          map[string]string{currentPlatform(): "boottest.zip"},
 			})
-			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeFull))
+			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeFull))
 			t.Cleanup(func() {
 				waitForDownloadEnd(t, orch, "boottest")
 				orch.StopAllMonitors()
@@ -269,7 +269,7 @@ func TestStartWithL1KeepsMonitorAfterSuccess(t *testing.T) {
 		HealthCheckType: orchestrator.HealthCheckJSONRPC,
 	})
 	defer orch.StopAllMonitors()
-	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeFull))
+	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeFull))
 	client, stop := startTestOrchService(t, orch)
 	defer stop()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -320,7 +320,7 @@ func TestStartWithL1KeepsCoreMonitorAfterFailure(t *testing.T) {
 		{Name: "boottest", BinaryName: "boottest", ChainLayer: 2},
 	})
 	defer orch.StopAllMonitors()
-	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeFull))
+	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeFull))
 	client, stop := startTestOrchService(t, orch)
 	defer stop()
 	_, err := client.StartWithL1(t.Context(), &pb.StartWithL1Request{Target: "bitcoind", Immediate: true, Wait: true})
@@ -545,7 +545,7 @@ func TestStartWithL1DoesNotStartAfterCancellation(t *testing.T) {
 		orch.StopAllMonitors()
 		require.NoError(t, orch.Stop(context.Background(), "boottest", false))
 	})
-	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeFull))
+	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeFull))
 	marker := filepath.Join(t.TempDir(), "started")
 	require.NoError(t, os.MkdirAll(orchestrator.BinDir(orch.DataDir), 0o700))
 	require.NoError(t, os.WriteFile(orchestrator.BinaryPath(orch.DataDir, "boottest"), []byte("#!/bin/sh\n: > \"$BOOT_MARKER\"\nexec sleep 30\n"), 0o700))

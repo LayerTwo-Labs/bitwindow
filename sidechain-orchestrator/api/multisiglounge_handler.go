@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -40,6 +41,8 @@ type MultisigLoungeHandler struct {
 	svc        *wallet.Service
 	engine     *wallet.WalletEngine // nil until Core/Electrum RPC is configured
 	coreCaller CoreRawCaller        // nil until Core RPC is configured
+	// spendMu keeps the coin locks of one spend apart from the next.
+	spendMu sync.Mutex
 }
 
 func NewMultisigLoungeHandler() *MultisigLoungeHandler {
@@ -243,7 +246,7 @@ func (h *MultisigLoungeHandler) PublishGroup(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("encode group op_return: %w", err).Error())
 	}
 
-	derived, err := h.engine.Backend().NextReceiveAddress(ctx, walletID, wallet.ScriptNativeSegwit)
+	derived, err := h.engine.Backend().IssueReceiveAddress(ctx, walletID, wallet.ScriptNativeSegwit)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("get receive address: %w", err).Error())
 	}
@@ -737,7 +740,65 @@ func (h *MultisigLoungeHandler) SyncGroup(
 	ctx context.Context,
 	req *pb.SyncGroupRequest,
 ) (*pb.SyncGroupResponse, error) {
-	group := req.GetGroup()
+	return h.groupBalance(ctx, req.GetGroup(), h.ensureWatchWallet)
+}
+
+func (h *MultisigLoungeHandler) GetGroupBalance(
+	ctx context.Context,
+	req *pb.SyncGroupRequest,
+) (*pb.SyncGroupResponse, error) {
+	return h.groupBalance(ctx, req.GetGroup(), h.openWatchWallet)
+}
+
+// watchWalletOpener gives the name of the group's loaded watch-only wallet.
+type watchWalletOpener func(ctx context.Context, g *pb.GroupData) (string, error)
+
+// errWatchWalletMissing tells that Core has no watch-only wallet for the group.
+var errWatchWalletMissing = errors.New("the watch-only wallet of the group does not exist")
+
+func watchWalletError(err error) error {
+	if errors.Is(err, errWatchWalletMissing) {
+		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
+	}
+	return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+}
+
+// openWatchWallet loads the group's watch-only wallet. It does not create it.
+func (h *MultisigLoungeHandler) openWatchWallet(ctx context.Context, g *pb.GroupData) (string, error) {
+	name := watchWalletName(g)
+	var loaded []string
+	if err := h.coreCall(ctx, "listwallets", nil, &loaded); err != nil {
+		return "", fmt.Errorf("listwallets: %w", err)
+	}
+	for _, w := range loaded {
+		if w == name {
+			return name, nil
+		}
+	}
+	var dir struct {
+		Wallets []struct {
+			Name string `json:"name"`
+		} `json:"wallets"`
+	}
+	if err := h.coreCall(ctx, "listwalletdir", nil, &dir); err != nil {
+		return "", fmt.Errorf("listwalletdir: %w", err)
+	}
+	for _, w := range dir.Wallets {
+		if w.Name == name {
+			if err := h.coreCall(ctx, "loadwallet", []interface{}{name}, nil); err != nil && !strings.Contains(err.Error(), "already loaded") {
+				return "", fmt.Errorf("loadwallet: %w", err)
+			}
+			return name, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %s", errWatchWalletMissing, name)
+}
+
+func (h *MultisigLoungeHandler) groupBalance(
+	ctx context.Context,
+	group *pb.GroupData,
+	open watchWalletOpener,
+) (*pb.SyncGroupResponse, error) {
 	if group == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errMissingGroup.Error()).WithCause(errMissingGroup)
 	}
@@ -745,9 +806,9 @@ func (h *MultisigLoungeHandler) SyncGroup(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
 
-	name, err := h.ensureWatchWallet(ctx, group)
+	name, err := open(ctx, group)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, watchWalletError(err)
 	}
 
 	var reply wallet.CoreBalances
@@ -807,7 +868,21 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 	ctx context.Context,
 	req *pb.RestoreHistoryRequest,
 ) (*pb.RestoreHistoryResponse, error) {
-	group := req.GetGroup()
+	return h.groupHistory(ctx, req.GetGroup(), h.ensureWatchWallet)
+}
+
+func (h *MultisigLoungeHandler) GetGroupHistory(
+	ctx context.Context,
+	req *pb.RestoreHistoryRequest,
+) (*pb.RestoreHistoryResponse, error) {
+	return h.groupHistory(ctx, req.GetGroup(), h.openWatchWallet)
+}
+
+func (h *MultisigLoungeHandler) groupHistory(
+	ctx context.Context,
+	group *pb.GroupData,
+	open watchWalletOpener,
+) (*pb.RestoreHistoryResponse, error) {
 	if group == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errMissingGroup.Error()).WithCause(errMissingGroup)
 	}
@@ -815,9 +890,9 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
 
-	name, err := h.ensureWatchWallet(ctx, group)
+	name, err := open(ctx, group)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, watchWalletError(err)
 	}
 
 	// listtransactions("*", 1000, 0, include_watchonly=true)
@@ -850,7 +925,7 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		}
 		details, raw := walletTx.Details, walletTx.Decoded
 
-		amount, isDeposit, payee := historyPayment(details)
+		amount, isDeposit, payee, payees := historyPayment(details)
 		destination := "Unknown"
 		if payee != "" {
 			destination = payee
@@ -880,6 +955,7 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 			Destination:      destination,
 			Confirmations:    uint32(maxInt32(wtx.Confirmations, 0)),
 			SignerKeyIndices: signers,
+			Payees:           payees,
 			Status:           restoreStatus(wtx.Confirmations),
 			Time:             wtx.Time,
 			FinalHex:         walletTx.Hex,
@@ -943,9 +1019,11 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 		PSBT string  `json:"psbt"`
 		Fee  float64 `json:"fee"`
 	}
-	// walletcreatefundedpsbt([], outputs, 0, options)
-	if err := h.coreCallWallet(ctx, name, "walletcreatefundedpsbt",
-		[]interface{}{[]interface{}{}, outputs, 0, options}, &res); err != nil {
+	if err := h.fundAroundHeldCoins(ctx, name, req.GetHeldInputs(), func() error {
+		// walletcreatefundedpsbt([], outputs, 0, options)
+		return h.coreCallWallet(ctx, name, "walletcreatefundedpsbt",
+			[]interface{}{[]interface{}{}, outputs, 0, options}, &res)
+	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("walletcreatefundedpsbt: %w", err).Error())
 	}
 	if res.PSBT == "" {
@@ -970,10 +1048,66 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 	}, nil
 }
 
+type coreOutpoint struct {
+	Txid string `json:"txid"`
+	Vout uint32 `json:"vout"`
+}
+
+// fundAroundHeldCoins runs fund while the unspent coins in held are locked, so
+// coin selection leaves them out.
+func (h *MultisigLoungeHandler) fundAroundHeldCoins(
+	ctx context.Context, watchWallet string, held []*pb.MultisigHistoryInput, fund func() error,
+) error {
+	h.spendMu.Lock()
+	defer h.spendMu.Unlock()
+
+	var unspent []coreOutpoint
+	if err := h.coreCallWallet(ctx, watchWallet, "listunspent",
+		[]interface{}{0, 9999999, []string{}, true}, &unspent); err != nil {
+		return fmt.Errorf("listunspent: %w", err)
+	}
+	var locked []coreOutpoint
+	if err := h.coreCallWallet(ctx, watchWallet, "listlockunspent", nil, &locked); err != nil {
+		return fmt.Errorf("listlockunspent: %w", err)
+	}
+	isUnspent := make(map[coreOutpoint]bool, len(unspent))
+	for _, u := range unspent {
+		isUnspent[u] = true
+	}
+	isLocked := make(map[coreOutpoint]bool, len(locked))
+	for _, l := range locked {
+		isLocked[l] = true
+	}
+	var lock []coreOutpoint
+	for _, in := range held {
+		op := coreOutpoint{Txid: in.GetTxid(), Vout: in.GetVout()}
+		if isUnspent[op] && !isLocked[op] {
+			lock = append(lock, op)
+			isLocked[op] = true
+		}
+	}
+	if len(lock) == 0 {
+		return fund()
+	}
+
+	var ok bool
+	if err := h.coreCallWallet(ctx, watchWallet, "lockunspent", []interface{}{false, lock}, &ok); err != nil {
+		return fmt.Errorf("lock held coins: %w", err)
+	}
+	fundErr := fund()
+	// The unlock runs also when the client cancels the request.
+	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := h.coreCallWallet(unlockCtx, watchWallet, "lockunspent", []interface{}{true, lock}, &ok); err != nil {
+		return errors.Join(fundErr, fmt.Errorf("unlock held coins: %w", err))
+	}
+	return fundErr
+}
+
 // historyPayment reads the payment of one wallet transaction from its rows.
 // A spend pays the outputs outside the group. A spend with none pays the group
 // itself, so its own send rows are the payment. A tx with no send row is a deposit.
-func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, payee string) {
+func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, payee string, payees []*pb.MultisigHistoryPayee) {
 	owned := map[string]bool{}
 	net := 0.0
 	for _, r := range details {
@@ -985,7 +1119,8 @@ func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, paye
 
 	var external, self []walletTxRow
 	for _, r := range details {
-		if r.Category != "send" {
+		// A data output has no address and pays no one.
+		if r.Category != "send" || r.Address == "" {
 			continue
 		}
 		if owned[r.Address] {
@@ -1005,15 +1140,16 @@ func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, paye
 				break
 			}
 		}
-		return absFloat(net), net > 0, payee
+		return absFloat(net), net > 0, payee, nil
 	}
 	for _, r := range sends {
 		amount -= r.Amount
 		if payee == "" {
 			payee = r.Address
 		}
+		payees = append(payees, &pb.MultisigHistoryPayee{Address: r.Address, AmountSats: btcToSatsInt(-r.Amount)})
 	}
-	return amount, false, payee
+	return amount, false, payee, payees
 }
 
 func btcToSatsInt(btc float64) int64 {

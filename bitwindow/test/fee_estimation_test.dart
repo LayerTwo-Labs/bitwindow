@@ -108,6 +108,7 @@ void main() {
       List<String> frozen = const ['z:2'],
       List<String> wallet = const ['x:0', 'y:1', 'z:2'],
       CoinOrder order = CoinOrder.COIN_ORDER_LARGEST_FIRST,
+      bool walletRead = true,
     }) => feePreviewKey(
       walletId: 'w',
       destinations: destinations,
@@ -117,11 +118,16 @@ void main() {
       requiredOutpoints: outpoints,
       frozenOutpoints: frozen,
       walletCoins: wallet,
+      walletRead: walletRead,
       coinOrder: order,
     );
 
     test('the same send in another order asks for no new preview', () {
       expect(key(destinations: {'b': 2000, 'a': 1000}, outpoints: ['y:1', 'x:0']), key());
+    });
+
+    test('a failed wallet read asks for a new preview', () {
+      expect(key(walletRead: false), isNot(key()));
     });
 
     test('a new amount, rate, fee mode, coin, frozen coin, wallet coin or coin order asks for a new preview', () {

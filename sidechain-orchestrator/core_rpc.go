@@ -2,7 +2,6 @@ package orchestrator
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 )
 
@@ -12,18 +11,4 @@ func (c *CoreStatusClient) Stop(ctx context.Context) error {
 		return fmt.Errorf("bitcoind stop RPC: %w", err)
 	}
 	return nil
-}
-
-// --- Helpers ---
-
-// callWallet calls a method on a specific wallet using the /wallet/<name> URL path.
-func (c *CoreStatusClient) callWallet(ctx context.Context, walletName, method string, params ...interface{}) (json.RawMessage, error) {
-	origURL := c.url
-	c.url = fmt.Sprintf("%s/wallet/%s", origURL, walletName)
-	defer func() { c.url = origURL }()
-
-	if params == nil {
-		params = []interface{}{}
-	}
-	return c.call(ctx, method, params...)
 }

@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+
+/* Tokens of the BitWindow v2 light theme in sail_ui/lib/theme/bitwindow_v2_theme.dart. */
+@theme {
+  --color-canvas: #f7f7f7;
+  --color-surface: #ffffff;
+  --color-sunken: #ebebf0;
+  --color-line: #e2e2e7;
+  --color-chip: #f4f5f6;
+  --color-disabled: #c9c9cd;
+  --color-ink: #1f1f1f;
+  --color-ink-2: #717173;
+  --color-accent: #f7931e;
+  --color-accent-subtle: #ffefdd;
+  --color-negative: #ff0000;
+  --color-positive: #2ab517;
+  --color-info: #0d7fff;
+  --color-ecash: #e6a849;
+  --color-scrim: #1f1f1f;
+
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-small: 4px;
+
+  --font-sans: var(--font-special-gothic), system-ui, sans-serif;
+}
+
+/* Tokens of the BitWindow v2 dark theme. */
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-canvas: #111111;
+    --color-surface: #1c1c1c;
+    --color-sunken: #333333;
+    --color-line: #2a2a2a;
+    --color-chip: #262626;
+    --color-disabled: #333333;
+    --color-ink: #ffffff;
+    --color-ink-2: #bbbbbb;
+    --color-accent-subtle: #311d06;
+    --color-scrim: #000000;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']):not([data-theme='dark']) {
+      color-scheme: dark;
+      --color-canvas: #111111;
+      --color-surface: #1c1c1c;
+      --color-sunken: #333333;
+      --color-line: #2a2a2a;
+      --color-chip: #262626;
+      --color-disabled: #333333;
+      --color-ink: #ffffff;
+      --color-ink-2: #bbbbbb;
+      --color-accent-subtle: #311d06;
+      --color-scrim: #000000;
+    }
+  }
+
+  :root[data-font='mono'] {
+    --font-sans: var(--font-ibm-plex-mono), ui-monospace, monospace;
+  }
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+input::placeholder {
+  color: var(--color-ink-2);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
+  outline-offset: 1px;
+}

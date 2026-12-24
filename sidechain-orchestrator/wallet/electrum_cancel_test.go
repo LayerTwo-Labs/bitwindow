@@ -159,6 +159,10 @@ func TestElectrumCancelRefusesAMultisigWithTooFewKeys(t *testing.T) {
 	p.svc.GetWalletByID(w.ID).Multisig = &MultisigWalletData{M: 2, N: 3, Cosigners: []MultisigCosigner{
 		{Xpub: "held", Xprv: "xprv"}, {Xpub: "a"}, {Xpub: "b"},
 	}}
+	// These cosigner keys derive no address, so the warm scan must stay in use.
+	p.mu.Lock()
+	p.warmScan[w.ID].kinds = []ScriptKind{ScriptNativeSegwit}
+	p.mu.Unlock()
 	preview, err := p.PreviewCancel(ctx, w.ID, electrumCancelTxid)
 	require.NoError(t, err)
 	assert.Nil(t, preview.Plan)

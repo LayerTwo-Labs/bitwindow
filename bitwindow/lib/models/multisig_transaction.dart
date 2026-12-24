@@ -115,6 +115,19 @@ class KeyPSBTStatus {
   };
 }
 
+/// One output that a multisig transaction pays.
+class TxPayee {
+  final String address;
+  final int amountSats;
+  const TxPayee({required this.address, required this.amountSats});
+
+  @override
+  bool operator ==(Object other) => other is TxPayee && other.address == address && other.amountSats == amountSats;
+
+  @override
+  int get hashCode => Object.hash(address, amountSats);
+}
+
 class MultisigTransaction {
   final String id;
   final String groupId;
@@ -132,6 +145,9 @@ class MultisigTransaction {
   final double fee;
   final List<UtxoInfo> inputs;
   final int confirmations;
+
+  /// Each output that a sent transaction pays. Empty for a draft and a deposit.
+  final List<TxPayee> payees;
 
   /// The m of the group: the number of signatures the tx needs.
   final int requiredSignatures;
@@ -153,6 +169,7 @@ class MultisigTransaction {
     required this.fee,
     required this.inputs,
     this.confirmations = 0,
+    this.payees = const [],
     required this.requiredSignatures,
   });
 
@@ -254,6 +271,7 @@ class MultisigTransaction {
     double? fee,
     List<UtxoInfo>? inputs,
     int? confirmations,
+    List<TxPayee>? payees,
     int? requiredSignatures,
   }) {
     return MultisigTransaction(
@@ -273,6 +291,7 @@ class MultisigTransaction {
       fee: fee ?? this.fee,
       inputs: inputs ?? this.inputs,
       confirmations: confirmations ?? this.confirmations,
+      payees: payees ?? this.payees,
       requiredSignatures: requiredSignatures ?? this.requiredSignatures,
     );
   }

@@ -16,9 +16,6 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_ECASH;
 
   @override
-  String ecashNetworkId = 'betanet';
-
-  @override
   BitcoinConfig? currentConfig;
 
   @override
@@ -83,10 +80,7 @@ class _FakeOrchestrator implements OrchestratorRPC {
     );
   }
 
-  /// convertFrom defaults to the detected network. The daemon leaves it empty
-  /// when no conversion reaches the network the app runs, and a test says so too.
-  void say(String detected, String selected, {bool reads = true, String? convertFrom}) {
-    final source = convertFrom ?? detected;
+  void say(String detected, String selected, {bool reads = true}) {
     response = GetDatadirNetworkResponse(
       mismatch: true,
       magic: 'eca5a104',
@@ -99,15 +93,11 @@ class _FakeOrchestrator implements OrchestratorRPC {
       selectedId: selected,
       selectedName: selected,
       switchReadsBlocks: reads,
-      convertFromId: source,
-      convertFromName: source,
-      convertToId: source.isEmpty ? '' : selected,
-      convertToName: source.isEmpty ? '' : selected,
     );
   }
 
-  /// A directory a conversion left part way: one network at each end.
-  void sayMixed(String first, String last, String selected, {String convertFrom = '', String? convertTo}) {
+  /// A directory with one network at each end.
+  void sayMixed(String first, String last, String selected) {
     response = GetDatadirNetworkResponse(
       mismatch: true,
       mixed: true,
@@ -120,10 +110,6 @@ class _FakeOrchestrator implements OrchestratorRPC {
       selectedId: selected,
       selectedName: selected,
       switchReadsBlocks: true,
-      convertFromId: convertFrom,
-      convertFromName: convertFrom,
-      convertToId: convertFrom.isEmpty ? '' : convertTo ?? selected,
-      convertToName: convertFrom.isEmpty ? '' : convertTo ?? selected,
     );
   }
 
@@ -213,7 +199,7 @@ void main() {
     expect(await watcher.check(), isFalse);
     expect(watcher.watchedKey, isEmpty);
 
-    rpc.say('betanet', 'alphanet');
+    rpc.say('ecash', 'bitcoin');
 
     expect(await watcher.check(), isTrue);
     expect(GetIt.I.get<NotificationProvider>().history, hasLength(1));
@@ -225,37 +211,17 @@ void main() {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     expect(await watcher.check(), isTrue);
 
     final notice = GetIt.I.get<NotificationProvider>().history.single;
-    expect(notice.title, 'The blocks on disk are from alphanet');
-    expect(notice.content, 'But you are on betanet. Switch to alphanet, or convert the blocks to betanet.');
-  });
-
-  // The banner names the repairs the answer allows. A conversion the daemon
-  // refuses must not appear in the text either.
-  test('the notice offers no conversion the daemon refuses', () async {
-    final watcher = DatadirNetworkWatcher();
-    addTearDown(watcher.dispose);
-    rpc.answers = true;
-    rpc.say('betanet', 'alphanet', convertFrom: '');
-    conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
-    ];
-
-    expect(await watcher.check(), isTrue);
-
-    expect(
-      GetIt.I.get<NotificationProvider>().history.single.content,
-      'But you are on alphanet. Switch to betanet.',
-    );
+    expect(notice.title, 'The blocks on disk are from bitcoin');
+    expect(notice.content, 'But you are on ecash. Switch to bitcoin.');
   });
 
   // An unknown magic at either end is no answer. A check recorded over it bars
@@ -264,37 +230,36 @@ void main() {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.sayUnknownFirst('eca5ff04', 'betanet');
+    rpc.sayUnknownFirst('eca5ff04', 'ecash');
 
     expect(await watcher.check(), isFalse);
     expect(watcher.watchedKey, isEmpty);
 
-    rpc.sayMixed('alphanet', 'betanet', 'betanet', convertFrom: 'alphanet');
+    rpc.sayMixed('bitcoin', 'ecash', 'ecash');
 
     expect(await watcher.check(), isTrue);
     expect(GetIt.I.get<NotificationProvider>().history, hasLength(1));
   });
 
-  // A conversion can move the oldest records first. The pair of networks then
-  // stays as it was, and only the mixed state tells the two apart. An entry that
-  // keeps its id keeps text that offers a switch the app can no longer make.
+  // The pair of networks can stay as it was, and only the mixed state tells the
+  // two apart. An entry that keeps its id keeps text that offers a switch the app
+  // can no longer make.
   test('a store that turns mixed replaces the notice', () async {
     final provider = GetIt.I.get<NotificationProvider>();
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     expect(await watcher.check(), isTrue);
     await provider.markModalShown(datadirNoticeId);
     await provider.markRead(datadirNoticeId);
 
-    // The oldest records moved to betanet; the newest ones still say alphanet.
-    rpc.sayMixed('betanet', 'alphanet', 'betanet', convertFrom: 'alphanet');
+    rpc.sayMixed('ecash', 'bitcoin', 'ecash');
     expect(await watcher.check(), isTrue);
 
     expect(provider.history.single.title, 'The block files hold two networks');
@@ -308,7 +273,7 @@ void main() {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
 
     expect(await watcher.check(), isTrue);
     await provider.markModalShown(datadirNoticeId);
@@ -320,48 +285,48 @@ void main() {
     expect(provider.pendingModal, isNull);
   });
 
-  // A private bitcoin.conf takes both repairs away. The stored text promised
+  // A private bitcoin.conf takes the switch away. The stored text promised
   // them, so the entry has to carry the new one.
   test('a private conf replaces the notice', () async {
     final provider = GetIt.I.get<NotificationProvider>();
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     expect(await watcher.check(), isTrue);
-    expect(provider.history.single.content, contains('Switch to alphanet'));
+    expect(provider.history.single.content, contains('Switch to bitcoin'));
     await provider.markRead(datadirNoticeId);
 
     conf.hasPrivateBitcoinConf = true;
     expect(await watcher.check(), isTrue);
 
-    expect(provider.history.single.content, 'But you are on betanet. Open this notice to read what to do.');
+    expect(provider.history.single.content, 'But you are on ecash. Open this notice to read what to do.');
     expect(provider.activeBanner, isNotNull, reason: 'the new text earns a fresh banner');
   });
 
-  // The user's own file names the network, so the app makes neither repair. A
+  // The user's own file names the network, so the app makes no repair. A
   // banner that offers one opens a dialog with no button.
   test('a private conf leaves the banner without a repair', () async {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     conf.hasPrivateBitcoinConf = true;
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     expect(await watcher.check(), isTrue);
 
     expect(
       GetIt.I.get<NotificationProvider>().history.single.content,
-      'But you are on betanet. Open this notice to read what to do.',
+      'But you are on ecash. Open this notice to read what to do.',
     );
   });
 
@@ -371,8 +336,8 @@ void main() {
     final provider = GetIt.I.get<NotificationProvider>();
     provider.add(
       id: '$datadirNoticeId-1790000000000000',
-      title: 'The blocks on disk are from alphanet',
-      content: 'You selected betanet. Switch to alphanet?',
+      title: 'The blocks on disk are from bitcoin',
+      content: 'You selected ecash. Switch to bitcoin?',
       dialogType: DialogType.error,
       style: NotificationStyle.modalThenBanner,
       action: datadirNetworkAction,
@@ -380,12 +345,12 @@ void main() {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
 
     expect(await watcher.check(), isTrue);
 
     expect(provider.history.single.id, datadirNoticeId);
-    expect(provider.history.single.content, contains('But you are on betanet.'));
+    expect(provider.history.single.content, contains('But you are on ecash.'));
 
     rpc.response = GetDatadirNetworkResponse(mismatch: false);
     expect(await watcher.check(), isTrue);
@@ -393,7 +358,7 @@ void main() {
     expect(provider.history, isEmpty);
   });
 
-  // Two mixed directories can offer the same repair. The text names both halves,
+  // Two mixed directories can offer the same text. The text names both halves,
   // so the second state replaces the first rather than pass as the same one.
   test('another pair of halves replaces the notice', () async {
     final provider = GetIt.I.get<NotificationProvider>();
@@ -401,13 +366,13 @@ void main() {
     addTearDown(watcher.dispose);
     rpc.answers = true;
 
-    rpc.sayMixed('alphanet', 'betanet', 'betanet', convertFrom: 'alphanet');
+    rpc.sayMixed('bitcoin', 'ecash', 'ecash');
     expect(await watcher.check(), isTrue);
     await provider.markModalShown(datadirNoticeId);
     await provider.markRead(datadirNoticeId);
     final before = provider.history.single.content;
 
-    rpc.sayMixed('drynet4', 'betanet', 'betanet', convertFrom: 'drynet4');
+    rpc.sayMixed('signet', 'ecash', 'ecash');
     expect(await watcher.check(), isTrue);
 
     expect(provider.history.single.content, isNot(before));
@@ -420,7 +385,7 @@ void main() {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
 
     expect(await watcher.check(), isTrue);
     expect(watcher.watchedKey, datadirWatchKey(conf), reason: 'no provider yet');
@@ -447,7 +412,7 @@ void main() {
     final nodeMode = _FakeNodeMode(wmpb.NodeMode.NODE_MODE_FULL);
     GetIt.I.registerSingleton<NodeModeProvider>(nodeMode);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
 
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
@@ -475,7 +440,7 @@ void main() {
     final nodeMode = _FakeNodeMode(wmpb.NodeMode.NODE_MODE_FULL);
     GetIt.I.registerSingleton<NodeModeProvider>(nodeMode);
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     final held = Completer<void>();
     rpc.hold = held;
 
@@ -507,15 +472,15 @@ void main() {
     addTearDown(watcher.dispose);
     rpc.answers = true;
 
-    rpc.say('betanet', 'alphanet');
+    rpc.say('ecash', 'bitcoin');
     expect(await watcher.check(), isTrue);
     await provider.markModalShown(datadirNoticeId);
     await provider.markRead(datadirNoticeId);
 
-    rpc.say('bitcoin', 'alphanet');
+    rpc.say('signet', 'bitcoin');
     expect(await watcher.check(), isTrue);
 
-    rpc.say('betanet', 'alphanet');
+    rpc.say('ecash', 'bitcoin');
     expect(await watcher.check(), isTrue);
 
     expect(provider.activeBanner, isNotNull);
@@ -553,7 +518,7 @@ void main() {
   // another one, so it leaves these blocks where they are.
   testWidgets('a switch that reads another directory offers no switch', (tester) async {
     rpc.answers = true;
-    rpc.say('bitcoin', 'betanet', reads: false);
+    rpc.say('bitcoin', 'ecash', reads: false);
     conf.networks = [NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet')];
 
     final answer = await openRepairs(tester);
@@ -567,164 +532,92 @@ void main() {
     expect(answer[0], isFalse, reason: 'the banner stays while the mismatch stands');
   });
 
-  // The blocks and the app are both on eCash, so the user picks which of the
-  // two moves. The text names the network the app runs.
-  testWidgets('two eCash networks offer both repairs', (tester) async {
+  // The text names the network the app runs, and the switch names the network
+  // of the blocks.
+  testWidgets('blocks from another network offer the switch', (tester) async {
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
-    conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
-    ];
-
-    await openRepairs(tester);
-
-    expect(find.text('The blocks on disk are from alphanet'), findsWidgets);
-    expect(find.text('But you are on betanet.'), findsWidgets);
-    expect(_button('Switch to alphanet'), findsOneWidget);
-    expect(_button('Convert the blocks to betanet'), findsOneWidget);
-  });
-
-  // A conversion rewinds to the block two eCash forks share. Nothing says where
-  // another family parts from eCash, so there is no block to rewind to.
-  testWidgets('blocks from another family offer no conversion', (tester) async {
-    rpc.answers = true;
-    rpc.say('bitcoin', 'betanet', convertFrom: '');
+    rpc.say('bitcoin', 'ecash');
     conf.networks = [
       NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     await openRepairs(tester);
 
+    expect(find.text('The blocks on disk are from bitcoin'), findsWidgets);
+    expect(find.text('But you are on ecash.'), findsWidgets);
     expect(_button('Switch to bitcoin'), findsOneWidget);
-    expect(_button('Convert the blocks to betanet'), findsNothing);
-    expect(find.textContaining('cannot move these blocks to betanet'), findsOneWidget);
   });
 
-  // The user's own file names the network, so neither repair is the app's to
+  // The user's own file names the network, so the switch is not the app's to
   // make. The dialog says so rather than offer a button that fails.
   testWidgets('a private bitcoin.conf offers no repair', (tester) async {
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     conf.hasPrivateBitcoinConf = true;
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     await openRepairs(tester);
 
     expect(find.textContaining('Your own bitcoin.conf names the network'), findsOneWidget);
-    expect(_button('Switch to alphanet'), findsNothing);
-    expect(_button('Convert the blocks to betanet'), findsNothing);
+    expect(_button('Switch to bitcoin'), findsNothing);
     expect(_button('Close'), findsNothing);
     expect(_closeX, findsOneWidget);
   });
 
-  // A conversion that stopped part way leaves one network at each end. Either
-  // network reads one half of the directory, so the only repair finishes the job.
-  testWidgets('a half converted store offers the conversion only', (tester) async {
+  // Either network reads one half of a mixed directory, so no switch repairs it.
+  testWidgets('a mixed store offers no switch', (tester) async {
     rpc.answers = true;
-    rpc.sayMixed('alphanet', 'betanet', 'betanet', convertFrom: 'alphanet');
+    rpc.sayMixed('bitcoin', 'ecash', 'ecash');
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     await openRepairs(tester);
 
     expect(find.text('The block files hold two networks'), findsWidgets);
-    expect(find.text('But you are on betanet.'), findsWidgets);
-    expect(_button('Finish the conversion to betanet'), findsOneWidget);
-    expect(_button('Switch to betanet'), findsNothing);
-    expect(find.textContaining('A conversion stopped part way'), findsOneWidget);
+    expect(find.text('But you are on ecash.'), findsWidgets);
+    expect(_button('Switch to bitcoin'), findsNothing);
+    expect(_button('Switch to ecash'), findsNothing);
+    expect(find.textContaining('No node reads every block'), findsOneWidget);
   });
 
-  // Neither half belongs to the network the app runs, so no single conversion
-  // reaches it. The dialog says so rather than offer a button that fails.
-  testWidgets('a store with two foreign halves offers no repair', (tester) async {
-    rpc.answers = true;
-    rpc.sayMixed('alphanet', 'betanet', 'drynet4');
-    conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
-      NetworkOption(id: 'drynet4', displayName: 'Drynet4', network: 'ecash'),
-    ];
-
-    await openRepairs(tester);
-
-    expect(_button('Finish the conversion to drynet4'), findsNothing);
-    expect(_button('Switch to betanet'), findsNothing);
-    expect(find.text('Neither half of this directory belongs to drynet4.'), findsWidgets);
-  });
-
-  // The notice text carries the state: a half converted store reads as one, not
-  // as a plain move between two networks.
-  test('the notice names a half converted store', () async {
+  // The notice text carries the state: a mixed store reads as one, not as a
+  // plain move between two networks.
+  test('the notice names a mixed store', () async {
     final watcher = DatadirNetworkWatcher();
     addTearDown(watcher.dispose);
     rpc.answers = true;
-    rpc.sayMixed('alphanet', 'betanet', 'betanet', convertFrom: 'alphanet');
+    rpc.sayMixed('bitcoin', 'ecash', 'ecash');
 
     expect(await watcher.check(), isTrue);
 
     final notice = GetIt.I.get<NotificationProvider>().history.single;
     expect(notice.title, 'The block files hold two networks');
-    expect(notice.content, 'alphanet and betanet records sit in one directory. Finish the conversion to betanet.');
+    expect(notice.content, 'bitcoin and ecash records sit in one directory, and you are on ecash.');
   });
 
-  // A conversion moves a chain forward only. Betanet blocks while the app runs
-  // alphanet therefore offer no conversion, and the daemon says so.
-  testWidgets('a backward conversion offers no button', (tester) async {
-    rpc.answers = true;
-    rpc.say('betanet', 'alphanet', convertFrom: '');
-    conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
-    ];
-
-    await openRepairs(tester);
-
-    expect(_button('Switch to betanet'), findsOneWidget);
-    expect(_button('Convert the blocks to alphanet'), findsNothing);
-    expect(find.textContaining('cannot move these blocks to alphanet'), findsOneWidget);
-  });
-
-  // A job that stops during the conversion leaves the app on the source, while
-  // the oldest records already carry the target. The dialog offers the direction
-  // the job holds, not the reverse move the two ends suggest.
-  testWidgets('an interrupted job offers its own direction', (tester) async {
-    rpc.answers = true;
-    rpc.sayMixed('betanet', 'alphanet', 'alphanet', convertFrom: 'alphanet', convertTo: 'betanet');
-    conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
-    ];
-
-    await openRepairs(tester);
-
-    expect(_button('Finish the conversion to betanet'), findsOneWidget);
-    expect(_button('Switch to alphanet'), findsNothing);
-  });
-
-  // The state can move while the dialog stands open. A repair that acts on the
+  // The state can move while the dialog stands open. A switch that acts on the
   // older answer would put the app on a network these blocks do not carry.
   testWidgets('a state that moves under the dialog stops the repair', (tester) async {
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     final answer = await openRepairs(tester);
-    expect(_button('Switch to alphanet'), findsOneWidget);
+    expect(_button('Switch to bitcoin'), findsOneWidget);
 
     // The blocks move to another network while the dialog stands open.
-    rpc.say('drynet4', 'betanet', convertFrom: '');
+    rpc.say('signet', 'ecash');
 
-    await tester.tap(_button('Switch to alphanet'));
+    await tester.tap(_button('Switch to bitcoin'));
     await tester.pumpAndSettle();
 
     expect(answer[0], isFalse, reason: 'the banner stays, and the new notice carries the new state');
@@ -735,21 +628,21 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  // A cancelled repair leaves the banner on screen, so the mismatch stays
+  // A cancelled switch leaves the banner on screen, so the mismatch stays
   // visible until the user acts on it.
   testWidgets('a cancelled dialog leaves the notice', (tester) async {
     rpc.answers = true;
-    rpc.say('alphanet', 'betanet');
+    rpc.say('bitcoin', 'ecash');
     conf.networks = [
-      NetworkOption(id: 'alphanet', displayName: 'Alphanet', network: 'ecash'),
-      NetworkOption(id: 'betanet', displayName: 'Betanet', network: 'ecash'),
+      NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+      NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
     ];
 
     final answer = await openRepairs(tester);
     await tester.tap(_closeX);
     await tester.pumpAndSettle();
 
-    expect(_button('Switch to alphanet'), findsNothing);
+    expect(_button('Switch to bitcoin'), findsNothing);
     expect(answer[0], isFalse);
   });
 }

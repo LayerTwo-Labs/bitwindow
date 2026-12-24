@@ -1,8 +1,6 @@
 // Package netcatalog resolves the network catalog published at
 // https://drivechain.dev/config: the per-network service endpoints, explorer
-// URL templates and — for the eCash family — the live network id ("betanet",
-// "ecash", ...). Standing up a new eCash network is therefore a release
-// artifact plus an entry in that document, with no code change here.
+// URL templates and the peers of each network.
 package netcatalog
 
 import (
@@ -13,12 +11,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,10 +26,8 @@ import (
 // DefaultURL is the published catalog document.
 const DefaultURL = "https://drivechain.dev/config"
 
-// FamilyECash is the family key for the eCash series. Lookups use the family
-// rather than the id, because the id is free-form and changes with every new
-// eCash network.
-const FamilyECash = "ecash"
+// ECashID is the catalog id of the eCash network.
+const ECashID = "ecash"
 
 // DefaultReplayLockTime is LOCKTIME_THRESHOLD - 1, the replay locktime of
 // every eCash network that publishes no replay_lock_time.
@@ -81,10 +79,6 @@ type Network struct {
 	// ReleaseChannel is the path segment of the L1 release this eCash network
 	// downloads. Only the compiled-in catalog sets it; see ReleaseChannelOrID.
 	ReleaseChannel string `json:"release_channel,omitempty"`
-
-	// MigrationOnly marks a network the app does not run. An install on it can
-	// only migrate its chain to a newer eCash network.
-	MigrationOnly bool `json:"migration_only,omitempty"`
 
 	// P2P is the seed node bitcoind connects through. Every eCash network
 	// publishes its own address and port.
@@ -215,22 +209,6 @@ type Backend struct {
 	Label    string `json:"label"`
 }
 
-// IsECashFork reports whether the entry is an eCash fork of BTC mainnet. An
-// eCash entry on another chain, such as eCash Signet, runs in that chain's slot.
-func (n Network) IsECashFork() bool {
-	return n.Family == FamilyECash && (n.Chain == "" || n.Chain == "main")
-}
-
-// ByFamily returns the network for a family, and whether one was found.
-func (c Catalog) ByFamily(family string) (Network, bool) {
-	for _, n := range c.Networks {
-		if n.Family == family {
-			return n, true
-		}
-	}
-	return Network{}, false
-}
-
 // ByID returns the network with the given id, and whether one was found.
 func (c Catalog) ByID(id string) (Network, bool) {
 	for _, n := range c.Networks {
@@ -241,12 +219,11 @@ func (c Catalog) ByID(id string) (Network, bool) {
 	return Network{}, false
 }
 
-// ForNetwork returns the catalog entry for a running network name. eCash
-// resolves by family because its id is free-form.
+// ForNetwork returns the catalog entry for a running network name.
 func (c Catalog) ForNetwork(network string) (Network, bool) {
 	switch network {
 	case "ecash":
-		return c.CurrentECash()
+		return c.ByID(ECashID)
 	case "mainnet":
 		return c.ByID("bitcoin")
 	case "signet":
@@ -254,20 +231,6 @@ func (c Catalog) ForNetwork(network string) (Network, bool) {
 	default:
 		return Network{}, false
 	}
-}
-
-// CurrentECash returns the live eCash fork. The document lists the eCash
-// forks from oldest to newest, so the last one is live. Document order — not
-// the id — decides.
-func (c Catalog) CurrentECash() (Network, bool) {
-	var live Network
-	found := false
-	for _, n := range c.Networks {
-		if n.IsECashFork() {
-			live, found = n, true
-		}
-	}
-	return live, found
 }
 
 // SameAs reports whether two catalogs carry the same document. The picker and
@@ -302,16 +265,6 @@ func (c Catalog) NewIDs(prev Catalog) []string {
 		}
 	}
 	return fresh
-}
-
-// ECashID returns the live eCash network id (e.g. "betanet"), or "" when the
-// catalog carries no eCash entry.
-func (c Catalog) ECashID() string {
-	n, ok := c.CurrentECash()
-	if !ok {
-		return ""
-	}
-	return n.ID
 }
 
 // ReplayLockTimeOrDefault returns the network's replay locktime, or
@@ -422,28 +375,19 @@ func RemoveLegacyFiles(bitwindowDir string) {
 	}
 }
 
-// EmbeddedECashID is the eCash network id compiled into the binary. It is the
-// fallback for code that needs an id before the catalog has been resolved from
-// disk or the network — notably the first-boot bitcoin.conf.
-func EmbeddedECashID() string {
-	return EmbeddedECash().ID
-}
-
-// EmbeddedECash is the eCash entry compiled into the binary, zero when it
-// carries none. Endpoint helpers fall back to it before the catalog resolves.
+// EmbeddedECash is the eCash entry compiled into the binary.
 func EmbeddedECash() Network {
-	n, _ := Embedded().CurrentECash()
+	n, _ := Embedded().ByID(ECashID)
 	return n
 }
 
-// EmbeddedPeer is the seed address the compiled-in catalog publishes for a
-// network id, empty when it lists none.
-func EmbeddedPeer(id string) string {
-	n, ok := Embedded().ByID(id)
-	if !ok {
-		return ""
+// EmbeddedECashP2PPort is the P2P port of the compiled-in eCash peer.
+func EmbeddedECashP2PPort() int {
+	port, err := EmbeddedECash().P2PPort()
+	if err != nil {
+		panic(fmt.Sprintf("netcatalog: embedded eCash entry has no usable peer: %v", err))
 	}
-	return n.P2P.Address
+	return port
 }
 
 // Fetch downloads and parses the live catalog.
@@ -476,9 +420,8 @@ func Fetch(ctx context.Context, url string) (Catalog, error) {
 }
 
 // fillFromEmbedded gives an entry the replay locktime of the compiled-in entry
-// of the same id, and its fork parent hash where the document leaves it blank,
-// and marks it migration-only when the app no longer runs it. It rejects a new
-// entry whose replay locktime is not one the app knows.
+// of the same id, and its fork parent hash where the document leaves it blank.
+// It rejects a new entry whose replay locktime is not one the app knows.
 func fillFromEmbedded(c, from Catalog) (Catalog, error) {
 	filled := make([]Network, len(c.Networks))
 	copy(filled, c.Networks)
@@ -495,9 +438,6 @@ func fillFromEmbedded(c, from Catalog) (Catalog, error) {
 		}
 		// A final locktime turns off replay protection, so the document never sets it.
 		filled[i].ReplayLockTime = known.ReplayLockTime
-		if known.MigrationOnly {
-			filled[i].MigrationOnly = true
-		}
 	}
 	c.Networks = filled
 	return c, nil
@@ -540,6 +480,11 @@ func parse(raw []byte) (Catalog, error) {
 		if strings.ContainsFunc(n.P2P.Address, unsafeConfRune) {
 			return Catalog{}, fmt.Errorf("parse catalog: network %q p2p address %q is not valid", n.ID, n.P2P.Address)
 		}
+		if n.P2P.Address != "" {
+			if _, err := n.P2PPort(); err != nil {
+				return Catalog{}, fmt.Errorf("parse catalog: %w", err)
+			}
+		}
 		if _, err := hex.DecodeString(n.SignetChallenge); err != nil {
 			return Catalog{}, fmt.Errorf("parse catalog: network %q signet challenge %q is not valid", n.ID, n.SignetChallenge)
 		}
@@ -560,4 +505,17 @@ func (c Catalog) ByMagic(magic string) (Network, bool) {
 		}
 	}
 	return Network{}, false
+}
+
+// P2PPort returns the port of the P2P address.
+func (n Network) P2PPort() (int, error) {
+	_, port, err := net.SplitHostPort(n.P2P.Address)
+	if err != nil {
+		return 0, fmt.Errorf("network %s: p2p address %q: %w", n.ID, n.P2P.Address, err)
+	}
+	p, err := strconv.Atoi(port)
+	if err != nil || p <= 0 || p > 65535 {
+		return 0, fmt.Errorf("network %s: p2p address %q: port is not valid", n.ID, n.P2P.Address)
+	}
+	return p, nil
 }

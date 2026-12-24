@@ -29,6 +29,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.GetSidechainDepositTotalsRequest request);
   $async.Future<$3.GetNodeModeResponse> getNodeMode($pb.ServerContext ctx, $3.GetNodeModeRequest request);
   $async.Future<$3.SetNodeModeResponse> setNodeMode($pb.ServerContext ctx, $3.SetNodeModeRequest request);
+  $async.Future<$3.GetRemoteEnforcerResponse> getRemoteEnforcer(
+      $pb.ServerContext ctx, $3.GetRemoteEnforcerRequest request);
+  $async.Future<$3.SetRemoteEnforcerResponse> setRemoteEnforcer(
+      $pb.ServerContext ctx, $3.SetRemoteEnforcerRequest request);
   $async.Future<$3.GenerateWalletResponse> generateWallet($pb.ServerContext ctx, $3.GenerateWalletRequest request);
   $async.Future<$3.UnlockWalletResponse> unlockWallet($pb.ServerContext ctx, $3.UnlockWalletRequest request);
   $async.Future<$3.LockWalletResponse> lockWallet($pb.ServerContext ctx, $3.LockWalletRequest request);
@@ -36,10 +40,14 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.ChangePasswordResponse> changePassword($pb.ServerContext ctx, $3.ChangePasswordRequest request);
   $async.Future<$3.RemoveEncryptionResponse> removeEncryption(
       $pb.ServerContext ctx, $3.RemoveEncryptionRequest request);
+  $async.Future<$3.CheckWalletPasswordResponse> checkWalletPassword(
+      $pb.ServerContext ctx, $3.CheckWalletPasswordRequest request);
   $async.Future<$3.ListWalletsResponse> listWallets($pb.ServerContext ctx, $3.ListWalletsRequest request);
   $async.Future<$3.SwitchWalletResponse> switchWallet($pb.ServerContext ctx, $3.SwitchWalletRequest request);
   $async.Future<$3.UpdateWalletMetadataResponse> updateWalletMetadata(
       $pb.ServerContext ctx, $3.UpdateWalletMetadataRequest request);
+  $async.Future<$3.GetWalletPictureResponse> getWalletPicture(
+      $pb.ServerContext ctx, $3.GetWalletPictureRequest request);
   $async.Future<$3.DeleteWalletResponse> deleteWallet($pb.ServerContext ctx, $3.DeleteWalletRequest request);
   $async.Future<$3.DeleteAllWalletsResponse> deleteAllWallets(
       $pb.ServerContext ctx, $3.DeleteAllWalletsRequest request);
@@ -77,6 +85,7 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.PreviewSendResponse> previewSend($pb.ServerContext ctx, $3.PreviewSendRequest request);
   $async.Future<$1.Empty> setFrozenCoins($pb.ServerContext ctx, $3.SetFrozenCoinsRequest request);
   $async.Future<$1.Empty> setDraftCoins($pb.ServerContext ctx, $3.SetDraftCoinsRequest request);
+  $async.Future<$3.ListFrozenCoinsResponse> listFrozenCoins($pb.ServerContext ctx, $3.ListFrozenCoinsRequest request);
   $async.Future<$3.CreateDepositResponse> createDeposit($pb.ServerContext ctx, $3.CreateDepositRequest request);
   $async.Future<$3.ListTransactionsResponse> listTransactions(
       $pb.ServerContext ctx, $3.ListTransactionsRequest request);
@@ -95,7 +104,6 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.CancelTransactionResponse> cancelTransaction(
       $pb.ServerContext ctx, $3.CancelTransactionRequest request);
   $async.Future<$3.DeriveAddressesResponse> deriveAddresses($pb.ServerContext ctx, $3.DeriveAddressesRequest request);
-  $async.Future<$3.ListEcxBurnsResponse> listEcxBurns($pb.ServerContext ctx, $3.ListEcxBurnsRequest request);
   $async.Future<$3.CreatePsbtResponse> createPsbt($pb.ServerContext ctx, $3.CreatePsbtRequest request);
   $async.Future<$3.SignPsbtResponse> signPsbt($pb.ServerContext ctx, $3.SignPsbtRequest request);
   $async.Future<$3.SignPsbtWithCosignerResponse> signPsbtWithCosigner(
@@ -158,6 +166,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.GetNodeModeRequest();
       case 'SetNodeMode':
         return $3.SetNodeModeRequest();
+      case 'GetRemoteEnforcer':
+        return $3.GetRemoteEnforcerRequest();
+      case 'SetRemoteEnforcer':
+        return $3.SetRemoteEnforcerRequest();
       case 'GenerateWallet':
         return $3.GenerateWalletRequest();
       case 'UnlockWallet':
@@ -170,12 +182,16 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.ChangePasswordRequest();
       case 'RemoveEncryption':
         return $3.RemoveEncryptionRequest();
+      case 'CheckWalletPassword':
+        return $3.CheckWalletPasswordRequest();
       case 'ListWallets':
         return $3.ListWalletsRequest();
       case 'SwitchWallet':
         return $3.SwitchWalletRequest();
       case 'UpdateWalletMetadata':
         return $3.UpdateWalletMetadataRequest();
+      case 'GetWalletPicture':
+        return $3.GetWalletPictureRequest();
       case 'DeleteWallet':
         return $3.DeleteWalletRequest();
       case 'DeleteAllWallets':
@@ -222,6 +238,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.SetFrozenCoinsRequest();
       case 'SetDraftCoins':
         return $3.SetDraftCoinsRequest();
+      case 'ListFrozenCoins':
+        return $3.ListFrozenCoinsRequest();
       case 'CreateDeposit':
         return $3.CreateDepositRequest();
       case 'ListTransactions':
@@ -248,8 +266,6 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.CancelTransactionRequest();
       case 'DeriveAddresses':
         return $3.DeriveAddressesRequest();
-      case 'ListEcxBurns':
-        return $3.ListEcxBurnsRequest();
       case 'CreatePsbt':
         return $3.CreatePsbtRequest();
       case 'SignPsbt':
@@ -334,6 +350,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return getNodeMode(ctx, request as $3.GetNodeModeRequest);
       case 'SetNodeMode':
         return setNodeMode(ctx, request as $3.SetNodeModeRequest);
+      case 'GetRemoteEnforcer':
+        return getRemoteEnforcer(ctx, request as $3.GetRemoteEnforcerRequest);
+      case 'SetRemoteEnforcer':
+        return setRemoteEnforcer(ctx, request as $3.SetRemoteEnforcerRequest);
       case 'GenerateWallet':
         return generateWallet(ctx, request as $3.GenerateWalletRequest);
       case 'UnlockWallet':
@@ -346,12 +366,16 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return changePassword(ctx, request as $3.ChangePasswordRequest);
       case 'RemoveEncryption':
         return removeEncryption(ctx, request as $3.RemoveEncryptionRequest);
+      case 'CheckWalletPassword':
+        return checkWalletPassword(ctx, request as $3.CheckWalletPasswordRequest);
       case 'ListWallets':
         return listWallets(ctx, request as $3.ListWalletsRequest);
       case 'SwitchWallet':
         return switchWallet(ctx, request as $3.SwitchWalletRequest);
       case 'UpdateWalletMetadata':
         return updateWalletMetadata(ctx, request as $3.UpdateWalletMetadataRequest);
+      case 'GetWalletPicture':
+        return getWalletPicture(ctx, request as $3.GetWalletPictureRequest);
       case 'DeleteWallet':
         return deleteWallet(ctx, request as $3.DeleteWalletRequest);
       case 'DeleteAllWallets':
@@ -398,6 +422,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return setFrozenCoins(ctx, request as $3.SetFrozenCoinsRequest);
       case 'SetDraftCoins':
         return setDraftCoins(ctx, request as $3.SetDraftCoinsRequest);
+      case 'ListFrozenCoins':
+        return listFrozenCoins(ctx, request as $3.ListFrozenCoinsRequest);
       case 'CreateDeposit':
         return createDeposit(ctx, request as $3.CreateDepositRequest);
       case 'ListTransactions':
@@ -424,8 +450,6 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return cancelTransaction(ctx, request as $3.CancelTransactionRequest);
       case 'DeriveAddresses':
         return deriveAddresses(ctx, request as $3.DeriveAddressesRequest);
-      case 'ListEcxBurns':
-        return listEcxBurns(ctx, request as $3.ListEcxBurnsRequest);
       case 'CreatePsbt':
         return createPsbt(ctx, request as $3.CreatePsbtRequest);
       case 'SignPsbt':

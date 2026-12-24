@@ -7,35 +7,6 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 
-/// The withdrawal bundle text of the status bar, as the Qt sidechain wallet words it, or null while unknown.
-String? bundleBanner({
-  required WithdrawalHistoryProvider? history,
-  required pb.GetWithdrawalsResponse? next,
-  required int? blockCount,
-}) {
-  final leading = history?.leading;
-  if (leading != null) {
-    return 'Bundle: ${txidOrder(leading.m6id)}';
-  }
-  if (next != null && next.bundle.present) {
-    final id = next.bundle.m6id;
-    return id.isEmpty ? 'Bundle: Pending' : 'Bundle: $id';
-  }
-  if (next != null && next.lastFailedHeight > 0 && blockCount != null) {
-    final wait = next.lastFailedHeight + withdrawalBundleFailureGap - blockCount;
-    if (wait > 0) {
-      return 'Bundle: None right now. Next in: $wait blocks.';
-    }
-  }
-  if (history?.bundles.isNotEmpty ?? false) {
-    return 'Bundle: None right now. Waiting for withdrawals.';
-  }
-  if (next == null && !(history?.loaded ?? false)) {
-    return null;
-  }
-  return 'Bundle: None yet. Waiting for withdrawals.';
-}
-
 /// The facts of one hosted chain for its status bar. Reads the tip, peers and bundle every few seconds.
 class ChainStatusViewModel extends BaseViewModel {
   final Sidechain Function() chain;
@@ -85,13 +56,22 @@ class ChainStatusViewModel extends BaseViewModel {
   /// The time of the tip block, or null while unknown.
   Timestamp? get lastBlockAt => tip == null || tip!.blockTime == 0 ? null : Timestamp(seconds: tip!.blockTime);
 
-  String? get bundle => bundleBanner(history: history, next: next, blockCount: blocks);
+  /// The chain's own bundle in txid order, or null for none.
+  String? get current {
+    final pending = next?.bundle;
+    return history?.current ?? (pending != null && pending.present && pending.m6id.isNotEmpty ? pending.m6id : null);
+  }
 
-  /// The tooltip of the bundle text: the votes of the leading bundle, then what a click does.
+  String? get bundle => bundleBanner(own: history?.own ?? next, current: current, blockCount: blocks);
+
+  /// The tooltip of the bundle text: the votes of the chain's bundle, then what a click does.
   String get bundleTooltip {
-    final leading = history?.leading;
-    final votes = leading == null ? null : bundleVotes(history!.votesOf(leading.m6id), history!.voteThreshold);
-    return [if (votes != null) '$votes votes', 'Open Withdrawal Explorer'].join('\n');
+    final id = current;
+    final votes = id == null ? null : history?.votesOf(id);
+    return [
+      if (votes != null) '${bundleVotes(votes, history!.voteThreshold)} votes',
+      'Open Withdrawal Explorer',
+    ].join('\n');
   }
 
   /// The state of the node, or null while it runs.
@@ -204,18 +184,25 @@ class ChainStatusBar extends StatelessWidget {
         final bundle = model.bundle;
         final blocks = model.blocks;
         final peers = model.peers;
+        final history = model.history;
         final segments = [
           ...leading,
+          if (history != null && history.attacks.isNotEmpty) BundleAttackAlert(history: history, onOpen: onOpenBundles),
           if (bundle != null)
-            InkWell(
-              onTap: () {
-                final leading = model.history?.leading;
-                if (leading != null) {
-                  model.history!.reveal(leading.m6id);
-                }
-                onOpenBundles();
-              },
-              child: Tooltip(message: model.bundleTooltip, child: SailText.secondary12(bundle)),
+            Flexible(
+              child: InkWell(
+                onTap: () {
+                  final current = model.current;
+                  if (current != null) {
+                    history?.reveal(current);
+                  }
+                  onOpenBundles();
+                },
+                child: Tooltip(
+                  message: model.bundleTooltip,
+                  child: SailText.secondary12(bundle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
             ),
           if (blocks != null) SailText.secondary12(formatTimeDifference(blocks, 'block')),
           if (peers != null) SailText.secondary12(formatTimeDifference(peers, 'peer')),

@@ -51,6 +51,14 @@ service MultisigLoungeService {
   // CreateSpendPsbt builds an unsigned funded PSBT spending from the group's
   // watch-only wallet to the given destinations (ensuring the wallet exists).
   rpc CreateSpendPsbt(CreateSpendPsbtRequest) returns (CreateSpendPsbtResponse);
+
+  // GetGroupBalance returns the balance and UTXOs of the group's watch-only
+  // wallet. It does not create the wallet: a missing wallet gives NotFound.
+  rpc GetGroupBalance(SyncGroupRequest) returns (SyncGroupResponse);
+
+  // GetGroupHistory returns the history that RestoreHistory returns. It does
+  // not create the wallet: a missing wallet gives NotFound.
+  rpc GetGroupHistory(RestoreHistoryRequest) returns (RestoreHistoryResponse);
 }
 
 // SpendDestination is one output of a spend: an address and an amount in sats.
@@ -68,6 +76,8 @@ message CreateSpendPsbtRequest {
   double fee_rate_sat_vb = 4;
   // Takes the fee from the destination amounts, so a spend of the full balance funds.
   bool subtract_fee_from_outputs = 5;
+  // Coins of open drafts. The PSBT does not spend them.
+  repeated MultisigHistoryInput held_inputs = 6;
 }
 
 message CreateSpendPsbtResponse {
@@ -135,6 +145,13 @@ message MultisigHistoryTx {
   optional int64 fee_sats = 11;
   // Index in group.keys of each key whose signature is on every group input.
   repeated uint32 signer_key_indices = 12;
+  // Each output that a spend pays, in output order. Empty for a deposit.
+  repeated MultisigHistoryPayee payees = 13;
+}
+
+message MultisigHistoryPayee {
+  string address = 1;
+  int64 amount_sats = 2;
 }
 
 message RestoreHistoryResponse {

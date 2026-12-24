@@ -208,3 +208,25 @@ func TestLockAndSwitchCodes(t *testing.T) {
 	_, err = h.SwitchWallet(ctx, &pb.SwitchWalletRequest{WalletId: w.ID})
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }
+
+func TestCheckWalletPasswordChangesNothing(t *testing.T) {
+	ctx := t.Context()
+	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
+	require.NoError(t, svc.Init())
+	t.Cleanup(svc.Close)
+	h := NewWalletHandler(svc)
+	_, err := svc.GenerateWallet("Check", "", "", nil)
+	require.NoError(t, err)
+
+	_, err = h.CheckWalletPassword(ctx, &pb.CheckWalletPasswordRequest{Password: "any"})
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+
+	require.NoError(t, svc.EncryptWallet("pass"))
+	require.NoError(t, svc.LockWallet())
+	for password, correct := range map[string]bool{"pass": true, "wrong": false} {
+		resp, err := h.CheckWalletPassword(ctx, &pb.CheckWalletPasswordRequest{Password: password})
+		require.NoError(t, err)
+		require.Equal(t, correct, resp.Correct, password)
+	}
+	require.Equal(t, wallet.StateLocked, svc.State())
+}

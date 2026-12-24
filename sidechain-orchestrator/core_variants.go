@@ -3,8 +3,6 @@ package orchestrator
 import (
 	"os"
 	"sort"
-
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 )
 
 // CoreVariantInstalled reports whether the variant's binary exists on disk.
@@ -82,17 +80,9 @@ func ResolveCoreVariant(c BinaryConfig, requestedID, network string) (CoreVarian
 // given network boots. Used by CLI commands and the testharness to find the
 // active build without constructing a full Orchestrator. Non-bitcoind names
 // always resolve via the legacy flat layout.
-//
-// ecashID is the eCash network to resolve. Read it from the running
-// daemon, not from the catalog cache: the confirm writes a new generation to
-// the cache before the restart that starts to use it.
-func ActiveCoreBinaryPath(dataDir, bitwindowDir string, configs []BinaryConfig, binaryName, network, ecashID string) string {
+func ActiveCoreBinaryPath(dataDir, bitwindowDir string, configs []BinaryConfig, binaryName, network string) string {
 	if binaryName != "bitcoind" {
 		return BinaryPath(dataDir, binaryName)
-	}
-	if ecashID == "" {
-		// An empty id keeps the placeholder, and the path becomes bin/{ecash}.
-		ecashID = netcatalog.EmbeddedECashID()
 	}
 	variantID := DefaultCoreVariantID
 	if bitwindowDir != "" {
@@ -104,7 +94,7 @@ func ActiveCoreBinaryPath(dataDir, bitwindowDir string, configs []BinaryConfig, 
 		if !c.IsMainchainCore() {
 			continue
 		}
-		expanded := expandECashPlaceholder(c, ecashID)
+		expanded := expandECashPlaceholder(c)
 		if v, ok := ResolveCoreVariant(expanded, variantID, network); ok {
 			return CoreBinaryPath(dataDir, v, binaryName)
 		}

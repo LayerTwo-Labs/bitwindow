@@ -61,6 +61,13 @@ Future<void> _pump(WidgetTester tester) async {
 
 SellEcxViewModel get _model => GetIt.I.get<SellEcxViewModel>();
 
+// The form button stays busy while the confirm dialog is open, so pumpAndSettle never settles.
+Future<void> _openConfirm(WidgetTester tester, String label) async {
+  await tester.tap(find.widgetWithText(SailButton, label).last);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 SailButton _button(WidgetTester tester, String label) =>
     tester.widget<SailButton>(find.widgetWithText(SailButton, label).last);
 
@@ -160,6 +167,20 @@ void main() {
     _model.btcController.text = '50000';
     await tester.pump();
     expect(find.textContaining(swapDustText), findsNothing);
+    await _openConfirm(tester, 'Create Offer');
+    expect(rpc.swapCalls.where((c) => c.$1 == 'swap_create_offer'), isEmpty, reason: 'the confirm dialog comes first');
+    for (final (label, value) in [
+      ('You sell', '${swapAmount(100000)} ECX'),
+      ('You get', '${swapAmount(50000)} BTC'),
+      ('Bond', '${swapAmount(1000)} ECX'),
+      ('Lifetime', 'BTC block 210'),
+      ('Window', '10 BTC blocks'),
+      ('Min confs', '3'),
+      ('BTC tip', '110'),
+    ]) {
+      expect(find.widgetWithText(SailDetailLine, label), findsOneWidget, reason: label);
+      expect(find.widgetWithText(SailDetailLine, value), findsWidgets, reason: value);
+    }
     await tester.tap(find.widgetWithText(SailButton, 'Create Offer').last);
     await tester.pumpAndSettle();
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_create_offer').single.$2, [100000, 50000, 210, 1000, 10, 3, null]);
@@ -175,6 +196,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(created), findsNothing, reason: 'My Offers shows it now');
     expect(_model.offers.map((o) => o.id), contains('mock_txid_swap_create_offer:0'));
+  });
+
+  testWidgets('closing the confirm dialog creates no offer', (tester) async {
+    final rpc = await _setUp();
+    await _pump(tester);
+    await tester.tap(find.widgetWithText(SailButton, 'Create Offer').first);
+    await tester.pumpAndSettle();
+    _model.escrowController.text = '100000';
+    _model.btcController.text = '50000';
+    await tester.pump();
+    await _openConfirm(tester, 'Create Offer');
+    expect(find.widgetWithText(SailDetailLine, 'You sell'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SailDetailLine, 'You sell'), findsNothing);
+    expect(rpc.swapCalls.where((c) => c.$1 == 'swap_create_offer'), isEmpty);
   });
 
   testWidgets('an action message goes at the next user action; an error too', (tester) async {
@@ -245,7 +282,9 @@ void main() {
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_export_offer_descriptor').single.$2, [swapId(1)]);
     final descriptor = mockSwapDescriptorExport.descriptor;
     expect(find.text(descriptor), findsNothing);
-    expect(find.text('•' * 24), findsOneWidget);
+    expect(find.text('•' * 24), findsNWidgets(2));
+    expect(find.widgetWithText(SailButton, 'Copy'), findsNothing);
+    expect(find.textContaining('Copy Core commands'), findsNothing);
     expect(find.text('[0, 1]'), findsOneWidget);
     final core = find.textContaining('bitcoin-cli createwallet coinshift-offer-0 false true');
     expect(core, findsOneWidget);
@@ -263,7 +302,9 @@ void main() {
     await tester.tap(find.text('Show'));
     await tester.pumpAndSettle();
     expect(find.text(descriptor), findsOneWidget);
-    expect(find.textContaining(mockSwapDescriptorExport.coreImport), findsOneWidget);
+    expect(find.text(mockSwapDescriptorExport.coreImport), findsOneWidget);
+    expect(tester.widget<Text>(core).data, isNot(contains(mockSwapDescriptorExport.coreImport)));
+    expect(tester.widget<Text>(core).data, isNot(contains('tprv')));
 
     await tester.tap(find.text('Sweep into BTC guest wallet'));
     await tester.pumpAndSettle();
@@ -341,7 +382,10 @@ void main() {
     expect(_model.btcController.text, '50000');
     _model.btcController.text = '60000';
     await tester.pump();
-    await tester.tap(find.widgetWithText(SailButton, 'Modify Offer'));
+    await _openConfirm(tester, 'Modify Offer');
+    expect(rpc.swapCalls.where((c) => c.$1 == 'swap_modify_offer'), isEmpty);
+    expect(find.widgetWithText(SailDetailLine, '${swapAmount(60000)} BTC'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SailButton, 'Modify Offer').last);
     await tester.pumpAndSettle();
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_modify_offer').single.$2, [
       swapId(1),

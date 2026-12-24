@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:auto_updater/auto_updater.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
@@ -11,6 +13,7 @@ import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 import 'package:bitwindow/sidechains/truthcoin_links.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/unparsable_chains_config_page.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/env.dart';
@@ -31,7 +34,6 @@ import 'package:bitwindow/providers/bitdrive_provider.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
 import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/providers/backend_swap_provider.dart';
-import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/network_provider.dart';
@@ -61,11 +63,12 @@ import 'package:bitwindow/services/daemon_warm_up.dart';
 import 'package:bitwindow/widgets/address_list.dart';
 import 'package:bitwindow/widgets/backend_swap.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/fee_coinnews.dart' show coinNewsWindowWidth;
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
-import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/converter_window.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
+import 'package:bitwindow/widgets/new_network_banner.dart';
 // App shell needs MaterialApp + ThemeData; Colors/Scaffold serve the
 // ancestor-independent error boundary. Everything below uses sail_ui.
 import 'package:flutter/material.dart' show Colors, MaterialApp, Scaffold, ThemeData, VisualDensity;
@@ -371,7 +374,6 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
   GetIt.I.registerLazySingleton<NotificationActions>(
     () => NotificationActions(
       {
-        ecashUpgradeAction: openECashUpgrade,
         datadirNetworkAction: openDatadirNetworkSwitch,
         sidechainTabAction: sidechainTabHandler(
           moduleFor: hostedModuleByKey,
@@ -388,6 +390,9 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     paranoidMode: settingsProvider.bitwindowSettings.paranoidMode,
     migrate: !isSubWindow,
   );
+  if (!isSubWindow) {
+    await resolveUnparsableChainsConfig(chainsConfigProvider);
+  }
   GetIt.I.registerSingleton<ChainsConfigProvider>(chainsConfigProvider);
 
   if (!isSubWindow) {
@@ -440,7 +445,7 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     );
   }
   // Eager, and after the orchestrator it polls: nothing ever resolves it.
-  put<ECashUpgradeWatcher>(() => ECashUpgradeWatcher());
+  put<NewNetworkWatcher>(() => NewNetworkWatcher());
   put<BackendStateProvider>(() => BackendStateProvider(orchestrator));
 
   final bitwindow = BitwindowRPCLive(
@@ -592,7 +597,6 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
   put<NotificationStreamProvider>(() => NotificationStreamProvider());
   putScoped<ForkProvider>(() => ForkProvider()..init());
   put<BackendSwapProvider>(() => BackendSwapProvider());
-  put<ECashMigrationProvider>(() => ECashMigrationProvider()..start());
   put<ChatProvider>(() => ChatProvider());
   putScoped<FastWithdrawalProvider>(() => FastWithdrawalProvider());
   put<UpdateProvider>(
@@ -713,14 +717,13 @@ Future<void> runMainWindow(
     ),
   );
 
-  const windowOptions = WindowOptions(
-    minimumSize: Size(400, 400),
-    size: Size(1200, 600),
+  final look = await SailAppLook.load();
+  final windowOptions = WindowOptions(
+    minimumSize: const Size(400, 400),
+    size: look.style == SailThemeStyle.classic ? classicWindowSize(look.fontScale) : const Size(1200, 600),
     titleBarStyle: TitleBarStyle.normal,
     title: 'BitWindow',
   );
-
-  final look = SailAppLook.load();
   if (hasDesktopWindow) {
     await windowManager.ensureInitialized();
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
@@ -757,7 +760,17 @@ Future<void> runMainWindow(
     });
   }
 
-  return runApp(BitwindowApp(log: log, showRoot: showRoot, look: await look));
+  return runApp(BitwindowApp(log: log, showRoot: showRoot, look: look));
+}
+
+/// Height of a Classic window that shows the whole overview.
+const double classicWindowHeight = 1000;
+
+/// The Classic window size at [fontScale]: full Coin News headlines and the whole overview, within the screen.
+Size classicWindowSize(double fontScale) {
+  final display = PlatformDispatcher.instance.displays.firstOrNull;
+  final screen = display == null ? Size.infinite : display.size / display.devicePixelRatio;
+  return Size(min(max(1200, coinNewsWindowWidth(fontScale)), screen.width), min(classicWindowHeight, screen.height));
 }
 
 /// Runs the app of the chain [launch] names: its window, attached to the daemons of BitWindow.
@@ -1571,57 +1584,6 @@ void _reopenBinaryLogs(
     _reopenPending.remove(binaryName);
     _watchBinaryLogs(orchestrator, binaryName, binaryType, log, cursor: cursor);
   });
-}
-
-Future<void> rebootBitwindowBackend(Logger log) async {
-  final binaryProvider = GetIt.I.get<BinaryProvider>();
-  final swap = GetIt.I.get<BackendSwapProvider>();
-
-  try {
-    swap.report(BackendSwapStep.stop);
-    // Ask first, kill second: bitwindowd relays this on a clean exit, but it gets
-    // force-killed if it lingers, and then nothing would drain drivechaind.
-    try {
-      await GetIt.I.get<OrchestratorRPC>().shutdown();
-    } catch (e) {
-      log.w('REBOOT: drivechaind shutdown call failed: $e');
-    }
-    await binaryProvider.stop(BitWindow());
-    await _awaitDrivechaindExit(log);
-    swap.report(BackendSwapStep.start);
-    await bootBitwindowBackend(log);
-    swap.finish();
-  } catch (e) {
-    swap.fail(e);
-    rethrow;
-  }
-}
-
-/// Blocks until drivechaind's port stops accepting, the same signal bitwindowd
-/// uses to choose between adopting a live daemon and spawning one.
-Future<void> _awaitDrivechaindExit(Logger log) async {
-  final host = Environment.orchestratorHost.value;
-  final port = Environment.orchestratorPort.value;
-  final deadline = DateTime.now().add(const Duration(seconds: 150));
-
-  while (DateTime.now().isBefore(deadline)) {
-    try {
-      final socket = await Socket.connect(
-        host,
-        port,
-        timeout: const Duration(seconds: 2),
-      );
-      socket.destroy();
-    } catch (_) {
-      log.i('REBOOT: drivechaind released $host:$port');
-      return;
-    }
-    await Future.delayed(const Duration(milliseconds: 500));
-  }
-  // Booting now would adopt the daemon we meant to replace.
-  throw StateError(
-    'drivechaind is still holding $host:$port — restart BitWindow to finish',
-  );
 }
 
 Future<void> setupSignalHandlers(Logger log) async {

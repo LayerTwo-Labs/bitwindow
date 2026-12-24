@@ -4,10 +4,11 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bitcoin_conf.pb.dart" as orchestratorv1bitcoin_conf;
 import "bitcoin_conf.connect.spec.dart" as specs;
 
-extension type BitcoinConfServiceClient (connect.Transport _transport) {
+extension type BitcoinConfServiceClient(connect.Transport _transport) {
   /// Get current Bitcoin Core configuration state.
   Future<orchestratorv1bitcoin_conf.GetBitcoinConfigResponse> getBitcoinConfig(
     orchestratorv1bitcoin_conf.GetBitcoinConfigRequest input, {
@@ -18,6 +19,24 @@ extension type BitcoinConfServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.BitcoinConfService.getBitcoinConfig,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The Core settings of the active network that hold no secret.
+  Future<orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoResponse> getBitcoinNetworkInfo(
+    orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitcoinConfService.getBitcoinNetworkInfo,
       input,
       signal: signal,
       headers: headers,
@@ -102,27 +121,7 @@ extension type BitcoinConfServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// What a move to another eCash network costs. Both fork mainnet, so the
-  /// blocks below the lower fork height are shared and the move is a reset
-  /// rather than a resync. Side-effect free.
-  Future<orchestratorv1bitcoin_conf.PlanECashSwitchResponse> planECashSwitch(
-    orchestratorv1bitcoin_conf.PlanECashSwitchRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.BitcoinConfService.planECashSwitch,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+  /// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
   /// name (signet, mainnet, ecash, regtest).
   Future<orchestratorv1bitcoin_conf.SetBitcoinConfigNetworkResponse> setBitcoinConfigNetwork(
     orchestratorv1bitcoin_conf.SetBitcoinConfigNetworkRequest input, {
@@ -151,6 +150,24 @@ extension type BitcoinConfServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.BitcoinConfService.setBitcoinConfigDataDir,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The Bitcoin Core data directory of the current network. Holds no secret.
+  Future<orchestratorv1bitcoin_conf.GetBitcoinDataDirResponse> getBitcoinDataDir(
+    orchestratorv1bitcoin_conf.GetBitcoinDataDirRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitcoinConfService.getBitcoinDataDir,
       input,
       signal: signal,
       headers: headers,

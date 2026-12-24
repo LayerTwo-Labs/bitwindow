@@ -5,12 +5,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"sync"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
+	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 )
 
 const (
@@ -182,4 +185,23 @@ func TestBidLabelsStopsWhenTheTipReadFails(t *testing.T) {
 	core := &fakeCore{tipErr: fmt.Errorf("no node")}
 
 	require.Nil(t, BidLabels(context.Background(), core.call, &sync.Map{}, []string{"live"}))
+}
+
+// A mined bid won its block, so the history names it and does not call it lost.
+func TestBidLabelsNameAMinedBid(t *testing.T) {
+	orch := orchestrator.New(t.TempDir(), "regtest", t.TempDir(), nil, zerolog.New(io.Discard))
+	h := &WalletHandler{orch: orch}
+	h.bidScripts.Store("mined-bid", bidScriptHex(t, 9, labelOldTip))
+	h.bidScripts.Store("mined-op-return", "6a0b68656c6c6f20776f726c64")
+	entries := []*pb.TransactionEntry{
+		{Txid: "mined-bid", Category: "send", Confirmations: 3},
+		{Txid: "mined-op-return", Category: "send", Confirmations: 2},
+		{Txid: "payment", Category: "send", Address: "bcrt1qpayment", Confirmations: 1},
+	}
+
+	bids := h.bidLabels(context.Background(), "wallet", entries)
+
+	require.Len(t, bids, 1)
+	require.Equal(t, uint32(9), bids["mined-bid"].Slot)
+	require.False(t, bids["mined-bid"].Lost)
 }

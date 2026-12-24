@@ -78,7 +78,7 @@ void main() {
   testWidgets('each row shows the icon of its type and a × that dismisses it', (tester) async {
     notifications.add(id: 'found', title: 'Block found', content: 'x', dialogType: DialogType.success);
     notifications.add(id: 'down', title: 'Migration status unavailable', content: 'y', dialogType: DialogType.error);
-    notifications.add(id: 'net', title: 'betanet is out', content: 'z', dialogType: DialogType.info);
+    notifications.add(id: 'net', title: 'signet is out', content: 'z', dialogType: DialogType.info);
     await openPanel(tester);
 
     final theme = SailTheme.of(tester.element(find.text('Notifications')));

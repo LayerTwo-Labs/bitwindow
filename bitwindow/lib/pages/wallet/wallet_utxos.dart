@@ -4,6 +4,7 @@ import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
@@ -128,6 +129,7 @@ class _UTXOsTabState extends State<UTXOsTab> {
                         ),
                         child: UTXOBars(
                           utxos: model.entries,
+                          failed: model.readError != null,
                           onBucketContextMenu: (bucket, position) {
                             showBucketMenu(context, bucket, position);
                           },
@@ -171,7 +173,12 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
   Widget build(BuildContext context) {
     final model = widget.model;
     return ListenableBuilder(
-      listenable: Listenable.merge([GetIt.I<FormatterProvider>(), _coinSelection, GetIt.I<PsbtDraftProvider>()]),
+      listenable: Listenable.merge([
+        GetIt.I<FormatterProvider>(),
+        _coinSelection,
+        GetIt.I<PsbtDraftProvider>(),
+        GetIt.I<AddressBookProvider>(),
+      ]),
       builder: (context, child) {
         final entries = model.entries;
         final selected = model.loading ? null : entries.firstWhereOrNull((u) => u.output == _selected);
@@ -179,7 +186,9 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.showChart) ...[
-              WalletStripScroll(child: UtxoDistributionStrip(utxos: entries)),
+              WalletStripScroll(
+                child: UtxoDistributionStrip(utxos: entries, failed: model.readError != null),
+              ),
               const SizedBox(height: walletGap),
             ],
             Expanded(
@@ -207,7 +216,10 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
 class UtxoDistributionStrip extends StatelessWidget {
   final List<UnspentOutput> utxos;
 
-  const UtxoDistributionStrip({super.key, required this.utxos});
+  /// The last coin read failed, so the strip shows no count of the last good read.
+  final bool failed;
+
+  const UtxoDistributionStrip({super.key, required this.utxos, this.failed = false});
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +227,8 @@ class UtxoDistributionStrip extends StatelessWidget {
     final holds = CoinHolds.current();
     final largest = utxos.fold<int>(0, (most, u) => u.valueSats.toInt() > most ? u.valueSats.toInt() : most);
     final frozen = utxos.where((u) => holds.isHeld(u.output)).length;
-    final small = hasSmallUtxos(utxoBuckets(utxos));
+    final small = !failed && hasSmallUtxos(utxoBuckets(utxos));
+    String value(String text) => failed ? '-' : text;
 
     return SailStrip(
       lead: Column(
@@ -240,14 +253,15 @@ class UtxoDistributionStrip extends StatelessWidget {
           UTXOBars(
             utxos: utxos,
             compact: true,
+            failed: failed,
             onBucketContextMenu: (bucket, position) => showBucketMenu(context, bucket, position),
           ),
         ],
       ),
       stats: [
-        SailStat(label: 'UTXOs', value: '${utxos.length}'),
-        SailStat(label: 'Frozen', value: '$frozen'),
-        SailStat(label: 'Largest', value: utxos.isEmpty ? '-' : walletAmountText(largest)),
+        SailStat(label: 'UTXOs', value: value('${utxos.length}')),
+        SailStat(label: 'Frozen', value: value('$frozen')),
+        SailStat(label: 'Largest', value: utxos.isEmpty ? '-' : value(walletAmountText(largest))),
       ],
       actions: [
         if (small)
@@ -377,7 +391,7 @@ class UtxoSidePanel extends StatelessWidget {
                 SailDetailLine(label: 'Path', value: utxo.derivationPath, wrap: true, gap: 16),
               SailDetailLine(
                 label: 'Date',
-                value: utxo.hasReceivedAt() ? walletDetailDate(utxo.receivedAt.toDateTime().toLocal()) : '—',
+                value: utxo.hasReceivedAt() ? formatTime(utxo.receivedAt.toDateTime().toLocal()) : '—',
                 wrap: true,
                 gap: 16,
               ),
@@ -407,13 +421,17 @@ class UtxoSidePanel extends StatelessWidget {
 /// True when [query], in lower case, is part of the output, the address or the label of [utxo].
 bool utxoMatchesSearch(UnspentOutput utxo, String query) =>
     utxo.output.toLowerCase().contains(query) ||
-    utxo.address.toLowerCase().contains(query) ||
+    addressMatchesSearch(utxo.address, query) ||
     coinLabel(utxo).toLowerCase().contains(query);
 
-/// The label of a coin: its own label, else the label of its address.
+/// The label of a coin: its own label, else the label the user gave its address, else the label of the node.
 String coinLabel(UnspentOutput utxo) {
   final own = GetIt.I<CoinSelectionProvider>().getLabel(utxo.output);
-  return own.isNotEmpty ? own : utxo.label;
+  if (own.isNotEmpty) {
+    return own;
+  }
+  final address = GetIt.I<AddressBookProvider>().receiveLabel(utxo.address);
+  return address.isNotEmpty ? address : utxo.label;
 }
 
 /// The text of the freeze item in a coin menu.
@@ -538,6 +556,7 @@ class _UTXOTableState extends State<UTXOTable> {
 
   CoinSelectionProvider get _coinSelection => GetIt.I<CoinSelectionProvider>();
   PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
+  AddressBookProvider get _addressBook => GetIt.I<AddressBookProvider>();
   CoinHolds _holds = CoinHolds(frozen: {}, locked: {});
 
   @override
@@ -546,6 +565,7 @@ class _UTXOTableState extends State<UTXOTable> {
     sortEntries();
     _coinSelection.addListener(_onMetadataChange);
     _drafts.addListener(_onMetadataChange);
+    _addressBook.addListener(_onMetadataChange);
     _search.addListener(_onMetadataChange);
   }
 
@@ -553,6 +573,7 @@ class _UTXOTableState extends State<UTXOTable> {
   void dispose() {
     _coinSelection.removeListener(_onMetadataChange);
     _drafts.removeListener(_onMetadataChange);
+    _addressBook.removeListener(_onMetadataChange);
     _search.dispose();
     super.dispose();
   }
@@ -767,11 +788,11 @@ class _UTXOTableState extends State<UTXOTable> {
                 SailTableCell(
                   value: shortenId(displayAddress(utxo.address)),
                   secondaryValue: utxo.derivationPath.isEmpty ? null : utxo.derivationPath,
-                  copyValue: utxo.address,
+                  copyValue: displayAddress(utxo.address),
                 ),
                 SailTableCell(
-                  value: pending ? 'Pending' : (time == null ? '—' : walletRowDate(time)),
-                  secondaryValue: pending || time == null ? null : walletRowTime(time),
+                  value: pending ? 'Pending' : (time == null ? '—' : formatDay(time)),
+                  secondaryValue: pending || time == null ? null : formatClock(time),
                   textColor: pending ? theme.colors.orange : null,
                 ),
                 SailTableCell(
@@ -857,7 +878,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 SailTableCell(
                   value: utxo.confirmations == 0
                       ? 'Pending'
-                      : (utxo.hasReceivedAt() ? formatDate(utxo.receivedAt.toDateTime().toLocal()) : '—'),
+                      : (utxo.hasReceivedAt() ? formatTime(utxo.receivedAt.toDateTime().toLocal()) : '—'),
                   textColor: utxo.confirmations == 0 ? theme.colors.orange : null,
                 ),
                 SailTableCell(
@@ -888,7 +909,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 ),
                 SailTableCell(
                   value: shortenId(displayAddress(utxo.address)),
-                  copyValue: utxo.address,
+                  copyValue: displayAddress(utxo.address),
                   monospace: true,
                 ),
                 SailTableCell(

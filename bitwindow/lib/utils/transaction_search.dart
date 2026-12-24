@@ -1,6 +1,7 @@
 import 'package:bitwindow/utils/wallet_amount.dart';
 import 'package:sidechain_core/bitcoin.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 final RegExp _searchNoise = RegExp(r'[\s,+]');
 
@@ -18,7 +19,7 @@ bool transactionMatchesSearch(WalletTransaction tx, String query) {
 
   final fields = [
     tx.txid,
-    ...transactionAddresses(tx),
+    for (final address in transactionAddresses(tx)) ...{address, displayAddress(address)},
     for (final satoshi in {net, payment, ...tx.payments.map((p) => p.amountSats.toInt())}) ...[
       satoshi.toString(),
       satoshiToBTC(satoshi).toStringAsFixed(8),

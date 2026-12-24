@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/gestures.dart';
-import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton;
+import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton, SidechainType, SyncInfo, SyncProvider;
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
@@ -92,6 +92,53 @@ void main() {
       expect(find.byType(MarketCard), findsNWidgets(3));
     });
 
+    testWidgets('the filter bar fits 780 px with all four market states', (tester) async {
+      final provider = GetIt.I.get<MarketProvider>();
+      mockRpc.marketListResponse = [
+        ...TestData.sampleMarketList,
+        {...TestData.sampleMarketList[0], 'market_id': 'market_004', 'state': 'ossified'},
+        {...TestData.sampleMarketList[0], 'market_id': 'market_005', 'state': 'invalid'},
+      ];
+      addTearDown(() async {
+        mockRpc.marketListResponse = TestData.sampleMarketList;
+        provider.marketDetails = {...provider.marketDetails}
+          ..remove('market_004')
+          ..remove('market_005');
+        await provider.loadMarkets();
+      });
+
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.binding.setSurfaceSize(const Size(780, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpAndSettle();
+
+      for (final label in ['All 5', 'Live 2', 'Cancelled 1', 'Invalid 1', 'Resolved 1', 'Cards', 'List']) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed price history shows the error and the other markets still load', (tester) async {
+      var calls = 0;
+      mockRpc.marketPriceHistoryAnswer = () async {
+        calls++;
+        if (calls == 1) {
+          throw Exception('history is down');
+        }
+        return null;
+      };
+      addTearDown(() => mockRpc.marketPriceHistoryAnswer = null);
+
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(
+        find.textContaining(RegExp('Failed to load the price history of 1 market: .*history is down')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('List swaps the cards for the table', (tester) async {
       await tester.pumpSailPage(const MarketExplorerPage());
       await tester.pumpAndSettle();
@@ -100,6 +147,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MarketCard), findsNothing);
       expect(find.text('Yes 65%'), findsWidgets);
+    });
+
+    testWidgets('a new Truthcoin block lists the market it confirmed', (tester) async {
+      final sync = _Sync();
+      GetIt.I.registerSingleton<SyncProvider>(sync);
+      addTearDown(() async {
+        mockRpc.marketListResponse = TestData.sampleMarketList;
+        final provider = GetIt.I.get<MarketProvider>();
+        provider.marketDetails = {...provider.marketDetails}..remove('market_new');
+        await provider.loadMarkets();
+        await GetIt.I.unregister<SyncProvider>();
+      });
+      sync.setTip(10);
+
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketCard), findsNWidgets(3));
+
+      mockRpc.marketListResponse = [
+        ...TestData.sampleMarketList,
+        {...TestData.sampleMarketList.first, 'market_id': 'market_new', 'title': 'A market from the last block'},
+      ];
+      sync.setTip(11);
+      await tester.pumpAndSettle();
+
+      expect(find.text('A market from the last block'), findsOneWidget);
     });
   });
 
@@ -233,4 +306,19 @@ void main() {
       expect(marketProvider.priceError, isNotNull);
     });
   });
+}
+
+class _Sync extends SyncProvider {
+  _Sync() : super(startTimer: false);
+
+  void setTip(int height) {
+    sidechains = {
+      SidechainType.SIDECHAIN_TYPE_TRUTHCOIN: SyncInfo(
+        progressCurrent: height.toDouble(),
+        progressGoal: height.toDouble(),
+        lastBlockAt: null,
+      ),
+    };
+    notifyListeners();
+  }
 }

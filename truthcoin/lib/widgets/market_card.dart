@@ -68,11 +68,7 @@ class MarketCard extends StatelessWidget {
 
   bool get _isBinary => market.outcomeCount == 2;
 
-  /// The only decision of the market, when it asks for a number.
-  MarketDimension? get _scale {
-    final dimensions = detail?.dimensions ?? const <MarketDimension>[];
-    return dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled ? dimensions.first : null;
-  }
+  MarketDimension? get _scale => detail?.scale;
 
   MarketOutcome? get _yesOutcome {
     final outcomes = _outcomes;

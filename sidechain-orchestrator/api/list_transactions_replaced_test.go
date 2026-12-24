@@ -12,17 +12,17 @@ import (
 )
 
 func TestListTransactionsMarksAReplacedTransaction(t *testing.T) {
-	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
-	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
+	oldRaw, oldTx := txTestTransaction(t, txTestOutputs(t)[:1])
+	newRaw, newTx := txTestTransaction(t, txTestOutputs(t)[1:])
 	require.NotEqual(t, oldTx.TxID, newTx.TxID)
-	backend := &warningBackend{
+	backend := &txTestBackend{
 		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
 		transactions: []wallet.WalletTransaction{
 			{TxID: oldTx.TxID, Category: "send", MempoolConflicts: []string{newTx.TxID}},
 			{TxID: newTx.TxID, Category: "send"},
 		},
 	}
-	h, walletID := newWarningHandler(t, backend)
+	h, walletID := newTxTestHandler(t, backend)
 
 	resp, err := h.ListTransactions(context.Background(), &wpb.ListTransactionsRequest{WalletId: walletID})
 	require.NoError(t, err)
@@ -34,14 +34,14 @@ func TestListTransactionsMarksAReplacedTransaction(t *testing.T) {
 }
 
 func TestListTransactionsKeepsTheAbandonedFee(t *testing.T) {
-	raw, _, tx := warningTransaction(t, warningOutputs(t)[:1])
-	backend := &warningBackend{
+	raw, tx := txTestTransaction(t, txTestOutputs(t)[:1])
+	backend := &txTestBackend{
 		hexByID: map[string]string{tx.TxID: raw},
 		transactions: []wallet.WalletTransaction{
 			{TxID: tx.TxID, Category: "send", Amount: -0.00257963, Fee: -0.00000282, Abandoned: true},
 		},
 	}
-	h, walletID := newWarningHandler(t, backend)
+	h, walletID := newTxTestHandler(t, backend)
 
 	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
 	require.NoError(t, err)
@@ -54,16 +54,16 @@ func TestListTransactionsKeepsTheAbandonedFee(t *testing.T) {
 }
 
 func TestListTransactionsNamesTheReplacement(t *testing.T) {
-	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
-	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
-	backend := &warningBackend{
+	oldRaw, oldTx := txTestTransaction(t, txTestOutputs(t)[:1])
+	newRaw, newTx := txTestTransaction(t, txTestOutputs(t)[1:])
+	backend := &txTestBackend{
 		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
 		transactions: []wallet.WalletTransaction{
 			{TxID: oldTx.TxID, Category: "send", Confirmations: -1, WalletConflicts: []string{newTx.TxID}, ReplacedByTxID: newTx.TxID},
 			{TxID: newTx.TxID, Category: "send", Confirmations: 1},
 		},
 	}
-	h, walletID := newWarningHandler(t, backend)
+	h, walletID := newTxTestHandler(t, backend)
 
 	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
 	require.NoError(t, err)
@@ -75,16 +75,16 @@ func TestListTransactionsNamesTheReplacement(t *testing.T) {
 }
 
 func TestListTransactionsSkipsADeadConflict(t *testing.T) {
-	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
-	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
-	backend := &warningBackend{
+	oldRaw, oldTx := txTestTransaction(t, txTestOutputs(t)[:1])
+	newRaw, newTx := txTestTransaction(t, txTestOutputs(t)[1:])
+	backend := &txTestBackend{
 		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
 		transactions: []wallet.WalletTransaction{
 			{TxID: oldTx.TxID, Category: "send", Confirmations: -1, WalletConflicts: []string{newTx.TxID}},
 			{TxID: newTx.TxID, Category: "send", Confirmations: -1, WalletConflicts: []string{oldTx.TxID}},
 		},
 	}
-	h, walletID := newWarningHandler(t, backend)
+	h, walletID := newTxTestHandler(t, backend)
 
 	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
 	require.NoError(t, err)
@@ -94,15 +94,15 @@ func TestListTransactionsSkipsADeadConflict(t *testing.T) {
 }
 
 func TestListTransactionsNamesWhatAPaymentReplaced(t *testing.T) {
-	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
-	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
-	backend := &warningBackend{
+	oldRaw, oldTx := txTestTransaction(t, txTestOutputs(t)[:1])
+	newRaw, newTx := txTestTransaction(t, txTestOutputs(t)[1:])
+	backend := &txTestBackend{
 		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
 		transactions: []wallet.WalletTransaction{
 			{TxID: newTx.TxID, Category: "receive", Amount: 0.4, Confirmations: 1, WalletConflicts: []string{oldTx.TxID}},
 		},
 	}
-	h, walletID := newWarningHandler(t, backend)
+	h, walletID := newTxTestHandler(t, backend)
 
 	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
 	require.NoError(t, err)

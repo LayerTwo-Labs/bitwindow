@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -70,13 +72,12 @@ func walletTypeToProto(t wallet.WalletType) pb.WalletType {
 
 // WalletHandler implements the WalletManagerService gRPC handler.
 type WalletHandler struct {
-	svc             *wallet.Service
-	engine          *wallet.WalletEngine       // nil until Core RPC is configured
-	orch            *orchestrator.Orchestrator // nil until set; used for Core variant RPCs
-	chainData       *chaindata.Engine          // nil until SetOrchestrator
-	bip47State      *bip47state.Store          // nil until SetBip47StateStore is called
-	core            CoreRawCaller              // nil calls the local Core
-	ecxBurnWarnings sync.Map
+	svc        *wallet.Service
+	engine     *wallet.WalletEngine       // nil until Core RPC is configured
+	orch       *orchestrator.Orchestrator // nil until set; used for Core variant RPCs
+	chainData  *chaindata.Engine          // nil until SetOrchestrator
+	bip47State *bip47state.Store          // nil until SetBip47StateStore is called
+	core       CoreRawCaller              // nil calls the local Core
 	// bidScripts holds the first output script per txid for the bid labels.
 	bidScripts sync.Map
 
@@ -178,6 +179,18 @@ func (h *WalletHandler) UnlockWallet(ctx context.Context, req *pb.UnlockWalletRe
 	return &pb.UnlockWalletResponse{}, nil
 }
 
+func (h *WalletHandler) CheckWalletPassword(ctx context.Context, req *pb.CheckWalletPasswordRequest) (*pb.CheckWalletPasswordResponse, error) {
+	err := h.svc.CheckPassword(req.Password)
+	switch {
+	case err == nil:
+		return &pb.CheckWalletPasswordResponse{Correct: true}, nil
+	case errors.Is(err, wallet.ErrIncorrectPassword):
+		return &pb.CheckWalletPasswordResponse{}, nil
+	default:
+		return nil, rpcError(err)
+	}
+}
+
 func (h *WalletHandler) LockWallet(ctx context.Context, req *pb.LockWalletRequest) (*pb.LockWalletResponse, error) {
 	if err := h.svc.LockWallet(); err != nil {
 		return nil, rpcError(err)
@@ -210,6 +223,10 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 	// Use GetAllWallets so we can access the seed for BIP47 derivation —
 	// parity with sendWalletData. ListWallets (metadata-only) can't see it.
 	wallets := h.svc.GetAllWallets()
+	twins, err := legacyTwins(h.svc, wallets)
+	if err != nil {
+		return nil, rpcError(err)
+	}
 	starterID := h.svc.StarterWalletID()
 	pbWallets := make([]*pb.WalletMetadata, len(wallets))
 	for i, w := range wallets {
@@ -241,7 +258,7 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 			CreatedAt:           w.CreatedAt.Format(time.RFC3339),
 			Bip47PaymentCode:    bip47Code,
 			Multisig:            multisigInfoProto(&w),
-			ReceiveAddressTypes: receiveAddressTypesProto(&w),
+			ReceiveAddressTypes: receiveAddressTypesProto(&w, twins[w.ID]),
 			IsStarter:           w.ID == starterID,
 			ScriptType:          w.ScriptType,
 			AccountIndex:        w.AccountIndex,
@@ -254,10 +271,24 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 	}, nil
 }
 
+// legacyTwins maps the ID of each wallet that leaves its legacy chain to a
+// legacy twin.
+func legacyTwins(svc *wallet.Service, wallets []wallet.WalletData) (map[string]bool, error) {
+	twins := make(map[string]bool, len(wallets))
+	for i := range wallets {
+		twin, err := svc.LegacyTwin(&wallets[i])
+		if err != nil {
+			return nil, err
+		}
+		twins[wallets[i].ID] = twin
+	}
+	return twins, nil
+}
+
 // receiveAddressTypesProto lists the address types a wallet derives, its own
 // kind first, so the frontend asks for one the wallet can actually serve.
-func receiveAddressTypesProto(w *wallet.WalletData) []pb.AddressType {
-	return lo.FilterMap(wallet.ReceiveKinds(w), func(k wallet.ScriptKind, _ int) (pb.AddressType, bool) {
+func receiveAddressTypesProto(w *wallet.WalletData, legacyTwin bool) []pb.AddressType {
+	return lo.FilterMap(wallet.ReceiveKinds(w, legacyTwin), func(k wallet.ScriptKind, _ int) (pb.AddressType, bool) {
 		switch k {
 		case wallet.ScriptNativeSegwit:
 			return pb.AddressType_ADDRESS_TYPE_SEGWIT, true
@@ -275,7 +306,11 @@ func (h *WalletHandler) SwitchWallet(ctx context.Context, req *pb.SwitchWalletRe
 	// Switching onto a Core/enforcer wallet is what makes the local chain
 	// necessary, so it goes through the same planner a network swap does.
 	if h.orch != nil {
-		if dataDir := strings.TrimSpace(req.DataDir); dataDir != "" {
+		dataDir, err := config.CleanDataDir(req.DataDir)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		}
+		if dataDir != "" {
 			// Persisting an unusable directory would satisfy the planner and
 			// then stop prompting, with no chain to run from.
 			if err := validateDirWritable(dataDir); err != nil {
@@ -338,10 +373,55 @@ func (h *WalletHandler) UpdateWalletMetadata(ctx context.Context, req *pb.Update
 	if err != nil {
 		return nil, err
 	}
-	if err := h.svc.UpdateWalletMetadata(req.WalletId, req.Name, gradient); err != nil {
+	newPicture := len(req.PicturePng) > 0
+	if !newPicture && !req.RemovePicture {
+		if err := h.svc.UpdateWalletMetadata(req.WalletId, req.Name, gradient); err != nil {
+			return nil, rpcError(err)
+		}
+		return &pb.UpdateWalletMetadataResponse{}, nil
+	}
+
+	saved, err := h.svc.WalletGradient(req.WalletId)
+	if err != nil {
 		return nil, rpcError(err)
 	}
+	if len(gradient) == 0 {
+		gradient = saved
+	}
+	var written string
+	if newPicture {
+		if err := wallet.CheckPicture(req.PicturePng); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		}
+		if written, err = h.svc.SaveWalletPicture(req.WalletId, req.PicturePng); err != nil {
+			return nil, rpcError(err)
+		}
+	}
+	gradient, err = wallet.WithPicturePath(req.WalletId, gradient, written)
+	if err == nil {
+		err = h.svc.UpdateWalletMetadata(req.WalletId, req.Name, gradient)
+	}
+	if err != nil {
+		// Nothing points at the new file, so it does not stay on the disk.
+		if removeErr := h.svc.RemoveWalletPicture(written); removeErr != nil {
+			return nil, rpcError(errors.Join(err, removeErr))
+		}
+		return nil, rpcError(err)
+	}
+	if old := wallet.PicturePath(saved); old != written {
+		if err := h.svc.RemoveWalletPicture(old); err != nil {
+			return nil, connect.Errorf(connect.CodeInternal, "wallet saved, but the old picture stayed: %v", err)
+		}
+	}
 	return &pb.UpdateWalletMetadataResponse{}, nil
+}
+
+func (h *WalletHandler) GetWalletPicture(ctx context.Context, req *pb.GetWalletPictureRequest) (*pb.GetWalletPictureResponse, error) {
+	data, err := h.svc.WalletPicture(req.WalletId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetWalletPictureResponse{Png: data}, nil
 }
 
 func (h *WalletHandler) DeleteWallet(ctx context.Context, req *pb.DeleteWalletRequest) (*pb.DeleteWalletResponse, error) {
@@ -351,8 +431,15 @@ func (h *WalletHandler) DeleteWallet(ctx context.Context, req *pb.DeleteWalletRe
 	if err := h.svc.CheckDeletable(req.WalletId); err != nil {
 		return nil, rpcError(err)
 	}
+	gradient, err := h.svc.WalletGradient(req.WalletId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
 	if err := h.engine.DeleteWallet(ctx, req.WalletId); err != nil {
 		return nil, rpcError(err)
+	}
+	if err := h.svc.RemoveWalletPicture(wallet.PicturePath(gradient)); err != nil {
+		return nil, connect.Errorf(connect.CodeInternal, "wallet deleted, but its picture stayed: %v", err)
 	}
 	return &pb.DeleteWalletResponse{}, nil
 }
@@ -730,12 +817,9 @@ func (h *WalletHandler) BroadcastTransaction(ctx context.Context, req *pb.Broadc
 		return nil, err
 	}
 
-	txid, err := h.engine.ChainForWallet(walletID).Broadcast(ctx, req.TxHex)
+	txid, err := h.engine.BroadcastWalletTx(ctx, walletID, req.TxHex)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("broadcast: %w", err).Error())
-	}
-	if rerr := h.engine.RefreshElectrumScan(ctx, walletID); rerr != nil {
-		h.svc.Log().Warn().Err(rerr).Str("wallet_id", walletID).Msg("refresh scan after broadcast failed")
 	}
 	return &pb.BroadcastTransactionResponse{Txid: txid}, nil
 }
@@ -1043,9 +1127,37 @@ func (h *WalletHandler) SetFrozenCoins(ctx context.Context, req *pb.SetFrozenCoi
 		}
 		coins = append(coins, wallet.Outpoint{TxID: out.Txid, Vout: int(out.Vout)})
 	}
-	h.svc.SetHeldCoins(coins)
+	if err := h.svc.SetHeldCoins(coins); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
 
 	return &emptypb.Empty{}, nil
+}
+
+// ListFrozenCoins names the coins the frontend froze and the inputs of the
+// saved transactions.
+func (h *WalletHandler) ListFrozenCoins(ctx context.Context, req *pb.ListFrozenCoinsRequest) (*pb.ListFrozenCoinsResponse, error) {
+	frozen, err := frozenOutpoints(h.svc.HeldCoins())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	drafts, err := frozenOutpoints(h.svc.DraftCoins())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.ListFrozenCoinsResponse{Frozen: frozen, Drafts: drafts}, nil
+}
+
+func frozenOutpoints(coins map[string]bool) ([]*pb.FrozenOutpoint, error) {
+	out := make([]*pb.FrozenOutpoint, 0, len(coins))
+	for _, key := range slices.Sorted(maps.Keys(coins)) {
+		coin, err := wallet.ParseOutpointKey(key)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, &pb.FrozenOutpoint{Txid: coin.TxID, Vout: int32(coin.Vout)})
+	}
+	return out, nil
 }
 
 // SetDraftCoins records the inputs of the saved transactions, so every later
@@ -1247,14 +1359,16 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 		if req.NotificationOnly {
 			return resp, nil
 		}
-		coins, err := h.unfrozenSpendableCoins(ctx, walletID)
+		coins, err := h.sendableCoins(ctx, walletID)
 		if err != nil {
 			return nil, err
 		}
 		notificationCoinSats = int64(math.Round(coin.Amount * 1e8))
-		// A fixed-fee payment with no picked coins can spend the notification change.
-		unpinnedFixedFee := req.FixedFeeSats > 0 && len(requiredInputs) == 0
-		resp.FeeIsEstimate = len(coins) < 2 || unpinnedFixedFee
+		// A payment with no picked coins can spend the notification change: a
+		// fixed-fee one, or one whose wallet holds no other sendable coin.
+		unpinned := len(requiredInputs) == 0
+		unpinnedFixedFee := req.FixedFeeSats > 0 && unpinned
+		resp.FeeIsEstimate = unpinnedFixedFee || (unpinned && len(coins) < 2)
 		if unpinnedFixedFee {
 			if err := h.checkFixedBip47Funds(ctx, walletID, wallet.SendRequest{
 				DestinationsSats:      destinations,
@@ -1398,35 +1512,49 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 			}
 		}
 	}
-	if err := h.setTransactionWarnings(ctx, walletID, pbTxs); err != nil {
-		return nil, rpcError(err)
-	}
 
 	return pbTxs, nil
 }
 
-// bidLabels names the BMM request each unconfirmed transaction carries. A
-// confirmed transaction cannot be a live bid, so a settled wallet costs no
-// Core call.
+// bidLabels names the BMM request each wallet transaction carries. A
+// confirmed transaction needs a read only when it pays no address, as a bid does.
 func (h *WalletHandler) bidLabels(
 	ctx context.Context, walletID string, entries []*pb.TransactionEntry,
 ) map[string]*pb.BmmBid {
 	if h.orch == nil {
 		return nil
 	}
+	mined := lo.FilterMap(entries, func(e *pb.TransactionEntry, _ int) (string, bool) {
+		return e.Txid, e.Confirmations > 0 && e.Category == "send" && e.Address == ""
+	})
+	bids := h.minedBidLabels(ctx, walletID, lo.Uniq(mined))
 	pending := lo.FilterMap(entries, func(e *pb.TransactionEntry, _ int) (string, bool) {
 		return e.Txid, e.Confirmations == 0
 	})
 	if len(pending) == 0 {
+		return bids
+	}
+	var live map[string]*pb.BmmBid
+	if h.orch.NodeMode() == orchestrator.NodeModeLight {
+		live = h.walletBidLabels(ctx, walletID, lo.Uniq(pending))
+	} else {
+		core := NewHandler(h.orch)
+		live = BidLabels(ctx, func(ctx context.Context, method, paramsJSON string) (json.RawMessage, error) {
+			return core.RawCoreCall(ctx, method, paramsJSON, "")
+		}, &h.bidScripts, lo.Uniq(pending))
+	}
+	return lo.Assign(bids, live)
+}
+
+// minedBidLabels names the BMM request each confirmed transaction carries. A
+// block takes a bid only when the bid wins, so no mined bid is lost.
+func (h *WalletHandler) minedBidLabels(ctx context.Context, walletID string, txids []string) map[string]*pb.BmmBid {
+	if len(txids) == 0 {
 		return nil
 	}
-	if h.orch.NodeMode() == orchestrator.NodeModeLight {
-		return h.walletBidLabels(ctx, walletID, lo.Uniq(pending))
-	}
-	core := NewHandler(h.orch)
-	return BidLabels(ctx, func(ctx context.Context, method, paramsJSON string) (json.RawMessage, error) {
-		return core.RawCoreCall(ctx, method, paramsJSON, "")
-	}, &h.bidScripts, lo.Uniq(pending))
+	return labelBids("", txids, cachedScript(&h.bidScripts, func(txid string) (string, error) {
+		return firstScript(h.readTx(ctx, walletID, txid, ""))
+	}), func(string) bool { return true })
 }
 
 // walletBidLabels reads the bids of a light install from the wallet's chain
@@ -1438,15 +1566,19 @@ func (h *WalletHandler) walletBidLabels(ctx context.Context, walletID string, tx
 	}
 	chain := h.engine.ChainForWallet(walletID)
 	return labelBids(tip, txids, cachedScript(&h.bidScripts, func(txid string) (string, error) {
-		tx, err := chain.GetRawTransaction(ctx, txid)
-		if err != nil {
-			return "", err
-		}
-		if len(tx.Vout) == 0 {
-			return "", fmt.Errorf("transaction %s has no outputs", txid)
-		}
-		return tx.Vout[0].ScriptPubKey.Hex, nil
+		return firstScript(chain.GetRawTransaction(ctx, txid))
 	}), func(string) bool { return true })
+}
+
+// firstScript gives the first output script of tx.
+func firstScript(tx *wallet.RawTransaction, err error) (string, error) {
+	if err != nil {
+		return "", err
+	}
+	if len(tx.Vout) == 0 {
+		return "", fmt.Errorf("transaction %s has no outputs", tx.TxID)
+	}
+	return tx.Vout[0].ScriptPubKey.Hex, nil
 }
 
 func (h *WalletHandler) ListUnspent(ctx context.Context, req *pb.ListUnspentRequest) (*pb.ListUnspentResponse, error) {
@@ -1675,15 +1807,14 @@ func (h *WalletHandler) GetTransactionDetails(ctx context.Context, req *pb.GetTr
 
 	return &pb.GetTransactionDetailsResponse{
 		Transaction: &pb.TransactionEntry{
-			Txid:           tx.TxID,
-			WarningMessage: h.transactionWarning(outputs),
-			Amount:         tx.Amount,
-			AmountSats:     int64(math.Round(tx.Amount * 1e8)),
-			Fee:            tx.Fee,
-			Confirmations:  int32(tx.Confirmations),
-			BlockTime:      tx.BlockTime,
-			Time:           tx.Time,
-			WalletId:       walletID,
+			Txid:          tx.TxID,
+			Amount:        tx.Amount,
+			AmountSats:    int64(math.Round(tx.Amount * 1e8)),
+			Fee:           tx.Fee,
+			Confirmations: int32(tx.Confirmations),
+			BlockTime:     tx.BlockTime,
+			Time:          tx.Time,
+			WalletId:      walletID,
 		},
 		RawHex:          tx.Hex,
 		Blockhash:       rawTx.Blockhash,
@@ -1741,7 +1872,6 @@ func (h *WalletHandler) DecodeTransaction(ctx context.Context, req *pb.DecodeTra
 			output.IsChange, output.IsMine = owned[output.Address]
 		}
 	}
-	response.WarningMessage = h.transactionWarning(response.Outputs)
 	return response, nil
 }
 
@@ -2379,8 +2509,14 @@ func (h *WalletHandler) WatchWalletData(ctx context.Context, req *emptypb.Empty,
 }
 
 func (h *WalletHandler) sendWalletData(stream rpc.WalletManagerServiceWatchWalletDataServerStream, seq *int64) error {
+	wallets := h.svc.GetAllWallets()
+	twins, err := legacyTwins(h.svc, wallets)
+	if err != nil {
+		return err
+	}
 	resp := buildWatchWalletDataResponse(
-		h.svc.GetAllWallets(),
+		wallets,
+		twins,
 		h.svc.ActiveWalletID(),
 		h.svc.StarterWalletID(),
 		h.svc.State(),
@@ -2416,7 +2552,7 @@ func (h *WalletHandler) bip47Capable(walletID string) bool {
 	return ok
 }
 
-func buildWatchWalletDataResponse(wallets []wallet.WalletData, activeID, starterID string, state wallet.State, encrypted bool, netParams *chaincfg.Params, bip47Capable func(walletID string) bool, onBip47Err func(walletID string, err error)) *pb.WatchWalletDataResponse {
+func buildWatchWalletDataResponse(wallets []wallet.WalletData, legacyTwins map[string]bool, activeID, starterID string, state wallet.State, encrypted bool, netParams *chaincfg.Params, bip47Capable func(walletID string) bool, onBip47Err func(walletID string, err error)) *pb.WatchWalletDataResponse {
 	pbWallets := make([]*pb.WalletMetadata, len(wallets))
 	for i, w := range wallets {
 		var gradientJSON string
@@ -2447,7 +2583,7 @@ func buildWatchWalletDataResponse(wallets []wallet.WalletData, activeID, starter
 			CreatedAt:           w.CreatedAt.Format(time.RFC3339),
 			Bip47PaymentCode:    bip47Code,
 			Multisig:            multisigInfoProto(&w),
-			ReceiveAddressTypes: receiveAddressTypesProto(&w),
+			ReceiveAddressTypes: receiveAddressTypesProto(&w, legacyTwins[w.ID]),
 			IsStarter:           w.ID == starterID,
 			ScriptType:          w.ScriptType,
 			AccountIndex:        w.AccountIndex,

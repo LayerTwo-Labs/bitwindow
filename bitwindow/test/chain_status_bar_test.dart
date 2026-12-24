@@ -21,63 +21,27 @@ class _TwoPeers extends MockThunderRPC {
 
 class _History extends ChangeNotifier implements WithdrawalHistoryProvider {
   @override
-  final List<BundleRecord> bundles;
-  final Map<String, int> votes;
-
-  _History(this.bundles, [this.votes = const {}]);
+  pb.GetWithdrawalsResponse? own = pb.GetWithdrawalsResponse();
 
   @override
-  bool get loaded => true;
+  final String? current;
 
   @override
-  int? votesOf(String m6id) => votes[m6id];
+  final List<String> attacks;
+
+  _History({this.current, this.attacks = const []});
+
+  @override
+  int? votesOf(String m6id) => 7;
 
   @override
   int get voteThreshold => 13150;
-
-  @override
-  BundleRecord? get leading => bundles.where((b) => (votes[b.m6id] ?? 0) > 0).lastOrNull;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
-  String? banner({WithdrawalHistoryProvider? history, pb.GetWithdrawalsResponse? next, int? blockCount}) =>
-      bundleBanner(history: history, next: next, blockCount: blockCount);
-
-  test('the bundle text follows the Qt sidechain wallet', () {
-    expect(banner(), isNull, reason: 'nothing read yet');
-    expect(banner(next: pb.GetWithdrawalsResponse(), blockCount: 23), 'Bundle: None yet. Waiting for withdrawals.');
-    expect(
-      banner(
-        next: pb.GetWithdrawalsResponse(bundle: pb.WithdrawalBundle(present: true, m6id: 'ab' * 32)),
-      ),
-      'Bundle: ${'ab' * 32}',
-      reason: 'the whole hash, as Qt shows it',
-    );
-    expect(banner(next: pb.GetWithdrawalsResponse(bundle: pb.WithdrawalBundle(present: true))), 'Bundle: Pending');
-    expect(
-      banner(next: pb.GetWithdrawalsResponse(lastFailedHeight: 20), blockCount: 21),
-      'Bundle: None right now. Next in: 3 blocks.',
-    );
-    expect(
-      banner(next: pb.GetWithdrawalsResponse(lastFailedHeight: 20), blockCount: 24),
-      'Bundle: None yet. Waiting for withdrawals.',
-      reason: 'the failure gap has passed',
-    );
-  });
-
-  test('a past bundle reads "None right now", and the leading bundle shows its hash in display order', () {
-    const old = BundleRecord(m6id: '01', height: 5, status: BundleStatus.paidOut);
-    expect(banner(history: _History([old])), 'Bundle: None right now. Waiting for withdrawals.');
-    expect(banner(history: _History([])), 'Bundle: None yet. Waiting for withdrawals.');
-
-    final id = '00' * 31 + 'ff';
-    final pending = BundleRecord(m6id: id, height: 9, status: BundleStatus.pending);
-    expect(banner(history: _History([old, pending], {id: 3})), 'Bundle: ${txidOrder(id)}');
-  });
-
   test('the last block age reads in long units, as the Qt wallet does', () {
     expect(niceTimeOffset(const Duration(seconds: 1)), '1 second');
     expect(niceTimeOffset(const Duration(seconds: 3)), '3 seconds');
@@ -120,7 +84,10 @@ void main() {
             in find
                 .descendant(of: bar, matching: find.byWidgetPredicate((w) => w is Text || w is DividerDot))
                 .evaluate())
-          (e.widget is Text ? (e.widget as Text).data! : 'dot', tester.getTopLeft(find.byWidget(e.widget)).dx),
+          (
+            e.widget is Text ? (e.widget as Text).data! : 'dot',
+            (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dx,
+          ),
       ]..sort((a, b) => a.$2.compareTo(b.$2));
       await tester.pumpWidget(const SizedBox());
       // A DividerDot draws its own text.
@@ -132,6 +99,18 @@ void main() {
 
     testWidgets('a leading segment comes first, then a divider', (tester) async {
       expect(await pumpBar(tester, [const Text('BTC: 12')]), ['BTC: 12', 'dot', '2 peers']);
+    });
+
+    testWidgets('the bar names the chain\'s own bundle, and glows red while an attack is voted on', (tester) async {
+      final mine = 'ab' * 32;
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(current: mine, attacks: ['cd' * 32]));
+      final parts = await pumpBar(tester, []);
+      expect(parts, ["ATTACK: bundle ${'cd' * 8}… is not this chain's", 'dot', 'Bundle: $mine', 'dot', '2 peers']);
+    });
+
+    testWidgets('a chain with no bundle reads None yet, whatever the mainchain votes on', (tester) async {
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History());
+      expect(await pumpBar(tester, []), ['Bundle: None yet. Waiting for withdrawals.', 'dot', '2 peers']);
     });
 
     testWidgets('no leading segment leaves the bar as it was', (tester) async {

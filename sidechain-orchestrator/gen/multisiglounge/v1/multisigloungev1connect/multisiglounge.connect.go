@@ -57,6 +57,12 @@ const (
 	// MultisigLoungeServiceCreateSpendPsbtProcedure is the procedure name of the
 	// MultisigLoungeService's CreateSpendPsbt RPC.
 	MultisigLoungeServiceCreateSpendPsbtProcedure = "/multisiglounge.v1.MultisigLoungeService/CreateSpendPsbt"
+	// MultisigLoungeServiceGetGroupBalanceProcedure is the procedure name of the
+	// MultisigLoungeService's GetGroupBalance RPC.
+	MultisigLoungeServiceGetGroupBalanceProcedure = "/multisiglounge.v1.MultisigLoungeService/GetGroupBalance"
+	// MultisigLoungeServiceGetGroupHistoryProcedure is the procedure name of the
+	// MultisigLoungeService's GetGroupHistory RPC.
+	MultisigLoungeServiceGetGroupHistoryProcedure = "/multisiglounge.v1.MultisigLoungeService/GetGroupHistory"
 )
 
 var (
@@ -137,6 +143,20 @@ var (
 			Procedure:  MultisigLoungeServiceCreateSpendPsbtProcedure,
 		}
 	})
+	multisigLoungeServiceGetGroupBalanceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_multisiglounge_v1_multisiglounge_proto.Services().ByName("MultisigLoungeService").Methods().ByName("GetGroupBalance"),
+			Procedure:  MultisigLoungeServiceGetGroupBalanceProcedure,
+		}
+	})
+	multisigLoungeServiceGetGroupHistorySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_multisiglounge_v1_multisiglounge_proto.Services().ByName("MultisigLoungeService").Methods().ByName("GetGroupHistory"),
+			Procedure:  MultisigLoungeServiceGetGroupHistoryProcedure,
+		}
+	})
 )
 
 // MultisigLoungeServiceClient is a client for the multisiglounge.v1.MultisigLoungeService service.
@@ -176,6 +196,12 @@ type MultisigLoungeServiceClient interface {
 	// CreateSpendPsbt builds an unsigned funded PSBT spending from the group's
 	// watch-only wallet to the given destinations (ensuring the wallet exists).
 	CreateSpendPsbt(context.Context, *v1.CreateSpendPsbtRequest) (*v1.CreateSpendPsbtResponse, error)
+	// GetGroupBalance returns the balance and UTXOs of the group's watch-only
+	// wallet. It does not create the wallet: a missing wallet gives NotFound.
+	GetGroupBalance(context.Context, *v1.SyncGroupRequest) (*v1.SyncGroupResponse, error)
+	// GetGroupHistory returns the history that RestoreHistory returns. It does
+	// not create the wallet: a missing wallet gives NotFound.
+	GetGroupHistory(context.Context, *v1.RestoreHistoryRequest) (*v1.RestoreHistoryResponse, error)
 }
 
 // NewMultisigLoungeServiceClient constructs a client for the
@@ -223,6 +249,12 @@ type MultisigLoungeServiceHandler interface {
 	// CreateSpendPsbt builds an unsigned funded PSBT spending from the group's
 	// watch-only wallet to the given destinations (ensuring the wallet exists).
 	CreateSpendPsbt(context.Context, *v1.CreateSpendPsbtRequest) (*v1.CreateSpendPsbtResponse, error)
+	// GetGroupBalance returns the balance and UTXOs of the group's watch-only
+	// wallet. It does not create the wallet: a missing wallet gives NotFound.
+	GetGroupBalance(context.Context, *v1.SyncGroupRequest) (*v1.SyncGroupResponse, error)
+	// GetGroupHistory returns the history that RestoreHistory returns. It does
+	// not create the wallet: a missing wallet gives NotFound.
+	GetGroupHistory(context.Context, *v1.RestoreHistoryRequest) (*v1.RestoreHistoryResponse, error)
 }
 
 // RegisterMultisigLoungeServiceHandler registers svc as the multisiglounge.v1.MultisigLoungeService
@@ -241,6 +273,8 @@ func RegisterMultisigLoungeServiceHandler(server *connect.Server, svc MultisigLo
 		connect.Method{Spec: multisigLoungeServiceSyncGroupSpec(), Handler: adapter.syncGroup},
 		connect.Method{Spec: multisigLoungeServiceRestoreHistorySpec(), Handler: adapter.restoreHistory},
 		connect.Method{Spec: multisigLoungeServiceCreateSpendPsbtSpec(), Handler: adapter.createSpendPsbt},
+		connect.Method{Spec: multisigLoungeServiceGetGroupBalanceSpec(), Handler: adapter.getGroupBalance},
+		connect.Method{Spec: multisigLoungeServiceGetGroupHistorySpec(), Handler: adapter.getGroupHistory},
 	)
 }
 
@@ -289,6 +323,14 @@ func (UnimplementedMultisigLoungeServiceHandler) RestoreHistory(context.Context,
 
 func (UnimplementedMultisigLoungeServiceHandler) CreateSpendPsbt(context.Context, *v1.CreateSpendPsbtRequest) (*v1.CreateSpendPsbtResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt is not implemented")
+}
+
+func (UnimplementedMultisigLoungeServiceHandler) GetGroupBalance(context.Context, *v1.SyncGroupRequest) (*v1.SyncGroupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "multisiglounge.v1.MultisigLoungeService.GetGroupBalance is not implemented")
+}
+
+func (UnimplementedMultisigLoungeServiceHandler) GetGroupHistory(context.Context, *v1.RestoreHistoryRequest) (*v1.RestoreHistoryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "multisiglounge.v1.MultisigLoungeService.GetGroupHistory is not implemented")
 }
 
 type multisigLoungeServiceClient struct {
@@ -378,6 +420,22 @@ func (c *multisigLoungeServiceClient) RestoreHistory(ctx context.Context, req *v
 func (c *multisigLoungeServiceClient) CreateSpendPsbt(ctx context.Context, req *v1.CreateSpendPsbtRequest) (*v1.CreateSpendPsbtResponse, error) {
 	var res v1.CreateSpendPsbtResponse
 	if err := c.client.CallUnary(ctx, multisigLoungeServiceCreateSpendPsbtSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *multisigLoungeServiceClient) GetGroupBalance(ctx context.Context, req *v1.SyncGroupRequest) (*v1.SyncGroupResponse, error) {
+	var res v1.SyncGroupResponse
+	if err := c.client.CallUnary(ctx, multisigLoungeServiceGetGroupBalanceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *multisigLoungeServiceClient) GetGroupHistory(ctx context.Context, req *v1.RestoreHistoryRequest) (*v1.RestoreHistoryResponse, error) {
+	var res v1.RestoreHistoryResponse
+	if err := c.client.CallUnary(ctx, multisigLoungeServiceGetGroupHistorySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -511,6 +569,30 @@ func (h multisigLoungeServiceHandler) createSpendPsbt(ctx context.Context, _ con
 		return err
 	}
 	res, err := h.svc.CreateSpendPsbt(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h multisigLoungeServiceHandler) getGroupBalance(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SyncGroupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetGroupBalance(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h multisigLoungeServiceHandler) getGroupHistory(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreHistoryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetGroupHistory(ctx, &req)
 	if err != nil {
 		return err
 	}

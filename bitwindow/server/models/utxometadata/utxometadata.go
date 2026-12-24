@@ -74,3 +74,36 @@ func FrozenOutpoints(ctx context.Context, db *sql.DB) ([]string, error) {
 		`SELECT outpoint FROM utxo_metadata WHERE is_frozen = 1`,
 	)
 }
+
+// SetFrozen marks the freeze outpoints frozen and the thaw outpoints not frozen.
+// A new frozen outpoint belongs to no wallet.
+func SetFrozen(ctx context.Context, db *sql.DB, freeze, thaw []string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	now := time.Now().Unix()
+	for _, outpoint := range freeze {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO utxo_metadata (outpoint, is_frozen, label, created_at, updated_at)
+			VALUES (?1, 1, '', ?2, ?2)
+			ON CONFLICT(outpoint) DO UPDATE SET is_frozen = 1, updated_at = excluded.updated_at`,
+			outpoint, now,
+		); err != nil {
+			return fmt.Errorf("freeze %s: %w", outpoint, err)
+		}
+	}
+	for _, outpoint := range thaw {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE utxo_metadata SET is_frozen = 0, updated_at = ?2 WHERE outpoint = ?1`,
+			outpoint, now,
+		); err != nil {
+			return fmt.Errorf("unfreeze %s: %w", outpoint, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}

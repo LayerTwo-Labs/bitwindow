@@ -82,7 +82,7 @@ func TestRawBinaryTakesTheLaunchName(t *testing.T) {
 	require.Equal(t, "truthcoin", rawBinaryName("truthcoin", "linux"))
 }
 
-// The octobocto fork release has no betanet, so zSide reads the upstream
+// The octobocto fork release has no build for this network, so zSide reads the upstream
 // release, which publishes a bare daemon and a bare CLI beside it.
 func TestZSideDownloadsTheUpstreamBinary(t *testing.T) {
 	var cfg BinaryConfig
@@ -92,16 +92,10 @@ func TestZSideDownloadsTheUpstreamBinary(t *testing.T) {
 		}
 	}
 	require.Equal(t, "https://api.github.com/repos/iwakura-rein/thunder-orchard/releases/latest", cfg.DownloadURLs["default"])
-	require.Empty(t, cfg.Files["windows-x86_64"])
 	require.Equal(t, "thunder-orchard-cli", cfg.CLIBinaryName)
-	require.Empty(t, cfg.CLIFiles["windows-x86_64"])
 
 	const version = "0.18.1"
-	platforms := map[string]string{
-		"linux-x86_64": "x86_64-unknown-linux-gnu",
-		"macos-x86_64": "x86_64-apple-darwin",
-		"macos-arm64":  "aarch64-apple-darwin",
-	}
+	platforms := rustTargets
 	var assets []map[string]string
 	for _, target := range platforms {
 		for _, name := range []string{

@@ -224,14 +224,17 @@ void main() {
     expect(tester.widget<SailButton>(broadcast).disabled, isFalse);
   });
 
-  testWidgets('a link that is not a web link stops the broadcast', (tester) async {
+  testWidgets('Modern: a link that is not a web link stops the broadcast', (tester) async {
     await loadBundledFonts();
     final provider = GetIt.I.get<NewsProvider>();
     await tester.runAsync(provider.fetch);
     provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpSailPage(
+      const SizedBox(width: 700, height: 700, child: BroadcastNewsView()),
+      style: SailThemeStyle.bitwindowV2,
+    );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
@@ -254,13 +257,13 @@ void main() {
     expect(api.misc.links, ['https://example.com/story']);
   });
 
-  Future<void> pumpDialog(WidgetTester tester) async {
+  Future<void> pumpDialog(WidgetTester tester, {SailThemeStyle? style}) async {
     await loadBundledFonts();
     final provider = GetIt.I.get<NewsProvider>();
     await tester.runAsync(provider.fetch);
     provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()), style: style);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
   }
@@ -271,8 +274,8 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the dialog shows the network fee of the story before the broadcast', (tester) async {
-    await pumpDialog(tester);
+  testWidgets('Modern: the dialog shows the network fee of the story before the broadcast', (tester) async {
+    await pumpDialog(tester, style: SailThemeStyle.bitwindowV2);
     expect(find.textContaining('Network fee'), findsNothing);
 
     await type(tester, find.byType(EditableText).first, 'QA headline\nThe body');
@@ -293,6 +296,57 @@ void main() {
     expect(find.text('Network fee: ≈ 0.0000,3948 BTC  ·  188 vB at 21.0 sat/vB'), findsOneWidget);
   });
 
+  testWidgets('Classic: the dialog has no NSFW box, no link and no story kind, and the fee box reads Fee', (
+    tester,
+  ) async {
+    await pumpDialog(tester, style: SailThemeStyle.classic);
+
+    expect(find.byType(SailCheckbox), findsNothing);
+    expect(find.text('NSFW'), findsNothing);
+    expect(find.text('Link URL (optional)'), findsNothing);
+    expect(find.byType(SailDropdownButton<int>), findsNothing);
+    expect(find.widgetWithText(SailTextField, 'Fee'), findsOneWidget);
+    expect(find.textContaining('(optional)'), findsNothing);
+
+    await type(tester, find.byType(EditableText).first, 'QA headline\nThe body');
+    expect(api.misc.estimated.last, (headline: 'QA headline', body: 'The body', url: '', subtype: 0, nsfw: false));
+  });
+
+  for (final scale in [1.0, 1.5]) {
+    testWidgets('Classic: a full headline of the widest letter shows on one line at ${scale}x text', (tester) async {
+      await loadBundledFonts();
+      final provider = GetIt.I.get<NewsProvider>();
+      await tester.runAsync(provider.fetch);
+      provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
+      tester.view.physicalSize = const Size(1200, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpSailPage(
+        Builder(
+          builder: (context) => SailButton(label: 'Open', onPressed: () async => displayBroadcastNewsDialog(context)),
+        ),
+        style: SailThemeStyle.classic,
+      );
+      await tester.tap(find.text('Open'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final field = tester.state<EditableTextState>(find.byType(EditableText).first);
+      field.widget.controller.text = 'W' * headlineMaxBytes;
+      await tester.pump();
+      await tester.pump();
+
+      final boxes = field.renderEditable.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: headlineMaxBytes),
+      );
+      expect({for (final box in boxes) box.top.round()}, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the network fee shows in the unit of the fee field', (tester) async {
     await tester.runAsync(() => GetIt.I<SettingsProvider>().updateBitcoinUnit(BitcoinUnit.sats));
     addTearDown(() => GetIt.I<SettingsProvider>().updateBitcoinUnit(BitcoinUnit.btc));
@@ -300,7 +354,7 @@ void main() {
 
     await type(tester, find.byType(EditableText).first, 'QA headline\nThe body');
     expect(find.text('Network fee: ≈ ${formatSatoshis(3549)}  ·  169 vB at 21.0 sat/vB'), findsOneWidget);
-    final suffix = tester.widget<SailTextField>(find.widgetWithText(SailTextField, 'Fee (optional)')).suffixWidget;
+    final suffix = tester.widget<SailTextField>(find.widgetWithText(SailTextField, 'Fee')).suffixWidget;
     expect(find.descendant(of: find.byWidget(suffix!), matching: find.text(BitcoinUnit.sats.symbol)), findsOneWidget);
   });
 

@@ -525,7 +525,7 @@ class _PendingMeltTableState extends State<PendingMeltTable> {
               value: formatter.formatBTC(entry.utxo.amount),
             ),
             SailTableCell(value: entry.utxo.address),
-            SailTableCell(value: entry.executeTime.format()),
+            SailTableCell(value: formatTime(entry.executeTime)),
             SailTableCell(value: entry.utxo.confirmations.toString()),
           ];
         },
@@ -636,7 +636,7 @@ class _PendingCastsTableState extends State<PendingCastsTable> {
               monospace: true,
             ),
             SailTableCell(
-              value: entry.executeTime.toLocal().format(),
+              value: formatTime(entry.executeTime),
             ),
             SailTableCell(
               value: entry.powerOf.toString(),
@@ -679,7 +679,7 @@ class _PendingCastsTableState extends State<PendingCastsTable> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DetailRow(label: 'Amount', value: formatter.formatBTC(bill.castAmount.toDouble())),
-                DetailRow(label: 'Execute Time', value: bill.executeTime.toLocal().format()),
+                DetailRow(label: 'Execute Time', value: formatTime(bill.executeTime)),
                 DetailRow(label: 'Power', value: bill.powerOf.toString()),
                 DetailRow(label: 'ETA', value: formatExecuteIn(bill.executeIn)),
               ],
@@ -1060,7 +1060,7 @@ class PendingMeltView extends StatelessWidget {
               ),
               DetailRow(
                 label: 'Execute Time',
-                value: tx.executeTime.format(),
+                value: formatTime(tx.executeTime),
               ),
               DetailRow(
                 label: 'Confirmations',

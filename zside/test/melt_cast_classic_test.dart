@@ -31,10 +31,20 @@ void main() {
   });
 
   test('a z-balance casts as up to 4 bills, largest first, each above the fee', () {
-    expect(billsForAmount(75000000), [27, 23, 22, 21]);
-    expect(billsForAmount(20000), [15]);
-    expect(billsForAmount(10000), isEmpty);
-    expect(billsForAmount(1 << 45), [42, 42, 42, 42]);
+    expect(billsForAmount(75000000, 1000), [27, 23, 22, 21]);
+    expect(billsForAmount(20000, 1000), [15, 11]);
+    expect(billsForAmount(10000, 10000), isEmpty);
+    expect(billsForAmount(1 << 45, 1000), [42, 42, 42, 42]);
+  });
+
+  test('a z-balance pays the deshield fee on top of each bill it casts', () {
+    expect(billsForAmount(32768, 1000).first, 15, reason: 'a 32768 bill leaves nothing for its fee');
+    expect(billsForAmount(32768 + 1000, 1000), [16]);
+    for (final sats in [5000, 32768, 75000000, 123456789]) {
+      final bills = billsForAmount(sats, 1000);
+      final cost = bills.fold<int>(0, (sum, powerOf) => sum + (1 << (powerOf - 1)) + 1000);
+      expect(cost, lessThanOrEqualTo(sats), reason: '$sats casts $bills');
+    }
   });
 
   test('a bill amount is a power of two up to 2^41 sats', () {

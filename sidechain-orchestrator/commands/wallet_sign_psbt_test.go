@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"bytes"
 	"context"
 	"flag"
 	"io"
@@ -12,43 +11,38 @@ import (
 	"testing"
 
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
-	"github.com/btcsuite/btcd/btcec/v2"
-	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/psbt"
-	"github.com/btcsuite/btcd/txscript"
-	"github.com/btcsuite/btcd/wire"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v2"
 )
 
-const signTestWarning = "This transaction burns Betanet coins for a claim of real ECX."
+const signTestWarning = "This transaction spends a coin of another network."
 
-func newSignTestContext(t *testing.T, f *burnTestFlow, args ...string) *cli.Context {
+func newSignTestContext(t *testing.T, f *psbtTestFlow, args ...string) *cli.Context {
 	t.Helper()
 	set := flag.NewFlagSet("sign-psbt", flag.ContinueOnError)
 	for _, value := range walletSignPSBTCommand.Flags {
 		require.NoError(t, value.Apply(set))
 	}
 	require.NoError(t, set.Parse(args))
-	ctx := cli.NewContext(f.ctx.App, set, nil)
+	ctx := cli.NewContext(f.app, set, nil)
 	ctx.Context = context.Background()
 	return ctx
 }
 
-func newSignTestFlow(t *testing.T, args ...string) (*burnTestFlow, *cli.Context, burnMultisigPackets, string) {
+func newSignTestFlow(t *testing.T, args ...string) (*psbtTestFlow, *cli.Context, psbtTestPackets, string) {
 	t.Helper()
-	packets := newBurnMultisigPackets(t)
+	packets := newPSBTTestPackets(t)
 	dir := t.TempDir()
 	input, output := filepath.Join(dir, "unsigned.psbt"), filepath.Join(dir, "signed.psbt")
-	writeBurnTestPacket(t, input, packets.original, true)
-	f := newBurnTestFlow(t)
-	setBurnMultisig(f, false)
+	writePSBTTestPacket(t, input, packets.original, true)
+	f := newPSBTTestFlow(t)
+	setPSBTMultisig(f)
 	f.daemon.wallets.Wallets[0].Multisig.Cosigners[0].Held = true
 	f.daemon.wallets.Wallets[0].Multisig.Cosigners[1].Held = true
 	f.daemon.signedPSBT = packets.complete
 	f.daemon.preview.WarningMessage = signTestWarning
-	f.daemon.preview.Outputs[0].Address = burnTestAddress
+	f.daemon.preview.Outputs[0].Address = psbtTestAddress
 	for index, output := range f.daemon.preview.Outputs {
 		output.Index = int32(index)
 	}
@@ -68,7 +62,7 @@ func TestWalletSignPSBTChecksInputsBeforeWalletCalls(t *testing.T) {
 	packet.Inputs[0].WitnessUtxo = nil
 	text, err := packet.B64Encode()
 	require.NoError(t, err)
-	writeBurnTestPacket(t, ctx.String("psbt-in"), text, true)
+	writePSBTTestPacket(t, ctx.String("psbt-in"), text, true)
 
 	require.ErrorContains(t, runWalletSignPSBT(ctx, f.client), "PSBT input 0 has no previous-output data")
 
@@ -79,12 +73,12 @@ func TestWalletSignPSBTChecksInputsBeforeWalletCalls(t *testing.T) {
 
 func TestWalletSignPSBTShowsThePreviewBeforeApproval(t *testing.T) {
 	f, ctx, packets, path := newSignTestFlow(t)
-	ctx.App.Reader = burnReaderFunc(func(p []byte) (int, error) {
+	ctx.App.Reader = psbtReaderFunc(func(p []byte) (int, error) {
 		require.Nil(t, f.daemon.signed)
 		text := f.output.String()
 		for _, value := range []string{
-			"Wallet: active-wallet", "Output 0: 100000001 satoshis", "Address: " + burnTestAddress,
-			"Output 1: 0 satoshis", "OP_RETURN data: " + strconv.Quote(burnTestReceiveAddress),
+			"Wallet: active-wallet", "Output 0: 100000001 satoshis", "Address: " + psbtTestAddress,
+			"Output 1: 0 satoshis", "OP_RETURN data: " + strconv.Quote(psbtTestReceiveAddress),
 			"Output 2: 10000 satoshis", "Script: 0014deadbeef", "Network fee: 452 satoshis",
 		} {
 			require.Contains(t, text, value)
@@ -115,8 +109,8 @@ func TestWalletSignPSBTShowsThePreviewBeforeApproval(t *testing.T) {
 
 func TestWalletSignPSBTReadsBase64WithAnExplicitWallet(t *testing.T) {
 	f, ctx, packets, path := newSignTestFlow(t, "--yes", "other-wallet")
-	writeBurnTestPacket(t, ctx.String("psbt-in"), packets.original, false)
-	ctx.App.Reader = burnErrorReader{}
+	writePSBTTestPacket(t, ctx.String("psbt-in"), packets.original, false)
+	ctx.App.Reader = psbtErrorReader{}
 
 	require.NoError(t, runWalletSignPSBT(ctx, f.client))
 
@@ -248,7 +242,7 @@ func TestWalletSignPSBTReturnsInputAndFileFailures(t *testing.T) {
 			case "missing output directory":
 				require.NoError(t, ctx.Set("psbt-out", filepath.Join(path, "missing", "signed.psbt")))
 			case "approval":
-				ctx.App.Reader = burnErrorReader{}
+				ctx.App.Reader = psbtErrorReader{}
 			case "signed data":
 				f.daemon.signedPSBT = "invalid base64"
 			}
@@ -262,7 +256,7 @@ func TestWalletSignPSBTReturnsOutputFailures(t *testing.T) {
 	for _, failAt := range []int{1, 2, 3, 4} {
 		t.Run(strconv.Itoa(failAt), func(t *testing.T) {
 			f, ctx, _, path := newSignTestFlow(t)
-			ctx.App.Writer = &burnErrorWriter{failAt: failAt}
+			ctx.App.Writer = &psbtErrorWriter{failAt: failAt}
 			err := runWalletSignPSBT(ctx, f.client)
 			require.ErrorContains(t, err, "write failed")
 			if failAt < 4 {
@@ -283,7 +277,7 @@ func TestWalletSignPSBTKeepsAnOldOutputFile(t *testing.T) {
 			f, ctx, _, path := newSignTestFlow(t)
 			old := []byte("old file")
 			if afterPreview {
-				ctx.App.Reader = burnReaderFunc(func(p []byte) (int, error) {
+				ctx.App.Reader = psbtReaderFunc(func(p []byte) (int, error) {
 					require.NoError(t, os.WriteFile(path, old, 0o600))
 					return copy(p, "yes\n"), nil
 				})
@@ -317,101 +311,4 @@ func TestWalletSignPSBTRejectsAnIncompletePreview(t *testing.T) {
 			require.Nil(t, f.daemon.signed)
 		})
 	}
-}
-
-func TestWalletSignPSBTCompletesTheBurnFileFlow(t *testing.T) {
-	packets := newBurnMultisigPackets(t)
-	dir := t.TempDir()
-	input, output := filepath.Join(dir, "burn.psbt"), filepath.Join(dir, "signed.psbt")
-	f := newBurnTestFlow(t, "--psbt-out", input, "--yes")
-	setBurnMultisig(f, false)
-	f.daemon.wallets.Wallets[0].Multisig.Cosigners[0].Held = true
-	f.daemon.wallets.Wallets[0].Multisig.Cosigners[1].Held = true
-	f.daemon.packet = packets.original
-	f.daemon.signedPSBT = packets.complete
-
-	require.NoError(t, f.run())
-	require.Nil(t, f.daemon.signed)
-	require.Nil(t, f.daemon.broadcast)
-
-	ctx := newSignTestContext(t, f, "--psbt-in", input, "--psbt-out", output, "--yes", "active-wallet")
-	require.NoError(t, runWalletSignPSBT(ctx, f.client))
-	require.Equal(t, packets.original, f.daemon.signed.PsbtBase64)
-	require.Equal(t, "active-wallet", f.daemon.signed.WalletId)
-	require.Nil(t, f.daemon.finalized)
-	require.Nil(t, f.daemon.broadcast)
-
-	f.daemon.calls = nil
-	f.daemon.signatureStatus = &pb.MultisigPsbtStatusResponse{Threshold: 2, Signatures: 2, Finalizable: true}
-	require.NoError(t, f.ctx.Set("psbt-out", ""))
-	require.NoError(t, f.ctx.Set("psbt-in", output))
-	require.NoError(t, f.run())
-
-	require.NotContains(t, f.daemon.calls, "sign")
-	require.Equal(t, packets.complete, f.daemon.decoded.Input)
-	require.Equal(t, packets.complete, f.daemon.finalized.PsbtBase64)
-	require.Equal(t, "active-wallet", f.daemon.broadcast.WalletId)
-	require.Contains(t, f.output.String(), "Burn sent: burn-txid")
-	unsigned, err := os.ReadFile(input)
-	require.NoError(t, err)
-	signed, err := os.ReadFile(output)
-	require.NoError(t, err)
-	require.False(t, bytes.Equal(unsigned, signed))
-}
-
-func TestWalletSignPSBTCompletesTheCoreBurnFileFlow(t *testing.T) {
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(newBurnMultisigPackets(t).original), true)
-	require.NoError(t, err)
-	key, _ := btcec.PrivKeyFromBytes([]byte{1})
-	pubkey := key.PubKey().SerializeCompressed()
-	hash := btcutil.Hash160(pubkey)
-	script, err := txscript.NewScriptBuilder().AddOp(txscript.OP_0).AddData(hash).Script()
-	require.NoError(t, err)
-	scriptCode, err := txscript.NewScriptBuilder().AddOp(txscript.OP_DUP).AddOp(txscript.OP_HASH160).
-		AddData(hash).AddOp(txscript.OP_EQUALVERIFY).AddOp(txscript.OP_CHECKSIG).Script()
-	require.NoError(t, err)
-	value := packet.Inputs[0].WitnessUtxo.Value
-	packet.Inputs[0] = psbt.PInput{WitnessUtxo: wire.NewTxOut(value, script)}
-	unsigned, err := packet.B64Encode()
-	require.NoError(t, err)
-	hashes := txscript.NewTxSigHashes(packet.UnsignedTx, txscript.NewCannedPrevOutputFetcher(script, value))
-	signature, err := txscript.RawTxInWitnessSignature(packet.UnsignedTx, hashes, 0, value, scriptCode, txscript.SigHashAll, key)
-	require.NoError(t, err)
-	packet.Inputs[0].PartialSigs = []*psbt.PartialSig{{PubKey: pubkey, Signature: signature}}
-	signed, err := packet.B64Encode()
-	require.NoError(t, err)
-	_, err = (&wallet.ElectrumBackend{}).FinalizePSBT(signed)
-	require.NoError(t, err)
-
-	dir := t.TempDir()
-	input, output := filepath.Join(dir, "burn.psbt"), filepath.Join(dir, "signed.psbt")
-	f := newBurnTestFlow(t, "--psbt-out", input, "--yes")
-	f.daemon.wallets.Wallets[0].WalletType = pb.WalletType_WALLET_TYPE_BITCOIN_CORE
-	f.daemon.packet = unsigned
-	f.daemon.signedPSBT = signed
-
-	require.NoError(t, f.run())
-	require.Nil(t, f.daemon.signed)
-	require.Nil(t, f.daemon.broadcast)
-
-	ctx := newSignTestContext(t, f, "--psbt-in", input, "--psbt-out", output, "--yes", "active-wallet")
-	require.NoError(t, runWalletSignPSBT(ctx, f.client))
-	require.Equal(t, unsigned, f.daemon.signed.PsbtBase64)
-	require.Equal(t, "active-wallet", f.daemon.signed.WalletId)
-	require.Nil(t, f.daemon.finalized)
-	require.Nil(t, f.daemon.broadcast)
-	stored, err := readPSBTFile(output)
-	require.NoError(t, err)
-	require.Equal(t, signed, stored)
-
-	f.daemon.calls = nil
-	require.NoError(t, f.ctx.Set("psbt-out", ""))
-	require.NoError(t, f.ctx.Set("psbt-in", output))
-	require.NoError(t, f.run())
-
-	require.NotContains(t, f.daemon.calls, "sign")
-	require.Equal(t, signed, f.daemon.decoded.Input)
-	require.Equal(t, signed, f.daemon.finalized.PsbtBase64)
-	require.Equal(t, "active-wallet", f.daemon.broadcast.WalletId)
-	require.Contains(t, f.output.String(), "Burn sent: burn-txid")
 }

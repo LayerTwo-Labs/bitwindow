@@ -13,7 +13,7 @@ class _FakeWallet implements OrchestratorWalletRPC {
   bool? sentAllowReplay;
 
   @override
-  Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async =>
+  Future<wmpb.GetNewAddressResponse> issueAddress(String walletId, {wmpb.AddressType? addressType}) async =>
       wmpb.GetNewAddressResponse(address: 'bcrt1qsweep');
 
   @override

@@ -144,20 +144,9 @@ func TestSignetNodeDialsTheSeedHost(t *testing.T) {
 }
 
 func TestNodeOffSignetKeepsItsOwnSeeds(t *testing.T) {
-	original := config.ECashNetworkID()
-	t.Cleanup(func() { config.SetECashNetworkID(original) })
-
-	for _, test := range []struct {
-		generation string
-		network    config.Network
-	}{
-		{generation: "betanet", network: config.NetworkECash},
-		{generation: "betanet", network: config.NetworkRegtest},
-		{generation: "ecash", network: config.NetworkECash},
-	} {
-		t.Run(test.generation+"/"+string(test.network), func(t *testing.T) {
-			config.SetECashNetworkID(test.generation)
-			node, err := New("zside", "127.0.0.1", 1, false, test.network, "")
+	for _, network := range []config.Network{config.NetworkECash, config.NetworkRegtest} {
+		t.Run(string(network), func(t *testing.T) {
+			node, err := New("zside", "127.0.0.1", 1, false, network, "")
 			require.NoError(t, err)
 
 			args, err := node.Args(context.Background(), bootHost{backendOnly: true})

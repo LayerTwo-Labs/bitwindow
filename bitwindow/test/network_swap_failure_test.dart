@@ -40,7 +40,7 @@ void main() {
           home: NetworkSwapPage(
             fromNetwork: BitcoinNetwork.BITCOIN_NETWORK_ECASH,
             toNetwork: BitcoinNetwork.BITCOIN_NETWORK_ECASH,
-            networkId: 'betanet',
+            networkId: 'ecash',
           ),
         ),
       ),

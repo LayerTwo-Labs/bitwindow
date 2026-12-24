@@ -226,7 +226,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SailInlineError),
-        matching: find.textContaining('this transaction does not signal replacement'),
+        matching: find.textContaining('This transaction does not signal replacement'),
       ),
       findsOneWidget,
     );
@@ -289,7 +289,7 @@ void main() {
 
     expect(find.text('Cancel the transaction'), findsOneWidget);
     expect(
-      find.text('the inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust'),
+      find.text('The inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust.'),
       findsOneWidget,
     );
     expect(find.text('Returns to this wallet'), findsNothing);
@@ -328,7 +328,7 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text('the recipient already spends this payment, so it has no replacement. We suggest CPFP instead.'),
+      find.text('The recipient already spends this payment, so it has no replacement. We suggest CPFP instead.'),
       findsOneWidget,
     );
     final accelerate = tester.widget<SailButton>(
@@ -379,7 +379,7 @@ void main() {
     await tester.pump();
 
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
-    expect(find.text('no fee estimate for 6 blocks: no data'), findsOneWidget);
+    expect(find.text('No fee estimate for 6 blocks: no data.'), findsOneWidget);
     expect(find.textContaining('Type a fee rate'), findsNothing);
   });
 }

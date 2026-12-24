@@ -34,6 +34,9 @@ class ChainsConfigProvider extends ChangeNotifier {
   Timer? _debounceTimer;
   Map<String, dynamic> _rawConfig = {};
 
+  /// Why [configFile] failed to parse, or null when it parsed.
+  String? loadError;
+
   ChainsConfigProvider._({required this.configFile});
 
   /// Create the provider: seed config if missing, run migrations,
@@ -246,6 +249,21 @@ class ChainsConfigProvider extends ChangeNotifier {
     await _writeConfig();
   }
 
+  /// Replace [configFile] with the bundled default and load it.
+  Future<void> restoreDefaults() async {
+    await configFile.writeAsString(await rootBundle.loadString('$_assetsPrefix/$_configFileName'));
+    await retryLoad();
+  }
+
+  /// Load [configFile] again. True when it parses.
+  Future<bool> retryLoad() async {
+    await _loadConfig();
+    if (loadError == null) {
+      notifyListeners();
+    }
+    return loadError == null;
+  }
+
   // ---------------------------------------------------------------------------
   // Internal
   // ---------------------------------------------------------------------------
@@ -254,9 +272,11 @@ class ChainsConfigProvider extends ChangeNotifier {
     try {
       final contents = await configFile.readAsString();
       _rawConfig = json.decode(contents) as Map<String, dynamic>;
+      loadError = null;
     } catch (e) {
       log.e('Failed to load chains config: $e');
-      _rawConfig = {'version': 1, 'binaries': {}};
+      loadError = '$e';
+      _rawConfig = {'version': 1, 'binaries': <String, dynamic>{}};
     }
   }
 
@@ -286,6 +306,7 @@ class ChainsConfigProvider extends ChangeNotifier {
     try {
       final contents = await configFile.readAsString();
       final newConfig = json.decode(contents) as Map<String, dynamic>;
+      loadError = null;
       if (!mapEquals(_rawConfig, newConfig)) {
         _rawConfig = newConfig;
         notifyListeners();

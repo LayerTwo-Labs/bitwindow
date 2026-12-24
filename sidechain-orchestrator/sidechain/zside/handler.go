@@ -21,14 +21,13 @@ var _ svc.ZSideServiceHandler = (*Handler)(nil)
 // implemented directly using the proxy's Client.
 type Handler struct {
 	proxy      *sidechain.JSONRPCProxy
-	validator  func() (enforcerrpc.ValidatorServiceClient, error)
+	deposits   *sidechain.DepositMaturity
 	maturityMu sync.Mutex
-	deposits   maturityCache
 	coinbases  maturityCache
 }
 
 func NewHandler(proxy *sidechain.JSONRPCProxy, validator func() (enforcerrpc.ValidatorServiceClient, error)) *Handler {
-	return &Handler{proxy: proxy, validator: validator}
+	return &Handler{proxy: proxy, deposits: sidechain.NewDepositMaturity(validator, 98, func() uint32 { return sidechain.DepositMaturityBlocks })}
 }
 
 // --- Common Node methods ---
@@ -178,6 +177,14 @@ func (h *Handler) GetWalletUtxos(ctx context.Context, req *pb.GetWalletUtxosRequ
 		return nil, fmt.Errorf("encode the zSide wallet coins: %w", err)
 	}
 	return &pb.GetWalletUtxosResponse{UtxosJson: string(raw)}, nil
+}
+
+func (h *Handler) GetWalletStxos(ctx context.Context, req *pb.GetWalletStxosRequest) (*pb.GetWalletStxosResponse, error) {
+	raw, err := sidechain.WalletStxos(ctx, &Node{JSONRPCProxy: h.proxy})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetWalletStxosResponse{StxosJson: string(raw)}, nil
 }
 
 // outpointKey is the compact JSON of an outpoint, the same for each listing of

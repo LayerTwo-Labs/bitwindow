@@ -104,6 +104,10 @@ String nodeAddress(String address, BitcoinNetwork network) {
   return _segwitPrefix(legacy) == _mainnetHrp ? _rehrp(legacy, encoding.hrp) : legacy;
 }
 
+/// True when [query], in lower case, is part of [address] in the form of the node or in the form shown.
+bool addressMatchesSearch(String address, String query) =>
+    address.toLowerCase().contains(query) || displayAddress(address).toLowerCase().contains(query);
+
 /// [address], trimmed, as the node BitWindow runs reads it.
 String nodeAddressOfNode(String address) => GetIt.I.isRegistered<BitcoinConfProvider>()
     ? nodeAddress(address.trim(), GetIt.I.get<BitcoinConfProvider>().network)

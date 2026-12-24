@@ -115,6 +115,9 @@ class ZSideModule extends SidechainModule {
   bool get homepageCardsRight => true;
 
   @override
+  Set<String> get headerCovers => const {};
+
+  @override
   String get homeTabLabel => 'Home';
 
   @override

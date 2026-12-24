@@ -63,6 +63,20 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _WalletWriter extends Fake implements WalletWriterProvider {
+  _WalletWriter(this.bitwindowAppDir);
+
+  @override
+  final Directory bitwindowAppDir;
+}
+
+class _Binaries extends Fake implements BinaryProvider {
+  final List<String> stopped = [];
+
+  @override
+  Future<void> stop(Binary binary, {bool skipDownstream = false}) async => stopped.add(binary.name);
+}
+
 final class _PickedFile extends PlatformFile {
   _PickedFile(this.file);
 
@@ -212,55 +226,71 @@ void main() {
     });
   });
 
-  group('Restore from backup with a wallet in the install', () {
-    var boots = 0;
+  Future<void> openAndRestore(WidgetTester tester, Size size, {bool hasNoWallet = false}) async {
+    GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader(hasNoWallet: hasNoWallet));
+    final file = await tester.runAsync(() async => _backupFile());
+    final previous = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _Picker(file!);
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    SailStyleValues.phoneLayoutOverride = false;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
 
-    Future<void> openAndRestore(WidgetTester tester, Size size) async {
-      GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
-      GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader(hasNoWallet: false));
-      final file = await tester.runAsync(() async => _backupFile());
-      final previous = FilePickerPlatform.instance;
-      FilePickerPlatform.instance = _Picker(file!);
-      addTearDown(() => FilePickerPlatform.instance = previous);
-      SailStyleValues.phoneLayoutOverride = false;
-      addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = size;
-      addTearDown(tester.view.reset);
-      boots = 0;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => SailTheme(
-            data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
-            child: child!,
-          ),
-          home: WalletBackupRestoreOptions(
-            bootBinaries: (_) async => boots++,
-            binariesToStop: const [],
-            showScaffold: true,
-          ),
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => SailTheme(
+          data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+          child: child!,
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Click to choose backup file...'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore selected backup'));
-      for (var i = 0; i < 10; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+        home: const WalletBackupRestoreOptions(showScaffold: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Click to choose backup file...'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore selected backup'));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
     }
+  }
 
-    List<String> stepNames(WidgetTester tester) =>
-        tester.widgetList<ProgressStepTile>(find.byType(ProgressStepTile)).map((t) => t.name).toList();
+  List<String> stepNames(WidgetTester tester) =>
+      tester.widgetList<ProgressStepTile>(find.byType(ProgressStepTile)).map((t) => t.name).toList();
 
+  group('Restore from backup into an empty install', () {
+    for (final size in const [Size(1200, 800), Size(1024, 700)]) {
+      testWidgets('leaves the restart to the backend at ${size.width.toInt()}', (tester) async {
+        final appDir = (await tester.runAsync(() async => Directory.systemTemp.createTempSync('restore_empty')))!;
+        addTearDown(() => appDir.deleteSync(recursive: true));
+        GetIt.I.registerSingleton<WalletWriterProvider>(_WalletWriter(appDir));
+        final binaries = _Binaries();
+        GetIt.I.registerSingleton<BinaryProvider>(binaries);
+
+        await openAndRestore(tester, size, hasNoWallet: true);
+
+        expect(api.wallet.restores, ['']);
+        expect(binaries.stopped, isEmpty);
+        expect(stepNames(tester), ['Validating backup file', 'Restoring wallet files', 'Restore complete']);
+        expect(
+          tester.widgetList<ProgressStepTile>(find.byType(ProgressStepTile)).every((t) => t.isCompleted),
+          isTrue,
+        );
+        expect(find.text('Wallet restored successfully!'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('Restore from backup with a wallet in the install', () {
     for (final size in const [Size(1200, 800), Size(1024, 700)]) {
       testWidgets('adds the wallets of the backup at ${size.width.toInt()}', (tester) async {
         await openAndRestore(tester, size);
 
         expect(api.wallet.restores, ['']);
-        expect(boots, 0);
         expect(stepNames(tester), ['Validating backup file', 'Adding the wallets of the backup', 'Restore complete']);
         expect(
           tester.widgetList<ProgressStepTile>(find.byType(ProgressStepTile)).every((t) => t.isCompleted),
@@ -321,7 +351,6 @@ void main() {
       expect(failed.isFailed, isTrue);
       expect(find.text('Restore failed: every wallet of the backup is here already'), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Close'), findsOneWidget);
-      expect(boots, 0);
     });
   });
 }

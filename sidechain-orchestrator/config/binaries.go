@@ -536,9 +536,7 @@ func (b BinaryDirConfig) GetWalletPaths(networkDir string, network Network, log 
 	switch b.layoutKey() {
 	case "bip300301-enforcer":
 		names := []string{filepath.Join("wallet", LegacyEnforcerNetworkName(network))}
-		if chainDir, err := EnforcerChainDir(network, ECashNetworkID()); err == nil {
-			names = append([]string{filepath.Join(chainDir, "wallet")}, names...)
-		}
+		names = append([]string{filepath.Join(EnforcerChainDir(network), "wallet")}, names...)
 		paths = append(paths, GetExistingFilesInDir(b.RootDir(), names, log)...)
 
 	case "bitcoind":
@@ -651,9 +649,7 @@ func (b BinaryDirConfig) GetLogPaths(networkDir string, network Network, log zer
 
 	case "bip300301-enforcer":
 		names := []string{"bip300301_enforcer.log", "logs"}
-		if chainDir, err := EnforcerChainDir(network, ECashNetworkID()); err == nil {
-			names = append(names, filepath.Join(chainDir, "logs"))
-		}
+		names = append(names, filepath.Join(EnforcerChainDir(network), "logs"))
 		paths = append(paths, GetExistingFilesInDir(networkDir, names, log)...)
 
 	case "bitwindowd":
@@ -714,17 +710,13 @@ func (n Network) ReadableName() string {
 
 // EnforcerChainDir is the enforcer's <fork>/<chain> directory for network,
 // relative to its data directory. The enforcer keeps the validator, wallet and
-// logs directories in it. ecashID names the eCash network for NetworkECash.
-func EnforcerChainDir(n Network, ecashID string) (string, error) {
+// logs directories in it.
+func EnforcerChainDir(n Network) string {
 	fork := enforcerBitcoinFork
 	if n == NetworkECash {
-		f, ok := EnforcerFork(ecashID)
-		if !ok {
-			return "", fmt.Errorf("the enforcer has no fork for the eCash network %q", ecashID)
-		}
-		fork = f
+		fork = enforcerECashFork
 	}
-	return filepath.Join(fork, enforcerChainName(n)), nil
+	return filepath.Join(fork, enforcerChainName(n))
 }
 
 // enforcerChainName obeys NetworkParams::data_dir in bip300301_enforcer. Every
@@ -749,10 +741,7 @@ func enforcerChainName(n Network) string {
 // enforcerChainDataNames lists the validator directories of network, relative
 // to the enforcer data directory: the <fork>/<chain> one and the legacy ones.
 func enforcerChainDataNames(n Network) []string {
-	var names []string
-	if chainDir, err := EnforcerChainDir(n, ECashNetworkID()); err == nil {
-		names = append(names, filepath.Join(chainDir, "validator"))
-	}
+	names := []string{filepath.Join(EnforcerChainDir(n), "validator")}
 	legacy := LegacyEnforcerNetworkName(n)
 	names = append(names, filepath.Join("validator", legacy))
 	// <root>/bitcoin is also the bitcoin fork directory, which holds the

@@ -157,6 +157,33 @@ List<HistoricBid> historicBids(
   return rows;
 }
 
+/// What our newest bid on the next block came to, as the explorer names it.
+({String label, SailStatusTone tone}) nextBlockBidState(bmmpb.Round? round) {
+  final newest = round?.ourBids.lastOrNull;
+  if (round == null || newest == null) {
+    return (label: 'Waits for a bid', tone: SailStatusTone.warning);
+  }
+  return switch (newest.state) {
+    'failed' => (label: 'Bid failed', tone: SailStatusTone.error),
+    'missed' => (label: 'Bid missed', tone: SailStatusTone.error),
+    _ => (label: 'Bid at ${groupDigits(round.prevMainHeight)}', tone: SailStatusTone.warning),
+  };
+}
+
+/// Names how many bids we placed on one block.
+String attemptCount(int count) => count == 1 ? '1 attempt' : '$count attempts';
+
+/// Opens the bids on the next block in a dialog.
+Future<void> showNextBlockBids(BuildContext context, BMMProvider provider) => widgetDialog(
+  context: context,
+  title: 'Next block',
+  maxWidth: 900,
+  child: ViewModelBuilder<BMMViewModel>.reactive(
+    viewModelBuilder: () => BMMViewModel(provider: provider),
+    builder: (context, viewModel, child) => _BidsOnNextBlock(viewModel: viewModel),
+  ),
+);
+
 String profitLabel(int? sats) {
   if (sats == null) {
     return '—';

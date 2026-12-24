@@ -54,7 +54,7 @@ func TestMiddleware(t *testing.T) {
 }
 
 func TestLoopbackHost(t *testing.T) {
-	serve := func(t *testing.T, listenAddr, host string) (int, bool) {
+	serve := func(t *testing.T, listenAddr string, allowed []string, host string) (int, bool) {
 		t.Helper()
 		called := false
 		next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -64,34 +64,46 @@ func TestLoopbackHost(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/", nil)
 		req.Host = host
 		rec := httptest.NewRecorder()
-		LoopbackHost(listenAddr, next).ServeHTTP(rec, req)
+		LoopbackHost(listenAddr, allowed, next).ServeHTTP(rec, req)
 		return rec.Code, called
 	}
 
 	cases := []struct {
-		name   string
-		listen string
-		host   string
-		allow  bool
+		name    string
+		listen  string
+		allowed []string
+		host    string
+		allow   bool
 	}{
-		{"localhost", "localhost:30400", "localhost:30400", true},
-		{"localhost upper case", "localhost:30400", "LOCALHOST:30400", true},
-		{"ipv4 loopback", "localhost:30400", "127.0.0.1:30400", true},
-		{"ipv6 loopback", "localhost:30400", "[::1]:30400", true},
-		{"localhost without port", "localhost:30400", "localhost", true},
-		{"foreign name", "localhost:30400", "evil.com:30400", false},
-		{"localhost prefix", "localhost:30400", "localhost.evil.com:30400", false},
-		{"loopback ip prefix", "localhost:30400", "127.0.0.1.evil.com", false},
-		{"lan ip", "localhost:30400", "192.168.1.5:30400", false},
-		{"empty host", "localhost:30400", "", false},
-		{"all interfaces ipv4", "0.0.0.0:30400", "evil.com:30400", true},
-		{"all interfaces empty host", ":30400", "evil.com:30400", true},
-		{"listen ip", "192.168.1.5:30400", "192.168.1.5:30400", true},
-		{"listen ip foreign name", "192.168.1.5:30400", "evil.com:30400", false},
+		{"localhost", "localhost:30400", nil, "localhost:30400", true},
+		{"localhost upper case", "localhost:30400", nil, "LOCALHOST:30400", true},
+		{"ipv4 loopback", "localhost:30400", nil, "127.0.0.1:30400", true},
+		{"ipv6 loopback", "localhost:30400", nil, "[::1]:30400", true},
+		{"localhost without port", "localhost:30400", nil, "localhost", true},
+		{"foreign name", "localhost:30400", nil, "evil.com:30400", false},
+		{"localhost prefix", "localhost:30400", nil, "localhost.evil.com:30400", false},
+		{"loopback ip prefix", "localhost:30400", nil, "127.0.0.1.evil.com", false},
+		{"lan ip", "localhost:30400", nil, "192.168.1.5:30400", false},
+		{"empty host", "localhost:30400", nil, "", false},
+		{"all interfaces foreign name", "0.0.0.0:30400", nil, "evil.com:30400", false},
+		{"all interfaces lan ip", "0.0.0.0:30400", nil, "192.168.1.5:30400", true},
+		{"all interfaces ipv6 literal", "[::]:30400", nil, "[fd7a:115c:a1e0::1]:30400", true},
+		{"all interfaces localhost", "[::]:30400", nil, "localhost:30400", true},
+		{"all interfaces empty host", ":30400", nil, "evil.com:30400", false},
+		{"all interfaces no host header", ":30400", nil, "", false},
+		{"listen ip", "192.168.1.5:30400", nil, "192.168.1.5:30400", true},
+		{"listen ip foreign name", "192.168.1.5:30400", nil, "evil.com:30400", false},
+		{"allowed name on all interfaces", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "box.tail1234.ts.net:30400", true},
+		{"allowed name with a dot", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "BOX.tail1234.ts.net.", true},
+		{"loopback with allowed names", "[::]:30400", []string{"box.tail1234.ts.net"}, "127.0.0.1:30400", true},
+		{"foreign name with allowed names", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "evil.com:30400", false},
+		{"lan ip with allowed names", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "192.168.1.5:30400", true},
+		{"allowed name on a listen ip", "100.64.0.7:30400", []string{"proxy.example"}, "proxy.example", true},
+		{"listen ip with allowed names", "100.64.0.7:30400", []string{"proxy.example"}, "100.64.0.7:30400", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			code, called := serve(t, tc.listen, tc.host)
+			code, called := serve(t, tc.listen, tc.allowed, tc.host)
 			if tc.allow {
 				if code != http.StatusOK || !called {
 					t.Fatalf("host %q: code %d called %v, want 200 and called", tc.host, code, called)

@@ -23,6 +23,8 @@ export 'misc.pb.dart';
 
 abstract class MiscServiceBase extends $pb.GeneratedService {
   $async.Future<$2.ListOPReturnResponse> listOPReturn($pb.ServerContext ctx, $2.ListOPReturnRequest request);
+  $async.Future<$2.ListOPReturnTextsResponse> listOPReturnTexts(
+      $pb.ServerContext ctx, $2.ListOPReturnTextsRequest request);
   $async.Future<$2.BroadcastNewsResponse> broadcastNews($pb.ServerContext ctx, $2.BroadcastNewsRequest request);
   $async.Future<$2.CreateTopicResponse> createTopic($pb.ServerContext ctx, $2.CreateTopicRequest request);
   $async.Future<$2.ListTopicsResponse> listTopics($pb.ServerContext ctx, $1.Empty request);
@@ -41,6 +43,8 @@ abstract class MiscServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'ListOPReturn':
         return $2.ListOPReturnRequest();
+      case 'ListOPReturnTexts':
+        return $2.ListOPReturnTextsRequest();
       case 'BroadcastNews':
         return $2.BroadcastNewsRequest();
       case 'CreateTopic':
@@ -77,6 +81,8 @@ abstract class MiscServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'ListOPReturn':
         return listOPReturn(ctx, request as $2.ListOPReturnRequest);
+      case 'ListOPReturnTexts':
+        return listOPReturnTexts(ctx, request as $2.ListOPReturnTextsRequest);
       case 'BroadcastNews':
         return broadcastNews(ctx, request as $2.BroadcastNewsRequest);
       case 'CreateTopic':

@@ -384,10 +384,6 @@ class GetDatadirNetworkResponse extends $pb.GeneratedMessage {
     $core.String? firstId,
     $core.String? firstName,
     $core.bool? mixed,
-    $core.String? convertFromId,
-    $core.String? convertFromName,
-    $core.String? convertToId,
-    $core.String? convertToName,
   }) {
     final result = GetDatadirNetworkResponse._();
     if (magic != null) result.magic = magic;
@@ -401,10 +397,6 @@ class GetDatadirNetworkResponse extends $pb.GeneratedMessage {
     if (firstId != null) result.firstId = firstId;
     if (firstName != null) result.firstName = firstName;
     if (mixed != null) result.mixed = mixed;
-    if (convertFromId != null) result.convertFromId = convertFromId;
-    if (convertFromName != null) result.convertFromName = convertFromName;
-    if (convertToId != null) result.convertToId = convertToId;
-    if (convertToName != null) result.convertToName = convertToName;
     return result;
   }
 
@@ -431,10 +423,6 @@ class GetDatadirNetworkResponse extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'firstId')
     ..aOS(10, _omitFieldNames ? '' : 'firstName')
     ..aOB(11, _omitFieldNames ? '' : 'mixed')
-    ..aOS(12, _omitFieldNames ? '' : 'convertFromId')
-    ..aOS(13, _omitFieldNames ? '' : 'convertFromName')
-    ..aOS(14, _omitFieldNames ? '' : 'convertToId')
-    ..aOS(15, _omitFieldNames ? '' : 'convertToName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -528,8 +516,7 @@ class GetDatadirNetworkResponse extends $pb.GeneratedMessage {
   void clearSwitchReadsBlocks() => $_clearField(7);
 
   /// The magic the first record of the oldest file carries, and the network that
-  /// writes it. They differ from magic and detected_id when a conversion stopped
-  /// part way.
+  /// writes it.
   @$pb.TagNumber(8)
   $core.String get firstMagic => $_getSZ(7);
   @$pb.TagNumber(8)
@@ -567,45 +554,6 @@ class GetDatadirNetworkResponse extends $pb.GeneratedMessage {
   $core.bool hasMixed() => $_has(10);
   @$pb.TagNumber(11)
   void clearMixed() => $_clearField(11);
-
-  /// The conversion that leaves one network in this directory, empty when none
-  /// can run. A saved migration names its own direction, which is not always the
-  /// network the app runs: the job writes the pick after it moves the records.
-  @$pb.TagNumber(12)
-  $core.String get convertFromId => $_getSZ(11);
-  @$pb.TagNumber(12)
-  set convertFromId($core.String value) => $_setString(11, value);
-  @$pb.TagNumber(12)
-  $core.bool hasConvertFromId() => $_has(11);
-  @$pb.TagNumber(12)
-  void clearConvertFromId() => $_clearField(12);
-
-  @$pb.TagNumber(13)
-  $core.String get convertFromName => $_getSZ(12);
-  @$pb.TagNumber(13)
-  set convertFromName($core.String value) => $_setString(12, value);
-  @$pb.TagNumber(13)
-  $core.bool hasConvertFromName() => $_has(12);
-  @$pb.TagNumber(13)
-  void clearConvertFromName() => $_clearField(13);
-
-  @$pb.TagNumber(14)
-  $core.String get convertToId => $_getSZ(13);
-  @$pb.TagNumber(14)
-  set convertToId($core.String value) => $_setString(13, value);
-  @$pb.TagNumber(14)
-  $core.bool hasConvertToId() => $_has(13);
-  @$pb.TagNumber(14)
-  void clearConvertToId() => $_clearField(14);
-
-  @$pb.TagNumber(15)
-  $core.String get convertToName => $_getSZ(14);
-  @$pb.TagNumber(15)
-  set convertToName($core.String value) => $_setString(14, value);
-  @$pb.TagNumber(15)
-  $core.bool hasConvertToName() => $_has(14);
-  @$pb.TagNumber(15)
-  void clearConvertToName() => $_clearField(15);
 }
 
 class BinaryStatusMsg extends $pb.GeneratedMessage {
@@ -641,6 +589,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     $core.bool? hasExternalWallet,
     $core.String? sha256,
     $core.String? unavailable,
+    $core.int? slot,
   }) {
     final result = BinaryStatusMsg._();
     if (name != null) result.name = name;
@@ -674,6 +623,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     if (hasExternalWallet != null) result.hasExternalWallet = hasExternalWallet;
     if (sha256 != null) result.sha256 = sha256;
     if (unavailable != null) result.unavailable = unavailable;
+    if (slot != null) result.slot = slot;
     return result;
   }
 
@@ -719,6 +669,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     ..aOB(30, _omitFieldNames ? '' : 'hasExternalWallet')
     ..aOS(31, _omitFieldNames ? '' : 'sha256')
     ..aOS(32, _omitFieldNames ? '' : 'unavailable')
+    ..aI(33, _omitFieldNames ? '' : 'slot')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1030,6 +981,16 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
   $core.bool hasUnavailable() => $_has(30);
   @$pb.TagNumber(32)
   void clearUnavailable() => $_clearField(32);
+
+  /// BIP300 slot of a sidechain. 0 for a binary that is not a sidechain.
+  @$pb.TagNumber(33)
+  $core.int get slot => $_getIZ(31);
+  @$pb.TagNumber(33)
+  set slot($core.int value) => $_setSignedInt32(31, value);
+  @$pb.TagNumber(33)
+  $core.bool hasSlot() => $_has(31);
+  @$pb.TagNumber(33)
+  void clearSlot() => $_clearField(33);
 }
 
 class StartupLogEntryMsg extends $pb.GeneratedMessage {
@@ -1880,11 +1841,13 @@ class StartBinaryRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.Iterable<$core.String>? extraArgs,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? env,
+    $core.bool? forceBackend,
   }) {
     final result = StartBinaryRequest._();
     if (name != null) result.name = name;
     if (extraArgs != null) result.extraArgs.addAll(extraArgs);
     if (env != null) result.env.addEntries(env);
+    if (forceBackend != null) result.forceBackend = forceBackend;
     return result;
   }
 
@@ -1907,6 +1870,7 @@ class StartBinaryRequest extends $pb.GeneratedMessage {
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('orchestrator.v1'))
+    ..aOB(4, _omitFieldNames ? '' : 'forceBackend')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1943,6 +1907,16 @@ class StartBinaryRequest extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbMap<$core.String, $core.String> get env => $_getMap(2);
+
+  /// Starts the bare node of a layer-2 chain, not its app window.
+  @$pb.TagNumber(4)
+  $core.bool get forceBackend => $_getBF(3);
+  @$pb.TagNumber(4)
+  set forceBackend($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasForceBackend() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearForceBackend() => $_clearField(4);
 }
 
 class StartBinaryResponse extends $pb.GeneratedMessage {
@@ -2676,6 +2650,135 @@ class StreamLogsResponse extends $pb.GeneratedMessage {
   void clearSequence() => $_clearField(5);
 }
 
+class StreamLogFileRequest extends $pb.GeneratedMessage {
+  factory StreamLogFileRequest({
+    $core.String? name,
+    $core.int? tail,
+  }) {
+    final result = StreamLogFileRequest._();
+    if (name != null) result.name = name;
+    if (tail != null) result.tail = tail;
+    return result;
+  }
+
+  StreamLogFileRequest._();
+
+  factory StreamLogFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileRequest()..mergeFromBuffer(data, registry);
+  factory StreamLogFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StreamLogFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: StreamLogFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aI(2, _omitFieldNames ? '' : 'tail')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileRequest copyWith(void Function(StreamLogFileRequest) updates) =>
+      super.copyWith((message) => updates(message as StreamLogFileRequest)) as StreamLogFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StreamLogFileRequest() / StreamLogFileRequest.new instead')
+  static StreamLogFileRequest create() => StreamLogFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => StreamLogFileRequest._();
+  @$core.override
+  StreamLogFileRequest createEmptyInstance() => StreamLogFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static StreamLogFileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StreamLogFileRequest>(StreamLogFileRequest.$_createMessage);
+  static StreamLogFileRequest? _defaultInstance;
+
+  /// The binary name, such as "bitcoind", "enforcer", "thunder" or "bitwindowd".
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  /// The count of last lines to send first.
+  @$pb.TagNumber(2)
+  $core.int get tail => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set tail($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTail() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTail() => $_clearField(2);
+}
+
+class StreamLogFileResponse extends $pb.GeneratedMessage {
+  factory StreamLogFileResponse({
+    $core.bool? shrank,
+    $core.Iterable<$core.String>? lines,
+  }) {
+    final result = StreamLogFileResponse._();
+    if (shrank != null) result.shrank = shrank;
+    if (lines != null) result.lines.addAll(lines);
+    return result;
+  }
+
+  StreamLogFileResponse._();
+
+  factory StreamLogFileResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileResponse()..mergeFromBuffer(data, registry);
+  factory StreamLogFileResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StreamLogFileResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: StreamLogFileResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'shrank')
+    ..pPS(2, _omitFieldNames ? '' : 'lines')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileResponse copyWith(void Function(StreamLogFileResponse) updates) =>
+      super.copyWith((message) => updates(message as StreamLogFileResponse)) as StreamLogFileResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StreamLogFileResponse() / StreamLogFileResponse.new instead')
+  static StreamLogFileResponse create() => StreamLogFileResponse._();
+  static $pb.GeneratedMessage $_createMessage() => StreamLogFileResponse._();
+  @$core.override
+  StreamLogFileResponse createEmptyInstance() => StreamLogFileResponse._();
+  @$core.pragma('dart2js:noInline')
+  static StreamLogFileResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StreamLogFileResponse>(StreamLogFileResponse.$_createMessage);
+  static StreamLogFileResponse? _defaultInstance;
+
+  /// True when the file got shorter. The lines before this message are gone.
+  @$pb.TagNumber(1)
+  $core.bool get shrank => $_getBF(0);
+  @$pb.TagNumber(1)
+  set shrank($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasShrank() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearShrank() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get lines => $_getList(1);
+}
+
 class StartWithL1Request extends $pb.GeneratedMessage {
   factory StartWithL1Request({
     $core.String? target,
@@ -3362,250 +3465,6 @@ class GetSnapshotStatusResponse extends $pb.GeneratedMessage {
   $core.bool hasActiveVerificationProgress() => $_has(7);
   @$pb.TagNumber(8)
   void clearActiveVerificationProgress() => $_clearField(8);
-}
-
-class GetPendingNetworkGenerationRequest extends $pb.GeneratedMessage {
-  factory GetPendingNetworkGenerationRequest() => GetPendingNetworkGenerationRequest._();
-
-  GetPendingNetworkGenerationRequest._();
-
-  factory GetPendingNetworkGenerationRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetPendingNetworkGenerationRequest()..mergeFromBuffer(data, registry);
-  factory GetPendingNetworkGenerationRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetPendingNetworkGenerationRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetPendingNetworkGenerationRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: GetPendingNetworkGenerationRequest.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetPendingNetworkGenerationRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetPendingNetworkGenerationRequest copyWith(void Function(GetPendingNetworkGenerationRequest) updates) =>
-      super.copyWith((message) => updates(message as GetPendingNetworkGenerationRequest))
-          as GetPendingNetworkGenerationRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetPendingNetworkGenerationRequest() / GetPendingNetworkGenerationRequest.new instead')
-  static GetPendingNetworkGenerationRequest create() => GetPendingNetworkGenerationRequest._();
-  static $pb.GeneratedMessage $_createMessage() => GetPendingNetworkGenerationRequest._();
-  @$core.override
-  GetPendingNetworkGenerationRequest createEmptyInstance() => GetPendingNetworkGenerationRequest._();
-  @$core.pragma('dart2js:noInline')
-  static GetPendingNetworkGenerationRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetPendingNetworkGenerationRequest>(
-          GetPendingNetworkGenerationRequest.$_createMessage);
-  static GetPendingNetworkGenerationRequest? _defaultInstance;
-}
-
-class GetPendingNetworkGenerationResponse extends $pb.GeneratedMessage {
-  factory GetPendingNetworkGenerationResponse({
-    $core.String? currentNetworkId,
-    $core.String? pendingNetworkId,
-    $fixnum.Int64? snapshotHeight,
-    $fixnum.Int64? snapshotSizeBytes,
-    $core.String? pendingPeer,
-    $core.bool? userManagedConf,
-  }) {
-    final result = GetPendingNetworkGenerationResponse._();
-    if (currentNetworkId != null) result.currentNetworkId = currentNetworkId;
-    if (pendingNetworkId != null) result.pendingNetworkId = pendingNetworkId;
-    if (snapshotHeight != null) result.snapshotHeight = snapshotHeight;
-    if (snapshotSizeBytes != null) result.snapshotSizeBytes = snapshotSizeBytes;
-    if (pendingPeer != null) result.pendingPeer = pendingPeer;
-    if (userManagedConf != null) result.userManagedConf = userManagedConf;
-    return result;
-  }
-
-  GetPendingNetworkGenerationResponse._();
-
-  factory GetPendingNetworkGenerationResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetPendingNetworkGenerationResponse()..mergeFromBuffer(data, registry);
-  factory GetPendingNetworkGenerationResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetPendingNetworkGenerationResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetPendingNetworkGenerationResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: GetPendingNetworkGenerationResponse.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'currentNetworkId')
-    ..aOS(2, _omitFieldNames ? '' : 'pendingNetworkId')
-    ..aInt64(3, _omitFieldNames ? '' : 'snapshotHeight')
-    ..aInt64(4, _omitFieldNames ? '' : 'snapshotSizeBytes')
-    ..aOS(5, _omitFieldNames ? '' : 'pendingPeer')
-    ..aOB(6, _omitFieldNames ? '' : 'userManagedConf')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetPendingNetworkGenerationResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetPendingNetworkGenerationResponse copyWith(void Function(GetPendingNetworkGenerationResponse) updates) =>
-      super.copyWith((message) => updates(message as GetPendingNetworkGenerationResponse))
-          as GetPendingNetworkGenerationResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetPendingNetworkGenerationResponse() / GetPendingNetworkGenerationResponse.new instead')
-  static GetPendingNetworkGenerationResponse create() => GetPendingNetworkGenerationResponse._();
-  static $pb.GeneratedMessage $_createMessage() => GetPendingNetworkGenerationResponse._();
-  @$core.override
-  GetPendingNetworkGenerationResponse createEmptyInstance() => GetPendingNetworkGenerationResponse._();
-  @$core.pragma('dart2js:noInline')
-  static GetPendingNetworkGenerationResponse getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetPendingNetworkGenerationResponse>(
-          GetPendingNetworkGenerationResponse.$_createMessage);
-  static GetPendingNetworkGenerationResponse? _defaultInstance;
-
-  /// The eCash network this install runs now, and the newer one published,
-  /// empty when already current.
-  @$pb.TagNumber(1)
-  $core.String get currentNetworkId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set currentNetworkId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasCurrentNetworkId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearCurrentNetworkId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get pendingNetworkId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set pendingNetworkId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasPendingNetworkId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearPendingNetworkId() => $_clearField(2);
-
-  /// The new network's UTXO snapshot, which the switch syncs from. Zero height
-  /// means none is published.
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get snapshotHeight => $_getI64(2);
-  @$pb.TagNumber(3)
-  set snapshotHeight($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasSnapshotHeight() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearSnapshotHeight() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $fixnum.Int64 get snapshotSizeBytes => $_getI64(3);
-  @$pb.TagNumber(4)
-  set snapshotSizeBytes($fixnum.Int64 value) => $_setInt64(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasSnapshotSizeBytes() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearSnapshotSizeBytes() => $_clearField(4);
-
-  /// The new network's seed node, for the manual switch instructions.
-  @$pb.TagNumber(5)
-  $core.String get pendingPeer => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set pendingPeer($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasPendingPeer() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearPendingPeer() => $_clearField(5);
-
-  /// True when the user's own bitcoin.conf names the network. The switch cannot
-  /// be made here — the prompt spells out what to change instead.
-  @$pb.TagNumber(6)
-  $core.bool get userManagedConf => $_getBF(5);
-  @$pb.TagNumber(6)
-  set userManagedConf($core.bool value) => $_setBool(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasUserManagedConf() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearUserManagedConf() => $_clearField(6);
-}
-
-class ConfirmPendingNetworkGenerationRequest extends $pb.GeneratedMessage {
-  factory ConfirmPendingNetworkGenerationRequest() => ConfirmPendingNetworkGenerationRequest._();
-
-  ConfirmPendingNetworkGenerationRequest._();
-
-  factory ConfirmPendingNetworkGenerationRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ConfirmPendingNetworkGenerationRequest()..mergeFromBuffer(data, registry);
-  factory ConfirmPendingNetworkGenerationRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ConfirmPendingNetworkGenerationRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ConfirmPendingNetworkGenerationRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: ConfirmPendingNetworkGenerationRequest.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ConfirmPendingNetworkGenerationRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ConfirmPendingNetworkGenerationRequest copyWith(void Function(ConfirmPendingNetworkGenerationRequest) updates) =>
-      super.copyWith((message) => updates(message as ConfirmPendingNetworkGenerationRequest))
-          as ConfirmPendingNetworkGenerationRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ConfirmPendingNetworkGenerationRequest() / ConfirmPendingNetworkGenerationRequest.new instead')
-  static ConfirmPendingNetworkGenerationRequest create() => ConfirmPendingNetworkGenerationRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ConfirmPendingNetworkGenerationRequest._();
-  @$core.override
-  ConfirmPendingNetworkGenerationRequest createEmptyInstance() => ConfirmPendingNetworkGenerationRequest._();
-  @$core.pragma('dart2js:noInline')
-  static ConfirmPendingNetworkGenerationRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ConfirmPendingNetworkGenerationRequest>(
-          ConfirmPendingNetworkGenerationRequest.$_createMessage);
-  static ConfirmPendingNetworkGenerationRequest? _defaultInstance;
-}
-
-class ConfirmPendingNetworkGenerationResponse extends $pb.GeneratedMessage {
-  factory ConfirmPendingNetworkGenerationResponse() => ConfirmPendingNetworkGenerationResponse._();
-
-  ConfirmPendingNetworkGenerationResponse._();
-
-  factory ConfirmPendingNetworkGenerationResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ConfirmPendingNetworkGenerationResponse()..mergeFromBuffer(data, registry);
-  factory ConfirmPendingNetworkGenerationResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ConfirmPendingNetworkGenerationResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ConfirmPendingNetworkGenerationResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: ConfirmPendingNetworkGenerationResponse.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ConfirmPendingNetworkGenerationResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ConfirmPendingNetworkGenerationResponse copyWith(void Function(ConfirmPendingNetworkGenerationResponse) updates) =>
-      super.copyWith((message) => updates(message as ConfirmPendingNetworkGenerationResponse))
-          as ConfirmPendingNetworkGenerationResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use ConfirmPendingNetworkGenerationResponse() / ConfirmPendingNetworkGenerationResponse.new instead')
-  static ConfirmPendingNetworkGenerationResponse create() => ConfirmPendingNetworkGenerationResponse._();
-  static $pb.GeneratedMessage $_createMessage() => ConfirmPendingNetworkGenerationResponse._();
-  @$core.override
-  ConfirmPendingNetworkGenerationResponse createEmptyInstance() => ConfirmPendingNetworkGenerationResponse._();
-  @$core.pragma('dart2js:noInline')
-  static ConfirmPendingNetworkGenerationResponse getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ConfirmPendingNetworkGenerationResponse>(
-          ConfirmPendingNetworkGenerationResponse.$_createMessage);
-  static ConfirmPendingNetworkGenerationResponse? _defaultInstance;
 }
 
 class ShutdownAllRequest extends $pb.GeneratedMessage {
@@ -7428,8 +7287,8 @@ class GetForkStatusResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(9)
   $pb.PbList<ForkWalletClaim> get claims => $_getList(7);
 
-  /// Name of the fork being counted down to ("Betanet"), from the published
-  /// catalog. A rehearsal must never read as the real eCash fork.
+  /// Name of the fork being counted down to, from the published catalog. A
+  /// rehearsal must never read as the real eCash fork.
   @$pb.TagNumber(10)
   $core.String get networkName => $_getSZ(8);
   @$pb.TagNumber(10)
@@ -7868,808 +7727,188 @@ class AdoptOwnerResponse extends $pb.GeneratedMessage {
   void clearCanceledExit() => $_clearField(1);
 }
 
-class PreviewECashMigrationRequest extends $pb.GeneratedMessage {
-  factory PreviewECashMigrationRequest({
-    $core.String? fromId,
-    $core.String? toId,
+class GetParanoidModeRequest extends $pb.GeneratedMessage {
+  factory GetParanoidModeRequest() => GetParanoidModeRequest._();
+
+  GetParanoidModeRequest._();
+
+  factory GetParanoidModeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetParanoidModeRequest()..mergeFromBuffer(data, registry);
+  factory GetParanoidModeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetParanoidModeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetParanoidModeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetParanoidModeRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetParanoidModeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetParanoidModeRequest copyWith(void Function(GetParanoidModeRequest) updates) =>
+      super.copyWith((message) => updates(message as GetParanoidModeRequest)) as GetParanoidModeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetParanoidModeRequest() / GetParanoidModeRequest.new instead')
+  static GetParanoidModeRequest create() => GetParanoidModeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetParanoidModeRequest._();
+  @$core.override
+  GetParanoidModeRequest createEmptyInstance() => GetParanoidModeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetParanoidModeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetParanoidModeRequest>(GetParanoidModeRequest.$_createMessage);
+  static GetParanoidModeRequest? _defaultInstance;
+}
+
+class GetParanoidModeResponse extends $pb.GeneratedMessage {
+  factory GetParanoidModeResponse({
+    $core.bool? enabled,
   }) {
-    final result = PreviewECashMigrationRequest._();
-    if (fromId != null) result.fromId = fromId;
-    if (toId != null) result.toId = toId;
+    final result = GetParanoidModeResponse._();
+    if (enabled != null) result.enabled = enabled;
     return result;
   }
 
-  PreviewECashMigrationRequest._();
+  GetParanoidModeResponse._();
 
-  factory PreviewECashMigrationRequest.fromBuffer($core.List<$core.int> data,
+  factory GetParanoidModeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PreviewECashMigrationRequest()..mergeFromBuffer(data, registry);
-  factory PreviewECashMigrationRequest.fromJson($core.String json,
+      GetParanoidModeResponse()..mergeFromBuffer(data, registry);
+  factory GetParanoidModeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PreviewECashMigrationRequest()..mergeFromJson(json, registry);
+      GetParanoidModeResponse()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PreviewECashMigrationRequest',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetParanoidModeResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: PreviewECashMigrationRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'fromId')
-    ..aOS(2, _omitFieldNames ? '' : 'toId')
+      createEmptyInstance: GetParanoidModeResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PreviewECashMigrationRequest clone() => deepCopy();
+  GetParanoidModeResponse clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PreviewECashMigrationRequest copyWith(void Function(PreviewECashMigrationRequest) updates) =>
-      super.copyWith((message) => updates(message as PreviewECashMigrationRequest)) as PreviewECashMigrationRequest;
+  GetParanoidModeResponse copyWith(void Function(GetParanoidModeResponse) updates) =>
+      super.copyWith((message) => updates(message as GetParanoidModeResponse)) as GetParanoidModeResponse;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PreviewECashMigrationRequest() / PreviewECashMigrationRequest.new instead')
-  static PreviewECashMigrationRequest create() => PreviewECashMigrationRequest._();
-  static $pb.GeneratedMessage $_createMessage() => PreviewECashMigrationRequest._();
+  @$core.Deprecated('Use GetParanoidModeResponse() / GetParanoidModeResponse.new instead')
+  static GetParanoidModeResponse create() => GetParanoidModeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetParanoidModeResponse._();
   @$core.override
-  PreviewECashMigrationRequest createEmptyInstance() => PreviewECashMigrationRequest._();
+  GetParanoidModeResponse createEmptyInstance() => GetParanoidModeResponse._();
   @$core.pragma('dart2js:noInline')
-  static PreviewECashMigrationRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PreviewECashMigrationRequest>(PreviewECashMigrationRequest.$_createMessage);
-  static PreviewECashMigrationRequest? _defaultInstance;
+  static GetParanoidModeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetParanoidModeResponse>(GetParanoidModeResponse.$_createMessage);
+  static GetParanoidModeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.String get fromId => $_getSZ(0);
+  $core.bool get enabled => $_getBF(0);
   @$pb.TagNumber(1)
-  set fromId($core.String value) => $_setString(0, value);
+  set enabled($core.bool value) => $_setBool(0, value);
   @$pb.TagNumber(1)
-  $core.bool hasFromId() => $_has(0);
+  $core.bool hasEnabled() => $_has(0);
   @$pb.TagNumber(1)
-  void clearFromId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get toId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set toId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasToId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearToId() => $_clearField(2);
+  void clearEnabled() => $_clearField(1);
 }
 
-class PreviewECashMigrationResponse extends $pb.GeneratedMessage {
-  factory PreviewECashMigrationResponse({
-    ECashMigrationStatus? status,
+class SetParanoidModeRequest extends $pb.GeneratedMessage {
+  factory SetParanoidModeRequest({
+    $core.bool? enabled,
   }) {
-    final result = PreviewECashMigrationResponse._();
-    if (status != null) result.status = status;
+    final result = SetParanoidModeRequest._();
+    if (enabled != null) result.enabled = enabled;
     return result;
   }
 
-  PreviewECashMigrationResponse._();
+  SetParanoidModeRequest._();
 
-  factory PreviewECashMigrationResponse.fromBuffer($core.List<$core.int> data,
+  factory SetParanoidModeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PreviewECashMigrationResponse()..mergeFromBuffer(data, registry);
-  factory PreviewECashMigrationResponse.fromJson($core.String json,
+      SetParanoidModeRequest()..mergeFromBuffer(data, registry);
+  factory SetParanoidModeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PreviewECashMigrationResponse()..mergeFromJson(json, registry);
+      SetParanoidModeRequest()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PreviewECashMigrationResponse',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetParanoidModeRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: PreviewECashMigrationResponse.$_createMessage)
-    ..aOM<ECashMigrationStatus>(1, _omitFieldNames ? '' : 'status', subBuilder: ECashMigrationStatus.$_createMessage)
+      createEmptyInstance: SetParanoidModeRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PreviewECashMigrationResponse clone() => deepCopy();
+  SetParanoidModeRequest clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PreviewECashMigrationResponse copyWith(void Function(PreviewECashMigrationResponse) updates) =>
-      super.copyWith((message) => updates(message as PreviewECashMigrationResponse)) as PreviewECashMigrationResponse;
+  SetParanoidModeRequest copyWith(void Function(SetParanoidModeRequest) updates) =>
+      super.copyWith((message) => updates(message as SetParanoidModeRequest)) as SetParanoidModeRequest;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PreviewECashMigrationResponse() / PreviewECashMigrationResponse.new instead')
-  static PreviewECashMigrationResponse create() => PreviewECashMigrationResponse._();
-  static $pb.GeneratedMessage $_createMessage() => PreviewECashMigrationResponse._();
+  @$core.Deprecated('Use SetParanoidModeRequest() / SetParanoidModeRequest.new instead')
+  static SetParanoidModeRequest create() => SetParanoidModeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetParanoidModeRequest._();
   @$core.override
-  PreviewECashMigrationResponse createEmptyInstance() => PreviewECashMigrationResponse._();
+  SetParanoidModeRequest createEmptyInstance() => SetParanoidModeRequest._();
   @$core.pragma('dart2js:noInline')
-  static PreviewECashMigrationResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PreviewECashMigrationResponse>(PreviewECashMigrationResponse.$_createMessage);
-  static PreviewECashMigrationResponse? _defaultInstance;
+  static SetParanoidModeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetParanoidModeRequest>(SetParanoidModeRequest.$_createMessage);
+  static SetParanoidModeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  ECashMigrationStatus get status => $_getN(0);
+  $core.bool get enabled => $_getBF(0);
   @$pb.TagNumber(1)
-  set status(ECashMigrationStatus value) => $_setField(1, value);
+  set enabled($core.bool value) => $_setBool(0, value);
   @$pb.TagNumber(1)
-  $core.bool hasStatus() => $_has(0);
+  $core.bool hasEnabled() => $_has(0);
   @$pb.TagNumber(1)
-  void clearStatus() => $_clearField(1);
-  @$pb.TagNumber(1)
-  ECashMigrationStatus ensureStatus() => $_ensure(0);
+  void clearEnabled() => $_clearField(1);
 }
 
-class StartECashMigrationRequest extends $pb.GeneratedMessage {
-  factory StartECashMigrationRequest({
-    $core.String? fromId,
-    $core.String? toId,
-  }) {
-    final result = StartECashMigrationRequest._();
-    if (fromId != null) result.fromId = fromId;
-    if (toId != null) result.toId = toId;
-    return result;
-  }
+class SetParanoidModeResponse extends $pb.GeneratedMessage {
+  factory SetParanoidModeResponse() => SetParanoidModeResponse._();
 
-  StartECashMigrationRequest._();
+  SetParanoidModeResponse._();
 
-  factory StartECashMigrationRequest.fromBuffer($core.List<$core.int> data,
+  factory SetParanoidModeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StartECashMigrationRequest()..mergeFromBuffer(data, registry);
-  factory StartECashMigrationRequest.fromJson($core.String json,
+      SetParanoidModeResponse()..mergeFromBuffer(data, registry);
+  factory SetParanoidModeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StartECashMigrationRequest()..mergeFromJson(json, registry);
+      SetParanoidModeResponse()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StartECashMigrationRequest',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetParanoidModeResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: StartECashMigrationRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'fromId')
-    ..aOS(2, _omitFieldNames ? '' : 'toId')
+      createEmptyInstance: SetParanoidModeResponse.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  StartECashMigrationRequest clone() => deepCopy();
+  SetParanoidModeResponse clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  StartECashMigrationRequest copyWith(void Function(StartECashMigrationRequest) updates) =>
-      super.copyWith((message) => updates(message as StartECashMigrationRequest)) as StartECashMigrationRequest;
+  SetParanoidModeResponse copyWith(void Function(SetParanoidModeResponse) updates) =>
+      super.copyWith((message) => updates(message as SetParanoidModeResponse)) as SetParanoidModeResponse;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StartECashMigrationRequest() / StartECashMigrationRequest.new instead')
-  static StartECashMigrationRequest create() => StartECashMigrationRequest._();
-  static $pb.GeneratedMessage $_createMessage() => StartECashMigrationRequest._();
+  @$core.Deprecated('Use SetParanoidModeResponse() / SetParanoidModeResponse.new instead')
+  static SetParanoidModeResponse create() => SetParanoidModeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetParanoidModeResponse._();
   @$core.override
-  StartECashMigrationRequest createEmptyInstance() => StartECashMigrationRequest._();
+  SetParanoidModeResponse createEmptyInstance() => SetParanoidModeResponse._();
   @$core.pragma('dart2js:noInline')
-  static StartECashMigrationRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StartECashMigrationRequest>(StartECashMigrationRequest.$_createMessage);
-  static StartECashMigrationRequest? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get fromId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set fromId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasFromId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearFromId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get toId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set toId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasToId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearToId() => $_clearField(2);
-}
-
-class StartECashMigrationResponse extends $pb.GeneratedMessage {
-  factory StartECashMigrationResponse({
-    ECashMigrationStatus? status,
-  }) {
-    final result = StartECashMigrationResponse._();
-    if (status != null) result.status = status;
-    return result;
-  }
-
-  StartECashMigrationResponse._();
-
-  factory StartECashMigrationResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StartECashMigrationResponse()..mergeFromBuffer(data, registry);
-  factory StartECashMigrationResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StartECashMigrationResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StartECashMigrationResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: StartECashMigrationResponse.$_createMessage)
-    ..aOM<ECashMigrationStatus>(1, _omitFieldNames ? '' : 'status', subBuilder: ECashMigrationStatus.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  StartECashMigrationResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  StartECashMigrationResponse copyWith(void Function(StartECashMigrationResponse) updates) =>
-      super.copyWith((message) => updates(message as StartECashMigrationResponse)) as StartECashMigrationResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StartECashMigrationResponse() / StartECashMigrationResponse.new instead')
-  static StartECashMigrationResponse create() => StartECashMigrationResponse._();
-  static $pb.GeneratedMessage $_createMessage() => StartECashMigrationResponse._();
-  @$core.override
-  StartECashMigrationResponse createEmptyInstance() => StartECashMigrationResponse._();
-  @$core.pragma('dart2js:noInline')
-  static StartECashMigrationResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StartECashMigrationResponse>(StartECashMigrationResponse.$_createMessage);
-  static StartECashMigrationResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  ECashMigrationStatus get status => $_getN(0);
-  @$pb.TagNumber(1)
-  set status(ECashMigrationStatus value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasStatus() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearStatus() => $_clearField(1);
-  @$pb.TagNumber(1)
-  ECashMigrationStatus ensureStatus() => $_ensure(0);
-}
-
-class GetECashMigrationStatusRequest extends $pb.GeneratedMessage {
-  factory GetECashMigrationStatusRequest() => GetECashMigrationStatusRequest._();
-
-  GetECashMigrationStatusRequest._();
-
-  factory GetECashMigrationStatusRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetECashMigrationStatusRequest()..mergeFromBuffer(data, registry);
-  factory GetECashMigrationStatusRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetECashMigrationStatusRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetECashMigrationStatusRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: GetECashMigrationStatusRequest.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetECashMigrationStatusRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetECashMigrationStatusRequest copyWith(void Function(GetECashMigrationStatusRequest) updates) =>
-      super.copyWith((message) => updates(message as GetECashMigrationStatusRequest)) as GetECashMigrationStatusRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetECashMigrationStatusRequest() / GetECashMigrationStatusRequest.new instead')
-  static GetECashMigrationStatusRequest create() => GetECashMigrationStatusRequest._();
-  static $pb.GeneratedMessage $_createMessage() => GetECashMigrationStatusRequest._();
-  @$core.override
-  GetECashMigrationStatusRequest createEmptyInstance() => GetECashMigrationStatusRequest._();
-  @$core.pragma('dart2js:noInline')
-  static GetECashMigrationStatusRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetECashMigrationStatusRequest>(GetECashMigrationStatusRequest.$_createMessage);
-  static GetECashMigrationStatusRequest? _defaultInstance;
-}
-
-class GetECashMigrationStatusResponse extends $pb.GeneratedMessage {
-  factory GetECashMigrationStatusResponse({
-    ECashMigrationStatus? status,
-  }) {
-    final result = GetECashMigrationStatusResponse._();
-    if (status != null) result.status = status;
-    return result;
-  }
-
-  GetECashMigrationStatusResponse._();
-
-  factory GetECashMigrationStatusResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetECashMigrationStatusResponse()..mergeFromBuffer(data, registry);
-  factory GetECashMigrationStatusResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetECashMigrationStatusResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetECashMigrationStatusResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: GetECashMigrationStatusResponse.$_createMessage)
-    ..aOM<ECashMigrationStatus>(1, _omitFieldNames ? '' : 'status', subBuilder: ECashMigrationStatus.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetECashMigrationStatusResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetECashMigrationStatusResponse copyWith(void Function(GetECashMigrationStatusResponse) updates) =>
-      super.copyWith((message) => updates(message as GetECashMigrationStatusResponse))
-          as GetECashMigrationStatusResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetECashMigrationStatusResponse() / GetECashMigrationStatusResponse.new instead')
-  static GetECashMigrationStatusResponse create() => GetECashMigrationStatusResponse._();
-  static $pb.GeneratedMessage $_createMessage() => GetECashMigrationStatusResponse._();
-  @$core.override
-  GetECashMigrationStatusResponse createEmptyInstance() => GetECashMigrationStatusResponse._();
-  @$core.pragma('dart2js:noInline')
-  static GetECashMigrationStatusResponse getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetECashMigrationStatusResponse>(
-          GetECashMigrationStatusResponse.$_createMessage);
-  static GetECashMigrationStatusResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  ECashMigrationStatus get status => $_getN(0);
-  @$pb.TagNumber(1)
-  set status(ECashMigrationStatus value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasStatus() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearStatus() => $_clearField(1);
-  @$pb.TagNumber(1)
-  ECashMigrationStatus ensureStatus() => $_ensure(0);
-}
-
-class WatchECashMigrationStatusRequest extends $pb.GeneratedMessage {
-  factory WatchECashMigrationStatusRequest() => WatchECashMigrationStatusRequest._();
-
-  WatchECashMigrationStatusRequest._();
-
-  factory WatchECashMigrationStatusRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      WatchECashMigrationStatusRequest()..mergeFromBuffer(data, registry);
-  factory WatchECashMigrationStatusRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      WatchECashMigrationStatusRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WatchECashMigrationStatusRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: WatchECashMigrationStatusRequest.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  WatchECashMigrationStatusRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  WatchECashMigrationStatusRequest copyWith(void Function(WatchECashMigrationStatusRequest) updates) =>
-      super.copyWith((message) => updates(message as WatchECashMigrationStatusRequest))
-          as WatchECashMigrationStatusRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use WatchECashMigrationStatusRequest() / WatchECashMigrationStatusRequest.new instead')
-  static WatchECashMigrationStatusRequest create() => WatchECashMigrationStatusRequest._();
-  static $pb.GeneratedMessage $_createMessage() => WatchECashMigrationStatusRequest._();
-  @$core.override
-  WatchECashMigrationStatusRequest createEmptyInstance() => WatchECashMigrationStatusRequest._();
-  @$core.pragma('dart2js:noInline')
-  static WatchECashMigrationStatusRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WatchECashMigrationStatusRequest>(
-          WatchECashMigrationStatusRequest.$_createMessage);
-  static WatchECashMigrationStatusRequest? _defaultInstance;
-}
-
-class WatchECashMigrationStatusResponse extends $pb.GeneratedMessage {
-  factory WatchECashMigrationStatusResponse({
-    ECashMigrationStatus? status,
-    $core.bool? heartbeat,
-  }) {
-    final result = WatchECashMigrationStatusResponse._();
-    if (status != null) result.status = status;
-    if (heartbeat != null) result.heartbeat = heartbeat;
-    return result;
-  }
-
-  WatchECashMigrationStatusResponse._();
-
-  factory WatchECashMigrationStatusResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      WatchECashMigrationStatusResponse()..mergeFromBuffer(data, registry);
-  factory WatchECashMigrationStatusResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      WatchECashMigrationStatusResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WatchECashMigrationStatusResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: WatchECashMigrationStatusResponse.$_createMessage)
-    ..aOM<ECashMigrationStatus>(1, _omitFieldNames ? '' : 'status', subBuilder: ECashMigrationStatus.$_createMessage)
-    ..aOB(2, _omitFieldNames ? '' : 'heartbeat')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  WatchECashMigrationStatusResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  WatchECashMigrationStatusResponse copyWith(void Function(WatchECashMigrationStatusResponse) updates) =>
-      super.copyWith((message) => updates(message as WatchECashMigrationStatusResponse))
-          as WatchECashMigrationStatusResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use WatchECashMigrationStatusResponse() / WatchECashMigrationStatusResponse.new instead')
-  static WatchECashMigrationStatusResponse create() => WatchECashMigrationStatusResponse._();
-  static $pb.GeneratedMessage $_createMessage() => WatchECashMigrationStatusResponse._();
-  @$core.override
-  WatchECashMigrationStatusResponse createEmptyInstance() => WatchECashMigrationStatusResponse._();
-  @$core.pragma('dart2js:noInline')
-  static WatchECashMigrationStatusResponse getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<WatchECashMigrationStatusResponse>(
-          WatchECashMigrationStatusResponse.$_createMessage);
-  static WatchECashMigrationStatusResponse? _defaultInstance;
-
-  /// Unset in a heartbeat frame.
-  @$pb.TagNumber(1)
-  ECashMigrationStatus get status => $_getN(0);
-  @$pb.TagNumber(1)
-  set status(ECashMigrationStatus value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasStatus() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearStatus() => $_clearField(1);
-  @$pb.TagNumber(1)
-  ECashMigrationStatus ensureStatus() => $_ensure(0);
-
-  /// True for an idle keepalive frame that carries no status.
-  @$pb.TagNumber(2)
-  $core.bool get heartbeat => $_getBF(1);
-  @$pb.TagNumber(2)
-  set heartbeat($core.bool value) => $_setBool(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasHeartbeat() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearHeartbeat() => $_clearField(2);
-}
-
-class ECashMigrationStatus extends $pb.GeneratedMessage {
-  factory ECashMigrationStatus({
-    $core.String? jobId,
-    $core.String? fromId,
-    $core.String? toId,
-    $core.String? phase,
-    $core.String? dataDir,
-    $fixnum.Int64? commonHeight,
-    $core.String? commonHash,
-    $core.String? sourceMagic,
-    $core.String? targetMagic,
-    $fixnum.Int64? blockFiles,
-    $fixnum.Int64? undoFiles,
-    $fixnum.Int64? recordsDone,
-    $fixnum.Int64? recordsTotal,
-    $core.bool? running,
-    $core.bool? complete,
-    $core.String? error,
-    $core.String? syncState,
-    $core.bool? pruned,
-    $fixnum.Int64? pruneHeight,
-    $core.bool? walletOnly,
-    $fixnum.Int64? startedAtUnix,
-    $core.String? recordStage,
-    $fixnum.Int64? downloadMbDone,
-    $fixnum.Int64? downloadMbTotal,
-    $core.bool? belowFork,
-  }) {
-    final result = ECashMigrationStatus._();
-    if (jobId != null) result.jobId = jobId;
-    if (fromId != null) result.fromId = fromId;
-    if (toId != null) result.toId = toId;
-    if (phase != null) result.phase = phase;
-    if (dataDir != null) result.dataDir = dataDir;
-    if (commonHeight != null) result.commonHeight = commonHeight;
-    if (commonHash != null) result.commonHash = commonHash;
-    if (sourceMagic != null) result.sourceMagic = sourceMagic;
-    if (targetMagic != null) result.targetMagic = targetMagic;
-    if (blockFiles != null) result.blockFiles = blockFiles;
-    if (undoFiles != null) result.undoFiles = undoFiles;
-    if (recordsDone != null) result.recordsDone = recordsDone;
-    if (recordsTotal != null) result.recordsTotal = recordsTotal;
-    if (running != null) result.running = running;
-    if (complete != null) result.complete = complete;
-    if (error != null) result.error = error;
-    if (syncState != null) result.syncState = syncState;
-    if (pruned != null) result.pruned = pruned;
-    if (pruneHeight != null) result.pruneHeight = pruneHeight;
-    if (walletOnly != null) result.walletOnly = walletOnly;
-    if (startedAtUnix != null) result.startedAtUnix = startedAtUnix;
-    if (recordStage != null) result.recordStage = recordStage;
-    if (downloadMbDone != null) result.downloadMbDone = downloadMbDone;
-    if (downloadMbTotal != null) result.downloadMbTotal = downloadMbTotal;
-    if (belowFork != null) result.belowFork = belowFork;
-    return result;
-  }
-
-  ECashMigrationStatus._();
-
-  factory ECashMigrationStatus.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ECashMigrationStatus()..mergeFromBuffer(data, registry);
-  factory ECashMigrationStatus.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ECashMigrationStatus()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ECashMigrationStatus',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: ECashMigrationStatus.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'jobId')
-    ..aOS(2, _omitFieldNames ? '' : 'fromId')
-    ..aOS(3, _omitFieldNames ? '' : 'toId')
-    ..aOS(4, _omitFieldNames ? '' : 'phase')
-    ..aOS(5, _omitFieldNames ? '' : 'dataDir')
-    ..aInt64(6, _omitFieldNames ? '' : 'commonHeight')
-    ..aOS(7, _omitFieldNames ? '' : 'commonHash')
-    ..aOS(8, _omitFieldNames ? '' : 'sourceMagic')
-    ..aOS(9, _omitFieldNames ? '' : 'targetMagic')
-    ..a<$fixnum.Int64>(10, _omitFieldNames ? '' : 'blockFiles', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
-    ..a<$fixnum.Int64>(11, _omitFieldNames ? '' : 'undoFiles', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
-    ..a<$fixnum.Int64>(12, _omitFieldNames ? '' : 'recordsDone', $pb.PbFieldType.OU6,
-        defaultOrMaker: $fixnum.Int64.ZERO)
-    ..a<$fixnum.Int64>(13, _omitFieldNames ? '' : 'recordsTotal', $pb.PbFieldType.OU6,
-        defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOB(14, _omitFieldNames ? '' : 'running')
-    ..aOB(15, _omitFieldNames ? '' : 'complete')
-    ..aOS(16, _omitFieldNames ? '' : 'error')
-    ..aOS(17, _omitFieldNames ? '' : 'syncState')
-    ..aOB(18, _omitFieldNames ? '' : 'pruned')
-    ..aInt64(19, _omitFieldNames ? '' : 'pruneHeight')
-    ..aOB(20, _omitFieldNames ? '' : 'walletOnly')
-    ..aInt64(21, _omitFieldNames ? '' : 'startedAtUnix')
-    ..aOS(22, _omitFieldNames ? '' : 'recordStage')
-    ..aInt64(23, _omitFieldNames ? '' : 'downloadMbDone')
-    ..aInt64(24, _omitFieldNames ? '' : 'downloadMbTotal')
-    ..aOB(25, _omitFieldNames ? '' : 'belowFork')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ECashMigrationStatus clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ECashMigrationStatus copyWith(void Function(ECashMigrationStatus) updates) =>
-      super.copyWith((message) => updates(message as ECashMigrationStatus)) as ECashMigrationStatus;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ECashMigrationStatus() / ECashMigrationStatus.new instead')
-  static ECashMigrationStatus create() => ECashMigrationStatus._();
-  static $pb.GeneratedMessage $_createMessage() => ECashMigrationStatus._();
-  @$core.override
-  ECashMigrationStatus createEmptyInstance() => ECashMigrationStatus._();
-  @$core.pragma('dart2js:noInline')
-  static ECashMigrationStatus getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ECashMigrationStatus>(ECashMigrationStatus.$_createMessage);
-  static ECashMigrationStatus? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get jobId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set jobId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasJobId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearJobId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get fromId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set fromId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasFromId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearFromId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get toId => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set toId($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasToId() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearToId() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.String get phase => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set phase($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasPhase() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearPhase() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.String get dataDir => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set dataDir($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasDataDir() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearDataDir() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $fixnum.Int64 get commonHeight => $_getI64(5);
-  @$pb.TagNumber(6)
-  set commonHeight($fixnum.Int64 value) => $_setInt64(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasCommonHeight() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearCommonHeight() => $_clearField(6);
-
-  @$pb.TagNumber(7)
-  $core.String get commonHash => $_getSZ(6);
-  @$pb.TagNumber(7)
-  set commonHash($core.String value) => $_setString(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasCommonHash() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearCommonHash() => $_clearField(7);
-
-  @$pb.TagNumber(8)
-  $core.String get sourceMagic => $_getSZ(7);
-  @$pb.TagNumber(8)
-  set sourceMagic($core.String value) => $_setString(7, value);
-  @$pb.TagNumber(8)
-  $core.bool hasSourceMagic() => $_has(7);
-  @$pb.TagNumber(8)
-  void clearSourceMagic() => $_clearField(8);
-
-  @$pb.TagNumber(9)
-  $core.String get targetMagic => $_getSZ(8);
-  @$pb.TagNumber(9)
-  set targetMagic($core.String value) => $_setString(8, value);
-  @$pb.TagNumber(9)
-  $core.bool hasTargetMagic() => $_has(8);
-  @$pb.TagNumber(9)
-  void clearTargetMagic() => $_clearField(9);
-
-  @$pb.TagNumber(10)
-  $fixnum.Int64 get blockFiles => $_getI64(9);
-  @$pb.TagNumber(10)
-  set blockFiles($fixnum.Int64 value) => $_setInt64(9, value);
-  @$pb.TagNumber(10)
-  $core.bool hasBlockFiles() => $_has(9);
-  @$pb.TagNumber(10)
-  void clearBlockFiles() => $_clearField(10);
-
-  @$pb.TagNumber(11)
-  $fixnum.Int64 get undoFiles => $_getI64(10);
-  @$pb.TagNumber(11)
-  set undoFiles($fixnum.Int64 value) => $_setInt64(10, value);
-  @$pb.TagNumber(11)
-  $core.bool hasUndoFiles() => $_has(10);
-  @$pb.TagNumber(11)
-  void clearUndoFiles() => $_clearField(11);
-
-  @$pb.TagNumber(12)
-  $fixnum.Int64 get recordsDone => $_getI64(11);
-  @$pb.TagNumber(12)
-  set recordsDone($fixnum.Int64 value) => $_setInt64(11, value);
-  @$pb.TagNumber(12)
-  $core.bool hasRecordsDone() => $_has(11);
-  @$pb.TagNumber(12)
-  void clearRecordsDone() => $_clearField(12);
-
-  @$pb.TagNumber(13)
-  $fixnum.Int64 get recordsTotal => $_getI64(12);
-  @$pb.TagNumber(13)
-  set recordsTotal($fixnum.Int64 value) => $_setInt64(12, value);
-  @$pb.TagNumber(13)
-  $core.bool hasRecordsTotal() => $_has(12);
-  @$pb.TagNumber(13)
-  void clearRecordsTotal() => $_clearField(13);
-
-  @$pb.TagNumber(14)
-  $core.bool get running => $_getBF(13);
-  @$pb.TagNumber(14)
-  set running($core.bool value) => $_setBool(13, value);
-  @$pb.TagNumber(14)
-  $core.bool hasRunning() => $_has(13);
-  @$pb.TagNumber(14)
-  void clearRunning() => $_clearField(14);
-
-  /// Local target checks passed. Network sync can continue after this point.
-  @$pb.TagNumber(15)
-  $core.bool get complete => $_getBF(14);
-  @$pb.TagNumber(15)
-  set complete($core.bool value) => $_setBool(14, value);
-  @$pb.TagNumber(15)
-  $core.bool hasComplete() => $_has(14);
-  @$pb.TagNumber(15)
-  void clearComplete() => $_clearField(15);
-
-  @$pb.TagNumber(16)
-  $core.String get error => $_getSZ(15);
-  @$pb.TagNumber(16)
-  set error($core.String value) => $_setString(15, value);
-  @$pb.TagNumber(16)
-  $core.bool hasError() => $_has(15);
-  @$pb.TagNumber(16)
-  void clearError() => $_clearField(16);
-
-  @$pb.TagNumber(17)
-  $core.String get syncState => $_getSZ(16);
-  @$pb.TagNumber(17)
-  set syncState($core.String value) => $_setString(16, value);
-  @$pb.TagNumber(17)
-  $core.bool hasSyncState() => $_has(16);
-  @$pb.TagNumber(17)
-  void clearSyncState() => $_clearField(17);
-
-  @$pb.TagNumber(18)
-  $core.bool get pruned => $_getBF(17);
-  @$pb.TagNumber(18)
-  set pruned($core.bool value) => $_setBool(17, value);
-  @$pb.TagNumber(18)
-  $core.bool hasPruned() => $_has(17);
-  @$pb.TagNumber(18)
-  void clearPruned() => $_clearField(18);
-
-  @$pb.TagNumber(19)
-  $fixnum.Int64 get pruneHeight => $_getI64(18);
-  @$pb.TagNumber(19)
-  set pruneHeight($fixnum.Int64 value) => $_setInt64(18, value);
-  @$pb.TagNumber(19)
-  $core.bool hasPruneHeight() => $_has(18);
-  @$pb.TagNumber(19)
-  void clearPruneHeight() => $_clearField(19);
-
-  @$pb.TagNumber(20)
-  $core.bool get walletOnly => $_getBF(19);
-  @$pb.TagNumber(20)
-  set walletOnly($core.bool value) => $_setBool(19, value);
-  @$pb.TagNumber(20)
-  $core.bool hasWalletOnly() => $_has(19);
-  @$pb.TagNumber(20)
-  void clearWalletOnly() => $_clearField(20);
-
-  /// Unix seconds the job started, zero before a start.
-  @$pb.TagNumber(21)
-  $fixnum.Int64 get startedAtUnix => $_getI64(20);
-  @$pb.TagNumber(21)
-  set startedAtUnix($fixnum.Int64 value) => $_setInt64(20, value);
-  @$pb.TagNumber(21)
-  $core.bool hasStartedAtUnix() => $_has(20);
-  @$pb.TagNumber(21)
-  void clearStartedAtUnix() => $_clearField(21);
-
-  /// Record conversion stage: "preflight" counts the records, "convert" writes
-  /// them. Empty before the conversion starts.
-  @$pb.TagNumber(22)
-  $core.String get recordStage => $_getSZ(21);
-  @$pb.TagNumber(22)
-  set recordStage($core.String value) => $_setString(21, value);
-  @$pb.TagNumber(22)
-  $core.bool hasRecordStage() => $_has(21);
-  @$pb.TagNumber(22)
-  void clearRecordStage() => $_clearField(22);
-
-  /// Megabytes of the target Core build. Total is -1 when the server states no
-  /// length, and both are zero when no download runs.
-  @$pb.TagNumber(23)
-  $fixnum.Int64 get downloadMbDone => $_getI64(22);
-  @$pb.TagNumber(23)
-  set downloadMbDone($fixnum.Int64 value) => $_setInt64(22, value);
-  @$pb.TagNumber(23)
-  $core.bool hasDownloadMbDone() => $_has(22);
-  @$pb.TagNumber(23)
-  void clearDownloadMbDone() => $_clearField(23);
-
-  @$pb.TagNumber(24)
-  $fixnum.Int64 get downloadMbTotal => $_getI64(23);
-  @$pb.TagNumber(24)
-  set downloadMbTotal($fixnum.Int64 value) => $_setInt64(23, value);
-  @$pb.TagNumber(24)
-  $core.bool hasDownloadMbTotal() => $_has(23);
-  @$pb.TagNumber(24)
-  void clearDownloadMbTotal() => $_clearField(24);
-
-  /// The source tip is below the fork, so the migration skips the rollback.
-  /// common_height is then the source tip.
-  @$pb.TagNumber(25)
-  $core.bool get belowFork => $_getBF(24);
-  @$pb.TagNumber(25)
-  set belowFork($core.bool value) => $_setBool(24, value);
-  @$pb.TagNumber(25)
-  $core.bool hasBelowFork() => $_has(24);
-  @$pb.TagNumber(25)
-  void clearBelowFork() => $_clearField(25);
+  static SetParanoidModeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetParanoidModeResponse>(SetParanoidModeResponse.$_createMessage);
+  static SetParanoidModeResponse? _defaultInstance;
 }
 
 class OrchestratorServiceApi {
@@ -8725,6 +7964,10 @@ class OrchestratorServiceApi {
   $async.Future<StreamLogsResponse> streamLogs($pb.ClientContext? ctx, StreamLogsRequest request) =>
       _client.invoke<StreamLogsResponse>(ctx, 'OrchestratorService', 'StreamLogs', request, StreamLogsResponse());
 
+  /// Stream the log file of a binary: the last lines first, then each new line.
+  $async.Future<StreamLogFileResponse> streamLogFile($pb.ClientContext? ctx, StreamLogFileRequest request) => _client
+      .invoke<StreamLogFileResponse>(ctx, 'OrchestratorService', 'StreamLogFile', request, StreamLogFileResponse());
+
   /// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
   $async.Future<StartWithL1Response> startWithL1($pb.ClientContext? ctx, StartWithL1Request request) =>
       _client.invoke<StartWithL1Response>(ctx, 'OrchestratorService', 'StartWithL1', request, StartWithL1Response());
@@ -8762,22 +8005,6 @@ class OrchestratorServiceApi {
           $pb.ClientContext? ctx, GetSnapshotStatusRequest request) =>
       _client.invoke<GetSnapshotStatusResponse>(
           ctx, 'OrchestratorService', 'GetSnapshotStatus', request, GetSnapshotStatusResponse());
-
-  /// The eCash network published but not switched to yet. Feeds the upgrade
-  /// prompt; pending_network_id is empty when already on the newest one.
-  $async.Future<GetPendingNetworkGenerationResponse> getPendingNetworkGeneration(
-          $pb.ClientContext? ctx, GetPendingNetworkGenerationRequest request) =>
-      _client.invoke<GetPendingNetworkGenerationResponse>(
-          ctx, 'OrchestratorService', 'GetPendingNetworkGeneration', request, GetPendingNetworkGenerationResponse());
-
-  /// Record the user's go-ahead to switch to the published eCash network.
-  /// Nothing is stopped or deleted here: the caller must restart the backends,
-  /// and the switch runs on the next start. Wallets survive, chain history and
-  /// its transactions do not — only call with the user's confirmation.
-  $async.Future<ConfirmPendingNetworkGenerationResponse> confirmPendingNetworkGeneration(
-          $pb.ClientContext? ctx, ConfirmPendingNetworkGenerationRequest request) =>
-      _client.invoke<ConfirmPendingNetworkGenerationResponse>(ctx, 'OrchestratorService',
-          'ConfirmPendingNetworkGeneration', request, ConfirmPendingNetworkGenerationResponse());
 
   /// Shutdown all running binaries.
   $async.Future<ShutdownAllResponse> shutdownAll($pb.ClientContext? ctx, ShutdownAllRequest request) =>
@@ -8925,31 +8152,6 @@ class OrchestratorServiceApi {
   $async.Future<GetForkStatusResponse> getForkStatus($pb.ClientContext? ctx, GetForkStatusRequest request) => _client
       .invoke<GetForkStatusResponse>(ctx, 'OrchestratorService', 'GetForkStatus', request, GetForkStatusResponse());
 
-  /// Read the migration plan from the daemon without changes to node files.
-  $async.Future<PreviewECashMigrationResponse> previewECashMigration(
-          $pb.ClientContext? ctx, PreviewECashMigrationRequest request) =>
-      _client.invoke<PreviewECashMigrationResponse>(
-          ctx, 'OrchestratorService', 'PreviewECashMigration', request, PreviewECashMigrationResponse());
-
-  /// Start or resume a migration that continues after the client disconnects.
-  $async.Future<StartECashMigrationResponse> startECashMigration(
-          $pb.ClientContext? ctx, StartECashMigrationRequest request) =>
-      _client.invoke<StartECashMigrationResponse>(
-          ctx, 'OrchestratorService', 'StartECashMigration', request, StartECashMigrationResponse());
-
-  /// Read the saved migration state from the daemon.
-  $async.Future<GetECashMigrationStatusResponse> getECashMigrationStatus(
-          $pb.ClientContext? ctx, GetECashMigrationStatusRequest request) =>
-      _client.invoke<GetECashMigrationStatusResponse>(
-          ctx, 'OrchestratorService', 'GetECashMigrationStatus', request, GetECashMigrationStatusResponse());
-
-  /// Stream the GetECashMigrationStatus status. The first frame holds the
-  /// status, later frames only a changed status or a heartbeat.
-  $async.Future<WatchECashMigrationStatusResponse> watchECashMigrationStatus(
-          $pb.ClientContext? ctx, WatchECashMigrationStatusRequest request) =>
-      _client.invoke<WatchECashMigrationStatusResponse>(
-          ctx, 'OrchestratorService', 'WatchECashMigrationStatus', request, WatchECashMigrationStatusResponse());
-
   /// Read the network the blocks on disk belong to, next to the one the app
   /// runs. The blocks name the chain, so a datadir from another network says so
   /// before a rollback throws the balance away.
@@ -8993,6 +8195,16 @@ class OrchestratorServiceApi {
           $pb.ClientContext? ctx, SetBallotAutoRevealRequest request) =>
       _client.invoke<SetBallotAutoRevealResponse>(
           ctx, 'OrchestratorService', 'SetBallotAutoReveal', request, SetBallotAutoRevealResponse());
+
+  /// Read whether the apps lock chains_config.json against updates.
+  $async.Future<GetParanoidModeResponse> getParanoidMode($pb.ClientContext? ctx, GetParanoidModeRequest request) =>
+      _client.invoke<GetParanoidModeResponse>(
+          ctx, 'OrchestratorService', 'GetParanoidMode', request, GetParanoidModeResponse());
+
+  /// Turn paranoid mode on or off. The apps read it at their next launch.
+  $async.Future<SetParanoidModeResponse> setParanoidMode($pb.ClientContext? ctx, SetParanoidModeRequest request) =>
+      _client.invoke<SetParanoidModeResponse>(
+          ctx, 'OrchestratorService', 'SetParanoidMode', request, SetParanoidModeResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

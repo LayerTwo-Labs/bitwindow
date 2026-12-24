@@ -208,18 +208,14 @@ void main() {
     expect(find.text('3 txs'), findsOneWidget);
     expect(find.text('1.6 sat/vB'), findsOneWidget);
 
-    final rowLeft = tester.getTopLeft(find.byType(ChainActivityTable)).dx;
-    final iconLeft = tester
-        .getTopLeft(
-          find
-              .descendant(
-                of: find.byType(ChainActivityTable),
-                matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
-              )
-              .first,
-        )
-        .dx;
-    expect(iconLeft - rowLeft, lessThanOrEqualTo(SailStyleValues.padding12));
+    final icons = find.descendant(
+      of: find.byType(ChainActivityTable),
+      matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
+    );
+    final labelLeft = tester.getTopLeft(find.text('Mempool tx')).dx;
+    final iconRight = tester.getTopRight(icons.last).dx;
+    expect(labelLeft - iconRight, SailStyleValues.padding08);
+    expect(find.widgetWithText(SailTableHeaderCell, ''), findsNothing);
   });
 
   test('the fee shows as a rate, or in sats when the size is unknown', () {
@@ -245,6 +241,34 @@ void main() {
     orchestrator.hostedError = null;
     await provider.fetch();
     expect(provider.blocksError, isNull);
+  });
+
+  test('a hosted index that refuses the connection shows the error', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    await pumpEventQueue();
+    orchestrator.hosted = ListHostedChainActivityResponse(blocks: [HostedBlock(height: 5, hash: 'b5')]);
+    await provider.fetch();
+
+    orchestrator.hostedError = connect.ConnectException(
+      connect.Code.internal,
+      'Get "http://127.0.0.1:3000/blocks": dial tcp 127.0.0.1:3000: connect: connection refused',
+    );
+    await provider.fetch();
+
+    expect(provider.blocksError, contains('connection refused'));
+    expect(provider.recentError, contains('connection refused'));
+    expect(provider.blocks.map((b) => b.height), [5]);
+  });
+
+  test('an orchestrator that boots leaves no hosted error', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    await pumpEventQueue();
+
+    orchestrator.hostedError = connect.ConnectException(connect.Code.unavailable, 'connection refused');
+    await provider.fetch();
+
+    expect(provider.blocksError, isNull);
+    expect(provider.recentError, isNull);
   });
 
   test('the hosted index is read at most once in the interval', () async {

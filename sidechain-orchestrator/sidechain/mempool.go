@@ -481,6 +481,23 @@ func SpentCoins(ctx context.Context, node Node, addresses []string) (map[string]
 	return coins, nil
 }
 
+// WalletStxos returns the get_stxos JSON of the addresses a node's own wallet
+// holds. A node that serves no get_stxos names none.
+func WalletStxos(ctx context.Context, node Node) (json.RawMessage, error) {
+	addresses, err := walletAddressList(ctx, node)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := node.CallRaw(ctx, "get_stxos", []any{addresses})
+	if rpc.LacksMethod(err) {
+		return json.RawMessage("[]"), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the spent wallet coins: %w", err)
+	}
+	return raw, nil
+}
+
 // spentCoin is one get_stxos row, written as named halves or as a pair.
 type spentCoin struct {
 	Outpoint mempoolOutpoint `json:"outpoint"`

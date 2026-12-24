@@ -69,6 +69,15 @@ abstract final class BitwindowdService {
     bitwindowdv1bitwindowd.ListAddressBookResponse.new,
   );
 
+  /// Stream ListAddressBook. The first frame holds the entries, later frames
+  /// only changed entries or a heartbeat.
+  static const watchAddressBook = connect.Spec(
+    '/$name/WatchAddressBook',
+    connect.StreamType.server,
+    googleprotobufempty.Empty.new,
+    bitwindowdv1bitwindowd.WatchAddressBookResponse.new,
+  );
+
   static const updateAddressBookEntry = connect.Spec(
     '/$name/UpdateAddressBookEntry',
     connect.StreamType.unary,
@@ -145,6 +154,15 @@ abstract final class BitwindowdService {
     connect.StreamType.server,
     googleprotobufempty.Empty.new,
     bitwindowdv1bitwindowd.WatchFireplaceStatsResponse.new,
+  );
+
+  /// The USD price of the coin of the active network, from a cache that
+  /// bitwindowd refreshes in the background.
+  static const getPrice = connect.Spec(
+    '/$name/GetPrice',
+    connect.StreamType.unary,
+    googleprotobufempty.Empty.new,
+    bitwindowdv1bitwindowd.GetPriceResponse.new,
   );
 
   /// Lists the most recent transactions, both confirmed and unconfirmed.

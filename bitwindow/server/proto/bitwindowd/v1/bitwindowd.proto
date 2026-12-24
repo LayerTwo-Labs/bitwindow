@@ -22,6 +22,9 @@ service BitwindowdService {
   // Wallet operations
   rpc CreateAddressBookEntry(CreateAddressBookEntryRequest) returns (CreateAddressBookEntryResponse);
   rpc ListAddressBook(google.protobuf.Empty) returns (ListAddressBookResponse);
+  // Stream ListAddressBook. The first frame holds the entries, later frames
+  // only changed entries or a heartbeat.
+  rpc WatchAddressBook(google.protobuf.Empty) returns (stream WatchAddressBookResponse);
   rpc UpdateAddressBookEntry(UpdateAddressBookEntryRequest) returns (google.protobuf.Empty);
   rpc DeleteAddressBookEntry(DeleteAddressBookEntryRequest) returns (google.protobuf.Empty);
 
@@ -44,6 +47,10 @@ service BitwindowdService {
   // Sends the stats, then the stats again on each change: a new block, or a
   // block or a story that leaves its window.
   rpc WatchFireplaceStats(google.protobuf.Empty) returns (stream WatchFireplaceStatsResponse);
+
+  // The USD price of the coin of the active network, from a cache that
+  // bitwindowd refreshes in the background.
+  rpc GetPrice(google.protobuf.Empty) returns (GetPriceResponse);
 
   // Non-stock Bitcoin Core RPCs
 
@@ -184,6 +191,15 @@ message ListAddressBookResponse {
   repeated AddressBookEntry entries = 1;
 }
 
+message WatchAddressBookResponse {
+  // The entries that the wallet of wallet_id sees.
+  repeated AddressBookEntry entries = 1;
+  // The active wallet when the server read the entries.
+  string wallet_id = 2;
+  // True for an idle keepalive frame that carries no entries.
+  bool heartbeat = 3;
+}
+
 message UpdateAddressBookEntryRequest {
   int64 id = 1;
   string label = 2;
@@ -269,6 +285,17 @@ message GetFireplaceStatsResponse {
   int64 transaction_count_24h = 1;
   int64 coinnews_count_7d = 2;
   int64 block_count_24h = 3;
+}
+
+message GetPriceResponse {
+  // USD price of one whole coin. Zero before the first good read.
+  double usd = 1;
+  // Unit symbol of the coin, "BTC" or "ECX".
+  string symbol = 2;
+  // Time of the last good read. Unset before it.
+  google.protobuf.Timestamp updated_at = 3;
+  // Error of the last read. Empty when it went well.
+  string error = 4;
 }
 
 message WatchFireplaceStatsResponse {
@@ -374,7 +401,7 @@ message ListMiningPoolsResponse {
   double network_hashrate = 5;
   // False on networks without a pool registry; every block is then Unknown.
   bool registry_available = 6;
-  // The registry URL, or "built-in" while the compiled-in seed is in use.
+  // The registry URL.
   string registry_source = 7;
 }
 
@@ -400,6 +427,9 @@ message RecentTransaction {
 
   // Block height of the transaction, if confirmed
   optional uint32 confirmed_in_block = 5;
+
+  // Hash of the block that holds the transaction. Empty for a mempool transaction.
+  string block_hash = 6;
 }
 
 message ListBlocksRequest {
@@ -500,8 +530,7 @@ message UpdateNetworkRequest {
   string network = 1;
   // The user's answer to must_select_datadir, when they were asked.
   string data_dir = 2;
-  // Catalog id of the picked row ("betanet"). The eCash rows share one
-  // network, so only the id names the fork. Empty falls back to network.
+  // Catalog id of the picked row. Empty falls back to network.
   string network_id = 3;
 }
 

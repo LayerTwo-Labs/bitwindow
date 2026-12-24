@@ -16,14 +16,25 @@ var _ svc.TruthcoinServiceHandler = (*Handler)(nil)
 // Common methods delegate to the embedded JSONRPCProxy; Truthcoin-specific methods are
 // implemented directly using the proxy's Client.
 type Handler struct {
-	proxy *sidechain.JSONRPCProxy
+	proxy    *sidechain.JSONRPCProxy
+	deposits *sidechain.DepositMaturity
 }
 
-func NewHandler(proxy *sidechain.JSONRPCProxy) *Handler {
-	return &Handler{proxy: proxy}
+func NewHandler(proxy *sidechain.JSONRPCProxy, deposits *sidechain.DepositMaturity) *Handler {
+	return &Handler{proxy: proxy, deposits: deposits}
 }
 
-// WalletBalance returns the local wallet balance, in sats.
+// DepositMaturityBlocks gives the mainchain blocks a deposit waits for the
+// node --network value.
+func DepositMaturityBlocks(network string) uint32 {
+	if network == "signet" {
+		return 1
+	}
+	return sidechain.DepositMaturityBlocks
+}
+
+// WalletBalance returns the local wallet balance, in sats. available leaves
+// out immature deposits.
 func (h *Handler) WalletBalance(ctx context.Context) (total, available int64, err error) {
 	var result struct {
 		TotalSats     int64 `json:"total_sats"`
@@ -32,7 +43,16 @@ func (h *Handler) WalletBalance(ctx context.Context) (total, available int64, er
 	if err := h.proxy.Client.Call(ctx, "balance", nil, &result); err != nil {
 		return 0, 0, err
 	}
-	return result.TotalSats, result.AvailableSats, nil
+	coins, err := h.proxy.GetWalletUtxos(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	_, immature, err := h.deposits.WalletCoins(ctx, coins)
+	if err != nil {
+		return 0, 0, err
+	}
+	// available also counts mempool coins, so a sum of the wallet coins cannot replace it.
+	return result.TotalSats, result.AvailableSats - immature, nil
 }
 
 // --- Common Node methods ---
@@ -111,6 +131,14 @@ func (h *Handler) GetWalletUtxos(ctx context.Context, req *pb.GetWalletUtxosRequ
 		return nil, err
 	}
 	return &pb.GetWalletUtxosResponse{UtxosJson: string(raw)}, nil
+}
+
+func (h *Handler) GetWalletStxos(ctx context.Context, req *pb.GetWalletStxosRequest) (*pb.GetWalletStxosResponse, error) {
+	raw, err := sidechain.WalletStxos(ctx, h.proxy)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetWalletStxosResponse{StxosJson: string(raw)}, nil
 }
 
 func (h *Handler) ListUtxos(ctx context.Context, req *pb.ListUtxosRequest) (*pb.ListUtxosResponse, error) {
@@ -238,6 +266,14 @@ func (h *Handler) RefreshWallet(ctx context.Context, req *pb.RefreshWalletReques
 	return &pb.RefreshWalletResponse{}, nil
 }
 
+func (h *Handler) ImportPrivateKey(ctx context.Context, req *pb.ImportPrivateKeyRequest) (*pb.ImportPrivateKeyResponse, error) {
+	var address string
+	if err := h.proxy.Client.Call(ctx, "import_private_key", []any{req.PrivateKey}, &address); err != nil {
+		return nil, err
+	}
+	return &pb.ImportPrivateKeyResponse{Address: address}, nil
+}
+
 func (h *Handler) GetTransaction(ctx context.Context, req *pb.GetTransactionRequest) (*pb.GetTransactionResponse, error) {
 	raw, err := h.proxy.Client.CallRaw(ctx, "get_transaction", []any{req.Txid})
 	if err != nil {
@@ -329,6 +365,14 @@ func (h *Handler) MarketCreate(ctx context.Context, req *pb.MarketCreateRequest)
 	return &pb.MarketCreateResponse{Txid: result.Txid}, nil
 }
 
+func (h *Handler) ListOpenPeriods(ctx context.Context, req *pb.ListOpenPeriodsRequest) (*pb.ListOpenPeriodsResponse, error) {
+	raw, err := h.proxy.Client.CallRaw(ctx, "list_open_periods_with_pricing", nil)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListOpenPeriodsResponse{PeriodsJson: string(raw)}, nil
+}
+
 func (h *Handler) MarketList(ctx context.Context, req *pb.MarketListRequest) (*pb.MarketListResponse, error) {
 	raw, err := h.proxy.Client.CallRaw(ctx, "market_list", nil)
 	if err != nil {
@@ -382,6 +426,43 @@ func (h *Handler) MarketSell(ctx context.Context, req *pb.MarketSellRequest) (*p
 		return nil, err
 	}
 	return &pb.MarketSellResponse{ResultJson: string(raw)}, nil
+}
+
+func (h *Handler) MarketBuyPreview(ctx context.Context, req *pb.MarketBuyPreviewRequest) (*pb.MarketBuyPreviewResponse, error) {
+	request := map[string]any{
+		"market_id":     req.MarketId,
+		"outcome_index": req.OutcomeIndex,
+		"shares_amount": req.SharesAmount,
+		"dry_run":       true,
+	}
+	raw, err := h.proxy.Client.CallRaw(ctx, "market_buy", []any{request})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.MarketBuyPreviewResponse{ResultJson: string(raw)}, nil
+}
+
+func (h *Handler) MarketSellPreview(ctx context.Context, req *pb.MarketSellPreviewRequest) (*pb.MarketSellPreviewResponse, error) {
+	request := map[string]any{
+		"market_id":      req.MarketId,
+		"outcome_index":  req.OutcomeIndex,
+		"shares_amount":  req.SharesAmount,
+		"seller_address": req.SellerAddress,
+		"dry_run":        true,
+	}
+	raw, err := h.proxy.Client.CallRaw(ctx, "market_sell", []any{request})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.MarketSellPreviewResponse{ResultJson: string(raw)}, nil
+}
+
+func (h *Handler) MarketPriceHistory(ctx context.Context, req *pb.MarketPriceHistoryRequest) (*pb.MarketPriceHistoryResponse, error) {
+	raw, err := h.proxy.Client.CallRaw(ctx, "market_price_history", []any{req.MarketId})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.MarketPriceHistoryResponse{PointsJson: string(raw)}, nil
 }
 
 func (h *Handler) MarketPositions(ctx context.Context, req *pb.MarketPositionsRequest) (*pb.MarketPositionsResponse, error) {
@@ -517,6 +598,14 @@ func (h *Handler) VoteVoter(ctx context.Context, req *pb.VoteVoterRequest) (*pb.
 	return &pb.VoteVoterResponse{VoterJson: optionalJSON(raw)}, nil
 }
 
+func (h *Handler) VoterAddresses(ctx context.Context, req *pb.VoterAddressesRequest) (*pb.VoterAddressesResponse, error) {
+	raw, err := h.proxy.Client.CallRaw(ctx, "voter_addresses", nil)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.VoterAddressesResponse{VotersJson: string(raw)}, nil
+}
+
 func (h *Handler) VoteVoters(ctx context.Context, req *pb.VoteVotersRequest) (*pb.VoteVotersResponse, error) {
 	raw, err := h.proxy.Client.CallRaw(ctx, "vote_voters", nil)
 	if err != nil {
@@ -533,7 +622,7 @@ func (h *Handler) VoteSubmit(ctx context.Context, req *pb.VoteSubmitRequest) (*p
 		}
 	}
 	var txid string
-	params := []any{votes, req.FeeRate}
+	params := []any{votes, req.FeeRate, req.Voter}
 	if err := h.proxy.Client.Call(ctx, "vote_submit", params, &txid); err != nil {
 		return nil, err
 	}
@@ -561,6 +650,15 @@ func (h *Handler) VotePeriod(ctx context.Context, req *pb.VotePeriodRequest) (*p
 	return &pb.VotePeriodResponse{PeriodJson: optionalJSON(raw)}, nil
 }
 
+func (h *Handler) VoteReveal(ctx context.Context, req *pb.VoteRevealRequest) (*pb.VoteRevealResponse, error) {
+	var txid string
+	params := []any{req.VotingPeriod, req.FeeRate, req.Voter}
+	if err := h.proxy.Client.Call(ctx, "vote_reveal", params, &txid); err != nil {
+		return nil, err
+	}
+	return &pb.VoteRevealResponse{Txid: txid}, nil
+}
+
 // --- Votecoin ---
 
 func (h *Handler) VotecoinTransfer(ctx context.Context, req *pb.VotecoinTransferRequest) (*pb.VotecoinTransferResponse, error) {
@@ -582,7 +680,7 @@ func (h *Handler) VotecoinBalance(ctx context.Context, req *pb.VotecoinBalanceRe
 
 func (h *Handler) TransferVotecoin(ctx context.Context, req *pb.TransferVotecoinRequest) (*pb.TransferVotecoinResponse, error) {
 	var txid string
-	params := []any{req.Dest, req.VotecoinUnits, req.FeeRate}
+	params := []any{req.Dest, req.VotecoinUnits, req.FeeRate, req.Sender}
 	if err := h.proxy.Client.Call(ctx, "transfer_votecoin", params, &txid); err != nil {
 		return nil, err
 	}

@@ -1574,6 +1574,86 @@ func (x *GetWalletUtxosResponse) GetUtxosJson() string {
 	return ""
 }
 
+type GetWalletStxosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosRequest) Reset() {
+	*x = GetWalletStxosRequest{}
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosRequest) ProtoMessage() {}
+
+func (x *GetWalletStxosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosRequest.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosRequest) Descriptor() ([]byte, []int) {
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{36}
+}
+
+type GetWalletStxosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StxosJson     string                 `protobuf:"bytes,1,opt,name=stxos_json,json=stxosJson,proto3" json:"stxos_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosResponse) Reset() {
+	*x = GetWalletStxosResponse{}
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosResponse) ProtoMessage() {}
+
+func (x *GetWalletStxosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosResponse.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosResponse) Descriptor() ([]byte, []int) {
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetWalletStxosResponse) GetStxosJson() string {
+	if x != nil {
+		return x.StxosJson
+	}
+	return ""
+}
+
 type ListUtxosRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1582,7 +1662,7 @@ type ListUtxosRequest struct {
 
 func (x *ListUtxosRequest) Reset() {
 	*x = ListUtxosRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[36]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1594,7 +1674,7 @@ func (x *ListUtxosRequest) String() string {
 func (*ListUtxosRequest) ProtoMessage() {}
 
 func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[36]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1607,7 +1687,7 @@ func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosRequest.ProtoReflect.Descriptor instead.
 func (*ListUtxosRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{36}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{38}
 }
 
 type ListUtxosResponse struct {
@@ -1619,7 +1699,7 @@ type ListUtxosResponse struct {
 
 func (x *ListUtxosResponse) Reset() {
 	*x = ListUtxosResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[37]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1711,7 @@ func (x *ListUtxosResponse) String() string {
 func (*ListUtxosResponse) ProtoMessage() {}
 
 func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[37]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1724,7 @@ func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosResponse.ProtoReflect.Descriptor instead.
 func (*ListUtxosResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{37}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListUtxosResponse) GetUtxosJson() string {
@@ -1663,7 +1743,7 @@ type RemoveFromMempoolRequest struct {
 
 func (x *RemoveFromMempoolRequest) Reset() {
 	*x = RemoveFromMempoolRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[38]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1755,7 @@ func (x *RemoveFromMempoolRequest) String() string {
 func (*RemoveFromMempoolRequest) ProtoMessage() {}
 
 func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[38]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1768,7 @@ func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolRequest.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{38}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RemoveFromMempoolRequest) GetTxid() string {
@@ -1706,7 +1786,7 @@ type RemoveFromMempoolResponse struct {
 
 func (x *RemoveFromMempoolResponse) Reset() {
 	*x = RemoveFromMempoolResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[39]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1718,7 +1798,7 @@ func (x *RemoveFromMempoolResponse) String() string {
 func (*RemoveFromMempoolResponse) ProtoMessage() {}
 
 func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[39]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +1811,7 @@ func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolResponse.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{39}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{41}
 }
 
 type GetLatestFailedWithdrawalBundleHeightRequest struct {
@@ -1742,7 +1822,7 @@ type GetLatestFailedWithdrawalBundleHeightRequest struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[40]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1754,7 +1834,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightRequest) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[40]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1767,7 +1847,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protorefle
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightRequest.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{40}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{42}
 }
 
 type GetLatestFailedWithdrawalBundleHeightResponse struct {
@@ -1780,7 +1860,7 @@ type GetLatestFailedWithdrawalBundleHeightResponse struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[41]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +1872,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightResponse) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[41]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +1885,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protorefl
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightResponse.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{41}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) GetHeight() int64 {
@@ -1823,7 +1903,7 @@ type GenerateMnemonicRequest struct {
 
 func (x *GenerateMnemonicRequest) Reset() {
 	*x = GenerateMnemonicRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[42]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1835,7 +1915,7 @@ func (x *GenerateMnemonicRequest) String() string {
 func (*GenerateMnemonicRequest) ProtoMessage() {}
 
 func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[42]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1848,7 +1928,7 @@ func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{42}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{44}
 }
 
 type GenerateMnemonicResponse struct {
@@ -1860,7 +1940,7 @@ type GenerateMnemonicResponse struct {
 
 func (x *GenerateMnemonicResponse) Reset() {
 	*x = GenerateMnemonicResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[43]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +1952,7 @@ func (x *GenerateMnemonicResponse) String() string {
 func (*GenerateMnemonicResponse) ProtoMessage() {}
 
 func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[43]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +1965,7 @@ func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{43}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GenerateMnemonicResponse) GetMnemonic() string {
@@ -1904,7 +1984,7 @@ type SetSeedFromMnemonicRequest struct {
 
 func (x *SetSeedFromMnemonicRequest) Reset() {
 	*x = SetSeedFromMnemonicRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[44]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +1996,7 @@ func (x *SetSeedFromMnemonicRequest) String() string {
 func (*SetSeedFromMnemonicRequest) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[44]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2009,7 @@ func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{44}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SetSeedFromMnemonicRequest) GetMnemonic() string {
@@ -1947,7 +2027,7 @@ type SetSeedFromMnemonicResponse struct {
 
 func (x *SetSeedFromMnemonicResponse) Reset() {
 	*x = SetSeedFromMnemonicResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[45]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1959,7 +2039,7 @@ func (x *SetSeedFromMnemonicResponse) String() string {
 func (*SetSeedFromMnemonicResponse) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[45]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1972,7 +2052,7 @@ func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{45}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{47}
 }
 
 type CallRawRequest struct {
@@ -1985,7 +2065,7 @@ type CallRawRequest struct {
 
 func (x *CallRawRequest) Reset() {
 	*x = CallRawRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[46]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1997,7 +2077,7 @@ func (x *CallRawRequest) String() string {
 func (*CallRawRequest) ProtoMessage() {}
 
 func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[46]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2010,7 +2090,7 @@ func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawRequest.ProtoReflect.Descriptor instead.
 func (*CallRawRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{46}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CallRawRequest) GetMethod() string {
@@ -2036,7 +2116,7 @@ type CallRawResponse struct {
 
 func (x *CallRawResponse) Reset() {
 	*x = CallRawResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[47]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +2128,7 @@ func (x *CallRawResponse) String() string {
 func (*CallRawResponse) ProtoMessage() {}
 
 func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[47]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +2141,7 @@ func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawResponse.ProtoReflect.Descriptor instead.
 func (*CallRawResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{47}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CallRawResponse) GetResultJson() string {
@@ -2080,7 +2160,7 @@ type GetBitAssetDataRequest struct {
 
 func (x *GetBitAssetDataRequest) Reset() {
 	*x = GetBitAssetDataRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[48]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2092,7 +2172,7 @@ func (x *GetBitAssetDataRequest) String() string {
 func (*GetBitAssetDataRequest) ProtoMessage() {}
 
 func (x *GetBitAssetDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[48]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2105,7 +2185,7 @@ func (x *GetBitAssetDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBitAssetDataRequest.ProtoReflect.Descriptor instead.
 func (*GetBitAssetDataRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{48}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetBitAssetDataRequest) GetAssetId() string {
@@ -2124,7 +2204,7 @@ type GetBitAssetDataResponse struct {
 
 func (x *GetBitAssetDataResponse) Reset() {
 	*x = GetBitAssetDataResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[49]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2216,7 @@ func (x *GetBitAssetDataResponse) String() string {
 func (*GetBitAssetDataResponse) ProtoMessage() {}
 
 func (x *GetBitAssetDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[49]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2229,7 @@ func (x *GetBitAssetDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBitAssetDataResponse.ProtoReflect.Descriptor instead.
 func (*GetBitAssetDataResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{49}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetBitAssetDataResponse) GetDataJson() string {
@@ -2167,7 +2247,7 @@ type ListBitAssetsRequest struct {
 
 func (x *ListBitAssetsRequest) Reset() {
 	*x = ListBitAssetsRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[50]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2179,7 +2259,7 @@ func (x *ListBitAssetsRequest) String() string {
 func (*ListBitAssetsRequest) ProtoMessage() {}
 
 func (x *ListBitAssetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[50]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2192,7 +2272,7 @@ func (x *ListBitAssetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBitAssetsRequest.ProtoReflect.Descriptor instead.
 func (*ListBitAssetsRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{50}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{52}
 }
 
 type ListBitAssetsResponse struct {
@@ -2204,7 +2284,7 @@ type ListBitAssetsResponse struct {
 
 func (x *ListBitAssetsResponse) Reset() {
 	*x = ListBitAssetsResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[51]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2216,7 +2296,7 @@ func (x *ListBitAssetsResponse) String() string {
 func (*ListBitAssetsResponse) ProtoMessage() {}
 
 func (x *ListBitAssetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[51]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2229,7 +2309,7 @@ func (x *ListBitAssetsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBitAssetsResponse.ProtoReflect.Descriptor instead.
 func (*ListBitAssetsResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{51}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListBitAssetsResponse) GetBitassetsJson() string {
@@ -2250,7 +2330,7 @@ type RegisterBitAssetRequest struct {
 
 func (x *RegisterBitAssetRequest) Reset() {
 	*x = RegisterBitAssetRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[52]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2262,7 +2342,7 @@ func (x *RegisterBitAssetRequest) String() string {
 func (*RegisterBitAssetRequest) ProtoMessage() {}
 
 func (x *RegisterBitAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[52]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2275,7 +2355,7 @@ func (x *RegisterBitAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterBitAssetRequest.ProtoReflect.Descriptor instead.
 func (*RegisterBitAssetRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{52}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *RegisterBitAssetRequest) GetPlaintextName() string {
@@ -2308,7 +2388,7 @@ type RegisterBitAssetResponse struct {
 
 func (x *RegisterBitAssetResponse) Reset() {
 	*x = RegisterBitAssetResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[53]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2320,7 +2400,7 @@ func (x *RegisterBitAssetResponse) String() string {
 func (*RegisterBitAssetResponse) ProtoMessage() {}
 
 func (x *RegisterBitAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[53]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2333,7 +2413,7 @@ func (x *RegisterBitAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterBitAssetResponse.ProtoReflect.Descriptor instead.
 func (*RegisterBitAssetResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{53}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RegisterBitAssetResponse) GetTxid() string {
@@ -2352,7 +2432,7 @@ type ReserveBitAssetRequest struct {
 
 func (x *ReserveBitAssetRequest) Reset() {
 	*x = ReserveBitAssetRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[54]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2364,7 +2444,7 @@ func (x *ReserveBitAssetRequest) String() string {
 func (*ReserveBitAssetRequest) ProtoMessage() {}
 
 func (x *ReserveBitAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[54]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2377,7 +2457,7 @@ func (x *ReserveBitAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReserveBitAssetRequest.ProtoReflect.Descriptor instead.
 func (*ReserveBitAssetRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{54}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ReserveBitAssetRequest) GetName() string {
@@ -2396,7 +2476,7 @@ type ReserveBitAssetResponse struct {
 
 func (x *ReserveBitAssetResponse) Reset() {
 	*x = ReserveBitAssetResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[55]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2408,7 +2488,7 @@ func (x *ReserveBitAssetResponse) String() string {
 func (*ReserveBitAssetResponse) ProtoMessage() {}
 
 func (x *ReserveBitAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[55]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2421,7 +2501,7 @@ func (x *ReserveBitAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReserveBitAssetResponse.ProtoReflect.Descriptor instead.
 func (*ReserveBitAssetResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{55}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ReserveBitAssetResponse) GetTxid() string {
@@ -2443,7 +2523,7 @@ type TransferBitAssetRequest struct {
 
 func (x *TransferBitAssetRequest) Reset() {
 	*x = TransferBitAssetRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[56]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2535,7 @@ func (x *TransferBitAssetRequest) String() string {
 func (*TransferBitAssetRequest) ProtoMessage() {}
 
 func (x *TransferBitAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[56]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2548,7 @@ func (x *TransferBitAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferBitAssetRequest.ProtoReflect.Descriptor instead.
 func (*TransferBitAssetRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{56}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TransferBitAssetRequest) GetAssetId() string {
@@ -2508,7 +2588,7 @@ type TransferBitAssetResponse struct {
 
 func (x *TransferBitAssetResponse) Reset() {
 	*x = TransferBitAssetResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[57]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +2600,7 @@ func (x *TransferBitAssetResponse) String() string {
 func (*TransferBitAssetResponse) ProtoMessage() {}
 
 func (x *TransferBitAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[57]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +2613,7 @@ func (x *TransferBitAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferBitAssetResponse.ProtoReflect.Descriptor instead.
 func (*TransferBitAssetResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{57}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *TransferBitAssetResponse) GetTxid() string {
@@ -2551,7 +2631,7 @@ type GetNewEncryptionKeyRequest struct {
 
 func (x *GetNewEncryptionKeyRequest) Reset() {
 	*x = GetNewEncryptionKeyRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[58]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2563,7 +2643,7 @@ func (x *GetNewEncryptionKeyRequest) String() string {
 func (*GetNewEncryptionKeyRequest) ProtoMessage() {}
 
 func (x *GetNewEncryptionKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[58]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2576,7 +2656,7 @@ func (x *GetNewEncryptionKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewEncryptionKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetNewEncryptionKeyRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{58}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{60}
 }
 
 type GetNewEncryptionKeyResponse struct {
@@ -2588,7 +2668,7 @@ type GetNewEncryptionKeyResponse struct {
 
 func (x *GetNewEncryptionKeyResponse) Reset() {
 	*x = GetNewEncryptionKeyResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[59]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2600,7 +2680,7 @@ func (x *GetNewEncryptionKeyResponse) String() string {
 func (*GetNewEncryptionKeyResponse) ProtoMessage() {}
 
 func (x *GetNewEncryptionKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[59]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2613,7 +2693,7 @@ func (x *GetNewEncryptionKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewEncryptionKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetNewEncryptionKeyResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{59}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetNewEncryptionKeyResponse) GetKey() string {
@@ -2631,7 +2711,7 @@ type GetNewVerifyingKeyRequest struct {
 
 func (x *GetNewVerifyingKeyRequest) Reset() {
 	*x = GetNewVerifyingKeyRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[60]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2643,7 +2723,7 @@ func (x *GetNewVerifyingKeyRequest) String() string {
 func (*GetNewVerifyingKeyRequest) ProtoMessage() {}
 
 func (x *GetNewVerifyingKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[60]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2656,7 +2736,7 @@ func (x *GetNewVerifyingKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewVerifyingKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetNewVerifyingKeyRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{60}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{62}
 }
 
 type GetNewVerifyingKeyResponse struct {
@@ -2668,7 +2748,7 @@ type GetNewVerifyingKeyResponse struct {
 
 func (x *GetNewVerifyingKeyResponse) Reset() {
 	*x = GetNewVerifyingKeyResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[61]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2680,7 +2760,7 @@ func (x *GetNewVerifyingKeyResponse) String() string {
 func (*GetNewVerifyingKeyResponse) ProtoMessage() {}
 
 func (x *GetNewVerifyingKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[61]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2693,7 +2773,7 @@ func (x *GetNewVerifyingKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewVerifyingKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetNewVerifyingKeyResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{61}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetNewVerifyingKeyResponse) GetKey() string {
@@ -2713,7 +2793,7 @@ type DecryptMsgRequest struct {
 
 func (x *DecryptMsgRequest) Reset() {
 	*x = DecryptMsgRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[62]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2725,7 +2805,7 @@ func (x *DecryptMsgRequest) String() string {
 func (*DecryptMsgRequest) ProtoMessage() {}
 
 func (x *DecryptMsgRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[62]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2738,7 +2818,7 @@ func (x *DecryptMsgRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecryptMsgRequest.ProtoReflect.Descriptor instead.
 func (*DecryptMsgRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{62}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DecryptMsgRequest) GetCiphertext() string {
@@ -2764,7 +2844,7 @@ type DecryptMsgResponse struct {
 
 func (x *DecryptMsgResponse) Reset() {
 	*x = DecryptMsgResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[63]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2776,7 +2856,7 @@ func (x *DecryptMsgResponse) String() string {
 func (*DecryptMsgResponse) ProtoMessage() {}
 
 func (x *DecryptMsgResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[63]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2789,7 +2869,7 @@ func (x *DecryptMsgResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecryptMsgResponse.ProtoReflect.Descriptor instead.
 func (*DecryptMsgResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{63}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *DecryptMsgResponse) GetPlaintext() string {
@@ -2809,7 +2889,7 @@ type EncryptMsgRequest struct {
 
 func (x *EncryptMsgRequest) Reset() {
 	*x = EncryptMsgRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[64]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2821,7 +2901,7 @@ func (x *EncryptMsgRequest) String() string {
 func (*EncryptMsgRequest) ProtoMessage() {}
 
 func (x *EncryptMsgRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[64]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2834,7 +2914,7 @@ func (x *EncryptMsgRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EncryptMsgRequest.ProtoReflect.Descriptor instead.
 func (*EncryptMsgRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{64}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *EncryptMsgRequest) GetMsg() string {
@@ -2860,7 +2940,7 @@ type EncryptMsgResponse struct {
 
 func (x *EncryptMsgResponse) Reset() {
 	*x = EncryptMsgResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[65]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2872,7 +2952,7 @@ func (x *EncryptMsgResponse) String() string {
 func (*EncryptMsgResponse) ProtoMessage() {}
 
 func (x *EncryptMsgResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[65]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2885,7 +2965,7 @@ func (x *EncryptMsgResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EncryptMsgResponse.ProtoReflect.Descriptor instead.
 func (*EncryptMsgResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{65}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *EncryptMsgResponse) GetCiphertext() string {
@@ -2905,7 +2985,7 @@ type SignArbitraryMsgRequest struct {
 
 func (x *SignArbitraryMsgRequest) Reset() {
 	*x = SignArbitraryMsgRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[66]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2917,7 +2997,7 @@ func (x *SignArbitraryMsgRequest) String() string {
 func (*SignArbitraryMsgRequest) ProtoMessage() {}
 
 func (x *SignArbitraryMsgRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[66]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2930,7 +3010,7 @@ func (x *SignArbitraryMsgRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignArbitraryMsgRequest.ProtoReflect.Descriptor instead.
 func (*SignArbitraryMsgRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{66}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SignArbitraryMsgRequest) GetMsg() string {
@@ -2956,7 +3036,7 @@ type SignArbitraryMsgResponse struct {
 
 func (x *SignArbitraryMsgResponse) Reset() {
 	*x = SignArbitraryMsgResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[67]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2968,7 +3048,7 @@ func (x *SignArbitraryMsgResponse) String() string {
 func (*SignArbitraryMsgResponse) ProtoMessage() {}
 
 func (x *SignArbitraryMsgResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[67]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2981,7 +3061,7 @@ func (x *SignArbitraryMsgResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignArbitraryMsgResponse.ProtoReflect.Descriptor instead.
 func (*SignArbitraryMsgResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{67}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SignArbitraryMsgResponse) GetSignature() string {
@@ -3001,7 +3081,7 @@ type SignArbitraryMsgAsAddrRequest struct {
 
 func (x *SignArbitraryMsgAsAddrRequest) Reset() {
 	*x = SignArbitraryMsgAsAddrRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[68]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3013,7 +3093,7 @@ func (x *SignArbitraryMsgAsAddrRequest) String() string {
 func (*SignArbitraryMsgAsAddrRequest) ProtoMessage() {}
 
 func (x *SignArbitraryMsgAsAddrRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[68]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3026,7 +3106,7 @@ func (x *SignArbitraryMsgAsAddrRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignArbitraryMsgAsAddrRequest.ProtoReflect.Descriptor instead.
 func (*SignArbitraryMsgAsAddrRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{68}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SignArbitraryMsgAsAddrRequest) GetMsg() string {
@@ -3053,7 +3133,7 @@ type SignArbitraryMsgAsAddrResponse struct {
 
 func (x *SignArbitraryMsgAsAddrResponse) Reset() {
 	*x = SignArbitraryMsgAsAddrResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[69]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3065,7 +3145,7 @@ func (x *SignArbitraryMsgAsAddrResponse) String() string {
 func (*SignArbitraryMsgAsAddrResponse) ProtoMessage() {}
 
 func (x *SignArbitraryMsgAsAddrResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[69]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3078,7 +3158,7 @@ func (x *SignArbitraryMsgAsAddrResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignArbitraryMsgAsAddrResponse.ProtoReflect.Descriptor instead.
 func (*SignArbitraryMsgAsAddrResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{69}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *SignArbitraryMsgAsAddrResponse) GetVerifyingKey() string {
@@ -3106,7 +3186,7 @@ type VerifySignatureRequest struct {
 
 func (x *VerifySignatureRequest) Reset() {
 	*x = VerifySignatureRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[70]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3118,7 +3198,7 @@ func (x *VerifySignatureRequest) String() string {
 func (*VerifySignatureRequest) ProtoMessage() {}
 
 func (x *VerifySignatureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[70]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3131,7 +3211,7 @@ func (x *VerifySignatureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifySignatureRequest.ProtoReflect.Descriptor instead.
 func (*VerifySignatureRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{70}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *VerifySignatureRequest) GetMsg() string {
@@ -3164,7 +3244,7 @@ type VerifySignatureResponse struct {
 
 func (x *VerifySignatureResponse) Reset() {
 	*x = VerifySignatureResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[71]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3176,7 +3256,7 @@ func (x *VerifySignatureResponse) String() string {
 func (*VerifySignatureResponse) ProtoMessage() {}
 
 func (x *VerifySignatureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[71]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3189,7 +3269,7 @@ func (x *VerifySignatureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifySignatureResponse.ProtoReflect.Descriptor instead.
 func (*VerifySignatureResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{71}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *VerifySignatureResponse) GetValid() bool {
@@ -3207,7 +3287,7 @@ type GetWalletAddressesRequest struct {
 
 func (x *GetWalletAddressesRequest) Reset() {
 	*x = GetWalletAddressesRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[72]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3219,7 +3299,7 @@ func (x *GetWalletAddressesRequest) String() string {
 func (*GetWalletAddressesRequest) ProtoMessage() {}
 
 func (x *GetWalletAddressesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[72]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3232,7 +3312,7 @@ func (x *GetWalletAddressesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletAddressesRequest.ProtoReflect.Descriptor instead.
 func (*GetWalletAddressesRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{72}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{74}
 }
 
 type GetWalletAddressesResponse struct {
@@ -3244,7 +3324,7 @@ type GetWalletAddressesResponse struct {
 
 func (x *GetWalletAddressesResponse) Reset() {
 	*x = GetWalletAddressesResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[73]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3256,7 +3336,7 @@ func (x *GetWalletAddressesResponse) String() string {
 func (*GetWalletAddressesResponse) ProtoMessage() {}
 
 func (x *GetWalletAddressesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[73]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3269,7 +3349,7 @@ func (x *GetWalletAddressesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletAddressesResponse.ProtoReflect.Descriptor instead.
 func (*GetWalletAddressesResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{73}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *GetWalletAddressesResponse) GetAddresses() []string {
@@ -3287,7 +3367,7 @@ type MyUnconfirmedUtxosRequest struct {
 
 func (x *MyUnconfirmedUtxosRequest) Reset() {
 	*x = MyUnconfirmedUtxosRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[74]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3299,7 +3379,7 @@ func (x *MyUnconfirmedUtxosRequest) String() string {
 func (*MyUnconfirmedUtxosRequest) ProtoMessage() {}
 
 func (x *MyUnconfirmedUtxosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[74]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3312,7 +3392,7 @@ func (x *MyUnconfirmedUtxosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MyUnconfirmedUtxosRequest.ProtoReflect.Descriptor instead.
 func (*MyUnconfirmedUtxosRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{74}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{76}
 }
 
 type MyUnconfirmedUtxosResponse struct {
@@ -3324,7 +3404,7 @@ type MyUnconfirmedUtxosResponse struct {
 
 func (x *MyUnconfirmedUtxosResponse) Reset() {
 	*x = MyUnconfirmedUtxosResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[75]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3336,7 +3416,7 @@ func (x *MyUnconfirmedUtxosResponse) String() string {
 func (*MyUnconfirmedUtxosResponse) ProtoMessage() {}
 
 func (x *MyUnconfirmedUtxosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[75]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3349,7 +3429,7 @@ func (x *MyUnconfirmedUtxosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MyUnconfirmedUtxosResponse.ProtoReflect.Descriptor instead.
 func (*MyUnconfirmedUtxosResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{75}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *MyUnconfirmedUtxosResponse) GetUtxosJson() string {
@@ -3367,7 +3447,7 @@ type OpenapiSchemaRequest struct {
 
 func (x *OpenapiSchemaRequest) Reset() {
 	*x = OpenapiSchemaRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[76]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3379,7 +3459,7 @@ func (x *OpenapiSchemaRequest) String() string {
 func (*OpenapiSchemaRequest) ProtoMessage() {}
 
 func (x *OpenapiSchemaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[76]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3392,7 +3472,7 @@ func (x *OpenapiSchemaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenapiSchemaRequest.ProtoReflect.Descriptor instead.
 func (*OpenapiSchemaRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{76}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{78}
 }
 
 type OpenapiSchemaResponse struct {
@@ -3404,7 +3484,7 @@ type OpenapiSchemaResponse struct {
 
 func (x *OpenapiSchemaResponse) Reset() {
 	*x = OpenapiSchemaResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[77]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3416,7 +3496,7 @@ func (x *OpenapiSchemaResponse) String() string {
 func (*OpenapiSchemaResponse) ProtoMessage() {}
 
 func (x *OpenapiSchemaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[77]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3429,7 +3509,7 @@ func (x *OpenapiSchemaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenapiSchemaResponse.ProtoReflect.Descriptor instead.
 func (*OpenapiSchemaResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{77}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *OpenapiSchemaResponse) GetSchemaJson() string {
@@ -3450,7 +3530,7 @@ type AmmBurnRequest struct {
 
 func (x *AmmBurnRequest) Reset() {
 	*x = AmmBurnRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[78]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3462,7 +3542,7 @@ func (x *AmmBurnRequest) String() string {
 func (*AmmBurnRequest) ProtoMessage() {}
 
 func (x *AmmBurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[78]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3475,7 +3555,7 @@ func (x *AmmBurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AmmBurnRequest.ProtoReflect.Descriptor instead.
 func (*AmmBurnRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{78}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *AmmBurnRequest) GetAsset0() string {
@@ -3508,7 +3588,7 @@ type AmmBurnResponse struct {
 
 func (x *AmmBurnResponse) Reset() {
 	*x = AmmBurnResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[79]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3520,7 +3600,7 @@ func (x *AmmBurnResponse) String() string {
 func (*AmmBurnResponse) ProtoMessage() {}
 
 func (x *AmmBurnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[79]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3533,7 +3613,7 @@ func (x *AmmBurnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AmmBurnResponse.ProtoReflect.Descriptor instead.
 func (*AmmBurnResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{79}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *AmmBurnResponse) GetTxid() string {
@@ -3555,7 +3635,7 @@ type AmmMintRequest struct {
 
 func (x *AmmMintRequest) Reset() {
 	*x = AmmMintRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[80]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3567,7 +3647,7 @@ func (x *AmmMintRequest) String() string {
 func (*AmmMintRequest) ProtoMessage() {}
 
 func (x *AmmMintRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[80]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3580,7 +3660,7 @@ func (x *AmmMintRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AmmMintRequest.ProtoReflect.Descriptor instead.
 func (*AmmMintRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{80}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *AmmMintRequest) GetAsset0() string {
@@ -3620,7 +3700,7 @@ type AmmMintResponse struct {
 
 func (x *AmmMintResponse) Reset() {
 	*x = AmmMintResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[81]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3632,7 +3712,7 @@ func (x *AmmMintResponse) String() string {
 func (*AmmMintResponse) ProtoMessage() {}
 
 func (x *AmmMintResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[81]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3645,7 +3725,7 @@ func (x *AmmMintResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AmmMintResponse.ProtoReflect.Descriptor instead.
 func (*AmmMintResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{81}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *AmmMintResponse) GetTxid() string {
@@ -3666,7 +3746,7 @@ type AmmSwapRequest struct {
 
 func (x *AmmSwapRequest) Reset() {
 	*x = AmmSwapRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[82]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3678,7 +3758,7 @@ func (x *AmmSwapRequest) String() string {
 func (*AmmSwapRequest) ProtoMessage() {}
 
 func (x *AmmSwapRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[82]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3691,7 +3771,7 @@ func (x *AmmSwapRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AmmSwapRequest.ProtoReflect.Descriptor instead.
 func (*AmmSwapRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{82}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *AmmSwapRequest) GetAssetSpend() string {
@@ -3724,7 +3804,7 @@ type AmmSwapResponse struct {
 
 func (x *AmmSwapResponse) Reset() {
 	*x = AmmSwapResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[83]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3736,7 +3816,7 @@ func (x *AmmSwapResponse) String() string {
 func (*AmmSwapResponse) ProtoMessage() {}
 
 func (x *AmmSwapResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[83]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3749,7 +3829,7 @@ func (x *AmmSwapResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AmmSwapResponse.ProtoReflect.Descriptor instead.
 func (*AmmSwapResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{83}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *AmmSwapResponse) GetAmountReceive() int64 {
@@ -3769,7 +3849,7 @@ type GetAmmPoolStateRequest struct {
 
 func (x *GetAmmPoolStateRequest) Reset() {
 	*x = GetAmmPoolStateRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[84]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3781,7 +3861,7 @@ func (x *GetAmmPoolStateRequest) String() string {
 func (*GetAmmPoolStateRequest) ProtoMessage() {}
 
 func (x *GetAmmPoolStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[84]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3794,7 +3874,7 @@ func (x *GetAmmPoolStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAmmPoolStateRequest.ProtoReflect.Descriptor instead.
 func (*GetAmmPoolStateRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{84}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *GetAmmPoolStateRequest) GetAsset0() string {
@@ -3820,7 +3900,7 @@ type GetAmmPoolStateResponse struct {
 
 func (x *GetAmmPoolStateResponse) Reset() {
 	*x = GetAmmPoolStateResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[85]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3832,7 +3912,7 @@ func (x *GetAmmPoolStateResponse) String() string {
 func (*GetAmmPoolStateResponse) ProtoMessage() {}
 
 func (x *GetAmmPoolStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[85]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3845,7 +3925,7 @@ func (x *GetAmmPoolStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAmmPoolStateResponse.ProtoReflect.Descriptor instead.
 func (*GetAmmPoolStateResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{85}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *GetAmmPoolStateResponse) GetPoolStateJson() string {
@@ -3865,7 +3945,7 @@ type GetAmmPriceRequest struct {
 
 func (x *GetAmmPriceRequest) Reset() {
 	*x = GetAmmPriceRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[86]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3877,7 +3957,7 @@ func (x *GetAmmPriceRequest) String() string {
 func (*GetAmmPriceRequest) ProtoMessage() {}
 
 func (x *GetAmmPriceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[86]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3890,7 +3970,7 @@ func (x *GetAmmPriceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAmmPriceRequest.ProtoReflect.Descriptor instead.
 func (*GetAmmPriceRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{86}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *GetAmmPriceRequest) GetBase() string {
@@ -3916,7 +3996,7 @@ type GetAmmPriceResponse struct {
 
 func (x *GetAmmPriceResponse) Reset() {
 	*x = GetAmmPriceResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[87]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3928,7 +4008,7 @@ func (x *GetAmmPriceResponse) String() string {
 func (*GetAmmPriceResponse) ProtoMessage() {}
 
 func (x *GetAmmPriceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[87]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3941,7 +4021,7 @@ func (x *GetAmmPriceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAmmPriceResponse.ProtoReflect.Descriptor instead.
 func (*GetAmmPriceResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{87}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GetAmmPriceResponse) GetPriceJson() string {
@@ -3961,7 +4041,7 @@ type DutchAuctionBidRequest struct {
 
 func (x *DutchAuctionBidRequest) Reset() {
 	*x = DutchAuctionBidRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[88]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3973,7 +4053,7 @@ func (x *DutchAuctionBidRequest) String() string {
 func (*DutchAuctionBidRequest) ProtoMessage() {}
 
 func (x *DutchAuctionBidRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[88]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3986,7 +4066,7 @@ func (x *DutchAuctionBidRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionBidRequest.ProtoReflect.Descriptor instead.
 func (*DutchAuctionBidRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{88}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *DutchAuctionBidRequest) GetDutchAuctionId() string {
@@ -4012,7 +4092,7 @@ type DutchAuctionBidResponse struct {
 
 func (x *DutchAuctionBidResponse) Reset() {
 	*x = DutchAuctionBidResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[89]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4024,7 +4104,7 @@ func (x *DutchAuctionBidResponse) String() string {
 func (*DutchAuctionBidResponse) ProtoMessage() {}
 
 func (x *DutchAuctionBidResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[89]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4037,7 +4117,7 @@ func (x *DutchAuctionBidResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionBidResponse.ProtoReflect.Descriptor instead.
 func (*DutchAuctionBidResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{89}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *DutchAuctionBidResponse) GetBaseAmount() int64 {
@@ -4056,7 +4136,7 @@ type DutchAuctionCollectRequest struct {
 
 func (x *DutchAuctionCollectRequest) Reset() {
 	*x = DutchAuctionCollectRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[90]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4068,7 +4148,7 @@ func (x *DutchAuctionCollectRequest) String() string {
 func (*DutchAuctionCollectRequest) ProtoMessage() {}
 
 func (x *DutchAuctionCollectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[90]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4081,7 +4161,7 @@ func (x *DutchAuctionCollectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionCollectRequest.ProtoReflect.Descriptor instead.
 func (*DutchAuctionCollectRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{90}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *DutchAuctionCollectRequest) GetDutchAuctionId() string {
@@ -4101,7 +4181,7 @@ type DutchAuctionCollectResponse struct {
 
 func (x *DutchAuctionCollectResponse) Reset() {
 	*x = DutchAuctionCollectResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[91]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4113,7 +4193,7 @@ func (x *DutchAuctionCollectResponse) String() string {
 func (*DutchAuctionCollectResponse) ProtoMessage() {}
 
 func (x *DutchAuctionCollectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[91]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4126,7 +4206,7 @@ func (x *DutchAuctionCollectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionCollectResponse.ProtoReflect.Descriptor instead.
 func (*DutchAuctionCollectResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{91}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *DutchAuctionCollectResponse) GetBaseAmount() int64 {
@@ -4158,7 +4238,7 @@ type DutchAuctionCreateRequest struct {
 
 func (x *DutchAuctionCreateRequest) Reset() {
 	*x = DutchAuctionCreateRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[92]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4170,7 +4250,7 @@ func (x *DutchAuctionCreateRequest) String() string {
 func (*DutchAuctionCreateRequest) ProtoMessage() {}
 
 func (x *DutchAuctionCreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[92]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4183,7 +4263,7 @@ func (x *DutchAuctionCreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionCreateRequest.ProtoReflect.Descriptor instead.
 func (*DutchAuctionCreateRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{92}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *DutchAuctionCreateRequest) GetStartBlock() int64 {
@@ -4244,7 +4324,7 @@ type DutchAuctionCreateResponse struct {
 
 func (x *DutchAuctionCreateResponse) Reset() {
 	*x = DutchAuctionCreateResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[93]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4256,7 +4336,7 @@ func (x *DutchAuctionCreateResponse) String() string {
 func (*DutchAuctionCreateResponse) ProtoMessage() {}
 
 func (x *DutchAuctionCreateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[93]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4269,7 +4349,7 @@ func (x *DutchAuctionCreateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionCreateResponse.ProtoReflect.Descriptor instead.
 func (*DutchAuctionCreateResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{93}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *DutchAuctionCreateResponse) GetTxid() string {
@@ -4287,7 +4367,7 @@ type DutchAuctionsRequest struct {
 
 func (x *DutchAuctionsRequest) Reset() {
 	*x = DutchAuctionsRequest{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[94]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4299,7 +4379,7 @@ func (x *DutchAuctionsRequest) String() string {
 func (*DutchAuctionsRequest) ProtoMessage() {}
 
 func (x *DutchAuctionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[94]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4312,7 +4392,7 @@ func (x *DutchAuctionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionsRequest.ProtoReflect.Descriptor instead.
 func (*DutchAuctionsRequest) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{94}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{96}
 }
 
 type DutchAuctionsResponse struct {
@@ -4324,7 +4404,7 @@ type DutchAuctionsResponse struct {
 
 func (x *DutchAuctionsResponse) Reset() {
 	*x = DutchAuctionsResponse{}
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[95]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4336,7 +4416,7 @@ func (x *DutchAuctionsResponse) String() string {
 func (*DutchAuctionsResponse) ProtoMessage() {}
 
 func (x *DutchAuctionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitassets_v1_bitassets_proto_msgTypes[95]
+	mi := &file_bitassets_v1_bitassets_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4349,7 +4429,7 @@ func (x *DutchAuctionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DutchAuctionsResponse.ProtoReflect.Descriptor instead.
 func (*DutchAuctionsResponse) Descriptor() ([]byte, []int) {
-	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{95}
+	return file_bitassets_v1_bitassets_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *DutchAuctionsResponse) GetAuctionsJson() string {
@@ -4443,7 +4523,11 @@ const file_bitassets_v1_bitassets_proto_rawDesc = "" +
 	"\x15GetWalletUtxosRequest\"7\n" +
 	"\x16GetWalletUtxosResponse\x12\x1d\n" +
 	"\n" +
-	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x12\n" +
+	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x17\n" +
+	"\x15GetWalletStxosRequest\"7\n" +
+	"\x16GetWalletStxosResponse\x12\x1d\n" +
+	"\n" +
+	"stxos_json\x18\x01 \x01(\tR\tstxosJson\"\x12\n" +
 	"\x10ListUtxosRequest\"2\n" +
 	"\x11ListUtxosResponse\x12\x1d\n" +
 	"\n" +
@@ -4599,7 +4683,7 @@ const file_bitassets_v1_bitassets_proto_rawDesc = "" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x16\n" +
 	"\x14DutchAuctionsRequest\"<\n" +
 	"\x15DutchAuctionsResponse\x12#\n" +
-	"\rauctions_json\x18\x01 \x01(\tR\fauctionsJson2\xad#\n" +
+	"\rauctions_json\x18\x01 \x01(\tR\fauctionsJson2\x8a$\n" +
 	"\x10BitAssetsService\x12O\n" +
 	"\n" +
 	"GetBalance\x12\x1f.bitassets.v1.GetBalanceRequest\x1a .bitassets.v1.GetBalanceResponse\x12X\n" +
@@ -4620,7 +4704,8 @@ const file_bitassets_v1_bitassets_proto_rawDesc = "" +
 	"\x19GetBestMainchainBlockHash\x12..bitassets.v1.GetBestMainchainBlockHashRequest\x1a/.bitassets.v1.GetBestMainchainBlockHashResponse\x12|\n" +
 	"\x19GetBestSidechainBlockHash\x12..bitassets.v1.GetBestSidechainBlockHashRequest\x1a/.bitassets.v1.GetBestSidechainBlockHashResponse\x12a\n" +
 	"\x10GetBmmInclusions\x12%.bitassets.v1.GetBmmInclusionsRequest\x1a&.bitassets.v1.GetBmmInclusionsResponse\x12[\n" +
-	"\x0eGetWalletUtxos\x12#.bitassets.v1.GetWalletUtxosRequest\x1a$.bitassets.v1.GetWalletUtxosResponse\x12L\n" +
+	"\x0eGetWalletUtxos\x12#.bitassets.v1.GetWalletUtxosRequest\x1a$.bitassets.v1.GetWalletUtxosResponse\x12[\n" +
+	"\x0eGetWalletStxos\x12#.bitassets.v1.GetWalletStxosRequest\x1a$.bitassets.v1.GetWalletStxosResponse\x12L\n" +
 	"\tListUtxos\x12\x1e.bitassets.v1.ListUtxosRequest\x1a\x1f.bitassets.v1.ListUtxosResponse\x12d\n" +
 	"\x11RemoveFromMempool\x12&.bitassets.v1.RemoveFromMempoolRequest\x1a'.bitassets.v1.RemoveFromMempoolResponse\x12\xa0\x01\n" +
 	"%GetLatestFailedWithdrawalBundleHeight\x12:.bitassets.v1.GetLatestFailedWithdrawalBundleHeightRequest\x1a;.bitassets.v1.GetLatestFailedWithdrawalBundleHeightResponse\x12a\n" +
@@ -4667,7 +4752,7 @@ func file_bitassets_v1_bitassets_proto_rawDescGZIP() []byte {
 	return file_bitassets_v1_bitassets_proto_rawDescData
 }
 
-var file_bitassets_v1_bitassets_proto_msgTypes = make([]protoimpl.MessageInfo, 96)
+var file_bitassets_v1_bitassets_proto_msgTypes = make([]protoimpl.MessageInfo, 98)
 var file_bitassets_v1_bitassets_proto_goTypes = []any{
 	(*GetBalanceRequest)(nil),                             // 0: bitassets.v1.GetBalanceRequest
 	(*GetBalanceResponse)(nil),                            // 1: bitassets.v1.GetBalanceResponse
@@ -4705,66 +4790,68 @@ var file_bitassets_v1_bitassets_proto_goTypes = []any{
 	(*GetBmmInclusionsResponse)(nil),                      // 33: bitassets.v1.GetBmmInclusionsResponse
 	(*GetWalletUtxosRequest)(nil),                         // 34: bitassets.v1.GetWalletUtxosRequest
 	(*GetWalletUtxosResponse)(nil),                        // 35: bitassets.v1.GetWalletUtxosResponse
-	(*ListUtxosRequest)(nil),                              // 36: bitassets.v1.ListUtxosRequest
-	(*ListUtxosResponse)(nil),                             // 37: bitassets.v1.ListUtxosResponse
-	(*RemoveFromMempoolRequest)(nil),                      // 38: bitassets.v1.RemoveFromMempoolRequest
-	(*RemoveFromMempoolResponse)(nil),                     // 39: bitassets.v1.RemoveFromMempoolResponse
-	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 40: bitassets.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 41: bitassets.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	(*GenerateMnemonicRequest)(nil),                       // 42: bitassets.v1.GenerateMnemonicRequest
-	(*GenerateMnemonicResponse)(nil),                      // 43: bitassets.v1.GenerateMnemonicResponse
-	(*SetSeedFromMnemonicRequest)(nil),                    // 44: bitassets.v1.SetSeedFromMnemonicRequest
-	(*SetSeedFromMnemonicResponse)(nil),                   // 45: bitassets.v1.SetSeedFromMnemonicResponse
-	(*CallRawRequest)(nil),                                // 46: bitassets.v1.CallRawRequest
-	(*CallRawResponse)(nil),                               // 47: bitassets.v1.CallRawResponse
-	(*GetBitAssetDataRequest)(nil),                        // 48: bitassets.v1.GetBitAssetDataRequest
-	(*GetBitAssetDataResponse)(nil),                       // 49: bitassets.v1.GetBitAssetDataResponse
-	(*ListBitAssetsRequest)(nil),                          // 50: bitassets.v1.ListBitAssetsRequest
-	(*ListBitAssetsResponse)(nil),                         // 51: bitassets.v1.ListBitAssetsResponse
-	(*RegisterBitAssetRequest)(nil),                       // 52: bitassets.v1.RegisterBitAssetRequest
-	(*RegisterBitAssetResponse)(nil),                      // 53: bitassets.v1.RegisterBitAssetResponse
-	(*ReserveBitAssetRequest)(nil),                        // 54: bitassets.v1.ReserveBitAssetRequest
-	(*ReserveBitAssetResponse)(nil),                       // 55: bitassets.v1.ReserveBitAssetResponse
-	(*TransferBitAssetRequest)(nil),                       // 56: bitassets.v1.TransferBitAssetRequest
-	(*TransferBitAssetResponse)(nil),                      // 57: bitassets.v1.TransferBitAssetResponse
-	(*GetNewEncryptionKeyRequest)(nil),                    // 58: bitassets.v1.GetNewEncryptionKeyRequest
-	(*GetNewEncryptionKeyResponse)(nil),                   // 59: bitassets.v1.GetNewEncryptionKeyResponse
-	(*GetNewVerifyingKeyRequest)(nil),                     // 60: bitassets.v1.GetNewVerifyingKeyRequest
-	(*GetNewVerifyingKeyResponse)(nil),                    // 61: bitassets.v1.GetNewVerifyingKeyResponse
-	(*DecryptMsgRequest)(nil),                             // 62: bitassets.v1.DecryptMsgRequest
-	(*DecryptMsgResponse)(nil),                            // 63: bitassets.v1.DecryptMsgResponse
-	(*EncryptMsgRequest)(nil),                             // 64: bitassets.v1.EncryptMsgRequest
-	(*EncryptMsgResponse)(nil),                            // 65: bitassets.v1.EncryptMsgResponse
-	(*SignArbitraryMsgRequest)(nil),                       // 66: bitassets.v1.SignArbitraryMsgRequest
-	(*SignArbitraryMsgResponse)(nil),                      // 67: bitassets.v1.SignArbitraryMsgResponse
-	(*SignArbitraryMsgAsAddrRequest)(nil),                 // 68: bitassets.v1.SignArbitraryMsgAsAddrRequest
-	(*SignArbitraryMsgAsAddrResponse)(nil),                // 69: bitassets.v1.SignArbitraryMsgAsAddrResponse
-	(*VerifySignatureRequest)(nil),                        // 70: bitassets.v1.VerifySignatureRequest
-	(*VerifySignatureResponse)(nil),                       // 71: bitassets.v1.VerifySignatureResponse
-	(*GetWalletAddressesRequest)(nil),                     // 72: bitassets.v1.GetWalletAddressesRequest
-	(*GetWalletAddressesResponse)(nil),                    // 73: bitassets.v1.GetWalletAddressesResponse
-	(*MyUnconfirmedUtxosRequest)(nil),                     // 74: bitassets.v1.MyUnconfirmedUtxosRequest
-	(*MyUnconfirmedUtxosResponse)(nil),                    // 75: bitassets.v1.MyUnconfirmedUtxosResponse
-	(*OpenapiSchemaRequest)(nil),                          // 76: bitassets.v1.OpenapiSchemaRequest
-	(*OpenapiSchemaResponse)(nil),                         // 77: bitassets.v1.OpenapiSchemaResponse
-	(*AmmBurnRequest)(nil),                                // 78: bitassets.v1.AmmBurnRequest
-	(*AmmBurnResponse)(nil),                               // 79: bitassets.v1.AmmBurnResponse
-	(*AmmMintRequest)(nil),                                // 80: bitassets.v1.AmmMintRequest
-	(*AmmMintResponse)(nil),                               // 81: bitassets.v1.AmmMintResponse
-	(*AmmSwapRequest)(nil),                                // 82: bitassets.v1.AmmSwapRequest
-	(*AmmSwapResponse)(nil),                               // 83: bitassets.v1.AmmSwapResponse
-	(*GetAmmPoolStateRequest)(nil),                        // 84: bitassets.v1.GetAmmPoolStateRequest
-	(*GetAmmPoolStateResponse)(nil),                       // 85: bitassets.v1.GetAmmPoolStateResponse
-	(*GetAmmPriceRequest)(nil),                            // 86: bitassets.v1.GetAmmPriceRequest
-	(*GetAmmPriceResponse)(nil),                           // 87: bitassets.v1.GetAmmPriceResponse
-	(*DutchAuctionBidRequest)(nil),                        // 88: bitassets.v1.DutchAuctionBidRequest
-	(*DutchAuctionBidResponse)(nil),                       // 89: bitassets.v1.DutchAuctionBidResponse
-	(*DutchAuctionCollectRequest)(nil),                    // 90: bitassets.v1.DutchAuctionCollectRequest
-	(*DutchAuctionCollectResponse)(nil),                   // 91: bitassets.v1.DutchAuctionCollectResponse
-	(*DutchAuctionCreateRequest)(nil),                     // 92: bitassets.v1.DutchAuctionCreateRequest
-	(*DutchAuctionCreateResponse)(nil),                    // 93: bitassets.v1.DutchAuctionCreateResponse
-	(*DutchAuctionsRequest)(nil),                          // 94: bitassets.v1.DutchAuctionsRequest
-	(*DutchAuctionsResponse)(nil),                         // 95: bitassets.v1.DutchAuctionsResponse
+	(*GetWalletStxosRequest)(nil),                         // 36: bitassets.v1.GetWalletStxosRequest
+	(*GetWalletStxosResponse)(nil),                        // 37: bitassets.v1.GetWalletStxosResponse
+	(*ListUtxosRequest)(nil),                              // 38: bitassets.v1.ListUtxosRequest
+	(*ListUtxosResponse)(nil),                             // 39: bitassets.v1.ListUtxosResponse
+	(*RemoveFromMempoolRequest)(nil),                      // 40: bitassets.v1.RemoveFromMempoolRequest
+	(*RemoveFromMempoolResponse)(nil),                     // 41: bitassets.v1.RemoveFromMempoolResponse
+	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 42: bitassets.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 43: bitassets.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	(*GenerateMnemonicRequest)(nil),                       // 44: bitassets.v1.GenerateMnemonicRequest
+	(*GenerateMnemonicResponse)(nil),                      // 45: bitassets.v1.GenerateMnemonicResponse
+	(*SetSeedFromMnemonicRequest)(nil),                    // 46: bitassets.v1.SetSeedFromMnemonicRequest
+	(*SetSeedFromMnemonicResponse)(nil),                   // 47: bitassets.v1.SetSeedFromMnemonicResponse
+	(*CallRawRequest)(nil),                                // 48: bitassets.v1.CallRawRequest
+	(*CallRawResponse)(nil),                               // 49: bitassets.v1.CallRawResponse
+	(*GetBitAssetDataRequest)(nil),                        // 50: bitassets.v1.GetBitAssetDataRequest
+	(*GetBitAssetDataResponse)(nil),                       // 51: bitassets.v1.GetBitAssetDataResponse
+	(*ListBitAssetsRequest)(nil),                          // 52: bitassets.v1.ListBitAssetsRequest
+	(*ListBitAssetsResponse)(nil),                         // 53: bitassets.v1.ListBitAssetsResponse
+	(*RegisterBitAssetRequest)(nil),                       // 54: bitassets.v1.RegisterBitAssetRequest
+	(*RegisterBitAssetResponse)(nil),                      // 55: bitassets.v1.RegisterBitAssetResponse
+	(*ReserveBitAssetRequest)(nil),                        // 56: bitassets.v1.ReserveBitAssetRequest
+	(*ReserveBitAssetResponse)(nil),                       // 57: bitassets.v1.ReserveBitAssetResponse
+	(*TransferBitAssetRequest)(nil),                       // 58: bitassets.v1.TransferBitAssetRequest
+	(*TransferBitAssetResponse)(nil),                      // 59: bitassets.v1.TransferBitAssetResponse
+	(*GetNewEncryptionKeyRequest)(nil),                    // 60: bitassets.v1.GetNewEncryptionKeyRequest
+	(*GetNewEncryptionKeyResponse)(nil),                   // 61: bitassets.v1.GetNewEncryptionKeyResponse
+	(*GetNewVerifyingKeyRequest)(nil),                     // 62: bitassets.v1.GetNewVerifyingKeyRequest
+	(*GetNewVerifyingKeyResponse)(nil),                    // 63: bitassets.v1.GetNewVerifyingKeyResponse
+	(*DecryptMsgRequest)(nil),                             // 64: bitassets.v1.DecryptMsgRequest
+	(*DecryptMsgResponse)(nil),                            // 65: bitassets.v1.DecryptMsgResponse
+	(*EncryptMsgRequest)(nil),                             // 66: bitassets.v1.EncryptMsgRequest
+	(*EncryptMsgResponse)(nil),                            // 67: bitassets.v1.EncryptMsgResponse
+	(*SignArbitraryMsgRequest)(nil),                       // 68: bitassets.v1.SignArbitraryMsgRequest
+	(*SignArbitraryMsgResponse)(nil),                      // 69: bitassets.v1.SignArbitraryMsgResponse
+	(*SignArbitraryMsgAsAddrRequest)(nil),                 // 70: bitassets.v1.SignArbitraryMsgAsAddrRequest
+	(*SignArbitraryMsgAsAddrResponse)(nil),                // 71: bitassets.v1.SignArbitraryMsgAsAddrResponse
+	(*VerifySignatureRequest)(nil),                        // 72: bitassets.v1.VerifySignatureRequest
+	(*VerifySignatureResponse)(nil),                       // 73: bitassets.v1.VerifySignatureResponse
+	(*GetWalletAddressesRequest)(nil),                     // 74: bitassets.v1.GetWalletAddressesRequest
+	(*GetWalletAddressesResponse)(nil),                    // 75: bitassets.v1.GetWalletAddressesResponse
+	(*MyUnconfirmedUtxosRequest)(nil),                     // 76: bitassets.v1.MyUnconfirmedUtxosRequest
+	(*MyUnconfirmedUtxosResponse)(nil),                    // 77: bitassets.v1.MyUnconfirmedUtxosResponse
+	(*OpenapiSchemaRequest)(nil),                          // 78: bitassets.v1.OpenapiSchemaRequest
+	(*OpenapiSchemaResponse)(nil),                         // 79: bitassets.v1.OpenapiSchemaResponse
+	(*AmmBurnRequest)(nil),                                // 80: bitassets.v1.AmmBurnRequest
+	(*AmmBurnResponse)(nil),                               // 81: bitassets.v1.AmmBurnResponse
+	(*AmmMintRequest)(nil),                                // 82: bitassets.v1.AmmMintRequest
+	(*AmmMintResponse)(nil),                               // 83: bitassets.v1.AmmMintResponse
+	(*AmmSwapRequest)(nil),                                // 84: bitassets.v1.AmmSwapRequest
+	(*AmmSwapResponse)(nil),                               // 85: bitassets.v1.AmmSwapResponse
+	(*GetAmmPoolStateRequest)(nil),                        // 86: bitassets.v1.GetAmmPoolStateRequest
+	(*GetAmmPoolStateResponse)(nil),                       // 87: bitassets.v1.GetAmmPoolStateResponse
+	(*GetAmmPriceRequest)(nil),                            // 88: bitassets.v1.GetAmmPriceRequest
+	(*GetAmmPriceResponse)(nil),                           // 89: bitassets.v1.GetAmmPriceResponse
+	(*DutchAuctionBidRequest)(nil),                        // 90: bitassets.v1.DutchAuctionBidRequest
+	(*DutchAuctionBidResponse)(nil),                       // 91: bitassets.v1.DutchAuctionBidResponse
+	(*DutchAuctionCollectRequest)(nil),                    // 92: bitassets.v1.DutchAuctionCollectRequest
+	(*DutchAuctionCollectResponse)(nil),                   // 93: bitassets.v1.DutchAuctionCollectResponse
+	(*DutchAuctionCreateRequest)(nil),                     // 94: bitassets.v1.DutchAuctionCreateRequest
+	(*DutchAuctionCreateResponse)(nil),                    // 95: bitassets.v1.DutchAuctionCreateResponse
+	(*DutchAuctionsRequest)(nil),                          // 96: bitassets.v1.DutchAuctionsRequest
+	(*DutchAuctionsResponse)(nil),                         // 97: bitassets.v1.DutchAuctionsResponse
 }
 var file_bitassets_v1_bitassets_proto_depIdxs = []int32{
 	0,  // 0: bitassets.v1.BitAssetsService.GetBalance:input_type -> bitassets.v1.GetBalanceRequest
@@ -4785,86 +4872,88 @@ var file_bitassets_v1_bitassets_proto_depIdxs = []int32{
 	30, // 15: bitassets.v1.BitAssetsService.GetBestSidechainBlockHash:input_type -> bitassets.v1.GetBestSidechainBlockHashRequest
 	32, // 16: bitassets.v1.BitAssetsService.GetBmmInclusions:input_type -> bitassets.v1.GetBmmInclusionsRequest
 	34, // 17: bitassets.v1.BitAssetsService.GetWalletUtxos:input_type -> bitassets.v1.GetWalletUtxosRequest
-	36, // 18: bitassets.v1.BitAssetsService.ListUtxos:input_type -> bitassets.v1.ListUtxosRequest
-	38, // 19: bitassets.v1.BitAssetsService.RemoveFromMempool:input_type -> bitassets.v1.RemoveFromMempoolRequest
-	40, // 20: bitassets.v1.BitAssetsService.GetLatestFailedWithdrawalBundleHeight:input_type -> bitassets.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	42, // 21: bitassets.v1.BitAssetsService.GenerateMnemonic:input_type -> bitassets.v1.GenerateMnemonicRequest
-	44, // 22: bitassets.v1.BitAssetsService.SetSeedFromMnemonic:input_type -> bitassets.v1.SetSeedFromMnemonicRequest
-	46, // 23: bitassets.v1.BitAssetsService.CallRaw:input_type -> bitassets.v1.CallRawRequest
-	48, // 24: bitassets.v1.BitAssetsService.GetBitAssetData:input_type -> bitassets.v1.GetBitAssetDataRequest
-	50, // 25: bitassets.v1.BitAssetsService.ListBitAssets:input_type -> bitassets.v1.ListBitAssetsRequest
-	52, // 26: bitassets.v1.BitAssetsService.RegisterBitAsset:input_type -> bitassets.v1.RegisterBitAssetRequest
-	54, // 27: bitassets.v1.BitAssetsService.ReserveBitAsset:input_type -> bitassets.v1.ReserveBitAssetRequest
-	56, // 28: bitassets.v1.BitAssetsService.TransferBitAsset:input_type -> bitassets.v1.TransferBitAssetRequest
-	58, // 29: bitassets.v1.BitAssetsService.GetNewEncryptionKey:input_type -> bitassets.v1.GetNewEncryptionKeyRequest
-	60, // 30: bitassets.v1.BitAssetsService.GetNewVerifyingKey:input_type -> bitassets.v1.GetNewVerifyingKeyRequest
-	62, // 31: bitassets.v1.BitAssetsService.DecryptMsg:input_type -> bitassets.v1.DecryptMsgRequest
-	64, // 32: bitassets.v1.BitAssetsService.EncryptMsg:input_type -> bitassets.v1.EncryptMsgRequest
-	66, // 33: bitassets.v1.BitAssetsService.SignArbitraryMsg:input_type -> bitassets.v1.SignArbitraryMsgRequest
-	68, // 34: bitassets.v1.BitAssetsService.SignArbitraryMsgAsAddr:input_type -> bitassets.v1.SignArbitraryMsgAsAddrRequest
-	70, // 35: bitassets.v1.BitAssetsService.VerifySignature:input_type -> bitassets.v1.VerifySignatureRequest
-	72, // 36: bitassets.v1.BitAssetsService.GetWalletAddresses:input_type -> bitassets.v1.GetWalletAddressesRequest
-	74, // 37: bitassets.v1.BitAssetsService.MyUnconfirmedUtxos:input_type -> bitassets.v1.MyUnconfirmedUtxosRequest
-	76, // 38: bitassets.v1.BitAssetsService.OpenapiSchema:input_type -> bitassets.v1.OpenapiSchemaRequest
-	78, // 39: bitassets.v1.BitAssetsService.AmmBurn:input_type -> bitassets.v1.AmmBurnRequest
-	80, // 40: bitassets.v1.BitAssetsService.AmmMint:input_type -> bitassets.v1.AmmMintRequest
-	82, // 41: bitassets.v1.BitAssetsService.AmmSwap:input_type -> bitassets.v1.AmmSwapRequest
-	84, // 42: bitassets.v1.BitAssetsService.GetAmmPoolState:input_type -> bitassets.v1.GetAmmPoolStateRequest
-	86, // 43: bitassets.v1.BitAssetsService.GetAmmPrice:input_type -> bitassets.v1.GetAmmPriceRequest
-	88, // 44: bitassets.v1.BitAssetsService.DutchAuctionBid:input_type -> bitassets.v1.DutchAuctionBidRequest
-	90, // 45: bitassets.v1.BitAssetsService.DutchAuctionCollect:input_type -> bitassets.v1.DutchAuctionCollectRequest
-	92, // 46: bitassets.v1.BitAssetsService.DutchAuctionCreate:input_type -> bitassets.v1.DutchAuctionCreateRequest
-	94, // 47: bitassets.v1.BitAssetsService.DutchAuctions:input_type -> bitassets.v1.DutchAuctionsRequest
-	1,  // 48: bitassets.v1.BitAssetsService.GetBalance:output_type -> bitassets.v1.GetBalanceResponse
-	3,  // 49: bitassets.v1.BitAssetsService.GetBlockCount:output_type -> bitassets.v1.GetBlockCountResponse
-	5,  // 50: bitassets.v1.BitAssetsService.Stop:output_type -> bitassets.v1.StopResponse
-	7,  // 51: bitassets.v1.BitAssetsService.GetNewAddress:output_type -> bitassets.v1.GetNewAddressResponse
-	9,  // 52: bitassets.v1.BitAssetsService.Withdraw:output_type -> bitassets.v1.WithdrawResponse
-	11, // 53: bitassets.v1.BitAssetsService.Transfer:output_type -> bitassets.v1.TransferResponse
-	13, // 54: bitassets.v1.BitAssetsService.GetSidechainWealth:output_type -> bitassets.v1.GetSidechainWealthResponse
-	15, // 55: bitassets.v1.BitAssetsService.CreateDeposit:output_type -> bitassets.v1.CreateDepositResponse
-	17, // 56: bitassets.v1.BitAssetsService.GetPendingWithdrawalBundle:output_type -> bitassets.v1.GetPendingWithdrawalBundleResponse
-	19, // 57: bitassets.v1.BitAssetsService.ConnectPeer:output_type -> bitassets.v1.ConnectPeerResponse
-	21, // 58: bitassets.v1.BitAssetsService.ForgetPeer:output_type -> bitassets.v1.ForgetPeerResponse
-	23, // 59: bitassets.v1.BitAssetsService.ListPeers:output_type -> bitassets.v1.ListPeersResponse
-	25, // 60: bitassets.v1.BitAssetsService.Mine:output_type -> bitassets.v1.MineResponse
-	27, // 61: bitassets.v1.BitAssetsService.GetBlock:output_type -> bitassets.v1.GetBlockResponse
-	29, // 62: bitassets.v1.BitAssetsService.GetBestMainchainBlockHash:output_type -> bitassets.v1.GetBestMainchainBlockHashResponse
-	31, // 63: bitassets.v1.BitAssetsService.GetBestSidechainBlockHash:output_type -> bitassets.v1.GetBestSidechainBlockHashResponse
-	33, // 64: bitassets.v1.BitAssetsService.GetBmmInclusions:output_type -> bitassets.v1.GetBmmInclusionsResponse
-	35, // 65: bitassets.v1.BitAssetsService.GetWalletUtxos:output_type -> bitassets.v1.GetWalletUtxosResponse
-	37, // 66: bitassets.v1.BitAssetsService.ListUtxos:output_type -> bitassets.v1.ListUtxosResponse
-	39, // 67: bitassets.v1.BitAssetsService.RemoveFromMempool:output_type -> bitassets.v1.RemoveFromMempoolResponse
-	41, // 68: bitassets.v1.BitAssetsService.GetLatestFailedWithdrawalBundleHeight:output_type -> bitassets.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	43, // 69: bitassets.v1.BitAssetsService.GenerateMnemonic:output_type -> bitassets.v1.GenerateMnemonicResponse
-	45, // 70: bitassets.v1.BitAssetsService.SetSeedFromMnemonic:output_type -> bitassets.v1.SetSeedFromMnemonicResponse
-	47, // 71: bitassets.v1.BitAssetsService.CallRaw:output_type -> bitassets.v1.CallRawResponse
-	49, // 72: bitassets.v1.BitAssetsService.GetBitAssetData:output_type -> bitassets.v1.GetBitAssetDataResponse
-	51, // 73: bitassets.v1.BitAssetsService.ListBitAssets:output_type -> bitassets.v1.ListBitAssetsResponse
-	53, // 74: bitassets.v1.BitAssetsService.RegisterBitAsset:output_type -> bitassets.v1.RegisterBitAssetResponse
-	55, // 75: bitassets.v1.BitAssetsService.ReserveBitAsset:output_type -> bitassets.v1.ReserveBitAssetResponse
-	57, // 76: bitassets.v1.BitAssetsService.TransferBitAsset:output_type -> bitassets.v1.TransferBitAssetResponse
-	59, // 77: bitassets.v1.BitAssetsService.GetNewEncryptionKey:output_type -> bitassets.v1.GetNewEncryptionKeyResponse
-	61, // 78: bitassets.v1.BitAssetsService.GetNewVerifyingKey:output_type -> bitassets.v1.GetNewVerifyingKeyResponse
-	63, // 79: bitassets.v1.BitAssetsService.DecryptMsg:output_type -> bitassets.v1.DecryptMsgResponse
-	65, // 80: bitassets.v1.BitAssetsService.EncryptMsg:output_type -> bitassets.v1.EncryptMsgResponse
-	67, // 81: bitassets.v1.BitAssetsService.SignArbitraryMsg:output_type -> bitassets.v1.SignArbitraryMsgResponse
-	69, // 82: bitassets.v1.BitAssetsService.SignArbitraryMsgAsAddr:output_type -> bitassets.v1.SignArbitraryMsgAsAddrResponse
-	71, // 83: bitassets.v1.BitAssetsService.VerifySignature:output_type -> bitassets.v1.VerifySignatureResponse
-	73, // 84: bitassets.v1.BitAssetsService.GetWalletAddresses:output_type -> bitassets.v1.GetWalletAddressesResponse
-	75, // 85: bitassets.v1.BitAssetsService.MyUnconfirmedUtxos:output_type -> bitassets.v1.MyUnconfirmedUtxosResponse
-	77, // 86: bitassets.v1.BitAssetsService.OpenapiSchema:output_type -> bitassets.v1.OpenapiSchemaResponse
-	79, // 87: bitassets.v1.BitAssetsService.AmmBurn:output_type -> bitassets.v1.AmmBurnResponse
-	81, // 88: bitassets.v1.BitAssetsService.AmmMint:output_type -> bitassets.v1.AmmMintResponse
-	83, // 89: bitassets.v1.BitAssetsService.AmmSwap:output_type -> bitassets.v1.AmmSwapResponse
-	85, // 90: bitassets.v1.BitAssetsService.GetAmmPoolState:output_type -> bitassets.v1.GetAmmPoolStateResponse
-	87, // 91: bitassets.v1.BitAssetsService.GetAmmPrice:output_type -> bitassets.v1.GetAmmPriceResponse
-	89, // 92: bitassets.v1.BitAssetsService.DutchAuctionBid:output_type -> bitassets.v1.DutchAuctionBidResponse
-	91, // 93: bitassets.v1.BitAssetsService.DutchAuctionCollect:output_type -> bitassets.v1.DutchAuctionCollectResponse
-	93, // 94: bitassets.v1.BitAssetsService.DutchAuctionCreate:output_type -> bitassets.v1.DutchAuctionCreateResponse
-	95, // 95: bitassets.v1.BitAssetsService.DutchAuctions:output_type -> bitassets.v1.DutchAuctionsResponse
-	48, // [48:96] is the sub-list for method output_type
-	0,  // [0:48] is the sub-list for method input_type
+	36, // 18: bitassets.v1.BitAssetsService.GetWalletStxos:input_type -> bitassets.v1.GetWalletStxosRequest
+	38, // 19: bitassets.v1.BitAssetsService.ListUtxos:input_type -> bitassets.v1.ListUtxosRequest
+	40, // 20: bitassets.v1.BitAssetsService.RemoveFromMempool:input_type -> bitassets.v1.RemoveFromMempoolRequest
+	42, // 21: bitassets.v1.BitAssetsService.GetLatestFailedWithdrawalBundleHeight:input_type -> bitassets.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	44, // 22: bitassets.v1.BitAssetsService.GenerateMnemonic:input_type -> bitassets.v1.GenerateMnemonicRequest
+	46, // 23: bitassets.v1.BitAssetsService.SetSeedFromMnemonic:input_type -> bitassets.v1.SetSeedFromMnemonicRequest
+	48, // 24: bitassets.v1.BitAssetsService.CallRaw:input_type -> bitassets.v1.CallRawRequest
+	50, // 25: bitassets.v1.BitAssetsService.GetBitAssetData:input_type -> bitassets.v1.GetBitAssetDataRequest
+	52, // 26: bitassets.v1.BitAssetsService.ListBitAssets:input_type -> bitassets.v1.ListBitAssetsRequest
+	54, // 27: bitassets.v1.BitAssetsService.RegisterBitAsset:input_type -> bitassets.v1.RegisterBitAssetRequest
+	56, // 28: bitassets.v1.BitAssetsService.ReserveBitAsset:input_type -> bitassets.v1.ReserveBitAssetRequest
+	58, // 29: bitassets.v1.BitAssetsService.TransferBitAsset:input_type -> bitassets.v1.TransferBitAssetRequest
+	60, // 30: bitassets.v1.BitAssetsService.GetNewEncryptionKey:input_type -> bitassets.v1.GetNewEncryptionKeyRequest
+	62, // 31: bitassets.v1.BitAssetsService.GetNewVerifyingKey:input_type -> bitassets.v1.GetNewVerifyingKeyRequest
+	64, // 32: bitassets.v1.BitAssetsService.DecryptMsg:input_type -> bitassets.v1.DecryptMsgRequest
+	66, // 33: bitassets.v1.BitAssetsService.EncryptMsg:input_type -> bitassets.v1.EncryptMsgRequest
+	68, // 34: bitassets.v1.BitAssetsService.SignArbitraryMsg:input_type -> bitassets.v1.SignArbitraryMsgRequest
+	70, // 35: bitassets.v1.BitAssetsService.SignArbitraryMsgAsAddr:input_type -> bitassets.v1.SignArbitraryMsgAsAddrRequest
+	72, // 36: bitassets.v1.BitAssetsService.VerifySignature:input_type -> bitassets.v1.VerifySignatureRequest
+	74, // 37: bitassets.v1.BitAssetsService.GetWalletAddresses:input_type -> bitassets.v1.GetWalletAddressesRequest
+	76, // 38: bitassets.v1.BitAssetsService.MyUnconfirmedUtxos:input_type -> bitassets.v1.MyUnconfirmedUtxosRequest
+	78, // 39: bitassets.v1.BitAssetsService.OpenapiSchema:input_type -> bitassets.v1.OpenapiSchemaRequest
+	80, // 40: bitassets.v1.BitAssetsService.AmmBurn:input_type -> bitassets.v1.AmmBurnRequest
+	82, // 41: bitassets.v1.BitAssetsService.AmmMint:input_type -> bitassets.v1.AmmMintRequest
+	84, // 42: bitassets.v1.BitAssetsService.AmmSwap:input_type -> bitassets.v1.AmmSwapRequest
+	86, // 43: bitassets.v1.BitAssetsService.GetAmmPoolState:input_type -> bitassets.v1.GetAmmPoolStateRequest
+	88, // 44: bitassets.v1.BitAssetsService.GetAmmPrice:input_type -> bitassets.v1.GetAmmPriceRequest
+	90, // 45: bitassets.v1.BitAssetsService.DutchAuctionBid:input_type -> bitassets.v1.DutchAuctionBidRequest
+	92, // 46: bitassets.v1.BitAssetsService.DutchAuctionCollect:input_type -> bitassets.v1.DutchAuctionCollectRequest
+	94, // 47: bitassets.v1.BitAssetsService.DutchAuctionCreate:input_type -> bitassets.v1.DutchAuctionCreateRequest
+	96, // 48: bitassets.v1.BitAssetsService.DutchAuctions:input_type -> bitassets.v1.DutchAuctionsRequest
+	1,  // 49: bitassets.v1.BitAssetsService.GetBalance:output_type -> bitassets.v1.GetBalanceResponse
+	3,  // 50: bitassets.v1.BitAssetsService.GetBlockCount:output_type -> bitassets.v1.GetBlockCountResponse
+	5,  // 51: bitassets.v1.BitAssetsService.Stop:output_type -> bitassets.v1.StopResponse
+	7,  // 52: bitassets.v1.BitAssetsService.GetNewAddress:output_type -> bitassets.v1.GetNewAddressResponse
+	9,  // 53: bitassets.v1.BitAssetsService.Withdraw:output_type -> bitassets.v1.WithdrawResponse
+	11, // 54: bitassets.v1.BitAssetsService.Transfer:output_type -> bitassets.v1.TransferResponse
+	13, // 55: bitassets.v1.BitAssetsService.GetSidechainWealth:output_type -> bitassets.v1.GetSidechainWealthResponse
+	15, // 56: bitassets.v1.BitAssetsService.CreateDeposit:output_type -> bitassets.v1.CreateDepositResponse
+	17, // 57: bitassets.v1.BitAssetsService.GetPendingWithdrawalBundle:output_type -> bitassets.v1.GetPendingWithdrawalBundleResponse
+	19, // 58: bitassets.v1.BitAssetsService.ConnectPeer:output_type -> bitassets.v1.ConnectPeerResponse
+	21, // 59: bitassets.v1.BitAssetsService.ForgetPeer:output_type -> bitassets.v1.ForgetPeerResponse
+	23, // 60: bitassets.v1.BitAssetsService.ListPeers:output_type -> bitassets.v1.ListPeersResponse
+	25, // 61: bitassets.v1.BitAssetsService.Mine:output_type -> bitassets.v1.MineResponse
+	27, // 62: bitassets.v1.BitAssetsService.GetBlock:output_type -> bitassets.v1.GetBlockResponse
+	29, // 63: bitassets.v1.BitAssetsService.GetBestMainchainBlockHash:output_type -> bitassets.v1.GetBestMainchainBlockHashResponse
+	31, // 64: bitassets.v1.BitAssetsService.GetBestSidechainBlockHash:output_type -> bitassets.v1.GetBestSidechainBlockHashResponse
+	33, // 65: bitassets.v1.BitAssetsService.GetBmmInclusions:output_type -> bitassets.v1.GetBmmInclusionsResponse
+	35, // 66: bitassets.v1.BitAssetsService.GetWalletUtxos:output_type -> bitassets.v1.GetWalletUtxosResponse
+	37, // 67: bitassets.v1.BitAssetsService.GetWalletStxos:output_type -> bitassets.v1.GetWalletStxosResponse
+	39, // 68: bitassets.v1.BitAssetsService.ListUtxos:output_type -> bitassets.v1.ListUtxosResponse
+	41, // 69: bitassets.v1.BitAssetsService.RemoveFromMempool:output_type -> bitassets.v1.RemoveFromMempoolResponse
+	43, // 70: bitassets.v1.BitAssetsService.GetLatestFailedWithdrawalBundleHeight:output_type -> bitassets.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	45, // 71: bitassets.v1.BitAssetsService.GenerateMnemonic:output_type -> bitassets.v1.GenerateMnemonicResponse
+	47, // 72: bitassets.v1.BitAssetsService.SetSeedFromMnemonic:output_type -> bitassets.v1.SetSeedFromMnemonicResponse
+	49, // 73: bitassets.v1.BitAssetsService.CallRaw:output_type -> bitassets.v1.CallRawResponse
+	51, // 74: bitassets.v1.BitAssetsService.GetBitAssetData:output_type -> bitassets.v1.GetBitAssetDataResponse
+	53, // 75: bitassets.v1.BitAssetsService.ListBitAssets:output_type -> bitassets.v1.ListBitAssetsResponse
+	55, // 76: bitassets.v1.BitAssetsService.RegisterBitAsset:output_type -> bitassets.v1.RegisterBitAssetResponse
+	57, // 77: bitassets.v1.BitAssetsService.ReserveBitAsset:output_type -> bitassets.v1.ReserveBitAssetResponse
+	59, // 78: bitassets.v1.BitAssetsService.TransferBitAsset:output_type -> bitassets.v1.TransferBitAssetResponse
+	61, // 79: bitassets.v1.BitAssetsService.GetNewEncryptionKey:output_type -> bitassets.v1.GetNewEncryptionKeyResponse
+	63, // 80: bitassets.v1.BitAssetsService.GetNewVerifyingKey:output_type -> bitassets.v1.GetNewVerifyingKeyResponse
+	65, // 81: bitassets.v1.BitAssetsService.DecryptMsg:output_type -> bitassets.v1.DecryptMsgResponse
+	67, // 82: bitassets.v1.BitAssetsService.EncryptMsg:output_type -> bitassets.v1.EncryptMsgResponse
+	69, // 83: bitassets.v1.BitAssetsService.SignArbitraryMsg:output_type -> bitassets.v1.SignArbitraryMsgResponse
+	71, // 84: bitassets.v1.BitAssetsService.SignArbitraryMsgAsAddr:output_type -> bitassets.v1.SignArbitraryMsgAsAddrResponse
+	73, // 85: bitassets.v1.BitAssetsService.VerifySignature:output_type -> bitassets.v1.VerifySignatureResponse
+	75, // 86: bitassets.v1.BitAssetsService.GetWalletAddresses:output_type -> bitassets.v1.GetWalletAddressesResponse
+	77, // 87: bitassets.v1.BitAssetsService.MyUnconfirmedUtxos:output_type -> bitassets.v1.MyUnconfirmedUtxosResponse
+	79, // 88: bitassets.v1.BitAssetsService.OpenapiSchema:output_type -> bitassets.v1.OpenapiSchemaResponse
+	81, // 89: bitassets.v1.BitAssetsService.AmmBurn:output_type -> bitassets.v1.AmmBurnResponse
+	83, // 90: bitassets.v1.BitAssetsService.AmmMint:output_type -> bitassets.v1.AmmMintResponse
+	85, // 91: bitassets.v1.BitAssetsService.AmmSwap:output_type -> bitassets.v1.AmmSwapResponse
+	87, // 92: bitassets.v1.BitAssetsService.GetAmmPoolState:output_type -> bitassets.v1.GetAmmPoolStateResponse
+	89, // 93: bitassets.v1.BitAssetsService.GetAmmPrice:output_type -> bitassets.v1.GetAmmPriceResponse
+	91, // 94: bitassets.v1.BitAssetsService.DutchAuctionBid:output_type -> bitassets.v1.DutchAuctionBidResponse
+	93, // 95: bitassets.v1.BitAssetsService.DutchAuctionCollect:output_type -> bitassets.v1.DutchAuctionCollectResponse
+	95, // 96: bitassets.v1.BitAssetsService.DutchAuctionCreate:output_type -> bitassets.v1.DutchAuctionCreateResponse
+	97, // 97: bitassets.v1.BitAssetsService.DutchAuctions:output_type -> bitassets.v1.DutchAuctionsResponse
+	49, // [49:98] is the sub-list for method output_type
+	0,  // [0:49] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name
@@ -4882,7 +4971,7 @@ func file_bitassets_v1_bitassets_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bitassets_v1_bitassets_proto_rawDesc), len(file_bitassets_v1_bitassets_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   96,
+			NumMessages:   98,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

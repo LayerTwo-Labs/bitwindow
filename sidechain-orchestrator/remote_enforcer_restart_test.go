@@ -13,6 +13,8 @@ import (
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/enforcerproxy"
 	"github.com/stretchr/testify/require"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
 func TestRemoteSidechainRestartsOwnedOrphans(t *testing.T) {
@@ -38,7 +40,7 @@ func TestRemoteSidechainRestartsOwnedOrphans(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server := remoteValidatorServer(t, 42, nil)
 			o := remoteTestOrchestrator(t, server.URL)
-			require.NoError(t, WriteNodeMode(o.BitwindowDir, test.mode))
+			require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), test.mode))
 			if test.owner {
 				ownThisInstall(t, o)
 			}

@@ -72,9 +72,9 @@ type unconfirmedTx struct {
 	Parents []string
 }
 
-// cpfpPaidFor sums parent and each unconfirmed ancestor that no miner takes
-// at targetRate without the child.
-func cpfpPaidFor(parent string, chain map[string]unconfirmedTx, targetRate int64) CpfpPaidFor {
+// ancestorSets returns a function that gives the set of txid and each of its
+// ancestors in chain.
+func ancestorSets(chain map[string]unconfirmedTx) func(txid string) map[string]bool {
 	ancestors := map[string]map[string]bool{}
 	var walk func(txid string) map[string]bool
 	walk = func(txid string) map[string]bool {
@@ -93,30 +93,53 @@ func cpfpPaidFor(parent string, chain map[string]unconfirmedTx, targetRate int64
 		}
 		return set
 	}
+	return walk
+}
+
+// packageOf sums the fee and size of txid and its ancestors, less covered.
+func packageOf(txid string, walk func(string) map[string]bool, chain map[string]unconfirmedTx, covered map[string]bool) (fee, vsize int64) {
+	for a := range walk(txid) {
+		if !covered[a] {
+			fee += chain[a].FeeSats
+			vsize += chain[a].Vsize
+		}
+	}
+	return fee, vsize
+}
+
+// bestPackage returns the tx of candidates whose ancestors, less covered, pay
+// the highest fee rate, with their fee and size.
+func bestPackage(
+	candidates map[string]bool, walk func(string) map[string]bool, chain map[string]unconfirmedTx, covered map[string]bool,
+	skip func(txid string, fee, vsize int64) bool,
+) (best string, bestFee, bestVsize int64) {
+	for txid := range candidates {
+		if covered[txid] {
+			continue
+		}
+		fee, vsize := packageOf(txid, walk, chain, covered)
+		if skip(txid, fee, vsize) {
+			continue
+		}
+		if best == "" || fee*bestVsize > bestFee*vsize {
+			best, bestFee, bestVsize = txid, fee, vsize
+		}
+	}
+	return best, bestFee, bestVsize
+}
+
+// cpfpPaidFor sums parent and each unconfirmed ancestor that no miner takes
+// at targetRate without the child.
+func cpfpPaidFor(parent string, chain map[string]unconfirmedTx, targetRate int64) CpfpPaidFor {
+	walk := ancestorSets(chain)
 
 	// A miner takes the best-paying ancestor package first, then prices the
 	// rest without it, until no package left pays the rate.
 	covered := map[string]bool{}
 	for {
-		best, bestFee, bestVsize := "", int64(0), int64(0)
-		for txid := range walk(parent) {
-			if txid == parent || covered[txid] {
-				continue
-			}
-			var fee, vsize int64
-			for a := range walk(txid) {
-				if !covered[a] {
-					fee += chain[a].FeeSats
-					vsize += chain[a].Vsize
-				}
-			}
-			if fee < targetRate*vsize {
-				continue
-			}
-			if best == "" || fee*bestVsize > bestFee*vsize {
-				best, bestFee, bestVsize = txid, fee, vsize
-			}
-		}
+		best, _, _ := bestPackage(walk(parent), walk, chain, covered, func(txid string, fee, vsize int64) bool {
+			return txid == parent || fee < targetRate*vsize
+		})
 		if best == "" {
 			break
 		}
@@ -137,13 +160,27 @@ func cpfpPaidFor(parent string, chain map[string]unconfirmedTx, targetRate int64
 	return paid
 }
 
-// chainRate is the fee rate of parent and every unconfirmed ancestor of it.
-func chainRate(parent string, chain map[string]unconfirmedTx) float64 {
-	all := cpfpPaidFor(parent, chain, math.MaxInt32)
-	if all.Vsize == 0 {
-		return 0
+// miningRate is the fee rate a miner takes parent at: the rate of the package
+// that holds parent, once each ancestor package that pays as much or more is
+// taken first.
+func miningRate(parent string, chain map[string]unconfirmedTx) float64 {
+	walk := ancestorSets(chain)
+	covered := map[string]bool{}
+	for {
+		fee, vsize := packageOf(parent, walk, chain, covered)
+		if vsize == 0 {
+			return 0
+		}
+		best, bestFee, bestVsize := bestPackage(walk(parent), walk, chain, covered, func(txid string, _, _ int64) bool {
+			return txid == parent
+		})
+		if best == "" || bestFee*vsize < fee*bestVsize {
+			return float64(fee) / float64(vsize)
+		}
+		for a := range walk(best) {
+			covered[a] = true
+		}
 	}
-	return float64(all.FeeSats) / float64(all.Vsize)
 }
 
 // packageChildFee returns the child fee (sats) that makes the parent+child
@@ -169,7 +206,7 @@ func packageChildFee(targetRate, parentVsize, parentFee, childVsize, minRelayRat
 func planCpfp(
 	preview *CpfpPreview, parent string, chain map[string]unconfirmedTx, estimate float64, hasEstimate bool, extra CpfpCoins,
 ) {
-	rate := chainRate(parent, chain)
+	rate := miningRate(parent, chain)
 	preview.SuggestedRate = int64(math.Floor(rate)) + 1
 	if hasEstimate {
 		preview.SuggestedRate = max(preview.SuggestedRate, int64(math.Ceil(estimate)))

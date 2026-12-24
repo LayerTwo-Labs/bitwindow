@@ -3,14 +3,81 @@ import 'package:sidechain_core/providers/network_scoped.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:bitwindow/utils/deposit_fee.dart';
+import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show PreviewSendResponse;
 import 'package:sidechain_core/providers/node_mode_provider.dart';
 import 'package:sidechain_core/providers/sync_provider.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
+import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
+
+/// What a sweep of a key to a new address of the active wallet moves, and its fee.
+class SweepQuote {
+  final String privateKeyWif;
+  final String destinationAddress;
+  final SweepPreview preview;
+
+  const SweepQuote({required this.privateKeyWif, required this.destinationAddress, required this.preview});
+
+  /// Why the key cannot be swept, or null.
+  String? get problem {
+    if (!preview.hasFunds) {
+      return 'This key holds no coins.';
+    }
+    final reason = preview.invalidReason;
+    return reason.isEmpty ? null : '${reason[0].toUpperCase()}${reason.substring(1)}.';
+  }
+
+  bool get canSweep => problem == null;
+}
+
+/// The confirmation target, in blocks, of a payment to a check. A send with no rate uses the same target.
+const checkFundFeeTarget = 6;
+
+/// The sats the check address still needs to hold the check amount.
+int checkMissingSats(Cheque check) {
+  final onCheck = check.hasActualAmountSats() ? check.actualAmountSats.toInt() : 0;
+  final missing = check.expectedAmountSats.toInt() - onCheck;
+  return missing > 0 ? missing : 0;
+}
+
+/// Why the wallet cannot pay a check.
+class CheckFundException implements Exception {
+  final String message;
+
+  const CheckFundException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// What Fund with Wallet pays from the active wallet to a check, with the
+/// coins and the fee of that payment.
+class FundQuote {
+  final String walletId;
+  final String address;
+  final int amountSats;
+  final double feeRateSatPerVbyte;
+  final PreviewSendResponse preview;
+
+  const FundQuote({
+    required this.walletId,
+    required this.address,
+    required this.amountSats,
+    required this.feeRateSatPerVbyte,
+    required this.preview,
+  });
+
+  int get feeSats => preview.feeSats.toInt();
+
+  /// What the payment takes from the wallet.
+  int get totalSats => amountSats + feeSats;
+}
 
 class CheckProvider extends ChangeNotifier implements NetworkScoped {
   @override
@@ -168,20 +235,87 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     return _bitwindowRPC.wallet.getCheque(walletId, id);
   }
 
-  /// Sends every coin of [privateKeyWif] to [destinationAddress]. After a
-  /// sweep or a refused sweep it reads the checks again, as the key can be the
-  /// key of a check of this wallet.
-  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) async {
+  /// Reads what [privateKeyWif] holds and what a sweep to a new address of
+  /// the active wallet costs.
+  Future<SweepQuote> quoteSweep(String privateKeyWif) async {
     final walletId = _walletReader.activeWalletId;
     if (walletId == null) {
       throw Exception('No active wallet');
     }
+    final destination = (await GetIt.I.get<OrchestratorRPC>().wallet.getNewAddress(walletId)).address;
+    final preview = await _bitwindowRPC.wallet.previewSweep(privateKeyWif, destinationAddress: destination);
+    return SweepQuote(privateKeyWif: privateKeyWif, destinationAddress: destination, preview: preview);
+  }
+
+  /// Prices the payment of the sats [check] still needs from the active
+  /// wallet, at the fee estimate of [checkFundFeeTarget] blocks. With no
+  /// estimate it pays the minimum rate.
+  Future<FundQuote> quoteFunding(Cheque check) async {
+    final walletId = _walletReader.activeWalletId;
+    if (walletId == null) {
+      throw Exception('No active wallet');
+    }
+    final amountSats = checkMissingSats(check);
+    if (amountSats <= 0) {
+      throw const CheckFundException('the check is already funded');
+    }
+    if (amountSats < dustSats) {
+      throw CheckFundException('the check needs $amountSats sats, less than the $dustSats sat minimum of a payment');
+    }
+    final rate = await feeRateForTarget(checkFundFeeTarget, walletId: walletId) ?? minimumFeeRate;
+    final preview = await GetIt.I.get<OrchestratorRPC>().wallet.previewSend(
+      walletId: walletId,
+      destinations: {check.address: amountSats},
+      feeRateSatPerVbyte: rate,
+    );
+    return FundQuote(
+      walletId: walletId,
+      address: check.address,
+      amountSats: amountSats,
+      feeRateSatPerVbyte: rate,
+      preview: preview,
+    );
+  }
+
+  /// Sends the payment of [quote] with its coins and its fee rate, so it pays
+  /// the fee of the quote. Returns the txid. Then reads the checks again.
+  Future<String> fundCheck(FundQuote quote) async {
+    if (_walletReader.activeWalletId != quote.walletId) {
+      throw Exception('The active wallet changed. Read the payment again.');
+    }
+    try {
+      final response = await GetIt.I.get<OrchestratorRPC>().wallet.sendTransaction(
+        walletId: quote.walletId,
+        destinations: {quote.address: quote.amountSats},
+        feeRateSatPerVbyte: quote.feeRateSatPerVbyte,
+        requiredInputs: [
+          for (final input in quote.preview.inputs)
+            UnspentOutput(output: '${input.txid}:${input.vout}', valueSats: input.amountSats),
+        ],
+      );
+      return response.txid;
+    } finally {
+      await fetch();
+    }
+  }
+
+  /// Sends every coin of the key of [quote] to its address, at its fee rate.
+  /// After a sweep or a refused sweep it reads the checks again, as the key
+  /// can be the key of a check of this wallet.
+  Future<SweepChequeResult> sweepCheck(SweepQuote quote) async {
+    final walletId = _walletReader.activeWalletId;
+    if (walletId == null) {
+      throw Exception('No active wallet');
+    }
+    if (!quote.canSweep) {
+      throw Exception(quote.problem);
+    }
     try {
       return await _bitwindowRPC.wallet.sweepCheque(
         walletId,
-        privateKeyWif,
-        destinationAddress,
-        feeSatPerVbyte,
+        quote.privateKeyWif,
+        quote.destinationAddress,
+        quote.preview.feeSatPerVbyte,
       );
     } finally {
       await fetch();

@@ -1422,6 +1422,86 @@ func (x *GetWalletUtxosResponse) GetUtxosJson() string {
 	return ""
 }
 
+type GetWalletStxosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosRequest) Reset() {
+	*x = GetWalletStxosRequest{}
+	mi := &file_zside_v1_zside_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosRequest) ProtoMessage() {}
+
+func (x *GetWalletStxosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_zside_v1_zside_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosRequest.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosRequest) Descriptor() ([]byte, []int) {
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{32}
+}
+
+type GetWalletStxosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StxosJson     string                 `protobuf:"bytes,1,opt,name=stxos_json,json=stxosJson,proto3" json:"stxos_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosResponse) Reset() {
+	*x = GetWalletStxosResponse{}
+	mi := &file_zside_v1_zside_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosResponse) ProtoMessage() {}
+
+func (x *GetWalletStxosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_zside_v1_zside_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosResponse.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosResponse) Descriptor() ([]byte, []int) {
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetWalletStxosResponse) GetStxosJson() string {
+	if x != nil {
+		return x.StxosJson
+	}
+	return ""
+}
+
 type ListUtxosRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1430,7 +1510,7 @@ type ListUtxosRequest struct {
 
 func (x *ListUtxosRequest) Reset() {
 	*x = ListUtxosRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[32]
+	mi := &file_zside_v1_zside_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1442,7 +1522,7 @@ func (x *ListUtxosRequest) String() string {
 func (*ListUtxosRequest) ProtoMessage() {}
 
 func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[32]
+	mi := &file_zside_v1_zside_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1455,7 +1535,7 @@ func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosRequest.ProtoReflect.Descriptor instead.
 func (*ListUtxosRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{32}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{34}
 }
 
 type ListUtxosResponse struct {
@@ -1467,7 +1547,7 @@ type ListUtxosResponse struct {
 
 func (x *ListUtxosResponse) Reset() {
 	*x = ListUtxosResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[33]
+	mi := &file_zside_v1_zside_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +1559,7 @@ func (x *ListUtxosResponse) String() string {
 func (*ListUtxosResponse) ProtoMessage() {}
 
 func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[33]
+	mi := &file_zside_v1_zside_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +1572,7 @@ func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosResponse.ProtoReflect.Descriptor instead.
 func (*ListUtxosResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{33}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListUtxosResponse) GetUtxosJson() string {
@@ -1511,7 +1591,7 @@ type RemoveFromMempoolRequest struct {
 
 func (x *RemoveFromMempoolRequest) Reset() {
 	*x = RemoveFromMempoolRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[34]
+	mi := &file_zside_v1_zside_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1523,7 +1603,7 @@ func (x *RemoveFromMempoolRequest) String() string {
 func (*RemoveFromMempoolRequest) ProtoMessage() {}
 
 func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[34]
+	mi := &file_zside_v1_zside_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1536,7 +1616,7 @@ func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolRequest.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{34}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RemoveFromMempoolRequest) GetTxid() string {
@@ -1554,7 +1634,7 @@ type RemoveFromMempoolResponse struct {
 
 func (x *RemoveFromMempoolResponse) Reset() {
 	*x = RemoveFromMempoolResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[35]
+	mi := &file_zside_v1_zside_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1566,7 +1646,7 @@ func (x *RemoveFromMempoolResponse) String() string {
 func (*RemoveFromMempoolResponse) ProtoMessage() {}
 
 func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[35]
+	mi := &file_zside_v1_zside_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1579,7 +1659,7 @@ func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolResponse.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{35}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{37}
 }
 
 type GetLatestFailedWithdrawalBundleHeightRequest struct {
@@ -1590,7 +1670,7 @@ type GetLatestFailedWithdrawalBundleHeightRequest struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[36]
+	mi := &file_zside_v1_zside_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1682,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightRequest) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[36]
+	mi := &file_zside_v1_zside_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +1695,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protorefle
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightRequest.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{36}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{38}
 }
 
 type GetLatestFailedWithdrawalBundleHeightResponse struct {
@@ -1628,7 +1708,7 @@ type GetLatestFailedWithdrawalBundleHeightResponse struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[37]
+	mi := &file_zside_v1_zside_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1640,7 +1720,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightResponse) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[37]
+	mi := &file_zside_v1_zside_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1653,7 +1733,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protorefl
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightResponse.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{37}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) GetHeight() int64 {
@@ -1671,7 +1751,7 @@ type GenerateMnemonicRequest struct {
 
 func (x *GenerateMnemonicRequest) Reset() {
 	*x = GenerateMnemonicRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[38]
+	mi := &file_zside_v1_zside_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1683,7 +1763,7 @@ func (x *GenerateMnemonicRequest) String() string {
 func (*GenerateMnemonicRequest) ProtoMessage() {}
 
 func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[38]
+	mi := &file_zside_v1_zside_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1696,7 +1776,7 @@ func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{38}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{40}
 }
 
 type GenerateMnemonicResponse struct {
@@ -1708,7 +1788,7 @@ type GenerateMnemonicResponse struct {
 
 func (x *GenerateMnemonicResponse) Reset() {
 	*x = GenerateMnemonicResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[39]
+	mi := &file_zside_v1_zside_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1720,7 +1800,7 @@ func (x *GenerateMnemonicResponse) String() string {
 func (*GenerateMnemonicResponse) ProtoMessage() {}
 
 func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[39]
+	mi := &file_zside_v1_zside_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1733,7 +1813,7 @@ func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{39}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GenerateMnemonicResponse) GetMnemonic() string {
@@ -1752,7 +1832,7 @@ type SetSeedFromMnemonicRequest struct {
 
 func (x *SetSeedFromMnemonicRequest) Reset() {
 	*x = SetSeedFromMnemonicRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[40]
+	mi := &file_zside_v1_zside_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1764,7 +1844,7 @@ func (x *SetSeedFromMnemonicRequest) String() string {
 func (*SetSeedFromMnemonicRequest) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[40]
+	mi := &file_zside_v1_zside_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1777,7 +1857,7 @@ func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{40}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SetSeedFromMnemonicRequest) GetMnemonic() string {
@@ -1795,7 +1875,7 @@ type SetSeedFromMnemonicResponse struct {
 
 func (x *SetSeedFromMnemonicResponse) Reset() {
 	*x = SetSeedFromMnemonicResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[41]
+	mi := &file_zside_v1_zside_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1807,7 +1887,7 @@ func (x *SetSeedFromMnemonicResponse) String() string {
 func (*SetSeedFromMnemonicResponse) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[41]
+	mi := &file_zside_v1_zside_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1820,7 +1900,7 @@ func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{41}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{43}
 }
 
 type CallRawRequest struct {
@@ -1833,7 +1913,7 @@ type CallRawRequest struct {
 
 func (x *CallRawRequest) Reset() {
 	*x = CallRawRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[42]
+	mi := &file_zside_v1_zside_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +1925,7 @@ func (x *CallRawRequest) String() string {
 func (*CallRawRequest) ProtoMessage() {}
 
 func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[42]
+	mi := &file_zside_v1_zside_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +1938,7 @@ func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawRequest.ProtoReflect.Descriptor instead.
 func (*CallRawRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{42}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CallRawRequest) GetMethod() string {
@@ -1884,7 +1964,7 @@ type CallRawResponse struct {
 
 func (x *CallRawResponse) Reset() {
 	*x = CallRawResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[43]
+	mi := &file_zside_v1_zside_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1896,7 +1976,7 @@ func (x *CallRawResponse) String() string {
 func (*CallRawResponse) ProtoMessage() {}
 
 func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[43]
+	mi := &file_zside_v1_zside_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1909,7 +1989,7 @@ func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawResponse.ProtoReflect.Descriptor instead.
 func (*CallRawResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{43}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CallRawResponse) GetResultJson() string {
@@ -1927,7 +2007,7 @@ type GetNewShieldedAddressRequest struct {
 
 func (x *GetNewShieldedAddressRequest) Reset() {
 	*x = GetNewShieldedAddressRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[44]
+	mi := &file_zside_v1_zside_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +2019,7 @@ func (x *GetNewShieldedAddressRequest) String() string {
 func (*GetNewShieldedAddressRequest) ProtoMessage() {}
 
 func (x *GetNewShieldedAddressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[44]
+	mi := &file_zside_v1_zside_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +2032,7 @@ func (x *GetNewShieldedAddressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewShieldedAddressRequest.ProtoReflect.Descriptor instead.
 func (*GetNewShieldedAddressRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{44}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{46}
 }
 
 type GetNewShieldedAddressResponse struct {
@@ -1964,7 +2044,7 @@ type GetNewShieldedAddressResponse struct {
 
 func (x *GetNewShieldedAddressResponse) Reset() {
 	*x = GetNewShieldedAddressResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[45]
+	mi := &file_zside_v1_zside_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +2056,7 @@ func (x *GetNewShieldedAddressResponse) String() string {
 func (*GetNewShieldedAddressResponse) ProtoMessage() {}
 
 func (x *GetNewShieldedAddressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[45]
+	mi := &file_zside_v1_zside_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +2069,7 @@ func (x *GetNewShieldedAddressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewShieldedAddressResponse.ProtoReflect.Descriptor instead.
 func (*GetNewShieldedAddressResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{45}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetNewShieldedAddressResponse) GetAddress() string {
@@ -2007,7 +2087,7 @@ type GetNewTransparentAddressRequest struct {
 
 func (x *GetNewTransparentAddressRequest) Reset() {
 	*x = GetNewTransparentAddressRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[46]
+	mi := &file_zside_v1_zside_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2099,7 @@ func (x *GetNewTransparentAddressRequest) String() string {
 func (*GetNewTransparentAddressRequest) ProtoMessage() {}
 
 func (x *GetNewTransparentAddressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[46]
+	mi := &file_zside_v1_zside_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2112,7 @@ func (x *GetNewTransparentAddressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewTransparentAddressRequest.ProtoReflect.Descriptor instead.
 func (*GetNewTransparentAddressRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{46}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{48}
 }
 
 type GetNewTransparentAddressResponse struct {
@@ -2044,7 +2124,7 @@ type GetNewTransparentAddressResponse struct {
 
 func (x *GetNewTransparentAddressResponse) Reset() {
 	*x = GetNewTransparentAddressResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[47]
+	mi := &file_zside_v1_zside_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2056,7 +2136,7 @@ func (x *GetNewTransparentAddressResponse) String() string {
 func (*GetNewTransparentAddressResponse) ProtoMessage() {}
 
 func (x *GetNewTransparentAddressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[47]
+	mi := &file_zside_v1_zside_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2069,7 +2149,7 @@ func (x *GetNewTransparentAddressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNewTransparentAddressResponse.ProtoReflect.Descriptor instead.
 func (*GetNewTransparentAddressResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{47}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetNewTransparentAddressResponse) GetAddress() string {
@@ -2087,7 +2167,7 @@ type GetShieldedWalletAddressesRequest struct {
 
 func (x *GetShieldedWalletAddressesRequest) Reset() {
 	*x = GetShieldedWalletAddressesRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[48]
+	mi := &file_zside_v1_zside_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +2179,7 @@ func (x *GetShieldedWalletAddressesRequest) String() string {
 func (*GetShieldedWalletAddressesRequest) ProtoMessage() {}
 
 func (x *GetShieldedWalletAddressesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[48]
+	mi := &file_zside_v1_zside_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +2192,7 @@ func (x *GetShieldedWalletAddressesRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetShieldedWalletAddressesRequest.ProtoReflect.Descriptor instead.
 func (*GetShieldedWalletAddressesRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{48}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{50}
 }
 
 type GetShieldedWalletAddressesResponse struct {
@@ -2124,7 +2204,7 @@ type GetShieldedWalletAddressesResponse struct {
 
 func (x *GetShieldedWalletAddressesResponse) Reset() {
 	*x = GetShieldedWalletAddressesResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[49]
+	mi := &file_zside_v1_zside_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2216,7 @@ func (x *GetShieldedWalletAddressesResponse) String() string {
 func (*GetShieldedWalletAddressesResponse) ProtoMessage() {}
 
 func (x *GetShieldedWalletAddressesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[49]
+	mi := &file_zside_v1_zside_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2229,7 @@ func (x *GetShieldedWalletAddressesResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use GetShieldedWalletAddressesResponse.ProtoReflect.Descriptor instead.
 func (*GetShieldedWalletAddressesResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{49}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetShieldedWalletAddressesResponse) GetAddresses() []string {
@@ -2167,7 +2247,7 @@ type GetTransparentWalletAddressesRequest struct {
 
 func (x *GetTransparentWalletAddressesRequest) Reset() {
 	*x = GetTransparentWalletAddressesRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[50]
+	mi := &file_zside_v1_zside_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2179,7 +2259,7 @@ func (x *GetTransparentWalletAddressesRequest) String() string {
 func (*GetTransparentWalletAddressesRequest) ProtoMessage() {}
 
 func (x *GetTransparentWalletAddressesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[50]
+	mi := &file_zside_v1_zside_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2192,7 +2272,7 @@ func (x *GetTransparentWalletAddressesRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetTransparentWalletAddressesRequest.ProtoReflect.Descriptor instead.
 func (*GetTransparentWalletAddressesRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{50}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{52}
 }
 
 type GetTransparentWalletAddressesResponse struct {
@@ -2204,7 +2284,7 @@ type GetTransparentWalletAddressesResponse struct {
 
 func (x *GetTransparentWalletAddressesResponse) Reset() {
 	*x = GetTransparentWalletAddressesResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[51]
+	mi := &file_zside_v1_zside_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2216,7 +2296,7 @@ func (x *GetTransparentWalletAddressesResponse) String() string {
 func (*GetTransparentWalletAddressesResponse) ProtoMessage() {}
 
 func (x *GetTransparentWalletAddressesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[51]
+	mi := &file_zside_v1_zside_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2229,7 +2309,7 @@ func (x *GetTransparentWalletAddressesResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use GetTransparentWalletAddressesResponse.ProtoReflect.Descriptor instead.
 func (*GetTransparentWalletAddressesResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{51}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetTransparentWalletAddressesResponse) GetAddresses() []string {
@@ -2249,7 +2329,7 @@ type ShieldRequest struct {
 
 func (x *ShieldRequest) Reset() {
 	*x = ShieldRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[52]
+	mi := &file_zside_v1_zside_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2261,7 +2341,7 @@ func (x *ShieldRequest) String() string {
 func (*ShieldRequest) ProtoMessage() {}
 
 func (x *ShieldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[52]
+	mi := &file_zside_v1_zside_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2274,7 +2354,7 @@ func (x *ShieldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShieldRequest.ProtoReflect.Descriptor instead.
 func (*ShieldRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{52}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ShieldRequest) GetAmountSats() int64 {
@@ -2300,7 +2380,7 @@ type ShieldResponse struct {
 
 func (x *ShieldResponse) Reset() {
 	*x = ShieldResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[53]
+	mi := &file_zside_v1_zside_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2312,7 +2392,7 @@ func (x *ShieldResponse) String() string {
 func (*ShieldResponse) ProtoMessage() {}
 
 func (x *ShieldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[53]
+	mi := &file_zside_v1_zside_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2325,7 +2405,7 @@ func (x *ShieldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShieldResponse.ProtoReflect.Descriptor instead.
 func (*ShieldResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{53}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ShieldResponse) GetTxid() string {
@@ -2345,7 +2425,7 @@ type UnshieldRequest struct {
 
 func (x *UnshieldRequest) Reset() {
 	*x = UnshieldRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[54]
+	mi := &file_zside_v1_zside_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2357,7 +2437,7 @@ func (x *UnshieldRequest) String() string {
 func (*UnshieldRequest) ProtoMessage() {}
 
 func (x *UnshieldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[54]
+	mi := &file_zside_v1_zside_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2370,7 +2450,7 @@ func (x *UnshieldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnshieldRequest.ProtoReflect.Descriptor instead.
 func (*UnshieldRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{54}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *UnshieldRequest) GetAmountSats() int64 {
@@ -2396,7 +2476,7 @@ type UnshieldResponse struct {
 
 func (x *UnshieldResponse) Reset() {
 	*x = UnshieldResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[55]
+	mi := &file_zside_v1_zside_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2408,7 +2488,7 @@ func (x *UnshieldResponse) String() string {
 func (*UnshieldResponse) ProtoMessage() {}
 
 func (x *UnshieldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[55]
+	mi := &file_zside_v1_zside_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2421,7 +2501,7 @@ func (x *UnshieldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnshieldResponse.ProtoReflect.Descriptor instead.
 func (*UnshieldResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{55}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *UnshieldResponse) GetTxid() string {
@@ -2442,7 +2522,7 @@ type ShieldedTransferRequest struct {
 
 func (x *ShieldedTransferRequest) Reset() {
 	*x = ShieldedTransferRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[56]
+	mi := &file_zside_v1_zside_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +2534,7 @@ func (x *ShieldedTransferRequest) String() string {
 func (*ShieldedTransferRequest) ProtoMessage() {}
 
 func (x *ShieldedTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[56]
+	mi := &file_zside_v1_zside_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +2547,7 @@ func (x *ShieldedTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShieldedTransferRequest.ProtoReflect.Descriptor instead.
 func (*ShieldedTransferRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{56}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ShieldedTransferRequest) GetAddress() string {
@@ -2500,7 +2580,7 @@ type ShieldedTransferResponse struct {
 
 func (x *ShieldedTransferResponse) Reset() {
 	*x = ShieldedTransferResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[57]
+	mi := &file_zside_v1_zside_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2512,7 +2592,7 @@ func (x *ShieldedTransferResponse) String() string {
 func (*ShieldedTransferResponse) ProtoMessage() {}
 
 func (x *ShieldedTransferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[57]
+	mi := &file_zside_v1_zside_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2525,7 +2605,7 @@ func (x *ShieldedTransferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShieldedTransferResponse.ProtoReflect.Descriptor instead.
 func (*ShieldedTransferResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{57}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ShieldedTransferResponse) GetTxid() string {
@@ -2546,7 +2626,7 @@ type TransparentTransferRequest struct {
 
 func (x *TransparentTransferRequest) Reset() {
 	*x = TransparentTransferRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[58]
+	mi := &file_zside_v1_zside_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2558,7 +2638,7 @@ func (x *TransparentTransferRequest) String() string {
 func (*TransparentTransferRequest) ProtoMessage() {}
 
 func (x *TransparentTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[58]
+	mi := &file_zside_v1_zside_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2571,7 +2651,7 @@ func (x *TransparentTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransparentTransferRequest.ProtoReflect.Descriptor instead.
 func (*TransparentTransferRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{58}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *TransparentTransferRequest) GetAddress() string {
@@ -2604,7 +2684,7 @@ type TransparentTransferResponse struct {
 
 func (x *TransparentTransferResponse) Reset() {
 	*x = TransparentTransferResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[59]
+	mi := &file_zside_v1_zside_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2616,7 +2696,7 @@ func (x *TransparentTransferResponse) String() string {
 func (*TransparentTransferResponse) ProtoMessage() {}
 
 func (x *TransparentTransferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[59]
+	mi := &file_zside_v1_zside_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2629,7 +2709,7 @@ func (x *TransparentTransferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransparentTransferResponse.ProtoReflect.Descriptor instead.
 func (*TransparentTransferResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{59}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *TransparentTransferResponse) GetTxid() string {
@@ -2647,7 +2727,7 @@ type ListWalletTransactionsRequest struct {
 
 func (x *ListWalletTransactionsRequest) Reset() {
 	*x = ListWalletTransactionsRequest{}
-	mi := &file_zside_v1_zside_proto_msgTypes[60]
+	mi := &file_zside_v1_zside_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2659,7 +2739,7 @@ func (x *ListWalletTransactionsRequest) String() string {
 func (*ListWalletTransactionsRequest) ProtoMessage() {}
 
 func (x *ListWalletTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[60]
+	mi := &file_zside_v1_zside_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2672,7 +2752,7 @@ func (x *ListWalletTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWalletTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListWalletTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{60}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{62}
 }
 
 type ListWalletTransactionsResponse struct {
@@ -2685,7 +2765,7 @@ type ListWalletTransactionsResponse struct {
 
 func (x *ListWalletTransactionsResponse) Reset() {
 	*x = ListWalletTransactionsResponse{}
-	mi := &file_zside_v1_zside_proto_msgTypes[61]
+	mi := &file_zside_v1_zside_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2697,7 +2777,7 @@ func (x *ListWalletTransactionsResponse) String() string {
 func (*ListWalletTransactionsResponse) ProtoMessage() {}
 
 func (x *ListWalletTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[61]
+	mi := &file_zside_v1_zside_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2710,7 +2790,7 @@ func (x *ListWalletTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWalletTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListWalletTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{61}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListWalletTransactionsResponse) GetTransactions() []*WalletTransaction {
@@ -2736,7 +2816,7 @@ type WalletTransaction struct {
 
 func (x *WalletTransaction) Reset() {
 	*x = WalletTransaction{}
-	mi := &file_zside_v1_zside_proto_msgTypes[62]
+	mi := &file_zside_v1_zside_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2748,7 +2828,7 @@ func (x *WalletTransaction) String() string {
 func (*WalletTransaction) ProtoMessage() {}
 
 func (x *WalletTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_zside_v1_zside_proto_msgTypes[62]
+	mi := &file_zside_v1_zside_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2761,7 +2841,7 @@ func (x *WalletTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WalletTransaction.ProtoReflect.Descriptor instead.
 func (*WalletTransaction) Descriptor() ([]byte, []int) {
-	return file_zside_v1_zside_proto_rawDescGZIP(), []int{62}
+	return file_zside_v1_zside_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *WalletTransaction) GetTxid() string {
@@ -2869,7 +2949,11 @@ const file_zside_v1_zside_proto_rawDesc = "" +
 	"\x15GetWalletUtxosRequest\"7\n" +
 	"\x16GetWalletUtxosResponse\x12\x1d\n" +
 	"\n" +
-	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x12\n" +
+	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x17\n" +
+	"\x15GetWalletStxosRequest\"7\n" +
+	"\x16GetWalletStxosResponse\x12\x1d\n" +
+	"\n" +
+	"stxos_json\x18\x01 \x01(\tR\tstxosJson\"\x12\n" +
 	"\x10ListUtxosRequest\"2\n" +
 	"\x11ListUtxosResponse\x12\x1d\n" +
 	"\n" +
@@ -2939,7 +3023,7 @@ const file_zside_v1_zside_proto_rawDesc = "" +
 	"\n" +
 	"value_sats\x18\x02 \x01(\x03R\tvalueSats\x12\x1c\n" +
 	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\x12\x12\n" +
-	"\x04vout\x18\x04 \x01(\rR\x04vout2\xfd\x15\n" +
+	"\x04vout\x18\x04 \x01(\rR\x04vout2\xd2\x16\n" +
 	"\fZSideService\x12G\n" +
 	"\n" +
 	"GetBalance\x12\x1b.zside.v1.GetBalanceRequest\x1a\x1c.zside.v1.GetBalanceResponse\x12P\n" +
@@ -2957,7 +3041,8 @@ const file_zside_v1_zside_proto_rawDesc = "" +
 	"\x19GetBestMainchainBlockHash\x12*.zside.v1.GetBestMainchainBlockHashRequest\x1a+.zside.v1.GetBestMainchainBlockHashResponse\x12t\n" +
 	"\x19GetBestSidechainBlockHash\x12*.zside.v1.GetBestSidechainBlockHashRequest\x1a+.zside.v1.GetBestSidechainBlockHashResponse\x12Y\n" +
 	"\x10GetBmmInclusions\x12!.zside.v1.GetBmmInclusionsRequest\x1a\".zside.v1.GetBmmInclusionsResponse\x12S\n" +
-	"\x0eGetWalletUtxos\x12\x1f.zside.v1.GetWalletUtxosRequest\x1a .zside.v1.GetWalletUtxosResponse\x12D\n" +
+	"\x0eGetWalletUtxos\x12\x1f.zside.v1.GetWalletUtxosRequest\x1a .zside.v1.GetWalletUtxosResponse\x12S\n" +
+	"\x0eGetWalletStxos\x12\x1f.zside.v1.GetWalletStxosRequest\x1a .zside.v1.GetWalletStxosResponse\x12D\n" +
 	"\tListUtxos\x12\x1a.zside.v1.ListUtxosRequest\x1a\x1b.zside.v1.ListUtxosResponse\x12\\\n" +
 	"\x11RemoveFromMempool\x12\".zside.v1.RemoveFromMempoolRequest\x1a#.zside.v1.RemoveFromMempoolResponse\x12\x98\x01\n" +
 	"%GetLatestFailedWithdrawalBundleHeight\x126.zside.v1.GetLatestFailedWithdrawalBundleHeightRequest\x1a7.zside.v1.GetLatestFailedWithdrawalBundleHeightResponse\x12Y\n" +
@@ -2988,7 +3073,7 @@ func file_zside_v1_zside_proto_rawDescGZIP() []byte {
 	return file_zside_v1_zside_proto_rawDescData
 }
 
-var file_zside_v1_zside_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
+var file_zside_v1_zside_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_zside_v1_zside_proto_goTypes = []any{
 	(*GetBalanceRequest)(nil),                             // 0: zside.v1.GetBalanceRequest
 	(*GetBalanceResponse)(nil),                            // 1: zside.v1.GetBalanceResponse
@@ -3022,40 +3107,42 @@ var file_zside_v1_zside_proto_goTypes = []any{
 	(*GetBmmInclusionsResponse)(nil),                      // 29: zside.v1.GetBmmInclusionsResponse
 	(*GetWalletUtxosRequest)(nil),                         // 30: zside.v1.GetWalletUtxosRequest
 	(*GetWalletUtxosResponse)(nil),                        // 31: zside.v1.GetWalletUtxosResponse
-	(*ListUtxosRequest)(nil),                              // 32: zside.v1.ListUtxosRequest
-	(*ListUtxosResponse)(nil),                             // 33: zside.v1.ListUtxosResponse
-	(*RemoveFromMempoolRequest)(nil),                      // 34: zside.v1.RemoveFromMempoolRequest
-	(*RemoveFromMempoolResponse)(nil),                     // 35: zside.v1.RemoveFromMempoolResponse
-	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 36: zside.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 37: zside.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	(*GenerateMnemonicRequest)(nil),                       // 38: zside.v1.GenerateMnemonicRequest
-	(*GenerateMnemonicResponse)(nil),                      // 39: zside.v1.GenerateMnemonicResponse
-	(*SetSeedFromMnemonicRequest)(nil),                    // 40: zside.v1.SetSeedFromMnemonicRequest
-	(*SetSeedFromMnemonicResponse)(nil),                   // 41: zside.v1.SetSeedFromMnemonicResponse
-	(*CallRawRequest)(nil),                                // 42: zside.v1.CallRawRequest
-	(*CallRawResponse)(nil),                               // 43: zside.v1.CallRawResponse
-	(*GetNewShieldedAddressRequest)(nil),                  // 44: zside.v1.GetNewShieldedAddressRequest
-	(*GetNewShieldedAddressResponse)(nil),                 // 45: zside.v1.GetNewShieldedAddressResponse
-	(*GetNewTransparentAddressRequest)(nil),               // 46: zside.v1.GetNewTransparentAddressRequest
-	(*GetNewTransparentAddressResponse)(nil),              // 47: zside.v1.GetNewTransparentAddressResponse
-	(*GetShieldedWalletAddressesRequest)(nil),             // 48: zside.v1.GetShieldedWalletAddressesRequest
-	(*GetShieldedWalletAddressesResponse)(nil),            // 49: zside.v1.GetShieldedWalletAddressesResponse
-	(*GetTransparentWalletAddressesRequest)(nil),          // 50: zside.v1.GetTransparentWalletAddressesRequest
-	(*GetTransparentWalletAddressesResponse)(nil),         // 51: zside.v1.GetTransparentWalletAddressesResponse
-	(*ShieldRequest)(nil),                                 // 52: zside.v1.ShieldRequest
-	(*ShieldResponse)(nil),                                // 53: zside.v1.ShieldResponse
-	(*UnshieldRequest)(nil),                               // 54: zside.v1.UnshieldRequest
-	(*UnshieldResponse)(nil),                              // 55: zside.v1.UnshieldResponse
-	(*ShieldedTransferRequest)(nil),                       // 56: zside.v1.ShieldedTransferRequest
-	(*ShieldedTransferResponse)(nil),                      // 57: zside.v1.ShieldedTransferResponse
-	(*TransparentTransferRequest)(nil),                    // 58: zside.v1.TransparentTransferRequest
-	(*TransparentTransferResponse)(nil),                   // 59: zside.v1.TransparentTransferResponse
-	(*ListWalletTransactionsRequest)(nil),                 // 60: zside.v1.ListWalletTransactionsRequest
-	(*ListWalletTransactionsResponse)(nil),                // 61: zside.v1.ListWalletTransactionsResponse
-	(*WalletTransaction)(nil),                             // 62: zside.v1.WalletTransaction
+	(*GetWalletStxosRequest)(nil),                         // 32: zside.v1.GetWalletStxosRequest
+	(*GetWalletStxosResponse)(nil),                        // 33: zside.v1.GetWalletStxosResponse
+	(*ListUtxosRequest)(nil),                              // 34: zside.v1.ListUtxosRequest
+	(*ListUtxosResponse)(nil),                             // 35: zside.v1.ListUtxosResponse
+	(*RemoveFromMempoolRequest)(nil),                      // 36: zside.v1.RemoveFromMempoolRequest
+	(*RemoveFromMempoolResponse)(nil),                     // 37: zside.v1.RemoveFromMempoolResponse
+	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 38: zside.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 39: zside.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	(*GenerateMnemonicRequest)(nil),                       // 40: zside.v1.GenerateMnemonicRequest
+	(*GenerateMnemonicResponse)(nil),                      // 41: zside.v1.GenerateMnemonicResponse
+	(*SetSeedFromMnemonicRequest)(nil),                    // 42: zside.v1.SetSeedFromMnemonicRequest
+	(*SetSeedFromMnemonicResponse)(nil),                   // 43: zside.v1.SetSeedFromMnemonicResponse
+	(*CallRawRequest)(nil),                                // 44: zside.v1.CallRawRequest
+	(*CallRawResponse)(nil),                               // 45: zside.v1.CallRawResponse
+	(*GetNewShieldedAddressRequest)(nil),                  // 46: zside.v1.GetNewShieldedAddressRequest
+	(*GetNewShieldedAddressResponse)(nil),                 // 47: zside.v1.GetNewShieldedAddressResponse
+	(*GetNewTransparentAddressRequest)(nil),               // 48: zside.v1.GetNewTransparentAddressRequest
+	(*GetNewTransparentAddressResponse)(nil),              // 49: zside.v1.GetNewTransparentAddressResponse
+	(*GetShieldedWalletAddressesRequest)(nil),             // 50: zside.v1.GetShieldedWalletAddressesRequest
+	(*GetShieldedWalletAddressesResponse)(nil),            // 51: zside.v1.GetShieldedWalletAddressesResponse
+	(*GetTransparentWalletAddressesRequest)(nil),          // 52: zside.v1.GetTransparentWalletAddressesRequest
+	(*GetTransparentWalletAddressesResponse)(nil),         // 53: zside.v1.GetTransparentWalletAddressesResponse
+	(*ShieldRequest)(nil),                                 // 54: zside.v1.ShieldRequest
+	(*ShieldResponse)(nil),                                // 55: zside.v1.ShieldResponse
+	(*UnshieldRequest)(nil),                               // 56: zside.v1.UnshieldRequest
+	(*UnshieldResponse)(nil),                              // 57: zside.v1.UnshieldResponse
+	(*ShieldedTransferRequest)(nil),                       // 58: zside.v1.ShieldedTransferRequest
+	(*ShieldedTransferResponse)(nil),                      // 59: zside.v1.ShieldedTransferResponse
+	(*TransparentTransferRequest)(nil),                    // 60: zside.v1.TransparentTransferRequest
+	(*TransparentTransferResponse)(nil),                   // 61: zside.v1.TransparentTransferResponse
+	(*ListWalletTransactionsRequest)(nil),                 // 62: zside.v1.ListWalletTransactionsRequest
+	(*ListWalletTransactionsResponse)(nil),                // 63: zside.v1.ListWalletTransactionsResponse
+	(*WalletTransaction)(nil),                             // 64: zside.v1.WalletTransaction
 }
 var file_zside_v1_zside_proto_depIdxs = []int32{
-	62, // 0: zside.v1.ListWalletTransactionsResponse.transactions:type_name -> zside.v1.WalletTransaction
+	64, // 0: zside.v1.ListWalletTransactionsResponse.transactions:type_name -> zside.v1.WalletTransaction
 	0,  // 1: zside.v1.ZSideService.GetBalance:input_type -> zside.v1.GetBalanceRequest
 	2,  // 2: zside.v1.ZSideService.GetBlockCount:input_type -> zside.v1.GetBlockCountRequest
 	4,  // 3: zside.v1.ZSideService.Stop:input_type -> zside.v1.StopRequest
@@ -3072,54 +3159,56 @@ var file_zside_v1_zside_proto_depIdxs = []int32{
 	26, // 14: zside.v1.ZSideService.GetBestSidechainBlockHash:input_type -> zside.v1.GetBestSidechainBlockHashRequest
 	28, // 15: zside.v1.ZSideService.GetBmmInclusions:input_type -> zside.v1.GetBmmInclusionsRequest
 	30, // 16: zside.v1.ZSideService.GetWalletUtxos:input_type -> zside.v1.GetWalletUtxosRequest
-	32, // 17: zside.v1.ZSideService.ListUtxos:input_type -> zside.v1.ListUtxosRequest
-	34, // 18: zside.v1.ZSideService.RemoveFromMempool:input_type -> zside.v1.RemoveFromMempoolRequest
-	36, // 19: zside.v1.ZSideService.GetLatestFailedWithdrawalBundleHeight:input_type -> zside.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	38, // 20: zside.v1.ZSideService.GenerateMnemonic:input_type -> zside.v1.GenerateMnemonicRequest
-	40, // 21: zside.v1.ZSideService.SetSeedFromMnemonic:input_type -> zside.v1.SetSeedFromMnemonicRequest
-	42, // 22: zside.v1.ZSideService.CallRaw:input_type -> zside.v1.CallRawRequest
-	44, // 23: zside.v1.ZSideService.GetNewShieldedAddress:input_type -> zside.v1.GetNewShieldedAddressRequest
-	46, // 24: zside.v1.ZSideService.GetNewTransparentAddress:input_type -> zside.v1.GetNewTransparentAddressRequest
-	48, // 25: zside.v1.ZSideService.GetShieldedWalletAddresses:input_type -> zside.v1.GetShieldedWalletAddressesRequest
-	50, // 26: zside.v1.ZSideService.GetTransparentWalletAddresses:input_type -> zside.v1.GetTransparentWalletAddressesRequest
-	52, // 27: zside.v1.ZSideService.Shield:input_type -> zside.v1.ShieldRequest
-	54, // 28: zside.v1.ZSideService.Unshield:input_type -> zside.v1.UnshieldRequest
-	56, // 29: zside.v1.ZSideService.ShieldedTransfer:input_type -> zside.v1.ShieldedTransferRequest
-	58, // 30: zside.v1.ZSideService.TransparentTransfer:input_type -> zside.v1.TransparentTransferRequest
-	60, // 31: zside.v1.ZSideService.ListWalletTransactions:input_type -> zside.v1.ListWalletTransactionsRequest
-	1,  // 32: zside.v1.ZSideService.GetBalance:output_type -> zside.v1.GetBalanceResponse
-	3,  // 33: zside.v1.ZSideService.GetBlockCount:output_type -> zside.v1.GetBlockCountResponse
-	5,  // 34: zside.v1.ZSideService.Stop:output_type -> zside.v1.StopResponse
-	7,  // 35: zside.v1.ZSideService.Withdraw:output_type -> zside.v1.WithdrawResponse
-	9,  // 36: zside.v1.ZSideService.Transfer:output_type -> zside.v1.TransferResponse
-	11, // 37: zside.v1.ZSideService.GetSidechainWealth:output_type -> zside.v1.GetSidechainWealthResponse
-	13, // 38: zside.v1.ZSideService.CreateDeposit:output_type -> zside.v1.CreateDepositResponse
-	15, // 39: zside.v1.ZSideService.GetPendingWithdrawalBundle:output_type -> zside.v1.GetPendingWithdrawalBundleResponse
-	17, // 40: zside.v1.ZSideService.ConnectPeer:output_type -> zside.v1.ConnectPeerResponse
-	19, // 41: zside.v1.ZSideService.ListPeers:output_type -> zside.v1.ListPeersResponse
-	21, // 42: zside.v1.ZSideService.Mine:output_type -> zside.v1.MineResponse
-	23, // 43: zside.v1.ZSideService.GetBlock:output_type -> zside.v1.GetBlockResponse
-	25, // 44: zside.v1.ZSideService.GetBestMainchainBlockHash:output_type -> zside.v1.GetBestMainchainBlockHashResponse
-	27, // 45: zside.v1.ZSideService.GetBestSidechainBlockHash:output_type -> zside.v1.GetBestSidechainBlockHashResponse
-	29, // 46: zside.v1.ZSideService.GetBmmInclusions:output_type -> zside.v1.GetBmmInclusionsResponse
-	31, // 47: zside.v1.ZSideService.GetWalletUtxos:output_type -> zside.v1.GetWalletUtxosResponse
-	33, // 48: zside.v1.ZSideService.ListUtxos:output_type -> zside.v1.ListUtxosResponse
-	35, // 49: zside.v1.ZSideService.RemoveFromMempool:output_type -> zside.v1.RemoveFromMempoolResponse
-	37, // 50: zside.v1.ZSideService.GetLatestFailedWithdrawalBundleHeight:output_type -> zside.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	39, // 51: zside.v1.ZSideService.GenerateMnemonic:output_type -> zside.v1.GenerateMnemonicResponse
-	41, // 52: zside.v1.ZSideService.SetSeedFromMnemonic:output_type -> zside.v1.SetSeedFromMnemonicResponse
-	43, // 53: zside.v1.ZSideService.CallRaw:output_type -> zside.v1.CallRawResponse
-	45, // 54: zside.v1.ZSideService.GetNewShieldedAddress:output_type -> zside.v1.GetNewShieldedAddressResponse
-	47, // 55: zside.v1.ZSideService.GetNewTransparentAddress:output_type -> zside.v1.GetNewTransparentAddressResponse
-	49, // 56: zside.v1.ZSideService.GetShieldedWalletAddresses:output_type -> zside.v1.GetShieldedWalletAddressesResponse
-	51, // 57: zside.v1.ZSideService.GetTransparentWalletAddresses:output_type -> zside.v1.GetTransparentWalletAddressesResponse
-	53, // 58: zside.v1.ZSideService.Shield:output_type -> zside.v1.ShieldResponse
-	55, // 59: zside.v1.ZSideService.Unshield:output_type -> zside.v1.UnshieldResponse
-	57, // 60: zside.v1.ZSideService.ShieldedTransfer:output_type -> zside.v1.ShieldedTransferResponse
-	59, // 61: zside.v1.ZSideService.TransparentTransfer:output_type -> zside.v1.TransparentTransferResponse
-	61, // 62: zside.v1.ZSideService.ListWalletTransactions:output_type -> zside.v1.ListWalletTransactionsResponse
-	32, // [32:63] is the sub-list for method output_type
-	1,  // [1:32] is the sub-list for method input_type
+	32, // 17: zside.v1.ZSideService.GetWalletStxos:input_type -> zside.v1.GetWalletStxosRequest
+	34, // 18: zside.v1.ZSideService.ListUtxos:input_type -> zside.v1.ListUtxosRequest
+	36, // 19: zside.v1.ZSideService.RemoveFromMempool:input_type -> zside.v1.RemoveFromMempoolRequest
+	38, // 20: zside.v1.ZSideService.GetLatestFailedWithdrawalBundleHeight:input_type -> zside.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	40, // 21: zside.v1.ZSideService.GenerateMnemonic:input_type -> zside.v1.GenerateMnemonicRequest
+	42, // 22: zside.v1.ZSideService.SetSeedFromMnemonic:input_type -> zside.v1.SetSeedFromMnemonicRequest
+	44, // 23: zside.v1.ZSideService.CallRaw:input_type -> zside.v1.CallRawRequest
+	46, // 24: zside.v1.ZSideService.GetNewShieldedAddress:input_type -> zside.v1.GetNewShieldedAddressRequest
+	48, // 25: zside.v1.ZSideService.GetNewTransparentAddress:input_type -> zside.v1.GetNewTransparentAddressRequest
+	50, // 26: zside.v1.ZSideService.GetShieldedWalletAddresses:input_type -> zside.v1.GetShieldedWalletAddressesRequest
+	52, // 27: zside.v1.ZSideService.GetTransparentWalletAddresses:input_type -> zside.v1.GetTransparentWalletAddressesRequest
+	54, // 28: zside.v1.ZSideService.Shield:input_type -> zside.v1.ShieldRequest
+	56, // 29: zside.v1.ZSideService.Unshield:input_type -> zside.v1.UnshieldRequest
+	58, // 30: zside.v1.ZSideService.ShieldedTransfer:input_type -> zside.v1.ShieldedTransferRequest
+	60, // 31: zside.v1.ZSideService.TransparentTransfer:input_type -> zside.v1.TransparentTransferRequest
+	62, // 32: zside.v1.ZSideService.ListWalletTransactions:input_type -> zside.v1.ListWalletTransactionsRequest
+	1,  // 33: zside.v1.ZSideService.GetBalance:output_type -> zside.v1.GetBalanceResponse
+	3,  // 34: zside.v1.ZSideService.GetBlockCount:output_type -> zside.v1.GetBlockCountResponse
+	5,  // 35: zside.v1.ZSideService.Stop:output_type -> zside.v1.StopResponse
+	7,  // 36: zside.v1.ZSideService.Withdraw:output_type -> zside.v1.WithdrawResponse
+	9,  // 37: zside.v1.ZSideService.Transfer:output_type -> zside.v1.TransferResponse
+	11, // 38: zside.v1.ZSideService.GetSidechainWealth:output_type -> zside.v1.GetSidechainWealthResponse
+	13, // 39: zside.v1.ZSideService.CreateDeposit:output_type -> zside.v1.CreateDepositResponse
+	15, // 40: zside.v1.ZSideService.GetPendingWithdrawalBundle:output_type -> zside.v1.GetPendingWithdrawalBundleResponse
+	17, // 41: zside.v1.ZSideService.ConnectPeer:output_type -> zside.v1.ConnectPeerResponse
+	19, // 42: zside.v1.ZSideService.ListPeers:output_type -> zside.v1.ListPeersResponse
+	21, // 43: zside.v1.ZSideService.Mine:output_type -> zside.v1.MineResponse
+	23, // 44: zside.v1.ZSideService.GetBlock:output_type -> zside.v1.GetBlockResponse
+	25, // 45: zside.v1.ZSideService.GetBestMainchainBlockHash:output_type -> zside.v1.GetBestMainchainBlockHashResponse
+	27, // 46: zside.v1.ZSideService.GetBestSidechainBlockHash:output_type -> zside.v1.GetBestSidechainBlockHashResponse
+	29, // 47: zside.v1.ZSideService.GetBmmInclusions:output_type -> zside.v1.GetBmmInclusionsResponse
+	31, // 48: zside.v1.ZSideService.GetWalletUtxos:output_type -> zside.v1.GetWalletUtxosResponse
+	33, // 49: zside.v1.ZSideService.GetWalletStxos:output_type -> zside.v1.GetWalletStxosResponse
+	35, // 50: zside.v1.ZSideService.ListUtxos:output_type -> zside.v1.ListUtxosResponse
+	37, // 51: zside.v1.ZSideService.RemoveFromMempool:output_type -> zside.v1.RemoveFromMempoolResponse
+	39, // 52: zside.v1.ZSideService.GetLatestFailedWithdrawalBundleHeight:output_type -> zside.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	41, // 53: zside.v1.ZSideService.GenerateMnemonic:output_type -> zside.v1.GenerateMnemonicResponse
+	43, // 54: zside.v1.ZSideService.SetSeedFromMnemonic:output_type -> zside.v1.SetSeedFromMnemonicResponse
+	45, // 55: zside.v1.ZSideService.CallRaw:output_type -> zside.v1.CallRawResponse
+	47, // 56: zside.v1.ZSideService.GetNewShieldedAddress:output_type -> zside.v1.GetNewShieldedAddressResponse
+	49, // 57: zside.v1.ZSideService.GetNewTransparentAddress:output_type -> zside.v1.GetNewTransparentAddressResponse
+	51, // 58: zside.v1.ZSideService.GetShieldedWalletAddresses:output_type -> zside.v1.GetShieldedWalletAddressesResponse
+	53, // 59: zside.v1.ZSideService.GetTransparentWalletAddresses:output_type -> zside.v1.GetTransparentWalletAddressesResponse
+	55, // 60: zside.v1.ZSideService.Shield:output_type -> zside.v1.ShieldResponse
+	57, // 61: zside.v1.ZSideService.Unshield:output_type -> zside.v1.UnshieldResponse
+	59, // 62: zside.v1.ZSideService.ShieldedTransfer:output_type -> zside.v1.ShieldedTransferResponse
+	61, // 63: zside.v1.ZSideService.TransparentTransfer:output_type -> zside.v1.TransparentTransferResponse
+	63, // 64: zside.v1.ZSideService.ListWalletTransactions:output_type -> zside.v1.ListWalletTransactionsResponse
+	33, // [33:65] is the sub-list for method output_type
+	1,  // [1:33] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name
 	1,  // [1:1] is the sub-list for extension extendee
 	0,  // [0:1] is the sub-list for field type_name
@@ -3136,7 +3225,7 @@ func file_zside_v1_zside_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_zside_v1_zside_proto_rawDesc), len(file_zside_v1_zside_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   63,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

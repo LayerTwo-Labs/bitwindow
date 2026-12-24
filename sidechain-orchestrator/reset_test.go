@@ -156,10 +156,10 @@ func TestResetClearsTheSavedNodeMode(t *testing.T) {
 			setTestHome(t)
 			dataDir, bitwindowDir := t.TempDir(), t.TempDir()
 			o := New(dataDir, "signet", bitwindowDir, AllDefaults(), testLogger(t))
-			require.NoError(t, WriteNodeMode(bitwindowDir, test.mode))
-			require.NoError(t, WriteNodeMode(dataDir, NodeModeFull))
+			require.NoError(t, WriteNodeMode(bitwindowDir, config.NetworkSignet, test.mode))
+			require.NoError(t, WriteNodeMode(dataDir, config.NetworkSignet, NodeModeFull))
 			defaultDir := config.BitWindowDirs.RootDir()
-			require.NoError(t, WriteNodeMode(defaultDir, NodeModeLight))
+			require.NoError(t, WriteNodeMode(defaultDir, config.NetworkSignet, NodeModeLight))
 			require.Equal(t, test.mode, o.NodeMode())
 
 			specs := []GatherSpec{{Binary: test.binary, Categories: test.categories}}
@@ -179,10 +179,10 @@ func TestResetClearsTheSavedNodeMode(t *testing.T) {
 			for event := range events {
 				require.Equal(t, "", event.Error, "path %s", event.Path)
 			}
-			assert.Equal(t, test.want, ReadNodeMode(bitwindowDir))
+			assert.Equal(t, test.want, ReadNodeMode(bitwindowDir, config.NetworkSignet))
 			assert.Equal(t, test.want, o.NodeMode())
-			assert.Equal(t, NodeModeFull, ReadNodeMode(dataDir))
-			assert.Equal(t, NodeModeLight, ReadNodeMode(defaultDir))
+			assert.Equal(t, NodeModeFull, ReadNodeMode(dataDir, config.NetworkSignet))
+			assert.Equal(t, NodeModeLight, ReadNodeMode(defaultDir, config.NetworkSignet))
 		})
 	}
 }

@@ -18,9 +18,24 @@ type InsufficientFundsError struct {
 	HaveSats int64
 	// SelectedCoins is true when the send can spend only the coins the caller selected.
 	SelectedCoins bool
+	// HeldSats is the value of the coins that saved transactions, frozen coins and bids hold.
+	HeldSats int64
+	// PendingSats is the value of the unconfirmed coins that another wallet sent.
+	PendingSats int64
 }
 
 func (e *InsufficientFundsError) Error() string {
+	text := e.shortfall()
+	if e.HeldSats > 0 {
+		text += fmt.Sprintf(" Saved transactions and frozen coins hold %d sats.", e.HeldSats)
+	}
+	if e.PendingSats > 0 {
+		text += fmt.Sprintf(" %d sats wait for 1 confirmation.", e.PendingSats)
+	}
+	return text
+}
+
+func (e *InsufficientFundsError) shortfall() string {
 	switch {
 	case e.SelectedCoins && e.NeedSats <= 0:
 		return fmt.Sprintf("not enough coins. The send and its fee cost more than the %d sats that the selected coins hold.", e.HaveSats)
@@ -76,4 +91,41 @@ func (p *CoreBackend) coreFundError(ctx context.Context, walletID, name, action 
 		return fmt.Errorf("%s: %w", action, errors.Join(err, listErr))
 	}
 	return NewInsufficientFundsError(0, lo.SumBy(coins, func(c orderedCoin[UTXO]) int64 { return c.sats }))
+}
+
+// ExplainShortfall adds to a shortfall of the whole wallet the value of the
+// coins the wallet holds but no send can spend now. A coin in pinned is part
+// of the send already. Other errors pass through.
+func (s *Service) ExplainShortfall(
+	ctx context.Context, backend Backend, walletID string, pinned []RequiredInput, err error,
+) error {
+	var short *InsufficientFundsError
+	if !errors.As(err, &short) || short.SelectedCoins {
+		return err
+	}
+	utxos, listErr := backend.ListUnspent(ctx, walletID)
+	if listErr != nil {
+		return errors.Join(err, fmt.Errorf("list unspent: %w", listErr))
+	}
+	frozen, frozenErr := s.FrozenCoins(ctx, walletID, lo.Map(utxos, func(u UTXO, _ int) Outpoint {
+		return Outpoint{TxID: u.TxID, Vout: u.Vout, Confirmed: u.Confirmations > 0}
+	}))
+	if frozenErr != nil {
+		return errors.Join(err, frozenErr)
+	}
+	inSend := lo.SliceToMap(pinned, func(in RequiredInput) (string, bool) {
+		return Outpoint{TxID: in.TxID, Vout: in.Vout}.Key(), true
+	})
+	explained := *short
+	for _, u := range utxos {
+		key := Outpoint{TxID: u.TxID, Vout: u.Vout}.Key()
+		switch {
+		case !u.Spendable && !u.Solvable, inSend[key]:
+		case frozen[key]:
+			explained.HeldSats += utxoSats(u)
+		case !u.Safe:
+			explained.PendingSats += utxoSats(u)
+		}
+	}
+	return failedPrecondition(&explained)
 }

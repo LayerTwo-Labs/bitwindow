@@ -13,6 +13,9 @@ class TopicLine {
 
   const TopicLine({required this.retentionDays, required this.topic, required this.name});
 
+  /// Why a line is not in the form {days}{identifier}Name.
+  static const formatError = 'Invalid URL format. Expected: {days}{identifier}Name';
+
   static final _format = RegExp(r'^(\d+)\{([a-fA-F0-9]{8})\}(.+)$');
 
   /// Reads [line]. Throws a [FormatException] with the reason for the user.
@@ -21,7 +24,7 @@ class TopicLine {
     final match = _format.firstMatch(line.trim());
     final days = int.tryParse(match?.group(1) ?? '');
     if (match == null || days == null) {
-      throw const FormatException('Invalid URL format. Expected: {days}{identifier}Name');
+      throw const FormatException(formatError);
     }
     return TopicLine(retentionDays: days, topic: match.group(2)!.toLowerCase(), name: match.group(3)!.trim());
   }

@@ -97,3 +97,7 @@ func TestBinariesStateDialsNoPort(t *testing.T) {
 
 	require.True(t, orch.ListAll()[0].PortInUse)
 }
+
+func TestStatusToProtoCarriesTheSlot(t *testing.T) {
+	require.Equal(t, int32(9), statusToProto(orchestrator.BinaryStatus{Name: "thunder", Slot: 9}).GetSlot())
+}

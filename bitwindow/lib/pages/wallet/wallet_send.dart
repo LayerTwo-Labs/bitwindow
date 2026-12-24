@@ -274,6 +274,10 @@ bool isPaymentCode(String address) {
 /// A sum of the send summary, or a dash while the fee of the form is unknown.
 String summarySats(int? sats, String Function(int sats) format) => sats == null ? '–' : format(sats);
 
+/// The balance after a send of [totalSats], or null while the balance or the total is unknown.
+int? balanceAfterSats(int? balanceSats, int? totalSats) =>
+    balanceSats == null || totalSats == null ? null : balanceSats - totalSats;
+
 /// A sum of the send summary, or null while the form has no send or its fee is unknown.
 int? knownSummarySats(int sats, {required bool hasSend, required bool feeFailed}) =>
     hasSend && !feeFailed ? sats : null;
@@ -389,7 +393,9 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
                 currentUnit: viewModel.currentUnit,
                 onSaveToAddressBook: viewModel.saveToAddressBook,
                 onRemove: canRemove ? () => viewModel.removeRecipient(i) : null,
-                addressError: SendDeposit.matches(viewModel.recipients[i].address) ? depositError : null,
+                addressError: viewModel.isDepositAddress(viewModel.recipients[i])
+                    ? depositError
+                    : viewModel.addressErrorOf(viewModel.recipients[i]),
               ),
             ),
           // With more recipients, only MAX picks the recipient that pays the fee.
@@ -606,7 +612,7 @@ class AddressBookButton extends StatelessWidget {
     required this.onSave,
   });
 
-  bool get _canSave => address.isNotEmpty && !entries.any((e) => e.address == address);
+  bool get _canSave => address.isNotEmpty && !entries.any((e) => e.address == nodeAddressOfNode(address));
 
   Future<void> _open(BuildContext context, SailMenu menu) async {
     final box = context.findRenderObject()! as RenderBox;
@@ -761,7 +767,7 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
         if (notification > 0) SailDetailLine(label: 'BIP47 notification', value: fmt(notification), monospace: true),
         SailDetailLine(
           label: 'Balance after',
-          value: summarySats(total == null ? null : viewModel.balanceSats - total, fmt),
+          value: summarySats(balanceAfterSats(viewModel.balanceSats, total), fmt),
           monospace: true,
         ),
       ],
@@ -833,7 +839,7 @@ Widget _depositSummary(
       SailDetailLine(label: 'Fee amount', value: summarySats(viewModel.depositFeeSats, fmt), monospace: true),
       SailDetailLine(
         label: 'Balance after',
-        value: summarySats(amounts == null ? null : viewModel.balanceSats - amounts.total, fmt),
+        value: summarySats(balanceAfterSats(viewModel.balanceSats, amounts?.total), fmt),
         monospace: true,
       ),
     ],
@@ -1176,7 +1182,10 @@ class SendPageViewModel extends BaseViewModel {
   bool get sendsNow => recipients.any((r) => isPaymentCode(r.addressController.text));
 
   /// True when a recipient is a sidechain deposit address. Only the modern look deposits from Send.
-  bool get deposits => recipients.any((r) => SendDeposit.matches(r.address)) && _modernLook;
+  bool get deposits => recipients.any(isDepositAddress);
+
+  /// True when [recipient] holds a sidechain deposit address that this look deposits to.
+  bool isDepositAddress(RecipientModel recipient) => SendDeposit.matches(recipient.address) && _modernLook;
 
   bool get _modernLook =>
       sailBundleForId(settingsProvider.bitwindowSettings.themeStyle).style == SailThemeStyle.bitwindowV2;
@@ -1345,7 +1354,11 @@ class SendPageViewModel extends BaseViewModel {
     null => 0,
   };
 
-  int get balanceSats => btcToSatoshi(balanceProvider.balance);
+  /// The confirmed balance of the wallet. Null while its last read failed, so no old balance shows as current.
+  int? get balanceSats => balanceProvider.error == null ? btcToSatoshi(balanceProvider.balance) : null;
+
+  /// Why the last read of the coins or the balance failed, or null. The old values are not current then.
+  String? get _walletReadError => transactionsProvider.coinsError ?? balanceProvider.error;
 
   /// The rate of the fee target. Null for a fee the user types or a target with no estimate.
   double? get estimatedSatPerVByte => customFee ? null : _estimatedSatPerVByte;
@@ -1401,6 +1414,7 @@ class SendPageViewModel extends BaseViewModel {
   String _maxFormKey() => [
     recipients.map((r) => '${r.addressController.text}=${r.amountController.text}').join(','),
     transactionsProvider.coinsRead,
+    _walletReadError,
     (allUtxos.map((u) => '${u.output}:${u.safe}').toList()..sort()).join(','),
     (heldOutpoints.toList()..sort()).join(','),
     (selectedUtxos.map((u) => u.output).toList()..sort()).join(','),
@@ -1482,6 +1496,7 @@ class SendPageViewModel extends BaseViewModel {
     }
     feeController.addListener(_onFormChanged);
     addressBookProvider.addListener(notifyListeners);
+    balanceProvider.addListener(notifyListeners);
     transactionsProvider.addListener(_refreshSelectedUtxos);
     coinSelectionProvider.addListener(notifyListeners);
     settingsProvider.addListener(_onUnitChanged);
@@ -1566,6 +1581,7 @@ class SendPageViewModel extends BaseViewModel {
       recipient.removeListener(_onFormChanged);
     }
     addressBookProvider.removeListener(notifyListeners);
+    balanceProvider.removeListener(notifyListeners);
     transactionsProvider.removeListener(_refreshSelectedUtxos);
     coinSelectionProvider.removeListener(notifyListeners);
     settingsProvider.removeListener(_onUnitChanged);
@@ -1585,6 +1601,10 @@ class SendPageViewModel extends BaseViewModel {
 
   Future<void> onUseAvailableBalance(int index) async {
     _maxFailure = null;
+    if (_walletReadError case final error?) {
+      _failMax(error);
+      return;
+    }
     try {
       final selectedSats = selectedUtxos.fold<int>(0, (sum, utxo) => sum + utxo.valueSats.toInt());
       final availableSats = selectedSats > 0 && !deposits ? selectedSats : freeSats(allUtxos, heldOutpoints);
@@ -1734,37 +1754,13 @@ class SendPageViewModel extends BaseViewModel {
     }
     final allowReplay = plan.allowReplay;
 
-    setBusy(true);
-
-    // Check if all recipients have an address
-    final missingAddress = recipients.indexWhere((r) => r.address.isEmpty);
-    if (missingAddress != -1) {
-      setSendError('Please enter an address for all recipients.');
-      setBusy(false);
+    if (_formError case final error?) {
+      setSendError(error);
       return;
     }
-
-    // Check if all recipients have an amount
-    final missingAmount = recipients.indexWhere((r) => r.amountController.text.trim().isEmpty);
-    if (missingAmount != -1) {
-      setSendError('Please enter an amount for all recipients.');
-      setBusy(false);
-      return;
-    }
-
-    final zeroAmount = recipients.indexWhere((r) => parseAmountToSatoshis(r.amountController.text, currentUnit) <= 0);
-    if (zeroAmount != -1) {
-      setSendError('Please enter a valid amount for all recipients.');
-      setBusy(false);
-      return;
-    }
-
     final feeSats = parseAmountToSatoshis(feeController.text, currentUnit);
-    if (feeSats <= 0) {
-      setSendError('Please enter a valid fee.');
-      setBusy(false);
-      return;
-    }
+
+    setBusy(true);
     if (!await _confirmFeeIsPriced()) {
       setBusy(false);
       return;
@@ -1869,7 +1865,12 @@ class SendPageViewModel extends BaseViewModel {
       setSendError(error);
       return;
     }
-    if (amounts.total > balanceSats) {
+    final balance = balanceSats;
+    if (balance == null) {
+      setSendError(_walletReadError);
+      return;
+    }
+    if (amounts.total > balance) {
       setSendError('The amount and the fee are more than the available balance');
       return;
     }
@@ -1972,26 +1973,11 @@ class SendPageViewModel extends BaseViewModel {
   /// an external (airgap) signer. Returns base64, or null after surfacing an
   /// error toast.
   Future<String?> buildUnsignedPsbtForAirgap(BuildContext context, {bool allowReplay = false}) async {
-    final missingAddress = recipients.indexWhere((r) => r.address.isEmpty);
-    if (missingAddress != -1) {
-      setSendError('Please enter an address for all recipients.');
-      return null;
-    }
-    final missingAmount = recipients.indexWhere((r) => r.amountController.text.trim().isEmpty);
-    if (missingAmount != -1) {
-      setSendError('Please enter an amount for all recipients.');
-      return null;
-    }
-    final zeroAmount = recipients.indexWhere((r) => parseAmountToSatoshis(r.amountController.text, currentUnit) <= 0);
-    if (zeroAmount != -1) {
-      setSendError('Please enter a valid amount for all recipients.');
+    if (_formError case final error?) {
+      setSendError(error);
       return null;
     }
     final feeSats = parseAmountToSatoshis(feeController.text, currentUnit);
-    if (feeSats <= 0) {
-      setSendError('Please enter a valid fee.');
-      return null;
-    }
     if (!await _confirmFeeIsPriced()) {
       return null;
     }
@@ -2094,7 +2080,7 @@ class SendPageViewModel extends BaseViewModel {
 
   void onAddressSelected(int index, AddressBookEntry? entry) {
     if (entry != null) {
-      recipients[index].addressController.text = entry.address;
+      recipients[index].addressController.text = displayAddress(entry.address);
       notifyListeners();
     }
   }
@@ -2202,13 +2188,45 @@ class SendPageViewModel extends BaseViewModel {
 
   double? get _feeRateSatPerVbyte => _estimatedSatPerVByte;
 
-  Map<String, int>? _destinationsWith({int? index, int? sats}) => sendDestinations([
-    for (var i = 0; i < recipients.length; i++)
-      (
-        address: recipients[i].address,
-        sats: i == index ? sats! : parseAmountToSatoshis(recipients[i].amountController.text, currentUnit),
-      ),
-  ]);
+  Map<String, int>? _destinationsWith({int? index, int? sats}) => recipients.any((r) => addressErrorOf(r) != null)
+      ? null
+      : sendDestinations([
+          for (var i = 0; i < recipients.length; i++)
+            (
+              address: recipients[i].address,
+              sats: i == index ? sats! : parseAmountToSatoshis(recipients[i].amountController.text, currentUnit),
+            ),
+        ]);
+
+  /// Why the address of [recipient] is no address of the node network, or null.
+  /// A payment code and a deposit address have their own checks.
+  String? addressErrorOf(RecipientModel recipient) {
+    final address = recipient.address;
+    if (address.isEmpty || isPaymentCode(address) || isDepositAddress(recipient)) {
+      return null;
+    }
+    return addressError(address, GetIt.I.get<BitcoinConfProvider>().network);
+  }
+
+  /// Why the recipients or the fee of the form cannot make a send, or null.
+  String? get _formError {
+    if (recipients.any((r) => r.address.isEmpty)) {
+      return 'Please enter an address for all recipients.';
+    }
+    if (recipients.map(addressErrorOf).nonNulls.firstOrNull case final error?) {
+      return error;
+    }
+    if (recipients.any((r) => r.amountController.text.trim().isEmpty)) {
+      return 'Please enter an amount for all recipients.';
+    }
+    if (recipients.any((r) => parseAmountToSatoshis(r.amountController.text, currentUnit) <= 0)) {
+      return 'Please enter a valid amount for all recipients.';
+    }
+    if (parseAmountToSatoshis(feeController.text, currentUnit) <= 0) {
+      return 'Please enter a valid fee.';
+    }
+    return null;
+  }
 
   /// The sats MAX keeps back for a BIP47 notification when the recipient at
   /// [index] takes every coin. Null after an error the page shows.
@@ -2277,6 +2295,7 @@ class SendPageViewModel extends BaseViewModel {
       requiredOutpoints: selectedUtxos.map((u) => u.output),
       frozenOutpoints: heldOutpoints,
       walletCoins: allUtxos.map((u) => '${u.output}:${u.safe}'),
+      walletRead: _walletReadError == null,
       coinOrder: coinSelectionStrategy.coinOrder,
     );
   }
@@ -2525,9 +2544,7 @@ class _UTXOSelectorState extends State<UTXOSelector> {
 
   String formatUnspentOutput(UnspentOutput u, {bool long = true}) {
     final amount = formatBitcoinWithUnit(satoshiToBTC(u.valueSats.toInt()), widget.unit);
-    final receivedSuffix = long && u.hasReceivedAt()
-        ? ' received ${formatDate(u.receivedAt.toDateTime(), long: false)}'
-        : '';
+    final receivedSuffix = long && u.hasReceivedAt() ? ' received ${formatTime(u.receivedAt.toDateTime())}' : '';
     return '${u.output.substring(0, 6)}..:${u.output.split(':').last} ($amount)$receivedSuffix';
   }
 

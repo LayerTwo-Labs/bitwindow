@@ -58,7 +58,7 @@ class AddressBookViewModel extends BaseViewModel {
 
       await _provider.createEntry(
         labelController.text,
-        nodeAddressOfNode(addressController.text),
+        addressController.text,
         direction,
       );
       labelController.clear();

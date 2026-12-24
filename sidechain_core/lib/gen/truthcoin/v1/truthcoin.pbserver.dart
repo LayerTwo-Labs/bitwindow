@@ -43,6 +43,7 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
   $async.Future<$0.GetBmmInclusionsResponse> getBmmInclusions(
       $pb.ServerContext ctx, $0.GetBmmInclusionsRequest request);
   $async.Future<$0.GetWalletUtxosResponse> getWalletUtxos($pb.ServerContext ctx, $0.GetWalletUtxosRequest request);
+  $async.Future<$0.GetWalletStxosResponse> getWalletStxos($pb.ServerContext ctx, $0.GetWalletStxosRequest request);
   $async.Future<$0.ListUtxosResponse> listUtxos($pb.ServerContext ctx, $0.ListUtxosRequest request);
   $async.Future<$0.RemoveFromMempoolResponse> removeFromMempool(
       $pb.ServerContext ctx, $0.RemoveFromMempoolRequest request);
@@ -62,13 +63,22 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
   $async.Future<$0.MyUtxosResponse> myUtxos($pb.ServerContext ctx, $0.MyUtxosRequest request);
   $async.Future<$0.MyUnconfirmedUtxosResponse> myUnconfirmedUtxos(
       $pb.ServerContext ctx, $0.MyUnconfirmedUtxosRequest request);
+  $async.Future<$0.ImportPrivateKeyResponse> importPrivateKey(
+      $pb.ServerContext ctx, $0.ImportPrivateKeyRequest request);
   $async.Future<$0.CalculateInitialLiquidityResponse> calculateInitialLiquidity(
       $pb.ServerContext ctx, $0.CalculateInitialLiquidityRequest request);
   $async.Future<$0.MarketCreateResponse> marketCreate($pb.ServerContext ctx, $0.MarketCreateRequest request);
+  $async.Future<$0.ListOpenPeriodsResponse> listOpenPeriods($pb.ServerContext ctx, $0.ListOpenPeriodsRequest request);
   $async.Future<$0.MarketListResponse> marketList($pb.ServerContext ctx, $0.MarketListRequest request);
   $async.Future<$0.MarketGetResponse> marketGet($pb.ServerContext ctx, $0.MarketGetRequest request);
   $async.Future<$0.MarketBuyResponse> marketBuy($pb.ServerContext ctx, $0.MarketBuyRequest request);
   $async.Future<$0.MarketSellResponse> marketSell($pb.ServerContext ctx, $0.MarketSellRequest request);
+  $async.Future<$0.MarketBuyPreviewResponse> marketBuyPreview(
+      $pb.ServerContext ctx, $0.MarketBuyPreviewRequest request);
+  $async.Future<$0.MarketSellPreviewResponse> marketSellPreview(
+      $pb.ServerContext ctx, $0.MarketSellPreviewRequest request);
+  $async.Future<$0.MarketPriceHistoryResponse> marketPriceHistory(
+      $pb.ServerContext ctx, $0.MarketPriceHistoryRequest request);
   $async.Future<$0.MarketPositionsResponse> marketPositions($pb.ServerContext ctx, $0.MarketPositionsRequest request);
   $async.Future<$0.MarketAmplifyBetaResponse> marketAmplifyBeta(
       $pb.ServerContext ctx, $0.MarketAmplifyBetaRequest request);
@@ -80,15 +90,29 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.SlotClaimCategoryRequest request);
   $async.Future<$0.GetVoterAddressResponse> getVoterAddress($pb.ServerContext ctx, $0.GetVoterAddressRequest request);
   $async.Future<$0.VoteVoterResponse> voteVoter($pb.ServerContext ctx, $0.VoteVoterRequest request);
+  $async.Future<$0.VoterAddressesResponse> voterAddresses($pb.ServerContext ctx, $0.VoterAddressesRequest request);
   $async.Future<$0.VoteVotersResponse> voteVoters($pb.ServerContext ctx, $0.VoteVotersRequest request);
   $async.Future<$0.VoteSubmitResponse> voteSubmit($pb.ServerContext ctx, $0.VoteSubmitRequest request);
   $async.Future<$0.VoteListResponse> voteList($pb.ServerContext ctx, $0.VoteListRequest request);
   $async.Future<$0.VotePeriodResponse> votePeriod($pb.ServerContext ctx, $0.VotePeriodRequest request);
+  $async.Future<$0.VoteRevealResponse> voteReveal($pb.ServerContext ctx, $0.VoteRevealRequest request);
   $async.Future<$0.VotecoinTransferResponse> votecoinTransfer(
       $pb.ServerContext ctx, $0.VotecoinTransferRequest request);
   $async.Future<$0.VotecoinBalanceResponse> votecoinBalance($pb.ServerContext ctx, $0.VotecoinBalanceRequest request);
   $async.Future<$0.TransferVotecoinResponse> transferVotecoin(
       $pb.ServerContext ctx, $0.TransferVotecoinRequest request);
+  $async.Future<$0.ChannelListMineResponse> channelListMine($pb.ServerContext ctx, $0.ChannelListMineRequest request);
+  $async.Future<$0.ChannelOpenResponse> channelOpen($pb.ServerContext ctx, $0.ChannelOpenRequest request);
+  $async.Future<$0.ChannelSignActorResponse> channelSignActor(
+      $pb.ServerContext ctx, $0.ChannelSignActorRequest request);
+  $async.Future<$0.ChannelSendOpenResponse> channelSendOpen($pb.ServerContext ctx, $0.ChannelSendOpenRequest request);
+  $async.Future<$0.ChannelForgetResponse> channelForget($pb.ServerContext ctx, $0.ChannelForgetRequest request);
+  $async.Future<$0.ChannelExportResponse> channelExport($pb.ServerContext ctx, $0.ChannelExportRequest request);
+  $async.Future<$0.ChannelImportResponse> channelImport($pb.ServerContext ctx, $0.ChannelImportRequest request);
+  $async.Future<$0.ChannelProposeResponse> channelPropose($pb.ServerContext ctx, $0.ChannelProposeRequest request);
+  $async.Future<$0.ChannelSignResponse> channelSign($pb.ServerContext ctx, $0.ChannelSignRequest request);
+  $async.Future<$0.ChannelStoreResponse> channelStore($pb.ServerContext ctx, $0.ChannelStoreRequest request);
+  $async.Future<$0.ChannelCloseResponse> channelClose($pb.ServerContext ctx, $0.ChannelCloseRequest request);
   $async.Future<$0.GetNewEncryptionKeyResponse> getNewEncryptionKey(
       $pb.ServerContext ctx, $0.GetNewEncryptionKeyRequest request);
   $async.Future<$0.GetNewVerifyingKeyResponse> getNewVerifyingKey(
@@ -137,6 +161,8 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.GetBmmInclusionsRequest();
       case 'GetWalletUtxos':
         return $0.GetWalletUtxosRequest();
+      case 'GetWalletStxos':
+        return $0.GetWalletStxosRequest();
       case 'ListUtxos':
         return $0.ListUtxosRequest();
       case 'RemoveFromMempool':
@@ -161,10 +187,14 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.MyUtxosRequest();
       case 'MyUnconfirmedUtxos':
         return $0.MyUnconfirmedUtxosRequest();
+      case 'ImportPrivateKey':
+        return $0.ImportPrivateKeyRequest();
       case 'CalculateInitialLiquidity':
         return $0.CalculateInitialLiquidityRequest();
       case 'MarketCreate':
         return $0.MarketCreateRequest();
+      case 'ListOpenPeriods':
+        return $0.ListOpenPeriodsRequest();
       case 'MarketList':
         return $0.MarketListRequest();
       case 'MarketGet':
@@ -173,6 +203,12 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.MarketBuyRequest();
       case 'MarketSell':
         return $0.MarketSellRequest();
+      case 'MarketBuyPreview':
+        return $0.MarketBuyPreviewRequest();
+      case 'MarketSellPreview':
+        return $0.MarketSellPreviewRequest();
+      case 'MarketPriceHistory':
+        return $0.MarketPriceHistoryRequest();
       case 'MarketPositions':
         return $0.MarketPositionsRequest();
       case 'MarketAmplifyBeta':
@@ -191,6 +227,8 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.GetVoterAddressRequest();
       case 'VoteVoter':
         return $0.VoteVoterRequest();
+      case 'VoterAddresses':
+        return $0.VoterAddressesRequest();
       case 'VoteVoters':
         return $0.VoteVotersRequest();
       case 'VoteSubmit':
@@ -199,12 +237,36 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.VoteListRequest();
       case 'VotePeriod':
         return $0.VotePeriodRequest();
+      case 'VoteReveal':
+        return $0.VoteRevealRequest();
       case 'VotecoinTransfer':
         return $0.VotecoinTransferRequest();
       case 'VotecoinBalance':
         return $0.VotecoinBalanceRequest();
       case 'TransferVotecoin':
         return $0.TransferVotecoinRequest();
+      case 'ChannelListMine':
+        return $0.ChannelListMineRequest();
+      case 'ChannelOpen':
+        return $0.ChannelOpenRequest();
+      case 'ChannelSignActor':
+        return $0.ChannelSignActorRequest();
+      case 'ChannelSendOpen':
+        return $0.ChannelSendOpenRequest();
+      case 'ChannelForget':
+        return $0.ChannelForgetRequest();
+      case 'ChannelExport':
+        return $0.ChannelExportRequest();
+      case 'ChannelImport':
+        return $0.ChannelImportRequest();
+      case 'ChannelPropose':
+        return $0.ChannelProposeRequest();
+      case 'ChannelSign':
+        return $0.ChannelSignRequest();
+      case 'ChannelStore':
+        return $0.ChannelStoreRequest();
+      case 'ChannelClose':
+        return $0.ChannelCloseRequest();
       case 'GetNewEncryptionKey':
         return $0.GetNewEncryptionKeyRequest();
       case 'GetNewVerifyingKey':
@@ -261,6 +323,8 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return getBmmInclusions(ctx, request as $0.GetBmmInclusionsRequest);
       case 'GetWalletUtxos':
         return getWalletUtxos(ctx, request as $0.GetWalletUtxosRequest);
+      case 'GetWalletStxos':
+        return getWalletStxos(ctx, request as $0.GetWalletStxosRequest);
       case 'ListUtxos':
         return listUtxos(ctx, request as $0.ListUtxosRequest);
       case 'RemoveFromMempool':
@@ -285,10 +349,14 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return myUtxos(ctx, request as $0.MyUtxosRequest);
       case 'MyUnconfirmedUtxos':
         return myUnconfirmedUtxos(ctx, request as $0.MyUnconfirmedUtxosRequest);
+      case 'ImportPrivateKey':
+        return importPrivateKey(ctx, request as $0.ImportPrivateKeyRequest);
       case 'CalculateInitialLiquidity':
         return calculateInitialLiquidity(ctx, request as $0.CalculateInitialLiquidityRequest);
       case 'MarketCreate':
         return marketCreate(ctx, request as $0.MarketCreateRequest);
+      case 'ListOpenPeriods':
+        return listOpenPeriods(ctx, request as $0.ListOpenPeriodsRequest);
       case 'MarketList':
         return marketList(ctx, request as $0.MarketListRequest);
       case 'MarketGet':
@@ -297,6 +365,12 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return marketBuy(ctx, request as $0.MarketBuyRequest);
       case 'MarketSell':
         return marketSell(ctx, request as $0.MarketSellRequest);
+      case 'MarketBuyPreview':
+        return marketBuyPreview(ctx, request as $0.MarketBuyPreviewRequest);
+      case 'MarketSellPreview':
+        return marketSellPreview(ctx, request as $0.MarketSellPreviewRequest);
+      case 'MarketPriceHistory':
+        return marketPriceHistory(ctx, request as $0.MarketPriceHistoryRequest);
       case 'MarketPositions':
         return marketPositions(ctx, request as $0.MarketPositionsRequest);
       case 'MarketAmplifyBeta':
@@ -315,6 +389,8 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return getVoterAddress(ctx, request as $0.GetVoterAddressRequest);
       case 'VoteVoter':
         return voteVoter(ctx, request as $0.VoteVoterRequest);
+      case 'VoterAddresses':
+        return voterAddresses(ctx, request as $0.VoterAddressesRequest);
       case 'VoteVoters':
         return voteVoters(ctx, request as $0.VoteVotersRequest);
       case 'VoteSubmit':
@@ -323,12 +399,36 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return voteList(ctx, request as $0.VoteListRequest);
       case 'VotePeriod':
         return votePeriod(ctx, request as $0.VotePeriodRequest);
+      case 'VoteReveal':
+        return voteReveal(ctx, request as $0.VoteRevealRequest);
       case 'VotecoinTransfer':
         return votecoinTransfer(ctx, request as $0.VotecoinTransferRequest);
       case 'VotecoinBalance':
         return votecoinBalance(ctx, request as $0.VotecoinBalanceRequest);
       case 'TransferVotecoin':
         return transferVotecoin(ctx, request as $0.TransferVotecoinRequest);
+      case 'ChannelListMine':
+        return channelListMine(ctx, request as $0.ChannelListMineRequest);
+      case 'ChannelOpen':
+        return channelOpen(ctx, request as $0.ChannelOpenRequest);
+      case 'ChannelSignActor':
+        return channelSignActor(ctx, request as $0.ChannelSignActorRequest);
+      case 'ChannelSendOpen':
+        return channelSendOpen(ctx, request as $0.ChannelSendOpenRequest);
+      case 'ChannelForget':
+        return channelForget(ctx, request as $0.ChannelForgetRequest);
+      case 'ChannelExport':
+        return channelExport(ctx, request as $0.ChannelExportRequest);
+      case 'ChannelImport':
+        return channelImport(ctx, request as $0.ChannelImportRequest);
+      case 'ChannelPropose':
+        return channelPropose(ctx, request as $0.ChannelProposeRequest);
+      case 'ChannelSign':
+        return channelSign(ctx, request as $0.ChannelSignRequest);
+      case 'ChannelStore':
+        return channelStore(ctx, request as $0.ChannelStoreRequest);
+      case 'ChannelClose':
+        return channelClose(ctx, request as $0.ChannelCloseRequest);
       case 'GetNewEncryptionKey':
         return getNewEncryptionKey(ctx, request as $0.GetNewEncryptionKeyRequest);
       case 'GetNewVerifyingKey':

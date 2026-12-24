@@ -79,11 +79,7 @@ Future<void> _openBackupPassword(WidgetTester tester, _WalletRPC rpc, Size size)
         ),
         child: child!,
       ),
-      home: WalletBackupRestoreOptions(
-        bootBinaries: (_) async {},
-        binariesToStop: const [],
-        showScaffold: true,
-      ),
+      home: const WalletBackupRestoreOptions(showScaffold: true),
     ),
   );
   await tester.pumpAndSettle();

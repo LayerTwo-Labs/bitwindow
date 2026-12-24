@@ -53,6 +53,21 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.SetNodeModeResponse.new,
   );
 
+  /// Remote enforcer endpoint of the current network for light mode.
+  static const getRemoteEnforcer = connect.Spec(
+    '/$name/GetRemoteEnforcer',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetRemoteEnforcerRequest.new,
+    walletmanagerv1walletmanager.GetRemoteEnforcerResponse.new,
+  );
+
+  static const setRemoteEnforcer = connect.Spec(
+    '/$name/SetRemoteEnforcer',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.SetRemoteEnforcerRequest.new,
+    walletmanagerv1walletmanager.SetRemoteEnforcerResponse.new,
+  );
+
   static const generateWallet = connect.Spec(
     '/$name/GenerateWallet',
     connect.StreamType.unary,
@@ -95,6 +110,15 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.RemoveEncryptionResponse.new,
   );
 
+  /// Checks the wallet password and changes nothing. A wallet with no password
+  /// gives FailedPrecondition.
+  static const checkWalletPassword = connect.Spec(
+    '/$name/CheckWalletPassword',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.CheckWalletPasswordRequest.new,
+    walletmanagerv1walletmanager.CheckWalletPasswordResponse.new,
+  );
+
   static const listWallets = connect.Spec(
     '/$name/ListWallets',
     connect.StreamType.unary,
@@ -114,6 +138,15 @@ abstract final class WalletManagerService {
     connect.StreamType.unary,
     walletmanagerv1walletmanager.UpdateWalletMetadataRequest.new,
     walletmanagerv1walletmanager.UpdateWalletMetadataResponse.new,
+  );
+
+  /// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  /// Empty when the wallet has none.
+  static const getWalletPicture = connect.Spec(
+    '/$name/GetWalletPicture',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetWalletPictureRequest.new,
+    walletmanagerv1walletmanager.GetWalletPictureResponse.new,
   );
 
   static const deleteWallet = connect.Spec(
@@ -300,6 +333,15 @@ abstract final class WalletManagerService {
     googleprotobufempty.Empty.new,
   );
 
+  /// ListFrozenCoins names the coins the frontend froze and the inputs of the
+  /// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  static const listFrozenCoins = connect.Spec(
+    '/$name/ListFrozenCoins',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.ListFrozenCoinsRequest.new,
+    walletmanagerv1walletmanager.ListFrozenCoinsResponse.new,
+  );
+
   /// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   static const createDeposit = connect.Spec(
     '/$name/CreateDeposit',
@@ -400,14 +442,6 @@ abstract final class WalletManagerService {
     connect.StreamType.unary,
     walletmanagerv1walletmanager.DeriveAddressesRequest.new,
     walletmanagerv1walletmanager.DeriveAddressesResponse.new,
-  );
-
-  /// ListEcxBurns lists every burn of the current eCash network, newest first.
-  static const listEcxBurns = connect.Spec(
-    '/$name/ListEcxBurns',
-    connect.StreamType.unary,
-    walletmanagerv1walletmanager.ListEcxBurnsRequest.new,
-    walletmanagerv1walletmanager.ListEcxBurnsResponse.new,
   );
 
   /// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for

@@ -60,6 +60,8 @@ type ManagedProcess struct {
 	// rendering) can surface the *actual* crash reason instead of just
 	// "exit status 1".
 	exitDetails string
+	// stopRequested says the manager sent the stop, so the exit is no crash.
+	stopRequested bool
 }
 
 // ExitCh returns a channel that is closed when the process exits.
@@ -79,6 +81,26 @@ func (p *ManagedProcess) ExitErr() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.exitErr
+}
+
+// CrashLine returns the last line of the crash message of an exited process.
+// It is empty while the process runs, after a clean exit, and after a stop.
+func (p *ManagedProcess) CrashLine() string {
+	if !p.Exited() {
+		return ""
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stopRequested {
+		return ""
+	}
+	return lastLine(p.exitDetails)
+}
+
+// lastLine returns the last line of s that holds text.
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }
 
 // ExitDetails returns the rich crash message extracted from stderr / last
@@ -600,6 +622,7 @@ func (pm *ProcessManager) StartWithOptions(ctx context.Context, config BinaryCon
 			Str("binary", processName).
 			Int("pid", proc.Pid).
 			Int("exit_code", exitCode).
+			Str("error", lastLine(errMsg)).
 			Msg("process exited")
 
 		// Closed last so a waiter sees the drained logs and the recorded exit.
@@ -666,6 +689,10 @@ func (pm *ProcessManager) Stop(_ context.Context, name string, force bool) error
 	if !exists {
 		return fmt.Errorf("%s is not running", name)
 	}
+
+	proc.mu.Lock()
+	proc.stopRequested = true
+	proc.mu.Unlock()
 
 	if proc.AppRunID != "" {
 		return pm.stopInApp(name, proc)

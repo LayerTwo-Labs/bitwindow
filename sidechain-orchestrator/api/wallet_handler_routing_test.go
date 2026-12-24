@@ -267,7 +267,7 @@ func TestPreviewCpfpReportsEveryField(t *testing.T) {
 
 func TestPreviewCpfpRefusesAFrozenParent(t *testing.T) {
 	h, _, _, _, coreID := newRoutedHandler(t)
-	h.svc.SetHeldCoins([]wallet.Outpoint{{TxID: "parent", Vout: 1}})
+	require.NoError(t, h.svc.SetHeldCoins([]wallet.Outpoint{{TxID: "parent", Vout: 1}}))
 
 	resp, err := h.PreviewCpfp(context.Background(), &pb.PreviewCpfpRequest{WalletId: coreID, ParentTxid: "parent"})
 	require.NoError(t, err)

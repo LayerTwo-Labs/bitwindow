@@ -31,9 +31,6 @@ func (o *Orchestrator) UpdateECashNode(ctx context.Context) error {
 	if !ok || !check.UpdateAvailable() {
 		return nil
 	}
-	if err := o.checkECashMigrationStart(ctx, coreCfg); err != nil {
-		return fmt.Errorf("update eCash node: %w", err)
-	}
 
 	if !o.mayStopECashNode() {
 		return nil

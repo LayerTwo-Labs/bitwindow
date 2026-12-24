@@ -67,6 +67,9 @@ const (
 	// SidepotServiceGetWalletUtxosProcedure is the procedure name of the SidepotService's
 	// GetWalletUtxos RPC.
 	SidepotServiceGetWalletUtxosProcedure = "/sidepot.v1.SidepotService/GetWalletUtxos"
+	// SidepotServiceGetWalletStxosProcedure is the procedure name of the SidepotService's
+	// GetWalletStxos RPC.
+	SidepotServiceGetWalletStxosProcedure = "/sidepot.v1.SidepotService/GetWalletStxos"
 	// SidepotServiceListUtxosProcedure is the procedure name of the SidepotService's ListUtxos RPC.
 	SidepotServiceListUtxosProcedure = "/sidepot.v1.SidepotService/ListUtxos"
 	// SidepotServiceRemoveFromMempoolProcedure is the procedure name of the SidepotService's
@@ -205,6 +208,13 @@ var (
 			Procedure:  SidepotServiceGetWalletUtxosProcedure,
 		}
 	})
+	sidepotServiceGetWalletStxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_sidepot_v1_sidepot_proto.Services().ByName("SidepotService").Methods().ByName("GetWalletStxos"),
+			Procedure:  SidepotServiceGetWalletStxosProcedure,
+		}
+	})
 	sidepotServiceListUtxosSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -285,6 +295,8 @@ type SidepotServiceClient interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -341,6 +353,8 @@ type SidepotServiceHandler interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -377,6 +391,7 @@ func RegisterSidepotServiceHandler(server *connect.Server, svc SidepotServiceHan
 		connect.Method{Spec: sidepotServiceGetBestSidechainBlockHashSpec(), Handler: adapter.getBestSidechainBlockHash},
 		connect.Method{Spec: sidepotServiceGetBmmInclusionsSpec(), Handler: adapter.getBmmInclusions},
 		connect.Method{Spec: sidepotServiceGetWalletUtxosSpec(), Handler: adapter.getWalletUtxos},
+		connect.Method{Spec: sidepotServiceGetWalletStxosSpec(), Handler: adapter.getWalletStxos},
 		connect.Method{Spec: sidepotServiceListUtxosSpec(), Handler: adapter.listUtxos},
 		connect.Method{Spec: sidepotServiceRemoveFromMempoolSpec(), Handler: adapter.removeFromMempool},
 		connect.Method{Spec: sidepotServiceGetLatestFailedWithdrawalBundleHeightSpec(), Handler: adapter.getLatestFailedWithdrawalBundleHeight},
@@ -455,6 +470,10 @@ func (UnimplementedSidepotServiceHandler) GetBmmInclusions(context.Context, *v1.
 
 func (UnimplementedSidepotServiceHandler) GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "sidepot.v1.SidepotService.GetWalletUtxos is not implemented")
+}
+
+func (UnimplementedSidepotServiceHandler) GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "sidepot.v1.SidepotService.GetWalletStxos is not implemented")
 }
 
 func (UnimplementedSidepotServiceHandler) ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
@@ -616,6 +635,14 @@ func (c *sidepotServiceClient) GetBmmInclusions(ctx context.Context, req *v1.Get
 func (c *sidepotServiceClient) GetWalletUtxos(ctx context.Context, req *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	var res v1.GetWalletUtxosResponse
 	if err := c.client.CallUnary(ctx, sidepotServiceGetWalletUtxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sidepotServiceClient) GetWalletStxos(ctx context.Context, req *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	var res v1.GetWalletStxosResponse
+	if err := c.client.CallUnary(ctx, sidepotServiceGetWalletStxosSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -869,6 +896,18 @@ func (h sidepotServiceHandler) getWalletUtxos(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.GetWalletUtxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sidepotServiceHandler) getWalletStxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletStxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletStxos(ctx, &req)
 	if err != nil {
 		return err
 	}

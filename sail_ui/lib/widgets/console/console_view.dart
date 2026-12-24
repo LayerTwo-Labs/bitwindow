@@ -36,12 +36,13 @@ class ConsoleEntry {
 
 enum EntryType { command, response, error }
 
-/// Splits console input into arguments. A quote groups words and keeps the
-/// other quote character, and an unquoted `{` starts a JSON body that runs to the end.
+/// Splits console input into arguments. A quote groups words and keeps the other quote character.
+/// An unquoted `{` or `[` starts a JSON span that runs to its matching closer, or to the end if it has none.
 @visibleForTesting
 List<String> parseConsoleArgs(String text) {
   final args = <String>[];
   final buffer = StringBuffer();
+  var started = false;
   String? quote;
 
   for (int i = 0; i < text.length; i++) {
@@ -49,6 +50,7 @@ List<String> parseConsoleArgs(String text) {
 
     if (char == '\\' && i + 1 < text.length && (text[i + 1] == '"' || text[i + 1] == "'")) {
       buffer.write(text[i + 1]);
+      started = true;
       i++;
     } else if (quote != null) {
       if (char == quote) {
@@ -58,24 +60,59 @@ List<String> parseConsoleArgs(String text) {
       }
     } else if (char == '"' || char == "'") {
       quote = char;
-    } else if (char == '{' && buffer.isEmpty) {
-      args.add(text.substring(i).trim());
-      return args;
-    } else if (char == ' ') {
-      if (buffer.isNotEmpty) {
+      started = true;
+    } else if (char == '{' || char == '[') {
+      final end = _jsonSpanEnd(text, i);
+      if (end < 0) {
+        buffer.write(text.substring(i).trimRight());
+        args.add(buffer.toString());
+        return args;
+      }
+      buffer.write(text.substring(i, end + 1));
+      started = true;
+      i = end;
+    } else if (char.trim().isEmpty) {
+      if (started) {
         args.add(buffer.toString());
         buffer.clear();
+        started = false;
       }
     } else {
       buffer.write(char);
+      started = true;
     }
   }
 
-  if (buffer.isNotEmpty) {
+  if (started) {
     args.add(buffer.toString());
   }
 
   return args;
+}
+
+int _jsonSpanEnd(String text, int start) {
+  var depth = 0;
+  var inString = false;
+  for (int j = start; j < text.length; j++) {
+    final char = text[j];
+    if (inString) {
+      if (char == '\\') {
+        j++;
+      } else if (char == '"') {
+        inString = false;
+      }
+    } else if (char == '"') {
+      inString = true;
+    } else if (char == '{' || char == '[') {
+      depth++;
+    } else if (char == '}' || char == ']') {
+      depth--;
+      if (depth == 0) {
+        return j;
+      }
+    }
+  }
+  return -1;
 }
 
 class ConsoleView extends StatefulWidget {

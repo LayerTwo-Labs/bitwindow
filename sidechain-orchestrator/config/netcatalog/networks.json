@@ -214,103 +214,6 @@
       "assumeutxo": null
     },
     {
-      "id": "alphanet",
-      "family": "ecash",
-      "display_name": "Alphanet",
-      "chain": "main",
-      "currency": {
-        "name": "eCash",
-        "ticker": "ECX"
-      },
-      "network_magic": "eca5a104",
-      "fork_height": 963648,
-      "replay_lock_time": 499999999,
-      "release_channel": "alphanet",
-      "fork_parent_hash": "00000000000000000000d29ee44c13e924c37abcaa80c537609ce70b1fea1f33",
-      "p2p": {
-        "address": "seed.alpha.ecash.ninja:8533"
-      },
-      "migration_only": true
-    },
-    {
-      "id": "betanet",
-      "family": "ecash",
-      "display_name": "Betanet",
-      "description": "Fork of mainnet with PoW difficulty reset \u2014 the ECX beta network",
-      "chain": "main",
-      "currency": {
-        "name": "eCash",
-        "ticker": "ECX"
-      },
-      "network_magic": "eca5b104",
-      "fork_height": 967680,
-      "replay_lock_time": 499999999,
-      "release_channel": "betanet",
-      "migration_only": true,
-      "backends": [
-        {
-          "kind": "esplora",
-          "url": "https://esplora.beta.ecash.ninja",
-          "tls": true,
-          "label": "L2L Esplora"
-        },
-        {
-          "kind": "electrum",
-          "url": "ssl://explorer.beta.ecash.ninja:50002",
-          "tls": true,
-          "label": "Fulcrum"
-        }
-      ],
-      "explorer_tx_template": "https://explorer.beta.ecash.ninja/tx/{txid}",
-      "explorer_address_template": "https://explorer.beta.ecash.ninja/address/{address}",
-      "explorer_block_template": "https://explorer.beta.ecash.ninja/block/{hash}",
-      "services": {
-        "faucet": {
-          "url": null,
-          "amount": null,
-          "cooldown_seconds": null
-        },
-        "coinnews": {
-          "url": "https://seed.beta.ecash.eu.com"
-        },
-        "blockbook": {
-          "url": "https://blockbook.beta.ecash.ninja"
-        },
-        "mining_pool": {
-          "url": "https://pool.beta.bip300.xyz",
-          "stratum": "stratum+tcp://pool.beta.bip300.xyz:3334",
-          "stats_url": "https://pool.beta.bip300.xyz/api/overview"
-        },
-        "fast_withdrawal": [
-          {
-            "url": "https://fastwithdraw.betanet.ecash.ninja"
-          }
-        ],
-        "enforcer": [
-          { "url": "https://enforcer.beta.ecash.ninja" }
-        ]
-      },
-      "p2p": {
-        "address": "seed.beta.ecash.ninja:8533"
-      },
-      "sidechains": [
-        {
-          "slot": 9,
-          "title": "Thunder",
-          "description": "A sidechain with a large & growing blocksize, plus fraud proofs",
-          "image": "ghcr.io/layertwo-labs/thunder:sha-2ea74b0",
-          "version": "sha-2ea74b0",
-          "p2p": {
-            "address": "seed.beta.ecash.ninja:4009",
-            "transport": "quic"
-          },
-          "network_magic": null
-        }
-      ],
-      "assumeutxo": null,
-      "fork_parent_hash": "00000000000000000001b58cb69869f6067f0ecb3f2fe0f2263e62ba1ccb0c41"
-    },
-    {
       "id": "ecash",
       "family": "ecash",
       "display_name": "eCash",
@@ -329,13 +232,43 @@
           "kind": "esplora",
           "url": "https://esplora.ecash.ninja",
           "tls": true,
-          "label": "L2L Esplora"
+          "label": "electrs",
+          "priority": 0
+        },
+        {
+          "kind": "esplora",
+          "url": "https://esplora.ecash.com",
+          "tls": true,
+          "label": "electrs",
+          "priority": 1
         },
         {
           "kind": "electrum",
-          "url": "ssl://explorer.ecash.ninja:50002",
+          "url": "ssl://fulcrum.ecash.ninja:50002",
           "tls": true,
-          "label": "Fulcrum"
+          "label": "Fulcrum",
+          "priority": 0
+        },
+        {
+          "kind": "electrum",
+          "url": "ssl://fulcrum.ecash.com:50002",
+          "tls": true,
+          "label": "Fulcrum",
+          "priority": 1
+        },
+        {
+          "kind": "electrum",
+          "url": "tcp://fulcrum.ecash.ninja:50001",
+          "tls": false,
+          "label": "Fulcrum",
+          "priority": 2
+        },
+        {
+          "kind": "electrum",
+          "url": "tcp://fulcrum.ecash.com:50001",
+          "tls": false,
+          "label": "Fulcrum",
+          "priority": 3
         }
       ],
       "explorer_tx_template": "https://explorer.ecash.ninja/tx/{txid}",

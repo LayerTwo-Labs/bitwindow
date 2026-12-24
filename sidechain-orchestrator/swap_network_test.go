@@ -234,6 +234,7 @@ func TestSwapNetwork_BootPollsTheNewCorePort(t *testing.T) {
 	o.getOrCreateMonitor("bitcoind", NewHealthChecker(signet), bitcoindStartupPatterns)
 
 	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkRegtest))
+	installFakeCore(t, o, "#!/bin/sh\nsleep 30\n")
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

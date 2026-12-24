@@ -406,7 +406,7 @@ class ClassicMeltCastViewModel extends ZSideMeltCastViewModel {
   int get transparentSats => _zside.transparentSats;
   int get shieldedSats => _zside.shieldedSats;
   List<UnshieldedUTXO> get transparentCoins => _zside.unshieldedUTXOs;
-  List<int> get castBills => billsForAmount(shieldedSats);
+  List<int> get castBills => billsForAmount(shieldedSats, btcToSatoshi(_zside.sideFee));
   List<(PendingCastBill, PendingDeshield)> get scheduled => _casts.scheduled;
 
   String billEta(int powerOf) => billEtaLabel(_casts.futureCasts[powerOf].executeTime, DateTime.now());
@@ -453,7 +453,7 @@ class ClassicMeltCastViewModel extends ZSideMeltCastViewModel {
           'You are going to deshield:\n${billBTC(powerOf)}\n\n'
               'From your Z Address:\n$zAddress\n\n'
               'To a new T Address.\n\n'
-              '${satoshiToBTC(shieldFeeSats)} is deducted for deshield fee!\n\nAre you sure?',
+              '${_zside.sideFee} is deducted for deshield fee!\n\nAre you sure?',
         )) {
       return;
     }

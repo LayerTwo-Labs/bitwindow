@@ -87,7 +87,7 @@ func TestExploreSeedOfAWalletUsesItsOwnSeed(t *testing.T) {
 
 	out, err := h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: second.ID, Count: 2})
 	require.NoError(t, err)
-	want, err := wallet.ExploreWallet(second, "m/84'/1'/1'/0", 0, 2, net)
+	want, err := wallet.ExploreWallet(second, false, "m/84'/1'/1'/0", 0, 2, net)
 	require.NoError(t, err)
 	require.Equal(t, "m/84'/1'/1'/0", out.BasePath)
 	require.Equal(t, seedHandlerMnemonic, out.Mnemonic)
@@ -112,7 +112,7 @@ func TestExploreSeedOfTheWalletReceiveChainGivesTheUseOfEachKey(t *testing.T) {
 	h, backend := newSeedHandlerWithBackend(t, net)
 	w, err := h.svc.GenerateWalletWithPath("one", seedHandlerMnemonic, "", 0, "", "", nil)
 	require.NoError(t, err)
-	keys, err := wallet.ExploreWallet(w, "", 0, 4, net)
+	keys, err := wallet.ExploreWallet(w, false, "", 0, 4, net)
 	require.NoError(t, err)
 	backend.uses = map[string]wallet.KeyUse{
 		keys.Keys[0].Address: {Used: true},
@@ -177,7 +177,7 @@ func TestExploreSeedGivesTheKeyUseOfEachChainOfTheWallet(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, path := range []string{"m/84'/1'/0'/0", "m/84'/1'/0'/1", "m/86'/1'/0'/0", "m/86'/1'/0'/1", "m/44'/1'/0'/0", "m/44'/1'/0'/1"} {
-		keys, err := wallet.ExploreWallet(w, path, 0, 1, net)
+		keys, err := wallet.ExploreWallet(w, false, path, 0, 1, net)
 		require.NoError(t, err, path)
 		backend.uses = map[string]wallet.KeyUse{keys.Keys[0].Address: {Used: true, BalanceSats: 7}}
 

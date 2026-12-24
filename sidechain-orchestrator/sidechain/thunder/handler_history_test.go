@@ -15,7 +15,7 @@ import (
 // A node the handler cannot reach surfaces an error. Answering an empty
 // history would read as "you own nothing", which is worse than a failure.
 func TestListTransactionsReportsAnUnreachableNode(t *testing.T) {
-	h := NewHandlerWithIndex(sidechain.NewJSONRPCProxy("127.0.0.1", 1), "")
+	h := NewHandlerWithIndex(sidechain.NewJSONRPCProxy("127.0.0.1", 1), "", nil)
 	_, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err == nil {
@@ -59,7 +59,7 @@ func TestListTransactionsReadsTheIndex(t *testing.T) {
 	defer index.Close()
 
 	host, port := splitHostPort(t, node.URL)
-	h := NewHandlerWithIndex(sidechain.NewJSONRPCProxy(host, port), index.URL)
+	h := NewHandlerWithIndex(sidechain.NewJSONRPCProxy(host, port), index.URL, nil)
 
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})

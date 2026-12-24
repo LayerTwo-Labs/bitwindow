@@ -62,12 +62,8 @@ func Handler() http.Handler {
 			http.Error(w, "path missing", http.StatusBadRequest)
 			return
 		}
-		runs, err := Runs(path)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if runs {
+		// Every failure answers a plain "no", so the answer shows no file state.
+		if runs, err := Runs(path); err == nil && runs {
 			_, _ = w.Write([]byte("yes"))
 			return
 		}

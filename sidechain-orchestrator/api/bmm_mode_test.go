@@ -45,7 +45,7 @@ func newBMMModeHandler(t *testing.T) (*BMMHandler, *bmmstate.Store) {
 func lightHandler(t *testing.T) *BMMHandler {
 	t.Helper()
 	h, _ := newBMMModeHandler(t)
-	require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, orchestrator.NodeModeLight))
+	require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, config.Network(h.orch.CurrentNetwork()), orchestrator.NodeModeLight))
 	require.Equal(t, orchestrator.NodeModeLight, h.orch.NodeMode())
 	h.SetCoreCaller(func(_ context.Context, method, _, _ string) (json.RawMessage, error) {
 		t.Errorf("light mode called core: %s", method)
@@ -134,7 +134,7 @@ func TestBMMListBidsReadsNoCore(t *testing.T) {
 	for _, mode := range []orchestrator.NodeMode{orchestrator.NodeModeFull, orchestrator.NodeModeLight} {
 		t.Run(string(mode), func(t *testing.T) {
 			h, _ := newBMMModeHandler(t)
-			require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, mode))
+			require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, config.Network(h.orch.CurrentNetwork()), mode))
 			h.SetCoreCaller(func(_ context.Context, method, _, _ string) (json.RawMessage, error) {
 				t.Errorf("the bid list called core: %s", method)
 				return nil, fmt.Errorf("no core")
@@ -155,7 +155,7 @@ func TestBMMLightModeKeepsStopAndPaidHistory(t *testing.T) {
 	require.NoError(t, h.engine.Start(context.Background(), sidechain, "wallet", 10000, false))
 	round := bmmstate.Round{Sidechain: int32(sidechain), PrevMainHash: "paid", Result: engines.ResultWon, WinnerBidSats: 1000}
 	require.NoError(t, store.Save(round))
-	require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, orchestrator.NodeModeLight))
+	require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, config.Network(h.orch.CurrentNetwork()), orchestrator.NodeModeLight))
 	_, err := h.Stop(context.Background(), &bmmpb.StopRequest{Sidechain: sidechain})
 	require.NoError(t, err)
 	targets, err := store.Targets()
@@ -189,6 +189,6 @@ func TestBMMLightModeRefusesACoreWallet(t *testing.T) {
 		require.ErrorContains(t, err, "light mode can bid only from an Electrum wallet")
 	}
 
-	require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, orchestrator.NodeModeFull))
+	require.NoError(t, orchestrator.WriteNodeMode(h.orch.BitwindowDir, config.Network(h.orch.CurrentNetwork()), orchestrator.NodeModeFull))
 	assert.True(t, h.CanBid("active"))
 }

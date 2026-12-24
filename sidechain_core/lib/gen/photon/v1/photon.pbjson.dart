@@ -418,6 +418,27 @@ final $typed_data.Uint8List getWalletUtxosResponseDescriptor =
     $convert.base64Decode('ChZHZXRXYWxsZXRVdHhvc1Jlc3BvbnNlEh0KCnV0eG9zX2pzb24YASABKAlSCXV0eG9zSnNvbg'
         '==');
 
+@$core.Deprecated('Use getWalletStxosRequestDescriptor instead')
+const GetWalletStxosRequest$json = {
+  '1': 'GetWalletStxosRequest',
+};
+
+/// Descriptor for `GetWalletStxosRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getWalletStxosRequestDescriptor = $convert.base64Decode('ChVHZXRXYWxsZXRTdHhvc1JlcXVlc3Q=');
+
+@$core.Deprecated('Use getWalletStxosResponseDescriptor instead')
+const GetWalletStxosResponse$json = {
+  '1': 'GetWalletStxosResponse',
+  '2': [
+    {'1': 'stxos_json', '3': 1, '4': 1, '5': 9, '10': 'stxosJson'},
+  ],
+};
+
+/// Descriptor for `GetWalletStxosResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getWalletStxosResponseDescriptor =
+    $convert.base64Decode('ChZHZXRXYWxsZXRTdHhvc1Jlc3BvbnNlEh0KCnN0eG9zX2pzb24YASABKAlSCXN0eG9zSnNvbg'
+        '==');
+
 @$core.Deprecated('Use listUtxosRequestDescriptor instead')
 const ListUtxosRequest$json = {
   '1': 'ListUtxosRequest',
@@ -609,6 +630,7 @@ const $core.Map<$core.String, $core.dynamic> PhotonServiceBase$json = {
     },
     {'1': 'GetBmmInclusions', '2': '.photon.v1.GetBmmInclusionsRequest', '3': '.photon.v1.GetBmmInclusionsResponse'},
     {'1': 'GetWalletUtxos', '2': '.photon.v1.GetWalletUtxosRequest', '3': '.photon.v1.GetWalletUtxosResponse'},
+    {'1': 'GetWalletStxos', '2': '.photon.v1.GetWalletStxosRequest', '3': '.photon.v1.GetWalletStxosResponse'},
     {'1': 'ListUtxos', '2': '.photon.v1.ListUtxosRequest', '3': '.photon.v1.ListUtxosResponse'},
     {'1': 'RemoveFromMempool', '2': '.photon.v1.RemoveFromMempoolRequest', '3': '.photon.v1.RemoveFromMempoolResponse'},
     {
@@ -669,6 +691,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> PhotonServ
   '.photon.v1.GetBmmInclusionsResponse': GetBmmInclusionsResponse$json,
   '.photon.v1.GetWalletUtxosRequest': GetWalletUtxosRequest$json,
   '.photon.v1.GetWalletUtxosResponse': GetWalletUtxosResponse$json,
+  '.photon.v1.GetWalletStxosRequest': GetWalletStxosRequest$json,
+  '.photon.v1.GetWalletStxosResponse': GetWalletStxosResponse$json,
   '.photon.v1.ListUtxosRequest': ListUtxosRequest$json,
   '.photon.v1.ListUtxosResponse': ListUtxosResponse$json,
   '.photon.v1.RemoveFromMempoolRequest': RemoveFromMempoolRequest$json,
@@ -714,16 +738,18 @@ final $typed_data.Uint8List photonServiceDescriptor =
         'bkJsb2NrSGFzaFJlc3BvbnNlElsKEEdldEJtbUluY2x1c2lvbnMSIi5waG90b24udjEuR2V0Qm'
         '1tSW5jbHVzaW9uc1JlcXVlc3QaIy5waG90b24udjEuR2V0Qm1tSW5jbHVzaW9uc1Jlc3BvbnNl'
         'ElUKDkdldFdhbGxldFV0eG9zEiAucGhvdG9uLnYxLkdldFdhbGxldFV0eG9zUmVxdWVzdBohLn'
-        'Bob3Rvbi52MS5HZXRXYWxsZXRVdHhvc1Jlc3BvbnNlEkYKCUxpc3RVdHhvcxIbLnBob3Rvbi52'
-        'MS5MaXN0VXR4b3NSZXF1ZXN0GhwucGhvdG9uLnYxLkxpc3RVdHhvc1Jlc3BvbnNlEl4KEVJlbW'
-        '92ZUZyb21NZW1wb29sEiMucGhvdG9uLnYxLlJlbW92ZUZyb21NZW1wb29sUmVxdWVzdBokLnBo'
-        'b3Rvbi52MS5SZW1vdmVGcm9tTWVtcG9vbFJlc3BvbnNlEpoBCiVHZXRMYXRlc3RGYWlsZWRXaX'
-        'RoZHJhd2FsQnVuZGxlSGVpZ2h0EjcucGhvdG9uLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3'
-        'YWxCdW5kbGVIZWlnaHRSZXF1ZXN0GjgucGhvdG9uLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcm'
-        'F3YWxCdW5kbGVIZWlnaHRSZXNwb25zZRJbChBHZW5lcmF0ZU1uZW1vbmljEiIucGhvdG9uLnYx'
-        'LkdlbmVyYXRlTW5lbW9uaWNSZXF1ZXN0GiMucGhvdG9uLnYxLkdlbmVyYXRlTW5lbW9uaWNSZX'
-        'Nwb25zZRJkChNTZXRTZWVkRnJvbU1uZW1vbmljEiUucGhvdG9uLnYxLlNldFNlZWRGcm9tTW5l'
-        'bW9uaWNSZXF1ZXN0GiYucGhvdG9uLnYxLlNldFNlZWRGcm9tTW5lbW9uaWNSZXNwb25zZRJACg'
-        'dDYWxsUmF3EhkucGhvdG9uLnYxLkNhbGxSYXdSZXF1ZXN0GhoucGhvdG9uLnYxLkNhbGxSYXdS'
-        'ZXNwb25zZRJhChJHZXRXYWxsZXRBZGRyZXNzZXMSJC5waG90b24udjEuR2V0V2FsbGV0QWRkcm'
-        'Vzc2VzUmVxdWVzdBolLnBob3Rvbi52MS5HZXRXYWxsZXRBZGRyZXNzZXNSZXNwb25zZQ==');
+        'Bob3Rvbi52MS5HZXRXYWxsZXRVdHhvc1Jlc3BvbnNlElUKDkdldFdhbGxldFN0eG9zEiAucGhv'
+        'dG9uLnYxLkdldFdhbGxldFN0eG9zUmVxdWVzdBohLnBob3Rvbi52MS5HZXRXYWxsZXRTdHhvc1'
+        'Jlc3BvbnNlEkYKCUxpc3RVdHhvcxIbLnBob3Rvbi52MS5MaXN0VXR4b3NSZXF1ZXN0GhwucGhv'
+        'dG9uLnYxLkxpc3RVdHhvc1Jlc3BvbnNlEl4KEVJlbW92ZUZyb21NZW1wb29sEiMucGhvdG9uLn'
+        'YxLlJlbW92ZUZyb21NZW1wb29sUmVxdWVzdBokLnBob3Rvbi52MS5SZW1vdmVGcm9tTWVtcG9v'
+        'bFJlc3BvbnNlEpoBCiVHZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0EjcucG'
+        'hvdG9uLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0Gjgu'
+        'cGhvdG9uLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXNwb25zZR'
+        'JbChBHZW5lcmF0ZU1uZW1vbmljEiIucGhvdG9uLnYxLkdlbmVyYXRlTW5lbW9uaWNSZXF1ZXN0'
+        'GiMucGhvdG9uLnYxLkdlbmVyYXRlTW5lbW9uaWNSZXNwb25zZRJkChNTZXRTZWVkRnJvbU1uZW'
+        '1vbmljEiUucGhvdG9uLnYxLlNldFNlZWRGcm9tTW5lbW9uaWNSZXF1ZXN0GiYucGhvdG9uLnYx'
+        'LlNldFNlZWRGcm9tTW5lbW9uaWNSZXNwb25zZRJACgdDYWxsUmF3EhkucGhvdG9uLnYxLkNhbG'
+        'xSYXdSZXF1ZXN0GhoucGhvdG9uLnYxLkNhbGxSYXdSZXNwb25zZRJhChJHZXRXYWxsZXRBZGRy'
+        'ZXNzZXMSJC5waG90b24udjEuR2V0V2FsbGV0QWRkcmVzc2VzUmVxdWVzdBolLnBob3Rvbi52MS'
+        '5HZXRXYWxsZXRBZGRyZXNzZXNSZXNwb25zZQ==');

@@ -495,27 +495,27 @@ func TestIntegration_ActiveCoreBinaryPath(t *testing.T) {
 
 	require.NoError(t, SaveSettings(bwDir, OrchestratorSettings{CoreVariant: "knots"}))
 	assert.Equal(t, CoreBinaryPath(dataDir, variants["knots"], "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "signet", "drynet4"))
+		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "signet"))
 
 	// A different variant resolves to a different file.
 	require.NoError(t, SaveSettings(bwDir, OrchestratorSettings{CoreVariant: "core"}))
 	assert.Equal(t, CoreBinaryPath(dataDir, variants["core"], "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "signet", "drynet4"))
+		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "signet"))
 
 	// A variant the catalog dropped falls back to the preferred one the
 	// network offers, never to the flat path where any other build can sit.
 	require.NoError(t, SaveSettings(bwDir, OrchestratorSettings{CoreVariant: "gone"}))
 	assert.Equal(t, CoreBinaryPath(dataDir, variants[DefaultCoreVariantID], "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "signet", "drynet4"))
+		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "signet"))
 
 	// The network clamps the persisted variant: knots is not on eCash, so the
 	// path must be the one eCash actually boots.
 	require.NoError(t, SaveSettings(bwDir, OrchestratorSettings{CoreVariant: "knots"}))
 	assert.Equal(t, CoreBinaryPath(dataDir, variants["patched"], "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "ecash", "drynet4"))
+		ActiveCoreBinaryPath(dataDir, bwDir, configs, "bitcoind", "ecash"))
 
 	// Non-bitcoind binaries always use the flat layout.
-	other := ActiveCoreBinaryPath(dataDir, bwDir, configs, "enforcer", "signet", "drynet4")
+	other := ActiveCoreBinaryPath(dataDir, bwDir, configs, "enforcer", "signet")
 	assert.Equal(t, BinaryPath(dataDir, "enforcer"), other)
 }
 
@@ -554,8 +554,6 @@ func TestIntegration_Status_FollowsNetworkClamp(t *testing.T) {
 	assert.Equal(t, CoreBinaryPath(dataDir, patched, "bitcoind"), st.BinaryPath)
 }
 
-// The CLI resolves a eCash path from the generation it is given, so the
-// subfolder carries that generation instead of the raw placeholder.
 func TestIntegration_ActiveCoreBinaryPath_ExpandsECashPlaceholder(t *testing.T) {
 	dataDir := t.TempDir()
 	bwDir := t.TempDir()
@@ -570,16 +568,6 @@ func TestIntegration_ActiveCoreBinaryPath_ExpandsECashPlaceholder(t *testing.T) 
 	}
 	require.NoError(t, SaveSettings(bwDir, OrchestratorSettings{CoreVariant: "ecash"}))
 
-	assert.Equal(t, filepath.Join(BinDir(dataDir), "drynet4", "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, []BinaryConfig{cfg}, "bitcoind", "ecash", "drynet4"))
-
-	// The daemon keeps its generation until it restarts, so the path must follow
-	// the daemon, not the published document, or `wipe bitcoind` deletes a build
-	// no process runs.
-	assert.Equal(t, filepath.Join(BinDir(dataDir), "drynet4", "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, []BinaryConfig{cfg}, "bitcoind", "ecash", "drynet4"))
-
-	// No generation must never leave the placeholder in the path.
-	assert.Equal(t, filepath.Join(BinDir(dataDir), netcatalog.EmbeddedECashID(), "bitcoind"),
-		ActiveCoreBinaryPath(dataDir, bwDir, []BinaryConfig{cfg}, "bitcoind", "ecash", ""))
+	assert.Equal(t, filepath.Join(BinDir(dataDir), netcatalog.ECashID, "bitcoind"),
+		ActiveCoreBinaryPath(dataDir, bwDir, []BinaryConfig{cfg}, "bitcoind", "ecash"))
 }

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
 	"github.com/btcsuite/btcd/btcutil/psbt"
@@ -436,6 +437,10 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 		{"txid":"aa","address":"payee","category":"send","amount":-0.1,"confirmations":7,"time":100},
 		{"txid":"aa","address":"other","category":"send","amount":-0.2,"confirmations":7,"time":100}
 	]`
+	const dataOutputRows = `[
+		{"txid":"aa","address":"payee","category":"send","amount":-0.1,"confirmations":7,"time":100},
+		{"txid":"aa","category":"send","amount":0,"confirmations":7,"time":100}
+	]`
 	// The group's own address is vout[0], as when Core randomises change first.
 	const raw = `{"txid":"aa","hex":"0100","vin":[{"txid":"bb","vout":0}],
 		"vout":[{"scriptPubKey":{"address":"grp"}},{"scriptPubKey":{"address":"payee"}}]}`
@@ -446,11 +451,13 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 		isDeposit   bool
 		amountSats  int64
 		destination string
+		payees      map[string]int64
 	}{
-		{"spend with change to a group address", spendRows, false, 50_000_000, "payee"},
-		{"deposit", depositRows, true, 100_000_000, "grp"},
-		{"payment to the group itself", selfRows, false, 10_000_000, "grp"},
-		{"payment to two payees", twoPayeeRows, false, 30_000_000, "payee"},
+		{"spend with change to a group address", spendRows, false, 50_000_000, "payee", map[string]int64{"payee": 50_000_000}},
+		{"deposit", depositRows, true, 100_000_000, "grp", map[string]int64{}},
+		{"payment to the group itself", selfRows, false, 10_000_000, "grp", map[string]int64{"grp": 10_000_000}},
+		{"payment to two payees", twoPayeeRows, false, 30_000_000, "payee", map[string]int64{"payee": 10_000_000, "other": 20_000_000}},
+		{"payment with a data output", dataOutputRows, false, 10_000_000, "payee", map[string]int64{"payee": 10_000_000}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -486,6 +493,12 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 			require.Equal(t, tt.isDeposit, tx.IsDeposit)
 			require.Equal(t, tt.amountSats, tx.AmountSats)
 			require.Equal(t, tt.destination, tx.Destination)
+			payees := map[string]int64{}
+			require.Len(t, tx.Payees, len(tt.payees))
+			for _, p := range tx.Payees {
+				payees[p.Address] += p.AmountSats
+			}
+			require.Equal(t, tt.payees, payees)
 		})
 	}
 }
@@ -778,6 +791,86 @@ func TestCreateSpendPsbtWithNoFeeEstimateE2E(t *testing.T) {
 	require.InDelta(t, float64(100_000_000-all.FeeSats)/1e8, destValue(all.PsbtBase64), 1e-9)
 }
 
+// A spend leaves out the coins that open drafts hold.
+func TestCreateSpendPsbtLeavesHeldCoinsE2E(t *testing.T) {
+	rt := newLoungeRegtest(t)
+	h := newSyncHandler(rt)
+	group := loungeSyncTestGroup(t)
+	ctx := t.Context()
+
+	_, err := h.SyncGroup(ctx, &pb.SyncGroupRequest{Group: group})
+	require.NoError(t, err)
+
+	rt.rpcInto(t, "", "createwallet", `["fund"]`, nil)
+	var fundAddr string
+	rt.rpcInto(t, "fund", "getnewaddress", "", &fundAddr)
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[101,%q]`, fundAddr), nil)
+	for range 2 {
+		var msAddr string
+		rt.rpcInto(t, "ms_sync", "getnewaddress", "", &msAddr)
+		rt.rpcInto(t, "fund", "sendtoaddress", fmt.Sprintf(`[%q,"0.5"]`, msAddr), nil)
+	}
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[1,%q]`, fundAddr), nil)
+
+	var dest string
+	rt.rpcInto(t, "fund", "getnewaddress", "", &dest)
+	spend := func(held []*pb.MultisigHistoryInput) (*pb.CreateSpendPsbtResponse, error) {
+		return h.CreateSpendPsbt(ctx, &pb.CreateSpendPsbtRequest{
+			Group:        group,
+			Destinations: []*pb.SpendDestination{{Address: dest, Sats: 20_000_000}},
+			HeldInputs:   held,
+		})
+	}
+	outpoints := func(ins []*pb.MultisigHistoryInput) []string {
+		var out []string
+		for _, in := range ins {
+			out = append(out, fmt.Sprintf("%s:%d", in.Txid, in.Vout))
+		}
+		return out
+	}
+
+	first, err := spend(nil)
+	require.NoError(t, err)
+	require.Len(t, first.Inputs, 1)
+
+	for range 3 {
+		next, err := spend(first.Inputs)
+		require.NoError(t, err)
+		require.NotEmpty(t, next.Inputs)
+		require.NotContains(t, outpoints(next.Inputs), outpoints(first.Inputs)[0],
+			"a new draft must not spend the coin of an open draft")
+	}
+
+	second, err := spend(first.Inputs)
+	require.NoError(t, err)
+	_, err = spend(append(first.Inputs, second.Inputs...))
+	require.Error(t, err, "no free coin is left")
+
+	var locked []coreOutpoint
+	rt.rpcInto(t, "ms_sync", "listlockunspent", "", &locked)
+	require.Empty(t, locked, "the held coins are unlocked after each spend")
+
+	cli := rt.coreCaller()
+	h.SetCoreCaller(func(ctx context.Context, method, paramsJSON, wallet string) (json.RawMessage, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return cli(ctx, method, paramsJSON, wallet)
+	})
+	canceled, cancel := context.WithCancel(ctx)
+	err = h.fundAroundHeldCoins(canceled, "ms_sync", first.Inputs, func() error {
+		cancel()
+		return canceled.Err()
+	})
+	require.ErrorIs(t, err, context.Canceled)
+	rt.rpcInto(t, "ms_sync", "listlockunspent", "", &locked)
+	require.Empty(t, locked, "a canceled request unlocks the held coins")
+
+	spent := &pb.MultisigHistoryInput{Txid: strings.Repeat("ab", 32), Vout: 7}
+	_, err = spend([]*pb.MultisigHistoryInput{spent})
+	require.NoError(t, err, "a held coin that is spent or unknown is left out")
+}
+
 func TestBtcPerKvbToSatPerVb(t *testing.T) {
 	for _, tc := range []struct {
 		btcPerKvb float64
@@ -791,4 +884,49 @@ func TestBtcPerKvbToSatPerVb(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, tc.want, string(got), "Core rejects a rate with more than 3 decimals")
 	}
+}
+
+func TestGetGroupBalanceReadsWithoutCreatingTheWallet(t *testing.T) {
+	rt := newLoungeRegtest(t)
+	h := newSyncHandler(rt)
+	group := loungeSyncTestGroup(t)
+	ctx := t.Context()
+
+	var writes []string
+	caller := rt.coreCaller()
+	h.SetCoreCaller(func(ctx context.Context, method, params, name string) (json.RawMessage, error) {
+		if method == "createwallet" || method == "importdescriptors" {
+			writes = append(writes, method)
+		}
+		return caller(ctx, method, params, name)
+	})
+
+	_, err := h.GetGroupBalance(ctx, &pb.SyncGroupRequest{Group: group})
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "%v", err)
+	_, err = h.GetGroupHistory(ctx, &pb.RestoreHistoryRequest{Group: group})
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "%v", err)
+	require.Empty(t, writes)
+
+	_, err = h.SyncGroup(ctx, &pb.SyncGroupRequest{Group: group})
+	require.NoError(t, err)
+	writes = nil
+
+	rt.rpcInto(t, "", "createwallet", `["fund"]`, nil)
+	var fundAddr, msAddr string
+	rt.rpcInto(t, "fund", "getnewaddress", "", &fundAddr)
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[101,%q]`, fundAddr), nil)
+	rt.rpcInto(t, "ms_sync", "getnewaddress", "", &msAddr)
+	rt.rpcInto(t, "fund", "sendtoaddress", fmt.Sprintf(`[%q,"0.5"]`, msAddr), nil)
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[1,%q]`, fundAddr), nil)
+	rt.rpcInto(t, "", "unloadwallet", `["ms_sync"]`, nil)
+
+	balance, err := h.GetGroupBalance(ctx, &pb.SyncGroupRequest{Group: group})
+	require.NoError(t, err)
+	require.Equal(t, int64(50_000_000), balance.ConfirmedSats)
+	require.Equal(t, uint32(1), balance.UtxoCount)
+	history, err := h.GetGroupHistory(ctx, &pb.RestoreHistoryRequest{Group: group})
+	require.NoError(t, err)
+	require.Len(t, history.Transactions, 1)
+	require.True(t, history.Transactions[0].IsDeposit)
+	require.Empty(t, writes)
 }

@@ -60,7 +60,6 @@ const GetBitcoinConfigResponse$json = {
     {'1': 'rpc_password', '3': 10, '4': 1, '5': 9, '10': 'rpcPassword'},
     {'1': 'default_datadir', '3': 11, '4': 1, '5': 9, '10': 'defaultDatadir'},
     {'1': 'ecash_datadir', '3': 13, '4': 1, '5': 9, '10': 'ecashDatadir'},
-    {'1': 'ecash_network_id', '3': 14, '4': 1, '5': 9, '10': 'ecashNetworkId'},
     {'1': 'must_select_datadir', '3': 15, '4': 1, '5': 8, '10': 'mustSelectDatadir'},
     {'1': 'ecash_esplora_url', '3': 16, '4': 1, '5': 9, '10': 'ecashEsploraUrl'},
     {'1': 'ecash_explorer_host', '3': 17, '4': 1, '5': 9, '10': 'ecashExplorerHost'},
@@ -81,11 +80,38 @@ final $typed_data.Uint8List getBitcoinConfigResponseDescriptor =
         'V0d29ya1N1cHBvcnRzU2lkZWNoYWlucxIgCgxpc19kZW1vX21vZGUYCCABKAhSCmlzRGVtb01v'
         'ZGUSGQoIcnBjX3VzZXIYCSABKAlSB3JwY1VzZXISIQoMcnBjX3Bhc3N3b3JkGAogASgJUgtycG'
         'NQYXNzd29yZBInCg9kZWZhdWx0X2RhdGFkaXIYCyABKAlSDmRlZmF1bHREYXRhZGlyEiMKDWVj'
-        'YXNoX2RhdGFkaXIYDSABKAlSDGVjYXNoRGF0YWRpchIoChBlY2FzaF9uZXR3b3JrX2lkGA4gAS'
-        'gJUg5lY2FzaE5ldHdvcmtJZBIuChNtdXN0X3NlbGVjdF9kYXRhZGlyGA8gASgIUhFtdXN0U2Vs'
-        'ZWN0RGF0YWRpchIqChFlY2FzaF9lc3Bsb3JhX3VybBgQIAEoCVIPZWNhc2hFc3Bsb3JhVXJsEi'
-        '4KE2VjYXNoX2V4cGxvcmVyX2hvc3QYESABKAlSEWVjYXNoRXhwbG9yZXJIb3N0Eh8KC2VzcGxv'
-        'cmFfdXJsGBIgASgJUgplc3Bsb3JhVXJsSgQIDBAN');
+        'YXNoX2RhdGFkaXIYDSABKAlSDGVjYXNoRGF0YWRpchIuChNtdXN0X3NlbGVjdF9kYXRhZGlyGA'
+        '8gASgIUhFtdXN0U2VsZWN0RGF0YWRpchIqChFlY2FzaF9lc3Bsb3JhX3VybBgQIAEoCVIPZWNh'
+        'c2hFc3Bsb3JhVXJsEi4KE2VjYXNoX2V4cGxvcmVyX2hvc3QYESABKAlSEWVjYXNoRXhwbG9yZX'
+        'JIb3N0Eh8KC2VzcGxvcmFfdXJsGBIgASgJUgplc3Bsb3JhVXJsSgQIDBAN');
+
+@$core.Deprecated('Use getBitcoinNetworkInfoRequestDescriptor instead')
+const GetBitcoinNetworkInfoRequest$json = {
+  '1': 'GetBitcoinNetworkInfoRequest',
+};
+
+/// Descriptor for `GetBitcoinNetworkInfoRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinNetworkInfoRequestDescriptor =
+    $convert.base64Decode('ChxHZXRCaXRjb2luTmV0d29ya0luZm9SZXF1ZXN0');
+
+@$core.Deprecated('Use getBitcoinNetworkInfoResponseDescriptor instead')
+const GetBitcoinNetworkInfoResponse$json = {
+  '1': 'GetBitcoinNetworkInfoResponse',
+  '2': [
+    {'1': 'network', '3': 1, '4': 1, '5': 9, '10': 'network'},
+    {'1': 'has_private_conf', '3': 2, '4': 1, '5': 8, '10': 'hasPrivateConf'},
+    {'1': 'signet_challenge', '3': 3, '4': 1, '5': 9, '10': 'signetChallenge'},
+    {'1': 'addnodes', '3': 4, '4': 3, '5': 9, '10': 'addnodes'},
+    {'1': 'connect_peers', '3': 5, '4': 3, '5': 9, '10': 'connectPeers'},
+  ],
+};
+
+/// Descriptor for `GetBitcoinNetworkInfoResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinNetworkInfoResponseDescriptor =
+    $convert.base64Decode('Ch1HZXRCaXRjb2luTmV0d29ya0luZm9SZXNwb25zZRIYCgduZXR3b3JrGAEgASgJUgduZXR3b3'
+        'JrEigKEGhhc19wcml2YXRlX2NvbmYYAiABKAhSDmhhc1ByaXZhdGVDb25mEikKEHNpZ25ldF9j'
+        'aGFsbGVuZ2UYAyABKAlSD3NpZ25ldENoYWxsZW5nZRIaCghhZGRub2RlcxgEIAMoCVIIYWRkbm'
+        '9kZXMSIwoNY29ubmVjdF9wZWVycxgFIAMoCVIMY29ubmVjdFBlZXJz');
 
 @$core.Deprecated('Use listNetworksRequestDescriptor instead')
 const ListNetworksRequest$json = {
@@ -103,6 +129,7 @@ const NetworkOption$json = {
     {'1': 'display_name', '3': 2, '4': 1, '5': 9, '10': 'displayName'},
     {'1': 'network', '3': 3, '4': 1, '5': 9, '10': 'network'},
     {'1': 'is_current', '3': 4, '4': 1, '5': 8, '10': 'isCurrent'},
+    {'1': 'explorer_host', '3': 5, '4': 1, '5': 9, '10': 'explorerHost'},
   ],
 };
 
@@ -110,7 +137,7 @@ const NetworkOption$json = {
 final $typed_data.Uint8List networkOptionDescriptor =
     $convert.base64Decode('Cg1OZXR3b3JrT3B0aW9uEg4KAmlkGAEgASgJUgJpZBIhCgxkaXNwbGF5X25hbWUYAiABKAlSC2'
         'Rpc3BsYXlOYW1lEhgKB25ldHdvcmsYAyABKAlSB25ldHdvcmsSHQoKaXNfY3VycmVudBgEIAEo'
-        'CFIJaXNDdXJyZW50');
+        'CFIJaXNDdXJyZW50EiMKDWV4cGxvcmVyX2hvc3QYBSABKAlSDGV4cGxvcmVySG9zdA==');
 
 @$core.Deprecated('Use listNetworksResponseDescriptor instead')
 const ListNetworksResponse$json = {
@@ -150,41 +177,6 @@ final $typed_data.Uint8List watchBitcoinConfigResponseDescriptor =
         'F0b3IudjEuR2V0Qml0Y29pbkNvbmZpZ1Jlc3BvbnNlUgZjb25maWcSOgoIbmV0d29ya3MYAiAD'
         'KAsyHi5vcmNoZXN0cmF0b3IudjEuTmV0d29ya09wdGlvblIIbmV0d29ya3MSHAoJaGVhcnRiZW'
         'F0GAMgASgIUgloZWFydGJlYXQ=');
-
-@$core.Deprecated('Use planECashSwitchRequestDescriptor instead')
-const PlanECashSwitchRequest$json = {
-  '1': 'PlanECashSwitchRequest',
-  '2': [
-    {'1': 'network_id', '3': 1, '4': 1, '5': 9, '10': 'networkId'},
-  ],
-};
-
-/// Descriptor for `PlanECashSwitchRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List planECashSwitchRequestDescriptor =
-    $convert.base64Decode('ChZQbGFuRUNhc2hTd2l0Y2hSZXF1ZXN0Eh0KCm5ldHdvcmtfaWQYASABKAlSCW5ldHdvcmtJZA'
-        '==');
-
-@$core.Deprecated('Use planECashSwitchResponseDescriptor instead')
-const PlanECashSwitchResponse$json = {
-  '1': 'PlanECashSwitchResponse',
-  '2': [
-    {'1': 'from_id', '3': 1, '4': 1, '5': 9, '10': 'fromId'},
-    {'1': 'to_id', '3': 2, '4': 1, '5': 9, '10': 'toId'},
-    {'1': 'rewind_height', '3': 3, '4': 1, '5': 13, '10': 'rewindHeight'},
-    {'1': 'needs_rollback', '3': 4, '4': 1, '5': 8, '10': 'needsRollback'},
-    {'1': 'blocked', '3': 5, '4': 1, '5': 8, '10': 'blocked'},
-    {'1': 'has_chain_data', '3': 6, '4': 1, '5': 8, '10': 'hasChainData'},
-    {'1': 'chain_id', '3': 7, '4': 1, '5': 9, '10': 'chainId'},
-  ],
-};
-
-/// Descriptor for `PlanECashSwitchResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List planECashSwitchResponseDescriptor =
-    $convert.base64Decode('ChdQbGFuRUNhc2hTd2l0Y2hSZXNwb25zZRIXCgdmcm9tX2lkGAEgASgJUgZmcm9tSWQSEwoFdG'
-        '9faWQYAiABKAlSBHRvSWQSIwoNcmV3aW5kX2hlaWdodBgDIAEoDVIMcmV3aW5kSGVpZ2h0EiUK'
-        'Dm5lZWRzX3JvbGxiYWNrGAQgASgIUg1uZWVkc1JvbGxiYWNrEhgKB2Jsb2NrZWQYBSABKAhSB2'
-        'Jsb2NrZWQSJAoOaGFzX2NoYWluX2RhdGEYBiABKAhSDGhhc0NoYWluRGF0YRIZCghjaGFpbl9p'
-        'ZBgHIAEoCVIHY2hhaW5JZA==');
 
 @$core.Deprecated('Use takeNewNetworksRequestDescriptor instead')
 const TakeNewNetworksRequest$json = {
@@ -280,6 +272,32 @@ final $typed_data.Uint8List setBitcoinConfigNetworkResponseDescriptor =
     $convert.base64Decode('Ch9TZXRCaXRjb2luQ29uZmlnTmV0d29ya1Jlc3BvbnNlEjwKB2FwcGxpZWQYASABKAsyIi5vcm'
         'NoZXN0cmF0b3IudjEuTmV0d29ya0NoYW5nZVBsYW5SB2FwcGxpZWQ=');
 
+@$core.Deprecated('Use getBitcoinDataDirRequestDescriptor instead')
+const GetBitcoinDataDirRequest$json = {
+  '1': 'GetBitcoinDataDirRequest',
+};
+
+/// Descriptor for `GetBitcoinDataDirRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinDataDirRequestDescriptor =
+    $convert.base64Decode('ChhHZXRCaXRjb2luRGF0YURpclJlcXVlc3Q=');
+
+@$core.Deprecated('Use getBitcoinDataDirResponseDescriptor instead')
+const GetBitcoinDataDirResponse$json = {
+  '1': 'GetBitcoinDataDirResponse',
+  '2': [
+    {'1': 'network', '3': 1, '4': 1, '5': 9, '10': 'network'},
+    {'1': 'data_dir', '3': 2, '4': 1, '5': 9, '10': 'dataDir'},
+    {'1': 'has_private_conf', '3': 3, '4': 1, '5': 8, '10': 'hasPrivateConf'},
+    {'1': 'picked_dir', '3': 4, '4': 1, '5': 9, '10': 'pickedDir'},
+  ],
+};
+
+/// Descriptor for `GetBitcoinDataDirResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinDataDirResponseDescriptor =
+    $convert.base64Decode('ChlHZXRCaXRjb2luRGF0YURpclJlc3BvbnNlEhgKB25ldHdvcmsYASABKAlSB25ldHdvcmsSGQ'
+        'oIZGF0YV9kaXIYAiABKAlSB2RhdGFEaXISKAoQaGFzX3ByaXZhdGVfY29uZhgDIAEoCFIOaGFz'
+        'UHJpdmF0ZUNvbmYSHQoKcGlja2VkX2RpchgEIAEoCVIJcGlja2VkRGly');
+
 @$core.Deprecated('Use setBitcoinConfigDataDirRequestDescriptor instead')
 const SetBitcoinConfigDataDirRequest$json = {
   '1': 'SetBitcoinConfigDataDirRequest',
@@ -334,6 +352,11 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
       '3': '.orchestrator.v1.GetBitcoinConfigResponse'
     },
     {
+      '1': 'GetBitcoinNetworkInfo',
+      '2': '.orchestrator.v1.GetBitcoinNetworkInfoRequest',
+      '3': '.orchestrator.v1.GetBitcoinNetworkInfoResponse'
+    },
+    {
       '1': 'WatchBitcoinConfig',
       '2': '.orchestrator.v1.WatchBitcoinConfigRequest',
       '3': '.orchestrator.v1.WatchBitcoinConfigResponse',
@@ -351,11 +374,6 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
       '3': '.orchestrator.v1.TakeNewNetworksResponse'
     },
     {
-      '1': 'PlanECashSwitch',
-      '2': '.orchestrator.v1.PlanECashSwitchRequest',
-      '3': '.orchestrator.v1.PlanECashSwitchResponse'
-    },
-    {
       '1': 'SetBitcoinConfigNetwork',
       '2': '.orchestrator.v1.SetBitcoinConfigNetworkRequest',
       '3': '.orchestrator.v1.SetBitcoinConfigNetworkResponse'
@@ -364,6 +382,11 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
       '1': 'SetBitcoinConfigDataDir',
       '2': '.orchestrator.v1.SetBitcoinConfigDataDirRequest',
       '3': '.orchestrator.v1.SetBitcoinConfigDataDirResponse'
+    },
+    {
+      '1': 'GetBitcoinDataDir',
+      '2': '.orchestrator.v1.GetBitcoinDataDirRequest',
+      '3': '.orchestrator.v1.GetBitcoinDataDirResponse'
     },
     {
       '1': 'WriteBitcoinConfig',
@@ -377,6 +400,8 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitcoinConfServiceBase$messageJson = {
   '.orchestrator.v1.GetBitcoinConfigRequest': GetBitcoinConfigRequest$json,
   '.orchestrator.v1.GetBitcoinConfigResponse': GetBitcoinConfigResponse$json,
+  '.orchestrator.v1.GetBitcoinNetworkInfoRequest': GetBitcoinNetworkInfoRequest$json,
+  '.orchestrator.v1.GetBitcoinNetworkInfoResponse': GetBitcoinNetworkInfoResponse$json,
   '.orchestrator.v1.WatchBitcoinConfigRequest': WatchBitcoinConfigRequest$json,
   '.orchestrator.v1.WatchBitcoinConfigResponse': WatchBitcoinConfigResponse$json,
   '.orchestrator.v1.NetworkOption': NetworkOption$json,
@@ -386,12 +411,12 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitcoinCon
   '.orchestrator.v1.ListNetworksResponse': ListNetworksResponse$json,
   '.orchestrator.v1.TakeNewNetworksRequest': TakeNewNetworksRequest$json,
   '.orchestrator.v1.TakeNewNetworksResponse': TakeNewNetworksResponse$json,
-  '.orchestrator.v1.PlanECashSwitchRequest': PlanECashSwitchRequest$json,
-  '.orchestrator.v1.PlanECashSwitchResponse': PlanECashSwitchResponse$json,
   '.orchestrator.v1.SetBitcoinConfigNetworkRequest': SetBitcoinConfigNetworkRequest$json,
   '.orchestrator.v1.SetBitcoinConfigNetworkResponse': SetBitcoinConfigNetworkResponse$json,
   '.orchestrator.v1.SetBitcoinConfigDataDirRequest': SetBitcoinConfigDataDirRequest$json,
   '.orchestrator.v1.SetBitcoinConfigDataDirResponse': SetBitcoinConfigDataDirResponse$json,
+  '.orchestrator.v1.GetBitcoinDataDirRequest': GetBitcoinDataDirRequest$json,
+  '.orchestrator.v1.GetBitcoinDataDirResponse': GetBitcoinDataDirResponse$json,
   '.orchestrator.v1.WriteBitcoinConfigRequest': WriteBitcoinConfigRequest$json,
   '.orchestrator.v1.WriteBitcoinConfigResponse': WriteBitcoinConfigResponse$json,
 };
@@ -400,20 +425,22 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitcoinCon
 final $typed_data.Uint8List bitcoinConfServiceDescriptor =
     $convert.base64Decode('ChJCaXRjb2luQ29uZlNlcnZpY2USZwoQR2V0Qml0Y29pbkNvbmZpZxIoLm9yY2hlc3RyYXRvci'
         '52MS5HZXRCaXRjb2luQ29uZmlnUmVxdWVzdBopLm9yY2hlc3RyYXRvci52MS5HZXRCaXRjb2lu'
-        'Q29uZmlnUmVzcG9uc2USbwoSV2F0Y2hCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLl'
-        'dhdGNoQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV2F0Y2hCaXRjb2lu'
-        'Q29uZmlnUmVzcG9uc2UwARJoChRQcmVwYXJlTmV0d29ya0NoYW5nZRIsLm9yY2hlc3RyYXRvci'
-        '52MS5QcmVwYXJlTmV0d29ya0NoYW5nZVJlcXVlc3QaIi5vcmNoZXN0cmF0b3IudjEuTmV0d29y'
-        'a0NoYW5nZVBsYW4SWwoMTGlzdE5ldHdvcmtzEiQub3JjaGVzdHJhdG9yLnYxLkxpc3ROZXR3b3'
-        'Jrc1JlcXVlc3QaJS5vcmNoZXN0cmF0b3IudjEuTGlzdE5ldHdvcmtzUmVzcG9uc2USZAoPVGFr'
-        'ZU5ld05ldHdvcmtzEicub3JjaGVzdHJhdG9yLnYxLlRha2VOZXdOZXR3b3Jrc1JlcXVlc3QaKC'
-        '5vcmNoZXN0cmF0b3IudjEuVGFrZU5ld05ldHdvcmtzUmVzcG9uc2USZAoPUGxhbkVDYXNoU3dp'
-        'dGNoEicub3JjaGVzdHJhdG9yLnYxLlBsYW5FQ2FzaFN3aXRjaFJlcXVlc3QaKC5vcmNoZXN0cm'
-        'F0b3IudjEuUGxhbkVDYXNoU3dpdGNoUmVzcG9uc2USfAoXU2V0Qml0Y29pbkNvbmZpZ05ldHdv'
-        'cmsSLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ05ldHdvcmtSZXF1ZXN0GjAub3'
-        'JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3JrUmVzcG9uc2USfAoXU2V0Qml0'
-        'Y29pbkNvbmZpZ0RhdGFEaXISLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ0RhdG'
-        'FEaXJSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdEYXRhRGlyUmVz'
-        'cG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLldyaXRlQml0Y2'
-        '9pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVCaXRjb2luQ29uZmlnUmVz'
-        'cG9uc2U=');
+        'Q29uZmlnUmVzcG9uc2USdgoVR2V0Qml0Y29pbk5ldHdvcmtJbmZvEi0ub3JjaGVzdHJhdG9yLn'
+        'YxLkdldEJpdGNvaW5OZXR3b3JrSW5mb1JlcXVlc3QaLi5vcmNoZXN0cmF0b3IudjEuR2V0Qml0'
+        'Y29pbk5ldHdvcmtJbmZvUmVzcG9uc2USbwoSV2F0Y2hCaXRjb2luQ29uZmlnEioub3JjaGVzdH'
+        'JhdG9yLnYxLldhdGNoQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV2F0'
+        'Y2hCaXRjb2luQ29uZmlnUmVzcG9uc2UwARJoChRQcmVwYXJlTmV0d29ya0NoYW5nZRIsLm9yY2'
+        'hlc3RyYXRvci52MS5QcmVwYXJlTmV0d29ya0NoYW5nZVJlcXVlc3QaIi5vcmNoZXN0cmF0b3Iu'
+        'djEuTmV0d29ya0NoYW5nZVBsYW4SWwoMTGlzdE5ldHdvcmtzEiQub3JjaGVzdHJhdG9yLnYxLk'
+        'xpc3ROZXR3b3Jrc1JlcXVlc3QaJS5vcmNoZXN0cmF0b3IudjEuTGlzdE5ldHdvcmtzUmVzcG9u'
+        'c2USZAoPVGFrZU5ld05ldHdvcmtzEicub3JjaGVzdHJhdG9yLnYxLlRha2VOZXdOZXR3b3Jrc1'
+        'JlcXVlc3QaKC5vcmNoZXN0cmF0b3IudjEuVGFrZU5ld05ldHdvcmtzUmVzcG9uc2USfAoXU2V0'
+        'Qml0Y29pbkNvbmZpZ05ldHdvcmsSLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ0'
+        '5ldHdvcmtSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3Jr'
+        'UmVzcG9uc2USfAoXU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXISLy5vcmNoZXN0cmF0b3IudjEuU2'
+        'V0Qml0Y29pbkNvbmZpZ0RhdGFEaXJSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNv'
+        'aW5Db25maWdEYXRhRGlyUmVzcG9uc2USagoRR2V0Qml0Y29pbkRhdGFEaXISKS5vcmNoZXN0cm'
+        'F0b3IudjEuR2V0Qml0Y29pbkRhdGFEaXJSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLnYxLkdldEJp'
+        'dGNvaW5EYXRhRGlyUmVzcG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG'
+        '9yLnYxLldyaXRlQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVC'
+        'aXRjb2luQ29uZmlnUmVzcG9uc2U=');

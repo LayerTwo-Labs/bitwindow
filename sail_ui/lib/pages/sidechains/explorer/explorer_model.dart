@@ -195,32 +195,31 @@ class WithdrawalsModel extends BaseViewModel {
 
   String get chain => _sidechain.chain.registryKey;
 
-  /// The hash of the bundle a reader selected, or null to show the leading bundle.
+  /// The hash of the bundle a reader selected, or null to show the chain's own bundle.
   String? selected;
 
-  /// The text that filters the bundle list by hash.
-  String filter = '';
-
-  /// The selected bundle, else the leading bundle, else the newest bundle.
-  BundleRecord? get shown {
-    final picked = selected == null ? null : history.find(selected!);
-    return picked ?? history.leading ?? history.bundles.lastOrNull;
+  /// The shown bundle in txid order: the selected one, else the chain's own, else null.
+  String? get shownId {
+    final picked = selected;
+    if (picked == null) {
+      return history.current;
+    }
+    final record = history.find(picked);
+    return record != null ? otherOrder(record.m6id) : picked.trim().toLowerCase();
   }
 
-  /// The bundles that match [filter], newest first.
-  List<BundleRecord> get listed {
-    final wanted = filter.trim().toLowerCase();
-    return history.bundles.reversed
-        .where((b) => wanted.isEmpty || b.m6id.contains(wanted) || txidOrder(b.m6id).contains(wanted))
-        .toList();
-  }
+  /// What the mainchain saw of the shown bundle, or null.
+  BundleRecord? get shownRecord => shownId == null ? null : history.find(shownId!);
 
   final Map<String, pb.WithdrawalBundle> _contents = {};
   final Map<String, String> _contentsErrors = {};
   final Set<String> _contentsReading = {};
 
-  /// The withdrawals of the bundle with [m6id], or null until the node answers.
-  pb.WithdrawalBundle? contentsOf(String m6id) => _contents[m6id];
+  /// The withdrawals of the bundle with [m6id] in txid order, or null until the node answers.
+  pb.WithdrawalBundle? contentsOf(String m6id) {
+    final own = history.own?.bundle;
+    return own != null && own.present && sameM6id(own.m6id, m6id) ? own : _contents[m6id];
+  }
 
   /// Why the node cannot give the withdrawals of the bundle with [m6id].
   String? contentsErrorOf(String m6id) => _contentsErrors[m6id];
@@ -256,15 +255,21 @@ class WithdrawalsModel extends BaseViewModel {
     notifyListeners();
   }
 
-  /// Shows the bundle with [m6id].
-  void select(String m6id) {
-    selected = m6id;
+  /// The bundles the chain built, from its own node, oldest first.
+  Future<List<OwnBundleRecord>> readOwnHistory() async =>
+      ownBundleHistory(await _sidechain.callRAW('list_withdrawal_bundles'));
+
+  /// Shows the chain's own bundle.
+  void showCurrent() {
+    selected = null;
     _readContents();
     notifyListeners();
   }
 
-  void setFilter(String value) {
-    filter = value;
+  /// Shows the bundle with [m6id].
+  void select(String m6id) {
+    selected = m6id;
+    _readContents();
     notifyListeners();
   }
 
@@ -277,11 +282,11 @@ class WithdrawalsModel extends BaseViewModel {
     }
   }
 
-  /// Reads the withdrawals of the shown bundle, and of each bundle with no M6 transaction to read its amount from.
+  /// Reads the withdrawals of the shown bundle from the chain's own node.
   void _readContents() {
-    final shown = this.shown;
-    for (final bundle in [?shown, ...history.bundles.where((b) => b.transactionHex.isEmpty)]) {
-      _readBundle(bundle.m6id);
+    final id = shownId;
+    if (id != null && contentsOf(id) == null) {
+      _readBundle(id);
     }
   }
 
@@ -291,7 +296,7 @@ class WithdrawalsModel extends BaseViewModel {
     }
     _contentsReading.add(m6id);
     _orchestrator.explorer
-        .getWithdrawals(chain, m6id: m6id)
+        .getWithdrawals(chain, m6id: otherOrder(m6id))
         .then(
           (res) {
             _contents[m6id] = res.bundle;

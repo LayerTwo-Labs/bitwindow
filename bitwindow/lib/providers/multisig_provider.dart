@@ -165,20 +165,82 @@ class PSBTValidator {
   }
 }
 
+/// The result of one group sync.
+class GroupSync {
+  const GroupSync({required this.pendingSats, required this.coins});
+
+  /// The balance that waits for a confirmation.
+  final int pendingSats;
+
+  /// The coins of the confirmed balance.
+  final List<mlpb.MultisigUtxo> coins;
+}
+
+/// The coins of a group that a new draft can spend.
+class SpendableCoins {
+  const SpendableCoins({
+    required this.freeSats,
+    required this.freeCount,
+    required this.heldSats,
+    required this.held,
+  });
+
+  final int freeSats;
+  final int freeCount;
+
+  /// The amount of the coins that open drafts spend.
+  final int heldSats;
+
+  /// The coins of the open drafts.
+  final List<mlpb.MultisigHistoryInput> held;
+}
+
+/// The coins that the open drafts in [transactions] spend, by outpoint.
+Map<String, mlpb.MultisigHistoryInput> heldInputs(Iterable<MultisigTransaction> transactions) => {
+  for (final tx in transactions)
+    if (tx.isDraft)
+      for (final input in tx.inputs)
+        '${input.txid}:${input.vout}': mlpb.MultisigHistoryInput(txid: input.txid, vout: input.vout),
+};
+
+/// Splits [coins] into the coins that the open drafts in [transactions] spend and the free coins.
+SpendableCoins spendableCoins(
+  List<mlpb.MultisigUtxo> coins,
+  Iterable<MultisigTransaction> transactions,
+) {
+  final held = heldInputs(transactions);
+  var freeSats = 0;
+  var freeCount = 0;
+  var heldSats = 0;
+  for (final coin in coins.where((c) => c.safe)) {
+    if (held.containsKey('${coin.txid}:${coin.vout}')) {
+      heldSats += coin.amountSats.toInt();
+    } else {
+      freeSats += coin.amountSats.toInt();
+      freeCount++;
+    }
+  }
+  return SpendableCoins(
+    freeSats: freeSats,
+    freeCount: freeCount,
+    heldSats: heldSats,
+    held: held.values.toList(),
+  );
+}
+
 class BalanceManager {
   static WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
 
   /// Syncs a group's watch-only wallet server-side (creating it from the
   /// Phase-1 descriptors if missing), persists the confirmed balance + utxo
-  /// count, then restores any new transaction history. Returns the pending
-  /// balance in BTC.
-  static Future<double> updateGroupBalance(MultisigGroup group) async {
+  /// count, then restores any new transaction history.
+  static Future<GroupSync> updateGroupBalance(MultisigGroup group) async {
     final lockKey = 'balance_${group.id}';
 
     return await FileOperationLock.withLock(lockKey, () async {
       final walletId = _walletReader.activeWalletId;
       if (walletId == null) {
-        return 0.0;
+        return const GroupSync(pendingSats: 0, coins: []);
       }
 
       final resp = await _multisigLounge.syncGroup(
@@ -193,16 +255,19 @@ class BalanceManager {
         resp.utxoCount,
       );
       await MultisigStorage.restoreTransactionHistory(group);
-      return resp.pendingSats.toInt() / 100000000.0;
+      return GroupSync(
+        pendingSats: resp.pendingSats.toInt(),
+        coins: resp.utxos.where((u) => u.safe).toList(),
+      );
     });
   }
 
-  /// Syncs each group. Returns the pending balance of each group id.
-  static Future<Map<String, double>> updateAllGroupBalances(
+  /// Syncs each group. Returns the sync of each group id.
+  static Future<Map<String, GroupSync>> updateAllGroupBalances(
     List<MultisigGroup> groups,
   ) async {
-    final pending = await Future.wait(groups.map(updateGroupBalance));
-    return {for (final (i, group) in groups.indexed) group.id: pending[i]};
+    final synced = await Future.wait(groups.map(updateGroupBalance));
+    return {for (final (i, group) in groups.indexed) group.id: synced[i]};
   }
 }
 
@@ -213,6 +278,7 @@ class MultisigStateManager extends ChangeNotifier {
 
   List<MultisigGroup> _groups = [];
   List<MultisigTransaction> _transactions = [];
+  Map<String, List<mlpb.MultisigUtxo>> _coins = {};
   MultisigGroup? _selectedGroup;
   bool _isLoading = false;
   String? _errorMessage;
@@ -222,6 +288,12 @@ class MultisigStateManager extends ChangeNotifier {
   MultisigGroup? get selectedGroup => _selectedGroup;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  /// The coins of [group] that a new draft can spend.
+  SpendableCoins spendable(MultisigGroup group) => spendableCoins(
+    _coins[group.id] ?? const [],
+    _transactions.where((tx) => tx.groupId == group.id),
+  );
 
   MultisigGroup? findGroupById(String groupId) {
     try {
@@ -245,19 +317,22 @@ class MultisigStateManager extends ChangeNotifier {
 
     List<MultisigGroup>? groups;
     List<MultisigTransaction>? transactions;
+    Map<String, List<mlpb.MultisigUtxo>>? coins;
     Object? error;
     try {
       final stored = await MultisigStorage.loadGroups();
-      var pending = <String, double>{};
+      var synced = <String, GroupSync>{};
       try {
-        pending = await BalanceManager.updateAllGroupBalances(stored);
+        synced = await BalanceManager.updateAllGroupBalances(stored);
       } catch (e) {
         error = e;
       }
       // Read after the sync, which saves new balances and tx states.
       groups = [
-        for (final group in await MultisigStorage.loadGroups()) group.copyWith(pendingBalance: pending[group.id] ?? 0),
+        for (final group in await MultisigStorage.loadGroups())
+          group.copyWith(pendingBalance: (synced[group.id]?.pendingSats ?? 0) / 100000000.0),
       ];
+      coins = {for (final entry in synced.entries) entry.key: entry.value.coins};
       transactions = await TransactionStorage.loadTransactions();
     } catch (e) {
       error = e;
@@ -266,9 +341,10 @@ class MultisigStateManager extends ChangeNotifier {
     if (refresh != _refreshes) {
       return;
     }
-    if (groups != null && transactions != null) {
+    if (groups != null && transactions != null && coins != null) {
       _groups = groups;
       _transactions = transactions;
+      _coins = coins;
     }
     _errorMessage = error?.toString();
     _setLoading(false);
@@ -655,7 +731,7 @@ class TransactionStorage {
               keyId: kp.keyId,
               psbt: kp.psbt.isEmpty ? null : kp.psbt,
               isSigned: kp.isSigned,
-              signedAt: kp.hasSignedAt() ? kp.signedAt.toDateTime() : null,
+              signedAt: kp.hasSignedAt() ? kp.signedAt.toDateTime().toLocal() : null,
             ),
           )
           .toList(),
@@ -664,8 +740,8 @@ class TransactionStorage {
       txid: pb.txid.isEmpty ? null : pb.txid,
       status: _protoStatusToTxStatus(pb.status),
       type: pb.type == multisigpb.TxType.TX_TYPE_WITHDRAWAL ? TxType.withdrawal : TxType.deposit,
-      created: pb.hasCreated() ? pb.created.toDateTime() : DateTime.now(),
-      broadcastTime: pb.hasBroadcastTime() ? pb.broadcastTime.toDateTime() : null,
+      created: pb.hasCreated() ? pb.created.toDateTime().toLocal() : DateTime.now(),
+      broadcastTime: pb.hasBroadcastTime() ? pb.broadcastTime.toDateTime().toLocal() : null,
       amount: pb.amount,
       destination: pb.destination,
       fee: pb.fee,
@@ -681,6 +757,7 @@ class TransactionStorage {
           )
           .toList(),
       confirmations: pb.confirmations,
+      payees: [for (final p in pb.payees) TxPayee(address: p.address, amountSats: p.amountSats.toInt())],
       requiredSignatures: pb.requiredSignatures,
     );
   }
@@ -724,6 +801,7 @@ class TransactionStorage {
           )
           .toList(),
       confirmations: tx.confirmations,
+      payees: [for (final p in tx.payees) multisigpb.TxPayee(address: p.address, amountSats: Int64(p.amountSats))],
       requiredSignatures: tx.requiredSignatures,
     );
   }
@@ -1014,14 +1092,17 @@ class MultisigStorage {
         }
         final status = _historyStatus(tx);
         final restoredFee = fee ?? existingTx.fee;
+        final payees = _payees(tx);
         if (existingTx.status != status ||
             existingTx.confirmations != tx.confirmations ||
-            existingTx.fee != restoredFee) {
+            existingTx.fee != restoredFee ||
+            !listEquals(existingTx.payees, payees)) {
           changed.add(
             existingTx.copyWith(
               status: status,
               confirmations: tx.confirmations,
               fee: restoredFee,
+              payees: payees,
             ),
           );
         }
@@ -1050,6 +1131,10 @@ class MultisigStorage {
   }
 
   static String _outpoint(String txid, int vout) => '$txid:$vout';
+
+  static List<TxPayee> _payees(mlpb.MultisigHistoryTx tx) => [
+    for (final p in tx.payees) TxPayee(address: p.address, amountSats: p.amountSats.toInt()),
+  ];
 
   /// The unsent draft that [tx] is: the same coins, payee and amount. A cosigner signed and sent it.
   static MultisigTransaction? _draftOf(
@@ -1089,6 +1174,7 @@ class MultisigStorage {
       fee: fee,
       finalHex: tx.finalHex.isEmpty ? null : tx.finalHex,
       broadcastTime: time,
+      payees: _payees(tx),
       keyPSBTs: [
         for (final k in draft.keyPSBTs)
           KeyPSBTStatus(
@@ -1159,6 +1245,7 @@ class MultisigStorage {
       broadcastTime: time,
       finalHex: tx.finalHex.isEmpty ? null : tx.finalHex,
       txid: tx.txid,
+      payees: _payees(tx),
       requiredSignatures: group.m,
     );
   }

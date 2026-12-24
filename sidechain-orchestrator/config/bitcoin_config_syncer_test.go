@@ -271,8 +271,7 @@ func TestWipeStaleChainDataResolvesActiveGroupFromConfig(t *testing.T) {
 	m := newTestManager(tmpDir)
 	m.Network = NetworkSignet
 	m.Config.SetSetting("chain", "main")
-	m.Config.SetSetting("drivechain", "1", "main")
-	m.Config.SetSetting("uacomment", ECashUAComment("betanet"), "main")
+	m.Config.SetSetting("uacomment", ECashUAComment, "main")
 	m.Config.SetSetting("datadir", ecashDir)
 	m.Config.SetGroupDatadir(DatadirGroupECash, ecashDir)
 	m.Config.SetGroupDatadir(DatadirGroupDefault, signetDir)
@@ -424,7 +423,7 @@ func TestRunBitcoinConfMigrationsAcceptsNonstandardOnRegtest(t *testing.T) {
 }
 
 func TestGetDefaultConfigRegtestAcceptsNonstandard(t *testing.T) {
-	config := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkRegtest}).GetDefaultConfig())
+	config := ParseBitcoinConfig(mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkRegtest}))
 	require.Equal(t, "1", config.GetSetting("acceptnonstdtxn", "regtest"))
 }
 
@@ -434,7 +433,7 @@ func TestGetDefaultConfigRegtestAcceptsNonstandard(t *testing.T) {
 
 func TestGetDefaultConfigHasVersionPrefix(t *testing.T) {
 	m := &BitcoinConfManager{Network: NetworkSignet}
-	conf := m.GetDefaultConfig()
+	conf := mustDefaultConfig(t, m)
 
 	prefix := fmt.Sprintf("# bitwindow-bitcoin-conf-version=%d", BitcoinConfMigrationsVersion)
 	if !strings.HasPrefix(conf, prefix) {
@@ -451,7 +450,7 @@ func TestGetDefaultConfigHasVersionPrefix(t *testing.T) {
 // "minimal" template that dropped the setting.
 func TestGetDefaultConfigMainnetIncludesRest(t *testing.T) {
 	m := &BitcoinConfManager{Network: NetworkMainnet}
-	conf := m.GetDefaultConfig()
+	conf := mustDefaultConfig(t, m)
 
 	if !strings.Contains(conf, "\nrest=1\n") {
 		t.Errorf("mainnet default config must include rest=1, got:\n%s", conf)
@@ -463,7 +462,7 @@ func TestGetDefaultConfigMainnetIncludesRest(t *testing.T) {
 // signet/ecash. Regression guard for the unify-template change.
 func TestGetDefaultConfigMainnetMatchesEnforcerExpectations(t *testing.T) {
 	m := &BitcoinConfManager{Network: NetworkMainnet}
-	conf := m.GetDefaultConfig()
+	conf := mustDefaultConfig(t, m)
 
 	required := []string{
 		"\nzmqpubsequence=tcp://127.0.0.1:29000\n",
@@ -484,7 +483,7 @@ func TestGetDefaultConfigMainnetMatchesEnforcerExpectations(t *testing.T) {
 // [main] section.
 func TestGetDefaultConfigFallbackfeeNotOnMainnet(t *testing.T) {
 	m := &BitcoinConfManager{Network: NetworkMainnet}
-	conf := m.GetDefaultConfig()
+	conf := mustDefaultConfig(t, m)
 
 	headerIdx := strings.Index(conf, "\n[")
 	globalBlock := conf
@@ -508,17 +507,68 @@ func TestGetDefaultConfigFallbackfeeNotOnMainnet(t *testing.T) {
 	}
 }
 
-func TestGetDefaultConfigECashHasPeerAndFallbackfee(t *testing.T) {
-	m := &BitcoinConfManager{Network: NetworkECash, ECashID: "betanet"}
-	conf := m.GetDefaultConfig()
-	for _, want := range []string{
-		"drivechain=1", "fallbackfee=0.00021",
-		"addnode=seed.beta.ecash.ninja:8533", "uacomment=ecash-betanet", "rpcport=18302",
+func mainSection(t *testing.T, conf string) map[string]string {
+	t.Helper()
+	parsed := ParseBitcoinConfig(conf)
+	out := map[string]string{}
+	for _, k := range []string{
+		"port", "rpcport", "rpcbind", "rpcallowip", "addnode", "listenonion", "fallbackfee",
+		"uacomment", "assumevalid", "minimumchainwork", "drivechain",
 	} {
-		if !strings.Contains(conf, want) {
-			t.Errorf("eCash default config must include %q, got:\n%s", want, conf)
+		if v := parsed.GetSetting(k, "main"); v != "" {
+			out[k] = v
 		}
 	}
+	return out
+}
+
+// The catalog peer gives the port, and the binary ignores drivechain=1. eCash
+// carries the full Bitcoin history, so assumevalid and minimumchainwork stay off.
+func TestGetDefaultConfigECashUsesCatalogPeer(t *testing.T) {
+	conf := mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkECash})
+	require.Equal(t, map[string]string{
+		"port":        "8533",
+		"rpcport":     "18302",
+		"uacomment":   "ecash",
+		"addnode":     "seed.ecash.ninja:8533",
+		"listenonion": "0",
+		"fallbackfee": "0.00021",
+	}, mainSection(t, conf))
+}
+
+func TestGetDefaultConfigECashFollowsTheCatalog(t *testing.T) {
+	previous := ECashEndpoints()
+	t.Cleanup(func() { SetECashEndpoints(previous) })
+	n := netcatalog.EmbeddedECash()
+	n.P2P.Address = "seed.example.com:9555"
+	SetECashEndpoints(n)
+
+	section := mainSection(t, mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkECash}))
+	require.Equal(t, "9555", section["port"])
+	require.Equal(t, "seed.example.com:9555", section["addnode"])
+
+	m := &BitcoinConfManager{Config: NewBitcoinConfig(), log: zerolog.Nop()}
+	require.NoError(t, m.applyMainSectionDefaults(NetworkECash))
+	require.Equal(t, "9555", m.Config.GetSetting("port", "main"))
+	require.Equal(t, "seed.example.com:9555", m.Config.GetSetting("addnode", "main"))
+}
+
+func TestGetDefaultConfigECashRefusesAPeerWithoutPort(t *testing.T) {
+	previous := ECashEndpoints()
+	t.Cleanup(func() { SetECashEndpoints(previous) })
+	n := netcatalog.EmbeddedECash()
+	n.P2P.Address = ""
+	SetECashEndpoints(n)
+
+	_, err := (&BitcoinConfManager{Network: NetworkECash}).GetDefaultConfig()
+	require.ErrorContains(t, err, "ecash p2p port")
+}
+
+// A swap from eCash drops every eCash [main] key, the old ones too.
+func TestApplyMainSectionDefaultsClearsECashKeysOnMainnet(t *testing.T) {
+	m := &BitcoinConfManager{Config: ParseBitcoinConfig("chain=main\n[main]\nport=8301\nrpcport=18302\ndrivechain=1\nuacomment=x\nassumevalid=00\nminimumchainwork=0x00\n"), log: zerolog.Nop()}
+	require.NoError(t, m.applyMainSectionDefaults(NetworkMainnet))
+	require.Empty(t, mainSection(t, m.Config.Serialize()))
 }
 
 // eCash runs on mainnet params, so a swap must write chain=main.
@@ -536,118 +586,30 @@ func TestUpdateNetworkWritesChainMainForForks(t *testing.T) {
 	}
 }
 
-// The catalog id drives the peer and the sentinel, so a new eCash network needs
-// an endpoint change rather than a code change.
-func TestECashGenerationDrivesPeerAndSentinel(t *testing.T) {
-	m := &BitcoinConfManager{Network: NetworkECash, ECashID: "betanet"}
-	conf := m.GetDefaultConfig()
-	for _, want := range []string{"addnode=seed.beta.ecash.ninja:8533", "uacomment=ecash-betanet"} {
-		if !strings.Contains(conf, want) {
-			t.Errorf("betanet config must include %q, got:\n%s", want, conf)
-		}
-	}
-	if strings.Contains(conf, "drivechain.dev") {
-		t.Errorf("betanet config must not name a retired eCash host, got:\n%s", conf)
-	}
-
-	// applyMainSectionDefaults writes the same values on a network swap.
-	m2 := &BitcoinConfManager{Config: NewBitcoinConfig(), ECashID: "betanet", log: zerolog.Nop()}
-	m2.applyMainSectionDefaults(NetworkECash)
-	if got := m2.Config.GetSetting("addnode", "main"); got != "seed.beta.ecash.ninja:8533" {
-		t.Errorf("addnode = %q, want the betanet peer", got)
-	}
-	if got := m2.Config.GetSetting("uacomment", "main"); got != "ecash-betanet" {
-		t.Errorf("uacomment = %q, want ecash-betanet", got)
-	}
-}
-
-// With no resolved catalog the embedded generation is used, so a first boot
-// still writes a reachable peer instead of an empty addnode.
-func TestECashFallsBackToEmbeddedGeneration(t *testing.T) {
-	m := &BitcoinConfManager{Network: NetworkECash}
-	generation := m.ResolvedECashID()
-	if generation == "" {
-		t.Fatal("Generation() must fall back to the embedded catalog")
-	}
-	if got := m.ECashPeer(); got != netcatalog.EmbeddedPeer(generation) || got == "" {
-		t.Errorf("ECashPeer() = %q, want the embedded seed address for %s", got, generation)
-	}
-}
-
-// A network nothing has published an address for gets no addnode at all.
-// Guessing the port sent bitcoind somewhere nothing listens.
-func TestECashWithoutPublishedPeerWritesNoAddnode(t *testing.T) {
-	m := &BitcoinConfManager{Network: NetworkECash, ECashID: "nonet"}
-	if got := m.ECashPeer(); got != "" {
-		t.Errorf("ECashPeer() = %q, want empty for an unpublished network", got)
-	}
-	if conf := m.GetDefaultConfig(); strings.Contains(conf, "addnode=nonet") {
-		t.Errorf("unpublished network must not write an addnode line, got:\n%s", conf)
-	}
-
-	m2 := &BitcoinConfManager{Config: NewBitcoinConfig(), ECashID: "nonet", log: zerolog.Nop()}
-	m2.applyMainSectionDefaults(NetworkECash)
-	if got := m2.Config.GetSetting("addnode", "main"); got != "" {
-		t.Errorf("addnode = %q, want it left unset", got)
-	}
-}
-
-// The mainnet and eCash configs both say chain=main; only the uacomment
-// sentinel tells them apart. Round-trip each generated config back through the
+// The mainnet and eCash configs both say chain=main; only the eCash uacomment
+// tells them apart. Round-trip each generated config back through the
 // detector to prove they don't collide.
 func TestNetworkFromConfigDistinguishesECashFromMainnet(t *testing.T) {
-	mainnet := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkMainnet}).GetDefaultConfig())
+	mainnet := ParseBitcoinConfig(mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkMainnet}))
 	if got := NetworkFromConfig(mainnet, NetworkSignet); got != NetworkMainnet {
 		t.Errorf("mainnet config detected as %q, want mainnet", got)
 	}
-	ecash := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkECash}).GetDefaultConfig())
+	ecash := ParseBitcoinConfig(mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkECash}))
 	if got := NetworkFromConfig(ecash, NetworkSignet); got != NetworkECash {
 		t.Errorf("eCash config detected as %q, want eCash", got)
 	}
 }
 
-// The sentinel carries the free-form catalog id, so detection must match on
-// the prefix: a later eCash conf has to stay eCash rather than falling
-// through to mainnet, which would silently drop the eCash datadir slot.
-func TestNetworkFromConfigDetectsFutureECashGeneration(t *testing.T) {
-	conf := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkECash}).GetDefaultConfig())
-	conf.SetSetting("uacomment", "ecash-betanet", "main")
-	if got := NetworkFromConfig(conf, NetworkSignet); got != NetworkECash {
-		t.Errorf("ecash-betanet config detected as %q, want eCash", got)
-	}
-}
-
-// ECash's config says chain=main + drivechain=1. Round-trip the generated
-// config back through the detector to prove it is not read as mainnet.
-// A conf the drynet series wrote still names an eCash chain. Reading it as
-// mainnet would boot an upgraded install onto the wrong network in silence.
-// The eCash datadir slot went out as "drynet". Dropping it makes an upgraded
-// install ask for a directory it already holds a chain in.
-func TestParseReadsTheLegacyECashDatadirSlot(t *testing.T) {
-	conf := ParseBitcoinConfig("# bitwindow-datadir-drynet=/vol/ecash\nchain=main\n")
-	if got := conf.GetGroupDatadir(DatadirGroupECash); got != "/vol/ecash" {
-		t.Errorf("eCash slot = %q, want /vol/ecash", got)
-	}
-	// Only the new key goes back out.
-	if out := conf.Serialize(); !strings.Contains(out, "# bitwindow-datadir-ecash=/vol/ecash") ||
-		strings.Contains(out, "datadir-drynet") {
-		t.Errorf("serialize must write only the ecash slot, got:\n%s", out)
-	}
-}
-
-func TestNetworkFromConfigDetectsALegacyDrynetSentinel(t *testing.T) {
-	conf := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkECash}).GetDefaultConfig())
-	conf.SetSetting("uacomment", "drynet4", "main")
-	if got := NetworkFromConfig(conf, NetworkSignet); got != NetworkECash {
-		t.Errorf("drynet4 config detected as %q, want ecash", got)
-	}
-	if got := ECashIDFromUAComment("drynet4"); got != "drynet4" {
-		t.Errorf("ECashIDFromUAComment(drynet4) = %q, want drynet4", got)
+func TestNetworkFromConfigKeepsECashWithAnotherRPCPort(t *testing.T) {
+	ecash := ParseBitcoinConfig(mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkECash}))
+	ecash.SetSetting("rpcport", "19999", "main")
+	if got := NetworkFromConfig(ecash, NetworkSignet); got != NetworkECash {
+		t.Errorf("eCash config with another rpcport detected as %q, want eCash", got)
 	}
 }
 
 func TestNetworkFromConfigDetectsECash(t *testing.T) {
-	ecash := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkECash}).GetDefaultConfig())
+	ecash := ParseBitcoinConfig(mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkECash}))
 	if got := NetworkFromConfig(ecash, NetworkSignet); got != NetworkECash {
 		t.Errorf("eCash config detected as %q, want eCash", got)
 	}
@@ -784,7 +746,7 @@ func TestLoadAdoptsTopLevelDatadirIntoActiveSlot(t *testing.T) {
 		conf  string
 		group DatadirGroup
 	}{
-		{"ecash", "chain=main\ndatadir=/vol/ecash\n[main]\ndrivechain=1\nuacomment=ecash-betanet\n", DatadirGroupECash},
+		{"ecash", "chain=main\ndatadir=/vol/ecash\n[main]\nrpcport=18302\nuacomment=ecash\n", DatadirGroupECash},
 		{"mainnet", "chain=main\ndatadir=/vol/mainnet\n", DatadirGroupDefault},
 		{"signet", "chain=signet\ndatadir=/vol/shared\n", DatadirGroupDefault},
 	} {
@@ -886,8 +848,7 @@ func TestUpdateDataDirInactiveGroupLeavesActiveAlone(t *testing.T) {
 	m := newTestManager(tmpDir)
 	m.Network = NetworkECash
 	m.Config.SetSetting("chain", "main")
-	m.Config.SetSetting("drivechain", "1", "main")
-	m.Config.SetSetting("uacomment", ECashUAComment("betanet"), "main")
+	m.Config.SetSetting("rpcport", "18302", "main")
 	m.Config.SetSetting("datadir", "/ecash/live")
 	m.Config.SetGroupDatadir(DatadirGroupECash, "/ecash/live")
 
@@ -965,27 +926,24 @@ func TestUpdateNetworkWithinDefaultGroupKeepsDatadir(t *testing.T) {
 	require.Equal(t, "", m.Config.GetGroupDatadir(DatadirGroupECash), "the eCash slot stays its own")
 }
 
-// applyMainSectionDefaults: signet → eCash adds drivechain=1 + alt ports
-// under [main]; eCash → mainnet strips them.
+// applyMainSectionDefaults: signet → eCash adds the eCash ports and peer under
+// [main]; eCash → mainnet strips them.
 func TestApplyMainSectionDefaultsECashThenMainnet(t *testing.T) {
-	m := &BitcoinConfManager{Config: NewBitcoinConfig(), ECashID: "betanet", log: zerolog.Nop()}
+	m := &BitcoinConfManager{Config: NewBitcoinConfig(), log: zerolog.Nop()}
 	m.Config.SetSetting("chain", "signet")
 
-	m.applyMainSectionDefaults(NetworkECash)
-	require.Equal(t, "1", m.Config.GetSetting("drivechain", "main"))
-	require.Equal(t, "8301", m.Config.GetSetting("port", "main"))
-	require.Equal(t, "18302", m.Config.GetSetting("rpcport", "main"))
-	require.Equal(t, "0.00021", m.Config.GetSetting("fallbackfee", "main"))
-	require.Equal(t, "seed.beta.ecash.ninja:8533", m.Config.GetSetting("addnode", "main"))
-	require.Equal(t, "ecash-betanet", m.Config.GetSetting("uacomment", "main"))
+	require.NoError(t, m.applyMainSectionDefaults(NetworkECash))
+	require.Equal(t, map[string]string{
+		"port":        "8533",
+		"rpcport":     "18302",
+		"uacomment":   "ecash",
+		"addnode":     "seed.ecash.ninja:8533",
+		"listenonion": "0",
+		"fallbackfee": "0.00021",
+	}, mainSection(t, m.Config.Serialize()))
 
-	m.applyMainSectionDefaults(NetworkMainnet)
-	require.Equal(t, "", m.Config.GetSetting("drivechain", "main"))
-	require.Equal(t, "", m.Config.GetSetting("port", "main"))
-	require.Equal(t, "", m.Config.GetSetting("rpcport", "main"))
-	require.Equal(t, "", m.Config.GetSetting("fallbackfee", "main"))
-	require.Equal(t, "", m.Config.GetSetting("addnode", "main"))
-	require.Equal(t, "", m.Config.GetSetting("uacomment", "main"))
+	require.NoError(t, m.applyMainSectionDefaults(NetworkMainnet))
+	require.Empty(t, mainSection(t, m.Config.Serialize()))
 }
 
 // ---------------------------------------------------------------------------
@@ -1253,4 +1211,11 @@ func TestUpdateNetworkKeepsRepeatedKeys(t *testing.T) {
 
 	m.Config.SetSetting("addnode", "c.example:38333", "signet")
 	require.NotContains(t, m.Config.Serialize(), "a.example")
+}
+
+func mustDefaultConfig(t *testing.T, m *BitcoinConfManager) string {
+	t.Helper()
+	conf, err := m.GetDefaultConfig()
+	require.NoError(t, err)
+	return conf
 }

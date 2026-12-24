@@ -1486,6 +1486,86 @@ func (x *GetWalletUtxosResponse) GetUtxosJson() string {
 	return ""
 }
 
+type GetWalletStxosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosRequest) Reset() {
+	*x = GetWalletStxosRequest{}
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosRequest) ProtoMessage() {}
+
+func (x *GetWalletStxosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosRequest.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosRequest) Descriptor() ([]byte, []int) {
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{34}
+}
+
+type GetWalletStxosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StxosJson     string                 `protobuf:"bytes,1,opt,name=stxos_json,json=stxosJson,proto3" json:"stxos_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosResponse) Reset() {
+	*x = GetWalletStxosResponse{}
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosResponse) ProtoMessage() {}
+
+func (x *GetWalletStxosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosResponse.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosResponse) Descriptor() ([]byte, []int) {
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetWalletStxosResponse) GetStxosJson() string {
+	if x != nil {
+		return x.StxosJson
+	}
+	return ""
+}
+
 type ListUtxosRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1494,7 +1574,7 @@ type ListUtxosRequest struct {
 
 func (x *ListUtxosRequest) Reset() {
 	*x = ListUtxosRequest{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[34]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1586,7 @@ func (x *ListUtxosRequest) String() string {
 func (*ListUtxosRequest) ProtoMessage() {}
 
 func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[34]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1599,7 @@ func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosRequest.ProtoReflect.Descriptor instead.
 func (*ListUtxosRequest) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{34}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{36}
 }
 
 type ListUtxosResponse struct {
@@ -1531,7 +1611,7 @@ type ListUtxosResponse struct {
 
 func (x *ListUtxosResponse) Reset() {
 	*x = ListUtxosResponse{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[35]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1623,7 @@ func (x *ListUtxosResponse) String() string {
 func (*ListUtxosResponse) ProtoMessage() {}
 
 func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[35]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1636,7 @@ func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosResponse.ProtoReflect.Descriptor instead.
 func (*ListUtxosResponse) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{35}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListUtxosResponse) GetUtxosJson() string {
@@ -1575,7 +1655,7 @@ type RemoveFromMempoolRequest struct {
 
 func (x *RemoveFromMempoolRequest) Reset() {
 	*x = RemoveFromMempoolRequest{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[36]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1667,7 @@ func (x *RemoveFromMempoolRequest) String() string {
 func (*RemoveFromMempoolRequest) ProtoMessage() {}
 
 func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[36]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1680,7 @@ func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolRequest.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolRequest) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{36}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RemoveFromMempoolRequest) GetTxid() string {
@@ -1618,7 +1698,7 @@ type RemoveFromMempoolResponse struct {
 
 func (x *RemoveFromMempoolResponse) Reset() {
 	*x = RemoveFromMempoolResponse{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[37]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1630,7 +1710,7 @@ func (x *RemoveFromMempoolResponse) String() string {
 func (*RemoveFromMempoolResponse) ProtoMessage() {}
 
 func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[37]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1643,7 +1723,7 @@ func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolResponse.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolResponse) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{37}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{39}
 }
 
 type GetLatestFailedWithdrawalBundleHeightRequest struct {
@@ -1654,7 +1734,7 @@ type GetLatestFailedWithdrawalBundleHeightRequest struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightRequest{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[38]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1666,7 +1746,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightRequest) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[38]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1679,7 +1759,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protorefle
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightRequest.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightRequest) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{38}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{40}
 }
 
 type GetLatestFailedWithdrawalBundleHeightResponse struct {
@@ -1692,7 +1772,7 @@ type GetLatestFailedWithdrawalBundleHeightResponse struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightResponse{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[39]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1704,7 +1784,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightResponse) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[39]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1717,7 +1797,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protorefl
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightResponse.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightResponse) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{39}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) GetHeight() int64 {
@@ -1735,7 +1815,7 @@ type GenerateMnemonicRequest struct {
 
 func (x *GenerateMnemonicRequest) Reset() {
 	*x = GenerateMnemonicRequest{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[40]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1827,7 @@ func (x *GenerateMnemonicRequest) String() string {
 func (*GenerateMnemonicRequest) ProtoMessage() {}
 
 func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[40]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1840,7 @@ func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{40}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{42}
 }
 
 type GenerateMnemonicResponse struct {
@@ -1772,7 +1852,7 @@ type GenerateMnemonicResponse struct {
 
 func (x *GenerateMnemonicResponse) Reset() {
 	*x = GenerateMnemonicResponse{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[41]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1784,7 +1864,7 @@ func (x *GenerateMnemonicResponse) String() string {
 func (*GenerateMnemonicResponse) ProtoMessage() {}
 
 func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[41]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1797,7 +1877,7 @@ func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{41}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GenerateMnemonicResponse) GetMnemonic() string {
@@ -1816,7 +1896,7 @@ type SetSeedFromMnemonicRequest struct {
 
 func (x *SetSeedFromMnemonicRequest) Reset() {
 	*x = SetSeedFromMnemonicRequest{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[42]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1828,7 +1908,7 @@ func (x *SetSeedFromMnemonicRequest) String() string {
 func (*SetSeedFromMnemonicRequest) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[42]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1841,7 +1921,7 @@ func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{42}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SetSeedFromMnemonicRequest) GetMnemonic() string {
@@ -1859,7 +1939,7 @@ type SetSeedFromMnemonicResponse struct {
 
 func (x *SetSeedFromMnemonicResponse) Reset() {
 	*x = SetSeedFromMnemonicResponse{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[43]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +1951,7 @@ func (x *SetSeedFromMnemonicResponse) String() string {
 func (*SetSeedFromMnemonicResponse) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[43]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +1964,7 @@ func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{43}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{45}
 }
 
 type CallRawRequest struct {
@@ -1897,7 +1977,7 @@ type CallRawRequest struct {
 
 func (x *CallRawRequest) Reset() {
 	*x = CallRawRequest{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[44]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1909,7 +1989,7 @@ func (x *CallRawRequest) String() string {
 func (*CallRawRequest) ProtoMessage() {}
 
 func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[44]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1922,7 +2002,7 @@ func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawRequest.ProtoReflect.Descriptor instead.
 func (*CallRawRequest) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{44}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CallRawRequest) GetMethod() string {
@@ -1948,7 +2028,7 @@ type CallRawResponse struct {
 
 func (x *CallRawResponse) Reset() {
 	*x = CallRawResponse{}
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[45]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2040,7 @@ func (x *CallRawResponse) String() string {
 func (*CallRawResponse) ProtoMessage() {}
 
 func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sidepot_v1_sidepot_proto_msgTypes[45]
+	mi := &file_sidepot_v1_sidepot_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +2053,7 @@ func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawResponse.ProtoReflect.Descriptor instead.
 func (*CallRawResponse) Descriptor() ([]byte, []int) {
-	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{45}
+	return file_sidepot_v1_sidepot_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CallRawResponse) GetResultJson() string {
@@ -2063,7 +2143,11 @@ const file_sidepot_v1_sidepot_proto_rawDesc = "" +
 	"\x15GetWalletUtxosRequest\"7\n" +
 	"\x16GetWalletUtxosResponse\x12\x1d\n" +
 	"\n" +
-	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x12\n" +
+	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x17\n" +
+	"\x15GetWalletStxosRequest\"7\n" +
+	"\x16GetWalletStxosResponse\x12\x1d\n" +
+	"\n" +
+	"stxos_json\x18\x01 \x01(\tR\tstxosJson\"\x12\n" +
 	"\x10ListUtxosRequest\"2\n" +
 	"\x11ListUtxosResponse\x12\x1d\n" +
 	"\n" +
@@ -2086,7 +2170,7 @@ const file_sidepot_v1_sidepot_proto_rawDesc = "" +
 	"paramsJson\"2\n" +
 	"\x0fCallRawResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
-	"resultJson2\xa8\x10\n" +
+	"resultJson2\x81\x11\n" +
 	"\x0eSidepotService\x12K\n" +
 	"\n" +
 	"GetBalance\x12\x1d.sidepot.v1.GetBalanceRequest\x1a\x1e.sidepot.v1.GetBalanceResponse\x12T\n" +
@@ -2105,7 +2189,8 @@ const file_sidepot_v1_sidepot_proto_rawDesc = "" +
 	"\x19GetBestMainchainBlockHash\x12,.sidepot.v1.GetBestMainchainBlockHashRequest\x1a-.sidepot.v1.GetBestMainchainBlockHashResponse\x12x\n" +
 	"\x19GetBestSidechainBlockHash\x12,.sidepot.v1.GetBestSidechainBlockHashRequest\x1a-.sidepot.v1.GetBestSidechainBlockHashResponse\x12]\n" +
 	"\x10GetBmmInclusions\x12#.sidepot.v1.GetBmmInclusionsRequest\x1a$.sidepot.v1.GetBmmInclusionsResponse\x12W\n" +
-	"\x0eGetWalletUtxos\x12!.sidepot.v1.GetWalletUtxosRequest\x1a\".sidepot.v1.GetWalletUtxosResponse\x12H\n" +
+	"\x0eGetWalletUtxos\x12!.sidepot.v1.GetWalletUtxosRequest\x1a\".sidepot.v1.GetWalletUtxosResponse\x12W\n" +
+	"\x0eGetWalletStxos\x12!.sidepot.v1.GetWalletStxosRequest\x1a\".sidepot.v1.GetWalletStxosResponse\x12H\n" +
 	"\tListUtxos\x12\x1c.sidepot.v1.ListUtxosRequest\x1a\x1d.sidepot.v1.ListUtxosResponse\x12`\n" +
 	"\x11RemoveFromMempool\x12$.sidepot.v1.RemoveFromMempoolRequest\x1a%.sidepot.v1.RemoveFromMempoolResponse\x12\x9c\x01\n" +
 	"%GetLatestFailedWithdrawalBundleHeight\x128.sidepot.v1.GetLatestFailedWithdrawalBundleHeightRequest\x1a9.sidepot.v1.GetLatestFailedWithdrawalBundleHeightResponse\x12]\n" +
@@ -2128,7 +2213,7 @@ func file_sidepot_v1_sidepot_proto_rawDescGZIP() []byte {
 	return file_sidepot_v1_sidepot_proto_rawDescData
 }
 
-var file_sidepot_v1_sidepot_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_sidepot_v1_sidepot_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_sidepot_v1_sidepot_proto_goTypes = []any{
 	(*GetBalanceRequest)(nil),                             // 0: sidepot.v1.GetBalanceRequest
 	(*GetBalanceResponse)(nil),                            // 1: sidepot.v1.GetBalanceResponse
@@ -2164,18 +2249,20 @@ var file_sidepot_v1_sidepot_proto_goTypes = []any{
 	(*GetBmmInclusionsResponse)(nil),                      // 31: sidepot.v1.GetBmmInclusionsResponse
 	(*GetWalletUtxosRequest)(nil),                         // 32: sidepot.v1.GetWalletUtxosRequest
 	(*GetWalletUtxosResponse)(nil),                        // 33: sidepot.v1.GetWalletUtxosResponse
-	(*ListUtxosRequest)(nil),                              // 34: sidepot.v1.ListUtxosRequest
-	(*ListUtxosResponse)(nil),                             // 35: sidepot.v1.ListUtxosResponse
-	(*RemoveFromMempoolRequest)(nil),                      // 36: sidepot.v1.RemoveFromMempoolRequest
-	(*RemoveFromMempoolResponse)(nil),                     // 37: sidepot.v1.RemoveFromMempoolResponse
-	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 38: sidepot.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 39: sidepot.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	(*GenerateMnemonicRequest)(nil),                       // 40: sidepot.v1.GenerateMnemonicRequest
-	(*GenerateMnemonicResponse)(nil),                      // 41: sidepot.v1.GenerateMnemonicResponse
-	(*SetSeedFromMnemonicRequest)(nil),                    // 42: sidepot.v1.SetSeedFromMnemonicRequest
-	(*SetSeedFromMnemonicResponse)(nil),                   // 43: sidepot.v1.SetSeedFromMnemonicResponse
-	(*CallRawRequest)(nil),                                // 44: sidepot.v1.CallRawRequest
-	(*CallRawResponse)(nil),                               // 45: sidepot.v1.CallRawResponse
+	(*GetWalletStxosRequest)(nil),                         // 34: sidepot.v1.GetWalletStxosRequest
+	(*GetWalletStxosResponse)(nil),                        // 35: sidepot.v1.GetWalletStxosResponse
+	(*ListUtxosRequest)(nil),                              // 36: sidepot.v1.ListUtxosRequest
+	(*ListUtxosResponse)(nil),                             // 37: sidepot.v1.ListUtxosResponse
+	(*RemoveFromMempoolRequest)(nil),                      // 38: sidepot.v1.RemoveFromMempoolRequest
+	(*RemoveFromMempoolResponse)(nil),                     // 39: sidepot.v1.RemoveFromMempoolResponse
+	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 40: sidepot.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 41: sidepot.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	(*GenerateMnemonicRequest)(nil),                       // 42: sidepot.v1.GenerateMnemonicRequest
+	(*GenerateMnemonicResponse)(nil),                      // 43: sidepot.v1.GenerateMnemonicResponse
+	(*SetSeedFromMnemonicRequest)(nil),                    // 44: sidepot.v1.SetSeedFromMnemonicRequest
+	(*SetSeedFromMnemonicResponse)(nil),                   // 45: sidepot.v1.SetSeedFromMnemonicResponse
+	(*CallRawRequest)(nil),                                // 46: sidepot.v1.CallRawRequest
+	(*CallRawResponse)(nil),                               // 47: sidepot.v1.CallRawResponse
 }
 var file_sidepot_v1_sidepot_proto_depIdxs = []int32{
 	0,  // 0: sidepot.v1.SidepotService.GetBalance:input_type -> sidepot.v1.GetBalanceRequest
@@ -2195,37 +2282,39 @@ var file_sidepot_v1_sidepot_proto_depIdxs = []int32{
 	28, // 14: sidepot.v1.SidepotService.GetBestSidechainBlockHash:input_type -> sidepot.v1.GetBestSidechainBlockHashRequest
 	30, // 15: sidepot.v1.SidepotService.GetBmmInclusions:input_type -> sidepot.v1.GetBmmInclusionsRequest
 	32, // 16: sidepot.v1.SidepotService.GetWalletUtxos:input_type -> sidepot.v1.GetWalletUtxosRequest
-	34, // 17: sidepot.v1.SidepotService.ListUtxos:input_type -> sidepot.v1.ListUtxosRequest
-	36, // 18: sidepot.v1.SidepotService.RemoveFromMempool:input_type -> sidepot.v1.RemoveFromMempoolRequest
-	38, // 19: sidepot.v1.SidepotService.GetLatestFailedWithdrawalBundleHeight:input_type -> sidepot.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	40, // 20: sidepot.v1.SidepotService.GenerateMnemonic:input_type -> sidepot.v1.GenerateMnemonicRequest
-	42, // 21: sidepot.v1.SidepotService.SetSeedFromMnemonic:input_type -> sidepot.v1.SetSeedFromMnemonicRequest
-	44, // 22: sidepot.v1.SidepotService.CallRaw:input_type -> sidepot.v1.CallRawRequest
-	1,  // 23: sidepot.v1.SidepotService.GetBalance:output_type -> sidepot.v1.GetBalanceResponse
-	3,  // 24: sidepot.v1.SidepotService.GetBlockCount:output_type -> sidepot.v1.GetBlockCountResponse
-	5,  // 25: sidepot.v1.SidepotService.Stop:output_type -> sidepot.v1.StopResponse
-	7,  // 26: sidepot.v1.SidepotService.GetNewAddress:output_type -> sidepot.v1.GetNewAddressResponse
-	9,  // 27: sidepot.v1.SidepotService.Withdraw:output_type -> sidepot.v1.WithdrawResponse
-	11, // 28: sidepot.v1.SidepotService.Transfer:output_type -> sidepot.v1.TransferResponse
-	13, // 29: sidepot.v1.SidepotService.GetSidechainWealth:output_type -> sidepot.v1.GetSidechainWealthResponse
-	15, // 30: sidepot.v1.SidepotService.CreateDeposit:output_type -> sidepot.v1.CreateDepositResponse
-	17, // 31: sidepot.v1.SidepotService.GetPendingWithdrawalBundle:output_type -> sidepot.v1.GetPendingWithdrawalBundleResponse
-	19, // 32: sidepot.v1.SidepotService.ConnectPeer:output_type -> sidepot.v1.ConnectPeerResponse
-	21, // 33: sidepot.v1.SidepotService.ListPeers:output_type -> sidepot.v1.ListPeersResponse
-	23, // 34: sidepot.v1.SidepotService.Mine:output_type -> sidepot.v1.MineResponse
-	25, // 35: sidepot.v1.SidepotService.GetBlock:output_type -> sidepot.v1.GetBlockResponse
-	27, // 36: sidepot.v1.SidepotService.GetBestMainchainBlockHash:output_type -> sidepot.v1.GetBestMainchainBlockHashResponse
-	29, // 37: sidepot.v1.SidepotService.GetBestSidechainBlockHash:output_type -> sidepot.v1.GetBestSidechainBlockHashResponse
-	31, // 38: sidepot.v1.SidepotService.GetBmmInclusions:output_type -> sidepot.v1.GetBmmInclusionsResponse
-	33, // 39: sidepot.v1.SidepotService.GetWalletUtxos:output_type -> sidepot.v1.GetWalletUtxosResponse
-	35, // 40: sidepot.v1.SidepotService.ListUtxos:output_type -> sidepot.v1.ListUtxosResponse
-	37, // 41: sidepot.v1.SidepotService.RemoveFromMempool:output_type -> sidepot.v1.RemoveFromMempoolResponse
-	39, // 42: sidepot.v1.SidepotService.GetLatestFailedWithdrawalBundleHeight:output_type -> sidepot.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	41, // 43: sidepot.v1.SidepotService.GenerateMnemonic:output_type -> sidepot.v1.GenerateMnemonicResponse
-	43, // 44: sidepot.v1.SidepotService.SetSeedFromMnemonic:output_type -> sidepot.v1.SetSeedFromMnemonicResponse
-	45, // 45: sidepot.v1.SidepotService.CallRaw:output_type -> sidepot.v1.CallRawResponse
-	23, // [23:46] is the sub-list for method output_type
-	0,  // [0:23] is the sub-list for method input_type
+	34, // 17: sidepot.v1.SidepotService.GetWalletStxos:input_type -> sidepot.v1.GetWalletStxosRequest
+	36, // 18: sidepot.v1.SidepotService.ListUtxos:input_type -> sidepot.v1.ListUtxosRequest
+	38, // 19: sidepot.v1.SidepotService.RemoveFromMempool:input_type -> sidepot.v1.RemoveFromMempoolRequest
+	40, // 20: sidepot.v1.SidepotService.GetLatestFailedWithdrawalBundleHeight:input_type -> sidepot.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	42, // 21: sidepot.v1.SidepotService.GenerateMnemonic:input_type -> sidepot.v1.GenerateMnemonicRequest
+	44, // 22: sidepot.v1.SidepotService.SetSeedFromMnemonic:input_type -> sidepot.v1.SetSeedFromMnemonicRequest
+	46, // 23: sidepot.v1.SidepotService.CallRaw:input_type -> sidepot.v1.CallRawRequest
+	1,  // 24: sidepot.v1.SidepotService.GetBalance:output_type -> sidepot.v1.GetBalanceResponse
+	3,  // 25: sidepot.v1.SidepotService.GetBlockCount:output_type -> sidepot.v1.GetBlockCountResponse
+	5,  // 26: sidepot.v1.SidepotService.Stop:output_type -> sidepot.v1.StopResponse
+	7,  // 27: sidepot.v1.SidepotService.GetNewAddress:output_type -> sidepot.v1.GetNewAddressResponse
+	9,  // 28: sidepot.v1.SidepotService.Withdraw:output_type -> sidepot.v1.WithdrawResponse
+	11, // 29: sidepot.v1.SidepotService.Transfer:output_type -> sidepot.v1.TransferResponse
+	13, // 30: sidepot.v1.SidepotService.GetSidechainWealth:output_type -> sidepot.v1.GetSidechainWealthResponse
+	15, // 31: sidepot.v1.SidepotService.CreateDeposit:output_type -> sidepot.v1.CreateDepositResponse
+	17, // 32: sidepot.v1.SidepotService.GetPendingWithdrawalBundle:output_type -> sidepot.v1.GetPendingWithdrawalBundleResponse
+	19, // 33: sidepot.v1.SidepotService.ConnectPeer:output_type -> sidepot.v1.ConnectPeerResponse
+	21, // 34: sidepot.v1.SidepotService.ListPeers:output_type -> sidepot.v1.ListPeersResponse
+	23, // 35: sidepot.v1.SidepotService.Mine:output_type -> sidepot.v1.MineResponse
+	25, // 36: sidepot.v1.SidepotService.GetBlock:output_type -> sidepot.v1.GetBlockResponse
+	27, // 37: sidepot.v1.SidepotService.GetBestMainchainBlockHash:output_type -> sidepot.v1.GetBestMainchainBlockHashResponse
+	29, // 38: sidepot.v1.SidepotService.GetBestSidechainBlockHash:output_type -> sidepot.v1.GetBestSidechainBlockHashResponse
+	31, // 39: sidepot.v1.SidepotService.GetBmmInclusions:output_type -> sidepot.v1.GetBmmInclusionsResponse
+	33, // 40: sidepot.v1.SidepotService.GetWalletUtxos:output_type -> sidepot.v1.GetWalletUtxosResponse
+	35, // 41: sidepot.v1.SidepotService.GetWalletStxos:output_type -> sidepot.v1.GetWalletStxosResponse
+	37, // 42: sidepot.v1.SidepotService.ListUtxos:output_type -> sidepot.v1.ListUtxosResponse
+	39, // 43: sidepot.v1.SidepotService.RemoveFromMempool:output_type -> sidepot.v1.RemoveFromMempoolResponse
+	41, // 44: sidepot.v1.SidepotService.GetLatestFailedWithdrawalBundleHeight:output_type -> sidepot.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	43, // 45: sidepot.v1.SidepotService.GenerateMnemonic:output_type -> sidepot.v1.GenerateMnemonicResponse
+	45, // 46: sidepot.v1.SidepotService.SetSeedFromMnemonic:output_type -> sidepot.v1.SetSeedFromMnemonicResponse
+	47, // 47: sidepot.v1.SidepotService.CallRaw:output_type -> sidepot.v1.CallRawResponse
+	24, // [24:48] is the sub-list for method output_type
+	0,  // [0:24] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name
@@ -2242,7 +2331,7 @@ func file_sidepot_v1_sidepot_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sidepot_v1_sidepot_proto_rawDesc), len(file_sidepot_v1_sidepot_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   46,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

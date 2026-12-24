@@ -19,6 +19,9 @@ const _duplicate = 'an address book entry with label "savings" already exists';
 
 class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
+  String receiveLabel(String address) => '';
+
+  @override
   List<AddressBookEntry> get receiveEntries => [];
 
   @override
@@ -58,9 +61,6 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
 class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
-
-  @override
-  String ecashNetworkId = '';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

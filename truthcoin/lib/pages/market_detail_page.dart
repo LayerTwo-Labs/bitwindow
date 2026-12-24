@@ -527,7 +527,10 @@ class _RulesCard extends StatelessWidget {
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         children: [
-          SailText.primary13(market.description.isEmpty ? 'The creator gave no rules.' : market.description),
+          SailText.primary13(
+            market.description.isEmpty ? 'The creator gave no rules.' : market.description,
+            overflow: TextOverflow.clip,
+          ),
           if (market.resolution != null)
             SailAlert(
               variant: SailAlertVariant.info,
@@ -657,6 +660,15 @@ class _TradePanel extends StatelessWidget {
     );
   }
 
+  String get _afterTradeLabel => market.scale == null ? 'Chance after trade' : 'Expected after trade';
+
+  /// A share price as a chance, or as the scale value it stands for in a scaled market.
+  String _price(double price) {
+    final coordinate = model.selectedOutcome?.coordinates.firstOrNull;
+    final value = coordinate == null ? null : market.scale?.scaleValueAt(coordinate, price);
+    return value == null ? formatChance(price) : formatScaleValue(value);
+  }
+
   List<Widget> _buyFields(BuildContext context, FormatterProvider formatter) {
     final preview = model.preview;
     final outcome = model.selectedOutcome;
@@ -691,10 +703,10 @@ class _TradePanel extends StatelessWidget {
       if (preview != null) ...[
         _SummaryBox(
           rows: [
-            ('Average price', formatChance(preview.shares == 0 ? 0 : preview.costSats / preview.shares)),
+            ('Average price', _price(preview.shares == 0 ? 0 : preview.costSats / preview.shares)),
             ('Trading fee', formatter.formatSats(preview.feeSats)),
             ('Total cost', formatter.formatSats(preview.totalCostSats)),
-            ('Chance after trade', formatChance(preview.postTradePrice)),
+            (_afterTradeLabel, _price(preview.postTradePrice)),
           ],
         ),
         _Payout(
@@ -793,7 +805,7 @@ class _TradePanel extends StatelessWidget {
           rows: [
             ('Trading fee', formatter.formatSats(preview.tradingFeeSats)),
             ('You receive', formatter.formatSats(preview.netProceedsSats)),
-            ('Chance after trade', formatChance(preview.newPrice)),
+            (_afterTradeLabel, _price(preview.newPrice)),
           ],
         ),
       SizedBox(
@@ -963,6 +975,12 @@ class _AddLiquidityForm extends StatelessWidget {
   }
 }
 
+/// The outcomes with Yes first, as on a market card.
+List<MarketOutcome> yesFirst(List<MarketOutcome> outcomes) {
+  int rank(MarketOutcome outcome) => outcome.label.toLowerCase() == 'yes' ? 0 : 1;
+  return [...outcomes]..sort((a, b) => rank(a).compareTo(rank(b)));
+}
+
 class _OutcomeSelector extends StatelessWidget {
   final MarketDetailViewModel model;
 
@@ -976,8 +994,7 @@ class _OutcomeSelector extends StatelessWidget {
       return Segments<int>(
         expand: true,
         items: [
-          // Yes leads, as it does on a market card.
-          for (final outcome in [...outcomes]..sort((a, b) => a.label.toLowerCase() == 'yes' ? -1 : 0))
+          for (final outcome in yesFirst(outcomes))
             (outcome.index, '${outcome.label} ${formatChance(outcome.currentPrice)}'),
         ],
         value: model.selectedOutcome?.index,
@@ -1136,10 +1153,7 @@ class _PriceCardState extends State<_PriceCard> {
           );
     final other = outcomes.length == 2 ? outcomes.firstWhere((outcome) => outcome != lead) : null;
     final seriesKey = '${widget.market.marketId}:${lead.index}';
-    final dimensions = widget.market.dimensions;
-    final scale = dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled
-        ? dimensions.first
-        : null;
+    final scale = widget.market.scale;
 
     return SailCard(
       child: ListenableBuilder(
@@ -1191,13 +1205,20 @@ class _PriceCardState extends State<_PriceCard> {
             child: Segments<PriceRange>(
               items: [for (final range in PriceRange.values) (range, range.label)],
               value: _range,
-              onChanged: (range) => setState(() => _range = range),
+              onChanged: (range) => setState(() {
+                _range = range;
+                _hovered = null;
+              }),
             ),
           );
 
           final chart = PriceChart(
+            key: ValueKey(_range),
             points: history.seriesFor(seriesKey, range: _range),
             color: trend,
+            formatPrice: scale != null && lead.coordinates.firstOrNull == 1
+                ? (price) => formatScaleValue(scale.scaleValue(price) ?? 0)
+                : null,
             onHover: (point) => setState(() => _hovered = point),
           );
 

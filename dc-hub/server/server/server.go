@@ -22,7 +22,7 @@ import (
 	validatordrpc "github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen/cusf/mainchain/v1/mainchainv1connect"
 	explorerrpc "github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen/explorer/v1/explorerv1connect"
 	faucetrpc "github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen/hub/v1/hubv1connect"
-	"github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	btcrpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1/bitcoindv1connect"
 	"github.com/rs/cors"
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
@@ -42,7 +42,7 @@ type Options struct {
 
 // New creates a new Server with interceptors applied.
 func New(
-	ctx context.Context, bitcoind bitcoindv1alphaconnect.BitcoinServiceClient,
+	ctx context.Context, bitcoind btcrpc.BitcoinServiceClient,
 	rpcClients *api_explorer.RpcClients,
 	enforcerConnector connector.Connector[validatordrpc.ValidatorServiceClient],
 	opts Options,

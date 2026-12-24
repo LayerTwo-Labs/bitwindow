@@ -367,7 +367,7 @@ func (g *Guest) call(ctx context.Context, wallet, method string, params []any, o
 	if err != nil {
 		return fmt.Errorf("%s: %w", method, err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // read-only body
 	var reply struct {
 		Result json.RawMessage `json:"result"`
 		Error  *rpcError       `json:"error"`

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -142,7 +143,7 @@ func (h *Handler) DownloadBinary(ctx context.Context, req *pb.DownloadBinaryRequ
 }
 
 func (h *Handler) StartBinary(ctx context.Context, req *pb.StartBinaryRequest) (*pb.StartBinaryResponse, error) {
-	pid, err := h.orch.Start(ctx, req.Name, req.ExtraArgs, req.Env)
+	pid, err := h.orch.Start(ctx, req.Name, req.ExtraArgs, req.Env, orchestrator.StartBinaryOptions{ForceBackend: req.ForceBackend})
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +169,21 @@ func (h *Handler) SetSidechainAutoStart(ctx context.Context, req *pb.SetSidechai
 		return nil, err
 	}
 	return &pb.SetSidechainAutoStartResponse{}, nil
+}
+
+func (h *Handler) GetParanoidMode(ctx context.Context, req *pb.GetParanoidModeRequest) (*pb.GetParanoidModeResponse, error) {
+	enabled, err := orchestrator.ParanoidMode(h.orch.BitwindowDir)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.GetParanoidModeResponse{Enabled: enabled}, nil
+}
+
+func (h *Handler) SetParanoidMode(ctx context.Context, req *pb.SetParanoidModeRequest) (*pb.SetParanoidModeResponse, error) {
+	if err := orchestrator.SetParanoidMode(h.orch.BitwindowDir, req.Enabled); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.SetParanoidModeResponse{}, nil
 }
 
 func (h *Handler) GetBallotAutoReveal(ctx context.Context, req *pb.GetBallotAutoRevealRequest) (*pb.GetBallotAutoRevealResponse, error) {
@@ -222,6 +238,23 @@ func (h *Handler) StreamLogs(ctx context.Context, req *pb.StreamLogsRequest, str
 			}
 		}
 	}
+}
+
+func (h *Handler) StreamLogFile(ctx context.Context, req *pb.StreamLogFileRequest, stream rpc.OrchestratorServiceStreamLogFileServerStream) error {
+	if req.Tail < 0 {
+		return connect.NewError(connect.CodeInvalidArgument, "tail must not be negative")
+	}
+	if _, err := h.orch.LogFilePath(req.Name); errors.Is(err, orchestrator.ErrNoLogFile) {
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	path := func() (string, error) { return h.orch.LogFilePath(req.Name) }
+	err := orchestrator.FollowLogFile(ctx, path, int(req.Tail), func(shrank bool, lines []string) error {
+		return stream.Send(&pb.StreamLogFileResponse{Shrank: shrank, Lines: lines})
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return connect.NewError(connect.CodeNotFound, "log file not found")
+	}
+	return err
 }
 
 // RestartDaemon stops + starts a single binary. Same fire-and-forget shape
@@ -314,28 +347,6 @@ func (h *Handler) GetSnapshotStatus(ctx context.Context, req *pb.GetSnapshotStat
 		ActiveValidated:            s.Active.Validated,
 		ActiveVerificationProgress: s.Active.VerificationProgress,
 	}, nil
-}
-
-func (h *Handler) GetPendingNetworkGeneration(ctx context.Context, req *pb.GetPendingNetworkGenerationRequest) (*pb.GetPendingNetworkGenerationResponse, error) {
-	pending := h.orch.PendingECashUpgrade()
-	resp := &pb.GetPendingNetworkGenerationResponse{
-		CurrentNetworkId: config.ECashNetworkID(),
-		PendingNetworkId: pending.ID,
-		PendingPeer:      pending.Peer,
-		UserManagedConf:  pending.UserManagedConf,
-	}
-	if pending.Snapshot != nil {
-		resp.SnapshotHeight = pending.Snapshot.Height
-		resp.SnapshotSizeBytes = pending.Snapshot.SizeBytes
-	}
-	return resp, nil
-}
-
-func (h *Handler) ConfirmPendingNetworkGeneration(ctx context.Context, req *pb.ConfirmPendingNetworkGenerationRequest) (*pb.ConfirmPendingNetworkGenerationResponse, error) {
-	if err := h.orch.ConfirmPendingECashNetwork(ctx); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	}
-	return &pb.ConfirmPendingNetworkGenerationResponse{}, nil
 }
 
 func (h *Handler) StartWithL1(ctx context.Context, req *pb.StartWithL1Request) (*pb.StartWithL1Response, error) {
@@ -803,9 +814,13 @@ func (h *Handler) GetSidechainBalance(ctx context.Context, req *pb.GetSidechainB
 	pendingSats += depositSats
 
 	if h.orch.WalletSvc != nil {
+		loaded, err := h.orch.LoadedSidechainWallet(cfg)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		}
 		if err := h.orch.WalletSvc.SyncBalance(
 			req.Sidechain,
-			h.orch.WalletSvc.ActiveWalletID(),
+			loaded,
 			uint64(confirmedSats),
 			uint64(pendingSats),
 			displayName,
@@ -1248,6 +1263,7 @@ func statusToProto(s orchestrator.BinaryStatus) *pb.BinaryStatusMsg {
 		Pid:                     int32(s.Pid),
 		UptimeSeconds:           int64(s.Uptime.Seconds()),
 		ChainLayer:              int32(s.ChainLayer),
+		Slot:                    int32(s.Slot),
 		Port:                    int32(s.Port),
 		Error:                   s.Error,
 		Connected:               s.Connected,

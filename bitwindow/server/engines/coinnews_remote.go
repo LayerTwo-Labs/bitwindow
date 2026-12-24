@@ -77,7 +77,6 @@ type RemoteComment struct {
 // connectRemote reads a coinnewsd deployment over ConnectRPC.
 type connectRemote struct {
 	network    string
-	ecashID    string
 	catalogURL string
 
 	mu       sync.Mutex
@@ -90,18 +89,14 @@ type connectRemote struct {
 // A failed fetch can take the whole fetch timeout, so it is not tried again on each call.
 const catalogRetryAfter = time.Minute
 
-// eCash mainnet reads CoinNews from our own server, whatever the catalog says.
-const (
-	ecashMainnetID   = "ecash"
-	ecashCoinNewsURL = "https://seed.ecash.eu.com"
-)
+// eCash reads CoinNews from our own server, whatever the catalog says.
+const ecashCoinNewsURL = "https://seed.ecash.eu.com"
 
 // NewRemoteCoinNews returns a reader for the network's published CoinNews
-// indexer. On eCash, ecashID selects the catalog entry. It reads the document
-// on the first call, not here: the API handlers this runs from must not wait
-// on a slow endpoint.
-func NewRemoteCoinNews(network, ecashID string) RemoteCoinNews {
-	return &connectRemote{network: network, ecashID: ecashID, catalogURL: netcatalog.DefaultURL}
+// indexer. It reads the document on the first call, not here: the API handlers
+// this runs from must not wait on a slow endpoint.
+func NewRemoteCoinNews(network string) RemoteCoinNews {
+	return &connectRemote{network: network, catalogURL: netcatalog.DefaultURL}
 }
 
 // resolve reads the indexer URL the network publishes. It keeps the answer of
@@ -112,7 +107,7 @@ func (r *connectRemote) resolve(ctx context.Context) coinnewsv1connect.CoinNewsS
 	if r.resolved {
 		return r.client
 	}
-	if r.network == string(config.NetworkECash) && r.ecashID == ecashMainnetID {
+	if r.network == string(config.NetworkECash) {
 		r.client = newCoinNewsClient(ecashCoinNewsURL)
 		r.resolved = true
 		return r.client
@@ -133,13 +128,7 @@ func (r *connectRemote) resolve(ctx context.Context) coinnewsv1connect.CoinNewsS
 }
 
 func (r *connectRemote) clientFor(catalog netcatalog.Catalog) coinnewsv1connect.CoinNewsServiceClient {
-	var net netcatalog.Network
-	var ok bool
-	if r.network == string(config.NetworkECash) {
-		net, ok = catalog.ByID(r.ecashID)
-	} else {
-		net, ok = catalog.ForNetwork(r.network)
-	}
+	net, ok := catalog.ForNetwork(r.network)
 	if !ok || net.Services.CoinNews.URL == "" {
 		return nil
 	}

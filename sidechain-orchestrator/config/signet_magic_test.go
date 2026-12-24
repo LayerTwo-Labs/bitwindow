@@ -14,7 +14,7 @@ import (
 // bytes of the double SHA256 of the serialized script. The catalog row and the
 // conf must name one chain, or a signet datadir reads as another network.
 func TestSignetCatalogMagicMatchesTheChallenge(t *testing.T) {
-	conf := (&BitcoinConfManager{Network: NetworkSignet}).GetDefaultConfig()
+	conf := mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkSignet})
 	const setting = "signetchallenge="
 	start := strings.Index(conf, setting)
 	require.GreaterOrEqual(t, start, 0, "the default conf pins a signet challenge")

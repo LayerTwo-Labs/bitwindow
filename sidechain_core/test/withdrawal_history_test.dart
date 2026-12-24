@@ -7,6 +7,7 @@ import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:sidechain_core/gen/cusf/common/v1/common.pb.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.connect.client.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.pb.dart';
+import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/providers/sidechain/withdrawal_history_provider.dart';
 
 const _slot = 9;
@@ -433,5 +434,216 @@ void main() {
     await pumpEventQueue();
 
     expect(provider.error, isNull);
+  });
+
+  group('bundleVerdict', () {
+    Map<String, dynamic> known(String status) => {
+      'info': {
+        'Known': {'spend_utxos': []},
+      },
+      'status': status,
+    };
+
+    test('a bundle the chain built and stands behind is real', () {
+      for (final status in ['Pending', 'Submitted', 'Confirmed']) {
+        expect(bundleVerdict(known(status)), BundleVerdict.real, reason: status);
+      }
+    });
+
+    test('a bundle the chain did not build, or gave up, is an attack', () {
+      expect(bundleVerdict(null), BundleVerdict.attack, reason: 'the node never heard of it');
+      expect(bundleVerdict({'info': 'Unknown', 'status': 'Submitted'}), BundleVerdict.attack);
+      expect(
+        bundleVerdict({
+          'info': {
+            'UnknownConfirmed': {'spend_utxos': {}},
+          },
+          'status': 'Confirmed',
+        }),
+        BundleVerdict.attack,
+      );
+      for (final status in ['Dropped', 'Failed', 'SubmittedUnexpected']) {
+        expect(bundleVerdict(known(status)), BundleVerdict.attack, reason: status);
+      }
+    });
+  });
+
+  test('sameM6id matches either byte order', () {
+    final id = '00' * 31 + 'ff';
+    expect(sameM6id(id, 'ff${'00' * 31}'), isTrue);
+    expect(sameM6id(id, id.toUpperCase()), isTrue);
+    expect(sameM6id(id, 'ee${'00' * 31}'), isFalse);
+    expect(otherOrder('ab'), 'ab', reason: 'a short id stays as it is');
+  });
+
+  test('the status bar names only the bundle of the chain', () {
+    String? banner(pb.GetWithdrawalsResponse? own, {String? current, int? blockCount}) =>
+        bundleBanner(own: own, current: current, blockCount: blockCount);
+
+    expect(banner(null, current: 'ab' * 32), isNull, reason: 'nothing before the node answers');
+    expect(banner(pb.GetWithdrawalsResponse()), 'Bundle: None yet. Waiting for withdrawals.');
+    expect(banner(pb.GetWithdrawalsResponse(), current: 'ab' * 32), 'Bundle: ${'ab' * 32}');
+    expect(banner(pb.GetWithdrawalsResponse(bundle: pb.WithdrawalBundle(present: true))), 'Bundle: Pending');
+    expect(
+      banner(pb.GetWithdrawalsResponse(lastFailedHeight: 20), blockCount: 21),
+      'Bundle: None right now. Next in: 3 blocks.',
+    );
+    expect(
+      banner(pb.GetWithdrawalsResponse(lastFailedHeight: 20), blockCount: 24),
+      'Bundle: None right now. Waiting for withdrawals.',
+    );
+    expect(attackBanner(const []), isNull);
+    expect(attackBanner(['ab' * 32]), "ATTACK: bundle ${'ab' * 8}… is not this chain's");
+    expect(attackBanner(['ab' * 32, 'cd' * 32]), "ATTACK: 2 bundles are not this chain's");
+  });
+
+  group('the node judges each bundle the mainchain votes on', () {
+    final real = 'aa' * 32;
+    final attack = 'bb' * 32;
+    late _Chain chain;
+    late Map<String, Object?> answers;
+    late List<String> asked;
+    pb.GetWithdrawalsResponse own = pb.GetWithdrawalsResponse();
+
+    WithdrawalHistoryProvider provider({bool node = true}) => WithdrawalHistoryProvider(
+      validator: () => ValidatorServiceClient(chain),
+      slot: () => _slot,
+      node: node
+          ? BundleNode(
+              own: () async => own,
+              lookup: (m6id) async {
+                asked.add(m6id);
+                return answers[m6id];
+              },
+            )
+          : BundleNode.none,
+    );
+
+    setUp(() {
+      chain = _Chain(
+        tip: 110,
+        events: {
+          104: [_submitted(real)],
+          105: [_submitted(attack)],
+        },
+      )..votes = {real: 30, attack: 900};
+      own = pb.GetWithdrawalsResponse();
+      asked = [];
+      answers = {
+        otherOrder(real): {
+          'info': {
+            'Known': {'spend_utxos': []},
+          },
+          'status': 'Submitted',
+        },
+      };
+    });
+
+    test('a submitted bundle of the chain is its bundle, and the other one an attack', () async {
+      final history = provider();
+      await history.fetch();
+
+      expect(asked, unorderedEquals([otherOrder(real), otherOrder(attack)]), reason: 'the node reads txid order');
+      expect(history.current, otherOrder(real));
+      expect(history.attacks, [otherOrder(attack)]);
+      expect(history.isAttack(attack), isTrue, reason: 'either byte order');
+      expect(history.isAttack(real), isFalse);
+      expect(history.votesOf(otherOrder(attack)), 900);
+    });
+
+    test('a node with no blocks holds no bundle, so every bundle the mainchain votes on is an attack', () async {
+      answers = {};
+      final history = provider();
+      await history.fetch();
+
+      expect(history.current, isNull);
+      expect(history.attacks, [otherOrder(attack), otherOrder(real)], reason: 'most votes first');
+      expect(bundleBanner(own: history.own, current: history.current, blockCount: 0), contains('None yet'));
+    });
+
+    test('the bundle the node builds is the current one before the mainchain sees it', () async {
+      own = pb.GetWithdrawalsResponse(bundle: pb.WithdrawalBundle(present: true, m6id: 'cc' * 32));
+      final history = provider();
+      await history.fetch();
+
+      expect(history.current, 'cc' * 32);
+    });
+
+    test('with no node there is no bundle and no verdict', () async {
+      final history = provider(node: false);
+      await history.fetch();
+
+      expect(history.own, isNull);
+      expect(history.current, isNull);
+      expect(history.attacks, isEmpty);
+    });
+
+    test('an attack the mainchain stops voting on leaves the alert', () async {
+      answers = {};
+      final history = provider();
+      await history.fetch();
+      expect(history.attacks, hasLength(2));
+
+      chain.tip = 111;
+      chain.votes = {real: 31};
+      await history.fetch();
+      expect(history.attacks, [otherOrder(real)]);
+    });
+
+    test('a node that stops answering keeps its last verdict', () async {
+      var down = false;
+      final history = WithdrawalHistoryProvider(
+        validator: () => ValidatorServiceClient(chain),
+        slot: () => _slot,
+        node: BundleNode(
+          own: () async => own,
+          lookup: (m6id) async => down ? throw StateError('node down') : answers[m6id],
+        ),
+      );
+      await history.fetch();
+      down = true;
+      chain.tip = 111;
+      await history.fetch();
+      expect(history.current, otherOrder(real));
+      expect(history.attacks, [otherOrder(attack)]);
+    });
+  });
+
+  test('ownBundleHistory reads the bundles the node built, with their withdrawals', () {
+    Map<String, dynamic> withdrawal(int value) => {
+      'address': 'a',
+      'content': {
+        'Withdrawal': {'value_sats': value, 'main_fee_sats': 1, 'main_address': 'bc1q'},
+      },
+    };
+    final history = ownBundleHistory([
+      {
+        'm6id': 'ab' * 32,
+        'bundle': {
+          'spend_utxos': [
+            [
+              {'Regular': {}},
+              withdrawal(30000),
+            ],
+            [
+              {'Regular': {}},
+              withdrawal(20000),
+            ],
+          ],
+          'tx': '00',
+        },
+        'height_created': 12,
+        'status': 'Pending',
+        'status_height': 12,
+      },
+    ]);
+    expect(history.single.m6id, 'ab' * 32);
+    expect(history.single.heightCreated, 12);
+    expect(history.single.count, 2);
+    expect(history.single.totalSats, 50000);
+    expect(ownBundleStatusLabel(history.single.status), 'Created');
+    expect(ownBundleStatusLabel('Confirmed'), 'Spent');
+    expect(ownBundleStatusLabel('Failed'), 'Failed');
+    expect(() => ownBundleHistory({'not': 'a list'}), throwsFormatException);
   });
 }

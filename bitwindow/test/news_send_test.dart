@@ -111,7 +111,7 @@ void main() {
     });
   });
 
-  group('reaction dialog', () {
+  group('reaction form', () {
     final story = CoinNews(
       headline: 'QA story',
       topic: 'a1a1a1a1',
@@ -123,29 +123,30 @@ void main() {
 
     Future<void> sendThenCancel(WidgetTester tester) async {
       await loadBundledFonts();
+      var open = true;
       await tester.pumpSailPage(
-        Builder(
-          builder: (context) => Center(
-            child: SailButton(
-              label: 'Open',
-              onPressed: () async => showDialog<void>(
-                context: context,
-                builder: (_) => ReactionDialog(story: story, emoji: '🔥'),
-              ),
-            ),
+        StatefulBuilder(
+          builder: (context, setState) => Center(
+            child: open
+                ? ReactionForm(
+                    story: story,
+                    emoji: '🔥',
+                    onClose: () => setState(() => open = false),
+                    onSent: () async {},
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       );
-      unawaited(tester.widget<SailButton>(find.widgetWithText(SailButton, 'Open')).onPressed!());
       await tester.pumpAndSettle();
-      expect(find.byType(ReactionDialog), findsOneWidget);
+      expect(find.byType(ReactionForm), findsOneWidget);
 
       send = tester.widget<SailButton>(find.widgetWithText(SailButton, 'Send')).onPressed!();
       await tester.pump();
       await tester.widget<SailButton>(find.widgetWithText(SailButton, 'Cancel')).onPressed!();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(ReactionDialog), findsNothing);
+      expect(find.byType(ReactionForm), findsNothing);
     }
 
     testWidgets('a reaction that goes out after Cancel shows that it was sent', (tester) async {

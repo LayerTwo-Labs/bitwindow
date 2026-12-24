@@ -1,5 +1,5 @@
 // Package localauth is a bitcoin-cookie-style local auth shared by drivechaind
-// and bitwindowd. The orchestrator writes a random token to
+// and bitwindowd. The orchestrator keeps a random token in
 // <bitwindowDir>/.auth.cookie (0600) — beside wallet.json — and every RPC must
 // carry it. A process that can read that file (same OS user) is trusted; a
 // browser doing DNS-rebinding, a remote client, or another user cannot read it
@@ -50,8 +50,7 @@ const (
 func CookiePath(dir string) string { return filepath.Join(dir, CookieFile) }
 
 // WriteCookie generates a fresh 32-byte random token and atomically writes it
-// 0600 to dir/.auth.cookie, returning the token. The orchestrator calls this
-// once at startup when local auth is enabled.
+// 0600 to dir/.auth.cookie, returning the token.
 func WriteCookie(dir string) (string, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
@@ -70,6 +69,36 @@ func WriteCookie(dir string) (string, error) {
 		return "", fmt.Errorf("install auth cookie: %w", err)
 	}
 	return token, nil
+}
+
+// KeepCookie returns the token in dir/.auth.cookie when the file is a valid
+// cookie of this user. Else it writes a new one with WriteCookie.
+func KeepCookie(dir string) (string, error) {
+	path := CookiePath(dir)
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return WriteCookie(dir)
+	}
+	if err != nil {
+		return "", fmt.Errorf("stat auth cookie: %w", err)
+	}
+	if !privateFile(info) {
+		return WriteCookie(dir)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read auth cookie: %w", err)
+	}
+	token := strings.TrimSpace(string(b))
+	if !validToken(token) {
+		return WriteCookie(dir)
+	}
+	return token, nil
+}
+
+func validToken(token string) bool {
+	b, err := hex.DecodeString(token)
+	return err == nil && len(b) == 32 && token == hex.EncodeToString(b)
 }
 
 // RemoveCookie deletes the cookie. Absent file is not an error.
@@ -137,54 +166,12 @@ func VerifyChallengeResponse(token, nonce, response string) bool {
 //
 //	ic := localauth.Interceptor(dir)
 //	connect.WithInterceptors(ic) // on NewXxxServiceClient and NewXxxServiceHandler
-func Interceptor(dir string) connect.Interceptor { return interceptor{dir: dir} }
+func Interceptor(dir string) connect.Interceptor { return Guard{Dir: dir}.Interceptor() }
 
 // Middleware applies the same bearer-token check as the server side of
 // Interceptor to a raw http.Handler (non-Connect routes). Empty dir is the
 // explicit no-op mode; a missing or mismatched token fails closed with 401.
-func Middleware(dir string, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := verify(r.Context(), r.Header, dir); err != nil {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-type interceptor struct{ dir string }
-
-func (i interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
-	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if req.Spec().IsClient {
-			attach(ctx, req.Header(), i.dir)
-			return next(ctx, req)
-		}
-		ctx, err := verify(ctx, req.Header(), i.dir)
-		if err != nil {
-			return nil, err
-		}
-		return next(ctx, req)
-	}
-}
-
-func (i interceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
-	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
-		conn := next(ctx, spec)
-		attach(ctx, conn.RequestHeader(), i.dir)
-		return conn
-	}
-}
-
-func (i interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
-	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		ctx, err := verify(ctx, conn.RequestHeader(), i.dir)
-		if err != nil {
-			return err
-		}
-		return next(ctx, conn)
-	}
-}
+func Middleware(dir string, next http.Handler) http.Handler { return Guard{Dir: dir}.Middleware(next) }
 
 // attach adds the bearer token to outgoing headers: the ctx token if set (e.g.
 // from localauthtest.AuthContext), otherwise the cookie. No token ⇒ no header.
@@ -227,15 +214,21 @@ func verifyToken(ctx context.Context, h http.Header, dir string) (context.Contex
 	return WithToken(ctx, want), nil
 }
 
-// LoopbackHost rejects requests whose Host is not loopback or the host of listenAddr.
-func LoopbackHost(listenAddr string, next http.Handler) http.Handler {
+// LoopbackHost rejects requests whose Host is not allowed. A loopback name,
+// localhost and allowedHosts always pass. A listener on one address also takes
+// its own host; a listener on all interfaces takes any IP literal, because
+// DNS rebinding needs a host name.
+func LoopbackHost(listenAddr string, allowedHosts []string, next http.Handler) http.Handler {
 	listenHost := hostname(listenAddr)
-	if listenHost == "" || listenHost == "0.0.0.0" || listenHost == "::" {
-		return next
+	wildcard := listenHost == "" || listenHost == "0.0.0.0" || listenHost == "::"
+	names := append([]string(nil), allowedHosts...)
+	if !wildcard {
+		names = append(names, listenHost)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// A DNS-rebinding page reaches a loopback port with its own name in Host.
-		if !allowedHost(hostname(r.Host), listenHost) {
+		host := hostname(r.Host)
+		ok := allowedHost(host, names) || (wildcard && net.ParseIP(host) != nil)
+		if !ok {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
 		}
@@ -251,12 +244,18 @@ func hostname(hostport string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 }
 
-func allowedHost(host, listenHost string) bool {
+func allowedHost(host string, names []string) bool {
+	host = strings.TrimSuffix(host, ".")
 	if host == "" {
 		return false
 	}
-	if strings.EqualFold(host, "localhost") || strings.EqualFold(host, listenHost) {
+	if strings.EqualFold(host, "localhost") {
 		return true
+	}
+	for _, name := range names {
+		if strings.EqualFold(host, strings.TrimSuffix(name, ".")) {
+			return true
+		}
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()

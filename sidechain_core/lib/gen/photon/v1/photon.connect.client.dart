@@ -332,6 +332,24 @@ extension type PhotonServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  Future<photonv1photon.GetWalletStxosResponse> getWalletStxos(
+    photonv1photon.GetWalletStxosRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.PhotonService.getWalletStxos,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// List all UTXOs.
   Future<photonv1photon.ListUtxosResponse> listUtxos(
     photonv1photon.ListUtxosRequest input, {

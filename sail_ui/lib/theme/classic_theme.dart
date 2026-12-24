@@ -33,53 +33,66 @@ BoxDecoration classicPanel(SailColor colors) => BoxDecoration(
   border: Border.all(color: colors.border, width: 1.0),
 );
 
-/// One light palette: the classic look has no dark mode.
-SailColor classicTheme(Color accent) => SailColor(
-  background: _window,
-  backgroundSecondary: _base,
-  backgroundActionModal: _window,
-  popoverBackground: _base,
-  formField: _base,
-  border: _mid,
-  divider: _grid,
-  shadow: Colors.transparent,
-  text: _text,
-  textSecondary: _textSecondary,
-  textTertiary: _textHint,
-  textHint: _textHint,
-  iconHighlighted: _highlight,
-  icon: _textSecondary,
-  primary: _highlight,
-  error: _negative,
-  success: SailColorScheme.green,
-  info: _highlight,
-  warning: SailColorScheme.orange,
-  warningLight: SailColorScheme.orangeLight,
-  chartPalette: _classicChartPalette,
-  orange: SailColorScheme.orange,
-  orangeLight: SailColorScheme.orangeLight,
-  actionHeader: _window,
-  chip: _window,
-  disabledBackground: _window,
-  primaryButtonBackground: _button,
-  primaryButtonText: _text,
-  primaryButtonHover: _hover,
-  secondaryButtonBackground: _button,
-  secondaryButtonText: _text,
-  secondaryButtonHover: _hover,
-  destructiveButtonBackground: _button,
-  destructiveButtonText: _negative,
-  destructiveButtonHover: _hover,
-  outlineButtonText: _text,
-  outlineButtonBorder: _mid,
-  outlineButtonHover: _hover,
-  ghostButtonText: _text,
-  ghostButtonHover: _hover,
-  linkButtonText: _highlight,
-  activeNavText: _text,
-  inactiveNavText: _textSecondary,
-  inactiveSubNavText: _textHint,
-  avatarBackground: _window,
+/// Classic dark: [color] with its lightness reversed, hue and saturation kept.
+Color classicDark(Color color) {
+  final hsl = HSLColor.fromColor(color);
+  return hsl.withLightness(1 - hsl.lightness).toColor();
+}
+
+Color _same(Color color) => color;
+
+/// The light palette: grey window, white fields, black text.
+SailColor classicTheme(Color accent) => _classicPalette(_same);
+
+/// The light palette with each colour's lightness reversed.
+SailColor classicDarkTheme(Color accent) => _classicPalette(classicDark);
+
+SailColor _classicPalette(Color Function(Color) tone) => SailColor(
+  background: tone(_window),
+  backgroundSecondary: tone(_base),
+  backgroundActionModal: tone(_window),
+  popoverBackground: tone(_base),
+  formField: tone(_base),
+  border: tone(_mid),
+  divider: tone(_grid),
+  shadow: tone(Colors.transparent),
+  text: tone(_text),
+  textSecondary: tone(_textSecondary),
+  textTertiary: tone(_textHint),
+  textHint: tone(_textHint),
+  iconHighlighted: tone(_highlight),
+  icon: tone(_textSecondary),
+  primary: tone(_highlight),
+  error: tone(_negative),
+  success: tone(SailColorScheme.green),
+  info: tone(_highlight),
+  warning: tone(SailColorScheme.orange),
+  warningLight: tone(SailColorScheme.orangeLight),
+  chartPalette: [for (final color in _classicChartPalette) tone(color)],
+  orange: tone(SailColorScheme.orange),
+  orangeLight: tone(SailColorScheme.orangeLight),
+  actionHeader: tone(_window),
+  chip: tone(_window),
+  disabledBackground: tone(_window),
+  primaryButtonBackground: tone(_button),
+  primaryButtonText: tone(_text),
+  primaryButtonHover: tone(_hover),
+  secondaryButtonBackground: tone(_button),
+  secondaryButtonText: tone(_text),
+  secondaryButtonHover: tone(_hover),
+  destructiveButtonBackground: tone(_button),
+  destructiveButtonText: tone(_negative),
+  destructiveButtonHover: tone(_hover),
+  outlineButtonText: tone(_text),
+  outlineButtonBorder: tone(_mid),
+  outlineButtonHover: tone(_hover),
+  ghostButtonText: tone(_text),
+  ghostButtonHover: tone(_hover),
+  linkButtonText: tone(_highlight),
+  activeNavText: tone(_text),
+  inactiveNavText: tone(_textSecondary),
+  inactiveSubNavText: tone(_textHint),
+  avatarBackground: tone(_window),
 );
 
 const SailChrome classicChrome = SailChrome(
@@ -98,25 +111,37 @@ const SailChrome classicChrome = SailChrome(
   density: SailDensity.compact,
 );
 
-/// Classic chrome with [window] as the highlight, for a sidechain window.
-SailChrome classicChromeFor(Color window) => SailChrome(
-  radius: classicChrome.radius,
-  radiusSmall: classicChrome.radiusSmall,
-  radiusLarge: classicChrome.radiusLarge,
-  fontFamily: classicChrome.fontFamily,
-  tableFontFeatures: classicChrome.tableFontFeatures,
-  panel: classicPanel,
-  tooltipBackground: classicChrome.tooltipBackground,
-  borderedButtons: true,
-  folderTabs: true,
-  navIndicator: window,
-  navTabOutline: classicChrome.navTabOutline,
-  tableSelection: Color.alphaBlend(window.withValues(alpha: 0.2), _base),
-  density: classicChrome.density,
-);
+/// Classic chrome with [window] as the highlight, for a sidechain window. [dark] reverses its lightness.
+SailChrome classicChromeFor(Color window, {bool dark = false}) {
+  final tone = dark ? classicDark : _same;
+  return SailChrome(
+    radius: classicChrome.radius,
+    radiusSmall: classicChrome.radiusSmall,
+    radiusLarge: classicChrome.radiusLarge,
+    fontFamily: classicChrome.fontFamily,
+    tableFontFeatures: classicChrome.tableFontFeatures,
+    panel: classicPanel,
+    tooltipBackground: tone(classicChrome.tooltipBackground!),
+    borderedButtons: true,
+    folderTabs: true,
+    navIndicator: tone(window),
+    navTabOutline: tone(classicChrome.navTabOutline!),
+    tableSelection: tone(Color.alphaBlend(window.withValues(alpha: 0.2), _base)),
+    density: classicChrome.density,
+  );
+}
+
+/// Dark Classic chrome of the L1 window.
+final SailChrome classicDarkChrome = classicChromeFor(classicHighlight, dark: true);
 
 /// The menu bar of a window: [window] as a faint tint over the window grey.
-Color classicMenuBar(Color window) => Color.alphaBlend(window.withValues(alpha: 0.1), _window);
+Color classicMenuBar(Color window, {bool dark = false}) {
+  final bar = Color.alphaBlend(window.withValues(alpha: 0.1), _window);
+  return dark ? classicDark(bar) : bar;
+}
 
 /// The title bar of a window: a touch stronger than [classicMenuBar].
-Color classicTitleBar(Color window) => Color.alphaBlend(window.withValues(alpha: 0.2), _window);
+Color classicTitleBar(Color window, {bool dark = false}) {
+  final bar = Color.alphaBlend(window.withValues(alpha: 0.2), _window);
+  return dark ? classicDark(bar) : bar;
+}

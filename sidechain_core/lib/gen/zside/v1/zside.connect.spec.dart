@@ -138,6 +138,14 @@ abstract final class ZSideService {
     zsidev1zside.GetWalletUtxosResponse.new,
   );
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  static const getWalletStxos = connect.Spec(
+    '/$name/GetWalletStxos',
+    connect.StreamType.unary,
+    zsidev1zside.GetWalletStxosRequest.new,
+    zsidev1zside.GetWalletStxosResponse.new,
+  );
+
   /// List all UTXOs.
   static const listUtxos = connect.Spec(
     '/$name/ListUtxos',

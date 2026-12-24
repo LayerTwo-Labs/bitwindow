@@ -18,15 +18,24 @@ service WalletManagerService {
   rpc GetSidechainDepositTotals(GetSidechainDepositTotalsRequest) returns (GetSidechainDepositTotalsResponse);
   rpc GetNodeMode(GetNodeModeRequest) returns (GetNodeModeResponse);
   rpc SetNodeMode(SetNodeModeRequest) returns (SetNodeModeResponse);
+  // Remote enforcer endpoint of the current network for light mode.
+  rpc GetRemoteEnforcer(GetRemoteEnforcerRequest) returns (GetRemoteEnforcerResponse);
+  rpc SetRemoteEnforcer(SetRemoteEnforcerRequest) returns (SetRemoteEnforcerResponse);
   rpc GenerateWallet(GenerateWalletRequest) returns (GenerateWalletResponse);
   rpc UnlockWallet(UnlockWalletRequest) returns (UnlockWalletResponse);
   rpc LockWallet(LockWalletRequest) returns (LockWalletResponse);
   rpc EncryptWallet(EncryptWalletRequest) returns (EncryptWalletResponse);
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   rpc RemoveEncryption(RemoveEncryptionRequest) returns (RemoveEncryptionResponse);
+  // Checks the wallet password and changes nothing. A wallet with no password
+  // gives FailedPrecondition.
+  rpc CheckWalletPassword(CheckWalletPasswordRequest) returns (CheckWalletPasswordResponse);
   rpc ListWallets(ListWalletsRequest) returns (ListWalletsResponse);
   rpc SwitchWallet(SwitchWalletRequest) returns (SwitchWalletResponse);
   rpc UpdateWalletMetadata(UpdateWalletMetadataRequest) returns (UpdateWalletMetadataResponse);
+  // GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  // Empty when the wallet has none.
+  rpc GetWalletPicture(GetWalletPictureRequest) returns (GetWalletPictureResponse);
   rpc DeleteWallet(DeleteWalletRequest) returns (DeleteWalletResponse);
   rpc DeleteAllWallets(DeleteAllWalletsRequest) returns (DeleteAllWalletsResponse);
   rpc ListWalletBackups(ListWalletBackupsRequest) returns (ListWalletBackupsResponse);
@@ -75,6 +84,9 @@ service WalletManagerService {
   // broadcast. Coin selection skips them. A broadcast of that saved transaction
   // still spends them.
   rpc SetDraftCoins(SetDraftCoinsRequest) returns (google.protobuf.Empty);
+  // ListFrozenCoins names the coins the frontend froze and the inputs of the
+  // saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  rpc ListFrozenCoins(ListFrozenCoinsRequest) returns (ListFrozenCoinsResponse);
 
   // CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   rpc CreateDeposit(CreateDepositRequest) returns (CreateDepositResponse);
@@ -100,8 +112,6 @@ service WalletManagerService {
   // the wallet's own inputs of it back to the wallet.
   rpc CancelTransaction(CancelTransactionRequest) returns (CancelTransactionResponse);
   rpc DeriveAddresses(DeriveAddressesRequest) returns (DeriveAddressesResponse);
-  // ListEcxBurns lists every burn of the current eCash network, newest first.
-  rpc ListEcxBurns(ListEcxBurnsRequest) returns (ListEcxBurnsResponse);
 
   // PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
   // watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
@@ -279,6 +289,27 @@ message SetNodeModeRequest {
 
 message SetNodeModeResponse {}
 
+message GetRemoteEnforcerRequest {}
+
+message GetRemoteEnforcerResponse {
+  // Endpoint in use: the user URL when set, else the published one.
+  string url = 1;
+  // True when url is the user URL.
+  bool is_override = 2;
+  // Published endpoint of the network, or empty.
+  string default_url = 3;
+}
+
+message SetRemoteEnforcerRequest {
+  // New http or https endpoint. Empty clears the user URL.
+  string url = 1;
+}
+
+message SetRemoteEnforcerResponse {
+  // Endpoint in use after the change.
+  string url = 1;
+}
+
 // ============================================================================
 // Generate
 // ============================================================================
@@ -317,6 +348,14 @@ message UnlockWalletRequest {
 }
 
 message UnlockWalletResponse {}
+
+message CheckWalletPasswordRequest {
+  string password = 1;
+}
+
+message CheckWalletPasswordResponse {
+  bool correct = 1;
+}
 
 message LockWalletRequest {}
 
@@ -459,9 +498,21 @@ message UpdateWalletMetadataRequest {
   string wallet_id = 1;
   string name = 2;
   string gradient_json = 3;
+  // A new wallet picture as PNG. The server stores it and sets its path.
+  bytes picture_png = 4;
+  // Drops the wallet picture, so the generated avatar shows again.
+  bool remove_picture = 5;
 }
 
 message UpdateWalletMetadataResponse {}
+
+message GetWalletPictureRequest {
+  string wallet_id = 1;
+}
+
+message GetWalletPictureResponse {
+  bytes png = 1;
+}
 
 message DeleteWalletRequest {
   string wallet_id = 1;
@@ -898,6 +949,13 @@ message SetFrozenCoinsRequest {
 message SetDraftCoinsRequest {
   // The inputs of every saved transaction of this install. An empty list frees all.
   repeated FrozenOutpoint outpoints = 1;
+}
+
+message ListFrozenCoinsRequest {}
+
+message ListFrozenCoinsResponse {
+  repeated FrozenOutpoint frozen = 1;
+  repeated FrozenOutpoint drafts = 2;
 }
 
 message FrozenOutpoint {
@@ -1610,33 +1668,6 @@ message DeriveAddressesResponse {
   repeated string addresses = 1;
 }
 
-message ListEcxBurnsRequest {
-  // Burn network to list, "alphanet" or "betanet". Empty lists the running network.
-  string network_id = 1;
-  // RPC URL of a node on that network. Empty reads the network's esplora server.
-  string core_url = 2;
-  // Path to the node's .cookie file.
-  string core_cookie_path = 3;
-}
-
-message EcxBurn {
-  string txid = 1;
-  // 0 while the burn is in the mempool.
-  int64 height = 2;
-  int64 burn_sats = 3;
-  string payout_address = 4;
-  int64 payout_sats = 5;
-}
-
-message ListEcxBurnsResponse {
-  repeated EcxBurn burns = 1;
-  int64 total_burn_sats = 2;
-  int64 total_payout_sats = 3;
-  int64 payout_address_count = 4;
-  // burn_amount,payout_address,payout_amount in coins.
-  string csv = 5;
-}
-
 // ============================================================================
 // Seed Access
 // ============================================================================
@@ -1814,6 +1845,9 @@ message WatchBalanceResponse {
   // Counts the Core calls that can change a wallet. It changes also after a
   // write that keeps the balance and the newest txid, such as a new label.
   uint64 wallet_writes = 7;
+  // Counts the changes of the frozen coins and of the coins of saved
+  // transactions, as ListFrozenCoins gives them.
+  uint64 hold_writes = 8;
 }
 
 message CreateDepositRequest {

@@ -7,9 +7,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/main.dart' show SubWindowTypes;
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/utils/compact_number.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/utils/web_link.dart';
@@ -18,10 +20,10 @@ import 'package:bitwindow/widgets/headline_highlight_text_field.dart';
 import 'package:bitwindow/widgets/news_cost.dart';
 import 'package:bitwindow/widgets/news_send.dart';
 import 'package:bitwindow/widgets/news_topics.dart';
+import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart' show Intl;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/rpcs/stream_supervisor.dart';
@@ -43,7 +45,18 @@ class _OverviewPageState extends State<OverviewPage> {
     final tabs = TabsRouterScope.of(context, watch: true)?.controller;
     return TickerMode(
       enabled: tabs == null || tabs.current.name == OverviewRoute.name,
-      child: QtPage(child: HomepageView(provider: GetIt.I.get<HomepageProvider>())),
+      child: QtPage(
+        child: context.sailTheme.isClassic
+            ? HomepageHidden(
+                ids: const {'soft_forks'},
+                child: HomepageView(
+                  provider: GetIt.I.get<HomepageProvider>(),
+                  editButton: false,
+                  stretch: const {'coin_news'},
+                ),
+              )
+            : HomepageView(provider: GetIt.I.get<HomepageProvider>()),
+      ),
     );
   }
 }
@@ -307,10 +320,18 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
     return sortAscending ? result : -result;
   }
 
+  void _show(List<RecentTransaction> entries, String txid) {
+    final tx = entries.firstWhereOrNull((tx) => tx.txid == txid);
+    if (tx != null) {
+      showRecentTransaction(context, tx);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = sortedInChainOrder(widget.entries, compare);
     final phone = SailStyleValues.phoneLayout(context);
+    final classic = context.sailTheme.isClassic;
     return SailTable(
       getRowId: (index) => entries[index].txid,
       phoneColumns: const [0, 1, 4],
@@ -320,7 +341,7 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
           onSort: () => onSort('time'),
         ),
         SailTableHeaderCell(
-          name: 'Fee',
+          name: classic ? 'sats' : 'Fee',
           onSort: () => onSort('fee'),
         ),
         SailTableHeaderCell(
@@ -339,8 +360,11 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
       rowBuilder: (context, row, selected) {
         final entry = entries[row];
         return [
-          SailTableCell(value: compactTime(entry.time)),
-          SailTableCell(value: entry.feeSats.toString(), hugContent: phone),
+          SailTableCell(value: formatTime(entry.time.toDateTime())),
+          SailTableCell(
+            value: classic ? compactSats(entry.feeSats.toInt()) : entry.feeSats.toString(),
+            hugContent: phone || classic,
+          ),
           SailTableCell(value: shortHash(entry.txid), copyValue: entry.txid),
           SailTableCell(value: entry.virtualSize.toString()),
           SailTableCell(
@@ -349,6 +373,9 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
           ),
         ];
       },
+      onDoubleTap: (txid) => _show(entries, txid),
+      rowMenuButton: false,
+      contextMenuItems: (txid) => [showTransactionMenuItem(() => _show(entries, txid))],
       rowCount: entries.length,
       emptyPlaceholder: widget.readFailed ? null : 'No transactions yet',
       sortColumnIndex: _transactionColumns.indexOf(sortColumn),
@@ -374,10 +401,6 @@ List<T> sortedInChainOrder<T>(List<T> rows, int Function(T a, T b) compare) {
 
 const _blockColumns = ['time', 'height', 'hash', 'txs', 'pool'];
 
-/// A local time such as 10-Dec-26 16:56.
-String compactTime(Timestamp time) =>
-    cachedDateFormat('d-MMM-yy H:mm', Intl.getCurrentLocale()).format(time.toDateTime().toLocal());
-
 /// The first and last 8 characters of [hash].
 String shortHash(String hash) =>
     hash.length <= 19 ? hash : '${hash.substring(0, 8)}...${hash.substring(hash.length - 8)}';
@@ -385,6 +408,16 @@ String shortHash(String hash) =>
 /// Opens the Block Explorer window at the block [hash].
 void openBlockInExplorer(String hash) =>
     unawaited(GetIt.I.get<WindowProvider>().open(SubWindowTypes.blockExplorer, arguments: {'block_hash': hash}));
+
+/// Opens the transaction view of [tx], read from its block when it is confirmed.
+void showRecentTransaction(BuildContext context, RecentTransaction tx) =>
+    unawaited(showLoadTransactionDialog(context, txid: tx.txid, blockHash: tx.blockHash));
+
+SailMenuItem showTransactionMenuItem(VoidCallback onSelected) =>
+    SailMenuItem(onSelected: onSelected, child: SailText.primary12('Show Transaction'));
+
+SailMenuItem viewBlockMenuItem(String hash) =>
+    SailMenuItem(onSelected: () => openBlockInExplorer(hash), child: SailText.primary12('View on Block Explorer'));
 
 class LatestBlocksTable extends StatefulWidget {
   final List<Block> blocks;
@@ -427,6 +460,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
   @override
   Widget build(BuildContext context) {
     final blocks = sortedInChainOrder(widget.blocks, compare);
+    final classic = context.sailTheme.isClassic;
     return SailTable(
       getRowId: (index) => blocks[index].hash,
       phoneColumns: const [0, 1, 4],
@@ -440,8 +474,8 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
       rowBuilder: (context, row, selected) {
         final entry = blocks[row];
         return [
-          SailTableCell(value: compactTime(entry.blockTime)),
-          SailTableCell(value: entry.height.toString()),
+          SailTableCell(value: formatTime(entry.blockTime.toDateTime())),
+          SailTableCell(value: classic ? withCommas(entry.height) : entry.height.toString()),
           SailTableCell(value: shortHash(entry.hash), copyValue: entry.hash),
           SailTableCell(value: entry.txCount.toString()),
           SailTableCell(value: entry.hasPool() ? entry.pool.name : ''),
@@ -449,12 +483,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
       },
       onDoubleTap: openBlockInExplorer,
       rowMenuButton: false,
-      contextMenuItems: (hash) => [
-        SailMenuItem(
-          onSelected: () => openBlockInExplorer(hash),
-          child: SailText.primary12('View on Block Explorer'),
-        ),
-      ],
+      contextMenuItems: (hash) => [viewBlockMenuItem(hash)],
       rowCount: blocks.length,
       emptyPlaceholder: widget.readFailed ? null : 'No blocks yet',
       sortColumnIndex: _blockColumns.indexOf(sortColumn),
@@ -470,6 +499,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
 Future<void> displayBroadcastNewsDialog(BuildContext context, {String? topic}) async {
   await widgetDialog(
     context: context,
+    maxWidth: context.sailTheme.isClassic ? broadcastDialogWidth(context) : 740,
     title: 'Broadcast News',
     subtitle: 'Broadcast News to the whole world',
     headerEnd: SailRowMenuButton(
@@ -536,6 +566,28 @@ void showNewsHelp(BuildContext context) {
   );
 }
 
+/// The width of the Broadcast News dialog that keeps a full headline of the widest letter on one line.
+double broadcastDialogWidth(BuildContext context) {
+  // The card and the field around the text, and room for the cursor.
+  const chrome = 56.0;
+  // A text field lays its style over the body text of the theme, as here.
+  final theme = Theme.of(context);
+  final base = theme.useMaterial3 ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium;
+  final style = SailStyleValues.thirteen.copyWith(
+    fontSize: 13,
+    fontFamily: context.sailTheme.chrome.fontFamily,
+    fontFeatures: const [FontFeature.disable('calt')],
+  );
+  final painter = TextPainter(
+    text: TextSpan(text: 'W' * headlineMaxBytes, style: base?.merge(style) ?? style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = painter.width + chrome;
+  painter.dispose();
+  return max(740, width.ceilToDouble());
+}
+
 class BroadcastNewsView extends StatelessWidget {
   /// The topic that the dialog selects first. Null selects the topic of the last broadcast.
   final String? topic;
@@ -547,6 +599,16 @@ class BroadcastNewsView extends StatelessWidget {
     return ViewModelBuilder<BroadcastNewsViewModel>.reactive(
       viewModelBuilder: () => BroadcastNewsViewModel(topic: topic),
       builder: (context, viewModel, child) {
+        final classic = context.sailTheme.isClassic;
+        final fee = SailTextField(
+          controller: viewModel.feeController,
+          hintText: classic ? 'Fee' : 'Fee (optional)',
+          textFieldType: viewModel.feeUnit == BitcoinUnit.btc ? TextFieldType.bitcoin : TextFieldType.number,
+          suffixWidget: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: SailText.secondary12(viewModel.feeUnit.symbol),
+          ),
+        );
         return SingleChildScrollView(
           child: SailColumn(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -554,6 +616,7 @@ class BroadcastNewsView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             leadingSpacing: true,
             children: [
+              if (viewModel.topicReadError case final error?) SailInlineError(error),
               if (viewModel.noTopics)
                 SailRow(
                   spacing: SailStyleValues.padding12,
@@ -572,48 +635,40 @@ class BroadcastNewsView extends StatelessWidget {
                 hintText: 'First 64 bytes (or until Enter) is the headline',
                 minLines: 9,
               ),
-              SailRow(
-                spacing: SailStyleValues.padding12,
-                children: [
-                  Expanded(
-                    child: SailTextField(
-                      controller: viewModel.urlController,
-                      hintText: 'Link URL (optional)',
-                    ),
-                  ),
-                  SailDropdownButton<int>(
-                    items: [
-                      for (final kind in storyKinds.entries) SailDropdownItem(value: kind.key, label: kind.value),
-                    ],
-                    value: viewModel.subtype,
-                    onChanged: viewModel.setSubtype,
-                  ),
-                ],
-              ),
-              SailRow(
-                spacing: SailStyleValues.padding12,
-                children: [
-                  SailCheckbox(
-                    value: viewModel.nsfw,
-                    onChanged: viewModel.setNsfw,
-                    label: 'NSFW',
-                  ),
-                  Expanded(
-                    child: SailTextField(
-                      controller: viewModel.feeController,
-                      hintText: 'Fee (optional)',
-                      textFieldType: viewModel.feeUnit == BitcoinUnit.btc
-                          ? TextFieldType.bitcoin
-                          : TextFieldType.number,
-                      suffixWidget: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: SailText.secondary12(viewModel.feeUnit.symbol),
+              if (classic)
+                fee
+              else ...[
+                SailRow(
+                  spacing: SailStyleValues.padding12,
+                  children: [
+                    Expanded(
+                      child: SailTextField(
+                        controller: viewModel.urlController,
+                        hintText: 'Link URL (optional)',
                       ),
                     ),
-                  ),
-                ],
-              ),
-              if (viewModel.broadcastError case final error?)
+                    SailDropdownButton<int>(
+                      items: [
+                        for (final kind in storyKinds.entries) SailDropdownItem(value: kind.key, label: kind.value),
+                      ],
+                      value: viewModel.subtype,
+                      onChanged: viewModel.setSubtype,
+                    ),
+                  ],
+                ),
+                SailRow(
+                  spacing: SailStyleValues.padding12,
+                  children: [
+                    SailCheckbox(
+                      value: viewModel.nsfw,
+                      onChanged: viewModel.setNsfw,
+                      label: 'NSFW',
+                    ),
+                    Expanded(child: fee),
+                  ],
+                ),
+              ],
+              if (viewModel.broadcastError ?? viewModel.inputError case final error?)
                 SailInlineError(error)
               else
                 FeeQuoteText(quote: viewModel.fee),
@@ -689,7 +744,7 @@ class BroadcastNewsViewModel extends BaseViewModel {
   late final FeeQuote fee = FeeQuote(notifyListeners);
 
   void _estimateFeeLater() {
-    if (headline.trim().isEmpty || feeController.text.trim().isNotEmpty) {
+    if (headline.trim().isEmpty || feeController.text.trim().isNotEmpty || inputError != null) {
       fee.update(null);
       return;
     }
@@ -714,6 +769,7 @@ class BroadcastNewsViewModel extends BaseViewModel {
 
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
+  String? get topicReadError => _newsProvider.topicReadError;
 
   String get headline => messageController.text.substring(0, headlineEndIndex(messageController.text));
 
@@ -724,6 +780,20 @@ class BroadcastNewsViewModel extends BaseViewModel {
   bool get canBroadcast => headline.trim().isNotEmpty && topic != null;
 
   String? broadcastError;
+
+  /// Why the fee or the link field is not valid, or null when both are valid.
+  String? get inputError {
+    if (feeController.text.isNotEmpty && parseAmountToSatoshis(feeController.text, feeUnit) <= 0) {
+      return feeUnit == BitcoinUnit.btc
+          ? 'Enter a fee greater than zero. Use up to 8 decimal places.'
+          : 'Enter a fee greater than zero.';
+    }
+    final link = urlController.text.trim();
+    if (link.isNotEmpty && webLink(link) == null) {
+      return 'Enter a link that starts with http:// or https://.';
+    }
+    return null;
+  }
 
   /// The topic of the last broadcast, until the dialog has a topic.
   String? _lastUsedTopicId;
@@ -789,27 +859,15 @@ class BroadcastNewsViewModel extends BaseViewModel {
       return;
     }
 
+    if (inputError != null) {
+      return;
+    }
+
     broadcastError = null;
     notifyListeners();
     try {
-      // Parse fee in user's preferred unit and convert to sats
-      final unit = feeUnit;
-      final feeSats = feeController.text.isNotEmpty ? parseAmountToSatoshis(feeController.text, unit) : null;
-      if (feeSats != null && feeSats <= 0) {
-        broadcastError = unit == BitcoinUnit.btc
-            ? 'Enter a fee greater than zero. Use up to 8 decimal places.'
-            : 'Enter a fee greater than zero.';
-        notifyListeners();
-        return;
-      }
-
+      final feeSats = feeController.text.isNotEmpty ? parseAmountToSatoshis(feeController.text, feeUnit) : null;
       final link = urlController.text.trim();
-      if (link.isNotEmpty && webLink(link) == null) {
-        broadcastError = 'Enter a link that starts with http:// or https://.';
-        notifyListeners();
-        return;
-      }
-
       await sendNews(
         () => _api.misc.broadcastNews(
           topicId,
@@ -925,6 +983,13 @@ SailTableCell _topicNameCell(Topic topic) => topic.name.characters.length <= top
         child: SailText.primary13(topic.name, overflow: TextOverflow.ellipsis),
       );
 
+/// How long a topic keeps its stories: "7 days", or "Forever" for 0.
+String retentionText(int days) => switch (days) {
+  <= 0 => 'Forever',
+  1 => '1 day',
+  _ => '$days days',
+};
+
 class _YourTopicsTab extends StatelessWidget {
   final ManageNewsSubscriptionsViewModel viewModel;
 
@@ -932,6 +997,7 @@ class _YourTopicsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final classic = context.sailTheme.isClassic;
     return SailColumn(
       spacing: SailStyleValues.padding16,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -940,10 +1006,11 @@ class _YourTopicsTab extends StatelessWidget {
         Expanded(
           child: SailTable(
             getRowId: (index) => viewModel.topics[index].topic,
-            phoneColumns: const [0, 2],
+            phoneColumns: classic ? const [0, 3] : const [0, 2],
             headerBuilder: (context) => [
               const SailTableHeaderCell(name: 'Name'),
               const SailTableHeaderCell(name: 'Identifier'),
+              if (classic) const SailTableHeaderCell(name: 'Retention'),
               const SailTableHeaderCell(name: 'Status'),
             ],
             rowBuilder: (context, row, selected) {
@@ -951,6 +1018,7 @@ class _YourTopicsTab extends StatelessWidget {
               return [
                 _topicNameCell(topic),
                 SailTableCell(value: topic.topic, monospace: true),
+                if (classic) SailTableCell(value: retentionText(topic.retentionDays), hugContent: true),
                 SailTableCell(
                   value: topic.confirmed ? 'Confirmed' : 'Pending',
                   textColor: topic.confirmed ? context.sailTheme.colors.success : context.sailTheme.colors.orange,
@@ -1014,13 +1082,13 @@ class _SubscribeTab extends StatelessWidget {
             onPressed: () async => viewModel.pasteUrl(),
           ),
         ),
-        if (viewModel.subscribeError != null)
-          SailInlineError(viewModel.subscribeError!)
+        if (viewModel.subscribeError ?? viewModel.urlError case final error?)
+          SailInlineError(error)
         else if (viewModel.listedTopic case final topic?)
           SailText.secondary12('${topic.name} (${topic.topic}) is already in Your Topics. It costs nothing.')
         else if (viewModel.chainTopic case final topic?)
           SailText.secondary12('${topic.name} (${topic.topic}) is on the chain. Add subscribes to it at no cost.')
-        else if (viewModel.urlTopic case final line? when line.creationError == null)
+        else if (viewModel.urlTopic case final line?)
           FeeQuoteText(
             quote: viewModel.subscribeFee,
             lead: 'No topic ${line.topic} is on the chain. Add creates it.  ',
@@ -1112,10 +1180,12 @@ class _CreateTopicTab extends StatelessWidget {
               onPressed: viewModel.canCreate ? () async => viewModel.createTopic(context) : null,
             ),
           ),
-          if (viewModel.createTopicError != null)
-            SailInlineError(viewModel.createTopicError!)
+          if (viewModel.createTopicError case final error?)
+            SailInlineError(error)
           else if (viewModel.existingTopicText case final text?)
             SailText.secondary12(text)
+          else if (viewModel.createInputError case final error?)
+            SailInlineError(error)
           else
             FeeQuoteText(quote: viewModel.createFee),
           if (pendingTopics.isNotEmpty) ...[
@@ -1182,10 +1252,15 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   final TextEditingController retentionDaysController = TextEditingController(text: '7');
 
   bool get canCreate =>
-      identifierController.text.isNotEmpty &&
-      nameController.text.isNotEmpty &&
-      identifierController.text.length == 8 &&
-      existingTopic == null;
+      (identifierController.text.isNotEmpty || nameController.text.isNotEmpty) && existingTopic == null;
+
+  /// Why the Create Topic fields do not make a valid topic, or null when they do or are empty.
+  String? get createInputError {
+    if (identifierController.text.isEmpty && nameController.text.isEmpty) {
+      return null;
+    }
+    return topicError(topic: identifierController.text, name: nameController.text, retentionDays: _retentionDays);
+  }
 
   /// The topic of the Create Topic identifier when Your Topics or the chain has it.
   Topic? get existingTopic {
@@ -1225,6 +1300,17 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
 
   bool get canAdd => urlController.text.trim().isNotEmpty && listedTopic == null;
 
+  /// Why Add cannot use the URL, or null when it can or the field is empty.
+  String? get urlError {
+    if (urlController.text.trim().isEmpty) {
+      return null;
+    }
+    if (urlTopic case final line?) {
+      return listedTopic == null && chainTopic == null ? line.creationError : null;
+    }
+    return TopicLine.formatError;
+  }
+
   Topic? _listed(String? topic) => topics.firstWhereOrNull((t) => t.topic.toLowerCase() == topic);
 
   Topic? _onChain(String? topic) => chainTopics.firstWhereOrNull((t) => t.topic.toLowerCase() == topic);
@@ -1246,8 +1332,7 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     createTopicError = null;
     final name = nameController.text;
     final days = _retentionDays;
-    final valid =
-        topicError(topic: identifierController.text, name: name, retentionDays: days) == null && existingTopic == null;
+    final valid = createInputError == null && existingTopic == null && identifierController.text.isNotEmpty;
     createFee.update(
       valid ? () => estimateTopicFee(TopicLine(retentionDays: days!, topic: '', name: name)) : null,
     );
@@ -1281,19 +1366,10 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   }
 
   Future<void> createTopic(BuildContext context) async {
-    if (identifierController.text.isEmpty || nameController.text.isEmpty || existingTopic != null) {
+    if (!canCreate || createInputError != null) {
       return;
     }
     final retentionDays = _retentionDays;
-    final error = topicError(
-      topic: identifierController.text,
-      name: nameController.text,
-      retentionDays: retentionDays,
-    );
-    if (error != null) {
-      _setCreateTopicError(error);
-      return;
-    }
 
     createTopicError = null;
     notifyListeners();
@@ -1326,29 +1402,12 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   }
 
   Future<void> addFromUrl(BuildContext context) async {
-    final url = urlController.text.trim();
-    if (url.isEmpty) {
+    final line = urlTopic;
+    if (line == null || urlError != null || listedTopic != null) {
       return;
     }
-
-    final TopicLine line;
-    try {
-      line = TopicLine.parse(url);
-    } on FormatException catch (e) {
-      subscribeError = e.message;
-      notifyListeners();
-      return;
-    }
-    if (_listed(line.topic) != null) {
-      return;
-    }
-    if (_onChain(line.topic) case final topic?) {
+    if (chainTopic case final topic?) {
       await subscribe(context, topic);
-      return;
-    }
-    if (line.creationError case final error?) {
-      subscribeError = error;
-      notifyListeners();
       return;
     }
 
@@ -1643,7 +1702,7 @@ class NewGraffitiViewModel extends BaseViewModel {
         throw Exception('No active wallet');
       }
 
-      final address = (await _orchestratorWallet.getNewAddress(walletId)).address;
+      final address = (await _orchestratorWallet.issueAddress(walletId)).address;
       final txid = (await _orchestratorWallet.sendTransaction(
         walletId: walletId,
         destinations: {address: 10000}, // 0.0001 BTC
@@ -1823,7 +1882,7 @@ class _DatePickerField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final date = value;
-    final text = date == null ? label : cachedDateFormat('yyyy-MM-dd', Intl.getCurrentLocale()).format(date);
+    final text = date == null ? label : formatDay(date);
 
     return SailTappable(
       onTap: () async {
@@ -2065,12 +2124,7 @@ class GraffitiTable extends StatelessWidget {
               final entry = entries[row];
               return [
                 SailTableCell(
-                  value: phone
-                      ? cachedDateFormat(
-                          'yyyy-MM-dd HH:mm',
-                          Intl.getCurrentLocale(),
-                        ).format(entry.createTime.toDateTime().toLocal())
-                      : entry.createTime.toDateTime().toLocal().format(),
+                  value: formatTime(entry.createTime.toDateTime()),
                   width: phone ? _phoneTimeWidth : null,
                 ),
                 SailTableCell(

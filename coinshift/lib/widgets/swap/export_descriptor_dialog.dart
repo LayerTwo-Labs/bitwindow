@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// The Bitcoin Core commands that import [export] into wallet `coinshift-offer-<i>` and send its BTC.
-String swapCoreSequence(SwapDescriptorExport export, {required bool reveal}) {
+String swapCoreSequence(SwapDescriptorExport export) {
   final wallet = 'coinshift-offer-${export.accountIndex}';
-  final import = reveal ? export.coreImport : '<core_import: press Show>';
   return [
     'bitcoin-cli createwallet $wallet false true',
-    "bitcoin-cli -rpcwallet=$wallet importdescriptors '$import'",
+    "bitcoin-cli -rpcwallet=$wallet importdescriptors '<Core import>'",
     'bitcoin-cli -rpcwallet=$wallet getbalances',
     "bitcoin-cli -rpcwallet=$wallet sendall '[\"<your address>\"]'",
   ].join('\n');
@@ -41,11 +39,6 @@ class _ExportDescriptorBodyState extends State<ExportDescriptorBody> {
   bool _shown = false;
   String? _sweep;
 
-  Future<void> _copy(String text, String what) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) showSnackBar(context, 'Copied $what');
-  }
-
   Future<void> _runSweep() async {
     try {
       final txid = await widget.onSweep!();
@@ -59,7 +52,7 @@ class _ExportDescriptorBodyState extends State<ExportDescriptorBody> {
   Widget build(BuildContext context) {
     final e = widget.export;
     final theme = SailTheme.of(context);
-    final sequence = swapCoreSequence(e, reveal: _shown);
+    final sequence = swapCoreSequence(e);
     return SailColumn(
       spacing: SailStyleValues.padding12,
       mainAxisSize: MainAxisSize.min,
@@ -73,24 +66,18 @@ class _ExportDescriptorBodyState extends State<ExportDescriptorBody> {
               value: _shown ? e.descriptor : '•' * 24,
               monospace: true,
               wrap: true,
-              trailing: SailRow(
-                spacing: SailStyleValues.padding08,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SailButton(
-                    label: _shown ? 'Hide' : 'Show',
-                    small: true,
-                    variant: ButtonVariant.outline,
-                    onPressed: () async => setState(() => _shown = !_shown),
-                  ),
-                  SailButton(
-                    label: 'Copy',
-                    small: true,
-                    variant: ButtonVariant.outline,
-                    onPressed: () => _copy(e.descriptor, 'the descriptor'),
-                  ),
-                ],
+              trailing: SailButton(
+                label: _shown ? 'Hide' : 'Show',
+                small: true,
+                variant: ButtonVariant.outline,
+                onPressed: () async => setState(() => _shown = !_shown),
               ),
+            ),
+            SailDetailLine(
+              label: 'Core import',
+              value: _shown ? e.coreImport : '•' * 24,
+              monospace: true,
+              wrap: true,
             ),
             SailDetailLine(label: 'Range', value: '[${e.rangeStart}, ${e.rangeEnd}]', monospace: true),
             SailDetailLine(label: 'Timestamp', value: '${e.timestamp}', monospace: true),
@@ -105,15 +92,6 @@ class _ExportDescriptorBodyState extends State<ExportDescriptorBody> {
         ),
         SailText.primary13('Bitcoin Core', bold: true),
         SailText.secondary13(sequence, monospace: true),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SailButton(
-            label: 'Copy Core commands',
-            small: true,
-            variant: ButtonVariant.outline,
-            onPressed: () => _copy(swapCoreSequence(e, reveal: true), 'the Core commands'),
-          ),
-        ),
         SailText.secondary13(
           'Sparrow: import the descriptor as an output descriptor, then set the gap limit to at least '
           '${e.rangeEnd + 1}, or later payments may be missed.',

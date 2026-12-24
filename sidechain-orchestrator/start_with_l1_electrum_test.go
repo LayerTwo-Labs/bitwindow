@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
 // An electrum wallet serves chain data remotely, so StartWithL1 must boot
@@ -14,7 +16,7 @@ import (
 func TestStartWithL1SkipsBackendsInLightMode(t *testing.T) {
 	useTempHome(t)
 	o := newTestOrchestrator(t)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	require.Equal(t, NodeModeLight, o.NodeMode())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -39,14 +41,14 @@ func TestStartWithL1SkipsBackendsInLightMode(t *testing.T) {
 func TestStartWithL1NeedsBackendsInFullMode(t *testing.T) {
 	useTempHome(t)
 	o := newTestOrchestrator(t)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	require.Equal(t, NodeModeFull, o.NodeMode())
 }
 
 func TestStartWithL1RejectsCoreSidechainInLightMode(t *testing.T) {
 	useTempHome(t)
 	o := newTestOrchestrator(t)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	ch, err := o.StartWithL1(context.Background(), "bbc", StartOpts{ForceBackend: true})
 	require.NoError(t, err)
 	var bootErr error

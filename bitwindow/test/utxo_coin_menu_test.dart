@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -16,6 +17,7 @@ import 'test_utils.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 
 import 'fake_drafts.dart';
+import 'fake_address_book.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
@@ -52,9 +54,6 @@ class _Consolidation extends ChangeNotifier implements ConsolidationProvider {
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
-
-  @override
-  String ecashNetworkId = '';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -122,6 +121,7 @@ void main() {
     GetIt.I.registerSingleton<TransactionProvider>(_Transactions()..utxos = [_coin]);
     GetIt.I.registerSingleton<CoinSelectionProvider>(CoinSelectionProvider());
     GetIt.I.registerSingleton<PsbtDraftProvider>(FakeDrafts());
+    GetIt.I.registerSingleton<AddressBookProvider>(FakeAddressBook());
     GetIt.I.registerSingleton<WalletReaderProvider>(_Wallet());
     GetIt.I.registerSingleton<ConsolidationProvider>(consolidation);
   });

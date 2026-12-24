@@ -16,7 +16,7 @@ class _WalletRPC implements OrchestratorWalletRPC {
   final messages = <String?>[];
 
   @override
-  Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) => address.future;
+  Future<wmpb.GetNewAddressResponse> issueAddress(String walletId, {wmpb.AddressType? addressType}) => address.future;
 
   @override
   Future<wmpb.SendTransactionResponse> sendTransaction({

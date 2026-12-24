@@ -22,7 +22,7 @@ dependencies:
   flutter:
     sdk: flutter
   get_it: ^9.3.0
-  http: ^1.6.0
+  http: ^1.7.0
   intl: ^0.20.3
   logger:
     path: ../third_party/logger

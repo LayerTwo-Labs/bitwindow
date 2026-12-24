@@ -96,6 +96,7 @@ class OrchestratorMultisigLoungeRPC {
     required List<mlpb.SpendDestination> destinations,
     double feeRateSatVb = 0,
     bool subtractFeeFromOutputs = false,
+    List<mlpb.MultisigHistoryInput> heldInputs = const [],
   }) {
     return _client.createSpendPsbt(
       mlpb.CreateSpendPsbtRequest(
@@ -104,6 +105,7 @@ class OrchestratorMultisigLoungeRPC {
         destinations: destinations,
         feeRateSatVb: feeRateSatVb,
         subtractFeeFromOutputs: subtractFeeFromOutputs,
+        heldInputs: heldInputs,
       ),
     );
   }

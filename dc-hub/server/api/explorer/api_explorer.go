@@ -4,14 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
-	connectv1 "connectrpc.com/connect"
 	"connectrpc.com/connect/v2"
-	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
-	"github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1"
+	btcrpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1/bitcoindv1connect"
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
 	"github.com/sourcegraph/conc/pool"
@@ -66,7 +64,7 @@ type RpcClients struct {
 // without it node load grows with the number of open explorer pages. Zero
 // still merges concurrent identical calls but keeps nothing.
 func New(
-	mainchain bitcoindv1alphaconnect.BitcoinServiceClient,
+	mainchain btcrpc.BitcoinServiceClient,
 	rpcClients *RpcClients,
 	validator *connector.Service[validatorrpc.ValidatorServiceClient],
 	cacheTTL time.Duration,
@@ -96,7 +94,7 @@ func New(
 }
 
 type Server struct {
-	mainchain  bitcoindv1alphaconnect.BitcoinServiceClient
+	mainchain  btcrpc.BitcoinServiceClient
 	validator  *connector.Service[validatorrpc.ValidatorServiceClient]
 	sidechains []sidechain // ordered by slot
 
@@ -110,34 +108,34 @@ func (s *Server) GetChainTips(ctx context.Context, req *pb.GetChainTipsRequest) 
 
 func (s *Server) getChainTips(ctx context.Context) (*pb.GetChainTipsResponse, error) {
 	info, err := s.mainchain.GetBlockchainInfo(
-		ctx, connectv1.NewRequest(&btcpb.GetBlockchainInfoRequest{}),
+		ctx, &btcpb.GetBlockchainInfoRequest{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get blockchain info: %w", err)
 	}
 
 	zerolog.Ctx(ctx).Debug().
-		Msgf("fetching best mainchain block: %q", info.Msg.BestBlockHash)
+		Msgf("fetching best mainchain block: %q", info.BestBlockHash)
 
-	bestMainchainBlock, err := s.mainchain.GetBlock(ctx, connectv1.NewRequest(&btcpb.GetBlockRequest{
-		Hash:      info.Msg.BestBlockHash,
+	bestMainchainBlock, err := s.mainchain.GetBlock(ctx, &btcpb.GetBlockRequest{
+		Hash:      info.BestBlockHash,
 		Verbosity: btcpb.GetBlockRequest_VERBOSITY_BLOCK_INFO,
-	}))
+	})
 	if err != nil {
 		return nil, fmt.Errorf(
-			"get best mainchain block %q: %w", info.Msg.BestBlockHash, err,
+			"get best mainchain block %q: %w", info.BestBlockHash, err,
 		)
 	}
 
 	zerolog.Ctx(ctx).
-		Info().Msgf("best mainchain block: %s", bestMainchainBlock.Msg)
+		Info().Msgf("best mainchain block: %s", bestMainchainBlock)
 
 	res := &pb.GetChainTipsResponse{
 		Mainchain: &pb.ChainTip{
 			Status:    pb.ChainTipStatus_CHAIN_TIP_STATUS_ACTIVE,
-			Height:    uint64(bestMainchainBlock.Msg.Height),
-			Hash:      bestMainchainBlock.Msg.Hash,
-			Timestamp: bestMainchainBlock.Msg.Time,
+			Height:    uint64(bestMainchainBlock.Height),
+			Hash:      bestMainchainBlock.Hash,
+			Timestamp: bestMainchainBlock.Time,
 		},
 	}
 
@@ -182,7 +180,7 @@ func (s *Server) getChainTips(ctx context.Context) (*pb.GetChainTipsResponse, er
 				return nil
 			}
 
-			fetched, err := s.getSidechainTip(ctx, lo.T2(sc.name, sc.client), bestMainchainBlock.Msg)
+			fetched, err := s.getSidechainTip(ctx, lo.T2(sc.name, sc.client), bestMainchainBlock)
 			if err != nil {
 				return fmt.Errorf("get %s tip: %w", sc.name, err)
 			}
@@ -466,15 +464,15 @@ func (s *Server) getBestSidechainMainchainBlock(
 		return bestMainchainBlock, nil
 	}
 
-	fetched, err := s.mainchain.GetBlock(ctx, connectv1.NewRequest(&btcpb.GetBlockRequest{
+	fetched, err := s.mainchain.GetBlock(ctx, &btcpb.GetBlockRequest{
 		Hash:      hash,
 		Verbosity: btcpb.GetBlockRequest_VERBOSITY_BLOCK_INFO,
-	}))
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	return fetched.Msg, nil
+	return fetched, nil
 }
 
 func forwardError(ctx context.Context, info *connect.CallInfo, err error) error {
@@ -489,18 +487,5 @@ func forwardError(ctx context.Context, info *connect.CallInfo, err error) error 
 			result.ResponseTrailer().SetValues(key, values)
 		}
 	}
-	var bitcoinError *connectv1.Error
-	if !errors.As(err, &bitcoinError) {
-		return connector.ForwardError(err)
-	}
-	result := connect.NewError(connect.Code(bitcoinError.Code()), bitcoinError.Message()).WithCause(err)
-	for _, detail := range bitcoinError.Details() {
-		result = result.WithDetail(&connect.ErrorDetail{Type: detail.Type(), Value: detail.Bytes()})
-	}
-	if info, ok := connect.CallInfoForServerContext(ctx); ok {
-		for key, values := range bitcoinError.Meta() {
-			info.ResponseHeader().SetValues(key, values)
-		}
-	}
-	return result
+	return connector.ForwardError(err)
 }

@@ -313,6 +313,22 @@ final $typed_data.Uint8List listAddressBookResponseDescriptor =
     $convert.base64Decode('ChdMaXN0QWRkcmVzc0Jvb2tSZXNwb25zZRI5CgdlbnRyaWVzGAEgAygLMh8uYml0d2luZG93ZC'
         '52MS5BZGRyZXNzQm9va0VudHJ5UgdlbnRyaWVz');
 
+@$core.Deprecated('Use watchAddressBookResponseDescriptor instead')
+const WatchAddressBookResponse$json = {
+  '1': 'WatchAddressBookResponse',
+  '2': [
+    {'1': 'entries', '3': 1, '4': 3, '5': 11, '6': '.bitwindowd.v1.AddressBookEntry', '10': 'entries'},
+    {'1': 'wallet_id', '3': 2, '4': 1, '5': 9, '10': 'walletId'},
+    {'1': 'heartbeat', '3': 3, '4': 1, '5': 8, '10': 'heartbeat'},
+  ],
+};
+
+/// Descriptor for `WatchAddressBookResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List watchAddressBookResponseDescriptor =
+    $convert.base64Decode('ChhXYXRjaEFkZHJlc3NCb29rUmVzcG9uc2USOQoHZW50cmllcxgBIAMoCzIfLmJpdHdpbmRvd2'
+        'QudjEuQWRkcmVzc0Jvb2tFbnRyeVIHZW50cmllcxIbCgl3YWxsZXRfaWQYAiABKAlSCHdhbGxl'
+        'dElkEhwKCWhlYXJ0YmVhdBgDIAEoCFIJaGVhcnRiZWF0');
+
 @$core.Deprecated('Use updateAddressBookEntryRequestDescriptor instead')
 const UpdateAddressBookEntryRequest$json = {
   '1': 'UpdateAddressBookEntryRequest',
@@ -502,6 +518,23 @@ final $typed_data.Uint8List getFireplaceStatsResponseDescriptor =
     $convert.base64Decode('ChlHZXRGaXJlcGxhY2VTdGF0c1Jlc3BvbnNlEjIKFXRyYW5zYWN0aW9uX2NvdW50XzI0aBgBIA'
         'EoA1ITdHJhbnNhY3Rpb25Db3VudDI0aBIqChFjb2lubmV3c19jb3VudF83ZBgCIAEoA1IPY29p'
         'bm5ld3NDb3VudDdkEiYKD2Jsb2NrX2NvdW50XzI0aBgDIAEoA1INYmxvY2tDb3VudDI0aA==');
+
+@$core.Deprecated('Use getPriceResponseDescriptor instead')
+const GetPriceResponse$json = {
+  '1': 'GetPriceResponse',
+  '2': [
+    {'1': 'usd', '3': 1, '4': 1, '5': 1, '10': 'usd'},
+    {'1': 'symbol', '3': 2, '4': 1, '5': 9, '10': 'symbol'},
+    {'1': 'updated_at', '3': 3, '4': 1, '5': 11, '6': '.google.protobuf.Timestamp', '10': 'updatedAt'},
+    {'1': 'error', '3': 4, '4': 1, '5': 9, '10': 'error'},
+  ],
+};
+
+/// Descriptor for `GetPriceResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getPriceResponseDescriptor =
+    $convert.base64Decode('ChBHZXRQcmljZVJlc3BvbnNlEhAKA3VzZBgBIAEoAVIDdXNkEhYKBnN5bWJvbBgCIAEoCVIGc3'
+        'ltYm9sEjkKCnVwZGF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgl1'
+        'cGRhdGVkQXQSFAoFZXJyb3IYBCABKAlSBWVycm9y');
 
 @$core.Deprecated('Use watchFireplaceStatsResponseDescriptor instead')
 const WatchFireplaceStatsResponse$json = {
@@ -767,6 +800,7 @@ const RecentTransaction$json = {
     {'1': 'txid', '3': 3, '4': 1, '5': 9, '10': 'txid'},
     {'1': 'fee_sats', '3': 4, '4': 1, '5': 4, '10': 'feeSats'},
     {'1': 'confirmed_in_block', '3': 5, '4': 1, '5': 13, '9': 0, '10': 'confirmedInBlock', '17': true},
+    {'1': 'block_hash', '3': 6, '4': 1, '5': 9, '10': 'blockHash'},
   ],
   '8': [
     {'1': '_confirmed_in_block'},
@@ -778,8 +812,8 @@ final $typed_data.Uint8List recentTransactionDescriptor =
     $convert.base64Decode('ChFSZWNlbnRUcmFuc2FjdGlvbhIhCgx2aXJ0dWFsX3NpemUYASABKA1SC3ZpcnR1YWxTaXplEi'
         '4KBHRpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgR0aW1lEhIKBHR4aWQY'
         'AyABKAlSBHR4aWQSGQoIZmVlX3NhdHMYBCABKARSB2ZlZVNhdHMSMQoSY29uZmlybWVkX2luX2'
-        'Jsb2NrGAUgASgNSABSEGNvbmZpcm1lZEluQmxvY2uIAQFCFQoTX2NvbmZpcm1lZF9pbl9ibG9j'
-        'aw==');
+        'Jsb2NrGAUgASgNSABSEGNvbmZpcm1lZEluQmxvY2uIAQESHQoKYmxvY2tfaGFzaBgGIAEoCVIJ'
+        'YmxvY2tIYXNoQhUKE19jb25maXJtZWRfaW5fYmxvY2s=');
 
 @$core.Deprecated('Use listBlocksRequestDescriptor instead')
 const ListBlocksRequest$json = {
@@ -955,6 +989,7 @@ const $core.Map<$core.String, $core.dynamic> BitwindowdServiceBase$json = {
       '3': '.bitwindowd.v1.CreateAddressBookEntryResponse'
     },
     {'1': 'ListAddressBook', '2': '.google.protobuf.Empty', '3': '.bitwindowd.v1.ListAddressBookResponse'},
+    {'1': 'WatchAddressBook', '2': '.google.protobuf.Empty', '3': '.bitwindowd.v1.WatchAddressBookResponse', '6': true},
     {'1': 'UpdateAddressBookEntry', '2': '.bitwindowd.v1.UpdateAddressBookEntryRequest', '3': '.google.protobuf.Empty'},
     {'1': 'DeleteAddressBookEntry', '2': '.bitwindowd.v1.DeleteAddressBookEntryRequest', '3': '.google.protobuf.Empty'},
     {'1': 'GetSyncInfo', '2': '.google.protobuf.Empty', '3': '.bitwindowd.v1.GetSyncInfoResponse'},
@@ -974,6 +1009,7 @@ const $core.Map<$core.String, $core.dynamic> BitwindowdServiceBase$json = {
       '3': '.bitwindowd.v1.WatchFireplaceStatsResponse',
       '6': true
     },
+    {'1': 'GetPrice', '2': '.google.protobuf.Empty', '3': '.bitwindowd.v1.GetPriceResponse'},
     {
       '1': 'ListRecentTransactions',
       '2': '.bitwindowd.v1.ListRecentTransactionsRequest',
@@ -1018,6 +1054,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Bitwindowd
   '.bitwindowd.v1.AddressBookEntry': AddressBookEntry$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
   '.bitwindowd.v1.ListAddressBookResponse': ListAddressBookResponse$json,
+  '.bitwindowd.v1.WatchAddressBookResponse': WatchAddressBookResponse$json,
   '.bitwindowd.v1.UpdateAddressBookEntryRequest': UpdateAddressBookEntryRequest$json,
   '.bitwindowd.v1.DeleteAddressBookEntryRequest': DeleteAddressBookEntryRequest$json,
   '.bitwindowd.v1.GetSyncInfoResponse': GetSyncInfoResponse$json,
@@ -1031,6 +1068,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Bitwindowd
   '.bitwindowd.v1.ImportLabelsResponse': ImportLabelsResponse$json,
   '.bitwindowd.v1.GetFireplaceStatsResponse': GetFireplaceStatsResponse$json,
   '.bitwindowd.v1.WatchFireplaceStatsResponse': WatchFireplaceStatsResponse$json,
+  '.bitwindowd.v1.GetPriceResponse': GetPriceResponse$json,
   '.bitwindowd.v1.ListRecentTransactionsRequest': ListRecentTransactionsRequest$json,
   '.bitwindowd.v1.ListRecentTransactionsResponse': ListRecentTransactionsResponse$json,
   '.bitwindowd.v1.RecentTransaction': RecentTransaction$json,
@@ -1068,40 +1106,42 @@ final $typed_data.Uint8List bitwindowdServiceDescriptor =
         '9idWYuRW1wdHkSdQoWQ3JlYXRlQWRkcmVzc0Jvb2tFbnRyeRIsLmJpdHdpbmRvd2QudjEuQ3Jl'
         'YXRlQWRkcmVzc0Jvb2tFbnRyeVJlcXVlc3QaLS5iaXR3aW5kb3dkLnYxLkNyZWF0ZUFkZHJlc3'
         'NCb29rRW50cnlSZXNwb25zZRJRCg9MaXN0QWRkcmVzc0Jvb2sSFi5nb29nbGUucHJvdG9idWYu'
-        'RW1wdHkaJi5iaXR3aW5kb3dkLnYxLkxpc3RBZGRyZXNzQm9va1Jlc3BvbnNlEl4KFlVwZGF0ZU'
-        'FkZHJlc3NCb29rRW50cnkSLC5iaXR3aW5kb3dkLnYxLlVwZGF0ZUFkZHJlc3NCb29rRW50cnlS'
-        'ZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5El4KFkRlbGV0ZUFkZHJlc3NCb29rRW50cn'
-        'kSLC5iaXR3aW5kb3dkLnYxLkRlbGV0ZUFkZHJlc3NCb29rRW50cnlSZXF1ZXN0GhYuZ29vZ2xl'
-        'LnByb3RvYnVmLkVtcHR5EkkKC0dldFN5bmNJbmZvEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gi'
-        'IuYml0d2luZG93ZC52MS5HZXRTeW5jSW5mb1Jlc3BvbnNlEk8KDVdhdGNoU3luY0luZm8SFi5n'
-        'b29nbGUucHJvdG9idWYuRW1wdHkaJC5iaXR3aW5kb3dkLnYxLldhdGNoU3luY0luZm9SZXNwb2'
-        '5zZTABElYKElNldFRyYW5zYWN0aW9uTm90ZRIoLmJpdHdpbmRvd2QudjEuU2V0VHJhbnNhY3Rp'
-        'b25Ob3RlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJvChRMaXN0VHJhbnNhY3Rpb2'
-        '5Ob3RlcxIqLmJpdHdpbmRvd2QudjEuTGlzdFRyYW5zYWN0aW9uTm90ZXNSZXF1ZXN0GisuYml0'
-        'd2luZG93ZC52MS5MaXN0VHJhbnNhY3Rpb25Ob3Rlc1Jlc3BvbnNlEksKDEV4cG9ydExhYmVscx'
-        'IWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRojLmJpdHdpbmRvd2QudjEuRXhwb3J0TGFiZWxzUmVz'
-        'cG9uc2USVwoMSW1wb3J0TGFiZWxzEiIuYml0d2luZG93ZC52MS5JbXBvcnRMYWJlbHNSZXF1ZX'
-        'N0GiMuYml0d2luZG93ZC52MS5JbXBvcnRMYWJlbHNSZXNwb25zZRJVChFHZXRGaXJlcGxhY2VT'
-        'dGF0cxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRooLmJpdHdpbmRvd2QudjEuR2V0RmlyZXBsYW'
-        'NlU3RhdHNSZXNwb25zZRJbChNXYXRjaEZpcmVwbGFjZVN0YXRzEhYuZ29vZ2xlLnByb3RvYnVm'
-        'LkVtcHR5GiouYml0d2luZG93ZC52MS5XYXRjaEZpcmVwbGFjZVN0YXRzUmVzcG9uc2UwARJ1Ch'
-        'ZMaXN0UmVjZW50VHJhbnNhY3Rpb25zEiwuYml0d2luZG93ZC52MS5MaXN0UmVjZW50VHJhbnNh'
-        'Y3Rpb25zUmVxdWVzdBotLmJpdHdpbmRvd2QudjEuTGlzdFJlY2VudFRyYW5zYWN0aW9uc1Jlc3'
-        'BvbnNlEnkKF1dhdGNoUmVjZW50VHJhbnNhY3Rpb25zEiwuYml0d2luZG93ZC52MS5MaXN0UmVj'
-        'ZW50VHJhbnNhY3Rpb25zUmVxdWVzdBouLmJpdHdpbmRvd2QudjEuV2F0Y2hSZWNlbnRUcmFuc2'
-        'FjdGlvbnNSZXNwb25zZTABElEKCkxpc3RCbG9ja3MSIC5iaXR3aW5kb3dkLnYxLkxpc3RCbG9j'
-        'a3NSZXF1ZXN0GiEuYml0d2luZG93ZC52MS5MaXN0QmxvY2tzUmVzcG9uc2USUQoPR2V0TmV0d2'
-        '9ya1N0YXRzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiYuYml0d2luZG93ZC52MS5HZXROZXR3'
-        'b3JrU3RhdHNSZXNwb25zZRJQCg9TZXRNZW1wb29sV2F0Y2gSJS5iaXR3aW5kb3dkLnYxLlNldE'
-        '1lbXBvb2xXYXRjaFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSQwoRUmVzZXRNZW1w'
-        'b29sV2F0Y2gSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdH'
-        'kSXQoVR2V0TWVtcG9vbFdhdGNoU3RhdHVzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiwuYml0'
-        'd2luZG93ZC52MS5HZXRNZW1wb29sV2F0Y2hTdGF0dXNSZXNwb25zZRJ4ChdMaXN0TWVtcG9vbF'
-        'RyYW5zYWN0aW9ucxItLmJpdHdpbmRvd2QudjEuTGlzdE1lbXBvb2xUcmFuc2FjdGlvbnNSZXF1'
-        'ZXN0Gi4uYml0d2luZG93ZC52MS5MaXN0TWVtcG9vbFRyYW5zYWN0aW9uc1Jlc3BvbnNlEl0KDk'
-        'xpc3RCbG9ja1N0YXRzEiQuYml0d2luZG93ZC52MS5MaXN0QmxvY2tTdGF0c1JlcXVlc3QaJS5i'
-        'aXR3aW5kb3dkLnYxLkxpc3RCbG9ja1N0YXRzUmVzcG9uc2USYAoPTGlzdE1pbmluZ1Bvb2xzEi'
-        'UuYml0d2luZG93ZC52MS5MaXN0TWluaW5nUG9vbHNSZXF1ZXN0GiYuYml0d2luZG93ZC52MS5M'
-        'aXN0TWluaW5nUG9vbHNSZXNwb25zZRJaCg1VcGRhdGVOZXR3b3JrEiMuYml0d2luZG93ZC52MS'
-        '5VcGRhdGVOZXR3b3JrUmVxdWVzdBokLmJpdHdpbmRvd2QudjEuVXBkYXRlTmV0d29ya1Jlc3Bv'
-        'bnNl');
+        'RW1wdHkaJi5iaXR3aW5kb3dkLnYxLkxpc3RBZGRyZXNzQm9va1Jlc3BvbnNlElUKEFdhdGNoQW'
+        'RkcmVzc0Jvb2sSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaJy5iaXR3aW5kb3dkLnYxLldhdGNo'
+        'QWRkcmVzc0Jvb2tSZXNwb25zZTABEl4KFlVwZGF0ZUFkZHJlc3NCb29rRW50cnkSLC5iaXR3aW'
+        '5kb3dkLnYxLlVwZGF0ZUFkZHJlc3NCb29rRW50cnlSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVm'
+        'LkVtcHR5El4KFkRlbGV0ZUFkZHJlc3NCb29rRW50cnkSLC5iaXR3aW5kb3dkLnYxLkRlbGV0ZU'
+        'FkZHJlc3NCb29rRW50cnlSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EkkKC0dldFN5'
+        'bmNJbmZvEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiIuYml0d2luZG93ZC52MS5HZXRTeW5jSW'
+        '5mb1Jlc3BvbnNlEk8KDVdhdGNoU3luY0luZm8SFi5nb29nbGUucHJvdG9idWYuRW1wdHkaJC5i'
+        'aXR3aW5kb3dkLnYxLldhdGNoU3luY0luZm9SZXNwb25zZTABElYKElNldFRyYW5zYWN0aW9uTm'
+        '90ZRIoLmJpdHdpbmRvd2QudjEuU2V0VHJhbnNhY3Rpb25Ob3RlUmVxdWVzdBoWLmdvb2dsZS5w'
+        'cm90b2J1Zi5FbXB0eRJvChRMaXN0VHJhbnNhY3Rpb25Ob3RlcxIqLmJpdHdpbmRvd2QudjEuTG'
+        'lzdFRyYW5zYWN0aW9uTm90ZXNSZXF1ZXN0GisuYml0d2luZG93ZC52MS5MaXN0VHJhbnNhY3Rp'
+        'b25Ob3Rlc1Jlc3BvbnNlEksKDEV4cG9ydExhYmVscxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eR'
+        'ojLmJpdHdpbmRvd2QudjEuRXhwb3J0TGFiZWxzUmVzcG9uc2USVwoMSW1wb3J0TGFiZWxzEiIu'
+        'Yml0d2luZG93ZC52MS5JbXBvcnRMYWJlbHNSZXF1ZXN0GiMuYml0d2luZG93ZC52MS5JbXBvcn'
+        'RMYWJlbHNSZXNwb25zZRJVChFHZXRGaXJlcGxhY2VTdGF0cxIWLmdvb2dsZS5wcm90b2J1Zi5F'
+        'bXB0eRooLmJpdHdpbmRvd2QudjEuR2V0RmlyZXBsYWNlU3RhdHNSZXNwb25zZRJbChNXYXRjaE'
+        'ZpcmVwbGFjZVN0YXRzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiouYml0d2luZG93ZC52MS5X'
+        'YXRjaEZpcmVwbGFjZVN0YXRzUmVzcG9uc2UwARJDCghHZXRQcmljZRIWLmdvb2dsZS5wcm90b2'
+        'J1Zi5FbXB0eRofLmJpdHdpbmRvd2QudjEuR2V0UHJpY2VSZXNwb25zZRJ1ChZMaXN0UmVjZW50'
+        'VHJhbnNhY3Rpb25zEiwuYml0d2luZG93ZC52MS5MaXN0UmVjZW50VHJhbnNhY3Rpb25zUmVxdW'
+        'VzdBotLmJpdHdpbmRvd2QudjEuTGlzdFJlY2VudFRyYW5zYWN0aW9uc1Jlc3BvbnNlEnkKF1dh'
+        'dGNoUmVjZW50VHJhbnNhY3Rpb25zEiwuYml0d2luZG93ZC52MS5MaXN0UmVjZW50VHJhbnNhY3'
+        'Rpb25zUmVxdWVzdBouLmJpdHdpbmRvd2QudjEuV2F0Y2hSZWNlbnRUcmFuc2FjdGlvbnNSZXNw'
+        'b25zZTABElEKCkxpc3RCbG9ja3MSIC5iaXR3aW5kb3dkLnYxLkxpc3RCbG9ja3NSZXF1ZXN0Gi'
+        'EuYml0d2luZG93ZC52MS5MaXN0QmxvY2tzUmVzcG9uc2USUQoPR2V0TmV0d29ya1N0YXRzEhYu'
+        'Z29vZ2xlLnByb3RvYnVmLkVtcHR5GiYuYml0d2luZG93ZC52MS5HZXROZXR3b3JrU3RhdHNSZX'
+        'Nwb25zZRJQCg9TZXRNZW1wb29sV2F0Y2gSJS5iaXR3aW5kb3dkLnYxLlNldE1lbXBvb2xXYXRj'
+        'aFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSQwoRUmVzZXRNZW1wb29sV2F0Y2gSFi'
+        '5nb29nbGUucHJvdG9idWYuRW1wdHkaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSXQoVR2V0TWVt'
+        'cG9vbFdhdGNoU3RhdHVzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiwuYml0d2luZG93ZC52MS'
+        '5HZXRNZW1wb29sV2F0Y2hTdGF0dXNSZXNwb25zZRJ4ChdMaXN0TWVtcG9vbFRyYW5zYWN0aW9u'
+        'cxItLmJpdHdpbmRvd2QudjEuTGlzdE1lbXBvb2xUcmFuc2FjdGlvbnNSZXF1ZXN0Gi4uYml0d2'
+        'luZG93ZC52MS5MaXN0TWVtcG9vbFRyYW5zYWN0aW9uc1Jlc3BvbnNlEl0KDkxpc3RCbG9ja1N0'
+        'YXRzEiQuYml0d2luZG93ZC52MS5MaXN0QmxvY2tTdGF0c1JlcXVlc3QaJS5iaXR3aW5kb3dkLn'
+        'YxLkxpc3RCbG9ja1N0YXRzUmVzcG9uc2USYAoPTGlzdE1pbmluZ1Bvb2xzEiUuYml0d2luZG93'
+        'ZC52MS5MaXN0TWluaW5nUG9vbHNSZXF1ZXN0GiYuYml0d2luZG93ZC52MS5MaXN0TWluaW5nUG'
+        '9vbHNSZXNwb25zZRJaCg1VcGRhdGVOZXR3b3JrEiMuYml0d2luZG93ZC52MS5VcGRhdGVOZXR3'
+        'b3JrUmVxdWVzdBokLmJpdHdpbmRvd2QudjEuVXBkYXRlTmV0d29ya1Jlc3BvbnNl');

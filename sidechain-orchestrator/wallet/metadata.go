@@ -21,11 +21,14 @@ import (
 const walletMetadataVersion = 1
 
 type BalanceSnapshot struct {
-	Binary        orchestratorpb.BinaryType `json:"binary"`
-	DisplayName   string                    `json:"displayName"`
-	ConfirmedSats uint64                    `json:"confirmedSats"`
-	PendingSats   uint64                    `json:"pendingSats"`
-	UpdatedAt     time.Time                 `json:"updatedAt"`
+	Binary orchestratorpb.BinaryType `json:"binary"`
+	// WalletID and Network are empty in a snapshot of an older metadata file.
+	WalletID      string    `json:"walletId,omitempty"`
+	Network       string    `json:"network,omitempty"`
+	DisplayName   string    `json:"displayName"`
+	ConfirmedSats uint64    `json:"confirmedSats"`
+	PendingSats   uint64    `json:"pendingSats"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 type WalletSummary struct {
@@ -88,11 +91,12 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	if binary == orchestratorpb.BinaryType_BINARY_TYPE_UNSPECIFIED {
 		return fmt.Errorf("binary type is required")
 	}
+	network := s.Network()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.activeWalletID != "" && walletID != "" && walletID != s.activeWalletID {
+	if walletID == "" || !containsWalletID(s.wallets, walletID) {
 		return nil
 	}
 
@@ -123,10 +127,15 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 		displayName = binaryDisplayName(binary)
 	}
 
-	key := balanceKey(binary)
+	key := balanceKey(binary) + "/" + network + "/" + walletID
+	if dropGoneWallets(&meta, s.wallets) {
+		dirty = true
+	}
 	now := time.Now().UTC()
 	next := BalanceSnapshot{
 		Binary:        binary,
+		WalletID:      walletID,
+		Network:       network,
 		DisplayName:   displayName,
 		ConfirmedSats: confirmedSats,
 		PendingSats:   pendingSats,
@@ -159,6 +168,7 @@ func (s *Service) ListWalletBackups() ([]WalletBackupInfo, error) {
 		return nil, fmt.Errorf("read wallet backups: %w", err)
 	}
 
+	network := s.Network()
 	var backups []WalletBackupInfo
 	for _, entry := range entries {
 		// Hidden entries are snapshots still being written; they become visible
@@ -167,7 +177,7 @@ func (s *Service) ListWalletBackups() ([]WalletBackupInfo, error) {
 			continue
 		}
 		dir := filepath.Join(root, entry.Name())
-		info := s.readWalletBackupInfo(dir)
+		info := readWalletBackupInfo(dir, network)
 		backups = append(backups, info)
 	}
 
@@ -367,7 +377,7 @@ func (s *Service) writeWalletMetadataFile(meta WalletMetadataFile) error {
 	return walletfile.AtomicWrite(s.WalletMetadataFilePath(), data)
 }
 
-func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
+func readWalletBackupInfo(dir, network string) WalletBackupInfo {
 	info := WalletBackupInfo{
 		Path:       dir,
 		SourceName: filepath.Base(dir),
@@ -392,12 +402,7 @@ func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
 			info.HasMetadata = true
 			info.ActiveWalletID = meta.ActiveWalletID
 			info.Wallets = meta.Wallets
-			for _, b := range meta.LatestKnownBalance {
-				info.LatestKnownBalance = append(info.LatestKnownBalance, b)
-			}
-			sort.Slice(info.LatestKnownBalance, func(i, j int) bool {
-				return info.LatestKnownBalance[i].Binary < info.LatestKnownBalance[j].Binary
-			})
+			info.LatestKnownBalance = balanceTotals(meta, network)
 			if !meta.UpdatedAt.IsZero() && info.CreatedAt.IsZero() {
 				info.CreatedAt = meta.UpdatedAt
 			}
@@ -411,6 +416,76 @@ func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
 		}
 	}
 	return info
+}
+
+// dropGoneWallets removes the summaries and snapshots of wallets that are not in
+// wallets, and each snapshot with no wallet. It reports whether it changed meta.
+func dropGoneWallets(meta *WalletMetadataFile, wallets []WalletData) bool {
+	changed := false
+	for k, b := range meta.LatestKnownBalance {
+		if !containsWalletID(wallets, b.WalletID) {
+			delete(meta.LatestKnownBalance, k)
+			changed = true
+		}
+	}
+	kept := lo.Filter(meta.Wallets, func(w WalletSummary, _ int) bool { return containsWalletID(wallets, w.ID) })
+	if len(kept) != len(meta.Wallets) {
+		meta.Wallets = kept
+		changed = true
+	}
+	return changed
+}
+
+// dropGoneWalletMetadataLocked removes the metadata of deleted wallets. Must be
+// called with mu held.
+func (s *Service) dropGoneWalletMetadataLocked() error {
+	meta, err := s.loadWalletMetadataFile()
+	if err != nil {
+		return err
+	}
+	if !dropGoneWallets(&meta, s.wallets) && meta.ActiveWalletID == s.activeWalletID {
+		return nil
+	}
+	meta.ActiveWalletID = s.activeWalletID
+	meta.UpdatedAt = time.Now().UTC()
+	return s.writeWalletMetadataFile(meta)
+}
+
+// balanceTotals sums the snapshots of each binary on network over the wallets
+// of meta. A total is as old as its oldest snapshot.
+func balanceTotals(meta WalletMetadataFile, network string) []BalanceSnapshot {
+	inBackup := func(b BalanceSnapshot) bool {
+		if b.WalletID == "" {
+			return true
+		}
+		return b.Network == network &&
+			(len(meta.Wallets) == 0 || lo.ContainsBy(meta.Wallets, func(w WalletSummary) bool { return w.ID == b.WalletID }))
+	}
+	totals := map[orchestratorpb.BinaryType]*BalanceSnapshot{}
+	for _, b := range meta.LatestKnownBalance {
+		if !inBackup(b) {
+			continue
+		}
+		total, ok := totals[b.Binary]
+		if !ok {
+			totals[b.Binary] = &BalanceSnapshot{Binary: b.Binary, DisplayName: b.DisplayName, ConfirmedSats: b.ConfirmedSats, PendingSats: b.PendingSats, UpdatedAt: b.UpdatedAt}
+			continue
+		}
+		total.ConfirmedSats += b.ConfirmedSats
+		total.PendingSats += b.PendingSats
+		if total.DisplayName == "" {
+			total.DisplayName = b.DisplayName
+		}
+		if b.UpdatedAt.Before(total.UpdatedAt) {
+			total.UpdatedAt = b.UpdatedAt
+		}
+	}
+	out := make([]BalanceSnapshot, 0, len(totals))
+	for _, t := range totals {
+		out = append(out, *t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Binary < out[j].Binary })
+	return out
 }
 
 func walletSummaries(wallets []WalletData) []WalletSummary {

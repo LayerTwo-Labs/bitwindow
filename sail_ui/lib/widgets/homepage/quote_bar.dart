@@ -108,6 +108,7 @@ class _QuoteBarState extends State<QuoteBar> {
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
+    final classic = context.sailTheme.isClassic;
     final quote = _quotes.isEmpty ? null : _quotes[_index];
     final leading = widget.leading;
 
@@ -151,20 +152,32 @@ class _QuoteBarState extends State<QuoteBar> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        SailText.primary12(
-                          quote.quote,
-                          italic: true,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        if (classic)
+                          SailText.primary14(
+                            quote.quote,
+                            italic: true,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        else
+                          SailText.primary12(
+                            quote.quote,
+                            italic: true,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         const SizedBox(height: 2),
-                        SailText.secondary12(
-                          '— ${quote.author}',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        if (classic)
+                          SailText.secondary13('— ${quote.author}', textAlign: TextAlign.center)
+                        else
+                          SailText.secondary12(
+                            '— ${quote.author}',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                       ],
                     ),
             ),

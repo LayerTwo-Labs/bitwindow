@@ -36,7 +36,7 @@ func TestWalletDescriptorsCoverEveryWalletShape(t *testing.T) {
 		}}, []ScriptKind{ScriptMultisig}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			descriptors, err := WalletDescriptors(c.w, net)
+			descriptors, err := WalletDescriptors(c.w, false, net)
 			require.NoError(t, err)
 			kinds := make([]ScriptKind, len(descriptors))
 			for i, d := range descriptors {
@@ -88,7 +88,7 @@ func TestSigningKeyFindsTheKeyBehindAnAddress(t *testing.T) {
 	net := &chaincfg.SigNetParams
 	seedHex := hex.EncodeToString(MnemonicToSeed(testMnemonic, ""))
 	w := &WalletData{Master: MasterWallet{SeedHex: seedHex}}
-	descriptors, err := WalletDescriptors(w, net)
+	descriptors, err := WalletDescriptors(w, false, net)
 	require.NoError(t, err)
 
 	for _, d := range descriptors {

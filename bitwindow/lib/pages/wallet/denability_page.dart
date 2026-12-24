@@ -404,10 +404,10 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                           SailTableCell(
                             value: nextExecution,
                             copyValue: denialHasScheduledNextExecution(utxo.denialInfo)
-                                ? formatDate(utxo.denialInfo.nextExecutionTime.toDateTime())
+                                ? formatTime(utxo.denialInfo.nextExecutionTime.toDateTime())
                                 : null,
                           ),
-                          SailTableCell(value: utxo.hasReceivedAt() ? formatDate(utxo.receivedAt.toDateTime()) : '—'),
+                          SailTableCell(value: utxo.hasReceivedAt() ? formatTime(utxo.receivedAt.toDateTime()) : '—'),
                           SailTableCell(
                             value: amount,
                             secondaryValue: unit,
@@ -546,7 +546,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                         if (denialHasScheduledNextExecution(utxo.denialInfo))
                           DetailRow(
                             label: 'Next Execution',
-                            value: formatDate(utxo.denialInfo.nextExecutionTime.toDateTime()),
+                            value: formatTime(utxo.denialInfo.nextExecutionTime.toDateTime()),
                           ),
                         if (utxo.denialInfo.hasCancelTime())
                           DetailRow(label: 'Cancel Reason', value: utxo.denialInfo.cancelReason),
@@ -709,7 +709,7 @@ class DenialUtxoPanel extends StatelessWidget {
                   SailDetailLine(
                     wrap: true,
                     label: 'Next Execution',
-                    value: formatDate(info.nextExecutionTime.toDateTime()),
+                    value: formatTime(info.nextExecutionTime.toDateTime()),
                   ),
                 if (info.hasCancelTime()) SailDetailLine(wrap: true, label: 'Cancel Reason', value: info.cancelReason),
               ],

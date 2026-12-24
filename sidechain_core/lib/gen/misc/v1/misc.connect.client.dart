@@ -29,6 +29,24 @@ extension type MiscServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Gives the text of the first OP_RETURN of each transaction that the index holds.
+  Future<miscv1misc.ListOPReturnTextsResponse> listOPReturnTexts(
+    miscv1misc.ListOPReturnTextsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MiscService.listOPReturnTexts,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<miscv1misc.BroadcastNewsResponse> broadcastNews(
     miscv1misc.BroadcastNewsRequest input, {
     connect.Headers? headers,

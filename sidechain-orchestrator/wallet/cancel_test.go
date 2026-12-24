@@ -32,7 +32,7 @@ func TestPlanCancel(t *testing.T) {
 	own := []RequiredInput{{TxID: "aa", Vout: 0, AmountSats: 150_000}, {TxID: "bb", Vout: 1, AmountSats: 50_000}}
 
 	plan, reason := planCancel(cancelTx{
-		VsizeVBytes: 300, OwnInputs: own, EvictedFeeSats: 6_000,
+		VsizeVBytes: 300, OwnInputs: own, EvictedFeeSats: 6_000, InputVsize: 68,
 		IncrementalSatPerKvB: 1_000, ChangeKind: ScriptNativeSegwit,
 	})
 	require.NotNil(t, plan, reason)
@@ -50,4 +50,18 @@ func TestPlanCancel(t *testing.T) {
 	})
 	assert.Nil(t, plan, "a cancel that returns dust gives the coins to the miner")
 	assert.Contains(t, reason, "under the 1000 sat cancel fee plus dust")
+
+	plan, reason = planCancel(cancelTx{
+		VsizeVBytes: 110, OwnInputs: []RequiredInput{{TxID: "aa", AmountSats: 5_000_000_000}},
+		EvictedFeeSats: 20_000_000, InputVsize: 68, IncrementalSatPerKvB: 1_000, ChangeKind: ScriptNativeSegwit,
+	})
+	assert.Nil(t, plan, "a cancel over the fee limit fails at broadcast")
+	assert.Contains(t, reason, "at most 10000000 sats and 10000 sat/vB")
+
+	plan, reason = planCancel(cancelTx{
+		VsizeVBytes: 141, OwnInputs: []RequiredInput{{TxID: "aa", AmountSats: 5_000_000_000}},
+		EvictedFeeSats: 1_200_000, InputVsize: 68, IncrementalSatPerKvB: 1_000, ChangeKind: ScriptNativeSegwit,
+	})
+	assert.Nil(t, plan, "the 110 vB cancel pays over 10000 sat/vB")
+	assert.Contains(t, reason, "at most 10000000 sats and 10000 sat/vB")
 }

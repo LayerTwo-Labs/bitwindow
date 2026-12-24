@@ -810,6 +810,235 @@ class SetNodeModeResponse extends $pb.GeneratedMessage {
   static SetNodeModeResponse? _defaultInstance;
 }
 
+class GetRemoteEnforcerRequest extends $pb.GeneratedMessage {
+  factory GetRemoteEnforcerRequest() => GetRemoteEnforcerRequest._();
+
+  GetRemoteEnforcerRequest._();
+
+  factory GetRemoteEnforcerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerRequest()..mergeFromBuffer(data, registry);
+  factory GetRemoteEnforcerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetRemoteEnforcerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetRemoteEnforcerRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerRequest copyWith(void Function(GetRemoteEnforcerRequest) updates) =>
+      super.copyWith((message) => updates(message as GetRemoteEnforcerRequest)) as GetRemoteEnforcerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetRemoteEnforcerRequest() / GetRemoteEnforcerRequest.new instead')
+  static GetRemoteEnforcerRequest create() => GetRemoteEnforcerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetRemoteEnforcerRequest._();
+  @$core.override
+  GetRemoteEnforcerRequest createEmptyInstance() => GetRemoteEnforcerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetRemoteEnforcerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetRemoteEnforcerRequest>(GetRemoteEnforcerRequest.$_createMessage);
+  static GetRemoteEnforcerRequest? _defaultInstance;
+}
+
+class GetRemoteEnforcerResponse extends $pb.GeneratedMessage {
+  factory GetRemoteEnforcerResponse({
+    $core.String? url,
+    $core.bool? isOverride,
+    $core.String? defaultUrl,
+  }) {
+    final result = GetRemoteEnforcerResponse._();
+    if (url != null) result.url = url;
+    if (isOverride != null) result.isOverride = isOverride;
+    if (defaultUrl != null) result.defaultUrl = defaultUrl;
+    return result;
+  }
+
+  GetRemoteEnforcerResponse._();
+
+  factory GetRemoteEnforcerResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerResponse()..mergeFromBuffer(data, registry);
+  factory GetRemoteEnforcerResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetRemoteEnforcerResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetRemoteEnforcerResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..aOB(2, _omitFieldNames ? '' : 'isOverride')
+    ..aOS(3, _omitFieldNames ? '' : 'defaultUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerResponse copyWith(void Function(GetRemoteEnforcerResponse) updates) =>
+      super.copyWith((message) => updates(message as GetRemoteEnforcerResponse)) as GetRemoteEnforcerResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetRemoteEnforcerResponse() / GetRemoteEnforcerResponse.new instead')
+  static GetRemoteEnforcerResponse create() => GetRemoteEnforcerResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetRemoteEnforcerResponse._();
+  @$core.override
+  GetRemoteEnforcerResponse createEmptyInstance() => GetRemoteEnforcerResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetRemoteEnforcerResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetRemoteEnforcerResponse>(GetRemoteEnforcerResponse.$_createMessage);
+  static GetRemoteEnforcerResponse? _defaultInstance;
+
+  /// Endpoint in use: the user URL when set, else the published one.
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+
+  /// True when url is the user URL.
+  @$pb.TagNumber(2)
+  $core.bool get isOverride => $_getBF(1);
+  @$pb.TagNumber(2)
+  set isOverride($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIsOverride() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIsOverride() => $_clearField(2);
+
+  /// Published endpoint of the network, or empty.
+  @$pb.TagNumber(3)
+  $core.String get defaultUrl => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set defaultUrl($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDefaultUrl() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDefaultUrl() => $_clearField(3);
+}
+
+class SetRemoteEnforcerRequest extends $pb.GeneratedMessage {
+  factory SetRemoteEnforcerRequest({
+    $core.String? url,
+  }) {
+    final result = SetRemoteEnforcerRequest._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  SetRemoteEnforcerRequest._();
+
+  factory SetRemoteEnforcerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerRequest()..mergeFromBuffer(data, registry);
+  factory SetRemoteEnforcerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetRemoteEnforcerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: SetRemoteEnforcerRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerRequest copyWith(void Function(SetRemoteEnforcerRequest) updates) =>
+      super.copyWith((message) => updates(message as SetRemoteEnforcerRequest)) as SetRemoteEnforcerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetRemoteEnforcerRequest() / SetRemoteEnforcerRequest.new instead')
+  static SetRemoteEnforcerRequest create() => SetRemoteEnforcerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetRemoteEnforcerRequest._();
+  @$core.override
+  SetRemoteEnforcerRequest createEmptyInstance() => SetRemoteEnforcerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetRemoteEnforcerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetRemoteEnforcerRequest>(SetRemoteEnforcerRequest.$_createMessage);
+  static SetRemoteEnforcerRequest? _defaultInstance;
+
+  /// New http or https endpoint. Empty clears the user URL.
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
+class SetRemoteEnforcerResponse extends $pb.GeneratedMessage {
+  factory SetRemoteEnforcerResponse({
+    $core.String? url,
+  }) {
+    final result = SetRemoteEnforcerResponse._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  SetRemoteEnforcerResponse._();
+
+  factory SetRemoteEnforcerResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerResponse()..mergeFromBuffer(data, registry);
+  factory SetRemoteEnforcerResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetRemoteEnforcerResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: SetRemoteEnforcerResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerResponse copyWith(void Function(SetRemoteEnforcerResponse) updates) =>
+      super.copyWith((message) => updates(message as SetRemoteEnforcerResponse)) as SetRemoteEnforcerResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetRemoteEnforcerResponse() / SetRemoteEnforcerResponse.new instead')
+  static SetRemoteEnforcerResponse create() => SetRemoteEnforcerResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetRemoteEnforcerResponse._();
+  @$core.override
+  SetRemoteEnforcerResponse createEmptyInstance() => SetRemoteEnforcerResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetRemoteEnforcerResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetRemoteEnforcerResponse>(SetRemoteEnforcerResponse.$_createMessage);
+  static SetRemoteEnforcerResponse? _defaultInstance;
+
+  /// Endpoint in use after the change.
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
 class GenerateWalletRequest extends $pb.GeneratedMessage {
   factory GenerateWalletRequest({
     $core.String? name,
@@ -1102,6 +1331,114 @@ class UnlockWalletResponse extends $pb.GeneratedMessage {
   static UnlockWalletResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<UnlockWalletResponse>(UnlockWalletResponse.$_createMessage);
   static UnlockWalletResponse? _defaultInstance;
+}
+
+class CheckWalletPasswordRequest extends $pb.GeneratedMessage {
+  factory CheckWalletPasswordRequest({
+    $core.String? password,
+  }) {
+    final result = CheckWalletPasswordRequest._();
+    if (password != null) result.password = password;
+    return result;
+  }
+
+  CheckWalletPasswordRequest._();
+
+  factory CheckWalletPasswordRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordRequest()..mergeFromBuffer(data, registry);
+  factory CheckWalletPasswordRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CheckWalletPasswordRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: CheckWalletPasswordRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'password')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordRequest copyWith(void Function(CheckWalletPasswordRequest) updates) =>
+      super.copyWith((message) => updates(message as CheckWalletPasswordRequest)) as CheckWalletPasswordRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CheckWalletPasswordRequest() / CheckWalletPasswordRequest.new instead')
+  static CheckWalletPasswordRequest create() => CheckWalletPasswordRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CheckWalletPasswordRequest._();
+  @$core.override
+  CheckWalletPasswordRequest createEmptyInstance() => CheckWalletPasswordRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CheckWalletPasswordRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckWalletPasswordRequest>(CheckWalletPasswordRequest.$_createMessage);
+  static CheckWalletPasswordRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get password => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set password($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPassword() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPassword() => $_clearField(1);
+}
+
+class CheckWalletPasswordResponse extends $pb.GeneratedMessage {
+  factory CheckWalletPasswordResponse({
+    $core.bool? correct,
+  }) {
+    final result = CheckWalletPasswordResponse._();
+    if (correct != null) result.correct = correct;
+    return result;
+  }
+
+  CheckWalletPasswordResponse._();
+
+  factory CheckWalletPasswordResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordResponse()..mergeFromBuffer(data, registry);
+  factory CheckWalletPasswordResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CheckWalletPasswordResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: CheckWalletPasswordResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'correct')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordResponse copyWith(void Function(CheckWalletPasswordResponse) updates) =>
+      super.copyWith((message) => updates(message as CheckWalletPasswordResponse)) as CheckWalletPasswordResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CheckWalletPasswordResponse() / CheckWalletPasswordResponse.new instead')
+  static CheckWalletPasswordResponse create() => CheckWalletPasswordResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CheckWalletPasswordResponse._();
+  @$core.override
+  CheckWalletPasswordResponse createEmptyInstance() => CheckWalletPasswordResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CheckWalletPasswordResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckWalletPasswordResponse>(CheckWalletPasswordResponse.$_createMessage);
+  static CheckWalletPasswordResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get correct => $_getBF(0);
+  @$pb.TagNumber(1)
+  set correct($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCorrect() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCorrect() => $_clearField(1);
 }
 
 class LockWalletRequest extends $pb.GeneratedMessage {
@@ -2221,11 +2558,15 @@ class UpdateWalletMetadataRequest extends $pb.GeneratedMessage {
     $core.String? walletId,
     $core.String? name,
     $core.String? gradientJson,
+    $core.List<$core.int>? picturePng,
+    $core.bool? removePicture,
   }) {
     final result = UpdateWalletMetadataRequest._();
     if (walletId != null) result.walletId = walletId;
     if (name != null) result.name = name;
     if (gradientJson != null) result.gradientJson = gradientJson;
+    if (picturePng != null) result.picturePng = picturePng;
+    if (removePicture != null) result.removePicture = removePicture;
     return result;
   }
 
@@ -2244,6 +2585,8 @@ class UpdateWalletMetadataRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'walletId')
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'gradientJson')
+    ..a<$core.List<$core.int>>(4, _omitFieldNames ? '' : 'picturePng', $pb.PbFieldType.OY)
+    ..aOB(5, _omitFieldNames ? '' : 'removePicture')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2292,6 +2635,26 @@ class UpdateWalletMetadataRequest extends $pb.GeneratedMessage {
   $core.bool hasGradientJson() => $_has(2);
   @$pb.TagNumber(3)
   void clearGradientJson() => $_clearField(3);
+
+  /// A new wallet picture as PNG. The server stores it and sets its path.
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get picturePng => $_getN(3);
+  @$pb.TagNumber(4)
+  set picturePng($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPicturePng() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPicturePng() => $_clearField(4);
+
+  /// Drops the wallet picture, so the generated avatar shows again.
+  @$pb.TagNumber(5)
+  $core.bool get removePicture => $_getBF(4);
+  @$pb.TagNumber(5)
+  set removePicture($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRemovePicture() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRemovePicture() => $_clearField(5);
 }
 
 class UpdateWalletMetadataResponse extends $pb.GeneratedMessage {
@@ -2330,6 +2693,114 @@ class UpdateWalletMetadataResponse extends $pb.GeneratedMessage {
   static UpdateWalletMetadataResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<UpdateWalletMetadataResponse>(UpdateWalletMetadataResponse.$_createMessage);
   static UpdateWalletMetadataResponse? _defaultInstance;
+}
+
+class GetWalletPictureRequest extends $pb.GeneratedMessage {
+  factory GetWalletPictureRequest({
+    $core.String? walletId,
+  }) {
+    final result = GetWalletPictureRequest._();
+    if (walletId != null) result.walletId = walletId;
+    return result;
+  }
+
+  GetWalletPictureRequest._();
+
+  factory GetWalletPictureRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureRequest()..mergeFromBuffer(data, registry);
+  factory GetWalletPictureRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWalletPictureRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetWalletPictureRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureRequest copyWith(void Function(GetWalletPictureRequest) updates) =>
+      super.copyWith((message) => updates(message as GetWalletPictureRequest)) as GetWalletPictureRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWalletPictureRequest() / GetWalletPictureRequest.new instead')
+  static GetWalletPictureRequest create() => GetWalletPictureRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetWalletPictureRequest._();
+  @$core.override
+  GetWalletPictureRequest createEmptyInstance() => GetWalletPictureRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetWalletPictureRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetWalletPictureRequest>(GetWalletPictureRequest.$_createMessage);
+  static GetWalletPictureRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get walletId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletId() => $_clearField(1);
+}
+
+class GetWalletPictureResponse extends $pb.GeneratedMessage {
+  factory GetWalletPictureResponse({
+    $core.List<$core.int>? png,
+  }) {
+    final result = GetWalletPictureResponse._();
+    if (png != null) result.png = png;
+    return result;
+  }
+
+  GetWalletPictureResponse._();
+
+  factory GetWalletPictureResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureResponse()..mergeFromBuffer(data, registry);
+  factory GetWalletPictureResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWalletPictureResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetWalletPictureResponse.$_createMessage)
+    ..a<$core.List<$core.int>>(1, _omitFieldNames ? '' : 'png', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureResponse copyWith(void Function(GetWalletPictureResponse) updates) =>
+      super.copyWith((message) => updates(message as GetWalletPictureResponse)) as GetWalletPictureResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWalletPictureResponse() / GetWalletPictureResponse.new instead')
+  static GetWalletPictureResponse create() => GetWalletPictureResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetWalletPictureResponse._();
+  @$core.override
+  GetWalletPictureResponse createEmptyInstance() => GetWalletPictureResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetWalletPictureResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetWalletPictureResponse>(GetWalletPictureResponse.$_createMessage);
+  static GetWalletPictureResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get png => $_getN(0);
+  @$pb.TagNumber(1)
+  set png($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPng() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPng() => $_clearField(1);
 }
 
 class DeleteWalletRequest extends $pb.GeneratedMessage {
@@ -6290,6 +6761,98 @@ class SetDraftCoinsRequest extends $pb.GeneratedMessage {
   /// The inputs of every saved transaction of this install. An empty list frees all.
   @$pb.TagNumber(1)
   $pb.PbList<FrozenOutpoint> get outpoints => $_getList(0);
+}
+
+class ListFrozenCoinsRequest extends $pb.GeneratedMessage {
+  factory ListFrozenCoinsRequest() => ListFrozenCoinsRequest._();
+
+  ListFrozenCoinsRequest._();
+
+  factory ListFrozenCoinsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsRequest()..mergeFromBuffer(data, registry);
+  factory ListFrozenCoinsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListFrozenCoinsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ListFrozenCoinsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsRequest copyWith(void Function(ListFrozenCoinsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListFrozenCoinsRequest)) as ListFrozenCoinsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListFrozenCoinsRequest() / ListFrozenCoinsRequest.new instead')
+  static ListFrozenCoinsRequest create() => ListFrozenCoinsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListFrozenCoinsRequest._();
+  @$core.override
+  ListFrozenCoinsRequest createEmptyInstance() => ListFrozenCoinsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListFrozenCoinsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListFrozenCoinsRequest>(ListFrozenCoinsRequest.$_createMessage);
+  static ListFrozenCoinsRequest? _defaultInstance;
+}
+
+class ListFrozenCoinsResponse extends $pb.GeneratedMessage {
+  factory ListFrozenCoinsResponse({
+    $core.Iterable<FrozenOutpoint>? frozen,
+    $core.Iterable<FrozenOutpoint>? drafts,
+  }) {
+    final result = ListFrozenCoinsResponse._();
+    if (frozen != null) result.frozen.addAll(frozen);
+    if (drafts != null) result.drafts.addAll(drafts);
+    return result;
+  }
+
+  ListFrozenCoinsResponse._();
+
+  factory ListFrozenCoinsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsResponse()..mergeFromBuffer(data, registry);
+  factory ListFrozenCoinsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListFrozenCoinsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ListFrozenCoinsResponse.$_createMessage)
+    ..pPM<FrozenOutpoint>(1, _omitFieldNames ? '' : 'frozen', subBuilder: FrozenOutpoint.$_createMessage)
+    ..pPM<FrozenOutpoint>(2, _omitFieldNames ? '' : 'drafts', subBuilder: FrozenOutpoint.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsResponse copyWith(void Function(ListFrozenCoinsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListFrozenCoinsResponse)) as ListFrozenCoinsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListFrozenCoinsResponse() / ListFrozenCoinsResponse.new instead')
+  static ListFrozenCoinsResponse create() => ListFrozenCoinsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListFrozenCoinsResponse._();
+  @$core.override
+  ListFrozenCoinsResponse createEmptyInstance() => ListFrozenCoinsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListFrozenCoinsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListFrozenCoinsResponse>(ListFrozenCoinsResponse.$_createMessage);
+  static ListFrozenCoinsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<FrozenOutpoint> get frozen => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<FrozenOutpoint> get drafts => $_getList(1);
 }
 
 class FrozenOutpoint extends $pb.GeneratedMessage {
@@ -13649,286 +14212,6 @@ class DeriveAddressesResponse extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get addresses => $_getList(0);
 }
 
-class ListEcxBurnsRequest extends $pb.GeneratedMessage {
-  factory ListEcxBurnsRequest({
-    $core.String? networkId,
-    $core.String? coreUrl,
-    $core.String? coreCookiePath,
-  }) {
-    final result = ListEcxBurnsRequest._();
-    if (networkId != null) result.networkId = networkId;
-    if (coreUrl != null) result.coreUrl = coreUrl;
-    if (coreCookiePath != null) result.coreCookiePath = coreCookiePath;
-    return result;
-  }
-
-  ListEcxBurnsRequest._();
-
-  factory ListEcxBurnsRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEcxBurnsRequest()..mergeFromBuffer(data, registry);
-  factory ListEcxBurnsRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEcxBurnsRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListEcxBurnsRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
-      createEmptyInstance: ListEcxBurnsRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'networkId')
-    ..aOS(2, _omitFieldNames ? '' : 'coreUrl')
-    ..aOS(3, _omitFieldNames ? '' : 'coreCookiePath')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListEcxBurnsRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListEcxBurnsRequest copyWith(void Function(ListEcxBurnsRequest) updates) =>
-      super.copyWith((message) => updates(message as ListEcxBurnsRequest)) as ListEcxBurnsRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListEcxBurnsRequest() / ListEcxBurnsRequest.new instead')
-  static ListEcxBurnsRequest create() => ListEcxBurnsRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ListEcxBurnsRequest._();
-  @$core.override
-  ListEcxBurnsRequest createEmptyInstance() => ListEcxBurnsRequest._();
-  @$core.pragma('dart2js:noInline')
-  static ListEcxBurnsRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListEcxBurnsRequest>(ListEcxBurnsRequest.$_createMessage);
-  static ListEcxBurnsRequest? _defaultInstance;
-
-  /// Burn network to list, "alphanet" or "betanet". Empty lists the running network.
-  @$pb.TagNumber(1)
-  $core.String get networkId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set networkId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasNetworkId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearNetworkId() => $_clearField(1);
-
-  /// RPC URL of a node on that network. Empty reads the network's esplora server.
-  @$pb.TagNumber(2)
-  $core.String get coreUrl => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set coreUrl($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasCoreUrl() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearCoreUrl() => $_clearField(2);
-
-  /// Path to the node's .cookie file.
-  @$pb.TagNumber(3)
-  $core.String get coreCookiePath => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set coreCookiePath($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasCoreCookiePath() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearCoreCookiePath() => $_clearField(3);
-}
-
-class EcxBurn extends $pb.GeneratedMessage {
-  factory EcxBurn({
-    $core.String? txid,
-    $fixnum.Int64? height,
-    $fixnum.Int64? burnSats,
-    $core.String? payoutAddress,
-    $fixnum.Int64? payoutSats,
-  }) {
-    final result = EcxBurn._();
-    if (txid != null) result.txid = txid;
-    if (height != null) result.height = height;
-    if (burnSats != null) result.burnSats = burnSats;
-    if (payoutAddress != null) result.payoutAddress = payoutAddress;
-    if (payoutSats != null) result.payoutSats = payoutSats;
-    return result;
-  }
-
-  EcxBurn._();
-
-  factory EcxBurn.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EcxBurn()..mergeFromBuffer(data, registry);
-  factory EcxBurn.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EcxBurn()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'EcxBurn',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
-      createEmptyInstance: EcxBurn.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'txid')
-    ..aInt64(2, _omitFieldNames ? '' : 'height')
-    ..aInt64(3, _omitFieldNames ? '' : 'burnSats')
-    ..aOS(4, _omitFieldNames ? '' : 'payoutAddress')
-    ..aInt64(5, _omitFieldNames ? '' : 'payoutSats')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EcxBurn clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EcxBurn copyWith(void Function(EcxBurn) updates) =>
-      super.copyWith((message) => updates(message as EcxBurn)) as EcxBurn;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EcxBurn() / EcxBurn.new instead')
-  static EcxBurn create() => EcxBurn._();
-  static $pb.GeneratedMessage $_createMessage() => EcxBurn._();
-  @$core.override
-  EcxBurn createEmptyInstance() => EcxBurn._();
-  @$core.pragma('dart2js:noInline')
-  static EcxBurn getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EcxBurn>(EcxBurn.$_createMessage);
-  static EcxBurn? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get txid => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set txid($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasTxid() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearTxid() => $_clearField(1);
-
-  /// 0 while the burn is in the mempool.
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get height => $_getI64(1);
-  @$pb.TagNumber(2)
-  set height($fixnum.Int64 value) => $_setInt64(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasHeight() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearHeight() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get burnSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set burnSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasBurnSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearBurnSats() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.String get payoutAddress => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set payoutAddress($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasPayoutAddress() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearPayoutAddress() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $fixnum.Int64 get payoutSats => $_getI64(4);
-  @$pb.TagNumber(5)
-  set payoutSats($fixnum.Int64 value) => $_setInt64(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasPayoutSats() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearPayoutSats() => $_clearField(5);
-}
-
-class ListEcxBurnsResponse extends $pb.GeneratedMessage {
-  factory ListEcxBurnsResponse({
-    $core.Iterable<EcxBurn>? burns,
-    $fixnum.Int64? totalBurnSats,
-    $fixnum.Int64? totalPayoutSats,
-    $fixnum.Int64? payoutAddressCount,
-    $core.String? csv,
-  }) {
-    final result = ListEcxBurnsResponse._();
-    if (burns != null) result.burns.addAll(burns);
-    if (totalBurnSats != null) result.totalBurnSats = totalBurnSats;
-    if (totalPayoutSats != null) result.totalPayoutSats = totalPayoutSats;
-    if (payoutAddressCount != null) result.payoutAddressCount = payoutAddressCount;
-    if (csv != null) result.csv = csv;
-    return result;
-  }
-
-  ListEcxBurnsResponse._();
-
-  factory ListEcxBurnsResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEcxBurnsResponse()..mergeFromBuffer(data, registry);
-  factory ListEcxBurnsResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEcxBurnsResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListEcxBurnsResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
-      createEmptyInstance: ListEcxBurnsResponse.$_createMessage)
-    ..pPM<EcxBurn>(1, _omitFieldNames ? '' : 'burns', subBuilder: EcxBurn.$_createMessage)
-    ..aInt64(2, _omitFieldNames ? '' : 'totalBurnSats')
-    ..aInt64(3, _omitFieldNames ? '' : 'totalPayoutSats')
-    ..aInt64(4, _omitFieldNames ? '' : 'payoutAddressCount')
-    ..aOS(5, _omitFieldNames ? '' : 'csv')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListEcxBurnsResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListEcxBurnsResponse copyWith(void Function(ListEcxBurnsResponse) updates) =>
-      super.copyWith((message) => updates(message as ListEcxBurnsResponse)) as ListEcxBurnsResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListEcxBurnsResponse() / ListEcxBurnsResponse.new instead')
-  static ListEcxBurnsResponse create() => ListEcxBurnsResponse._();
-  static $pb.GeneratedMessage $_createMessage() => ListEcxBurnsResponse._();
-  @$core.override
-  ListEcxBurnsResponse createEmptyInstance() => ListEcxBurnsResponse._();
-  @$core.pragma('dart2js:noInline')
-  static ListEcxBurnsResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListEcxBurnsResponse>(ListEcxBurnsResponse.$_createMessage);
-  static ListEcxBurnsResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $pb.PbList<EcxBurn> get burns => $_getList(0);
-
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get totalBurnSats => $_getI64(1);
-  @$pb.TagNumber(2)
-  set totalBurnSats($fixnum.Int64 value) => $_setInt64(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasTotalBurnSats() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearTotalBurnSats() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get totalPayoutSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set totalPayoutSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasTotalPayoutSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearTotalPayoutSats() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $fixnum.Int64 get payoutAddressCount => $_getI64(3);
-  @$pb.TagNumber(4)
-  set payoutAddressCount($fixnum.Int64 value) => $_setInt64(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasPayoutAddressCount() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearPayoutAddressCount() => $_clearField(4);
-
-  /// burn_amount,payout_address,payout_amount in coins.
-  @$pb.TagNumber(5)
-  $core.String get csv => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set csv($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasCsv() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearCsv() => $_clearField(5);
-}
-
 class PreviewWalletFromEntropyRequest extends $pb.GeneratedMessage {
   factory PreviewWalletFromEntropyRequest({
     $core.List<$core.int>? entropy,
@@ -15409,6 +15692,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     $core.String? error,
     $core.String? newestTxid,
     $fixnum.Int64? walletWrites,
+    $fixnum.Int64? holdWrites,
   }) {
     final result = WatchBalanceResponse._();
     if (walletId != null) result.walletId = walletId;
@@ -15418,6 +15702,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     if (error != null) result.error = error;
     if (newestTxid != null) result.newestTxid = newestTxid;
     if (walletWrites != null) result.walletWrites = walletWrites;
+    if (holdWrites != null) result.holdWrites = holdWrites;
     return result;
   }
 
@@ -15441,6 +15726,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'newestTxid')
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'walletWrites', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'holdWrites', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -15530,6 +15816,17 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
   $core.bool hasWalletWrites() => $_has(6);
   @$pb.TagNumber(7)
   void clearWalletWrites() => $_clearField(7);
+
+  /// Counts the changes of the frozen coins and of the coins of saved
+  /// transactions, as ListFrozenCoins gives them.
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get holdWrites => $_getI64(7);
+  @$pb.TagNumber(8)
+  set holdWrites($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHoldWrites() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHoldWrites() => $_clearField(8);
 }
 
 class CreateDepositRequest extends $pb.GeneratedMessage {
@@ -15844,6 +16141,16 @@ class WalletManagerServiceApi {
       _client.invoke<GetNodeModeResponse>(ctx, 'WalletManagerService', 'GetNodeMode', request, GetNodeModeResponse());
   $async.Future<SetNodeModeResponse> setNodeMode($pb.ClientContext? ctx, SetNodeModeRequest request) =>
       _client.invoke<SetNodeModeResponse>(ctx, 'WalletManagerService', 'SetNodeMode', request, SetNodeModeResponse());
+
+  /// Remote enforcer endpoint of the current network for light mode.
+  $async.Future<GetRemoteEnforcerResponse> getRemoteEnforcer(
+          $pb.ClientContext? ctx, GetRemoteEnforcerRequest request) =>
+      _client.invoke<GetRemoteEnforcerResponse>(
+          ctx, 'WalletManagerService', 'GetRemoteEnforcer', request, GetRemoteEnforcerResponse());
+  $async.Future<SetRemoteEnforcerResponse> setRemoteEnforcer(
+          $pb.ClientContext? ctx, SetRemoteEnforcerRequest request) =>
+      _client.invoke<SetRemoteEnforcerResponse>(
+          ctx, 'WalletManagerService', 'SetRemoteEnforcer', request, SetRemoteEnforcerResponse());
   $async.Future<GenerateWalletResponse> generateWallet($pb.ClientContext? ctx, GenerateWalletRequest request) => _client
       .invoke<GenerateWalletResponse>(ctx, 'WalletManagerService', 'GenerateWallet', request, GenerateWalletResponse());
   $async.Future<UnlockWalletResponse> unlockWallet($pb.ClientContext? ctx, UnlockWalletRequest request) => _client
@@ -15857,6 +16164,13 @@ class WalletManagerServiceApi {
   $async.Future<RemoveEncryptionResponse> removeEncryption($pb.ClientContext? ctx, RemoveEncryptionRequest request) =>
       _client.invoke<RemoveEncryptionResponse>(
           ctx, 'WalletManagerService', 'RemoveEncryption', request, RemoveEncryptionResponse());
+
+  /// Checks the wallet password and changes nothing. A wallet with no password
+  /// gives FailedPrecondition.
+  $async.Future<CheckWalletPasswordResponse> checkWalletPassword(
+          $pb.ClientContext? ctx, CheckWalletPasswordRequest request) =>
+      _client.invoke<CheckWalletPasswordResponse>(
+          ctx, 'WalletManagerService', 'CheckWalletPassword', request, CheckWalletPasswordResponse());
   $async.Future<ListWalletsResponse> listWallets($pb.ClientContext? ctx, ListWalletsRequest request) =>
       _client.invoke<ListWalletsResponse>(ctx, 'WalletManagerService', 'ListWallets', request, ListWalletsResponse());
   $async.Future<SwitchWalletResponse> switchWallet($pb.ClientContext? ctx, SwitchWalletRequest request) => _client
@@ -15865,6 +16179,12 @@ class WalletManagerServiceApi {
           $pb.ClientContext? ctx, UpdateWalletMetadataRequest request) =>
       _client.invoke<UpdateWalletMetadataResponse>(
           ctx, 'WalletManagerService', 'UpdateWalletMetadata', request, UpdateWalletMetadataResponse());
+
+  /// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  /// Empty when the wallet has none.
+  $async.Future<GetWalletPictureResponse> getWalletPicture($pb.ClientContext? ctx, GetWalletPictureRequest request) =>
+      _client.invoke<GetWalletPictureResponse>(
+          ctx, 'WalletManagerService', 'GetWalletPicture', request, GetWalletPictureResponse());
   $async.Future<DeleteWalletResponse> deleteWallet($pb.ClientContext? ctx, DeleteWalletRequest request) => _client
       .invoke<DeleteWalletResponse>(ctx, 'WalletManagerService', 'DeleteWallet', request, DeleteWalletResponse());
   $async.Future<DeleteAllWalletsResponse> deleteAllWallets($pb.ClientContext? ctx, DeleteAllWalletsRequest request) =>
@@ -15974,6 +16294,12 @@ class WalletManagerServiceApi {
   $async.Future<$1.Empty> setDraftCoins($pb.ClientContext? ctx, SetDraftCoinsRequest request) =>
       _client.invoke<$1.Empty>(ctx, 'WalletManagerService', 'SetDraftCoins', request, $1.Empty());
 
+  /// ListFrozenCoins names the coins the frontend froze and the inputs of the
+  /// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  $async.Future<ListFrozenCoinsResponse> listFrozenCoins($pb.ClientContext? ctx, ListFrozenCoinsRequest request) =>
+      _client.invoke<ListFrozenCoinsResponse>(
+          ctx, 'WalletManagerService', 'ListFrozenCoins', request, ListFrozenCoinsResponse());
+
   /// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   $async.Future<CreateDepositResponse> createDeposit($pb.ClientContext? ctx, CreateDepositRequest request) => _client
       .invoke<CreateDepositResponse>(ctx, 'WalletManagerService', 'CreateDeposit', request, CreateDepositResponse());
@@ -16026,10 +16352,6 @@ class WalletManagerServiceApi {
   $async.Future<DeriveAddressesResponse> deriveAddresses($pb.ClientContext? ctx, DeriveAddressesRequest request) =>
       _client.invoke<DeriveAddressesResponse>(
           ctx, 'WalletManagerService', 'DeriveAddresses', request, DeriveAddressesResponse());
-
-  /// ListEcxBurns lists every burn of the current eCash network, newest first.
-  $async.Future<ListEcxBurnsResponse> listEcxBurns($pb.ClientContext? ctx, ListEcxBurnsRequest request) => _client
-      .invoke<ListEcxBurnsResponse>(ctx, 'WalletManagerService', 'ListEcxBurns', request, ListEcxBurnsResponse());
 
   /// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
   /// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
 
-// Responses of the truthcoin 0.20.0 betanet seed node, with the votecoin
+// Responses of the truthcoin 0.20.0 seed node, with the votecoin
 // balance in the 1.0.0 unit form, decoded as the client decodes them.
 Map<String, dynamic> _decode(String raw) => jsonDecode(raw) as Map<String, dynamic>;
 
@@ -18,7 +18,7 @@ const _voteVoters =
 
 const _votePeriod =
     '{"period_id":7,"status":"Active","start_height":0,"end_height":0,"start_time":1792163238,'
-    '"end_time":1792249638,"decisions":[{"decision_id_hex":"860000","header":"betanet reaches block 972,000 '
+    '"end_time":1792249638,"decisions":[{"decision_id_hex":"860000","header":"eCash reaches block 972,000 '
     'before October 15, 2026","is_standard":true,"decision_type":"Binary"}],"stats":{"total_voters":0,'
     '"active_voters":0,"total_votes":0,"participation_rate":0.0},"consensus":null}';
 

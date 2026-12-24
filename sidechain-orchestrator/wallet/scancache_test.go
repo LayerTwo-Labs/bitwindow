@@ -61,7 +61,7 @@ func TestScanHistoryIsKeptPerNetwork(t *testing.T) {
 
 	const walletID = "wallet-1"
 	require.NoError(t, svc.saveElectrumScan("signet", walletID, scanWithAddress(walletID, "bc1qsignet", 100000), 900))
-	require.NoError(t, svc.saveElectrumScan("ecash", walletID, scanWithAddress(walletID, "bc1qdrynet", 250000), 40))
+	require.NoError(t, svc.saveElectrumScan("ecash", walletID, scanWithAddress(walletID, "bc1qecash", 250000), 40))
 
 	signet, ok := svc.loadElectrumScan("signet", walletID)
 	require.True(t, ok)
@@ -71,7 +71,7 @@ func TestScanHistoryIsKeptPerNetwork(t *testing.T) {
 
 	eCash, ok := svc.loadElectrumScan("ecash", walletID)
 	require.True(t, ok)
-	require.Equal(t, "bc1qdrynet", eCash.Addrs[0].Address)
+	require.Equal(t, "bc1qecash", eCash.Addrs[0].Address)
 	require.Equal(t, int64(250000), eCash.Addrs[0].UTXOs[0].Value)
 }
 
@@ -83,7 +83,7 @@ func TestSyncCheckpointRoundTrip(t *testing.T) {
 	require.False(t, ok, "no checkpoint before the first scan")
 
 	require.NoError(t, svc.saveElectrumScan("signet", walletID, scanWithAddress(walletID, "bc1qsignet", 1), 900))
-	require.NoError(t, svc.saveElectrumScan("ecash", walletID, scanWithAddress(walletID, "bc1qdrynet", 1), 40))
+	require.NoError(t, svc.saveElectrumScan("ecash", walletID, scanWithAddress(walletID, "bc1qecash", 1), 40))
 
 	tip, ok := svc.loadSyncCheckpoint("signet", walletID)
 	require.True(t, ok)
@@ -100,7 +100,7 @@ func TestDeleteScanClearsEveryNetwork(t *testing.T) {
 
 	const walletID = "wallet-1"
 	require.NoError(t, svc.saveElectrumScan("signet", walletID, scanWithAddress(walletID, "bc1qsignet", 1), 900))
-	require.NoError(t, svc.saveElectrumScan("ecash", walletID, scanWithAddress(walletID, "bc1qdrynet", 1), 40))
+	require.NoError(t, svc.saveElectrumScan("ecash", walletID, scanWithAddress(walletID, "bc1qecash", 1), 40))
 
 	svc.deleteElectrumScan(walletID)
 

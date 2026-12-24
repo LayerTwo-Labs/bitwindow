@@ -17,7 +17,6 @@ import (
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1/walletmanagerv1connect"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/localauth"
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/samber/lo"
 	"github.com/urfave/cli/v2"
 )
@@ -106,7 +105,6 @@ var walletCommand = &cli.Command{
 		walletTransactionsCommand,
 		walletUnspentCommand,
 		walletSendCommand,
-		newWalletBurnECXCommand(wallet.ECXBurnAddress, wallet.ECXBurnMinimumSats),
 		walletSignPSBTCommand,
 		walletTxCommand,
 		walletBumpFeeCommand,

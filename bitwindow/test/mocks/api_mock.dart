@@ -102,6 +102,9 @@ class MockBitwindowdAPI implements BitwindowAPI {
   }
 
   @override
+  Stream<WatchAddressBookResponse> watchAddressBook() => const Stream.empty();
+
+  @override
   Future<void> createAddressBookEntry(String label, String address, Direction direction) {
     return Future.value();
   }
@@ -449,9 +452,12 @@ class MockDrivechainAPI implements DrivechainAPI {
 
   ListDrivechainActivityResponse activity = ListDrivechainActivityResponse();
 
+  /// Answers [listDrivechainActivity] in place of [activity] when set.
+  Future<ListDrivechainActivityResponse> Function()? readActivity;
+
   @override
   Future<ListDrivechainActivityResponse> listDrivechainActivity() {
-    return Future.value(activity);
+    return readActivity?.call() ?? Future.value(activity);
   }
 }
 
@@ -475,6 +481,14 @@ class MockMiscAPI implements MiscAPI {
   Future<List<OPReturn>> listOPReturns(ListOPReturnRequest request) async {
     return [];
   }
+
+  /// The OP_RETURN texts that [listOPReturnTexts] gives, by txid.
+  Map<String, String> opReturnTexts = {};
+
+  @override
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids) async => {
+    for (final txid in txids) txid: ?opReturnTexts[txid],
+  };
 
   @override
   Future<BroadcastNewsResponse> broadcastNews(

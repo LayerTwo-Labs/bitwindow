@@ -1,3 +1,5 @@
+import 'package:sidechain_core/utils/bitcoin_address.dart';
+
 import 'dart:async';
 
 import 'dart:convert';
@@ -6,6 +8,7 @@ import 'package:path/path.dart' as path;
 import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart' show middleEllipsis;
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:bitwindow/widgets/combine_broadcast_modal.dart';
@@ -36,6 +39,21 @@ class TransactionRow {
     required this.hasWalletKeys,
     required this.walletHasSigned,
   });
+}
+
+/// The detail lines that name where [tx] pays: one Pays line per payee of a
+/// spend to many addresses, else one Destination line.
+List<(String, String)> recipientLines(MultisigTransaction tx) {
+  if (tx.payees.length < 2) {
+    return [('Destination:', displayAddress(tx.destination))];
+  }
+  return [
+    for (final p in tx.payees)
+      (
+        'Pays ${middleEllipsis(displayAddress(p.address), keep: 8)}',
+        '${satoshiToBTC(p.amountSats).toStringAsFixed(8)} ${activeTicker.symbol}',
+      ),
+  ];
 }
 
 class MultisigLoungeTab extends StatefulWidget {
@@ -480,8 +498,16 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
         const SailTableHeaderCell(name: 'Type'),
         SailTableHeaderCell(name: 'UTXOs', onSort: () => onSort('utxos')),
         const SailTableHeaderCell(name: 'TXID (If Broadcasted)'),
-        SailTableHeaderCell(name: 'Balance (${activeTicker.symbol})', alignment: Alignment.centerRight, onSort: () => onSort('balance')),
-        SailTableHeaderCell(name: 'Pending (${activeTicker.symbol})', alignment: Alignment.centerRight, onSort: () => onSort('pending')),
+        SailTableHeaderCell(
+          name: 'Balance (${activeTicker.symbol})',
+          alignment: Alignment.centerRight,
+          onSort: () => onSort('balance'),
+        ),
+        SailTableHeaderCell(
+          name: 'Pending (${activeTicker.symbol})',
+          alignment: Alignment.centerRight,
+          onSort: () => onSort('pending'),
+        ),
       ],
       rowBuilder: (context, row, selected) {
         final group = _sortedGroups[row];
@@ -628,7 +654,11 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
     SailTableHeaderCell(name: 'Type', onSort: () => onSort('type')),
     const SailTableHeaderCell(name: 'TXID'),
     SailTableHeaderCell(name: 'Confirmations', onSort: () => onSort('confirmations')),
-    SailTableHeaderCell(name: 'Amount (${activeTicker.symbol})', alignment: Alignment.centerRight, onSort: () => onSort('amount')),
+    SailTableHeaderCell(
+      name: 'Amount (${activeTicker.symbol})',
+      alignment: Alignment.centerRight,
+      onSort: () => onSort('amount'),
+    ),
   ];
 
   MultisigGroup _groupOf(MultisigTransaction tx) => widget.groups.firstWhere(
@@ -1270,7 +1300,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
                   label: 'Fee:',
                   value: '${transaction.fee.toStringAsFixed(8)} ${activeTicker.symbol}',
                 ),
-                DetailRow(label: 'Destination:', value: transaction.destination),
+                for (final (label, value) in recipientLines(transaction)) DetailRow(label: label, value: value),
                 DetailRow(
                   label: 'Created:',
                   value: _formatDateTime(transaction.created),
@@ -1799,8 +1829,16 @@ class _MultisigPanel extends StatelessWidget {
               children: [
                 SailDetailLine(wrap: true, label: 'Name', value: group.name),
                 SailDetailLine(wrap: true, label: 'ID', value: group.id.toUpperCase()),
-                SailDetailLine(wrap: true, label: 'Balance (${activeTicker.symbol})', value: group.balance.toStringAsFixed(8)),
-                SailDetailLine(wrap: true, label: 'Pending (${activeTicker.symbol})', value: group.pendingBalance.toStringAsFixed(8)),
+                SailDetailLine(
+                  wrap: true,
+                  label: 'Balance (${activeTicker.symbol})',
+                  value: group.balance.toStringAsFixed(8),
+                ),
+                SailDetailLine(
+                  wrap: true,
+                  label: 'Pending (${activeTicker.symbol})',
+                  value: group.pendingBalance.toStringAsFixed(8),
+                ),
                 SailDetailLine(wrap: true, label: 'UTXOs', value: group.utxos.toString()),
                 SailDetailLine(wrap: true, label: 'Total Keys', value: group.n.toString()),
                 SailDetailLine(wrap: true, label: 'Keys Required', value: group.m.toString()),
@@ -1882,7 +1920,7 @@ class _MultisigPanel extends StatelessWidget {
                 value: '${tx.amount.toStringAsFixed(8)} ${activeTicker.symbol}',
               ),
               SailDetailLine(wrap: true, label: 'Fee:', value: '${tx.fee.toStringAsFixed(8)} ${activeTicker.symbol}'),
-              SailDetailLine(wrap: true, label: 'Destination:', value: tx.destination),
+              for (final (label, value) in recipientLines(tx)) SailDetailLine(wrap: true, label: label, value: value),
               SailDetailLine(wrap: true, label: 'Created:', value: viewModel._formatDateTime(tx.created)),
               if (tx.txid != null) SailStackedDetail(monospace: false, label: 'Transaction ID:', value: tx.txid!),
               if (tx.confirmations > 0)

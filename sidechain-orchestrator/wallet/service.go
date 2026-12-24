@@ -70,6 +70,9 @@ type Service struct {
 	// broadcast, keyed txid:vout.
 	draftCoins map[string]bool
 
+	// holdWrites counts the changes of heldCoins and draftCoins.
+	holdWrites uint64
+
 	newSeeds newSeeds
 
 	// Callbacks
@@ -308,6 +311,10 @@ func (s *Service) Init() error {
 	}
 
 	if err := s.openElectrumDB(); err != nil {
+		return err
+	}
+
+	if err := s.loadHeldCoins(); err != nil {
 		return err
 	}
 
@@ -1175,8 +1182,7 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 		wallet.CreatedAt = birth
 	}
 	wallet.Gradient = nil
-	wallet.AccountIndex = accountIndex
-	wallet.DerivationPath = derivationPath
+	wallet.AccountIndex, wallet.DerivationPath = networkAccount(accountIndex, derivationPath, scriptType, s.keyParams())
 	wallet.ScriptType = scriptType
 	if err := s.checkNewKeys(wallet); err != nil {
 		return nil, err
@@ -1220,36 +1226,9 @@ func (s *Service) UnlockWallet(password string) error {
 
 	s.log.Info().Msg("attempting to unlock wallet")
 
-	meta, err := s.loadMetadata()
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("read encryption metadata: %w", err)
-	}
-	if err != nil || !meta.Encrypted {
-		s.log.Warn().Err(err).Bool("encrypted", meta.Encrypted).Msg("unlock failed: wallet is not encrypted")
-		return ErrNotEncrypted
-	}
-
-	salt, err := base64.StdEncoding.DecodeString(meta.Salt)
+	key, err := s.passwordKeyLocked(password)
 	if err != nil {
-		s.log.Error().Err(err).Msg("failed to decode salt from metadata")
-		return fmt.Errorf("decode salt: %w", err)
-	}
-
-	s.log.Debug().Int("iterations", meta.Iterations).Int("salt_len", len(salt)).Msg("deriving key for unlock")
-	key := DeriveKey(password, salt, meta.Iterations)
-
-	// Test password by trying to decrypt
-	data, err := os.ReadFile(s.walletFilePath())
-	if err != nil {
-		s.log.Error().Err(err).Str("path", s.walletFilePath()).Msg("failed to read wallet file for unlock")
-		return fmt.Errorf("read wallet file: %w", err)
-	}
-
-	s.log.Debug().Int("encrypted_data_len", len(data)).Msg("attempting decryption")
-	_, err = Decrypt(string(data), key)
-	if err != nil {
-		s.log.Warn().Msg("unlock failed: incorrect password (decryption failed)")
-		return ErrIncorrectPassword
+		return err
 	}
 
 	if err := s.protectPlaintextLeftoversLocked(key); err != nil {
@@ -1268,6 +1247,52 @@ func (s *Service) UnlockWallet(password string) error {
 	// The sidechains learn their wallet only now, so they reconcile on this.
 	s.notifyChanged()
 	return nil
+}
+
+// CheckPassword returns nil when password opens the encrypted wallet file. It
+// changes no state.
+func (s *Service) CheckPassword(password string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, err := s.passwordKeyLocked(password)
+	return err
+}
+
+// passwordKeyLocked derives the key of password and tests it on the wallet
+// file. Must be called with mu held.
+func (s *Service) passwordKeyLocked(password string) ([]byte, error) {
+	meta, err := s.loadMetadata()
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("read encryption metadata: %w", err)
+	}
+	if err != nil || !meta.Encrypted {
+		s.log.Warn().Err(err).Bool("encrypted", meta.Encrypted).Msg("password check failed: wallet is not encrypted")
+		return nil, ErrNotEncrypted
+	}
+
+	salt, err := base64.StdEncoding.DecodeString(meta.Salt)
+	if err != nil {
+		s.log.Error().Err(err).Msg("failed to decode salt from metadata")
+		return nil, fmt.Errorf("decode salt: %w", err)
+	}
+
+	s.log.Debug().Int("iterations", meta.Iterations).Int("salt_len", len(salt)).Msg("deriving key for the password check")
+	key := DeriveKey(password, salt, meta.Iterations)
+
+	// Test password by trying to decrypt
+	data, err := os.ReadFile(s.walletFilePath())
+	if err != nil {
+		s.log.Error().Err(err).Str("path", s.walletFilePath()).Msg("failed to read wallet file for the password check")
+		return nil, fmt.Errorf("read wallet file: %w", err)
+	}
+
+	s.log.Debug().Int("encrypted_data_len", len(data)).Msg("attempting decryption")
+	_, err = Decrypt(string(data), key)
+	if err != nil {
+		s.log.Warn().Msg("password check failed: incorrect password")
+		return nil, ErrIncorrectPassword
+	}
+	return key, nil
 }
 
 // LockWallet drops the decrypted wallets. Only an encrypted wallet can lock,
@@ -1678,6 +1703,9 @@ func (s *Service) DeleteWallet(walletID string) error {
 		return err
 	}
 	s.deleteElectrumScan(walletID)
+	if err := s.dropGoneWalletMetadataLocked(); err != nil {
+		return fmt.Errorf("wallet deleted, but metadata.json kept its balance: %w", err)
+	}
 	s.log.Info().Str("wallet_id", walletID).Int("remaining", len(s.wallets)).Msg("wallet deleted")
 	return nil
 }

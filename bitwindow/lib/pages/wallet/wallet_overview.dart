@@ -284,6 +284,9 @@ String transactionStatusDetail(WalletTransaction tx) {
     final left = tx.maturityConfirmations - tx.confirmations;
     return '$left block${left == 1 ? '' : 's'} left';
   }
+  if (tx.hasDepositRequest()) {
+    return tx.confirmations == 0 ? 'unconfirmed' : 'confirmed';
+  }
   return confirmationsText(tx.confirmations);
 }
 
@@ -304,17 +307,17 @@ SailStatusTone transactionTone(WalletTransaction tx) {
 /// The one main action of a transaction panel, or null.
 enum TransactionPrimary { sendAgain, cancelBid, bumpFee, accelerate }
 
-TransactionPrimary? transactionPrimary(WalletTransaction tx) {
+TransactionPrimary? transactionPrimary(WalletTransaction tx, {required bool walletSigns}) {
   if (canSendAgain(tx)) {
     return TransactionPrimary.sendAgain;
   }
   if (canCancelBid(tx)) {
     return TransactionPrimary.cancelBid;
   }
-  if (canBumpFee(tx)) {
+  if (canBumpFee(tx, walletSigns: walletSigns)) {
     return TransactionPrimary.bumpFee;
   }
-  if (canAccelerate(tx)) {
+  if (canAccelerate(tx, walletSigns: walletSigns)) {
     return TransactionPrimary.accelerate;
   }
   return null;
@@ -373,7 +376,7 @@ List<SailMenuEntity> transactionMenuItems(
         },
         child: SailText.primary12('Cancel bid'),
       ),
-    if (canBumpFee(entry) && skip != TransactionPrimary.bumpFee)
+    if (canBumpFee(entry, walletSigns: model.walletSigns) && skip != TransactionPrimary.bumpFee)
       SailMenuItem(
         onSelected: () async {
           await model.openBumpFee(context, entry);
@@ -382,7 +385,7 @@ List<SailMenuEntity> transactionMenuItems(
       ),
     // CPFP - accelerate an unconfirmed incoming tx whose
     // output this wallet can spend (RBF can't bump it).
-    if (canAccelerate(entry) && skip != TransactionPrimary.accelerate)
+    if (canAccelerate(entry, walletSigns: model.walletSigns) && skip != TransactionPrimary.accelerate)
       SailMenuItem(
         onSelected: () async {
           await model.accelerateCpfp(context, entry);
@@ -406,10 +409,10 @@ class TransactionSidePanel extends StatelessWidget {
     final theme = SailTheme.of(context);
     final formatter = GetIt.I<FormatterProvider>();
     final net = walletNetSats(tx);
-    final primary = transactionPrimary(tx);
+    final primary = transactionPrimary(tx, walletSigns: model.walletSigns);
     final time = tx.confirmationTime.timestamp.toDateTime().toLocal();
     final detail = transactionStatusDetail(tx);
-    final addresses = transactionAddresses(tx);
+    final addresses = shownTransactionAddresses(tx);
 
     return SailSidePanel(
       title: transactionTitle(tx),
@@ -466,7 +469,7 @@ class TransactionSidePanel extends StatelessWidget {
             title: 'Details',
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             children: [
-              SailDetailLine(label: 'Date', value: walletDetailDate(time), wrap: true, gap: 16),
+              SailDetailLine(label: 'Date', value: formatTime(time), wrap: true, gap: 16),
               if (addresses.isNotEmpty)
                 SailDetailLine(
                   label: net > 0 ? 'Address' : 'To',
@@ -474,6 +477,8 @@ class TransactionSidePanel extends StatelessWidget {
                   wrap: true,
                   gap: 16,
                 ),
+              if (tx.opReturnText.isNotEmpty)
+                SailDetailLine(label: opReturnLabel, value: tx.opReturnText, wrap: true, gap: 16),
               SailDetailLine(label: 'TXID', value: walletShortId(tx.txid), wrap: true, gap: 16),
               if (tx.feeSats > 0)
                 SailDetailLine(label: 'Fee', value: formatter.formatSats(tx.feeSats.toInt()), wrap: true, gap: 16),
@@ -579,10 +584,12 @@ class OverviewLoadingSkeleton extends StatelessWidget {
   }
 }
 
-/// Only a transaction that waits for a block can carry a replacement. Whether
-/// this wallet signs its inputs comes from the backend preview, because a
-/// self-send and a consolidation both read as amount zero here.
-bool canBumpFee(WalletTransaction tx) => tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
+/// Only a transaction that waits for a block can carry a replacement, and only
+/// a wallet that signs alone can build one. Whether this wallet signs its
+/// inputs comes from the backend preview, because a self-send and a
+/// consolidation both read as amount zero here.
+bool canBumpFee(WalletTransaction tx, {required bool walletSigns}) =>
+    walletSigns && tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
 
 /// A transaction the node dropped can go to the node again, with its dropped parents.
 bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
@@ -591,9 +598,9 @@ bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
 /// can take it. A replacement is the only way back to the coins.
 bool canCancelBid(WalletTransaction tx) => tx.hasBmmBid() && tx.bmmBid.lost && !tx.abandoned;
 
-/// An unconfirmed payment to this wallet can pay for its own confirmation with a child.
-bool canAccelerate(WalletTransaction tx) =>
-    tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && tx.receivedSatoshi > tx.sentSatoshi;
+/// An unconfirmed payment to a wallet that signs alone can pay for its own confirmation with a child.
+bool canAccelerate(WalletTransaction tx, {required bool walletSigns}) =>
+    walletSigns && tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && tx.receivedSatoshi > tx.sentSatoshi;
 
 /// What the status cell of an abandoned transaction tells on hover.
 const String abandonedHint = 'The chain dropped this transaction. It does not count in your balance.';
@@ -625,8 +632,7 @@ String transactionStatus(WalletTransaction tx) {
     return tx.bmmBid.lost ? 'BMM bid \u00b7 lost' : 'BMM bid \u00b7 slot ${tx.bmmBid.slot}';
   }
   if (tx.hasDepositRequest()) {
-    final state = tx.confirmations == 0 ? 'unconfirmed' : 'confirmed';
-    return 'Deposit \u00b7 slot ${tx.depositRequest.slot} \u00b7 $state';
+    return 'Deposit \u00b7 slot ${tx.depositRequest.slot}';
   }
   if (tx.immature) {
     return 'Maturing (${tx.confirmations}/${tx.maturityConfirmations})';
@@ -634,17 +640,22 @@ String transactionStatus(WalletTransaction tx) {
   return tx.confirmations == 0 ? 'Unconfirmed' : 'Confirmed';
 }
 
+/// The status of [tx] on one line, for a CSV or a label and value row.
+String transactionStatusLine(WalletTransaction tx) =>
+    tx.hasDepositRequest() ? '${transactionStatus(tx)} \u00b7 ${transactionStatusDetail(tx)}' : transactionStatus(tx);
+
 /// [net] sats with its sign, as the history shows an amount.
 String signedAmount(int net, String Function(int sats) format) => '${net > 0 ? '+' : '-'}${format(net.abs())}';
 
 /// What [tx] did to this wallet, as label and value rows.
 List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProvider formatter) {
-  final addresses = transactionAddresses(tx);
+  final addresses = shownTransactionAddresses(tx);
   return [
-    ('Date', formatDate(tx.confirmationTime.timestamp.toDateTime().toLocal())),
-    ('Status', transactionStatus(tx)),
+    ('Date', formatTime(tx.confirmationTime.timestamp.toDateTime().toLocal())),
+    ('Status', transactionStatusLine(tx)),
     ('Amount', signedAmount(walletNetSats(tx), formatter.formatSats)),
     if (addresses.isNotEmpty) (addresses.length == 1 ? 'Address' : 'Addresses', addresses.join('\n')),
+    if (tx.opReturnText.isNotEmpty) (opReturnLabel, tx.opReturnText),
     if (tx.note.isNotEmpty) ('Note', tx.note),
   ];
 }
@@ -663,6 +674,7 @@ String transactionsCsv(List<WalletTransaction> transactions) {
     'Fee (sats)',
     'Note',
     'Block Height',
+    opReturnLabel,
   ];
 
   final rows = <List<String>>[headers];
@@ -676,14 +688,15 @@ String transactionsCsv(List<WalletTransaction> transactions) {
       date,
       tx.txid,
       transactionDirection(tx),
-      transactionStatus(tx),
-      transactionAddresses(tx).join('; '),
+      transactionStatusLine(tx),
+      shownTransactionAddresses(tx).join('; '),
       tx.addressLabel,
       amountBTC,
       netAmount.toString(),
       tx.feeSats.toString(),
       tx.note,
       tx.confirmations == 0 ? '' : tx.confirmationTime.height.toString(),
+      csvLiteral(tx.opReturnText),
     ]);
   }
 
@@ -693,9 +706,15 @@ String transactionsCsv(List<WalletTransaction> transactions) {
 /// What the history says when it shows no row.
 String historyEmptyText({required bool filtered}) => filtered ? 'No transactions match' : 'No transactions yet';
 
+/// The name of the data output of a transaction, as the history shows it.
+const String opReturnLabel = 'OP_RETURN';
+
 /// The address cell of a history row: a short address, the label where it has
-/// one, and the count of the other addresses.
+/// one, and the count of the other addresses. A row with no address shows its OP_RETURN text.
 String historyAddressText(WalletTransaction tx) {
+  if (tx.address.isEmpty && tx.opReturnText.isNotEmpty) {
+    return '$opReturnLabel \u00b7 ${tx.opReturnText}';
+  }
   final address = middleEllipsis(displayAddress(tx.address), keep: 10);
   final labelled = tx.addressLabel.isEmpty ? address : '$address (${tx.addressLabel})';
   final others = tx.payments.map((payment) => payment.address).toSet().length - 1;
@@ -877,7 +896,9 @@ class _TransactionTableState extends State<TransactionTable> {
                       SailTableCell(
                         value: historyAddressText(entry),
                         padding: _cellPadding,
-                        copyValue: transactionAddresses(entry).join('\n'),
+                        copyValue: entry.address.isEmpty
+                            ? entry.opReturnText
+                            : shownTransactionAddresses(entry).join('\n'),
                         maxColumnWidth: _historyAddressWidth,
                         child: SailText.primary13(
                           historyAddressText(entry),
@@ -887,8 +908,8 @@ class _TransactionTableState extends State<TransactionTable> {
                         ),
                       ),
                     SailTableCell(
-                      value: walletRowDate(time),
-                      secondaryValue: walletRowTime(time),
+                      value: formatDay(time),
+                      secondaryValue: formatClock(time),
                       padding: _cellPadding,
                       textColor: muted,
                     ),
@@ -973,8 +994,8 @@ class _TransactionTableState extends State<TransactionTable> {
                         final time = entry.confirmationTime.timestamp.toDateTime().toLocal();
                         return [
                           SailTableCell(
-                            value: walletRowDate(time),
-                            secondaryValue: walletRowTime(time),
+                            value: formatDay(time),
+                            secondaryValue: formatClock(time),
                             textColor: muted,
                             width: _phoneDateWidth,
                             padding: _phoneCellPadding,
@@ -1172,6 +1193,9 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   /// Coinbase coins that cannot be spent yet.
   int get maturingSats => btcToSatoshi(_balanceProvider.maturingBalance);
 
+  /// The active wallet signs a replacement or a child alone. True until the wallet list loads.
+  bool get walletSigns => _walletReader.activeWallet?.signsAlone ?? true;
+
   Timer? _refreshTimer;
   String? _statsWalletId;
   int _statsRead = 0;
@@ -1204,6 +1228,7 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
     track('balanceSats', balanceSats);
     track('pendingSats', pendingSats);
     track('maturingSats', maturingSats);
+    track('walletSigns', walletSigns);
     notifyIfChanged();
   }
 
@@ -1224,6 +1249,7 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   void _onWalletChanged() {
     final walletId = _walletReader.activeWalletId;
     if (_statsWalletId == walletId) {
+      _onChange();
       return;
     }
     _statsWalletId = walletId;

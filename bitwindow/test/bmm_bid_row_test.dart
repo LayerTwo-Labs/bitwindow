@@ -30,10 +30,20 @@ void main() {
       expect(transactionStatus(_tx(bid: _bid(lost: true))), 'BMM bid · lost');
     });
 
-    test('a deposit request names its slot and whether it confirmed', () {
+    test('a deposit request names its slot, and the second line says whether it confirmed', () {
       final deposit = DepositRequest(slot: 9, destination: 'addr');
-      expect(transactionStatus(_tx(deposit: deposit)), 'Deposit · slot 9 · unconfirmed');
-      expect(transactionStatus(_tx(confirmations: 2, deposit: deposit)), 'Deposit · slot 9 · confirmed');
+      expect(transactionStatus(_tx(deposit: deposit)), 'Deposit · slot 9');
+      expect(transactionStatusDetail(_tx(deposit: deposit)), 'unconfirmed');
+      expect(transactionStatus(_tx(confirmations: 2, deposit: deposit)), 'Deposit · slot 9');
+      expect(transactionStatusDetail(_tx(confirmations: 2, deposit: deposit)), 'confirmed');
+    });
+
+    test('the CSV and the row list keep the deposit state on one line', () {
+      final deposit = DepositRequest(slot: 9, destination: 'addr');
+      final csv = transactionsCsv([_tx(deposit: deposit), _tx(confirmations: 2, deposit: deposit)]).split('\r\n');
+      expect(csv[1].split(',')[3], 'Deposit · slot 9 · unconfirmed');
+      expect(csv[2].split(',')[3], 'Deposit · slot 9 · confirmed');
+      expect(transactionStatusLine(_tx(confirmations: 2)), 'Confirmed');
     });
   });
 
@@ -49,8 +59,8 @@ void main() {
     // A raise rebuilds the M8 for a live round. A lost bid has no round left,
     // so the row offers the cancel in its place.
     test('a lost bid offers the cancel rather than the bump', () {
-      expect(canBumpFee(_tx(bid: _bid(lost: true))), isFalse);
-      expect(canBumpFee(_tx(bid: _bid(lost: false))), isTrue);
+      expect(canBumpFee(_tx(bid: _bid(lost: true)), walletSigns: true), isFalse);
+      expect(canBumpFee(_tx(bid: _bid(lost: false)), walletSigns: true), isTrue);
     });
   });
 }

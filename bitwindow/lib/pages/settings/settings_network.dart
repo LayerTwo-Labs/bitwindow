@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:bitwindow/pages/settings/network_swap_page.dart';
 import 'package:bitwindow/routing/router.dart';
-import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
-import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
 import 'package:bitwindow/widgets/node_mode_chip.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
@@ -364,17 +362,6 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                 },
               ),
             ),
-            if (_confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH)
-              SailSettingsRow(
-                label: 'ECX migration',
-                description: 'Preview an upgrade or resume a saved migration',
-                trailing: SailButton(
-                  label: 'Open',
-                  small: true,
-                  variant: ButtonVariant.secondary,
-                  onPressed: () async => openECashUpgrade(context),
-                ),
-              ),
             if (showDataDir)
               SailSettingsRow(
                 label: 'Data directory',
@@ -569,9 +556,7 @@ Future<void> swapNetworkWithDatadirPrompt(
   BitcoinNetwork network, {
   String networkId = '',
 }) async {
-  // An eCash id change keeps the slot, so compare the id too or a switch from
-  // one eCash fork to another reads as a no-op.
-  if (provider.network == network && (networkId.isEmpty || networkId == provider.ecashNetworkId)) {
+  if (provider.network == network) {
     return;
   }
 
@@ -591,59 +576,13 @@ Future<void> swapNetworkWithDatadirPrompt(
   if (!context.mounted) {
     return;
   }
-  var targetId = networkId;
-  if (network == BitcoinNetwork.BITCOIN_NETWORK_ECASH) {
-    final migration = await planECashMigration(provider, targetId, plan: plan);
-    if (migration != null) {
-      if (!context.mounted) {
-        return;
-      }
-      await openECashMigration(
-        context,
-        fromId: migration.chainId.isEmpty ? migration.fromId : migration.chainId,
-        toId: targetId,
-      );
-      return;
-    }
-    if (!context.mounted) {
-      return;
-    }
-    final outcome = await confirmPendingECashUpgrade(context);
-    if (outcome == ECashUpgradeOutcome.cancelled) {
-      return;
-    }
-    // An applied upgrade is the switch itself only when eCash already ran.
-    // From another network it records the generation and leaves the active
-    // network alone, so the move below still has to happen — on the generation
-    // the user just confirmed, not the row they started from.
-    if (outcome == ECashUpgradeOutcome.applied) {
-      if (provider.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH) {
-        return;
-      }
-      if (provider.ecashNetworkId.isNotEmpty) {
-        targetId = provider.ecashNetworkId;
-      }
-    }
-    if (!context.mounted) {
-      return;
-    }
-    // The pending prompt only fires for a published upgrade. A pick made from
-    // the dropdown moves the chain just as much, so it asks too.
-    if (!await confirmECashSwitch(context, targetId)) {
-      return;
-    }
-  }
-
-  if (!context.mounted) {
-    return;
-  }
   await Navigator.of(context).push<bool>(
     sailRoute(
       builder: (_) => NetworkSwapPage(
         fromNetwork: provider.network,
         toNetwork: network,
         dataDir: dataDir,
-        networkId: targetId,
+        networkId: networkId,
       ),
     ),
   );

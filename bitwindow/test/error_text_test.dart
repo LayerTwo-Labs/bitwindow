@@ -11,6 +11,15 @@ void main() {
     );
   });
 
+  test('each backend error gives its message as a sentence, with no class name', () {
+    expect(errorText(WalletException('slot 9 holds no active sidechain')), 'Slot 9 holds no active sidechain');
+    expect(errorText(MultisigException('could not sign')), 'Could not sign');
+  });
+
+  test('a backend error in a text shows only its message', () {
+    expect('Failed: ${UtilsException('bad uri')}', 'Failed: bad uri');
+  });
+
   test('another error gives its text', () {
     expect(errorText(StateError('no wallet')), 'Bad state: no wallet');
   });

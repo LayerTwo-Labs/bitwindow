@@ -89,3 +89,43 @@ class CommaReplacerInputFormatter extends TextInputFormatter {
     );
   }
 }
+
+/// Keeps only digits and groups them in threes with a space, as in "6 000 000".
+class ThousandSpacerInputFormatter extends TextInputFormatter {
+  /// The number in [text], with the spaces removed. Null when [text] holds no number.
+  static int? parse(String text) => int.tryParse(text.replaceAll(RegExp(r'\s'), ''));
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final cursor = newValue.selection.isValid ? newValue.selection.end : newValue.text.length;
+    var digits = _digits(newValue.text);
+    var digitsBefore = _digits(newValue.text.substring(0, cursor)).length;
+    final removedOneSpace =
+        oldValue.selection.isCollapsed &&
+        digits == _digits(oldValue.text) &&
+        newValue.text.length == oldValue.text.length - 1;
+    if (removedOneSpace) {
+      final backspace = newValue.selection.end == oldValue.selection.end - 1;
+      // A backspace on a space removes the digit before it, a delete the digit after it.
+      if (backspace && digitsBefore > 0) {
+        digits = digits.substring(0, digitsBefore - 1) + digits.substring(digitsBefore);
+        digitsBefore--;
+      } else if (!backspace && digitsBefore < digits.length) {
+        digits = digits.substring(0, digitsBefore) + digits.substring(digitsBefore + 1);
+      }
+    }
+    final text = formatWithThousandSpacers(digits);
+    var offset = 0;
+    for (var seen = 0; offset < text.length && seen < digitsBefore; offset++) {
+      if (text[offset] != ' ') {
+        seen++;
+      }
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+
+  static String _digits(String text) => text.replaceAll(RegExp(r'\D'), '');
+}

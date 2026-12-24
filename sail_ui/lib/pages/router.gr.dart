@@ -17,7 +17,6 @@ import 'package:auto_route/auto_route.dart' as _i21;
 import 'package:collection/collection.dart' as _i26;
 import 'package:flutter/foundation.dart' as _i27;
 import 'package:flutter/material.dart' as _i22;
-import 'package:logger/logger.dart' as _i25;
 import 'package:sail_ui/pages/bitcoin_conf_editor_page.dart' as _i2;
 import 'package:sail_ui/pages/coming_soon_page.dart' as _i4;
 import 'package:sail_ui/pages/console_tab_page.dart' as _i5;
@@ -386,70 +385,18 @@ class ParentChainRoute extends _i21.PageRouteInfo<void> {
 
 /// generated route for
 /// [_i1.RestoreWalletPage]
-class RestoreWalletRoute extends _i21.PageRouteInfo<RestoreWalletRouteArgs> {
-  RestoreWalletRoute({
-    _i22.Key? key,
-    required _i24.Future<void> Function(_i25.Logger) bootBinaries,
-    required List<_i23.Binary> binariesToStop,
-    List<_i21.PageRouteInfo>? children,
-  }) : super(
-         RestoreWalletRoute.name,
-         args: RestoreWalletRouteArgs(
-           key: key,
-           bootBinaries: bootBinaries,
-           binariesToStop: binariesToStop,
-         ),
-         initialChildren: children,
-       );
+class RestoreWalletRoute extends _i21.PageRouteInfo<void> {
+  const RestoreWalletRoute({List<_i21.PageRouteInfo>? children})
+    : super(RestoreWalletRoute.name, initialChildren: children);
 
   static const String name = 'RestoreWalletRoute';
 
   static _i21.PageInfo page = _i21.PageInfo(
     name,
     builder: (data) {
-      final args = data.argsAs<RestoreWalletRouteArgs>();
-      return _i1.RestoreWalletPage(
-        key: args.key,
-        bootBinaries: args.bootBinaries,
-        binariesToStop: args.binariesToStop,
-      );
+      return const _i1.RestoreWalletPage();
     },
   );
-}
-
-class RestoreWalletRouteArgs {
-  const RestoreWalletRouteArgs({
-    this.key,
-    required this.bootBinaries,
-    required this.binariesToStop,
-  });
-
-  final _i22.Key? key;
-
-  final _i24.Future<void> Function(_i25.Logger) bootBinaries;
-
-  final List<_i23.Binary> binariesToStop;
-
-  @override
-  String toString() {
-    return 'RestoreWalletRouteArgs{key: $key, bootBinaries: $bootBinaries, binariesToStop: $binariesToStop}';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! RestoreWalletRouteArgs) return false;
-    return key == other.key &&
-        const _i26.ListEquality<_i23.Binary>().equals(
-          binariesToStop,
-          other.binariesToStop,
-        );
-  }
-
-  @override
-  int get hashCode =>
-      key.hashCode ^
-      const _i26.ListEquality<_i23.Binary>().hash(binariesToStop);
 }
 
 /// generated route for

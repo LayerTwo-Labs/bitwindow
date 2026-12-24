@@ -2,6 +2,7 @@ package misc_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -245,7 +246,7 @@ func TestService_NewsShowsAtOnce(t *testing.T) {
 		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
 		story := seededStory(t, cli, topic)
 
-		payload := signedComment(t, db, lo.Must(coinnews.ParseItemID(story)), "from the mempool")
+		payload := signedComment(t, db, lo.Must(coinnews.ParseItemID(story)), "mempool")
 		require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
 			{TxID: strings.Repeat("ab", 32), Data: payload, Fee: btcutil.Amount(500)},
 		}))
@@ -255,6 +256,34 @@ func TestService_NewsShowsAtOnce(t *testing.T) {
 		require.Len(t, thread.Comments, 1)
 		assert.True(t, thread.Comments[0].Pending)
 	})
+}
+
+func TestService_ListComments_PendingBreaksStoryRules(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic := validTopicID()
+	seedCurrentTopic(t, t.Context(), db, topic, "Topic", 50)
+	seedCurrentNews(t, t.Context(), db, topic, "Twenty characters ok", "", 1, time.Now())
+	height := uint32(101)
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+		{Height: &height, TxID: fmt.Sprintf("%064x", 1001), Data: []byte("story"), Fee: 3000},
+	}))
+	orch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
+	apitests.ExpectOrchestratorReads(orch)
+	cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+	story := lo.Must(coinnews.ParseItemID(seededStory(t, cli, topic)))
+
+	lowFee := fmt.Sprintf("%064x", 9001)
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+		{TxID: fmt.Sprintf("%064x", 9000), Data: signedComment(t, db, story, "pays the story fee"), Fee: 3000},
+		{TxID: lowFee, Data: signedComment(t, db, story, "pays less"), Fee: 249},
+		{TxID: fmt.Sprintf("%064x", 9002), Data: signedComment(t, db, story, "twenty-one characters"), Fee: 3000},
+		{TxID: fmt.Sprintf("%064x", 9003), Data: signedComment(t, db, lo.Must(cnstore.ItemIDOf(lowFee, 0)), "reply"), Fee: 3000},
+	}))
+
+	thread, err := cli.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story.String()})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pays the story fee"}, lo.Map(thread.Comments, func(c *miscv1.Comment, _ int) string { return c.Body }))
 }
 
 func TestService_PendingChunkedStory(t *testing.T) {

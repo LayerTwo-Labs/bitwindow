@@ -34,6 +34,7 @@ import (
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
 	enforcerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
 	explorerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/explorer/v1/explorerv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/localauth/v1/localauthv1connect"
 	mempoolrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1/mempoolv1connect"
 	multisigloungerpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/multisiglounge/v1/multisigloungev1connect"
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
@@ -62,6 +63,7 @@ import (
 	zsidesvc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain/zside"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet/bip47state"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/webui"
 )
 
 // hwiWarmDelay is the wait after the listener starts before the hardware
@@ -98,6 +100,16 @@ type Config struct {
 	// AppRuns names the binaries that the app runs in its own process, through
 	// WatchAppRuns. Empty starts every binary as a child process.
 	AppRuns []string
+	// WebDir holds the static export of the browser UI. Empty serves no UI.
+	WebDir string
+	// WebPlaintext allows the web UI in plain HTTP on a listener that is not
+	// loopback.
+	WebPlaintext bool
+	// BitwindowdURL is the bitwindowd origin that the web UI calls.
+	BitwindowdURL string
+	// AllowedHosts are more Host names the listener answers, such as a
+	// Tailscale MagicDNS name or a proxy name.
+	AllowedHosts []string
 }
 
 // Run serves drivechaind until ctx ends or a shutdown drain completes.
@@ -116,6 +128,21 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	listenAddr := cfg.ListenAddr
 	bitwindowDir := cfg.BitwindowDir
 	localAuth := cfg.LocalAuth
+
+	if err := checkListenAuth(listenAddr, localAuth); err != nil {
+		return err
+	}
+	if err := checkWebListen(listenAddr, cfg.WebDir, localAuth, cfg.WebPlaintext); err != nil {
+		return err
+	}
+
+	var web *webui.Handler
+	if cfg.WebDir != "" {
+		web, err = webui.New(cfg.WebDir, cfg.BitwindowdURL)
+		if err != nil {
+			return err
+		}
+	}
 
 	if err := config.SetRegtestEndpoints(cfg.Regtest); err != nil {
 		return err
@@ -178,16 +205,11 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	orch.StartReleaseChecks(ctx)
 
-	// Local RPC auth (bitcoind-style cookie). When enabled, a fresh token is
-	// written once this process owns the listener (see WriteCookie below) — it
-	// overwrites any stale one, so we never delete the cookie out from under a
-	// client. When disabled, drop any leftover cookie so nothing presents it.
-	// authIC is added to every handler below, so all endpoints are authed
-	// uniformly.
-	authIC := localauth.Interceptor("")
+	// Local RPC auth (bitcoind-style cookie). When enabled, the token is kept
+	// or written once this process owns the listener (see KeepCookie below).
+	// When disabled, drop any leftover cookie so nothing presents it.
 	authDir := ""
 	if localAuth {
-		authIC = localauth.Interceptor(bitwindowDir)
 		authDir = bitwindowDir
 	} else if err := localauth.RemoveCookie(bitwindowDir); err != nil {
 		log.Warn().Err(err).Msg("could not clear stale local auth cookie")
@@ -238,22 +260,24 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 	orch.WalletSvc = walletSvc
 
-	// A saved job that stopped in its download changed no file, but it refuses every node start.
-	if err := orch.DropUnstartedECashMigration(); err != nil {
-		return fmt.Errorf("drop the unstarted ECX migration: %w", err)
+	// guard checks every endpoint below, so all endpoints are authed uniformly.
+	sessions := localauth.NewSessions(time.Now)
+	if localAuth {
+		sessions, err = localauth.LoadSessions(localauth.SessionsPath(bitwindowDir, "drivechaind"), time.Now)
+		if err != nil {
+			return err
+		}
 	}
+	guard := localauth.Guard{Dir: authDir, Sessions: sessions, Gate: webGate}
+	authIC := guard.Interceptor()
 
 	// Adopt orphaned processes from previous session
 	if err := orch.AdoptOrphans(ctx); err != nil {
 		log.Warn().Err(err).Msg("adopt orphans")
 	}
 
-	// Strictly after AdoptOrphans: a eCash network rollover wipes chain
-	// data, and it decides whether that is safe by asking whether bitcoind is
-	// running. Before adoption the process manager is empty, so a Core still
-	// alive from the previous session would look stopped and have its blocks
-	// renamed out from under it. Still before the listener binds, so the
-	// generation is settled before anything can be served.
+	// Before the listener binds, so the catalog is settled before anything can
+	// be served.
 	orch.ResolveNetworkCatalog(ctx)
 
 	// A swap that died between the park and the conf write left this network's
@@ -265,15 +289,14 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		return fmt.Errorf("restore parked network-swap state: %w", err)
 	}
 
-	if err := orch.ApplyPendingEnforcerWipe(); err != nil {
-		return fmt.Errorf("apply the enforcer cleanup a switch left behind: %w", err)
-	}
-
 	// Set up gRPC/ConnectRPC server
 	handler := api.NewHandler(orch)
 	mux := http.NewServeMux()
-	rpcServer := connect.NewServer(localauth.ServerInterceptor(authDir))
-	if localAuth {
+	rpcServer := connect.NewServer(guard.ServerInterceptor())
+	// Behind a proxy every peer is loopback, so these local probes go only on
+	// a loopback listener that answers no other Host name.
+	localProbes := isLoopbackAddr(listenAddr) && len(cfg.AllowedHosts) == 0
+	if localAuth && localProbes {
 		// Allows a relaunched bitwindowd to verify that an occupied RPC port is
 		// the previous drivechaind without sending the bearer cookie to an
 		// arbitrary listener.
@@ -301,8 +324,11 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 
 	// A relaunched bitwindowd keeps this daemon only when it runs the same file.
-	mux.Handle(selfbuild.RunsPath, selfbuild.Handler())
+	if localProbes {
+		mux.Handle(selfbuild.RunsPath, selfbuild.Handler())
+	}
 
+	localauthv1connect.RegisterAuthServiceHandler(rpcServer, localauth.AuthService{Sessions: sessions})
 	rpc.RegisterOrchestratorServiceHandler(rpcServer, handler)
 	rpc.RegisterRegtestServiceHandler(rpcServer, handler)
 
@@ -391,9 +417,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			// that takes a BMM bid without reaching past the orchestrator.
 			enforcerrpc.MiningServiceName,
 		} {
-			mux.Handle("/"+svc+"/", localauth.Middleware(authDir, enforcerBridge))
+			mux.Handle("/"+svc+"/", guard.Middleware(enforcerBridge))
 		}
-		mux.Handle("/enforcer/jsonrpc", localauth.Middleware(authDir, enforcerproxy.JSONRPC(config.EnforcerJSONRPCAddr())))
+		mux.Handle("/enforcer/jsonrpc", guard.Middleware(enforcerproxy.JSONRPC(config.EnforcerJSONRPCAddr())))
 	}
 
 	// Electrum wallet provider — derives BIP84 keys locally and reads/broadcasts
@@ -435,7 +461,6 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		// Fork engine: single source of truth for eCash fork state, needs
 		// Core-backed wallet access for its claimable scan.
 		orch.InitForkEngine(walletEngine)
-		go orch.RunStrandedRelease(ctx)
 
 		// Split engine: one BTC-mainnet lookup per claimable outpoint, so the
 		// claim UI can mark which coins are splittable.
@@ -631,17 +656,21 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	// Per-sidechain typed RPC services (proxy to sidechain binary JSON-RPC)
 	thunderEsploraURL := cfg.ThunderEsploraURL
-	sidechainServer := connect.NewServer(localauth.ServerInterceptor(authDir), sidechain.KeepErrorText())
+	sidechainServer := connect.NewServer(guard.ServerInterceptor(), sidechain.KeepErrorText())
+	depositMaturityBlocks := func() uint32 { return sidechain.DepositMaturityBlocks }
 	for name, cfg := range orch.Configs() {
 		proxy := nodes.Proxy(name, cfg.RPCHost(), cfg.Port, config.Network(orch.Network))
+		deposits := func(blocks func() uint32) *sidechain.DepositMaturity {
+			return sidechain.NewDepositMaturity(orch.EnforcerValidator, uint32(cfg.Slot), blocks)
+		}
 		switch name {
 		case "thunder":
-			h := thundersvc.NewHandlerWithIndex(proxy, thunderEsploraURL)
+			h := thundersvc.NewHandlerWithIndex(proxy, thunderEsploraURL, deposits(depositMaturityBlocks))
 			thunderrpc.RegisterThunderServiceHandler(sidechainServer, h)
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "bitnames":
-			h := bitnamessvc.NewHandler(proxy)
+			h := bitnamessvc.NewHandler(proxy, deposits(depositMaturityBlocks))
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			bitnamesrpc.RegisterBitnamesServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
@@ -656,7 +685,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			photonrpc.RegisterPhotonServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "truthcoin":
-			h := truthcoinsvc.NewHandler(proxy)
+			h := truthcoinsvc.NewHandler(proxy, deposits(func() uint32 {
+				return truthcoinsvc.DepositMaturityBlocks(config.CusfNetworkName(config.Network(orch.CurrentNetwork())))
+			}))
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			truthcoinrpc.RegisterTruthcoinServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
@@ -689,8 +720,15 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		}
 	}
 
+	if err := checkWebClasses(rpcServer.Specs(), sidechainServer.Specs()); err != nil {
+		return err
+	}
 	connecthttp.Mount(mux, rpcServer, mountOptions()...)
 	connecthttp.Mount(mux, sidechainServer, mountOptions()...)
+	if web != nil {
+		// "/" matches only paths that no other route claims.
+		mux.Handle("/", web)
+	}
 
 	// h2c (HTTP/2 cleartext) via http.Server.Protocols — the ConnectRPC-blessed
 	// replacement for h2c.NewHandler. Carries Connect, gRPC and gRPC-Web on one
@@ -708,7 +746,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	srv := &http.Server{
 		ConnState: clients.ConnState,
 		ErrorLog:  transportLog,
-		Handler:   localauth.LoopbackHost(listenAddr, mux),
+		Handler:   localauth.LoopbackHost(listenAddr, cfg.AllowedHosts, mux),
 		Protocols: protocols,
 		HTTP2:     &http.HTTP2Config{SendPingTimeout: 30 * time.Second},
 		// A socket that never sends a request would hold the lease forever.
@@ -721,13 +759,16 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		return fmt.Errorf("listen %s: %w", listenAddr, err)
 	}
 	if localAuth {
-		if _, err := localauth.WriteCookie(bitwindowDir); err != nil {
+		if _, err := localauth.KeepCookie(bitwindowDir); err != nil {
 			_ = lis.Close()
 			return fmt.Errorf("write local auth cookie: %w", err)
 		}
 		log.Info().Str("cookie", localauth.CookiePath(bitwindowDir)).Msg("local RPC auth enabled")
 	}
 	log.Info().Str("addr", lis.Addr().String()).Msg("serving gRPC")
+	if web != nil {
+		log.Info().Str("addr", lis.Addr().String()).Str("web_dir", cfg.WebDir).Msg("serving the web UI")
+	}
 
 	errs := make(chan error, 1)
 	go func() {

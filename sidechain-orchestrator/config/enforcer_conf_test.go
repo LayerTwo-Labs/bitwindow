@@ -185,73 +185,32 @@ func TestWriteConfig(t *testing.T) {
 // GetCliArgs tests
 // ---------------------------------------------------------------------------
 
-// Betanet nodes report the Bitcoin Core user agent, so the
-// enforcer needs the fork named. Nothing persists it on a fresh install.
+// Nothing persists the fork on a fresh install, so the args name it.
 func TestGetCliArgsDerivesECashFork(t *testing.T) {
 	m, _ := newTestEnforcerManager(t)
 	require.NoError(t, m.LoadConfig())
 	m.bitcoinConf.Network = NetworkECash
-	m.bitcoinConf.ECashID = "betanet"
 
-	require.Contains(t, m.GetCliArgs(), "--fork=ecash-betanet")
-
-	// A persisted value wins, same as every other derived setting.
-	m.Config.Settings["fork"] = "ecash"
-	require.Contains(t, m.GetCliArgs(), "--fork=ecash")
-	require.NotContains(t, m.GetCliArgs(), "--fork=ecash-betanet")
-}
-
-func TestEnforcerForkMapsEveryECashID(t *testing.T) {
-	for id, want := range map[string]string{
-		"betanet": "ecash-betanet",
-		"ecash":   "ecash",
-	} {
-		fork, ok := EnforcerFork(id)
-		require.True(t, ok, id)
-		require.Equal(t, want, fork, id)
-	}
-	for _, id := range []string{"", "ecash-mainnet", "drynet4", "bitcoin", "signet"} {
-		_, ok := EnforcerFork(id)
-		require.False(t, ok, id)
-	}
-}
-
-func TestGetCliArgsNamesTheForkOfEachECashID(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	require.NoError(t, m.LoadConfig())
-	m.bitcoinConf.Network = NetworkECash
-
-	for id, want := range map[string]string{
-		"betanet": "--fork=ecash-betanet",
-		"ecash":   "--fork=ecash",
-	} {
-		m.bitcoinConf.ECashID = id
-		args := m.GetCliArgs()
-		require.Contains(t, args, want, id)
-		rejectArgPrefix(t, args, "--network-preset")
-		require.NoError(t, CheckEnforcerFork(args), id)
-	}
-}
-
-// The enforcer release has no fork for an unknown eCash id. Without a refusal
-// it would run the network with Bitcoin's parameters.
-func TestCheckEnforcerForkRefusesAnECashIDWithNoFork(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	require.NoError(t, m.LoadConfig())
-	m.bitcoinConf.Network = NetworkECash
-
-	m.bitcoinConf.ECashID = "ecash-mainnet"
 	args := m.GetCliArgs()
-	require.Contains(t, args, "--fork=ecash-mainnet")
-	err := CheckEnforcerFork(args)
-	require.ErrorContains(t, err, `"ecash-mainnet"`)
-	require.ErrorContains(t, err, "cannot start")
+	require.Contains(t, args, "--fork=ecash")
+	rejectArgPrefix(t, args, "--network-preset")
+	require.NoError(t, CheckEnforcerFork(args))
+}
+
+// The enforcer release has no fork for another value. Without a refusal it
+// would run the network with Bitcoin's parameters.
+func TestCheckEnforcerForkRefusesAnUnknownFork(t *testing.T) {
+	m, _ := newTestEnforcerManager(t)
+	require.NoError(t, m.LoadConfig())
+	m.bitcoinConf.Network = NetworkECash
 
 	m.Config.Settings["fork"] = "mainnet"
-	require.ErrorContains(t, CheckEnforcerFork(m.GetCliArgs()), `"mainnet"`)
-	delete(m.Config.Settings, "fork")
+	err := CheckEnforcerFork(m.GetCliArgs())
+	require.ErrorContains(t, err, `"mainnet"`)
+	require.ErrorContains(t, err, "cannot start")
 
 	require.NoError(t, CheckEnforcerFork([]string{"--fork=bitcoin"}))
+	require.NoError(t, CheckEnforcerFork([]string{"--fork=ecash"}))
 }
 
 func TestCheckEnforcerForkPassesArgsWithNoFork(t *testing.T) {
@@ -281,47 +240,21 @@ func TestGetCliArgsOmitsForkOffECash(t *testing.T) {
 func TestNetworkPresetSettingBecomesTheFork(t *testing.T) {
 	m, dir := newTestEnforcerManager(t)
 	m.bitcoinConf.Network = NetworkECash
-	m.bitcoinConf.ECashID = "ecash"
-	require.NoError(t, m.WriteConfig("network-preset=betanet\nenable-block-template-server=true\n"))
+	require.NoError(t, m.WriteConfig("network-preset=ecash\nenable-block-template-server=true\n"))
 
-	require.Equal(t, "ecash-betanet", m.Config.GetSetting("fork"))
+	require.Equal(t, "ecash", m.Config.GetSetting("fork"))
 	_, kept := m.Config.Settings["network-preset"]
 	require.False(t, kept)
 	args := m.GetCliArgs()
-	require.Contains(t, args, "--fork=ecash-betanet")
+	require.Contains(t, args, "--fork=ecash")
 	rejectArgPrefix(t, args, "--network-preset")
 
 	require.NoError(t, m.SaveConfig())
 	onDisk, err := os.ReadFile(filepath.Join(dir, bitwindowEnforcerConfFilename))
 	require.NoError(t, err)
-	require.Contains(t, string(onDisk), "fork=ecash-betanet")
+	require.Contains(t, string(onDisk), "fork=ecash")
 	require.NotContains(t, string(onDisk), "network-preset")
 	require.Contains(t, string(onDisk), "enable-block-template-server=true")
-}
-
-// A setting put in memory without a parse must convert the same way.
-func TestNetworkPresetSettingInMemoryBecomesTheFork(t *testing.T) {
-	m, dir := newTestEnforcerManager(t)
-	require.NoError(t, m.LoadConfig())
-	m.bitcoinConf.Network = NetworkECash
-	m.bitcoinConf.ECashID = "ecash"
-
-	m.Config.Settings["network-preset"] = "betanet"
-	args := m.GetCliArgs()
-	require.Contains(t, args, "--fork=ecash-betanet")
-	require.NotContains(t, args, "--fork=ecash")
-	rejectArgPrefix(t, args, "--network-preset")
-
-	m.Config.Settings["fork"] = "ecash"
-	args = m.GetCliArgs()
-	require.Contains(t, args, "--fork=ecash")
-	require.NotContains(t, args, "--fork=ecash-betanet", "a fork setting wins")
-
-	require.NoError(t, m.SaveConfig())
-	onDisk, err := os.ReadFile(filepath.Join(dir, bitwindowEnforcerConfFilename))
-	require.NoError(t, err)
-	require.Contains(t, string(onDisk), "fork=ecash\n")
-	require.NotContains(t, string(onDisk), "network-preset")
 }
 
 // An id with no fork stays in the fork setting, so the start refuses and
@@ -329,11 +262,10 @@ func TestNetworkPresetSettingInMemoryBecomesTheFork(t *testing.T) {
 func TestNetworkPresetSettingWithNoForkIsRefused(t *testing.T) {
 	m, _ := newTestEnforcerManager(t)
 	m.bitcoinConf.Network = NetworkECash
-	m.bitcoinConf.ECashID = "betanet"
-	require.NoError(t, m.WriteConfig("network-preset=drynet4\n"))
+	require.NoError(t, m.WriteConfig("network-preset=gammanet\n"))
 
-	require.Equal(t, "drynet4", m.Config.GetSetting("fork"))
-	require.ErrorContains(t, CheckEnforcerFork(m.GetCliArgs()), `"drynet4"`)
+	require.Equal(t, "gammanet", m.Config.GetSetting("fork"))
+	require.ErrorContains(t, CheckEnforcerFork(m.GetCliArgs()), `"gammanet"`)
 }
 
 func TestGetCliArgs(t *testing.T) {
@@ -627,87 +559,6 @@ func rejectArgPrefix(t *testing.T, args []string, prefix string) {
 	}
 }
 
-// An eCash rollover must reach the enforcer conf: a persisted fork or esplora
-// host still names the retired fork, and the enforcer would keep it.
-func TestRetargetECashGenerationRewritesPersistedValues(t *testing.T) {
-	m, dir := newTestEnforcerManager(t)
-	m.bitcoinConf.Network = NetworkECash
-	require.NoError(t, m.WriteConfig(strings.Join([]string{
-		"network-preset=drynet4",
-		"wallet-esplora-url=https://esplora.drynet4.drivechain.dev",
-		"enable-block-template-server=true",
-	}, "\n")))
-
-	changed, err := m.RetargetECashNetwork("drynet4", "betanet")
-	require.NoError(t, err)
-	require.True(t, changed)
-
-	require.Equal(t, "ecash-betanet", m.Config.GetSetting("fork"))
-	require.Equal(t, EsploraURLForNetwork(NetworkECash), m.Config.GetSetting("wallet-esplora-url"))
-	require.Equal(t, "true", m.Config.GetSetting("enable-block-template-server"))
-
-	onDisk, err := os.ReadFile(filepath.Join(dir, bitwindowEnforcerConfFilename))
-	require.NoError(t, err)
-	require.Contains(t, string(onDisk), "fork=ecash-betanet")
-	require.NotContains(t, string(onDisk), "drynet4")
-}
-
-// The derived keys belong to the active network, so a value written for another
-// one must survive the eCash retarget.
-func TestRetargetECashGenerationLeavesOtherNetworksAlone(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	require.NoError(t, m.WriteConfig("wallet-esplora-url=https://explorer.signet.drivechain.info/api"))
-
-	changed, err := m.RetargetECashNetwork("drynet4", "betanet")
-	require.NoError(t, err)
-	require.False(t, changed)
-	require.Equal(t, "https://explorer.signet.drivechain.info/api", m.Config.GetSetting("wallet-esplora-url"))
-}
-
-// GetCliArgs treats a persisted value as an explicit override, and every start
-// runs the retarget. An endpoint the user chose must not read as the retired
-// fork's just because eCash is active.
-func TestRetargetECashGenerationKeepsACustomEndpoint(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	m.bitcoinConf.Network = NetworkECash
-	require.NoError(t, m.WriteConfig(strings.Join([]string{
-		"network-preset=drynet4",
-		"wallet-esplora-url=https://esplora.mine.example",
-	}, "\n")))
-
-	changed, err := m.RetargetECashNetwork("drynet4", "betanet")
-	require.NoError(t, err)
-	require.True(t, changed, "the fork setting still names the retired network")
-
-	require.Equal(t, "ecash-betanet", m.Config.GetSetting("fork"))
-	require.Equal(t, "https://esplora.mine.example", m.Config.GetSetting("wallet-esplora-url"),
-		"an endpoint the user chose is theirs to keep")
-}
-
-// Nothing changed, so nothing may be rewritten: a start that rewrites the file
-// every time would undo an override the moment it is written.
-func TestRetargetECashGenerationDoesNothingWithoutAMove(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	m.bitcoinConf.Network = NetworkECash
-	require.NoError(t, m.WriteConfig("network-preset=betanet"))
-
-	changed, err := m.RetargetECashNetwork("betanet", "betanet")
-	require.NoError(t, err)
-	require.False(t, changed)
-}
-
-// A conf that persists neither derived key must be left alone, so every start
-// does not rewrite the file.
-func TestRetargetECashGenerationLeavesOtherConfigsAlone(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	m.bitcoinConf.Network = NetworkECash
-	require.NoError(t, m.WriteConfig("enable-block-template-server=true\nenable-mempool=true"))
-
-	changed, err := m.RetargetECashNetwork("drynet4", "betanet")
-	require.NoError(t, err)
-	require.False(t, changed)
-}
-
 // newCookieEnforcerManager mirrors newTestEnforcerManager but leaves the
 // bitcoin conf without rpcuser/rpcpassword, so Core's cookie is the only
 // credential — the default for a fresh install.
@@ -777,13 +628,13 @@ func TestGetCliArgs_PersistedCookieSuppressesDerivedUser(t *testing.T) {
 }
 
 func TestWithElectrumFallbackReplacesEsplora(t *testing.T) {
-	args := []string{"--enable-block-template-server", "--wallet-esplora-url=https://esplora.drynet4.drivechain.dev"}
+	args := []string{"--enable-block-template-server", "--wallet-esplora-url=https://esplora.ecash.ninja"}
 
-	got := WithElectrumFallback(args, "ssl://drynet4.drivechain.dev", 50002)
+	got := WithElectrumFallback(args, "ssl://fulcrum.ecash.ninja", 50002)
 
 	assert.Contains(t, got, "--enable-block-template-server")
 	assert.Contains(t, got, "--wallet-sync-source=electrum")
-	assert.Contains(t, got, "--wallet-electrum-host=ssl://drynet4.drivechain.dev")
+	assert.Contains(t, got, "--wallet-electrum-host=ssl://fulcrum.ecash.ninja")
 	assert.Contains(t, got, "--wallet-electrum-port=50002")
 	assert.False(t, hasArgPrefix(got, "--wallet-esplora-url="), "got %v", got)
 }
@@ -808,30 +659,4 @@ func TestEsploraArgURL(t *testing.T) {
 
 	_, ok = EsploraArgURL([]string{"--enable-block-template-server"})
 	assert.False(t, ok)
-}
-
-// The L1 boot reads this file on a goroutine the swap starts, so it has to be
-// right before eCash is the active network. A guard on the live network would
-// refuse the one rewrite that matters and lose the race.
-func TestRetargetECashNetworkForRunsBeforeTheSwapLands(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	require.Equal(t, NetworkSignet, m.bitcoinConf.Network, "the swap has not landed yet")
-	require.NoError(t, m.WriteConfig("network-preset=drynet4\n"))
-
-	changed, err := m.RetargetECashNetworkFor(NetworkECash, "drynet4", "betanet")
-	require.NoError(t, err)
-	require.True(t, changed, "the target network decides, not the live one")
-	require.Equal(t, "ecash-betanet", m.Config.GetSetting("fork"))
-}
-
-// A swap into any other network leaves this file alone: its values belong to
-// whoever wrote them.
-func TestRetargetECashNetworkForIgnoresOtherNetworks(t *testing.T) {
-	m, _ := newTestEnforcerManager(t)
-	require.NoError(t, m.WriteConfig("network-preset=drynet4\n"))
-
-	changed, err := m.RetargetECashNetworkFor(NetworkSignet, "drynet4", "betanet")
-	require.NoError(t, err)
-	require.False(t, changed)
-	require.Equal(t, "drynet4", m.Config.GetSetting("fork"))
 }

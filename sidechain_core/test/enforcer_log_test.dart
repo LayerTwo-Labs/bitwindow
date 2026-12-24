@@ -28,16 +28,6 @@ void main() {
     );
   });
 
-  test('takes an older eCash fork folder when it holds the newest log', () {
-    writeLog(['ecash', 'mainnet', 'logs'], 'bip300301_enforcer.log.2026-10-25.1');
-    writeLog(['ecash-betanet', 'mainnet', 'logs'], 'bip300301_enforcer.log.2026-10-26.1');
-
-    expect(
-      latestEnforcerLog(root.path, BitcoinNetwork.BITCOIN_NETWORK_ECASH),
-      path.join(root.path, 'ecash-betanet', 'mainnet', 'logs', 'bip300301_enforcer.log.2026-10-26.1'),
-    );
-  });
-
   test('keeps the logs of another network out', () {
     writeLog(['bitcoin', 'signet_13182df0', 'logs'], 'bip300301_enforcer.log.2026-10-26.1');
     writeLog(['bitcoin', 'mainnet', 'logs'], 'bip300301_enforcer.log.2026-10-27.1');

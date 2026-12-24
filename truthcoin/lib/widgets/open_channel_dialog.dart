@@ -2,22 +2,50 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/channel.dart';
+import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade, shortAddress;
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
-/// Opens the form. Answers the message for the other party when they must sign, else null.
-Future<ChannelMessage?> showOpenChannelDialog(BuildContext context, {required List<String> addresses}) {
-  return showThemedDialog<ChannelMessage>(
+/// The miner fee rate of an opening, in sats per byte.
+const int channelFeeRate = 1;
+
+/// An opening that waits for the signature of the other party.
+class OpenedChannel {
+  final ChannelMessage message;
+  final String marketId;
+
+  /// The balance of each party, this wallet first.
+  final List<ChannelBalance> opening;
+
+  const OpenedChannel({required this.message, required this.marketId, required this.opening});
+}
+
+/// What each party puts in, what this wallet pays, and the fee rate. [opening] holds this wallet first.
+List<(String, String)> openingRows(List<ChannelBalance> opening, List<String> labels) => [
+  ('You put in', describeBalance(opening[0], labels)),
+  ('They put in', describeBalance(opening[1], labels)),
+  ('This wallet pays', '${formatCount(opening[0].sats + opening[1].sats)} sats'),
+  ('Miner fee', '$channelFeeRate sat per byte'),
+];
+
+/// Opens the form. Answers the opening when the other party must sign, else null.
+Future<OpenedChannel?> showOpenChannelDialog(
+  BuildContext context, {
+  required List<String> addresses,
+  String? addressError,
+}) {
+  return showThemedDialog<OpenedChannel>(
     context: context,
-    builder: (context) => OpenChannelDialog(addresses: addresses),
+    builder: (context) => OpenChannelDialog(addresses: addresses, addressError: addressError),
   );
 }
 
 /// Builds the opening of a channel, paid by this wallet.
 class OpenChannelDialog extends StatefulWidget {
   final List<String> addresses;
+  final String? addressError;
 
-  const OpenChannelDialog({super.key, required this.addresses});
+  const OpenChannelDialog({super.key, required this.addresses, this.addressError});
 
   @override
   State<OpenChannelDialog> createState() => _OpenChannelDialogState();
@@ -64,40 +92,56 @@ class _OpenChannelDialogState extends State<OpenChannelDialog> {
   }
 
   Future<void> _open() async {
+    final marketId = _marketId!;
+    final other = _other.text.trim();
+    final mine = ChannelBalance(sats: _number(_mySats), shares: [for (final c in _myShares) _number(c)]);
+    final theirs = ChannelBalance(
+      sats: _theyAdd ? _number(_theirSats) : 0,
+      shares: [for (final c in _theirShares) _theyAdd ? _number(c) : 0],
+    );
+    final confirmed = await confirmTrade(
+      context,
+      title: 'Open channel',
+      action: 'Open',
+      rows: [
+        ('Market', _markets.marketDetails[marketId]?.title ?? shortAddress(marketId)),
+        ('Other party', shortAddress(other)),
+        ('Close window', '$_window blocks'),
+        ...openingRows([mine, theirs], _labels),
+      ],
+    );
+    if (!confirmed || !mounted) return;
+
     setState(() {
       _opening = true;
       _error = null;
     });
-    final other = _other.text.trim();
-    final theirs = {
-      'sats': _theyAdd ? _number(_theirSats) : 0,
-      'shares': [for (final c in _theirShares) _theyAdd ? _number(c) : 0],
-    };
     try {
       final response = await GetIt.I.get<TruthcoinRPC>().channelOpen(
-        marketId: _marketId!,
+        marketId: marketId,
         parties: [_party!, other],
-        opening: [
-          {
-            'sats': _number(_mySats),
-            'shares': [for (final c in _myShares) _number(c)],
-          },
-          theirs,
-        ],
+        opening: [mine.toJson(), theirs.toJson()],
         window: _window,
+        feeRate: channelFeeRate,
       );
       if (!mounted) return;
       final id = response['channel_id'].toString();
       // With no txid the other party signs first, because the opening spends their shares.
-      final message = response['txid'] != null
+      final opened = response['txid'] != null
           ? null
-          : ChannelMessage(ChannelMessageKind.open, id, {
-              'transaction': response['transaction'],
-              'party': other,
-              'balance': theirs,
-            });
-      if (message == null) showSailToast(context, 'Channel opening sent', variant: SailToastVariant.success);
-      Navigator.of(context).pop(message);
+          : OpenedChannel(
+              message: ChannelMessage(ChannelMessageKind.open, id, {
+                'transaction': response['transaction'],
+                'party': other,
+                'balance': theirs.toJson(),
+              }),
+              marketId: marketId,
+              opening: [mine, theirs],
+            );
+      if (opened == null) {
+        showSailToast(context, 'Channel opening sent', variant: SailToastVariant.success);
+      }
+      Navigator.of(context).pop(opened);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -124,7 +168,7 @@ class _OpenChannelDialogState extends State<OpenChannelDialog> {
       title: 'Open channel',
       subtitle: 'This wallet pays the sats and the miner fee. Each side gets its part back at the close.',
       maxWidth: 520,
-      error: _error,
+      error: _error ?? widget.addressError,
       actions: [
         SailButton(
           plainLabel: true,

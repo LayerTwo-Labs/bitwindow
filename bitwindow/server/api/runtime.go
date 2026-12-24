@@ -62,11 +62,14 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/walletpsbt"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/price"
 	service "github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/enforcerproxy"
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
 	validatorpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
 	validatorrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/localauth/v1/localauthv1connect"
 	mempoolpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1"
 	orchctlpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
@@ -140,7 +143,7 @@ func coinnewsLogPath(conf config.Config) string {
 // buildRuntime opens the network-scoped DB, instantiates engines, and
 // registers all Connect sub-handlers on a fresh mux. Engines are NOT
 // started — call rt.Start to start them.
-func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID string) (*Runtime, error) {
+func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime, error) {
 	log := zerolog.Ctx(ctx)
 
 	walletDir := s.svcs.WalletDir
@@ -193,6 +196,10 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		},
 	)
 
+	rt.walletEngine.SetSaveFrozenCoins(func(ctx context.Context, freeze, thaw []string) error {
+		return utxometadata.SetFrozen(ctx, rt.db, freeze, thaw)
+	})
+
 	drafts := walletpsbt.NewStore(rt.db)
 	rt.walletEngine.SetDraftCoins(func(ctx context.Context) ([]string, error) {
 		wallets, err := orchClient.ListWallets(ctx, &orchpb.ListWalletsRequest{})
@@ -204,7 +211,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		}))
 	})
 
-	chequeScope := keyScope(conf.BitcoinCoreNetwork, networkID)
+	chequeScope := keyScope(conf.BitcoinCoreNetwork)
 	rt.chequeChain = engines.NewElectrumChequeChain(rt.walletEngine)
 	rt.chequeEngine = engines.NewChequeEngine(rt.db, rt.walletEngine, rt.chainParams, rt.chequeChain, chequeScope)
 	rt.timestampEngine = engines.NewTimestampEngine(rt.db, rt.walletEngine, s.Bitcoind, rt.walletEngine.NodeMode())
@@ -250,16 +257,19 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		return mempool.WatchTransactions(ctx, &mempoolpb.WatchTransactionsRequest{})
 	}, rt.walletEngine.NodeMode())
 
-	rpcServer := connect.NewServer(logInterceptor(), recoverInterceptor(), localauth.ServerInterceptor(s.svcs.BitwindowDir), errorInterceptor())
+	guard := localauth.Guard{Dir: s.svcs.BitwindowDir, Sessions: s.sessions, Gate: webGate}
+	rpcServer := connect.NewServer(logInterceptor(), recoverInterceptor(), guard.ServerInterceptor(), errorInterceptor())
+	localauthv1connect.RegisterAuthServiceHandler(rpcServer, localauth.AuthService{Sessions: s.sessions})
 
 	// bitwindowd — UpdateNetwork captured here calls back into Server.Recycle,
 	// which builds a fresh Runtime. Method value is bound to s, late-binds
 	// to current runtime via s.current at call time.
 	{
-		pools := miningpools.New(ctx, conf.BitcoinCoreNetwork, networkID, conf.Datadir, s.svcs.MiningPoolFetch)
+		pools := miningpools.New(ctx, conf.BitcoinCoreNetwork, conf.Datadir, s.svcs.MiningPoolFetch)
 		bwSvc := api_bitwindowd.New(s.onShutdown, rt.db, s.Bitcoind, rt.walletEngine, rt.mempoolWatcher, pools, conf, s.Recycle)
 		bwSvc.SetTipSource(rt.bitcoinEngine.SubscribeTip)
 		bwSvc.SetMempool(mempool)
+		bwSvc.SetPrice(price.New(ctx, conf.BitcoinCoreNetwork, s.svcs.PriceFetch))
 		bitwindowdv1connect.RegisterBitwindowdServiceHandler(rpcServer, bwSvc)
 	}
 	{
@@ -277,7 +287,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 	}
 	{
 		miscSvc := api_misc.New(rt.db, rt.timestampEngine, s.Bitcoind, rt.walletEngine,
-			engines.NewRemoteCoinNews(string(conf.BitcoinCoreNetwork), networkID))
+			engines.NewRemoteCoinNews(string(conf.BitcoinCoreNetwork)))
 		miscv1connect.RegisterMiscServiceHandler(rpcServer, miscSvc)
 	}
 	{
@@ -335,6 +345,9 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		rt.mux.Handle("/daemon/keep", localauth.Middleware(s.svcs.BitwindowDir, s.svcs.Keep))
 	}
 
+	if err := localauth.CheckClasses(webClassified, rpcServer.Specs()); err != nil {
+		return nil, err
+	}
 	connecthttp.Mount(rt.mux, rpcServer, connecthttp.WithReadMaxBytes(0))
 	var services []string
 	for spec := range rpcServer.Specs() {
@@ -685,11 +698,10 @@ func activeSidechainSlots(ctx context.Context, enforcer *service.Service[validat
 	return slots, nil
 }
 
-// keyScope names the network that cheque keys and backups belong to. Only eCash
-// has a catalog ID; other networks get an empty one.
-func keyScope(network config.Network, networkID string) string {
-	if network != config.NetworkECash {
-		networkID = ""
+// keyScope names the network that cheque keys and backups belong to.
+func keyScope(network config.Network) string {
+	if network == config.NetworkECash {
+		return string(network) + "/" + netcatalog.ECashID
 	}
-	return string(network) + "/" + networkID
+	return string(network) + "/"
 }

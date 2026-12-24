@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bitwindow/pages/settings/settings_network.dart';
 import 'package:bitwindow/widgets/datadir_network_dialog.dart';
-import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -228,7 +227,6 @@ String datadirWatchKey(BitcoinConfProvider conf, [NodeModeProvider? nodeMode]) {
   final blocks = conf.currentConfig?.getEffectiveSetting('blocksdir', conf.network.toCoreNetwork()) ?? '';
   return [
     conf.network.name,
-    conf.ecashNetworkId,
     conf.detectedDataDir ?? '',
     blocks,
     nodeMode?.mode.name ?? '',
@@ -240,32 +238,22 @@ String datadirWatchKey(BitcoinConfProvider conf, [NodeModeProvider? nodeMode]) {
 /// asks the dialog's own rules, so it never offers a repair the dialog withholds.
 ({String title, String content}) datadirNoticeText(GetDatadirNetworkResponse answer, BitcoinConfProvider conf) {
   final canSwitch = canSwitchToDetected(conf, answer);
-  final canConvert = canConvertBlocks(conf, answer);
   final detected = networkLabel(answer.detectedName, answer.detectedId);
   final selected = networkLabel(answer.selectedName, answer.selectedId);
-  final target = networkLabel(answer.convertToName, answer.convertToId);
   if (!answer.mixed) {
-    final fix = switch ((canSwitch, canConvert)) {
-      (true, true) => 'Switch to $detected, or convert the blocks to $target.',
-      (true, false) => 'Switch to $detected.',
-      (false, true) => 'Convert the blocks to $target.',
-      (false, false) => 'Open this notice to read what to do.',
-    };
+    final fix = canSwitch ? 'Switch to $detected.' : 'Open this notice to read what to do.';
     return (title: 'The blocks on disk are from $detected', content: 'But you are on $selected. $fix');
   }
   // Either network reads one half of a mixed directory only, so no switch repairs
-  // it. The conversion finishes what stopped. The text names both halves: two
-  // directories with the same repair are still two states.
+  // it. The text names both halves: two directories with the same repair are
+  // still two states.
   final first = networkLabel(answer.firstName, answer.firstId);
   final halves = '$first and $detected records sit in one directory';
-  return (
-    title: 'The block files hold two networks',
-    content: canConvert ? '$halves. Finish the conversion to $target.' : '$halves, and you are on $selected.',
-  );
+  return (title: 'The block files hold two networks', content: '$halves, and you are on $selected.');
 }
 
-/// Offers the two repairs for a datadir on another network, and runs the one the
-/// user picks. False leaves the banner on screen, so a cancelled or failed
+/// Offers the switch for a datadir on another network, and runs it when the user
+/// picks it. False leaves the banner on screen, so a cancelled or failed
 /// repair stays visible.
 Future<bool> openDatadirNetworkSwitch(BuildContext context, NotificationItem notice) async {
   final conf = GetIt.I.get<BitcoinConfProvider>();
@@ -285,15 +273,15 @@ Future<bool> openDatadirNetworkSwitch(BuildContext context, NotificationItem not
     return _sayTheStateMoved(context);
   }
 
-  final repair = await showThemedDialog<DatadirNetworkRepair>(
+  final switchNetwork = await showThemedDialog<bool>(
     context: context,
     builder: (context) => DatadirNetworkDialog(answer: answer),
   );
-  if (repair == null || !context.mounted) {
+  if (switchNetwork != true || !context.mounted) {
     return false;
   }
 
-  // The state can also move while the dialog stands open, so the repair asks once
+  // The state can also move while the dialog stands open, so the switch asks once
   // more and acts on the answer the user picked from.
   final latest = await _readDatadirNetwork(context);
   if (latest == null || !context.mounted) {
@@ -305,10 +293,7 @@ Future<bool> openDatadirNetworkSwitch(BuildContext context, NotificationItem not
   if (datadirNoticeText(latest, conf) != promise) {
     return _sayTheStateMoved(context);
   }
-  if (repair == DatadirNetworkRepair.switchNetwork) {
-    return _switchToDetected(context, conf, latest);
-  }
-  return _convertBlocksToSelected(context, latest);
+  return _switchToDetected(context, conf, latest);
 }
 
 /// Reads what the daemon says about the blocks, and null once it says nothing.
@@ -350,15 +335,6 @@ Future<bool> _switchToDetected(
   // The prompt and the swap page both return nothing, so the chain itself says
   // whether the switch happened. A cancel leaves the notice on screen, and so
   // does a daemon that answers nothing.
-  return await datadirNetworkMismatches() == false;
-}
-
-/// Rewrites the blocks for the network the app runs. The conversion carries on
-/// in the daemon, so the notice stays until the two agree.
-Future<bool> _convertBlocksToSelected(BuildContext context, GetDatadirNetworkResponse answer) async {
-  if (!await openECashMigration(context, fromId: answer.convertFromId, toId: answer.convertToId)) {
-    return false;
-  }
   return await datadirNetworkMismatches() == false;
 }
 

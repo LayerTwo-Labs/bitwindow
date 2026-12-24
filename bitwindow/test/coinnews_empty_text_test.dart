@@ -105,6 +105,24 @@ void main() {
     expect(find.text('No news articles yet'), findsNothing);
   });
 
+  testWidgets('Classic: the two Coin News cards are as far apart as two homepage widgets', (tester) async {
+    await loadBundledFonts();
+    await tester.pumpSailPage(
+      ViewModelBuilder<FeeCoinNewsLargeViewModel>.reactive(
+        viewModelBuilder: () => FeeCoinNewsLargeViewModel(),
+        builder: (context, model, child) => const SizedBox(width: 1400, child: FeeCoinNewsLargeView()),
+      ),
+      style: SailThemeStyle.classic,
+    );
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(FeeCoinNewsLargeView));
+    final homepageGap = context.sailTheme.chrome.density.homepageGap;
+    final cards = find.descendant(of: find.byType(FeeCoinNewsLargeView), matching: find.byType(SailCard));
+    expect(cards, findsNWidgets(2));
+    expect(tester.getTopLeft(cards.at(1)).dx - tester.getTopRight(cards.at(0)).dx, homepageGap);
+  });
+
   testWidgets('the pagination marks the current page and keeps it on', (tester) async {
     await loadBundledFonts();
     final pages = <int>[];

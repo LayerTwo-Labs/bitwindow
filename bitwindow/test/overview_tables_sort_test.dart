@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     const txids = ['tx-a', 'tx-b', 'tx-c'];
 
-    await tester.tap(find.text('Fee'));
+    await tester.tap(find.text('sats'));
     await tester.pumpAndSettle();
     expect(rowOrder(tester, txids), ['tx-b', 'tx-a', 'tx-c']);
 

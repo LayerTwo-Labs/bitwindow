@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"net"
 	"testing"
 	"time"
 
@@ -55,6 +56,14 @@ func TestStartWithL1StopsWhenTheEnforcerStartIsRefused(t *testing.T) {
 	healthy := &mockChecker{}
 	healthy.healthy.Store(true)
 	useCoreChecker(o, healthy)
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	enforcer, err := o.getConfig("enforcer")
+	require.NoError(t, err)
+	enforcer.Port = listener.Addr().(*net.TCPAddr).Port
+	require.NoError(t, listener.Close())
+	o.UpdateConfigs([]BinaryConfig{enforcer})
 
 	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
 	require.NoError(t, svc.Init())

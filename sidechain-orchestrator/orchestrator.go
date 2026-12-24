@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -86,6 +87,8 @@ type BinaryStatus struct {
 	LoadedWalletID string
 	// HasExternalWallet says a wallet.mdb that no wallet here made is parked.
 	HasExternalWallet bool
+	// Slot is the BIP300 slot of a sidechain, 0 for other binaries.
+	Slot int
 }
 
 // StartupProgress reports progress during StartWithL1. Download fields
@@ -152,30 +155,13 @@ type Orchestrator struct {
 	networkMu    sync.RWMutex
 	BitwindowDir string
 
-	// Catalog is the resolved network catalog (service endpoints, explorer
-	// templates, and the live eCash network id).
+	// Catalog is the resolved network catalog: service endpoints and explorer
+	// templates.
 	Catalog netcatalog.Catalog
-
-	// rawConfigs holds the binary configs exactly as loaded, placeholders
-	// intact. Expansion is not reversible, so a later generation has to be
-	// applied to these rather than to the already-expanded o.configs.
-	rawConfigs map[string]BinaryConfig
 
 	// pendingSnapshot is a UTXO snapshot to apply the next time bitcoind comes
 	// up. Guarded by mu.
 	pendingSnapshot *SnapshotSource
-
-	// ecashID is the live eCash network ("betanet"). Guarded by mu; read
-	// by UpdateConfigs to expand the placeholder in freshly loaded configs.
-	ecashID        string
-	migrationMu    sync.Mutex
-	migrationBusy  bool
-	migrationState *ecashMigration
-	// failedStart is the status of a job that failed before it changed a file.
-	// Guarded by migrationMu.
-	failedStart *ECashMigrationStatus
-	// migrationChanged fires on each change of ECashMigrationStatus.
-	migrationChanged changeBroadcast
 
 	// releases reports whether a newer build of each binary is published.
 	releases *ReleaseChecker
@@ -202,11 +188,6 @@ type Orchestrator struct {
 	// chainTip reads the height from the wallet chain source (esplora or
 	// electrum), so an electrum wallet gets a tip with no local Core.
 	chainTip ChainTipSource
-
-	// clearedMark is the block an eCash rewind lifted the bar from, kept so a
-	// rollback can put that bar back. Guarded by swapNetworkMu, which every
-	// eCash switch holds.
-	clearedMark string
 
 	// btcGuest is the BTC guest of btcGuestNetwork, nil when it has none. Guarded by btcGuestMu.
 	btcGuestMu      sync.Mutex
@@ -302,7 +283,7 @@ type Orchestrator struct {
 	remoteEnforcer      *enforcerproxy.Remote
 	remoteNetwork       config.Network
 	remoteUpstream      string
-	// refusedRuns holds, per sidechain, the run whose seed refusal is handled.
+	// refusedRuns holds, per binary, the run whose refusal is handled.
 	refusedRuns sync.Map
 	// coreSidechainWallets holds, per Core derived sidechain, a coreSidechainWallet.
 	coreSidechainWallets sync.Map
@@ -334,6 +315,13 @@ type Orchestrator struct {
 	// coreReachable reports whether something answers on Core's RPC port.
 	// Overridable so tests don't depend on what is listening on this machine.
 	coreReachable func() bool
+
+	// newestSidechainBlock names the newest block of a slot the mainchain
+	// commits to, empty for none. Tests override it.
+	newestSidechainBlock func(ctx context.Context, slot int) (string, error)
+
+	// addressScans holds the running address scan of each sidechain.
+	addressScans sync.Map
 
 	// Detached-daemon lifecycle. See shutdown.go.
 	shutdownMu    sync.Mutex
@@ -421,8 +409,7 @@ func New(dataDir, network, bitwindowDir string, configs []BinaryConfig, log zero
 		Network:      network,
 		BitwindowDir: bitwindowDir,
 		Settings:     settings,
-		configs:      lo.SliceToMap(configs, func(c BinaryConfig) (string, BinaryConfig) { return c.Name, c }),
-		rawConfigs:   lo.SliceToMap(configs, func(c BinaryConfig) (string, BinaryConfig) { return c.Name, c }),
+		configs:      lo.SliceToMap(configs, func(c BinaryConfig) (string, BinaryConfig) { return c.Name, expandECashPlaceholder(c) }),
 		download:     downloads,
 		process:      NewProcessManager(dataDir, pidMgr, log),
 		pidManager:   pidMgr,
@@ -489,6 +476,7 @@ func New(dataDir, network, bitwindowDir string, configs []BinaryConfig, log zero
 	orch.process.BeforeStart = orch.beforeStart
 	orch.bootBitcoindForVariantSwap = orch.defaultBootBitcoindForVariantSwap
 	orch.coreReachable = orch.dialCoreRPC
+	orch.newestSidechainBlock = orch.newestCommittedSidechainBlock
 	orch.catalogURL = netcatalog.DefaultURL
 
 	// Wire process exit events to ConnectionMonitor state.
@@ -662,12 +650,8 @@ func (o *Orchestrator) discoverPid(cfg BinaryConfig) int {
 func (o *Orchestrator) UpdateConfigs(configs []BinaryConfig) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.rawConfigs == nil {
-		o.rawConfigs = make(map[string]BinaryConfig, len(configs))
-	}
 	for _, c := range configs {
-		o.rawConfigs[c.Name] = c
-		o.configs[c.Name] = expandECashPlaceholder(c, o.ecashID)
+		o.configs[c.Name] = expandECashPlaceholder(c)
 	}
 }
 
@@ -691,8 +675,19 @@ func (o *Orchestrator) Download(ctx context.Context, name string, force bool, op
 	return o.download.DownloadWithOptions(ctx, config, o.CurrentNetwork(), force, opts)
 }
 
+// StartBinaryOptions tweaks Start behaviour per-call.
+type StartBinaryOptions struct {
+	// ForceBackend starts the bare node of a layer-2 chain, not its app window.
+	ForceBackend bool
+}
+
 // Start starts a binary with the given args and env.
-func (o *Orchestrator) Start(ctx context.Context, name string, args []string, env map[string]string) (int, error) {
+func (o *Orchestrator) Start(ctx context.Context, name string, args []string, env map[string]string, options ...StartBinaryOptions) (int, error) {
+	var startOpts StartBinaryOptions
+	if len(options) > 0 {
+		startOpts = options[0]
+	}
+	backendOnly := o.BackendOnly() || startOpts.ForceBackend
 	config, err := o.getConfig(name)
 	if err != nil {
 		return 0, err
@@ -705,7 +700,7 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 	}
 	// A layer-2 binary starts its frontend, which then asks for the backend slot
 	// under this same name, so the frontend takes the GUI slot instead.
-	if config.ChainLayer == 2 && !o.BackendOnly() && o.process.SidechainVariant != nil {
+	if config.ChainLayer == 2 && !backendOnly && o.process.SidechainVariant != nil {
 		if sv, ok := o.process.SidechainVariant(config); ok {
 			guiName := sidechainGUIProcessName(config.Name)
 			return o.process.StartWithOptions(ctx, config, args, env, ProcessStartOptions{
@@ -716,7 +711,7 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 			})
 		}
 	}
-	if !o.BackendOnly() {
+	if !backendOnly {
 		if _, err := o.alignSidechainState(config); err != nil {
 			return 0, err
 		}
@@ -865,6 +860,7 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 		Name:         config.Name,
 		DisplayName:  config.DisplayName,
 		ChainLayer:   config.ChainLayer,
+		Slot:         config.Slot,
 		Port:         config.Port,
 		Downloadable: config.Downloadable() && !inApp,
 		Description:  config.Description,
@@ -946,6 +942,13 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 		}
 	}
 	o.monitorsMu.Unlock()
+
+	// The monitor drops its error on a stop, so the run keeps the crash.
+	if status.ConnectionError == "" && !status.Running {
+		if run := o.process.LatestRun(name); run != nil {
+			status.ConnectionError = run.CrashLine()
+		}
+	}
 
 	return status
 }
@@ -1076,9 +1079,6 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 		return nil, err
 	}
 	if err := config.refuseExternal(); err != nil {
-		return nil, err
-	}
-	if err := o.checkECashMigrationStart(ctx, config); err != nil {
 		return nil, err
 	}
 	if err := o.refuseWhileParked(); err != nil {
@@ -1743,6 +1743,10 @@ func (o *Orchestrator) startBitcoindOnly(ctx context.Context, opts StartOpts, ch
 		failBoot(coreMon, ch, "download bitcoind", err)
 		return false
 	}
+	if err := o.updateStaleBinary(ctx, o.Configs()["bitcoind"], DownloadOptions{}, ch); err != nil {
+		failBoot(coreMon, ch, "download bitcoind", err)
+		return false
+	}
 
 	// If the process is already in pm.processes (e.g. coreMon.Connected()
 	// briefly false during transient RPC blip but the process we own is
@@ -1902,9 +1906,6 @@ func (o *Orchestrator) RestartDaemon(ctx context.Context, name string, options .
 	if err != nil {
 		return nil, err
 	}
-	if err := o.checkECashMigrationStart(ctx, config); err != nil {
-		return nil, err
-	}
 	if err := o.refuseWhileParked(); err != nil {
 		return nil, err
 	}
@@ -1998,15 +1999,6 @@ func (o *Orchestrator) exitedFunc(name string) func() (int, bool) {
 // in parallel and we wait on its completion instead of starting a new download.
 func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpts, prefetched <-chan error) error {
 	if err := config.CheckEnforcerFork(opts.EnforcerArgs); err != nil {
-		mon := o.getOrCreateMonitor("enforcer", NewHealthChecker(o.Configs()["enforcer"]), enforcerStartupPatterns)
-		mon.SetConnectionError(err.Error())
-		mon.SetInitializing(false)
-		return err
-	}
-	// A switch that could not finish its enforcer cleanup journalled it. Here,
-	// because a leftover validator chain serves the retired generation.
-	if err := o.ApplyPendingEnforcerWipe(); err != nil {
-		o.log.Error().Err(err).Msg("could not clear the enforcer chain a switch left behind")
 		mon := o.getOrCreateMonitor("enforcer", NewHealthChecker(o.Configs()["enforcer"]), enforcerStartupPatterns)
 		mon.SetConnectionError(err.Error())
 		mon.SetInitializing(false)
@@ -2151,6 +2143,10 @@ func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpt
 			}
 		}
 	}
+	if err := o.updateStaleBinary(ctx, enforcerCfg, DownloadOptions{}, nil); err != nil {
+		enforcerMon.SetInitializing(false)
+		return err
+	}
 
 	// Race guard: if enforcer is already in pm.processes (e.g. enforcerMon
 	// briefly reports not connected during a transient RPC blip but the
@@ -2175,16 +2171,46 @@ func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpt
 	o.log.Info().Strs("argv", redactArgs(opts.EnforcerArgs)).Msg("starting enforcer with final argv")
 
 	o.bootStep("enforcer", "on disk")
-	if _, err := o.process.StartWithOptions(ctx, enforcerCfg, opts.EnforcerArgs, enforcerEnv(), ProcessStartOptions{ExitWatched: true}); errors.Is(err, ErrAlreadyRunning) {
-		return nil
-	} else if err != nil {
-		enforcerMon.SetInitializing(false)
-		return fmt.Errorf("start enforcer: %w", err)
+	start := func(ctx context.Context) (*ManagedProcess, error) {
+		if _, err := o.process.StartWithOptions(ctx, enforcerCfg, opts.EnforcerArgs, enforcerEnv(), ProcessStartOptions{ExitWatched: true}); err != nil {
+			return nil, err
+		}
+		o.bootStep("enforcer", "spawned")
+		proc := o.process.LatestRun("enforcer")
+		o.stampFirstLogLine("enforcer", proc)
+		return proc, o.awaitStart(ctx, enforcerMon, proc)
 	}
-	o.bootStep("enforcer", "spawned")
-	proc := o.process.LatestRun("enforcer")
-	o.stampFirstLogLine("enforcer", proc)
-	if err := o.awaitStart(ctx, enforcerMon, proc); err != nil {
+	// The start after a refused database deletes it in BeforeStart.
+	startAgain := func(ctx context.Context) error {
+		enforcerMon.SetInitializing(true)
+		_, err := start(ctx)
+		if err == nil {
+			enforcerMon.ClearCrashError()
+		}
+		return err
+	}
+	network := config.NetworkFromString(o.CurrentNetwork())
+	proc, err := start(ctx)
+	switch {
+	case enforcerRefusedDB(proc, network):
+		err = startAgain(ctx)
+	case err == nil:
+		// A slow computer gives the refusal after the early exit window.
+		go func() {
+			<-proc.ExitCh()
+			if !enforcerRefusedDB(proc, network) {
+				return
+			}
+			if err := startAgain(context.WithoutCancel(ctx)); err != nil && !errors.Is(err, ErrAlreadyRunning) {
+				enforcerMon.SetInitializing(false)
+				enforcerMon.SetConnectionError(fmt.Sprintf("start enforcer: %v", err))
+			}
+		}()
+	}
+	if errors.Is(err, ErrAlreadyRunning) {
+		return nil
+	}
+	if err != nil {
 		enforcerMon.SetInitializing(false)
 		return fmt.Errorf("start enforcer: %w", err)
 	}
@@ -2263,7 +2289,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		}
 
 		if !opensFrontend {
-			if err := o.ensureCoreSidechainWallet(ctx, config); err != nil {
+			if err := o.readySidechainWallet(ctx, config, targetMon); err != nil {
 				failBoot(targetMon, ch, "wallet for "+config.Name, err)
 				return
 			}
@@ -2297,13 +2323,13 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		err := o.waitForConnectedOrExit(ctx, targetMon, o.process.Get(config.Name))
 		switch {
 		case err == nil:
-			if err := o.ensureCoreSidechainWallet(ctx, config); err != nil {
+			if err := o.readySidechainWallet(ctx, config, targetMon); err != nil {
 				failBoot(targetMon, ch, "wallet for "+config.Name, err)
 				return
 			}
 			ch <- StartupProgress{Stage: "done", Message: fmt.Sprintf("%s started", config.DisplayName), Done: true}
 			return
-		case !refusesOldDB(config, err):
+		case !refusesOldDB(config, o.CurrentNetwork(), err):
 			failBoot(targetMon, ch, "wait for "+config.Name, err)
 			return
 		}
@@ -2353,7 +2379,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		o.exitedFunc(config.Name),
 	)
 
-	// A refused old database is parked, and the binary starts again on a new one.
+	// A refused old database or wallet is parked, and the binary starts again on a new one.
 	parkedDBs := map[string]bool{}
 	for attempt := 0; ; attempt++ {
 		stage := "start " + config.Name
@@ -2380,13 +2406,15 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 			failBoot(targetMon, ch, "park the old database of "+config.Name, parkErr)
 			return
 		}
+		// The next start parks the wallet in BeforeStart.
+		parked = parked || o.lostTipOnLastRun(config)
 		if !parked || attempt >= maxRefusedDBRestarts {
 			failBoot(targetMon, ch, stage, err)
 			return
 		}
 	}
 
-	if err := o.ensureCoreSidechainWallet(ctx, config); err != nil {
+	if err := o.readySidechainWallet(ctx, config, targetMon); err != nil {
 		failBoot(targetMon, ch, "wallet for "+config.Name, err)
 		return
 	}
@@ -2525,7 +2553,7 @@ func (o *Orchestrator) awaitBinaryOnDisk(
 		if err := <-prefetched; err != nil {
 			return err
 		}
-		return o.updateStaleSidechain(ctx, config, opts, ch)
+		return o.updateStaleBinary(ctx, config, DownloadOptions{ForceBackend: opts.ForceBackend}, ch)
 	}
 
 	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("downloading %s...", config.DisplayName)}
@@ -2536,34 +2564,41 @@ func (o *Orchestrator) awaitBinaryOnDisk(
 	if err := forwardDownload(downloadCh, ch, "downloading-"+config.Name); err != nil {
 		return err
 	}
-	return o.updateStaleSidechain(ctx, config, opts, ch)
+	return o.updateStaleBinary(ctx, config, DownloadOptions{ForceBackend: opts.ForceBackend}, ch)
 }
 
 // updateBeforeStart reports whether a start must first install a newer build:
-// an old sidechain build refuses the flags the launch path gives it.
-func updateBeforeStart(cfg BinaryConfig, running bool, check ReleaseCheck, checked bool) bool {
-	return cfg.ChainLayer == 2 && !running && checked && check.UpdateAvailable()
+// an old build refuses the flags the launch path gives it, or the chain.
+func updateBeforeStart(running bool, check ReleaseCheck, checked bool) bool {
+	return !running && checked && check.UpdateAvailable()
 }
 
-// updateStaleSidechain installs the newest published build of a stopped
-// sidechain before it starts.
-func (o *Orchestrator) updateStaleSidechain(ctx context.Context, config BinaryConfig, opts StartOpts, ch chan<- StartupProgress) error {
-	if o.releases == nil {
+// updateStaleBinary installs the newest published build of a stopped binary
+// before it starts. A nil ch gets no progress.
+func (o *Orchestrator) updateStaleBinary(ctx context.Context, config BinaryConfig, dlOpts DownloadOptions, ch chan<- StartupProgress) error {
+	if o.releases == nil || o.process.AppRuns.Hosts(config.Name) {
 		return nil
 	}
 	network := o.CurrentNetwork()
-	dlOpts := DownloadOptions{ForceBackend: opts.ForceBackend}
 	check, checked := o.releases.CheckDownloads(config, network, dlOpts)
-	if !updateBeforeStart(config, o.process.IsRunning(config.Name), check, checked) {
+	if !updateBeforeStart(o.process.IsRunning(config.Name), check, checked) {
 		return nil
 	}
 	o.log.Info().Str("binary", config.Name).Time("published", check.Remote).Time("installed", check.Local).
-		Msg("updating the sidechain before it starts")
-	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("updating %s...", config.DisplayName)}
+		Msg("updating the binary before it starts")
 	downloadCh, err := o.download.DownloadWithOptions(ctx, config, network, true, dlOpts)
 	if err != nil {
 		return fmt.Errorf("update %s: %w", config.Name, err)
 	}
+	if ch == nil {
+		for p := range downloadCh {
+			if p.Error != nil {
+				return fmt.Errorf("update %s: %w", config.Name, p.Error)
+			}
+		}
+		return nil
+	}
+	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("updating %s...", config.DisplayName)}
 	if err := forwardDownload(downloadCh, ch, "downloading-"+config.Name); err != nil {
 		return fmt.Errorf("update %s: %w", config.Name, err)
 	}
@@ -2905,11 +2940,7 @@ func (o *Orchestrator) AdoptOrphans(ctx context.Context) error {
 			config.Name = sidechainGUIProcessName(config.Name)
 			binPath = TestSidechainBinaryPath(o.DataDir, realBinaryName)
 		} else if config.IsMainchainCore() && o.process.CoreVariant != nil {
-			var err error
-			config, err = o.migrationCoreConfig(config)
-			if err != nil {
-				return err
-			}
+			config = expandECashPlaceholder(config)
 			if v, ok := o.process.CoreVariant(config); ok {
 				binPath = CoreBinaryPath(o.DataDir, v, config.BinaryName)
 			}
@@ -2957,9 +2988,6 @@ func (o *Orchestrator) ListCoreVariants() []CoreVariantSpec {
 // On stop failure we escalate to SIGKILL; if even that fails we abort before
 // touching settings.
 func (o *Orchestrator) SetCoreVariant(ctx context.Context, id string) error {
-	if err := o.checkECashMigrationStart(ctx, BinaryConfig{IsBitcoinCore: true, ChainLayer: 1}); err != nil {
-		return err
-	}
 	if o.Settings == nil {
 		return fmt.Errorf("orchestrator settings not initialised")
 	}
@@ -3028,13 +3056,6 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 			return fmt.Errorf("%s runs full mode only: %w", n, err)
 		}
 	}
-	startConfig := BinaryConfig{IsBitcoinCore: true, ChainLayer: 1}
-	if o.NodeMode() == NodeModeLight {
-		startConfig = BinaryConfig{Name: "enforcer"}
-	}
-	if err := o.checkECashMigrationStart(ctx, startConfig); err != nil {
-		return err
-	}
 	if o.BitcoinConf == nil {
 		return fmt.Errorf("bitcoin config manager not initialised")
 	}
@@ -3046,21 +3067,7 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 		if o.pendingSwap == nil || o.pendingSwap.network != n {
 			return nil
 		}
-		// A tail an eCash fork switch left owes more than the restart: the two
-		// records, the enforcer conf, the wallet scans and the caches.
-		if o.pendingSwap.fromECashID != "" {
-			o.mu.RLock()
-			toID := o.ecashID
-			o.mu.RUnlock()
-			return o.finishECashSwitch(o.pendingSwap.fromECashID, toID, o.pendingSwap.restartL1)
-		}
 		return o.finishNetworkSwap(n, o.pendingSwap.restartL1)
-	}
-	// A tail an eCash switch left must not outlive the swap that replaces it:
-	// its records still name the outgoing fork, and this swap strips the conf
-	// sentinel that says otherwise.
-	if err := o.drainECashTail(); err != nil {
-		return err
 	}
 
 	plan := o.PlanNetworkChange(NetworkChangeRequest{Network: string(n)})
@@ -3069,6 +3076,9 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 	}
 	if plan.NoChainSource {
 		return fmt.Errorf("%s has no chain source for an electrum wallet: switch to a wallet with a local node first", n)
+	}
+	if err := o.carryNodeModeTo(n); err != nil {
+		return err
 	}
 
 	bitcoindWasRunning := o.process.IsRunning("bitcoind")
@@ -3088,6 +3098,8 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 			return err
 		}
 	}
+	// A scan reads the network the node runs, so none outlives the swap.
+	o.stopAddressScans()
 	if err := o.closeRemoteEnforcer(); err != nil {
 		return err
 	}
@@ -3136,9 +3148,6 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 type pendingNetworkSwap struct {
 	network   config.Network
 	restartL1 bool
-	// fromECashID is the network an eCash switch left. The retry rewrites the
-	// enforcer conf with it, which is where the retired endpoint still sits.
-	fromECashID string
 }
 
 // owedRestartL1 reports whether the L1 stack has to come back up: it runs now,
@@ -3147,7 +3156,7 @@ type pendingNetworkSwap struct {
 //
 // Call it with swapNetworkMu held.
 func (o *Orchestrator) owedRestartL1() bool {
-	if o.process.IsRunning("bitcoind") || o.process.IsRunning("enforcer") {
+	if o.process.IsRunning("bitcoind") || o.process.IsRunning("enforcer") || o.bridgesRemoteEnforcer() {
 		return true
 	}
 	return o.pendingSwap != nil && o.pendingSwap.restartL1
@@ -3174,7 +3183,7 @@ func (o *Orchestrator) finishNetworkSwap(n config.Network, restartL1 bool) error
 	bootTarget := "bitcoind"
 	if o.NodeMode() == NodeModeLight {
 		bootTarget = "enforcer"
-		restartL1 = config.RemoteEnforcerURLForNetwork(n) != ""
+		restartL1 = o.RemoteEnforcerURL(n) != ""
 	}
 	if !restartL1 {
 		o.pendingSwap = nil
@@ -3309,7 +3318,7 @@ func (o *Orchestrator) swapStatePaths(n config.Network) map[string]bool {
 		// The names, not what stat can see: GetBlockchainDataPaths omits a path
 		// it cannot read, and an omitted path never reaches the fail-closed
 		// check in parkOutgoingSwapState.
-		for _, name := range config.SidechainChainDataNames {
+		for _, name := range swapStateNames(c.Name) {
 			paths[filepath.Join(networkDir, name)] = true
 		}
 		// The list above only reports files that exist, and a parked one does
@@ -3319,6 +3328,18 @@ func (o *Orchestrator) swapStatePaths(n config.Network) map[string]bool {
 		}
 	}
 	return paths
+}
+
+// chainBoundWallets names the sidechains whose wallet.mdb holds a scan tip in
+// data.mdb, so the wallet must move with the chain.
+var chainBoundWallets = map[string]bool{"zside": true}
+
+// swapStateNames lists the entries of a sidechain datadir a swap moves.
+func swapStateNames(sidechain string) []string {
+	if !chainBoundWallets[sidechain] {
+		return config.SidechainChainDataNames
+	}
+	return append(slices.Clone(config.SidechainChainDataNames), sidechainWalletFile, walletStampFile, addressGapFile)
 }
 
 // parkedPathsFor returns the live paths whose state n parked in dir, numbered

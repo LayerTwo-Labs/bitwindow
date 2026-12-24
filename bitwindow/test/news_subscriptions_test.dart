@@ -42,7 +42,7 @@ class RecordingMisc extends MockMiscAPI {
   }
 
   final chain = [
-    Topic(topic: 'a1a1a1a1', name: 'Saved Topic', confirmed: true),
+    Topic(topic: 'a1a1a1a1', name: 'Saved Topic', confirmed: true, retentionDays: 7),
     Topic(topic: 'a3a3a3a3', name: 'Waiting Topic'),
     Topic(topic: 'c3c3c3c3', name: 'Other Topic', confirmed: true),
   ];
@@ -161,6 +161,20 @@ void main() {
 
     expect(find.textContaining('Could not read the topics'), findsNothing);
     expect(find.text('Saved Topic'), findsOneWidget);
+  });
+
+  testWidgets('Your Topics shows how long each topic keeps its stories', (tester) async {
+    await open(tester);
+
+    expect(find.text('Retention'), findsOneWidget);
+    expect(find.text('7 days'), findsOneWidget);
+    expect(find.text('Forever'), findsOneWidget);
+  });
+
+  test('a retention of 0 keeps stories forever', () {
+    expect(retentionText(0), 'Forever');
+    expect(retentionText(1), '1 day');
+    expect(retentionText(7), '7 days');
   });
 
   testWidgets('Your Topics shows Pending in the readable orange of the theme', (tester) async {
@@ -325,6 +339,65 @@ void main() {
     expect(api.sent, isEmpty);
     expect(api.priced, isEmpty);
     expect(find.textContaining('Name must be 20 characters or less'), findsOneWidget);
+  });
+
+  testWidgets('Create Topic shows why the fields are not valid before the press', (tester) async {
+    final api = await open(tester);
+    await tester.tap(find.text('Create Topic'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(EditableText).hitTestable();
+    Future<void> type(int field, String text) async {
+      await tester.enterText(fields.at(field), text);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(SailInlineError), findsNothing);
+    await type(1, 'a1b2c3');
+    expect(find.text('Identifier must be exactly 8 hex characters'), findsOneWidget);
+    expect(tester.widget<SailButton>(button('Create Topic')).onPressed, isNotNull);
+
+    await type(1, topicId);
+    expect(find.text('Enter a name'), findsOneWidget);
+    await type(2, '300');
+    await type(0, 'A name of more than twenty characters');
+    expect(find.text('Name must be 20 characters or less'), findsOneWidget);
+    await type(0, 'QA Topic');
+    expect(find.textContaining('Retention days must be between 0 and 255'), findsOneWidget);
+    expect(api.priced, isEmpty);
+
+    await tester.tap(button('Create Topic'));
+    await settle(tester);
+    expect(api.sent, isEmpty);
+
+    await type(2, '7');
+    expect(find.byType(SailInlineError), findsNothing);
+    expect(api.priced, [('QA Topic', 7)]);
+  });
+
+  for (final (url, error) in [
+    ('7{a1b2}Bad', 'Invalid URL format. Expected: {days}{identifier}Name'),
+    ('7{$topicId}A name of more than twenty characters', 'Name must be 20 characters or less'),
+    ('300{$topicId}QA Days', 'Retention days must be between 0 and 255 (0 = infinite)'),
+  ]) {
+    testWidgets('Subscribe shows why $url is not valid before Add', (tester) async {
+      final api = await open(tester);
+      await typeUrl(tester, url);
+
+      expect(find.text(error), findsOneWidget);
+      expect(api.priced, isEmpty);
+      expect(api.sent, isEmpty);
+    });
+  }
+
+  testWidgets('Subscribe to a topic on the chain with a long name shows no name error', (tester) async {
+    final api = await open(tester);
+    api.chain.add(Topic(topic: 'e1e1e1e1', name: 'A name of more than twenty characters', confirmed: true));
+    await GetIt.I<NewsProvider>().fetch();
+    await typeUrl(tester, '7{e1e1e1e1}A name of more than twenty characters');
+
+    expect(find.byType(SailInlineError), findsNothing);
+    expect(find.textContaining('is on the chain. Add subscribes to it at no cost.'), findsOneWidget);
   });
 
   testWidgets('Create Topic shows the fee of the topic under the button', (tester) async {

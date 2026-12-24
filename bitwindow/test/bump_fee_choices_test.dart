@@ -129,7 +129,7 @@ void main() {
       expect(choices.showAccelerate, isFalse);
       expect(
         choices.reason,
-        'this wallet signs none of the inputs, so it cannot build a replacement. '
+        'This wallet signs none of the inputs, so it cannot build a replacement. '
         'The node dropped it from its mempool, so CPFP cannot speed it up either. Send it again first.',
       );
     });
@@ -319,7 +319,7 @@ void main() {
       expect(choices.showAccelerate, isFalse);
       expect(
         choices.reason,
-        'this wallet holds fewer keys than the signatures a replacement needs. CPFP cannot speed it up either, '
+        'This wallet holds fewer keys than the signatures a replacement needs. CPFP cannot speed it up either, '
         'because this wallet holds fewer keys than the signatures a child transaction needs.',
       );
     });
@@ -342,6 +342,53 @@ void main() {
           expect(choices.showAccelerate, isTrue, reason: 'the text names a button the dialog hides');
         }
       }
+    });
+  });
+
+  group('reason text', () {
+    test('a reason from the node shows as a sentence', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          reason: 'fee rate 1 sat/vB does not replace a transaction that pays 141 sats; use 3 sat/vB or more',
+        ),
+        pickOutput: false,
+      );
+      expect(
+        choices.reason,
+        'Fee rate 1 sat/vB does not replace a transaction that pays 141 sats; use 3 sat/vB or more.',
+      );
+    });
+
+    test('a reason with a CPFP hint starts with a capital letter', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: false,
+          reason: 'this wallet signs none of the inputs, so it cannot build a replacement',
+          outputs: [_output(vout: 0, address: 'tb1qmine', isMine: true)],
+        ),
+        pickOutput: false,
+      );
+      expect(
+        choices.reason,
+        'This wallet signs none of the inputs, so it cannot build a replacement. We suggest CPFP instead.',
+      );
+    });
+
+    test('the cancel reason shows as a sentence', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          cancelReason: 'the inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust',
+        ),
+        pickOutput: false,
+      );
+      expect(choices.cancelReason, 'The inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust.');
+    });
+
+    test('reasonSentence keeps a period that is there, and an empty reason empty', () {
+      expect(reasonSentence('not enough coins. The send costs 5 sats.'), 'Not enough coins. The send costs 5 sats.');
+      expect(reasonSentence(''), '');
     });
   });
 }

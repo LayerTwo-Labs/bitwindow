@@ -76,7 +76,7 @@ func TestEmbeddedECashReadsItsElectrumServerFirst(t *testing.T) {
 	if got := urls[0]; got != EmbeddedECash().ElectrumURL() {
 		t.Errorf("first chain source = %q, want the electrum server %q", got, EmbeddedECash().ElectrumURL())
 	}
-	if got := urls[len(urls)-1]; got != EmbeddedECash().BackendURL(KindEsplora) {
-		t.Errorf("last chain source = %q, want the esplora fallback", got)
+	if got := urls[len(urls)-2]; got != EmbeddedECash().BackendURL(KindEsplora) {
+		t.Errorf("chain source = %q, want the first esplora fallback", got)
 	}
 }

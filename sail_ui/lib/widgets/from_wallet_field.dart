@@ -3,49 +3,92 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/rpcs/stream_supervisor.dart';
 
 // Padding plus chevron that SailDropdownButton draws around its selection.
 const double _dropdownChrome = 45;
 
-/// Confirmed balances, in sats, of the wallets that can fund a transaction.
+/// Confirmed balances, in sats, of the wallets that [follow] names. Each
+/// wallet has its own balance stream, so a balance changes with the wallet.
 class FundingWalletBalances extends ChangeNotifier {
   final Map<String, int> _sats = {};
+  final Map<String, StreamSupervisor<wmpb.WatchBalanceResponse>> _watches = {};
+  final Map<String, StreamSubscription<bool>> _health = {};
   bool _disposed = false;
 
+  /// The balance of [walletId], or null while its stream has no good frame.
   int? satsFor(String walletId) => _sats[walletId];
 
-  Future<void> load(Iterable<String> walletIds) async {
-    if (!GetIt.I.isRegistered<OrchestratorRPC>()) {
+  /// Streams the balance of each wallet in [walletIds], and stops the others.
+  void follow(Iterable<String> walletIds) {
+    if (_disposed || !GetIt.I.isRegistered<OrchestratorRPC>()) {
       return;
     }
-    final rpc = GetIt.I<OrchestratorRPC>().wallet;
-    final fresh = <String, int>{};
-    for (final walletId in walletIds.toList()) {
-      final int sats;
-      try {
-        sats = (await rpc.getBalance(walletId)).confirmedSats.round();
-      } catch (_) {
-        // One unreadable wallet must not blank the balance of the others.
-        continue;
-      }
-      if (_disposed) {
-        return;
-      }
-      if (_sats[walletId] != sats) {
-        fresh[walletId] = sats;
+    final wanted = walletIds.toSet();
+    var dropped = false;
+    for (final walletId in _watches.keys.toList()) {
+      if (!wanted.contains(walletId)) {
+        _stop(walletId);
+        dropped = _sats.remove(walletId) != null || dropped;
       }
     }
-    if (fresh.isEmpty) {
+    for (final walletId in wanted.difference(_watches.keys.toSet())) {
+      _start(walletId);
+    }
+    if (dropped) {
+      notifyListeners();
+    }
+  }
+
+  void _start(String walletId) {
+    final orchestrator = GetIt.I<OrchestratorRPC>();
+    final watch = StreamSupervisor<wmpb.WatchBalanceResponse>(
+      subscribe: () => orchestrator.wallet.watchBalance(walletId: walletId),
+      onEvent: (frame) => _apply(walletId, frame),
+      onTransportDeath: orchestrator.recreateConnection,
+      logger: GetIt.I<Logger>(),
+      tag: 'FundingWalletBalances($walletId)',
+    );
+    _watches[walletId] = watch;
+    // A stream that stopped can miss a change, so its last balance is not shown.
+    _health[walletId] = watch.healthStream.listen((healthy) {
+      if (!healthy && _sats.remove(walletId) != null) {
+        notifyListeners();
+      }
+    });
+    watch.start();
+  }
+
+  void _stop(String walletId) {
+    unawaited(_health.remove(walletId)?.cancel());
+    unawaited(_watches.remove(walletId)?.dispose());
+  }
+
+  void _apply(String walletId, wmpb.WatchBalanceResponse frame) {
+    if (_disposed || frame.heartbeat) {
       return;
     }
-    _sats.addAll(fresh);
+    final sats = frame.error.isEmpty && frame.hasBalance() ? frame.balance.confirmedSats.round() : null;
+    if (_sats[walletId] == sats) {
+      return;
+    }
+    if (sats == null) {
+      _sats.remove(walletId);
+    } else {
+      _sats[walletId] = sats;
+    }
     notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    for (final walletId in _watches.keys.toList()) {
+      _stop(walletId);
+    }
     super.dispose();
   }
 }
@@ -72,39 +115,26 @@ class WalletPicker extends StatefulWidget {
 class _WalletPickerState extends State<WalletPicker> {
   final WalletReaderProvider _walletReader = GetIt.I<WalletReaderProvider>();
   late final FundingWalletBalances _balances = widget.balances ?? FundingWalletBalances();
-  Timer? _refreshTimer;
-  String _lastWalletIds = '';
 
   @override
   void initState() {
     super.initState();
-    _walletReader.addListener(_onWalletsChanged);
-    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_loadBalances()));
-    unawaited(_loadBalances());
+    _walletReader.addListener(_followWallets);
+    _followWallets();
   }
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
-    _walletReader.removeListener(_onWalletsChanged);
+    _walletReader.removeListener(_followWallets);
     if (widget.balances == null) {
       _balances.dispose();
     }
     super.dispose();
   }
 
-  void _onWalletsChanged() {
-    final ids = _wallets.map((w) => w.id).join(',');
-    if (ids == _lastWalletIds) {
-      return;
-    }
-    _lastWalletIds = ids;
-    unawaited(_loadBalances());
-  }
+  void _followWallets() => _balances.follow(_wallets.map((w) => w.id));
 
   List<WalletData> get _wallets => _walletReader.fundingWallets();
-
-  Future<void> _loadBalances() => _balances.load(_wallets.map((w) => w.id));
 
   @override
   Widget build(BuildContext context) {

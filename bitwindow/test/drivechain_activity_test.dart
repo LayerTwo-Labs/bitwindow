@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:fixnum/fixnum.dart';
@@ -180,6 +183,37 @@ void main() {
     expect(drivechainEventDetail(_events[3], formatter), endsWith('· 6 payouts'));
   });
 
+  test('a two-line row puts the main figure of each event first', () {
+    final formatter = GetIt.I<FormatterProvider>();
+    (String, String?) lines(DrivechainEvent e) => drivechainEventLines(e, formatter);
+
+    final deposit = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT, amount: 50_000_000)
+      ..address = 'vGWxcVMyfJ3uL9yEgbMLeEkifZh';
+    expect(lines(deposit), (drivechainAmount(deposit, formatter), walletShortId('vGWxcVMyfJ3uL9yEgbMLeEkifZh')));
+
+    final vote = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE)..blocksLeft = 1;
+    expect(lines(vote), ('1 412 / 13 150 acks', '1 block left · Bundle ${walletShortId(vote.m6id)}'));
+
+    final paid = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID, amount: 210_000_000);
+    expect(lines(paid), (drivechainAmount(paid, formatter), '6 payouts · Bundle ${walletShortId(paid.m6id)}'));
+    final paidNoAmount = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID);
+    expect(lines(paidNoAmount), ('Bundle ${walletShortId(paid.m6id)}', '6 payouts'));
+
+    final bmm = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK, bmmFee: 2012);
+    expect(lines(bmm), (drivechainBmmFee(bmm, formatter), 'fee · h* ${walletShortId(bmm.bmmCommitment)}'));
+    expect(lines(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK)), (
+      'h* ${walletShortId(bmm.bmmCommitment)}',
+      null,
+    ));
+
+    final proposal = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL, slot: 14)..age = 3;
+    expect(lines(proposal), ('Photon · slot 14', '1 412 / 13 150 acks · 3 blocks old'));
+    expect(lines(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED, slot: 14)), (
+      'Photon · slot 14',
+      null,
+    ));
+  });
+
   test('a deposit and a paid bundle show the amount with no sign', () {
     final formatter = GetIt.I.get<FormatterProvider>();
     final deposit = formatter.formatSats(50_000_000);
@@ -226,5 +260,42 @@ void main() {
 
     expect(model.events, hasLength(_events.length));
     expect(model.readError, 'Could not read the BMM fees: index down');
+  });
+
+  test('a new mainchain block reads the events at once', () async {
+    final drivechain = GetIt.I.get<BitwindowRPC>().drivechain as MockDrivechainAPI;
+    final model = DrivechainActivityViewModel();
+    addTearDown(model.dispose);
+    await pumpEventQueue();
+    expect(model.events, isEmpty);
+
+    drivechain.activity = ListDrivechainActivityResponse(events: _events);
+    GetIt.I.get<SyncProvider>().maybeFireNewBlock(974512, hash: 'hash974512');
+    await pumpEventQueue();
+
+    expect(model.events, hasLength(_events.length));
+  });
+
+  test('an older read that ends last does not replace the events of a newer read', () async {
+    final drivechain = GetIt.I.get<BitwindowRPC>().drivechain as MockDrivechainAPI;
+    var serverEvents = <DrivechainEvent>[];
+    final open = <(Completer<ListDrivechainActivityResponse>, List<DrivechainEvent>)>[];
+    drivechain.readActivity = () {
+      final read = Completer<ListDrivechainActivityResponse>();
+      open.add((read, serverEvents));
+      return read.future;
+    };
+    final model = DrivechainActivityViewModel();
+    addTearDown(model.dispose);
+
+    serverEvents = _events;
+    unawaited(model.fetch());
+    while (open.isNotEmpty) {
+      final (read, events) = open.removeLast();
+      read.complete(ListDrivechainActivityResponse(events: events));
+      await pumpEventQueue();
+    }
+
+    expect(model.events, hasLength(_events.length));
   });
 }

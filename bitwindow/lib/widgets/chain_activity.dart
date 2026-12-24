@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:flutter/widgets.dart';
@@ -86,6 +87,7 @@ class ChainActivityCard extends StatelessWidget {
           listenable: model.blockchainProvider.recentChanged,
           builder: (context, _) => ChainActivityTable(
             entries: chainActivity(model.recentBlocks, model.recentTransactions),
+            readFailed: error != null,
             shrinkWrap: phone,
           ),
         );
@@ -116,69 +118,95 @@ class ChainActivityTable extends StatelessWidget {
   final List<ChainActivity> entries;
   final bool shrinkWrap;
 
-  const ChainActivityTable({super.key, required this.entries, this.shrinkWrap = false});
+  /// True when the last read failed, so an empty table says nothing about the chain.
+  final bool readFailed;
+
+  const ChainActivityTable({super.key, required this.entries, this.readFailed = false, this.shrinkWrap = false});
+
+  /// The narrowest table that shows the Time column next to a full short hash.
+  static const double timeColumnMinWidth = 520;
+
+  ChainActivity? _entry(String id) => entries.firstWhereOrNull((e) => e.id == id);
 
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
     final colors = SailTheme.of(context).colors;
-    return ListenableBuilder(
-      listenable: formatter,
-      builder: (context, _) => SailTable(
-        shrinkWrap: shrinkWrap,
-        getRowId: (index) => entries[index].id,
-        phoneColumns: const [0, 2, 4],
-        headerBuilder: (context) => const [
-          SailTableHeaderCell(name: ''),
-          SailTableHeaderCell(name: 'Time'),
-          SailTableHeaderCell(name: 'What'),
-          SailTableHeaderCell(name: 'Hash'),
-          SailTableHeaderCell(name: 'Detail'),
-        ],
-        rowBuilder: (context, row, selected) {
-          final entry = entries[row];
-          final (icon, what, detail) = switch (entry) {
-            BlockActivity(:final block) => (
-              SailSVGAsset.layers,
-              'Block ${block.height}',
-              '${block.txCount} ${block.txCount == 1 ? 'tx' : 'txs'}',
-            ),
-            TransactionActivity(:final transaction) => (
-              SailSVGAsset.arrowRightLeft,
-              transaction.confirmedInBlock == 0 ? 'Mempool tx' : 'Transaction',
-              feeText(transaction),
-            ),
-          };
-          return [
-            SailTableCell(
-              value: what,
-              width: 14 + SailStyleValues.padding12,
-              padding: const EdgeInsets.only(left: SailStyleValues.padding12),
-              child: SailSVG.fromAsset(icon, color: colors.textSecondary, width: 14, height: 14),
-            ),
-            SailTableCell(value: compactTime(entry.time), hugContent: true),
-            SailTableCell(value: what, hugContent: true),
-            SailTableCell(
-              value: shortHash(entry.hash),
-              copyValue: entry.hash,
-              fill: true,
-              child: SailText.primary13(shortHash(entry.hash), overflow: TextOverflow.ellipsis),
-            ),
-            SailTableCell(value: detail, hugContent: true),
-          ];
-        },
-        onDoubleTap: (id) {
-          if (id.startsWith('block:')) {
-            openBlockInExplorer(id.substring('block:'.length));
-          }
-        },
-        rowMenuButton: false,
-        rowCount: entries.length,
-        emptyPlaceholder: 'No blocks or transactions yet',
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showTime = constraints.maxWidth >= timeColumnMinWidth;
+        return ListenableBuilder(
+          listenable: formatter,
+          builder: (context, _) => SailTable(
+            shrinkWrap: shrinkWrap,
+            getRowId: (index) => entries[index].id,
+            phoneColumns: showTime ? const [1, 3] : const [0, 2],
+            headerBuilder: (context) => [
+              if (showTime) const SailTableHeaderCell(name: 'Time'),
+              const SailTableHeaderCell(name: 'What'),
+              const SailTableHeaderCell(name: 'Hash'),
+              const SailTableHeaderCell(name: 'Detail'),
+            ],
+            rowBuilder: (context, row, selected) {
+              final entry = entries[row];
+              final (icon, what, detail) = switch (entry) {
+                BlockActivity(:final block) => (
+                  SailSVGAsset.layers,
+                  'Block ${block.height}',
+                  '${block.txCount} ${block.txCount == 1 ? 'tx' : 'txs'}',
+                ),
+                TransactionActivity(:final transaction) => (
+                  SailSVGAsset.arrowRightLeft,
+                  transaction.confirmedInBlock == 0 ? 'Mempool tx' : 'Transaction',
+                  feeText(transaction),
+                ),
+              };
+              return [
+                if (showTime) SailTableCell(value: formatTime(entry.time.toDateTime()), hugContent: true),
+                SailTableCell(
+                  value: what,
+                  hugContent: true,
+                  leadingWidth: _iconSize + SailStyleValues.padding08,
+                  child: Row(
+                    spacing: SailStyleValues.padding08,
+                    children: [
+                      SailSVG.fromAsset(icon, color: colors.textSecondary, width: _iconSize, height: _iconSize),
+                      SailText.primary13(what, maxLines: 1),
+                    ],
+                  ),
+                ),
+                SailTableCell(
+                  value: shortHash(entry.hash),
+                  copyValue: entry.hash,
+                  fill: true,
+                  child: SailText.primary13(shortHash(entry.hash), overflow: TextOverflow.ellipsis),
+                ),
+                SailTableCell(value: detail, hugContent: true),
+              ];
+            },
+            onDoubleTap: (id) => switch (_entry(id)) {
+              BlockActivity(:final block) => openBlockInExplorer(block.hash),
+              TransactionActivity(:final transaction) => showRecentTransaction(context, transaction),
+              null => null,
+            },
+            contextMenuItems: (id) => switch (_entry(id)) {
+              BlockActivity(:final block) => [viewBlockMenuItem(block.hash)],
+              TransactionActivity(:final transaction) => [
+                showTransactionMenuItem(() => showRecentTransaction(context, transaction)),
+              ],
+              null => [],
+            },
+            rowMenuButton: false,
+            rowCount: entries.length,
+            emptyPlaceholder: readFailed ? null : 'No blocks or transactions yet',
+          ),
+        );
+      },
     );
   }
 }
+
+const double _iconSize = 14;
 
 /// The fee of [transaction] as a rate, or in sats when its size is unknown.
 String feeText(RecentTransaction transaction) {

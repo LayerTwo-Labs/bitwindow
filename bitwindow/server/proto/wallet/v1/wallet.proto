@@ -35,6 +35,8 @@ service WalletService {
   rpc GetCheque(GetChequeRequest) returns (GetChequeResponse);
   rpc GetChequePrivateKey(GetChequePrivateKeyRequest) returns (GetChequePrivateKeyResponse);
   rpc ListCheques(ListChequesRequest) returns (ListChequesResponse);
+  // Lists the cheques of a wallet with their funding, and no private keys.
+  rpc ListChequeStates(ListChequeStatesRequest) returns (ListChequesResponse);
   rpc CheckChequeFunding(CheckChequeFundingRequest) returns (CheckChequeFundingResponse);
   rpc PreviewSweep(PreviewSweepRequest) returns (PreviewSweepResponse);
   rpc SweepCheque(SweepChequeRequest) returns (SweepChequeResponse);
@@ -242,6 +244,8 @@ message WalletTransaction {
   bool not_in_mempool = 17;
   // True for a coinbase transaction, mature or not.
   bool coinbase = 18;
+  // The text of the first OP_RETURN of the transaction. Empty when it has none.
+  string op_return_text = 19;
 }
 
 // TransactionPayment is one output of a wallet transaction.
@@ -402,6 +406,12 @@ message Cheque {
 
 message ListChequesRequest {
   string wallet_id = 1;
+}
+
+message ListChequeStatesRequest {
+  string wallet_id = 1;
+  // Also find the cheques of the wallet seed on the chain.
+  bool scan = 2;
 }
 
 message ListChequesResponse {

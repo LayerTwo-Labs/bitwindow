@@ -172,24 +172,26 @@ func pubKeyOf(t *testing.T, key *hdkeychain.ExtendedKey) *btcec.PublicKey {
 }
 
 // A legacy or nested segwit wallet stores its script type, and signs for the
-// addresses of that type. A default wallet does not own them.
+// addresses of that type. A default wallet also hands out legacy addresses, so
+// it signs for those, but it does not own nested segwit addresses.
 func TestDeriveMessageSigningPrivateKeyHandlesLegacyAndNested(t *testing.T) {
 	t.Parallel()
 
 	chainParams := &chaincfg.SigNetParams
 
 	for _, tc := range []struct {
-		purpose    uint32
-		path       string
-		scriptType string
-		address    func(*testing.T, *btcec.PublicKey) string
+		purpose           uint32
+		path              string
+		scriptType        string
+		defaultWalletOwns bool
+		address           func(*testing.T, *btcec.PublicKey) string
 	}{
-		{44, "m/44'/1'/0'", "legacy", func(t *testing.T, pub *btcec.PublicKey) string {
+		{44, "m/44'/1'/0'", "legacy", true, func(t *testing.T, pub *btcec.PublicKey) string {
 			addr, err := btcutil.NewAddressPubKeyHash(btcutil.Hash160(pub.SerializeCompressed()), chainParams)
 			require.NoError(t, err)
 			return addr.EncodeAddress()
 		}},
-		{49, "m/49'/1'/0'", "nested-segwit", func(t *testing.T, pub *btcec.PublicKey) string {
+		{49, "m/49'/1'/0'", "nested-segwit", false, func(t *testing.T, pub *btcec.PublicKey) string {
 			witness, err := btcutil.NewAddressWitnessPubKeyHash(btcutil.Hash160(pub.SerializeCompressed()), chainParams)
 			require.NoError(t, err)
 			redeem, err := txscript.PayToAddrScript(witness)
@@ -211,7 +213,12 @@ func TestDeriveMessageSigningPrivateKeyHandlesLegacyAndNested(t *testing.T) {
 			require.Equal(t, expected.Serialize(), privKey.Serialize())
 		}
 
-		_, err = deriveMessageSigningPrivateKey(testSeedHex, signingWallet(0, "", ""), chainParams, address, tc.path+"/0/0")
-		require.ErrorContains(t, err, "does not derive from the wallet")
+		privKey, err := deriveMessageSigningPrivateKey(testSeedHex, signingWallet(0, "", ""), chainParams, address, tc.path+"/0/0")
+		if !tc.defaultWalletOwns {
+			require.ErrorContains(t, err, "does not derive from the wallet")
+			continue
+		}
+		require.NoError(t, err)
+		require.Equal(t, expected.Serialize(), privKey.Serialize())
 	}
 }

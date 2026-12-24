@@ -81,7 +81,7 @@ func TestZSideAppUI(t *testing.T) {
 	var bmmErr error
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		bmmErr = blindMergeMineEvery(bmmCtx, stack, 4*time.Second)
+		bmmErr = blindMergeMineEvery(bmmCtx, stack.blindMergeMine, 4*time.Second)
 	})
 	stopMining := func() {
 		stopBMM()
@@ -116,7 +116,7 @@ func TestZSideAppUI(t *testing.T) {
 	stopMining()
 }
 
-func blindMergeMineEvery(ctx context.Context, stack *zsideStack, interval time.Duration) error {
+func blindMergeMineEvery(ctx context.Context, mine func(context.Context) error, interval time.Duration) error {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -125,7 +125,10 @@ func blindMergeMineEvery(ctx context.Context, stack *zsideStack, interval time.D
 			return nil
 		case <-ticker.C:
 		}
-		if err := stack.blindMergeMine(ctx); err != nil {
+		if err := mine(ctx); err != nil {
+			if errors.Is(err, errBidMissed) {
+				continue
+			}
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return nil
 			}

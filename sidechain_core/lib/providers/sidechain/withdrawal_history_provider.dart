@@ -6,7 +6,9 @@ import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:sidechain_core/gen/cusf/common/v1/common.pb.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.connect.client.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.pb.dart';
+import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/rpcs/enforcer_rpc.dart';
+import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 
@@ -442,6 +444,72 @@ Iterable<(Map<String, dynamic>, Map<String, dynamic>)> _spendPairs(List<dynamic>
   }
 }
 
+/// One withdrawal bundle the chain built, from its node's list_withdrawal_bundles.
+class OwnBundleRecord {
+  /// The M6ID in txid order.
+  final String m6id;
+  final int heightCreated;
+
+  /// The node's status of the bundle, such as Submitted.
+  final String status;
+  final int statusHeight;
+  final int count;
+  final int totalSats;
+
+  const OwnBundleRecord({
+    required this.m6id,
+    required this.heightCreated,
+    required this.status,
+    required this.statusHeight,
+    required this.count,
+    required this.totalSats,
+  });
+}
+
+/// ownBundleHistory reads a list_withdrawal_bundles answer. Throws a [FormatException] on another shape.
+List<OwnBundleRecord> ownBundleHistory(Object? json) {
+  if (json is! List) {
+    throw const FormatException('the bundle list is not a list');
+  }
+  return [
+    for (final item in json)
+      if (item is Map<String, dynamic>) _ownBundle(item) else throw const FormatException('a bundle is not an object'),
+  ];
+}
+
+OwnBundleRecord _ownBundle(Map<String, dynamic> item) {
+  final bundle = item['bundle'];
+  final spent = bundle is Map<String, dynamic> ? bundle['spend_utxos'] : null;
+  if (spent is! List) {
+    throw const FormatException('a bundle has no spend_utxos list');
+  }
+  var count = 0;
+  var total = 0;
+  for (final (_, output) in _spendPairs(spent)) {
+    final payout = _payoutOf(output);
+    if (payout != null) {
+      count++;
+      total += payout.valueSats;
+    }
+  }
+  return OwnBundleRecord(
+    m6id: item['m6id'] as String,
+    heightCreated: item['height_created'] as int,
+    status: item['status'] as String,
+    statusHeight: item['status_height'] as int,
+    count: count,
+    totalSats: total,
+  );
+}
+
+/// The Bundle History word for a node status, as the Qt sidechain wallet words it where it can.
+String ownBundleStatusLabel(String status) => switch (status) {
+  'Pending' => 'Created',
+  'Confirmed' => 'Spent',
+  'SubmittedUnexpected' => 'Submitted unexpectedly',
+  _ => status,
+};
+
 /// One withdrawal of this wallet.
 class MyWithdrawal {
   final String outpoint;
@@ -557,12 +625,90 @@ List<MyWithdrawal> paidWithdrawals(Object? stxosJson) {
   return out;
 }
 
-/// WithdrawalHistoryProvider keeps the bundle history of this sidechain. It reads while a listener is attached.
+/// What this chain's own node says of a bundle the mainchain votes on.
+enum BundleVerdict { real, attack }
+
+/// The node statuses of a bundle the chain built and still stands behind.
+const _standing = {'Pending', 'Submitted', 'Confirmed'};
+
+/// bundleVerdict reads a get_withdrawal_bundle answer: real only for a bundle the chain built and did not give up.
+BundleVerdict bundleVerdict(Object? record) {
+  if (knownBundle(record) == null) {
+    return BundleVerdict.attack;
+  }
+  final status = (record! as Map<String, dynamic>)['status'];
+  return _standing.contains(status) ? BundleVerdict.real : BundleVerdict.attack;
+}
+
+/// sameM6id is true when [a] and [b] name one bundle, in either byte order.
+bool sameM6id(String a, String b) {
+  final x = a.trim().toLowerCase();
+  final y = b.trim().toLowerCase();
+  return x == y || (x.length == 64 && _reversed(x) == y);
+}
+
+/// The other byte order of a 64-character M6ID, or [m6id] itself when it is not one.
+String otherOrder(String m6id) => m6id.length == 64 ? _reversed(m6id.toLowerCase()) : m6id;
+
+String _reversed(String hex) => [for (var i = hex.length - 2; i >= 0; i -= 2) hex.substring(i, i + 2)].join();
+
+/// The bundle text of a chain's status bar, from its own node alone, as the Qt sidechain wallet words it; null
+/// before the node answered. [current] is the chain's bundle in txid order.
+String? bundleBanner({required pb.GetWithdrawalsResponse? own, required String? current, required int? blockCount}) {
+  if (own == null) {
+    return null;
+  }
+  if (current != null) {
+    return 'Bundle: $current';
+  }
+  if (own.bundle.present) {
+    return 'Bundle: Pending';
+  }
+  if (own.lastFailedHeight > 0) {
+    final wait = blockCount == null ? 0 : own.lastFailedHeight + withdrawalBundleFailureGap - blockCount;
+    return wait > 0
+        ? 'Bundle: None right now. Next in: $wait blocks.'
+        : 'Bundle: None right now. Waiting for withdrawals.';
+  }
+  return 'Bundle: None yet. Waiting for withdrawals.';
+}
+
+/// The status bar text of the bundles the mainchain votes on that the chain did not build, or null for none.
+String? attackBanner(List<String> attacks) => switch (attacks.length) {
+  0 => null,
+  1 =>
+    "ATTACK: bundle ${attacks.single.length > 16 ? '${attacks.single.substring(0, 16)}…' : attacks.single} is not this chain's",
+  final n => "ATTACK: $n bundles are not this chain's",
+};
+
+/// How the bundle history asks this chain's own node about bundles.
+class BundleNode {
+  /// Reads the bundle the node builds, and the height of its last failure.
+  final Future<pb.GetWithdrawalsResponse> Function()? own;
+
+  /// Asks the node about one bundle by M6ID in txid order, and returns its get_withdrawal_bundle answer.
+  final Future<Object?> Function(String m6id)? lookup;
+
+  const BundleNode({this.own, this.lookup});
+
+  /// No node: the history shows the mainchain alone, and names no bundle.
+  static const none = BundleNode();
+
+  /// The chain node and the orchestrator in GetIt.
+  factory BundleNode.fromGetIt() => BundleNode(
+    own: () => GetIt.I.get<OrchestratorRPC>().explorer.getWithdrawals(GetIt.I.get<SidechainRPC>().chain.registryKey),
+    lookup: (m6id) => GetIt.I.get<SidechainRPC>().callRAW('get_withdrawal_bundle', [m6id]),
+  );
+}
+
+/// WithdrawalHistoryProvider keeps the bundle history of this sidechain, and what the chain's own node says of
+/// each bundle the mainchain votes on. It reads while a listener is attached.
 class WithdrawalHistoryProvider extends ChangeNotifier {
   static const interval = Duration(seconds: 5);
 
   final ValidatorServiceClient Function() _validator;
   final int Function() _slot;
+  final BundleNode _node;
 
   WithdrawalHistoryCache? _cache;
   String? error;
@@ -570,9 +716,16 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   bool _reading = false;
   bool _disposed = false;
 
-  WithdrawalHistoryProvider({ValidatorServiceClient Function()? validator, int Function()? slot})
+  /// The bundle the chain's own node builds, as it last answered, or null before it answered.
+  pb.GetWithdrawalsResponse? own;
+
+  /// The node's verdict on each bundle the mainchain votes on, by M6ID in the enforcer's byte order.
+  final Map<String, BundleVerdict> _verdicts = {};
+
+  WithdrawalHistoryProvider({ValidatorServiceClient Function()? validator, int Function()? slot, BundleNode? node})
     : _validator = validator ?? (() => GetIt.I.get<EnforcerRPC>().validator),
-      _slot = slot ?? (() => GetIt.I.get<SidechainRPC>().chain.slot);
+      _slot = slot ?? (() => GetIt.I.get<SidechainRPC>().chain.slot),
+      _node = node ?? BundleNode.fromGetIt();
 
   /// True after the first read succeeded.
   bool get loaded => _cache != null;
@@ -580,25 +733,38 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   /// Every bundle, oldest first.
   List<BundleRecord> get bundles => _cache?.bundles ?? const [];
 
-  /// The votes of the bundle with [m6id], or null when the mainchain no longer votes on it.
-  int? votesOf(String m6id) => _cache?.votes[m6id];
+  /// The votes of the bundle with [m6id], in either byte order, or null when the mainchain no longer votes on it.
+  int? votesOf(String m6id) => _cache?.votes[m6id] ?? _cache?.votes[otherOrder(m6id)];
 
   /// The votes a bundle needs to pay out, or 0 when the enforcer does not say.
   int get voteThreshold => _cache?.voteThreshold ?? 0;
 
-  /// The pending bundle with the most votes, the newest on a tie, or null while no bundle has a vote.
-  BundleRecord? get leading {
-    BundleRecord? best;
-    var bestVotes = 0;
-    for (final bundle in bundles) {
-      final votes = votesOf(bundle.m6id) ?? 0;
-      if (bundle.status == BundleStatus.pending && votes > 0 && votes >= bestVotes) {
-        best = bundle;
-        bestVotes = votes;
+  /// The bundle of this chain in txid order, or null when it has none: the one its node builds, else the one the
+  /// mainchain votes on that its node stands behind.
+  String? get current {
+    final mine = own?.bundle;
+    if (mine != null && mine.present && mine.m6id.isNotEmpty) {
+      return mine.m6id;
+    }
+    for (final MapEntry(:key, :value) in _verdicts.entries) {
+      if (value == BundleVerdict.real) {
+        return otherOrder(key);
       }
     }
-    return best;
+    return null;
   }
+
+  /// The bundles the mainchain votes on that this chain's node did not build, in txid order, most votes first.
+  List<String> get attacks {
+    final out = [
+      for (final MapEntry(:key, :value) in _verdicts.entries)
+        if (value == BundleVerdict.attack) key,
+    ]..sort((a, b) => (votesOf(b) ?? 0).compareTo(votesOf(a) ?? 0));
+    return [for (final id in out) otherOrder(id)];
+  }
+
+  /// True when [m6id] is a bundle the mainchain votes on that this chain's node did not build.
+  bool isAttack(String m6id) => attacks.any((id) => sameM6id(id, m6id));
 
   /// The hash a reader asked Withdrawal Explorer to show, until the explorer takes it.
   String? _revealed;
@@ -617,13 +783,7 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   }
 
   /// find returns the bundle with hash [m6id], in either byte order, or null.
-  BundleRecord? find(String m6id) {
-    final wanted = m6id.trim().toLowerCase();
-    return bundles.where((b) {
-      final id = b.m6id.toLowerCase();
-      return id == wanted || (id.length == 64 && txidOrder(id) == wanted);
-    }).firstOrNull;
-  }
+  BundleRecord? find(String m6id) => bundles.where((b) => sameM6id(b.m6id, m6id)).firstOrNull;
 
   @override
   void addListener(VoidCallback listener) {
@@ -650,25 +810,69 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
     }
     _reading = true;
     try {
-      final next = await readWithdrawalHistory(_validator(), _slot(), _cache);
-      if (_disposed) {
-        return;
+      var changed = false;
+      try {
+        final next = await readWithdrawalHistory(_validator(), _slot(), _cache);
+        if (_disposed) {
+          return;
+        }
+        changed = !identical(next, _cache) || error != null;
+        _cache = next;
+        error = null;
+      } catch (e) {
+        if (_disposed) {
+          return;
+        }
+        changed = error != e.toString();
+        error = e.toString();
       }
-      final changed = !identical(next, _cache) || error != null;
-      _cache = next;
-      error = null;
-      if (changed) {
+      if (await _askNode()) {
+        changed = true;
+      }
+      if (changed && !_disposed) {
         notifyListeners();
       }
-    } catch (e) {
-      if (_disposed) {
-        return;
-      }
-      error = e.toString();
-      notifyListeners();
     } finally {
       _reading = false;
     }
+  }
+
+  /// Reads the node's own bundle and its verdict on each bundle the mainchain votes on. A failed read keeps the
+  /// last answer. Returns true when an answer changed.
+  Future<bool> _askNode() async {
+    var changed = false;
+    final read = _node.own;
+    if (read != null) {
+      try {
+        final next = await read();
+        if (own?.writeToJson() != next.writeToJson()) {
+          own = next;
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    final lookup = _node.lookup;
+    final live = _cache?.votes.keys.toSet() ?? const <String>{};
+    if (_verdicts.keys.any((id) => !live.contains(id))) {
+      _verdicts.removeWhere((id, _) => !live.contains(id));
+      changed = true;
+    }
+    if (lookup == null || own == null) {
+      return changed;
+    }
+    await Future.wait([
+      for (final id in live)
+        () async {
+          try {
+            final verdict = bundleVerdict(await lookup(otherOrder(id)));
+            if (_verdicts[id] != verdict) {
+              _verdicts[id] = verdict;
+              changed = true;
+            }
+          } catch (_) {}
+        }(),
+    ]);
+    return changed && !_disposed;
   }
 
   @override

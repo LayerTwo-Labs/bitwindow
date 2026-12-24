@@ -108,6 +108,14 @@ func (h *Handler) GetWalletUtxos(ctx context.Context, req *pb.GetWalletUtxosRequ
 	return &pb.GetWalletUtxosResponse{UtxosJson: string(raw)}, nil
 }
 
+func (h *Handler) GetWalletStxos(ctx context.Context, req *pb.GetWalletStxosRequest) (*pb.GetWalletStxosResponse, error) {
+	raw, err := sidechain.WalletStxos(ctx, h.proxy)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetWalletStxosResponse{StxosJson: string(raw)}, nil
+}
+
 func (h *Handler) ListUtxos(ctx context.Context, req *pb.ListUtxosRequest) (*pb.ListUtxosResponse, error) {
 	raw, err := h.proxy.ListUtxos(ctx)
 	if err != nil {

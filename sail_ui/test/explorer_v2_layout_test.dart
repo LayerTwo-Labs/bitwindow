@@ -10,6 +10,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/sidechains/explorer/transaction_broadcast.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/mocks/mocks.dart';
 
@@ -31,9 +32,6 @@ pb.Activity _confirmedDeposit() => pb.Activity(
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
-
-  @override
-  String ecashNetworkId = '';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -148,6 +146,14 @@ class _Store implements KeyValueStore {
   }
 }
 
+class _Bmm extends ChangeNotifier implements SidechainBMMProvider {
+  @override
+  bmmpb.Round? get current => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Orchestrator extends Fake implements OrchestratorRPC {
   @override
   final OrchestratorExplorerRPC explorer;
@@ -220,6 +226,7 @@ void main() {
     GetIt.I.registerSingleton<BinaryProvider>(MockBinaryProvider());
     GetIt.I.registerSingleton<SidechainRPC>(MockThunderRPC());
     GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
+    GetIt.I.registerSingleton<SidechainBMMProvider>(_Bmm());
     explorer = _Explorer();
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(explorer));
   });
@@ -393,6 +400,21 @@ void main() {
     expect(find.text('Total withdrawal amount'), findsOneWidget);
     expect(find.text('Recent transactions'), findsNothing);
     await _capture(tester, 'withdrawals');
+  });
+
+  testWidgets('a block amount stays on one line with its ticker', (tester) async {
+    await _pump(tester);
+
+    final amounts = find.descendant(of: find.byType(FittedBox), matching: find.byType(RichText));
+    expect(amounts, findsWidgets);
+    for (final amount in amounts.evaluate()) {
+      final paragraph = amount.renderObject! as RenderParagraph;
+      expect(
+        paragraph.size.height,
+        lessThan(paragraph.text.style!.fontSize! * 2),
+        reason: paragraph.text.toPlainText(),
+      );
+    }
   });
 
   testWidgets('dark mode lays out with no errors', (tester) async {

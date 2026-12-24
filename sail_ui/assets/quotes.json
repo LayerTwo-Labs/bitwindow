@@ -8,6 +8,18 @@
     "author": "Satoshi Nakamoto"
   },
   {
+    "quote": "I don't believe we shall ever have a good money again before we take the thing out of the hands of government.",
+    "author": "F. A. Hayek"
+  },
+  {
+    "quote": "We can only see a short distance ahead, but we can see plenty there that needs to be done.",
+    "author": "Alan Turing"
+  },
+  {
+    "quote": "Liberty is not a means to a higher political end. It is itself the highest political end.",
+    "author": "Lord Acton"
+  },
+  {
     "quote": "Poorly paid labor is inefficient labor, the world over.",
     "author": "Henry George"
   },
@@ -21,7 +33,7 @@
   },
   {
     "quote": "A man who will not fight for himself —when he has the means of doing so— is not worth being fought for by others.",
-    "author": "Frederick Douglas"
+    "author": "Frederick Douglass"
   },
   {
     "quote": "Economics is haunted by more fallacies than any subject ... due to a factor insignificant in physics, mathematics or medicine - the special pleading of selfish interests.",
@@ -48,15 +60,15 @@
     "author": "Bill Gates"
   },
   {
-    "quote": "Stay humble. Stack sats.",
-    "author": "Bitcoin Community"
-  },
-  {
     "quote": "Fix the money, fix the world.",
     "author": "Bitcoin Community"
   },
   {
     "quote": "Bitcoin is a remarkable cryptographic achievement and the ability to create something that is not duplicable in the digital world has enormous value.",
     "author": "Eric Schmidt"
+  },
+  {
+    "quote": "All progress depends on the unreasonable man.",
+    "author": "George Bernard Shaw"
   }
 ]

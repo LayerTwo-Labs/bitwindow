@@ -70,7 +70,9 @@ func remoteTestOrchestrator(t *testing.T, endpoint string) *Orchestrator {
 	useTempHome(t)
 	o := newTestOrchestrator(t)
 	setRemoteTestEndpoint(t, config.NetworkSignet, endpoint)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	for _, network := range config.AllNetworks() {
+		require.NoError(t, WriteNodeMode(o.BitwindowDir, network, NodeModeLight))
+	}
 	t.Cleanup(func() {
 		o.StopAllMonitors()
 		require.NoError(t, o.closeRemoteEnforcer())
@@ -180,7 +182,7 @@ func TestRemoteEnforcerReturnsAfterNetworkSwap(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	previous := config.ECashEndpoints()
-	entry, ok := netcatalog.Embedded().ByID("betanet")
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 	config.SetECashEndpoints(entry)
@@ -199,6 +201,56 @@ func TestRemoteEnforcerReturnsAfterNetworkSwap(t *testing.T) {
 	require.Eventually(t, func() bool { return o.Status("enforcer").Connected }, 3*time.Second, 10*time.Millisecond)
 	require.False(t, o.Status("enforcer").Running)
 	require.Empty(t, o.process.ListRunning())
+}
+
+// A swap from a full network boots the light mode the target holds.
+func TestNetworkSwapBootsTheModeOfTheTarget(t *testing.T) {
+	server := remoteValidatorServer(t, 42, nil)
+	useTempHome(t)
+	o := newTestOrchestrator(t)
+	t.Cleanup(func() {
+		o.StopAllMonitors()
+		require.NoError(t, o.closeRemoteEnforcer())
+	})
+	previous := config.ECashEndpoints()
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
+	require.True(t, ok)
+	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
+	config.SetECashEndpoints(entry)
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
+
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkSignet, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkECash, NodeModeLight))
+	require.Equal(t, NodeModeFull, o.NodeMode())
+
+	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkECash))
+	require.Equal(t, NodeModeLight, o.NodeMode())
+	require.Eventually(t, func() bool { return o.Status("enforcer").Connected }, 3*time.Second, 10*time.Millisecond)
+	require.Empty(t, o.process.ListRunning())
+}
+
+// The way back from a light network starts the local node of a full one.
+func TestNetworkSwapFromLightStartsTheLocalNode(t *testing.T) {
+	server := remoteValidatorServer(t, 42, nil)
+	o := fakeCoreFixture(t, "#!/bin/sh\nsleep 30\n")
+	t.Cleanup(func() { require.NoError(t, o.closeRemoteEnforcer()) })
+	previous := config.ECashEndpoints()
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
+	require.True(t, ok)
+	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
+	config.SetECashEndpoints(entry)
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
+
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkSignet, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkECash, NodeModeLight))
+
+	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkECash))
+	require.Eventually(t, func() bool { return o.Status("enforcer").Connected }, 3*time.Second, 10*time.Millisecond)
+	require.True(t, o.owedRestartL1())
+
+	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkSignet))
+	require.Equal(t, NodeModeFull, o.NodeMode())
+	require.Eventually(t, func() bool { return o.process.IsRunning("bitcoind") }, 5*time.Second, 10*time.Millisecond)
 }
 
 func TestRemoteSidechainArgsMatchEachDaemon(t *testing.T) {
@@ -274,16 +326,11 @@ func TestRemoteSidechainECashArgs(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	previous := config.ECashEndpoints()
-	previousID := config.ECashNetworkID()
-	entry, ok := netcatalog.Embedded().ByID("betanet")
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 	config.SetECashEndpoints(entry)
-	config.SetECashNetworkID(entry.ID)
-	t.Cleanup(func() {
-		config.SetECashEndpoints(previous)
-		config.SetECashNetworkID(previousID)
-	})
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
 	o.setNetwork("ecash")
 	endpoint, err := o.EnforcerURL()
 	require.NoError(t, err)
@@ -298,7 +345,7 @@ func TestRemoteSidechainECashArgs(t *testing.T) {
 				"--mainchain-grpc-host", "localhost", "--mainchain-grpc-port", "50051",
 			}}
 			require.NoError(t, o.prepareSidechainArgs(cfg, &opts))
-			require.Contains(t, opts.TargetArgs, "--network="+entry.ID)
+			require.Contains(t, opts.TargetArgs, "--network="+config.CusfNetworkName(config.NetworkECash))
 			require.NotContains(t, strings.Join(opts.TargetArgs, " "), "localhost")
 			switch name {
 			case "bitassets":
@@ -345,7 +392,7 @@ func TestNodeModeChangeClosesTheRemoteBridge(t *testing.T) {
 func TestNodeModeChangeConnectsTheRemoteEnforcer(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	require.NoError(t, o.SetNodeMode(context.Background(), NodeModeLight))
 	require.Eventually(t, func() bool { return o.Status("enforcer").Connected }, 5*time.Second, 20*time.Millisecond)
 	require.False(t, o.Status("enforcer").Running)
@@ -364,7 +411,7 @@ func TestRemoteEnforcerConnectsAtBoot(t *testing.T) {
 func TestRemoteEnforcerStaysClosedInFullMode(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	require.NoError(t, o.ConnectRemoteEnforcer(context.Background()))
 	require.Nil(t, o.remoteEnforcer)
 }
@@ -372,7 +419,7 @@ func TestRemoteEnforcerStaysClosedInFullMode(t *testing.T) {
 func TestNodeModeChangeStopsLocalL1BeforeTheModeWrite(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	for _, name := range []string{"bitcoind", "enforcer"} {
 		o.process.processes[name] = &ManagedProcess{Config: o.Configs()[name]}
 	}
@@ -391,7 +438,7 @@ func TestNodeModeChangeStopsLocalL1BeforeTheModeWrite(t *testing.T) {
 func TestNodeModeChangeKeepsTheModeWhenAStopFails(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	o.process.processes["enforcer"] = &ManagedProcess{Config: o.Configs()["enforcer"]}
 	o.stopBinary = func(context.Context, string, bool, ...StopOptions) error {
 		return fmt.Errorf("test stop error")
@@ -487,7 +534,7 @@ func TestNodeModeChangeRestartsTheLocalDaemon(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	cfg, env, argsPath := installRemoteTestDaemon(t, o)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	pid, err := o.process.StartWithOptions(context.Background(), cfg,
 		[]string{"--headless", "--rpc-addr=" + cfg.RPCAddr(), "--mainchain-grpc-url=http://127.0.0.1:50051"},
 		env, ProcessStartOptions{ForceBackend: true})
@@ -517,7 +564,7 @@ func TestNodeModeChangeKeepsTheRestartError(t *testing.T) {
 	server := remoteValidatorServer(t, 42, &failure)
 	o := remoteTestOrchestrator(t, server.URL)
 	cfg, env, _ := installRemoteTestDaemon(t, o)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	_, err := o.process.StartWithOptions(context.Background(), cfg, []string{"--headless"}, env,
 		ProcessStartOptions{ForceBackend: true})
 	require.NoError(t, err)
@@ -557,11 +604,11 @@ func TestRemoteSidechainStopsBeforeAnUnavailableValidator(t *testing.T) {
 // answers, light mode waits; it does not report a broken install.
 func TestRemoteEnforcerCheckErrorNamesAHostThatIsNotUp(t *testing.T) {
 	unreachable := connect.Errorf(connect.CodeUnavailable, "dial tcp: no such host")
-	require.EqualError(t, remoteEnforcerCheckError("Betanet", unreachable),
-		"the remote enforcer for Betanet is not live yet")
+	require.EqualError(t, remoteEnforcerCheckError("eCash", unreachable),
+		"the remote enforcer for eCash is not live yet")
 
 	refused := connect.Errorf(connect.CodeInternal, "bad certificate")
-	require.EqualError(t, remoteEnforcerCheckError("Betanet", refused),
+	require.EqualError(t, remoteEnforcerCheckError("eCash", refused),
 		"check the remote validator service: internal: bad certificate")
 }
 

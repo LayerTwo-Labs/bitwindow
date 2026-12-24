@@ -238,16 +238,18 @@ class _DesktopChainView extends StatelessWidget {
         );
         final onParentChain = index.parentChainTabs.contains(tabsRouter.activeIndex);
         final pad = SailTheme.of(context).chrome.density.pagePadding;
+        final header = model.running && !onParentChain && !SailTheme.of(context).isClassic;
         final view = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: nav.preferredSize.height, child: nav),
-            if (model.running && !onParentChain && !SailTheme.of(context).isClassic)
+            if (header)
               Padding(
                 padding: EdgeInsets.fromLTRB(pad, pad, pad, 0),
                 child: ParentChainHeader(
                   chain: model.chain,
                   balance: model.balance,
+                  pending: model.pending,
                   deposits: model.depositsWaiting,
                   onWithdraw: () async {
                     transferView.value = 0;
@@ -255,7 +257,9 @@ class _DesktopChainView extends StatelessWidget {
                   },
                 ),
               ),
-            Expanded(child: child),
+            Expanded(
+              child: HomepageHidden(ids: header ? model.module.headerCovers : const {}, child: child),
+            ),
             ChainStatusBar(
               chain: () => model.chain,
               leading: [
@@ -725,6 +729,9 @@ class HostedChainViewModel extends BaseViewModel {
       : SailStatusTone.neutral;
 
   String get balance => _formatter.formatBTC(_balance.balance);
+
+  /// The pending balance, or null when it is zero.
+  String? get pending => _balance.pendingBalance == 0 ? null : _formatter.formatBTC(_balance.pendingBalance);
 
   /// The deposits of this wallet that the chain has yet to read, worded for the header.
   String get depositsWaiting {

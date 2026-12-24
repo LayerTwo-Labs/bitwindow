@@ -12,6 +12,9 @@ class SailThemeBundle {
   final bool supportsDarkMode;
   final SailChrome chrome;
 
+  /// The chrome in dark mode. Null keeps [chrome].
+  final SailChrome? darkChrome;
+
   const SailThemeBundle({
     required this.style,
     required this.displayName,
@@ -19,6 +22,7 @@ class SailThemeBundle {
     required this.dark,
     required this.supportsDarkMode,
     required this.chrome,
+    this.darkChrome,
   });
 
   String get id => style.id;
@@ -29,6 +33,8 @@ class SailThemeBundle {
     }
     return isLight ? light(accent) : dark(accent);
   }
+
+  SailChrome chromeFor({required bool isLight}) => isLight || !supportsDarkMode ? chrome : darkChrome ?? chrome;
 }
 
 final SailThemeBundle _bitwindowV2Bundle = SailThemeBundle(
@@ -41,13 +47,14 @@ final SailThemeBundle _bitwindowV2Bundle = SailThemeBundle(
 );
 
 /// Classic — the old Qt desktop look: grey, white, black, blue; monospace and dense.
-const SailThemeBundle _classicBundle = SailThemeBundle(
+final SailThemeBundle _classicBundle = SailThemeBundle(
   style: SailThemeStyle.classic,
   displayName: 'Classic',
   light: classicTheme,
-  dark: classicTheme,
-  supportsDarkMode: false,
+  dark: classicDarkTheme,
+  supportsDarkMode: true,
   chrome: classicChrome,
+  darkChrome: classicDarkChrome,
 );
 
 /// All registered theme bundles, keyed by style.

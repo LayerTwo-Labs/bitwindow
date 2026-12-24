@@ -17,7 +17,7 @@ import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wm
 
 import 'test_utils.dart';
 
-const _warning = 'This transaction burns Betanet coins for a claim of real ECX.';
+const _warning = 'This transaction spends a coin of another network.';
 final _messages = {'backend text': _warning, 'no warning': '', 'long warning': List.filled(4, _warning).join(' ')};
 
 class _WalletRPC implements OrchestratorWalletRPC {
@@ -307,7 +307,7 @@ void main() {
 
     final formatter = GetIt.I<FormatterProvider>();
     expect(find.text('In this wallet'), findsOneWidget);
-    expect(rowValue(tester, 'Date'), formatDate(time));
+    expect(rowValue(tester, 'Date'), formatTime(time));
     expect(rowValue(tester, 'Status'), 'Confirmed');
     expect(rowValue(tester, 'Amount'), '-${formatter.formatSats(150000423)}');
     expect(rowValue(tester, 'Addresses'), 'bcrt1qsecond\nbcrt1qfirst');

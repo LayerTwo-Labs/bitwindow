@@ -40,6 +40,12 @@ const (
 	// WalletManagerServiceSetNodeModeProcedure is the procedure name of the WalletManagerService's
 	// SetNodeMode RPC.
 	WalletManagerServiceSetNodeModeProcedure = "/walletmanager.v1.WalletManagerService/SetNodeMode"
+	// WalletManagerServiceGetRemoteEnforcerProcedure is the procedure name of the
+	// WalletManagerService's GetRemoteEnforcer RPC.
+	WalletManagerServiceGetRemoteEnforcerProcedure = "/walletmanager.v1.WalletManagerService/GetRemoteEnforcer"
+	// WalletManagerServiceSetRemoteEnforcerProcedure is the procedure name of the
+	// WalletManagerService's SetRemoteEnforcer RPC.
+	WalletManagerServiceSetRemoteEnforcerProcedure = "/walletmanager.v1.WalletManagerService/SetRemoteEnforcer"
 	// WalletManagerServiceGenerateWalletProcedure is the procedure name of the WalletManagerService's
 	// GenerateWallet RPC.
 	WalletManagerServiceGenerateWalletProcedure = "/walletmanager.v1.WalletManagerService/GenerateWallet"
@@ -58,6 +64,9 @@ const (
 	// WalletManagerServiceRemoveEncryptionProcedure is the procedure name of the WalletManagerService's
 	// RemoveEncryption RPC.
 	WalletManagerServiceRemoveEncryptionProcedure = "/walletmanager.v1.WalletManagerService/RemoveEncryption"
+	// WalletManagerServiceCheckWalletPasswordProcedure is the procedure name of the
+	// WalletManagerService's CheckWalletPassword RPC.
+	WalletManagerServiceCheckWalletPasswordProcedure = "/walletmanager.v1.WalletManagerService/CheckWalletPassword"
 	// WalletManagerServiceListWalletsProcedure is the procedure name of the WalletManagerService's
 	// ListWallets RPC.
 	WalletManagerServiceListWalletsProcedure = "/walletmanager.v1.WalletManagerService/ListWallets"
@@ -67,6 +76,9 @@ const (
 	// WalletManagerServiceUpdateWalletMetadataProcedure is the procedure name of the
 	// WalletManagerService's UpdateWalletMetadata RPC.
 	WalletManagerServiceUpdateWalletMetadataProcedure = "/walletmanager.v1.WalletManagerService/UpdateWalletMetadata"
+	// WalletManagerServiceGetWalletPictureProcedure is the procedure name of the WalletManagerService's
+	// GetWalletPicture RPC.
+	WalletManagerServiceGetWalletPictureProcedure = "/walletmanager.v1.WalletManagerService/GetWalletPicture"
 	// WalletManagerServiceDeleteWalletProcedure is the procedure name of the WalletManagerService's
 	// DeleteWallet RPC.
 	WalletManagerServiceDeleteWalletProcedure = "/walletmanager.v1.WalletManagerService/DeleteWallet"
@@ -136,6 +148,9 @@ const (
 	// WalletManagerServiceSetDraftCoinsProcedure is the procedure name of the WalletManagerService's
 	// SetDraftCoins RPC.
 	WalletManagerServiceSetDraftCoinsProcedure = "/walletmanager.v1.WalletManagerService/SetDraftCoins"
+	// WalletManagerServiceListFrozenCoinsProcedure is the procedure name of the WalletManagerService's
+	// ListFrozenCoins RPC.
+	WalletManagerServiceListFrozenCoinsProcedure = "/walletmanager.v1.WalletManagerService/ListFrozenCoins"
 	// WalletManagerServiceCreateDepositProcedure is the procedure name of the WalletManagerService's
 	// CreateDeposit RPC.
 	WalletManagerServiceCreateDepositProcedure = "/walletmanager.v1.WalletManagerService/CreateDeposit"
@@ -175,9 +190,6 @@ const (
 	// WalletManagerServiceDeriveAddressesProcedure is the procedure name of the WalletManagerService's
 	// DeriveAddresses RPC.
 	WalletManagerServiceDeriveAddressesProcedure = "/walletmanager.v1.WalletManagerService/DeriveAddresses"
-	// WalletManagerServiceListEcxBurnsProcedure is the procedure name of the WalletManagerService's
-	// ListEcxBurns RPC.
-	WalletManagerServiceListEcxBurnsProcedure = "/walletmanager.v1.WalletManagerService/ListEcxBurns"
 	// WalletManagerServiceCreatePsbtProcedure is the procedure name of the WalletManagerService's
 	// CreatePsbt RPC.
 	WalletManagerServiceCreatePsbtProcedure = "/walletmanager.v1.WalletManagerService/CreatePsbt"
@@ -315,6 +327,20 @@ var (
 			Procedure:  WalletManagerServiceSetNodeModeProcedure,
 		}
 	})
+	walletManagerServiceGetRemoteEnforcerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetRemoteEnforcer"),
+			Procedure:  WalletManagerServiceGetRemoteEnforcerProcedure,
+		}
+	})
+	walletManagerServiceSetRemoteEnforcerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("SetRemoteEnforcer"),
+			Procedure:  WalletManagerServiceSetRemoteEnforcerProcedure,
+		}
+	})
 	walletManagerServiceGenerateWalletSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -357,6 +383,13 @@ var (
 			Procedure:  WalletManagerServiceRemoveEncryptionProcedure,
 		}
 	})
+	walletManagerServiceCheckWalletPasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("CheckWalletPassword"),
+			Procedure:  WalletManagerServiceCheckWalletPasswordProcedure,
+		}
+	})
 	walletManagerServiceListWalletsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -376,6 +409,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("UpdateWalletMetadata"),
 			Procedure:  WalletManagerServiceUpdateWalletMetadataProcedure,
+		}
+	})
+	walletManagerServiceGetWalletPictureSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetWalletPicture"),
+			Procedure:  WalletManagerServiceGetWalletPictureProcedure,
 		}
 	})
 	walletManagerServiceDeleteWalletSpec = sync.OnceValue(func() connect.Spec {
@@ -539,6 +579,13 @@ var (
 			Procedure:  WalletManagerServiceSetDraftCoinsProcedure,
 		}
 	})
+	walletManagerServiceListFrozenCoinsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("ListFrozenCoins"),
+			Procedure:  WalletManagerServiceListFrozenCoinsProcedure,
+		}
+	})
 	walletManagerServiceCreateDepositSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -628,13 +675,6 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("DeriveAddresses"),
 			Procedure:  WalletManagerServiceDeriveAddressesProcedure,
-		}
-	})
-	walletManagerServiceListEcxBurnsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("ListEcxBurns"),
-			Procedure:  WalletManagerServiceListEcxBurnsProcedure,
 		}
 	})
 	walletManagerServiceCreatePsbtSpec = sync.OnceValue(func() connect.Spec {
@@ -882,15 +922,24 @@ type WalletManagerServiceClient interface {
 	GetSidechainDepositTotals(context.Context, *v1.GetSidechainDepositTotalsRequest) (*v1.GetSidechainDepositTotalsResponse, error)
 	GetNodeMode(context.Context, *v1.GetNodeModeRequest) (*v1.GetNodeModeResponse, error)
 	SetNodeMode(context.Context, *v1.SetNodeModeRequest) (*v1.SetNodeModeResponse, error)
+	// Remote enforcer endpoint of the current network for light mode.
+	GetRemoteEnforcer(context.Context, *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error)
+	SetRemoteEnforcer(context.Context, *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error)
 	GenerateWallet(context.Context, *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error)
 	UnlockWallet(context.Context, *v1.UnlockWalletRequest) (*v1.UnlockWalletResponse, error)
 	LockWallet(context.Context, *v1.LockWalletRequest) (*v1.LockWalletResponse, error)
 	EncryptWallet(context.Context, *v1.EncryptWalletRequest) (*v1.EncryptWalletResponse, error)
 	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
 	RemoveEncryption(context.Context, *v1.RemoveEncryptionRequest) (*v1.RemoveEncryptionResponse, error)
+	// Checks the wallet password and changes nothing. A wallet with no password
+	// gives FailedPrecondition.
+	CheckWalletPassword(context.Context, *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error)
 	ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error)
 	SwitchWallet(context.Context, *v1.SwitchWalletRequest) (*v1.SwitchWalletResponse, error)
 	UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error)
+	// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+	// Empty when the wallet has none.
+	GetWalletPicture(context.Context, *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error)
 	DeleteWallet(context.Context, *v1.DeleteWalletRequest) (*v1.DeleteWalletResponse, error)
 	DeleteAllWallets(context.Context, *v1.DeleteAllWalletsRequest) (*v1.DeleteAllWalletsResponse, error)
 	ListWalletBackups(context.Context, *v1.ListWalletBackupsRequest) (*v1.ListWalletBackupsResponse, error)
@@ -937,6 +986,9 @@ type WalletManagerServiceClient interface {
 	// broadcast. Coin selection skips them. A broadcast of that saved transaction
 	// still spends them.
 	SetDraftCoins(context.Context, *v1.SetDraftCoinsRequest) (*emptypb.Empty, error)
+	// ListFrozenCoins names the coins the frontend froze and the inputs of the
+	// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+	ListFrozenCoins(context.Context, *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error)
 	// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
 	CreateDeposit(context.Context, *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error)
 	ListTransactions(context.Context, *v1.ListTransactionsRequest) (*v1.ListTransactionsResponse, error)
@@ -961,8 +1013,6 @@ type WalletManagerServiceClient interface {
 	// the wallet's own inputs of it back to the wallet.
 	CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error)
 	DeriveAddresses(context.Context, *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error)
-	// ListEcxBurns lists every burn of the current eCash network, newest first.
-	ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error)
 	// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
 	// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
 	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
@@ -1113,15 +1163,24 @@ type WalletManagerServiceHandler interface {
 	GetSidechainDepositTotals(context.Context, *v1.GetSidechainDepositTotalsRequest) (*v1.GetSidechainDepositTotalsResponse, error)
 	GetNodeMode(context.Context, *v1.GetNodeModeRequest) (*v1.GetNodeModeResponse, error)
 	SetNodeMode(context.Context, *v1.SetNodeModeRequest) (*v1.SetNodeModeResponse, error)
+	// Remote enforcer endpoint of the current network for light mode.
+	GetRemoteEnforcer(context.Context, *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error)
+	SetRemoteEnforcer(context.Context, *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error)
 	GenerateWallet(context.Context, *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error)
 	UnlockWallet(context.Context, *v1.UnlockWalletRequest) (*v1.UnlockWalletResponse, error)
 	LockWallet(context.Context, *v1.LockWalletRequest) (*v1.LockWalletResponse, error)
 	EncryptWallet(context.Context, *v1.EncryptWalletRequest) (*v1.EncryptWalletResponse, error)
 	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
 	RemoveEncryption(context.Context, *v1.RemoveEncryptionRequest) (*v1.RemoveEncryptionResponse, error)
+	// Checks the wallet password and changes nothing. A wallet with no password
+	// gives FailedPrecondition.
+	CheckWalletPassword(context.Context, *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error)
 	ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error)
 	SwitchWallet(context.Context, *v1.SwitchWalletRequest) (*v1.SwitchWalletResponse, error)
 	UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error)
+	// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+	// Empty when the wallet has none.
+	GetWalletPicture(context.Context, *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error)
 	DeleteWallet(context.Context, *v1.DeleteWalletRequest) (*v1.DeleteWalletResponse, error)
 	DeleteAllWallets(context.Context, *v1.DeleteAllWalletsRequest) (*v1.DeleteAllWalletsResponse, error)
 	ListWalletBackups(context.Context, *v1.ListWalletBackupsRequest) (*v1.ListWalletBackupsResponse, error)
@@ -1168,6 +1227,9 @@ type WalletManagerServiceHandler interface {
 	// broadcast. Coin selection skips them. A broadcast of that saved transaction
 	// still spends them.
 	SetDraftCoins(context.Context, *v1.SetDraftCoinsRequest) (*emptypb.Empty, error)
+	// ListFrozenCoins names the coins the frontend froze and the inputs of the
+	// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+	ListFrozenCoins(context.Context, *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error)
 	// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
 	CreateDeposit(context.Context, *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error)
 	ListTransactions(context.Context, *v1.ListTransactionsRequest) (*v1.ListTransactionsResponse, error)
@@ -1192,8 +1254,6 @@ type WalletManagerServiceHandler interface {
 	// the wallet's own inputs of it back to the wallet.
 	CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error)
 	DeriveAddresses(context.Context, *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error)
-	// ListEcxBurns lists every burn of the current eCash network, newest first.
-	ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error)
 	// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
 	// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
 	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
@@ -1272,15 +1332,19 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceGetSidechainDepositTotalsSpec(), Handler: adapter.getSidechainDepositTotals},
 		connect.Method{Spec: walletManagerServiceGetNodeModeSpec(), Handler: adapter.getNodeMode},
 		connect.Method{Spec: walletManagerServiceSetNodeModeSpec(), Handler: adapter.setNodeMode},
+		connect.Method{Spec: walletManagerServiceGetRemoteEnforcerSpec(), Handler: adapter.getRemoteEnforcer},
+		connect.Method{Spec: walletManagerServiceSetRemoteEnforcerSpec(), Handler: adapter.setRemoteEnforcer},
 		connect.Method{Spec: walletManagerServiceGenerateWalletSpec(), Handler: adapter.generateWallet},
 		connect.Method{Spec: walletManagerServiceUnlockWalletSpec(), Handler: adapter.unlockWallet},
 		connect.Method{Spec: walletManagerServiceLockWalletSpec(), Handler: adapter.lockWallet},
 		connect.Method{Spec: walletManagerServiceEncryptWalletSpec(), Handler: adapter.encryptWallet},
 		connect.Method{Spec: walletManagerServiceChangePasswordSpec(), Handler: adapter.changePassword},
 		connect.Method{Spec: walletManagerServiceRemoveEncryptionSpec(), Handler: adapter.removeEncryption},
+		connect.Method{Spec: walletManagerServiceCheckWalletPasswordSpec(), Handler: adapter.checkWalletPassword},
 		connect.Method{Spec: walletManagerServiceListWalletsSpec(), Handler: adapter.listWallets},
 		connect.Method{Spec: walletManagerServiceSwitchWalletSpec(), Handler: adapter.switchWallet},
 		connect.Method{Spec: walletManagerServiceUpdateWalletMetadataSpec(), Handler: adapter.updateWalletMetadata},
+		connect.Method{Spec: walletManagerServiceGetWalletPictureSpec(), Handler: adapter.getWalletPicture},
 		connect.Method{Spec: walletManagerServiceDeleteWalletSpec(), Handler: adapter.deleteWallet},
 		connect.Method{Spec: walletManagerServiceDeleteAllWalletsSpec(), Handler: adapter.deleteAllWallets},
 		connect.Method{Spec: walletManagerServiceListWalletBackupsSpec(), Handler: adapter.listWalletBackups},
@@ -1304,6 +1368,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServicePreviewSendSpec(), Handler: adapter.previewSend},
 		connect.Method{Spec: walletManagerServiceSetFrozenCoinsSpec(), Handler: adapter.setFrozenCoins},
 		connect.Method{Spec: walletManagerServiceSetDraftCoinsSpec(), Handler: adapter.setDraftCoins},
+		connect.Method{Spec: walletManagerServiceListFrozenCoinsSpec(), Handler: adapter.listFrozenCoins},
 		connect.Method{Spec: walletManagerServiceCreateDepositSpec(), Handler: adapter.createDeposit},
 		connect.Method{Spec: walletManagerServiceListTransactionsSpec(), Handler: adapter.listTransactions},
 		connect.Method{Spec: walletManagerServiceListUnspentSpec(), Handler: adapter.listUnspent},
@@ -1317,7 +1382,6 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServicePreviewCpfpSpec(), Handler: adapter.previewCpfp},
 		connect.Method{Spec: walletManagerServiceCancelTransactionSpec(), Handler: adapter.cancelTransaction},
 		connect.Method{Spec: walletManagerServiceDeriveAddressesSpec(), Handler: adapter.deriveAddresses},
-		connect.Method{Spec: walletManagerServiceListEcxBurnsSpec(), Handler: adapter.listEcxBurns},
 		connect.Method{Spec: walletManagerServiceCreatePsbtSpec(), Handler: adapter.createPsbt},
 		connect.Method{Spec: walletManagerServiceSignPsbtSpec(), Handler: adapter.signPsbt},
 		connect.Method{Spec: walletManagerServiceSignPsbtWithCosignerSpec(), Handler: adapter.signPsbtWithCosigner},
@@ -1425,6 +1489,14 @@ func (UnimplementedWalletManagerServiceHandler) SetNodeMode(context.Context, *v1
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SetNodeMode is not implemented")
 }
 
+func (UnimplementedWalletManagerServiceHandler) GetRemoteEnforcer(context.Context, *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetRemoteEnforcer is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) SetRemoteEnforcer(context.Context, *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SetRemoteEnforcer is not implemented")
+}
+
 func (UnimplementedWalletManagerServiceHandler) GenerateWallet(context.Context, *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GenerateWallet is not implemented")
 }
@@ -1449,6 +1521,10 @@ func (UnimplementedWalletManagerServiceHandler) RemoveEncryption(context.Context
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.RemoveEncryption is not implemented")
 }
 
+func (UnimplementedWalletManagerServiceHandler) CheckWalletPassword(context.Context, *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.CheckWalletPassword is not implemented")
+}
+
 func (UnimplementedWalletManagerServiceHandler) ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ListWallets is not implemented")
 }
@@ -1459,6 +1535,10 @@ func (UnimplementedWalletManagerServiceHandler) SwitchWallet(context.Context, *v
 
 func (UnimplementedWalletManagerServiceHandler) UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.UpdateWalletMetadata is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetWalletPicture(context.Context, *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetWalletPicture is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) DeleteWallet(context.Context, *v1.DeleteWalletRequest) (*v1.DeleteWalletResponse, error) {
@@ -1553,6 +1633,10 @@ func (UnimplementedWalletManagerServiceHandler) SetDraftCoins(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SetDraftCoins is not implemented")
 }
 
+func (UnimplementedWalletManagerServiceHandler) ListFrozenCoins(context.Context, *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ListFrozenCoins is not implemented")
+}
+
 func (UnimplementedWalletManagerServiceHandler) CreateDeposit(context.Context, *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.CreateDeposit is not implemented")
 }
@@ -1603,10 +1687,6 @@ func (UnimplementedWalletManagerServiceHandler) CancelTransaction(context.Contex
 
 func (UnimplementedWalletManagerServiceHandler) DeriveAddresses(context.Context, *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.DeriveAddresses is not implemented")
-}
-
-func (UnimplementedWalletManagerServiceHandler) ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ListEcxBurns is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) CreatePsbt(context.Context, *v1.CreatePsbtRequest) (*v1.CreatePsbtResponse, error) {
@@ -1785,6 +1865,22 @@ func (c *walletManagerServiceClient) SetNodeMode(ctx context.Context, req *v1.Se
 	return &res, nil
 }
 
+func (c *walletManagerServiceClient) GetRemoteEnforcer(ctx context.Context, req *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error) {
+	var res v1.GetRemoteEnforcerResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetRemoteEnforcerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) SetRemoteEnforcer(ctx context.Context, req *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error) {
+	var res v1.SetRemoteEnforcerResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceSetRemoteEnforcerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *walletManagerServiceClient) GenerateWallet(ctx context.Context, req *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error) {
 	var res v1.GenerateWalletResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceGenerateWalletSpec(), req, &res); err != nil {
@@ -1833,6 +1929,14 @@ func (c *walletManagerServiceClient) RemoveEncryption(ctx context.Context, req *
 	return &res, nil
 }
 
+func (c *walletManagerServiceClient) CheckWalletPassword(ctx context.Context, req *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error) {
+	var res v1.CheckWalletPasswordResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceCheckWalletPasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *walletManagerServiceClient) ListWallets(ctx context.Context, req *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error) {
 	var res v1.ListWalletsResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceListWalletsSpec(), req, &res); err != nil {
@@ -1852,6 +1956,14 @@ func (c *walletManagerServiceClient) SwitchWallet(ctx context.Context, req *v1.S
 func (c *walletManagerServiceClient) UpdateWalletMetadata(ctx context.Context, req *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error) {
 	var res v1.UpdateWalletMetadataResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceUpdateWalletMetadataSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) GetWalletPicture(ctx context.Context, req *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error) {
+	var res v1.GetWalletPictureResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetWalletPictureSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2041,6 +2153,14 @@ func (c *walletManagerServiceClient) SetDraftCoins(ctx context.Context, req *v1.
 	return &res, nil
 }
 
+func (c *walletManagerServiceClient) ListFrozenCoins(ctx context.Context, req *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error) {
+	var res v1.ListFrozenCoinsResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceListFrozenCoinsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *walletManagerServiceClient) CreateDeposit(ctx context.Context, req *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error) {
 	var res v1.CreateDepositResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceCreateDepositSpec(), req, &res); err != nil {
@@ -2140,14 +2260,6 @@ func (c *walletManagerServiceClient) CancelTransaction(ctx context.Context, req 
 func (c *walletManagerServiceClient) DeriveAddresses(ctx context.Context, req *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error) {
 	var res v1.DeriveAddressesResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceDeriveAddressesSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *walletManagerServiceClient) ListEcxBurns(ctx context.Context, req *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error) {
-	var res v1.ListEcxBurnsResponse
-	if err := c.client.CallUnary(ctx, walletManagerServiceListEcxBurnsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2479,6 +2591,30 @@ func (h walletManagerServiceHandler) setNodeMode(ctx context.Context, _ connect.
 	return stream.Send(res)
 }
 
+func (h walletManagerServiceHandler) getRemoteEnforcer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRemoteEnforcerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRemoteEnforcer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) setRemoteEnforcer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetRemoteEnforcerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetRemoteEnforcer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h walletManagerServiceHandler) generateWallet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.GenerateWalletRequest
 	if err := stream.Receive(&req); err != nil {
@@ -2551,6 +2687,18 @@ func (h walletManagerServiceHandler) removeEncryption(ctx context.Context, _ con
 	return stream.Send(res)
 }
 
+func (h walletManagerServiceHandler) checkWalletPassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckWalletPasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckWalletPassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h walletManagerServiceHandler) listWallets(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ListWalletsRequest
 	if err := stream.Receive(&req); err != nil {
@@ -2581,6 +2729,18 @@ func (h walletManagerServiceHandler) updateWalletMetadata(ctx context.Context, _
 		return err
 	}
 	res, err := h.svc.UpdateWalletMetadata(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) getWalletPicture(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletPictureRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletPicture(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -2859,6 +3019,18 @@ func (h walletManagerServiceHandler) setDraftCoins(ctx context.Context, _ connec
 	return stream.Send(res)
 }
 
+func (h walletManagerServiceHandler) listFrozenCoins(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListFrozenCoinsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListFrozenCoins(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h walletManagerServiceHandler) createDeposit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.CreateDepositRequest
 	if err := stream.Receive(&req); err != nil {
@@ -3009,18 +3181,6 @@ func (h walletManagerServiceHandler) deriveAddresses(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.DeriveAddresses(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h walletManagerServiceHandler) listEcxBurns(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ListEcxBurnsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListEcxBurns(ctx, &req)
 	if err != nil {
 		return err
 	}

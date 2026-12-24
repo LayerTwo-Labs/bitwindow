@@ -2,6 +2,7 @@ import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
@@ -88,6 +89,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
   FormatterProvider get _formatter => GetIt.I<FormatterProvider>();
   PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
+  AddressBookProvider get _addressBook => GetIt.I<AddressBookProvider>();
 
   /// The values the size slider steps through, in satoshis.
   static const List<int> limitSteps = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 100000000];
@@ -103,7 +105,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
   List<UnspentOutput> get _coins => _txProvider.utxos;
 
-  /// Why the coins or their freeze marks did not read. The plan then uses the last good read.
+  /// Why the coins or their freeze marks did not read. The rows then show the last good read, and the plan button is off.
   String? get _readError => _txProvider.error ?? _coinSelection.error;
 
   /// True until the coins of the active wallet read, so an empty list does not show as a wallet with no coins.
@@ -207,7 +209,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
   Widget _tab(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts]),
+      listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts, _addressBook]),
       builder: (context, child) {
         _holds = CoinHolds(frozen: _coinSelection.frozenOutpoints, locked: _drafts.lockedOutpoints);
         final blocked = consolidationBlockReason(_walletReader.activeWallet);
@@ -281,7 +283,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                     ),
                     SailButton(
                       label: 'Consolidate ${plan.coinCount} coins',
-                      disabled: plan.isEmpty || running || waits != null || _coinsLoading,
+                      disabled: plan.isEmpty || running || waits != null || _coinsLoading || _readError != null,
                       loading: running,
                       onPressed: _start,
                     ),
@@ -391,7 +393,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
               onChanged: frozen ? null : (value) => _toggle(coin.output, value),
             ),
           ),
-          SailTableCell(value: coin.hasReceivedAt() ? formatDate(coin.receivedAt.toDateTime().toLocal()) : '—'),
+          SailTableCell(value: coin.hasReceivedAt() ? formatTime(coin.receivedAt.toDateTime().toLocal()) : '—'),
           if (phone)
             SailTableCell(value: _formatter.formatSats(coin.valueSats.toInt()), monospace: true)
           else
@@ -520,7 +522,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
             width: double.infinity,
             child: SailButton(
               label: 'Consolidate ${plan.coinCount} coins',
-              disabled: plan.isEmpty || running || waits != null || _coinsLoading,
+              disabled: plan.isEmpty || running || waits != null || _coinsLoading || _readError != null,
               loading: running,
               onPressed: _start,
             ),

@@ -5,12 +5,8 @@ import "testing"
 // A wallet reads its thunder history from the hosted index, so a wrong URL
 // leaves the history empty with no other sign.
 func TestThunderEsploraURLForNetwork(t *testing.T) {
-	original := ECashNetworkID()
-	t.Cleanup(func() { SetECashNetworkID(original) })
-	SetECashNetworkID("betanet")
-
-	if got := ThunderEsploraURLForNetwork(NetworkECash); got != "https://seed.beta.ecash.eu.com/thunder" {
-		t.Errorf("betanet index = %q", got)
+	if got := ThunderEsploraURLForNetwork(NetworkECash); got != "https://seed.ecash.eu.com/thunder" {
+		t.Errorf("ecash index = %q", got)
 	}
 	if got := ThunderEsploraURLForNetwork(NetworkSignet); got != "https://signet.ecash.eu.com/thunder" {
 		t.Errorf("signet index = %q", got)
@@ -25,21 +21,9 @@ func TestThunderEsploraURLForNetwork(t *testing.T) {
 // The address explorer reads these chains from a hosted index, so a wrong URL
 // leaves the address empty with no other sign.
 func TestSidechainEsploraURLForNetwork(t *testing.T) {
-	original := ECashNetworkID()
-	t.Cleanup(func() { SetECashNetworkID(original) })
-	SetECashNetworkID("betanet")
-
-	for chain, want := range map[string]string{
-		"thunder":   "https://seed.beta.ecash.eu.com/thunder",
-		"bitnames":  "https://seed.beta.ecash.eu.com/bitnames",
-		"bitassets": "https://seed.beta.ecash.eu.com/bitassets",
-		"photon":    "https://seed.beta.ecash.eu.com/photon",
-		"coinshift": "https://seed.beta.ecash.eu.com/coinshift",
-		"truthcoin": "https://seed.beta.ecash.eu.com/truthcoin",
-		"zside":     "https://seed.beta.ecash.eu.com/zside",
-	} {
-		if got := SidechainEsploraURLForNetwork(chain, NetworkECash); got != want {
-			t.Errorf("%s betanet index = %q, want %q", chain, got, want)
+	for _, chain := range []string{"thunder", "bitnames", "bitassets", "photon", "coinshift", "truthcoin", "zside"} {
+		if got, want := SidechainEsploraURLForNetwork(chain, NetworkECash), "https://seed.ecash.eu.com/"+chain; got != want {
+			t.Errorf("%s ecash index = %q, want %q", chain, got, want)
 		}
 		for _, n := range []Network{NetworkMainnet, NetworkRegtest} {
 			if got := SidechainEsploraURLForNetwork(chain, n); got != "" {
@@ -59,51 +43,21 @@ func TestSidechainEsploraURLRefusesAnUnhostedChain(t *testing.T) {
 	}
 }
 
-// Each eCash generation runs its own index box. A generation that reads the
-// previous one's box would show another chain's history as this chain's.
-func TestSidechainEsploraURLFollowsTheGeneration(t *testing.T) {
-	original := ECashNetworkID()
-	t.Cleanup(func() { SetECashNetworkID(original) })
-
-	for generation, want := range map[string]string{
-		"betanet": "https://seed.beta.ecash.eu.com/thunder",
-		// Real ECX runs the bare host.
-		"ecash": "https://seed.ecash.eu.com/thunder",
-		// The retired series runs no box, and real ECX history under a test
-		// fork would read as that fork's own.
-		"drynet4": "",
-		"drynet":  "",
-	} {
-		SetECashNetworkID(generation)
-		if got := SidechainEsploraURLForNetwork("thunder", NetworkECash); got != want {
-			t.Errorf("%s thunder index = %q, want %q", generation, got, want)
-		}
-		if got := ThunderEsploraURLForNetwork(NetworkECash); got != want {
-			t.Errorf("%s thunder helper = %q, want %q", generation, got, want)
-		}
+func TestDrivechainIndexURLForNetwork(t *testing.T) {
+	if got := DrivechainIndexURLForNetwork(NetworkECash); got != "https://seed.ecash.eu.com/drivechain" {
+		t.Errorf("ecash escrow index = %q", got)
 	}
-}
-
-// The escrow index belongs to the mainchain, so it follows the generation too.
-func TestDrivechainIndexURLFollowsTheGeneration(t *testing.T) {
-	original := ECashNetworkID()
-	t.Cleanup(func() { SetECashNetworkID(original) })
-
-	for generation, want := range map[string]string{
-		"betanet": "https://seed.beta.ecash.eu.com/drivechain",
-		"ecash":   "https://seed.ecash.eu.com/drivechain",
-		"drynet4": "",
-	} {
-		SetECashNetworkID(generation)
-		if got := DrivechainIndexURLForNetwork(NetworkECash); got != want {
-			t.Errorf("%s escrow index = %q, want %q", generation, got, want)
-		}
-	}
-	SetECashNetworkID("betanet")
 	for _, n := range []Network{NetworkSignet, NetworkMainnet, NetworkRegtest} {
 		if got := DrivechainIndexURLForNetwork(n); got != "" {
 			t.Errorf("%s escrow index = %q, want none hosted", n, got)
 		}
+	}
+}
+
+// The esplora URLs come from the catalog backends, best priority first.
+func TestECashEsploraURLsComeFromCatalogBackends(t *testing.T) {
+	if got := EsploraURLsForNetwork(NetworkECash); len(got) != 1 || got[0] != "https://esplora.ecash.ninja" {
+		t.Errorf("ecash esplora = %q, want the priority 0 backend", got)
 	}
 }
 

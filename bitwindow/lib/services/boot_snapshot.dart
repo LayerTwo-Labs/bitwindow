@@ -163,7 +163,6 @@ GetBitcoinConfigResponse _shown(GetBitcoinConfigResponse c) => GetBitcoinConfigR
   isDemoMode: c.isDemoMode,
   defaultDatadir: c.defaultDatadir,
   ecashDatadir: c.ecashDatadir,
-  ecashNetworkId: c.ecashNetworkId,
   mustSelectDatadir: c.mustSelectDatadir,
   ecashEsploraUrl: c.ecashEsploraUrl,
   ecashExplorerHost: c.ecashExplorerHost,

@@ -1604,7 +1604,7 @@ func TestService_ListBlocksInitialSync(t *testing.T) {
 			core := service.New("bitcoind", func(context.Context) (corerpc.BitcoinServiceClient, error) {
 				return mockBitcoind, nil
 			})
-			server := api_bitwindowd.New(nil, database.Test(t), core, nil, nil, miningpools.New(t.Context(), test.network, "", "", offlineRegistry), config.Config{BitcoinCoreNetwork: test.network}, nil)
+			server := api_bitwindowd.New(nil, database.Test(t), core, nil, nil, miningpools.New(t.Context(), test.network, "", offlineRegistry), config.Config{BitcoinCoreNetwork: test.network}, nil)
 
 			response, err := server.ListBlocks(t.Context(), &v1.ListBlocksRequest{PageSize: 1})
 			require.NoError(t, err)
@@ -2178,6 +2178,7 @@ func TestService_ListRecentTransactions(t *testing.T) {
 			assert.Zero(t, resp.Transactions[0].GetConfirmedInBlock())
 			assert.Equal(t, "next_pending", resp.Transactions[1].Txid)
 			assert.Zero(t, resp.Transactions[1].GetConfirmedInBlock())
+			assert.Empty(t, resp.Transactions[1].BlockHash, "a mempool transaction has no block")
 			assert.EqualValues(t, 1100, resp.Transactions[1].FeeSats)
 			// The coinbase counts as a confirmed transaction.
 			assert.Equal(t, "coinbase", resp.Transactions[2].Txid)
@@ -2186,6 +2187,7 @@ func TestService_ListRecentTransactions(t *testing.T) {
 			assert.Equal(t, uint32(100), resp.Transactions[2].VirtualSize)
 			assert.Equal(t, "tx1", resp.Transactions[3].Txid)
 			assert.Equal(t, uint32(7), resp.Transactions[3].GetConfirmedInBlock())
+			assert.Equal(t, "blockhash7", resp.Transactions[3].BlockHash, "a node with no txindex reads the tx from this block")
 			assert.Equal(t, uint64(2000), resp.Transactions[3].FeeSats)
 			assert.Equal(t, uint32(141), resp.Transactions[3].VirtualSize)
 		}

@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/btcsuite/btcd/chaincfg"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +24,7 @@ func TestHeldCoinsJoinTheCoinsABidHolds(t *testing.T) {
 		{TxID: freeCoinTxid, Vout: 0},
 	}
 
-	svc.SetHeldCoins([]Outpoint{{TxID: freeCoinTxid, Vout: 0}})
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{{TxID: freeCoinTxid, Vout: 0}}))
 	svc.SetFrozenCoins(func(context.Context, string, []Outpoint) (map[string]bool, error) {
 		return map[string]bool{Outpoint{TxID: frozenCoinTxid, Vout: 1}.Key(): true}, nil
 	})
@@ -39,7 +42,7 @@ func TestHeldCoinsCoverEveryWallet(t *testing.T) {
 	svc := newTestService(t)
 	coin := Outpoint{TxID: freeCoinTxid, Vout: 0}
 
-	svc.SetHeldCoins([]Outpoint{coin})
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{coin}))
 
 	assert.True(t, svc.FreezesCoins(), "a held coin is a source of its own")
 	for _, walletID := range []string{"wallet-1", "wallet-2"} {
@@ -52,10 +55,10 @@ func TestHeldCoinsCoverEveryWallet(t *testing.T) {
 func TestSetHeldCoinsReplacesTheSetBefore(t *testing.T) {
 	svc := newTestService(t)
 	coin := Outpoint{TxID: freeCoinTxid, Vout: 0}
-	svc.SetHeldCoins([]Outpoint{coin})
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{coin}))
 
 	// The user unfroze the coin, so the new set is empty.
-	svc.SetHeldCoins(nil)
+	require.NoError(t, svc.SetHeldCoins(nil))
 
 	frozen, err := svc.FrozenCoins(context.Background(), "wallet-1", []Outpoint{coin})
 	require.NoError(t, err)
@@ -110,7 +113,7 @@ func TestCoreSendLocksAHeldCoin(t *testing.T) {
 		return true, ""
 	})
 
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}}))
 
 	_, err := backend.Send(context.Background(), coreID, SendRequest{
 		DestinationsSats: map[string]int64{dest: 50_000},
@@ -143,7 +146,7 @@ func TestElectrumSendSkipsAHeldCoin(t *testing.T) {
 		{TxID: frozenCoinTxid, Vout: 1, Value: 4_000_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 90}},
 		{TxID: freeCoinTxid, Vout: 0, Value: 1_000_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 100}},
 	}
-	p.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}})
+	require.NoError(t, p.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}}))
 
 	dest := p2wpkhAddr(t, fixedKey(0x31), &chaincfg.SigNetParams)
 	_, err := p.Send(context.Background(), w.ID, SendRequest{
@@ -186,7 +189,7 @@ func TestOverlappingSendsHoldTheLockToTheEnd(t *testing.T) {
 		}
 		return true, ""
 	})
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}}))
 
 	ctx := context.Background()
 	first, err := backend.lockFrozenCoins(ctx, coreID, name)
@@ -250,7 +253,7 @@ func TestASecondSendWaitsForTheFirstLock(t *testing.T) {
 		}
 		return true, ""
 	})
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}}))
 
 	ctx := context.Background()
 	firstDone := make(chan func(), 1)
@@ -316,15 +319,15 @@ func TestALaterSendLocksACoinFrozenMeanwhile(t *testing.T) {
 	})
 
 	ctx := context.Background()
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}}))
 	first, err := backend.lockFrozenCoins(ctx, coreID, name)
 	require.NoError(t, err)
 
 	// The user freezes the other coin while the first send still runs.
-	backend.svc.SetHeldCoins([]Outpoint{
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{
 		{TxID: frozenCoinTxid, Vout: 1},
 		{TxID: freeCoinTxid, Vout: 0},
-	})
+	}))
 	second, err := backend.lockFrozenCoins(ctx, coreID, name)
 	require.NoError(t, err)
 
@@ -361,7 +364,7 @@ func TestAFailedUnlockKeepsTheCoins(t *testing.T) {
 		}
 		return true, ""
 	})
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenCoinTxid, Vout: 1}}))
 
 	ctx := context.Background()
 	first, err := backend.lockFrozenCoins(ctx, coreID, name)
@@ -381,9 +384,64 @@ func TestAFrozenCoinReadsInEitherCase(t *testing.T) {
 	upper := "AABBCC"
 	lower := "aabbcc"
 
-	svc.SetHeldCoins([]Outpoint{{TxID: upper, Vout: 1}})
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{{TxID: upper, Vout: 1}}))
 
 	held := svc.HeldCoins()
 	assert.True(t, held[Outpoint{TxID: lower, Vout: 1}.Key()], "the lowercase spelling names the same coin")
 	assert.True(t, held[Outpoint{TxID: upper, Vout: 1}.Key()])
+}
+
+func TestHeldCoinsLastARestart(t *testing.T) {
+	dir := t.TempDir()
+	log := zerolog.New(zerolog.NewTestWriter(t))
+	coin := Outpoint{TxID: freeCoinTxid, Vout: 3}
+
+	first := NewService(dir, log)
+	require.NoError(t, first.Init())
+	require.NoError(t, first.SetHeldCoins([]Outpoint{coin}))
+	first.Close()
+
+	second := NewService(dir, log)
+	require.NoError(t, second.Init())
+	assert.Equal(t, map[string]bool{coin.Key(): true}, second.HeldCoins())
+	require.NoError(t, second.SetHeldCoins(nil))
+	second.Close()
+
+	third := NewService(dir, log)
+	require.NoError(t, third.Init())
+	t.Cleanup(third.Close)
+	assert.Empty(t, third.HeldCoins(), "an unfreeze lasts a restart too")
+}
+
+func TestAFailedSaveKeepsTheHeldCoinsBefore(t *testing.T) {
+	svc := newTestService(t)
+	coin := Outpoint{TxID: freeCoinTxid, Vout: 0}
+	require.NoError(t, os.Mkdir(filepath.Join(svc.bitwindowDir, heldCoinsFile+".tmp"), 0o700))
+
+	require.Error(t, svc.SetHeldCoins([]Outpoint{coin}))
+	assert.Empty(t, svc.HeldCoins())
+}
+
+func TestABadHeldCoinsFileStopsInit(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, heldCoinsFile), []byte(`["no-vout"]`), 0o600))
+
+	svc := NewService(dir, zerolog.New(zerolog.NewTestWriter(t)))
+	require.ErrorContains(t, svc.Init(), "decode the frozen coins")
+}
+
+func TestHoldWritesCountOnlyChanges(t *testing.T) {
+	svc := newTestService(t)
+	coin := Outpoint{TxID: freeCoinTxid, Vout: 0}
+
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{coin}))
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{coin}))
+	assert.Equal(t, uint64(1), svc.HoldWrites())
+
+	svc.SetDraftCoins([]Outpoint{coin})
+	svc.SetDraftCoins([]Outpoint{coin})
+	assert.Equal(t, uint64(2), svc.HoldWrites())
+
+	require.NoError(t, svc.SetHeldCoins(nil))
+	assert.Equal(t, uint64(3), svc.HoldWrites())
 }

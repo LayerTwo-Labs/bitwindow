@@ -154,6 +154,14 @@ abstract final class PhotonService {
     photonv1photon.GetWalletUtxosResponse.new,
   );
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  static const getWalletStxos = connect.Spec(
+    '/$name/GetWalletStxos',
+    connect.StreamType.unary,
+    photonv1photon.GetWalletStxosRequest.new,
+    photonv1photon.GetWalletStxosResponse.new,
+  );
+
   /// List all UTXOs.
   static const listUtxos = connect.Spec(
     '/$name/ListUtxos',

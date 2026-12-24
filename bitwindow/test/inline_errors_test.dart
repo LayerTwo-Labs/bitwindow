@@ -55,6 +55,9 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
 
 class _FakeChecks extends ChangeNotifier implements CheckProvider {
   @override
+  String? modelError;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

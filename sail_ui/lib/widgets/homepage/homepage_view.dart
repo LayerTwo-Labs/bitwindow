@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 const _badgeOverhang = 8.0;
@@ -15,6 +17,12 @@ class HomepageView extends StatefulWidget {
   /// column at the right.
   final bool halvesRight;
 
+  /// False leaves out the Edit homepage button under the widgets.
+  final bool editButton;
+
+  /// Ids of widgets whose row takes the height the page has to spare, so the rows below it reach the bottom.
+  final Set<String> stretch;
+
   static const double sideColumnWidth = 400;
   static const double rightColumnWidth = 380;
 
@@ -23,6 +31,8 @@ class HomepageView extends StatefulWidget {
     required this.provider,
     this.sideColumns = false,
     this.halvesRight = false,
+    this.editButton = true,
+    this.stretch = const {},
   });
 
   @override
@@ -55,17 +65,19 @@ class _HomepageViewState extends State<HomepageView> {
       builder: (context, _) {
         final provider = widget.provider;
         final editing = provider.editing;
-        final editButton = Center(
-          child: SailButton(
-            key: const Key('HomepageEdit'),
-            label: 'Edit homepage',
-            variant: ButtonVariant.outline,
-            small: true,
-            skipLoading: true,
-            disabled: !provider.ready,
-            onPressed: () async => provider.startEdit(),
-          ),
-        );
+        final editButton = !widget.editButton
+            ? null
+            : Center(
+                child: SailButton(
+                  key: const Key('HomepageEdit'),
+                  label: 'Edit homepage',
+                  variant: ButtonVariant.outline,
+                  small: true,
+                  skipLoading: true,
+                  disabled: !provider.ready,
+                  onPressed: () async => provider.startEdit(),
+                ),
+              );
         return LayoutBuilder(
           builder: (context, constraints) {
             if (!editing && constraints.maxHeight.isFinite && constraints.maxHeight >= _minFilledHeight) {
@@ -81,7 +93,7 @@ class _HomepageViewState extends State<HomepageView> {
     );
   }
 
-  Widget _scrolledRows(BuildContext context, bool editing, Widget editButton) {
+  Widget _scrolledRows(BuildContext context, bool editing, Widget? editButton) {
     final provider = widget.provider;
     final gap = _gap(context);
     return Column(
@@ -90,17 +102,30 @@ class _HomepageViewState extends State<HomepageView> {
         Expanded(
           child: ClipRect(
             clipper: _OutsetClipper(editing ? _badgeOverhang : 0),
-            child: SingleChildScrollView(
-              clipBehavior: Clip.none,
-              child: SailColumn(
-                spacing: _unscaled(context, gap),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ..._rows(context, editing),
-                  if (!editing) editButton,
-                ],
+            child: switch (editing ? null : _stretchRow(context)) {
+              final stretch? => LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  clipBehavior: Clip.none,
+                  child: _StretchColumn(
+                    gap: gap,
+                    height: constraints.maxHeight,
+                    stretch: stretch,
+                    children: [..._rows(context, editing), ?editButton],
+                  ),
+                ),
               ),
-            ),
+              null => SingleChildScrollView(
+                clipBehavior: Clip.none,
+                child: SailColumn(
+                  spacing: _unscaled(context, gap),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._rows(context, editing),
+                    if (!editing) ?editButton,
+                  ],
+                ),
+              ),
+            },
           ),
         ),
         if (editing)
@@ -122,7 +147,7 @@ class _HomepageViewState extends State<HomepageView> {
 
   /// The side-column layout with the full-width widgets stretched to the page height, so the tables
   /// do not scroll the page. Null when the layout does not apply or the page is too short for it.
-  Widget? _filledSideColumns(BuildContext context, Widget editButton) {
+  Widget? _filledSideColumns(BuildContext context, Widget? editButton) {
     if (!widget.sideColumns || SailStyleValues.phoneLayout(context)) {
       return null;
     }
@@ -211,6 +236,22 @@ class _HomepageViewState extends State<HomepageView> {
         ),
       ],
     );
+  }
+
+  /// The row of a [HomepageView.stretch] widget, when each row is one widget of [_rows].
+  int? _stretchRow(BuildContext context) {
+    if (widget.stretch.isEmpty || (widget.sideColumns && !SailStyleValues.phoneLayout(context))) {
+      return null;
+    }
+    final provider = widget.provider;
+    final rows = homepageRows(
+      provider.widgets,
+      provider.catalog,
+      oneColumn: SailStyleValues.phoneLayout(context),
+      hidden: homepageCovered(context, provider.widgets, provider.catalog),
+    );
+    final row = rows.indexWhere((cells) => cells.any((entry) => widget.stretch.contains(entry.info.id)));
+    return row < 0 ? null : row;
   }
 
   List<Widget> _rows(BuildContext context, bool editing) {
@@ -352,12 +393,27 @@ class HomepageWidgetEntry {
   const HomepageWidgetEntry(this.info, this.size);
 }
 
-/// The ids of the widgets that another widget of [widgets] shows inside it, as [HomepageWidgetInfo.covers] gives them.
+/// Hides the homepage widgets of [ids] under it, for a page that shows them in another place.
+class HomepageHidden extends InheritedWidget {
+  final Set<String> ids;
+
+  const HomepageHidden({super.key, required this.ids, required super.child});
+
+  static Set<String> of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomepageHidden>()?.ids ?? const {};
+
+  @override
+  bool updateShouldNotify(HomepageHidden oldWidget) => !setEquals(ids, oldWidget.ids);
+}
+
+/// The ids of the widgets that another widget of [widgets] shows inside it, as [HomepageWidgetInfo.covers] gives them,
+/// and the ids of [HomepageHidden].
 Set<String> homepageCovered(
   BuildContext context,
   List<HomepageWidgetConfig> widgets,
   Map<String, HomepageWidgetInfo> catalog,
 ) => {
+  ...HomepageHidden.of(context),
   for (final config in widgets)
     if (catalog[config.widgetId] case final info?) ...?info.covers?.call(context, info.sizeOf(config)),
 };
@@ -633,4 +689,97 @@ class _DashedOutline extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedOutline old) => old.color != color || old.radius != radius;
+}
+
+/// A column [gap] apart whose [stretch] child takes what [height] leaves, and never less than its own height.
+class _StretchColumn extends MultiChildRenderObjectWidget {
+  final double gap;
+  final double height;
+  final int stretch;
+
+  const _StretchColumn({required this.gap, required this.height, required this.stretch, required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderStretchColumn(gap: gap, height: height, stretch: stretch);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderStretchColumn renderObject) {
+    renderObject
+      ..gap = gap
+      ..height = height
+      ..stretch = stretch;
+  }
+}
+
+class _StretchParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderStretchColumn extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _StretchParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _StretchParentData> {
+  _RenderStretchColumn({required this._gap, required this._height, required this._stretch});
+
+  double _gap;
+  set gap(double value) {
+    if (value != _gap) {
+      _gap = value;
+      markNeedsLayout();
+    }
+  }
+
+  double _height;
+  set height(double value) {
+    if (value != _height) {
+      _height = value;
+      markNeedsLayout();
+    }
+  }
+
+  int _stretch;
+  set stretch(int value) {
+    if (value != _stretch) {
+      _stretch = value;
+      markNeedsLayout();
+    }
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _StretchParentData) {
+      child.parentData = _StretchParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final children = getChildrenAsList();
+    var used = _gap * (children.length - 1).clamp(0, children.length);
+    for (final child in children) {
+      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      used += child.size.height;
+    }
+    if (_stretch < children.length && _height.isFinite && used < _height) {
+      final child = children[_stretch];
+      child.layout(
+        BoxConstraints.tightFor(width: width, height: child.size.height + _height - used),
+        parentUsesSize: true,
+      );
+      used = _height;
+    }
+    var y = 0.0;
+    for (final child in children) {
+      (child.parentData! as _StretchParentData).offset = Offset(0, y);
+      y += child.size.height + _gap;
+    }
+    size = constraints.constrain(Size(width, used));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 }

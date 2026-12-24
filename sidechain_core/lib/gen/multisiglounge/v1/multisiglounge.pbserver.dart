@@ -35,6 +35,8 @@ abstract class MultisigLoungeServiceBase extends $pb.GeneratedService {
   $async.Future<$0.SyncGroupResponse> syncGroup($pb.ServerContext ctx, $0.SyncGroupRequest request);
   $async.Future<$0.RestoreHistoryResponse> restoreHistory($pb.ServerContext ctx, $0.RestoreHistoryRequest request);
   $async.Future<$0.CreateSpendPsbtResponse> createSpendPsbt($pb.ServerContext ctx, $0.CreateSpendPsbtRequest request);
+  $async.Future<$0.SyncGroupResponse> getGroupBalance($pb.ServerContext ctx, $0.SyncGroupRequest request);
+  $async.Future<$0.RestoreHistoryResponse> getGroupHistory($pb.ServerContext ctx, $0.RestoreHistoryRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -60,6 +62,10 @@ abstract class MultisigLoungeServiceBase extends $pb.GeneratedService {
         return $0.RestoreHistoryRequest();
       case 'CreateSpendPsbt':
         return $0.CreateSpendPsbtRequest();
+      case 'GetGroupBalance':
+        return $0.SyncGroupRequest();
+      case 'GetGroupHistory':
+        return $0.RestoreHistoryRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -90,6 +96,10 @@ abstract class MultisigLoungeServiceBase extends $pb.GeneratedService {
         return restoreHistory(ctx, request as $0.RestoreHistoryRequest);
       case 'CreateSpendPsbt':
         return createSpendPsbt(ctx, request as $0.CreateSpendPsbtRequest);
+      case 'GetGroupBalance':
+        return getGroupBalance(ctx, request as $0.SyncGroupRequest);
+      case 'GetGroupHistory':
+        return getGroupHistory(ctx, request as $0.RestoreHistoryRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

@@ -39,7 +39,7 @@ class SailThemeData with Diagnosticable {
       dense: dense,
       font: font,
       style: style,
-      chrome: classicChromeFor(color),
+      chrome: classicChromeFor(color, dark: !isLightMode()),
       windowColor: color,
     );
   }
@@ -57,7 +57,7 @@ class SailThemeData with Diagnosticable {
       colors: bundle.palette(primary, isLight: true),
       font: font,
       style: style,
-      chrome: bundle.chrome,
+      chrome: bundle.chromeFor(isLight: true),
     );
   }
 
@@ -74,7 +74,7 @@ class SailThemeData with Diagnosticable {
       colors: bundle.palette(primary, isLight: false),
       font: font,
       style: style,
-      chrome: bundle.chrome,
+      chrome: bundle.chromeFor(isLight: false),
     );
   }
 }

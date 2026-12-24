@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:connectrpc/connect.dart' as connectrpc;
 import 'package:connectrpc/protocol/connect.dart' as connect;
 import 'package:fixnum/fixnum.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as bwpb;
@@ -23,6 +25,28 @@ class SerialQueue {
     _tail = result.then((_) {}, onError: (_) {});
     return result;
   }
+}
+
+/// Opens the stream that [open] gives, and aborts its call when the listener cancels.
+Stream<T> abortOnCancel<T>(Stream<T> Function(connectrpc.AbortSignal signal) open) {
+  final signal = connectrpc.CancelableSignal();
+  StreamSubscription<T>? sub;
+  late final StreamController<T> controller;
+  controller = StreamController<T>(
+    onListen: () {
+      sub = open(signal).listen(controller.add, onError: controller.addError, onDone: controller.close);
+    },
+    onPause: () => sub?.pause(),
+    onResume: () => sub?.resume(),
+    onCancel: () {
+      signal.cancel();
+      return sub?.cancel().catchError(
+        (_) {},
+        test: (e) => e is connectrpc.ConnectException && e.code == connectrpc.Code.canceled,
+      );
+    },
+  );
+  return controller.stream;
 }
 
 class OrchestratorWalletRPC {
@@ -321,6 +345,7 @@ class OrchestratorWalletRPC {
     return _unaryClient.getBalance(wmpb.GetBalanceRequest(walletId: walletId));
   }
 
+  /// The receive address the Receive tab shows. A payment of the wallet to itself takes [issueAddress].
   Future<wmpb.GetNewAddressResponse> getNewAddress(
     String walletId, {
     wmpb.AddressType? addressType,
@@ -348,16 +373,6 @@ class OrchestratorWalletRPC {
         startIndex: startIndex,
         count: count,
       ),
-    );
-  }
-
-  Future<wmpb.ListEcxBurnsResponse> listEcxBurns({
-    String networkId = '',
-    String coreUrl = '',
-    String coreCookiePath = '',
-  }) {
-    return _unaryClient.listEcxBurns(
-      wmpb.ListEcxBurnsRequest(networkId: networkId, coreUrl: coreUrl, coreCookiePath: coreCookiePath),
     );
   }
 
@@ -897,9 +912,11 @@ class OrchestratorWalletRPC {
     return _streamClient.watchWalletData(emptypb.Empty());
   }
 
-  /// Streams the balance of the active wallet, also after a switch.
-  Stream<wmpb.WatchBalanceResponse> watchBalance() {
-    return _streamClient.watchBalance(wmpb.WatchBalanceRequest());
+  /// Streams the balance of [walletId]. Empty follows the active wallet, also after a switch.
+  Stream<wmpb.WatchBalanceResponse> watchBalance({String walletId = ''}) {
+    return abortOnCancel(
+      (signal) => _streamClient.watchBalance(wmpb.WatchBalanceRequest(walletId: walletId), signal: signal),
+    );
   }
 
   Future<wmpb.ListCoreVariantsResponse> listCoreVariants() {
@@ -925,6 +942,15 @@ class OrchestratorWalletRPC {
     return _unaryClient.setElectrumServer(
       wmpb.SetElectrumServerRequest(url: url),
     );
+  }
+
+  Future<wmpb.GetRemoteEnforcerResponse> getRemoteEnforcer() {
+    return _unaryClient.getRemoteEnforcer(wmpb.GetRemoteEnforcerRequest());
+  }
+
+  /// Sets the remote enforcer URL of the current network. An empty url clears it.
+  Future<wmpb.SetRemoteEnforcerResponse> setRemoteEnforcer(String url) {
+    return _unaryClient.setRemoteEnforcer(wmpb.SetRemoteEnforcerRequest(url: url));
   }
 
   Future<wmpb.GetTorConfigResponse> getTorConfig() {

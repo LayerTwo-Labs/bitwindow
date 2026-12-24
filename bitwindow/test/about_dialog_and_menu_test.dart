@@ -38,6 +38,7 @@ void main() {
       encrypted: encrypted,
       hasWallet: hasWallet,
       onEncrypt: () {},
+      onLock: () {},
       onChangePassword: () {},
       onRemoveEncryption: () {},
     );
@@ -50,8 +51,8 @@ void main() {
       expect(labels(build(encrypted: false, hasWallet: true)), ['Encrypt Wallet']);
     });
 
-    test('offers Change Password and Remove Encryption for an encrypted wallet', () {
-      expect(labels(build(encrypted: true, hasWallet: true)), ['Change Password', 'Remove Encryption']);
+    test('offers Lock Wallet, Change Password and Remove Encryption for an encrypted wallet', () {
+      expect(labels(build(encrypted: true, hasWallet: true)), ['Lock Wallet', 'Change Password', 'Remove Encryption']);
     });
 
     test('every group serializes for the macOS menu bar', () {

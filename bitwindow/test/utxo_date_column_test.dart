@@ -1,5 +1,6 @@
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sidechain_core/extensions/formatting.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
@@ -14,6 +16,7 @@ import 'test_utils.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 
 import 'fake_drafts.dart';
+import 'fake_address_book.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
@@ -48,6 +51,7 @@ void main() {
     GetIt.I.registerSingleton<TransactionProvider>(_Transactions());
     GetIt.I.registerSingleton<CoinSelectionProvider>(CoinSelectionProvider());
     GetIt.I.registerSingleton<PsbtDraftProvider>(FakeDrafts());
+    GetIt.I.registerSingleton<AddressBookProvider>(FakeAddressBook());
   });
 
   tearDown(() async {
@@ -76,8 +80,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(walletRowDate(_confirmedAt.toLocal())), findsOneWidget);
-    expect(find.text(walletRowTime(_confirmedAt.toLocal())), findsOneWidget);
+    expect(find.text(formatDay(_confirmedAt.toLocal())), findsOneWidget);
+    expect(find.text(formatClock(_confirmedAt.toLocal())), findsOneWidget);
     final dateColumn = tester.getRect(find.text('Date')).left;
     final pendingDates = find
         .text('Pending')

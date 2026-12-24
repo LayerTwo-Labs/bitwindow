@@ -69,6 +69,9 @@ const (
 	// TruthcoinServiceGetWalletUtxosProcedure is the procedure name of the TruthcoinService's
 	// GetWalletUtxos RPC.
 	TruthcoinServiceGetWalletUtxosProcedure = "/truthcoin.v1.TruthcoinService/GetWalletUtxos"
+	// TruthcoinServiceGetWalletStxosProcedure is the procedure name of the TruthcoinService's
+	// GetWalletStxos RPC.
+	TruthcoinServiceGetWalletStxosProcedure = "/truthcoin.v1.TruthcoinService/GetWalletStxos"
 	// TruthcoinServiceListUtxosProcedure is the procedure name of the TruthcoinService's ListUtxos RPC.
 	TruthcoinServiceListUtxosProcedure = "/truthcoin.v1.TruthcoinService/ListUtxos"
 	// TruthcoinServiceRemoveFromMempoolProcedure is the procedure name of the TruthcoinService's
@@ -102,12 +105,18 @@ const (
 	// TruthcoinServiceMyUnconfirmedUtxosProcedure is the procedure name of the TruthcoinService's
 	// MyUnconfirmedUtxos RPC.
 	TruthcoinServiceMyUnconfirmedUtxosProcedure = "/truthcoin.v1.TruthcoinService/MyUnconfirmedUtxos"
+	// TruthcoinServiceImportPrivateKeyProcedure is the procedure name of the TruthcoinService's
+	// ImportPrivateKey RPC.
+	TruthcoinServiceImportPrivateKeyProcedure = "/truthcoin.v1.TruthcoinService/ImportPrivateKey"
 	// TruthcoinServiceCalculateInitialLiquidityProcedure is the procedure name of the
 	// TruthcoinService's CalculateInitialLiquidity RPC.
 	TruthcoinServiceCalculateInitialLiquidityProcedure = "/truthcoin.v1.TruthcoinService/CalculateInitialLiquidity"
 	// TruthcoinServiceMarketCreateProcedure is the procedure name of the TruthcoinService's
 	// MarketCreate RPC.
 	TruthcoinServiceMarketCreateProcedure = "/truthcoin.v1.TruthcoinService/MarketCreate"
+	// TruthcoinServiceListOpenPeriodsProcedure is the procedure name of the TruthcoinService's
+	// ListOpenPeriods RPC.
+	TruthcoinServiceListOpenPeriodsProcedure = "/truthcoin.v1.TruthcoinService/ListOpenPeriods"
 	// TruthcoinServiceMarketListProcedure is the procedure name of the TruthcoinService's MarketList
 	// RPC.
 	TruthcoinServiceMarketListProcedure = "/truthcoin.v1.TruthcoinService/MarketList"
@@ -118,6 +127,15 @@ const (
 	// TruthcoinServiceMarketSellProcedure is the procedure name of the TruthcoinService's MarketSell
 	// RPC.
 	TruthcoinServiceMarketSellProcedure = "/truthcoin.v1.TruthcoinService/MarketSell"
+	// TruthcoinServiceMarketBuyPreviewProcedure is the procedure name of the TruthcoinService's
+	// MarketBuyPreview RPC.
+	TruthcoinServiceMarketBuyPreviewProcedure = "/truthcoin.v1.TruthcoinService/MarketBuyPreview"
+	// TruthcoinServiceMarketSellPreviewProcedure is the procedure name of the TruthcoinService's
+	// MarketSellPreview RPC.
+	TruthcoinServiceMarketSellPreviewProcedure = "/truthcoin.v1.TruthcoinService/MarketSellPreview"
+	// TruthcoinServiceMarketPriceHistoryProcedure is the procedure name of the TruthcoinService's
+	// MarketPriceHistory RPC.
+	TruthcoinServiceMarketPriceHistoryProcedure = "/truthcoin.v1.TruthcoinService/MarketPriceHistory"
 	// TruthcoinServiceMarketPositionsProcedure is the procedure name of the TruthcoinService's
 	// MarketPositions RPC.
 	TruthcoinServiceMarketPositionsProcedure = "/truthcoin.v1.TruthcoinService/MarketPositions"
@@ -141,6 +159,9 @@ const (
 	TruthcoinServiceGetVoterAddressProcedure = "/truthcoin.v1.TruthcoinService/GetVoterAddress"
 	// TruthcoinServiceVoteVoterProcedure is the procedure name of the TruthcoinService's VoteVoter RPC.
 	TruthcoinServiceVoteVoterProcedure = "/truthcoin.v1.TruthcoinService/VoteVoter"
+	// TruthcoinServiceVoterAddressesProcedure is the procedure name of the TruthcoinService's
+	// VoterAddresses RPC.
+	TruthcoinServiceVoterAddressesProcedure = "/truthcoin.v1.TruthcoinService/VoterAddresses"
 	// TruthcoinServiceVoteVotersProcedure is the procedure name of the TruthcoinService's VoteVoters
 	// RPC.
 	TruthcoinServiceVoteVotersProcedure = "/truthcoin.v1.TruthcoinService/VoteVoters"
@@ -152,6 +173,9 @@ const (
 	// TruthcoinServiceVotePeriodProcedure is the procedure name of the TruthcoinService's VotePeriod
 	// RPC.
 	TruthcoinServiceVotePeriodProcedure = "/truthcoin.v1.TruthcoinService/VotePeriod"
+	// TruthcoinServiceVoteRevealProcedure is the procedure name of the TruthcoinService's VoteReveal
+	// RPC.
+	TruthcoinServiceVoteRevealProcedure = "/truthcoin.v1.TruthcoinService/VoteReveal"
 	// TruthcoinServiceVotecoinTransferProcedure is the procedure name of the TruthcoinService's
 	// VotecoinTransfer RPC.
 	TruthcoinServiceVotecoinTransferProcedure = "/truthcoin.v1.TruthcoinService/VotecoinTransfer"
@@ -161,6 +185,39 @@ const (
 	// TruthcoinServiceTransferVotecoinProcedure is the procedure name of the TruthcoinService's
 	// TransferVotecoin RPC.
 	TruthcoinServiceTransferVotecoinProcedure = "/truthcoin.v1.TruthcoinService/TransferVotecoin"
+	// TruthcoinServiceChannelListMineProcedure is the procedure name of the TruthcoinService's
+	// ChannelListMine RPC.
+	TruthcoinServiceChannelListMineProcedure = "/truthcoin.v1.TruthcoinService/ChannelListMine"
+	// TruthcoinServiceChannelOpenProcedure is the procedure name of the TruthcoinService's ChannelOpen
+	// RPC.
+	TruthcoinServiceChannelOpenProcedure = "/truthcoin.v1.TruthcoinService/ChannelOpen"
+	// TruthcoinServiceChannelSignActorProcedure is the procedure name of the TruthcoinService's
+	// ChannelSignActor RPC.
+	TruthcoinServiceChannelSignActorProcedure = "/truthcoin.v1.TruthcoinService/ChannelSignActor"
+	// TruthcoinServiceChannelSendOpenProcedure is the procedure name of the TruthcoinService's
+	// ChannelSendOpen RPC.
+	TruthcoinServiceChannelSendOpenProcedure = "/truthcoin.v1.TruthcoinService/ChannelSendOpen"
+	// TruthcoinServiceChannelForgetProcedure is the procedure name of the TruthcoinService's
+	// ChannelForget RPC.
+	TruthcoinServiceChannelForgetProcedure = "/truthcoin.v1.TruthcoinService/ChannelForget"
+	// TruthcoinServiceChannelExportProcedure is the procedure name of the TruthcoinService's
+	// ChannelExport RPC.
+	TruthcoinServiceChannelExportProcedure = "/truthcoin.v1.TruthcoinService/ChannelExport"
+	// TruthcoinServiceChannelImportProcedure is the procedure name of the TruthcoinService's
+	// ChannelImport RPC.
+	TruthcoinServiceChannelImportProcedure = "/truthcoin.v1.TruthcoinService/ChannelImport"
+	// TruthcoinServiceChannelProposeProcedure is the procedure name of the TruthcoinService's
+	// ChannelPropose RPC.
+	TruthcoinServiceChannelProposeProcedure = "/truthcoin.v1.TruthcoinService/ChannelPropose"
+	// TruthcoinServiceChannelSignProcedure is the procedure name of the TruthcoinService's ChannelSign
+	// RPC.
+	TruthcoinServiceChannelSignProcedure = "/truthcoin.v1.TruthcoinService/ChannelSign"
+	// TruthcoinServiceChannelStoreProcedure is the procedure name of the TruthcoinService's
+	// ChannelStore RPC.
+	TruthcoinServiceChannelStoreProcedure = "/truthcoin.v1.TruthcoinService/ChannelStore"
+	// TruthcoinServiceChannelCloseProcedure is the procedure name of the TruthcoinService's
+	// ChannelClose RPC.
+	TruthcoinServiceChannelCloseProcedure = "/truthcoin.v1.TruthcoinService/ChannelClose"
 	// TruthcoinServiceGetNewEncryptionKeyProcedure is the procedure name of the TruthcoinService's
 	// GetNewEncryptionKey RPC.
 	TruthcoinServiceGetNewEncryptionKeyProcedure = "/truthcoin.v1.TruthcoinService/GetNewEncryptionKey"
@@ -304,6 +361,13 @@ var (
 			Procedure:  TruthcoinServiceGetWalletUtxosProcedure,
 		}
 	})
+	truthcoinServiceGetWalletStxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("GetWalletStxos"),
+			Procedure:  TruthcoinServiceGetWalletStxosProcedure,
+		}
+	})
 	truthcoinServiceListUtxosSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -388,6 +452,13 @@ var (
 			Procedure:  TruthcoinServiceMyUnconfirmedUtxosProcedure,
 		}
 	})
+	truthcoinServiceImportPrivateKeySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ImportPrivateKey"),
+			Procedure:  TruthcoinServiceImportPrivateKeyProcedure,
+		}
+	})
 	truthcoinServiceCalculateInitialLiquiditySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -400,6 +471,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketCreate"),
 			Procedure:  TruthcoinServiceMarketCreateProcedure,
+		}
+	})
+	truthcoinServiceListOpenPeriodsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ListOpenPeriods"),
+			Procedure:  TruthcoinServiceListOpenPeriodsProcedure,
 		}
 	})
 	truthcoinServiceMarketListSpec = sync.OnceValue(func() connect.Spec {
@@ -428,6 +506,27 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketSell"),
 			Procedure:  TruthcoinServiceMarketSellProcedure,
+		}
+	})
+	truthcoinServiceMarketBuyPreviewSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketBuyPreview"),
+			Procedure:  TruthcoinServiceMarketBuyPreviewProcedure,
+		}
+	})
+	truthcoinServiceMarketSellPreviewSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketSellPreview"),
+			Procedure:  TruthcoinServiceMarketSellPreviewProcedure,
+		}
+	})
+	truthcoinServiceMarketPriceHistorySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketPriceHistory"),
+			Procedure:  TruthcoinServiceMarketPriceHistoryProcedure,
 		}
 	})
 	truthcoinServiceMarketPositionsSpec = sync.OnceValue(func() connect.Spec {
@@ -493,6 +592,13 @@ var (
 			Procedure:  TruthcoinServiceVoteVoterProcedure,
 		}
 	})
+	truthcoinServiceVoterAddressesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("VoterAddresses"),
+			Procedure:  TruthcoinServiceVoterAddressesProcedure,
+		}
+	})
 	truthcoinServiceVoteVotersSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -521,6 +627,13 @@ var (
 			Procedure:  TruthcoinServiceVotePeriodProcedure,
 		}
 	})
+	truthcoinServiceVoteRevealSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("VoteReveal"),
+			Procedure:  TruthcoinServiceVoteRevealProcedure,
+		}
+	})
 	truthcoinServiceVotecoinTransferSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -540,6 +653,83 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("TransferVotecoin"),
 			Procedure:  TruthcoinServiceTransferVotecoinProcedure,
+		}
+	})
+	truthcoinServiceChannelListMineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelListMine"),
+			Procedure:  TruthcoinServiceChannelListMineProcedure,
+		}
+	})
+	truthcoinServiceChannelOpenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelOpen"),
+			Procedure:  TruthcoinServiceChannelOpenProcedure,
+		}
+	})
+	truthcoinServiceChannelSignActorSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelSignActor"),
+			Procedure:  TruthcoinServiceChannelSignActorProcedure,
+		}
+	})
+	truthcoinServiceChannelSendOpenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelSendOpen"),
+			Procedure:  TruthcoinServiceChannelSendOpenProcedure,
+		}
+	})
+	truthcoinServiceChannelForgetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelForget"),
+			Procedure:  TruthcoinServiceChannelForgetProcedure,
+		}
+	})
+	truthcoinServiceChannelExportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelExport"),
+			Procedure:  TruthcoinServiceChannelExportProcedure,
+		}
+	})
+	truthcoinServiceChannelImportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelImport"),
+			Procedure:  TruthcoinServiceChannelImportProcedure,
+		}
+	})
+	truthcoinServiceChannelProposeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelPropose"),
+			Procedure:  TruthcoinServiceChannelProposeProcedure,
+		}
+	})
+	truthcoinServiceChannelSignSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelSign"),
+			Procedure:  TruthcoinServiceChannelSignProcedure,
+		}
+	})
+	truthcoinServiceChannelStoreSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelStore"),
+			Procedure:  TruthcoinServiceChannelStoreProcedure,
+		}
+	})
+	truthcoinServiceChannelCloseSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("ChannelClose"),
+			Procedure:  TruthcoinServiceChannelCloseProcedure,
 		}
 	})
 	truthcoinServiceGetNewEncryptionKeySpec = sync.OnceValue(func() connect.Spec {
@@ -629,6 +819,8 @@ type TruthcoinServiceClient interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -653,10 +845,14 @@ type TruthcoinServiceClient interface {
 	MyUtxos(context.Context, *v1.MyUtxosRequest) (*v1.MyUtxosResponse, error)
 	// Get owned UTXOs (unconfirmed).
 	MyUnconfirmedUtxos(context.Context, *v1.MyUnconfirmedUtxosRequest) (*v1.MyUnconfirmedUtxosResponse, error)
+	// Import a raw private key into the wallet.
+	ImportPrivateKey(context.Context, *v1.ImportPrivateKeyRequest) (*v1.ImportPrivateKeyResponse, error)
 	// Calculate initial liquidity required for market creation.
 	CalculateInitialLiquidity(context.Context, *v1.CalculateInitialLiquidityRequest) (*v1.CalculateInitialLiquidityResponse, error)
 	// Create a new prediction market.
 	MarketCreate(context.Context, *v1.MarketCreateRequest) (*v1.MarketCreateResponse, error)
+	// Open voting periods with the price of the next decision claim in each.
+	ListOpenPeriods(context.Context, *v1.ListOpenPeriodsRequest) (*v1.ListOpenPeriodsResponse, error)
 	// List all markets.
 	MarketList(context.Context, *v1.MarketListRequest) (*v1.MarketListResponse, error)
 	// Get a specific market.
@@ -665,6 +861,12 @@ type TruthcoinServiceClient interface {
 	MarketBuy(context.Context, *v1.MarketBuyRequest) (*v1.MarketBuyResponse, error)
 	// Sell shares in a market.
 	MarketSell(context.Context, *v1.MarketSellRequest) (*v1.MarketSellResponse, error)
+	// Price a buy of shares. The node changes nothing.
+	MarketBuyPreview(context.Context, *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error)
+	// Price a sale of shares. The node changes nothing.
+	MarketSellPreview(context.Context, *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error)
+	// Outcome prices of a market after each block that changed them, oldest first.
+	MarketPriceHistory(context.Context, *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error)
 	// Get positions in a market.
 	MarketPositions(context.Context, *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error)
 	// Add liquidity to a market that a wallet address created.
@@ -683,6 +885,8 @@ type TruthcoinServiceClient interface {
 	GetVoterAddress(context.Context, *v1.GetVoterAddressRequest) (*v1.GetVoterAddressResponse, error)
 	// Get voter info.
 	VoteVoter(context.Context, *v1.VoteVoterRequest) (*v1.VoteVoterResponse, error)
+	// Wallet addresses that hold Votecoin.
+	VoterAddresses(context.Context, *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error)
 	// List all voters.
 	VoteVoters(context.Context, *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error)
 	// Submit votes (batch).
@@ -691,12 +895,36 @@ type TruthcoinServiceClient interface {
 	VoteList(context.Context, *v1.VoteListRequest) (*v1.VoteListResponse, error)
 	// Get voting period information.
 	VotePeriod(context.Context, *v1.VotePeriodRequest) (*v1.VotePeriodResponse, error)
+	// Reveal the sealed ballot of a closed period.
+	VoteReveal(context.Context, *v1.VoteRevealRequest) (*v1.VoteRevealResponse, error)
 	// Transfer votecoins.
 	VotecoinTransfer(context.Context, *v1.VotecoinTransferRequest) (*v1.VotecoinTransferResponse, error)
 	// Get votecoin balance for an address.
 	VotecoinBalance(context.Context, *v1.VotecoinBalanceRequest) (*v1.VotecoinBalanceResponse, error)
 	// Transfer votecoin (alternative method).
 	TransferVotecoin(context.Context, *v1.TransferVotecoinRequest) (*v1.TransferVotecoinResponse, error)
+	// Channels of this wallet, and the openings that wait for a signature.
+	ChannelListMine(context.Context, *v1.ChannelListMineRequest) (*v1.ChannelListMineResponse, error)
+	// Build, and send when it can, the opening of a channel funded by this wallet.
+	ChannelOpen(context.Context, *v1.ChannelOpenRequest) (*v1.ChannelOpenResponse, error)
+	// Sign the opening of another wallet as the party that puts shares in.
+	ChannelSignActor(context.Context, *v1.ChannelSignActorRequest) (*v1.ChannelSignActorResponse, error)
+	// Sign and send an opening that this wallet built.
+	ChannelSendOpen(context.Context, *v1.ChannelSendOpenRequest) (*v1.ChannelSendOpenResponse, error)
+	// Drop an opening that never went on chain.
+	ChannelForget(context.Context, *v1.ChannelForgetRequest) (*v1.ChannelForgetResponse, error)
+	// Every channel record of this wallet, as a backup.
+	ChannelExport(context.Context, *v1.ChannelExportRequest) (*v1.ChannelExportResponse, error)
+	// Restore channel records from a backup.
+	ChannelImport(context.Context, *v1.ChannelImportRequest) (*v1.ChannelImportResponse, error)
+	// Build the unsigned update and lock-in of a trade.
+	ChannelPropose(context.Context, *v1.ChannelProposeRequest) (*v1.ChannelProposeResponse, error)
+	// Sign a channel state as a wallet party.
+	ChannelSign(context.Context, *v1.ChannelSignRequest) (*v1.ChannelSignResponse, error)
+	// Check and keep a state that the other party signed.
+	ChannelStore(context.Context, *v1.ChannelStoreRequest) (*v1.ChannelStoreResponse, error)
+	// Post a state of a channel, or pay the channel out.
+	ChannelClose(context.Context, *v1.ChannelCloseRequest) (*v1.ChannelCloseResponse, error)
 	// Get a new encryption key.
 	GetNewEncryptionKey(context.Context, *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error)
 	// Get a new verifying key.
@@ -755,6 +983,8 @@ type TruthcoinServiceHandler interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -779,10 +1009,14 @@ type TruthcoinServiceHandler interface {
 	MyUtxos(context.Context, *v1.MyUtxosRequest) (*v1.MyUtxosResponse, error)
 	// Get owned UTXOs (unconfirmed).
 	MyUnconfirmedUtxos(context.Context, *v1.MyUnconfirmedUtxosRequest) (*v1.MyUnconfirmedUtxosResponse, error)
+	// Import a raw private key into the wallet.
+	ImportPrivateKey(context.Context, *v1.ImportPrivateKeyRequest) (*v1.ImportPrivateKeyResponse, error)
 	// Calculate initial liquidity required for market creation.
 	CalculateInitialLiquidity(context.Context, *v1.CalculateInitialLiquidityRequest) (*v1.CalculateInitialLiquidityResponse, error)
 	// Create a new prediction market.
 	MarketCreate(context.Context, *v1.MarketCreateRequest) (*v1.MarketCreateResponse, error)
+	// Open voting periods with the price of the next decision claim in each.
+	ListOpenPeriods(context.Context, *v1.ListOpenPeriodsRequest) (*v1.ListOpenPeriodsResponse, error)
 	// List all markets.
 	MarketList(context.Context, *v1.MarketListRequest) (*v1.MarketListResponse, error)
 	// Get a specific market.
@@ -791,6 +1025,12 @@ type TruthcoinServiceHandler interface {
 	MarketBuy(context.Context, *v1.MarketBuyRequest) (*v1.MarketBuyResponse, error)
 	// Sell shares in a market.
 	MarketSell(context.Context, *v1.MarketSellRequest) (*v1.MarketSellResponse, error)
+	// Price a buy of shares. The node changes nothing.
+	MarketBuyPreview(context.Context, *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error)
+	// Price a sale of shares. The node changes nothing.
+	MarketSellPreview(context.Context, *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error)
+	// Outcome prices of a market after each block that changed them, oldest first.
+	MarketPriceHistory(context.Context, *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error)
 	// Get positions in a market.
 	MarketPositions(context.Context, *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error)
 	// Add liquidity to a market that a wallet address created.
@@ -809,6 +1049,8 @@ type TruthcoinServiceHandler interface {
 	GetVoterAddress(context.Context, *v1.GetVoterAddressRequest) (*v1.GetVoterAddressResponse, error)
 	// Get voter info.
 	VoteVoter(context.Context, *v1.VoteVoterRequest) (*v1.VoteVoterResponse, error)
+	// Wallet addresses that hold Votecoin.
+	VoterAddresses(context.Context, *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error)
 	// List all voters.
 	VoteVoters(context.Context, *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error)
 	// Submit votes (batch).
@@ -817,12 +1059,36 @@ type TruthcoinServiceHandler interface {
 	VoteList(context.Context, *v1.VoteListRequest) (*v1.VoteListResponse, error)
 	// Get voting period information.
 	VotePeriod(context.Context, *v1.VotePeriodRequest) (*v1.VotePeriodResponse, error)
+	// Reveal the sealed ballot of a closed period.
+	VoteReveal(context.Context, *v1.VoteRevealRequest) (*v1.VoteRevealResponse, error)
 	// Transfer votecoins.
 	VotecoinTransfer(context.Context, *v1.VotecoinTransferRequest) (*v1.VotecoinTransferResponse, error)
 	// Get votecoin balance for an address.
 	VotecoinBalance(context.Context, *v1.VotecoinBalanceRequest) (*v1.VotecoinBalanceResponse, error)
 	// Transfer votecoin (alternative method).
 	TransferVotecoin(context.Context, *v1.TransferVotecoinRequest) (*v1.TransferVotecoinResponse, error)
+	// Channels of this wallet, and the openings that wait for a signature.
+	ChannelListMine(context.Context, *v1.ChannelListMineRequest) (*v1.ChannelListMineResponse, error)
+	// Build, and send when it can, the opening of a channel funded by this wallet.
+	ChannelOpen(context.Context, *v1.ChannelOpenRequest) (*v1.ChannelOpenResponse, error)
+	// Sign the opening of another wallet as the party that puts shares in.
+	ChannelSignActor(context.Context, *v1.ChannelSignActorRequest) (*v1.ChannelSignActorResponse, error)
+	// Sign and send an opening that this wallet built.
+	ChannelSendOpen(context.Context, *v1.ChannelSendOpenRequest) (*v1.ChannelSendOpenResponse, error)
+	// Drop an opening that never went on chain.
+	ChannelForget(context.Context, *v1.ChannelForgetRequest) (*v1.ChannelForgetResponse, error)
+	// Every channel record of this wallet, as a backup.
+	ChannelExport(context.Context, *v1.ChannelExportRequest) (*v1.ChannelExportResponse, error)
+	// Restore channel records from a backup.
+	ChannelImport(context.Context, *v1.ChannelImportRequest) (*v1.ChannelImportResponse, error)
+	// Build the unsigned update and lock-in of a trade.
+	ChannelPropose(context.Context, *v1.ChannelProposeRequest) (*v1.ChannelProposeResponse, error)
+	// Sign a channel state as a wallet party.
+	ChannelSign(context.Context, *v1.ChannelSignRequest) (*v1.ChannelSignResponse, error)
+	// Check and keep a state that the other party signed.
+	ChannelStore(context.Context, *v1.ChannelStoreRequest) (*v1.ChannelStoreResponse, error)
+	// Post a state of a channel, or pay the channel out.
+	ChannelClose(context.Context, *v1.ChannelCloseRequest) (*v1.ChannelCloseResponse, error)
 	// Get a new encryption key.
 	GetNewEncryptionKey(context.Context, *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error)
 	// Get a new verifying key.
@@ -861,6 +1127,7 @@ func RegisterTruthcoinServiceHandler(server *connect.Server, svc TruthcoinServic
 		connect.Method{Spec: truthcoinServiceGetBestSidechainBlockHashSpec(), Handler: adapter.getBestSidechainBlockHash},
 		connect.Method{Spec: truthcoinServiceGetBmmInclusionsSpec(), Handler: adapter.getBmmInclusions},
 		connect.Method{Spec: truthcoinServiceGetWalletUtxosSpec(), Handler: adapter.getWalletUtxos},
+		connect.Method{Spec: truthcoinServiceGetWalletStxosSpec(), Handler: adapter.getWalletStxos},
 		connect.Method{Spec: truthcoinServiceListUtxosSpec(), Handler: adapter.listUtxos},
 		connect.Method{Spec: truthcoinServiceRemoveFromMempoolSpec(), Handler: adapter.removeFromMempool},
 		connect.Method{Spec: truthcoinServiceGetLatestFailedWithdrawalBundleHeightSpec(), Handler: adapter.getLatestFailedWithdrawalBundleHeight},
@@ -873,12 +1140,17 @@ func RegisterTruthcoinServiceHandler(server *connect.Server, svc TruthcoinServic
 		connect.Method{Spec: truthcoinServiceGetWalletAddressesSpec(), Handler: adapter.getWalletAddresses},
 		connect.Method{Spec: truthcoinServiceMyUtxosSpec(), Handler: adapter.myUtxos},
 		connect.Method{Spec: truthcoinServiceMyUnconfirmedUtxosSpec(), Handler: adapter.myUnconfirmedUtxos},
+		connect.Method{Spec: truthcoinServiceImportPrivateKeySpec(), Handler: adapter.importPrivateKey},
 		connect.Method{Spec: truthcoinServiceCalculateInitialLiquiditySpec(), Handler: adapter.calculateInitialLiquidity},
 		connect.Method{Spec: truthcoinServiceMarketCreateSpec(), Handler: adapter.marketCreate},
+		connect.Method{Spec: truthcoinServiceListOpenPeriodsSpec(), Handler: adapter.listOpenPeriods},
 		connect.Method{Spec: truthcoinServiceMarketListSpec(), Handler: adapter.marketList},
 		connect.Method{Spec: truthcoinServiceMarketGetSpec(), Handler: adapter.marketGet},
 		connect.Method{Spec: truthcoinServiceMarketBuySpec(), Handler: adapter.marketBuy},
 		connect.Method{Spec: truthcoinServiceMarketSellSpec(), Handler: adapter.marketSell},
+		connect.Method{Spec: truthcoinServiceMarketBuyPreviewSpec(), Handler: adapter.marketBuyPreview},
+		connect.Method{Spec: truthcoinServiceMarketSellPreviewSpec(), Handler: adapter.marketSellPreview},
+		connect.Method{Spec: truthcoinServiceMarketPriceHistorySpec(), Handler: adapter.marketPriceHistory},
 		connect.Method{Spec: truthcoinServiceMarketPositionsSpec(), Handler: adapter.marketPositions},
 		connect.Method{Spec: truthcoinServiceMarketAmplifyBetaSpec(), Handler: adapter.marketAmplifyBeta},
 		connect.Method{Spec: truthcoinServiceSlotStatusSpec(), Handler: adapter.slotStatus},
@@ -888,13 +1160,26 @@ func RegisterTruthcoinServiceHandler(server *connect.Server, svc TruthcoinServic
 		connect.Method{Spec: truthcoinServiceSlotClaimCategorySpec(), Handler: adapter.slotClaimCategory},
 		connect.Method{Spec: truthcoinServiceGetVoterAddressSpec(), Handler: adapter.getVoterAddress},
 		connect.Method{Spec: truthcoinServiceVoteVoterSpec(), Handler: adapter.voteVoter},
+		connect.Method{Spec: truthcoinServiceVoterAddressesSpec(), Handler: adapter.voterAddresses},
 		connect.Method{Spec: truthcoinServiceVoteVotersSpec(), Handler: adapter.voteVoters},
 		connect.Method{Spec: truthcoinServiceVoteSubmitSpec(), Handler: adapter.voteSubmit},
 		connect.Method{Spec: truthcoinServiceVoteListSpec(), Handler: adapter.voteList},
 		connect.Method{Spec: truthcoinServiceVotePeriodSpec(), Handler: adapter.votePeriod},
+		connect.Method{Spec: truthcoinServiceVoteRevealSpec(), Handler: adapter.voteReveal},
 		connect.Method{Spec: truthcoinServiceVotecoinTransferSpec(), Handler: adapter.votecoinTransfer},
 		connect.Method{Spec: truthcoinServiceVotecoinBalanceSpec(), Handler: adapter.votecoinBalance},
 		connect.Method{Spec: truthcoinServiceTransferVotecoinSpec(), Handler: adapter.transferVotecoin},
+		connect.Method{Spec: truthcoinServiceChannelListMineSpec(), Handler: adapter.channelListMine},
+		connect.Method{Spec: truthcoinServiceChannelOpenSpec(), Handler: adapter.channelOpen},
+		connect.Method{Spec: truthcoinServiceChannelSignActorSpec(), Handler: adapter.channelSignActor},
+		connect.Method{Spec: truthcoinServiceChannelSendOpenSpec(), Handler: adapter.channelSendOpen},
+		connect.Method{Spec: truthcoinServiceChannelForgetSpec(), Handler: adapter.channelForget},
+		connect.Method{Spec: truthcoinServiceChannelExportSpec(), Handler: adapter.channelExport},
+		connect.Method{Spec: truthcoinServiceChannelImportSpec(), Handler: adapter.channelImport},
+		connect.Method{Spec: truthcoinServiceChannelProposeSpec(), Handler: adapter.channelPropose},
+		connect.Method{Spec: truthcoinServiceChannelSignSpec(), Handler: adapter.channelSign},
+		connect.Method{Spec: truthcoinServiceChannelStoreSpec(), Handler: adapter.channelStore},
+		connect.Method{Spec: truthcoinServiceChannelCloseSpec(), Handler: adapter.channelClose},
 		connect.Method{Spec: truthcoinServiceGetNewEncryptionKeySpec(), Handler: adapter.getNewEncryptionKey},
 		connect.Method{Spec: truthcoinServiceGetNewVerifyingKeySpec(), Handler: adapter.getNewVerifyingKey},
 		connect.Method{Spec: truthcoinServiceEncryptMsgSpec(), Handler: adapter.encryptMsg},
@@ -976,6 +1261,10 @@ func (UnimplementedTruthcoinServiceHandler) GetWalletUtxos(context.Context, *v1.
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.GetWalletUtxos is not implemented")
 }
 
+func (UnimplementedTruthcoinServiceHandler) GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.GetWalletStxos is not implemented")
+}
+
 func (UnimplementedTruthcoinServiceHandler) ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ListUtxos is not implemented")
 }
@@ -1024,12 +1313,20 @@ func (UnimplementedTruthcoinServiceHandler) MyUnconfirmedUtxos(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MyUnconfirmedUtxos is not implemented")
 }
 
+func (UnimplementedTruthcoinServiceHandler) ImportPrivateKey(context.Context, *v1.ImportPrivateKeyRequest) (*v1.ImportPrivateKeyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ImportPrivateKey is not implemented")
+}
+
 func (UnimplementedTruthcoinServiceHandler) CalculateInitialLiquidity(context.Context, *v1.CalculateInitialLiquidityRequest) (*v1.CalculateInitialLiquidityResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.CalculateInitialLiquidity is not implemented")
 }
 
 func (UnimplementedTruthcoinServiceHandler) MarketCreate(context.Context, *v1.MarketCreateRequest) (*v1.MarketCreateResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketCreate is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ListOpenPeriods(context.Context, *v1.ListOpenPeriodsRequest) (*v1.ListOpenPeriodsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ListOpenPeriods is not implemented")
 }
 
 func (UnimplementedTruthcoinServiceHandler) MarketList(context.Context, *v1.MarketListRequest) (*v1.MarketListResponse, error) {
@@ -1046,6 +1343,18 @@ func (UnimplementedTruthcoinServiceHandler) MarketBuy(context.Context, *v1.Marke
 
 func (UnimplementedTruthcoinServiceHandler) MarketSell(context.Context, *v1.MarketSellRequest) (*v1.MarketSellResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketSell is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) MarketBuyPreview(context.Context, *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketBuyPreview is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) MarketSellPreview(context.Context, *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketSellPreview is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) MarketPriceHistory(context.Context, *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketPriceHistory is not implemented")
 }
 
 func (UnimplementedTruthcoinServiceHandler) MarketPositions(context.Context, *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error) {
@@ -1084,6 +1393,10 @@ func (UnimplementedTruthcoinServiceHandler) VoteVoter(context.Context, *v1.VoteV
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VoteVoter is not implemented")
 }
 
+func (UnimplementedTruthcoinServiceHandler) VoterAddresses(context.Context, *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VoterAddresses is not implemented")
+}
+
 func (UnimplementedTruthcoinServiceHandler) VoteVoters(context.Context, *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VoteVoters is not implemented")
 }
@@ -1100,6 +1413,10 @@ func (UnimplementedTruthcoinServiceHandler) VotePeriod(context.Context, *v1.Vote
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VotePeriod is not implemented")
 }
 
+func (UnimplementedTruthcoinServiceHandler) VoteReveal(context.Context, *v1.VoteRevealRequest) (*v1.VoteRevealResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VoteReveal is not implemented")
+}
+
 func (UnimplementedTruthcoinServiceHandler) VotecoinTransfer(context.Context, *v1.VotecoinTransferRequest) (*v1.VotecoinTransferResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VotecoinTransfer is not implemented")
 }
@@ -1110,6 +1427,50 @@ func (UnimplementedTruthcoinServiceHandler) VotecoinBalance(context.Context, *v1
 
 func (UnimplementedTruthcoinServiceHandler) TransferVotecoin(context.Context, *v1.TransferVotecoinRequest) (*v1.TransferVotecoinResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.TransferVotecoin is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelListMine(context.Context, *v1.ChannelListMineRequest) (*v1.ChannelListMineResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelListMine is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelOpen(context.Context, *v1.ChannelOpenRequest) (*v1.ChannelOpenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelOpen is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelSignActor(context.Context, *v1.ChannelSignActorRequest) (*v1.ChannelSignActorResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelSignActor is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelSendOpen(context.Context, *v1.ChannelSendOpenRequest) (*v1.ChannelSendOpenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelSendOpen is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelForget(context.Context, *v1.ChannelForgetRequest) (*v1.ChannelForgetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelForget is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelExport(context.Context, *v1.ChannelExportRequest) (*v1.ChannelExportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelExport is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelImport(context.Context, *v1.ChannelImportRequest) (*v1.ChannelImportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelImport is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelPropose(context.Context, *v1.ChannelProposeRequest) (*v1.ChannelProposeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelPropose is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelSign(context.Context, *v1.ChannelSignRequest) (*v1.ChannelSignResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelSign is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelStore(context.Context, *v1.ChannelStoreRequest) (*v1.ChannelStoreResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelStore is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) ChannelClose(context.Context, *v1.ChannelCloseRequest) (*v1.ChannelCloseResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.ChannelClose is not implemented")
 }
 
 func (UnimplementedTruthcoinServiceHandler) GetNewEncryptionKey(context.Context, *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error) {
@@ -1280,6 +1641,14 @@ func (c *truthcoinServiceClient) GetWalletUtxos(ctx context.Context, req *v1.Get
 	return &res, nil
 }
 
+func (c *truthcoinServiceClient) GetWalletStxos(ctx context.Context, req *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	var res v1.GetWalletStxosResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceGetWalletStxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *truthcoinServiceClient) ListUtxos(ctx context.Context, req *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
 	var res v1.ListUtxosResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceListUtxosSpec(), req, &res); err != nil {
@@ -1376,6 +1745,14 @@ func (c *truthcoinServiceClient) MyUnconfirmedUtxos(ctx context.Context, req *v1
 	return &res, nil
 }
 
+func (c *truthcoinServiceClient) ImportPrivateKey(ctx context.Context, req *v1.ImportPrivateKeyRequest) (*v1.ImportPrivateKeyResponse, error) {
+	var res v1.ImportPrivateKeyResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceImportPrivateKeySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *truthcoinServiceClient) CalculateInitialLiquidity(ctx context.Context, req *v1.CalculateInitialLiquidityRequest) (*v1.CalculateInitialLiquidityResponse, error) {
 	var res v1.CalculateInitialLiquidityResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceCalculateInitialLiquiditySpec(), req, &res); err != nil {
@@ -1387,6 +1764,14 @@ func (c *truthcoinServiceClient) CalculateInitialLiquidity(ctx context.Context, 
 func (c *truthcoinServiceClient) MarketCreate(ctx context.Context, req *v1.MarketCreateRequest) (*v1.MarketCreateResponse, error) {
 	var res v1.MarketCreateResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceMarketCreateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ListOpenPeriods(ctx context.Context, req *v1.ListOpenPeriodsRequest) (*v1.ListOpenPeriodsResponse, error) {
+	var res v1.ListOpenPeriodsResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceListOpenPeriodsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1419,6 +1804,30 @@ func (c *truthcoinServiceClient) MarketBuy(ctx context.Context, req *v1.MarketBu
 func (c *truthcoinServiceClient) MarketSell(ctx context.Context, req *v1.MarketSellRequest) (*v1.MarketSellResponse, error) {
 	var res v1.MarketSellResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceMarketSellSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) MarketBuyPreview(ctx context.Context, req *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error) {
+	var res v1.MarketBuyPreviewResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceMarketBuyPreviewSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) MarketSellPreview(ctx context.Context, req *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error) {
+	var res v1.MarketSellPreviewResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceMarketSellPreviewSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) MarketPriceHistory(ctx context.Context, req *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error) {
+	var res v1.MarketPriceHistoryResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceMarketPriceHistorySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1496,6 +1905,14 @@ func (c *truthcoinServiceClient) VoteVoter(ctx context.Context, req *v1.VoteVote
 	return &res, nil
 }
 
+func (c *truthcoinServiceClient) VoterAddresses(ctx context.Context, req *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error) {
+	var res v1.VoterAddressesResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceVoterAddressesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *truthcoinServiceClient) VoteVoters(ctx context.Context, req *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error) {
 	var res v1.VoteVotersResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceVoteVotersSpec(), req, &res); err != nil {
@@ -1528,6 +1945,14 @@ func (c *truthcoinServiceClient) VotePeriod(ctx context.Context, req *v1.VotePer
 	return &res, nil
 }
 
+func (c *truthcoinServiceClient) VoteReveal(ctx context.Context, req *v1.VoteRevealRequest) (*v1.VoteRevealResponse, error) {
+	var res v1.VoteRevealResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceVoteRevealSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *truthcoinServiceClient) VotecoinTransfer(ctx context.Context, req *v1.VotecoinTransferRequest) (*v1.VotecoinTransferResponse, error) {
 	var res v1.VotecoinTransferResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceVotecoinTransferSpec(), req, &res); err != nil {
@@ -1547,6 +1972,94 @@ func (c *truthcoinServiceClient) VotecoinBalance(ctx context.Context, req *v1.Vo
 func (c *truthcoinServiceClient) TransferVotecoin(ctx context.Context, req *v1.TransferVotecoinRequest) (*v1.TransferVotecoinResponse, error) {
 	var res v1.TransferVotecoinResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceTransferVotecoinSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelListMine(ctx context.Context, req *v1.ChannelListMineRequest) (*v1.ChannelListMineResponse, error) {
+	var res v1.ChannelListMineResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelListMineSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelOpen(ctx context.Context, req *v1.ChannelOpenRequest) (*v1.ChannelOpenResponse, error) {
+	var res v1.ChannelOpenResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelOpenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelSignActor(ctx context.Context, req *v1.ChannelSignActorRequest) (*v1.ChannelSignActorResponse, error) {
+	var res v1.ChannelSignActorResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelSignActorSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelSendOpen(ctx context.Context, req *v1.ChannelSendOpenRequest) (*v1.ChannelSendOpenResponse, error) {
+	var res v1.ChannelSendOpenResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelSendOpenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelForget(ctx context.Context, req *v1.ChannelForgetRequest) (*v1.ChannelForgetResponse, error) {
+	var res v1.ChannelForgetResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelForgetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelExport(ctx context.Context, req *v1.ChannelExportRequest) (*v1.ChannelExportResponse, error) {
+	var res v1.ChannelExportResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelExportSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelImport(ctx context.Context, req *v1.ChannelImportRequest) (*v1.ChannelImportResponse, error) {
+	var res v1.ChannelImportResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelImportSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelPropose(ctx context.Context, req *v1.ChannelProposeRequest) (*v1.ChannelProposeResponse, error) {
+	var res v1.ChannelProposeResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelProposeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelSign(ctx context.Context, req *v1.ChannelSignRequest) (*v1.ChannelSignResponse, error) {
+	var res v1.ChannelSignResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelSignSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelStore(ctx context.Context, req *v1.ChannelStoreRequest) (*v1.ChannelStoreResponse, error) {
+	var res v1.ChannelStoreResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelStoreSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) ChannelClose(ctx context.Context, req *v1.ChannelCloseRequest) (*v1.ChannelCloseResponse, error) {
+	var res v1.ChannelCloseResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceChannelCloseSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1814,6 +2327,18 @@ func (h truthcoinServiceHandler) getWalletUtxos(ctx context.Context, _ connect.S
 	return stream.Send(res)
 }
 
+func (h truthcoinServiceHandler) getWalletStxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletStxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletStxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h truthcoinServiceHandler) listUtxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ListUtxosRequest
 	if err := stream.Receive(&req); err != nil {
@@ -1958,6 +2483,18 @@ func (h truthcoinServiceHandler) myUnconfirmedUtxos(ctx context.Context, _ conne
 	return stream.Send(res)
 }
 
+func (h truthcoinServiceHandler) importPrivateKey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ImportPrivateKeyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ImportPrivateKey(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h truthcoinServiceHandler) calculateInitialLiquidity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.CalculateInitialLiquidityRequest
 	if err := stream.Receive(&req); err != nil {
@@ -1976,6 +2513,18 @@ func (h truthcoinServiceHandler) marketCreate(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.MarketCreate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) listOpenPeriods(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListOpenPeriodsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOpenPeriods(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -2024,6 +2573,42 @@ func (h truthcoinServiceHandler) marketSell(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.MarketSell(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) marketBuyPreview(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MarketBuyPreviewRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MarketBuyPreview(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) marketSellPreview(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MarketSellPreviewRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MarketSellPreview(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) marketPriceHistory(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MarketPriceHistoryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MarketPriceHistory(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -2138,6 +2723,18 @@ func (h truthcoinServiceHandler) voteVoter(ctx context.Context, _ connect.Spec, 
 	return stream.Send(res)
 }
 
+func (h truthcoinServiceHandler) voterAddresses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.VoterAddressesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VoterAddresses(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h truthcoinServiceHandler) voteVoters(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.VoteVotersRequest
 	if err := stream.Receive(&req); err != nil {
@@ -2186,6 +2783,18 @@ func (h truthcoinServiceHandler) votePeriod(ctx context.Context, _ connect.Spec,
 	return stream.Send(res)
 }
 
+func (h truthcoinServiceHandler) voteReveal(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.VoteRevealRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VoteReveal(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h truthcoinServiceHandler) votecoinTransfer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.VotecoinTransferRequest
 	if err := stream.Receive(&req); err != nil {
@@ -2216,6 +2825,138 @@ func (h truthcoinServiceHandler) transferVotecoin(ctx context.Context, _ connect
 		return err
 	}
 	res, err := h.svc.TransferVotecoin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelListMine(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelListMineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelListMine(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelOpen(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelOpenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelOpen(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelSignActor(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelSignActorRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelSignActor(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelSendOpen(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelSendOpenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelSendOpen(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelForget(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelForgetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelForget(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelExport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelExportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelExport(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelImport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelImportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelImport(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelPropose(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelProposeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelPropose(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelSign(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelSignRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelSign(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelStore(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelStoreRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelStore(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) channelClose(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChannelCloseRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChannelClose(ctx, &req)
 	if err != nil {
 		return err
 	}

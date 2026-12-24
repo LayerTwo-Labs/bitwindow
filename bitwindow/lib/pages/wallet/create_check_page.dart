@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/check_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -181,7 +182,7 @@ class _CreateCheckFormState extends State<_CreateCheckForm> {
           setState(() => _error = 'Backend wallet not initialized. Please restart the app.');
         }
       } else {
-        setState(() => _error = e.toString());
+        setState(() => _error = errorText(e));
       }
     } finally {
       if (mounted) {

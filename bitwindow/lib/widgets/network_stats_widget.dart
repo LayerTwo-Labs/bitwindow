@@ -24,6 +24,7 @@ class NetworkStatsViewModel extends BaseViewModel {
   }
 
   GetNetworkStatsResponse? get stats => _networkProvider.stats;
+  String? get readError => _networkProvider.error;
   double get currentRxRate => _networkProvider.currentRxRate;
   double get currentTxRate => _networkProvider.currentTxRate;
 
@@ -47,6 +48,7 @@ class NetworkStatsWidget extends StatelessWidget {
           child: SailCard(
             title: 'Network Stats',
             subtitle: 'Connection summary',
+            error: model.readError,
             widgetHeaderEnd: SailButton(
               label: 'Details',
               variant: ButtonVariant.ghost,
@@ -60,7 +62,7 @@ class NetworkStatsWidget extends StatelessWidget {
                     currentRxRate: model.currentRxRate,
                     currentTxRate: model.currentTxRate,
                   )
-                : const NetworkStatsPlaceholder(),
+                : NetworkStatsPlaceholder(loading: model.readError == null),
           ),
         );
       },
@@ -69,15 +71,16 @@ class NetworkStatsWidget extends StatelessWidget {
 }
 
 class NetworkStatsPlaceholder extends StatelessWidget {
-  const NetworkStatsPlaceholder({super.key});
+  /// False after a failed read: the card header shows the error.
+  final bool loading;
+
+  const NetworkStatsPlaceholder({super.key, this.loading = true});
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 150,
-      child: Center(
-        child: SailText.secondary13('Loading network stats...'),
-      ),
+      child: loading ? Center(child: SailText.secondary13('Loading network stats...')) : null,
     );
   }
 }

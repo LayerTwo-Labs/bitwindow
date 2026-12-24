@@ -35,11 +35,13 @@ List<double> graphLabelTops(List<double> centers, double rowHeight, double heigh
   return tops;
 }
 
+/// [address] in the form shown, cut to its first 9 and last 4 characters.
 String shortGraphAddress(String address) {
-  if (address.length <= 14) {
-    return address;
+  final shown = displayAddress(address);
+  if (shown.length <= 14) {
+    return shown;
   }
-  return '${address.substring(0, 9)}…${address.substring(address.length - 4)}';
+  return '${shown.substring(0, 9)}…${shown.substring(shown.length - 4)}';
 }
 
 /// The coins a send spends, its outputs and its fee, as a sankey with a
@@ -201,7 +203,7 @@ class _SpendLabel extends StatelessWidget {
       spacing: SailStyleValues.padding12,
       children: [
         SailText.primary13(amount, monospace: true),
-        Flexible(child: SailText.secondary13(shortGraphAddress(displayAddress(line.address)), monospace: true)),
+        Flexible(child: SailText.secondary13(shortGraphAddress(line.address), monospace: true)),
       ],
     );
   }

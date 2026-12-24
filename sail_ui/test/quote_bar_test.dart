@@ -47,6 +47,16 @@ void main() {
     expect(find.text('— Alice'), findsOneWidget);
   });
 
+  testWidgets('Classic shows the quote at 14 and the author at 13', (tester) async {
+    await tester.pumpWidget(_wrap(const QuoteBar(quotes: _testQuotes), style: SailThemeStyle.classic));
+    await tester.pump();
+
+    final quote = tester.widget<Text>(find.text('Stay humble. Stack sats.')).style!;
+    expect(quote.fontSize, 14);
+    expect(quote.fontStyle, FontStyle.italic);
+    expect(tester.widget<Text>(find.text('— Alice')).style!.fontSize, 13);
+  });
+
   testWidgets('Modern moves to the next quote after 5 minutes', (tester) async {
     await tester.pumpWidget(_wrap(const QuoteBar(quotes: _testQuotes), style: SailThemeStyle.bitwindowV2));
     await tester.pump();

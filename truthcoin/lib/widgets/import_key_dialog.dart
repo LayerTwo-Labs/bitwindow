@@ -43,13 +43,17 @@ class _ImportKeyDialogState extends State<ImportKeyDialog> {
     try {
       final address = await rpc.importPrivateKey(_controller.text);
       // The node finds the coins of the key on its next wallet update.
+      String? refreshError;
       try {
         await rpc.refreshWallet();
-      } catch (_) {}
+      } catch (e) {
+        refreshError = 'Failed to refresh the wallet: ${extractConnectException(e)}';
+      }
       if (!mounted) return;
       _controller.clear();
       setState(() {
         _address = address;
+        _error = refreshError;
         _importing = false;
       });
     } catch (e) {
@@ -76,6 +80,7 @@ class _ImportKeyDialogState extends State<ImportKeyDialog> {
         title: 'Key imported',
         subtitle: 'The wallet now signs for this address. Its coins and Votecoin show after the next block.',
         maxWidth: 480,
+        error: _error,
         actions: [
           SailButton(plainLabel: true, label: 'Done', onPressed: () async => Navigator.of(context).pop(address)),
         ],

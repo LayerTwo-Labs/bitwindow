@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:bitwindow/models/bandwidth_data.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -10,6 +11,8 @@ import 'package:sidechain_core/sidechain_core.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 class NetworkProvider extends ChangeNotifier {
+  static const lightModeError = 'Network stats need full mode, which runs a local Bitcoin node';
+
   Logger get log => GetIt.I.get<Logger>();
   BitwindowRPC get bitwindowd => GetIt.I.get<BitwindowRPC>();
 
@@ -21,6 +24,7 @@ class NetworkProvider extends ChangeNotifier {
   static const int maxDataPoints = 60;
   static const sampleInterval = Duration(seconds: 5);
 
+  /// The reason of the last failed read, or null after a read that worked.
   String? error;
   bool _isFetching = false;
   Timer? _fetchTimer;
@@ -36,7 +40,8 @@ class NetworkProvider extends ChangeNotifier {
     if (_fetchTimer != null) {
       return;
     }
-    unawaited(fetch());
+    // A widget listens from its build, and a light-mode read notifies at once.
+    scheduleMicrotask(fetch);
     if (Environment.isInTest) {
       return;
     }
@@ -57,9 +62,9 @@ class NetworkProvider extends ChangeNotifier {
     // last reading too: the cards and the traffic graph would else hold
     // full-mode numbers that no longer move.
     if (!NodeModeProvider.runsLocalBackends) {
-      if (stats != null || error != null || bandwidthHistory.isNotEmpty) {
+      if (stats != null || error != lightModeError || bandwidthHistory.isNotEmpty) {
         stats = null;
-        error = null;
+        error = lightModeError;
         bandwidthHistory = [];
         notifyListeners();
       }
@@ -82,11 +87,15 @@ class NetworkProvider extends ChangeNotifier {
     } catch (e) {
       final errStr = e.toString();
       // Bitcoin Core warmup ("-28: Loading block index") and connection-refused
-      // chatter during boot are expected — silently swallow them.
+      // chatter during boot are expected, so the log gets no line for them.
       if (!isExpectedBootError(e) && !_isBitcoinCoreStartupError(errStr)) {
         log.e('fetch network stats: $e');
       }
-      error = errStr;
+      final reason = errorText(e);
+      if (reason != error) {
+        error = reason;
+        notifyListeners();
+      }
     } finally {
       _isFetching = false;
     }

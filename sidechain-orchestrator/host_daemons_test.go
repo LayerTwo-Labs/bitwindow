@@ -32,10 +32,8 @@ func TestStatusReportsBitwindowdFromItsPidFile(t *testing.T) {
 
 	sleep, err := exec.LookPath("sleep")
 	require.NoError(t, err)
-	data, err := os.ReadFile(sleep)
-	require.NoError(t, err)
 	bin := filepath.Join(t.TempDir(), "bitwindowd")
-	require.NoError(t, os.WriteFile(bin, data, 0o755))
+	require.NoError(t, os.Symlink(sleep, bin))
 	cmd := exec.Command(bin, "30")
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() {

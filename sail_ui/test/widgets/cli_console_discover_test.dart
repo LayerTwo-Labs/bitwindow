@@ -86,9 +86,9 @@ void main() {
 
   test('discoverCLIs takes bitcoin-cli from the folder the daemon runs', () async {
     final suffix = Platform.isWindows ? '.exe' : '';
-    final active = await seed('drynet4/bitcoin-cli$suffix');
+    final active = await seed('ecash/bitcoin-cli$suffix');
     await seed('knots/bitcoin-cli$suffix');
-    final daemon = await seed('drynet4/bitcoind$suffix');
+    final daemon = await seed('ecash/bitcoind$suffix');
     GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestratorRPC({'bitcoind': daemon.path}));
 
     final results = await CLIConsole.discoverCLIs();
@@ -100,7 +100,7 @@ void main() {
   // between them is arbitrary, and the wrong one speaks another fork.
   test('discoverCLIs drops bitcoin-cli when two variants hold one and no daemon answers', () async {
     final suffix = Platform.isWindows ? '.exe' : '';
-    await seed('drynet4/bitcoin-cli$suffix');
+    await seed('ecash/bitcoin-cli$suffix');
     await seed('knots/bitcoin-cli$suffix');
 
     final results = await CLIConsole.discoverCLIs();

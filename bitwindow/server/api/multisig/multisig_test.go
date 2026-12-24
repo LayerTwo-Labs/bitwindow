@@ -103,3 +103,39 @@ func TestSaveGroup(t *testing.T) {
 		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	})
 }
+
+func TestSaveTransactionPayees(t *testing.T) {
+	t.Parallel()
+
+	cli := rpc.NewMultisigServiceClient(apitests.RPC(t, database.Test(t)))
+	_, err := cli.SaveGroup(t.Context(), &pb.SaveGroupRequest{Group: &pb.MultisigGroup{Id: "g1", Name: "family", N: 2, M: 2}})
+	require.NoError(t, err)
+
+	tx := &pb.MultisigTransaction{
+		Id: "tx1", GroupId: "g1", Txid: "aa", Amount: 0.3, Destination: "payeeA",
+		Payees: []*pb.TxPayee{{Address: "payeeA", AmountSats: 10_000_000}, {Address: "payeeB", AmountSats: 20_000_000}},
+	}
+	saved, err := cli.SaveTransaction(t.Context(), &pb.SaveTransactionRequest{Transaction: tx})
+	require.NoError(t, err)
+	got, err := cli.GetTransaction(t.Context(), &pb.GetTransactionRequest{TransactionId: "tx1"})
+	require.NoError(t, err)
+	listed, err := cli.ListTransactions(t.Context(), &pb.ListTransactionsRequest{GroupId: "g1"})
+	require.NoError(t, err)
+	require.Len(t, listed.Transactions, 1)
+
+	for _, out := range []*pb.MultisigTransaction{saved.Transaction, got, listed.Transactions[0]} {
+		require.Len(t, out.Payees, 2)
+		for i, p := range out.Payees {
+			assert.Equal(t, tx.Payees[i].Address, p.Address)
+			assert.Equal(t, tx.Payees[i].AmountSats, p.AmountSats)
+		}
+	}
+
+	tx.Payees = tx.Payees[1:]
+	_, err = cli.SaveTransaction(t.Context(), &pb.SaveTransactionRequest{Transaction: tx})
+	require.NoError(t, err)
+	got, err = cli.GetTransaction(t.Context(), &pb.GetTransactionRequest{TransactionId: "tx1"})
+	require.NoError(t, err)
+	require.Len(t, got.Payees, 1)
+	assert.Equal(t, "payeeB", got.Payees[0].Address)
+}

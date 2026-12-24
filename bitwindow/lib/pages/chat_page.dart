@@ -484,11 +484,7 @@ class ChatPage extends StatelessWidget {
     return diff.inMinutes > 0 ? compactDuration(diff) : 'now';
   }
 
-  String _formatMessageTime(DateTime time) {
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
+  String _formatMessageTime(DateTime time) => formatTime(time);
 
   Future<void> _showAddContactDialog(BuildContext context, ChatViewModel model) async {
     await showThemedDialog<void>(

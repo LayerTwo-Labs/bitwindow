@@ -45,16 +45,13 @@ class BitcoinConfProvider extends ChangeNotifier {
   static const _pollInterval = Duration(seconds: 5);
 
   /// A user network switch that no read showed yet.
-  ({BitcoinNetwork fromNetwork, String fromECashId, BitcoinNetwork toNetwork, String toECashId})? _pendingSwitch;
+  ({BitcoinNetwork fromNetwork, BitcoinNetwork toNetwork})? _pendingSwitch;
 
   bool hasPrivateBitcoinConf = false;
   String? configPath;
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
   String? defaultDatadir;
   String? ecashDatadir;
-
-  /// Live eCash network id ("ecash"), from the orchestrator.
-  String ecashNetworkId = '';
 
   /// The networks the user can pick, from the published catalog plus regtest.
   /// Empty until the first load; callers fall back to [network] alone.
@@ -222,7 +219,6 @@ class BitcoinConfProvider extends ChangeNotifier {
 
   void _apply(GetBitcoinConfigResponse resp, List<NetworkOption> newNetworks, {bool isFirst = false}) {
     final fromNetwork = network;
-    final fromECashId = ecashNetworkId;
     final newNetwork = _parseNetwork(resp.network);
     final newConfigPath = resp.configPath.isEmpty ? null : resp.configPath;
     final newDefaultDatadir = resp.defaultDatadir.isEmpty ? null : resp.defaultDatadir;
@@ -235,7 +231,6 @@ class BitcoinConfProvider extends ChangeNotifier {
         configPath != newConfigPath ||
         defaultDatadir != newDefaultDatadir ||
         ecashDatadir != newECashDatadir ||
-        ecashNetworkId != resp.ecashNetworkId ||
         ecashEsploraUrl != resp.ecashEsploraUrl ||
         ecashExplorerHost != resp.ecashExplorerHost ||
         esploraUrl != resp.esploraUrl ||
@@ -249,7 +244,6 @@ class BitcoinConfProvider extends ChangeNotifier {
     configPath = newConfigPath;
     defaultDatadir = newDefaultDatadir;
     ecashDatadir = newECashDatadir;
-    ecashNetworkId = resp.ecashNetworkId;
     ecashEsploraUrl = resp.ecashEsploraUrl;
     ecashExplorerHost = resp.ecashExplorerHost;
     esploraUrl = resp.esploraUrl;
@@ -265,7 +259,7 @@ class BitcoinConfProvider extends ChangeNotifier {
 
     _settlePendingSwitch();
 
-    if (_restored && _movedChainFrom(fromNetwork, fromECashId)) {
+    if (_restored && fromNetwork != network) {
       _onNetworkChanged();
     }
 
@@ -282,16 +276,11 @@ class BitcoinConfProvider extends ChangeNotifier {
     if (pending == null) {
       return;
     }
-    final reached =
-        network == pending.toNetwork &&
-        (network != BitcoinNetwork.BITCOIN_NETWORK_ECASH ||
-            pending.toECashId.isEmpty ||
-            ecashNetworkId == pending.toECashId);
-    if (!reached) {
+    if (network != pending.toNetwork) {
       return;
     }
     _pendingSwitch = null;
-    if (_movedChainFrom(pending.fromNetwork, pending.fromECashId)) {
+    if (pending.fromNetwork != network) {
       _onNetworkChanged();
     }
   }
@@ -305,16 +294,6 @@ class BitcoinConfProvider extends ChangeNotifier {
     }
   }
 
-  // The eCash rows share one BitcoinNetwork, so the id has to count as a
-  // change too. Without it the outgoing fork's blocks and balances stay on
-  // screen, and BlockchainProvider only fills an empty list — so they never
-  // go away.
-  bool _movedChainFrom(BitcoinNetwork oldNetwork, String oldECashNetworkId) =>
-      oldNetwork != network ||
-      (network == BitcoinNetwork.BITCOIN_NETWORK_ECASH &&
-          oldECashNetworkId.isNotEmpty &&
-          oldECashNetworkId != ecashNetworkId);
-
   void _onNetworkChanged() {
     unawaited(NetworkScopedRegistry.clearAll());
   }
@@ -322,8 +301,7 @@ class BitcoinConfProvider extends ChangeNotifier {
   /// Asks the backend what a change would require. It knows the wallet backend,
   /// the datadirs and the binaries; the frontend knows none of that.
   /// [networkId] is the catalog id the user picked. The backend takes it in
-  /// place of the slot name: the eCash rows share a slot, so only the id says
-  /// the chain moves.
+  /// place of the slot name.
   Future<NetworkChangePlan> prepareNetworkChange({
     BitcoinNetwork? targetNetwork,
     String walletId = '',
@@ -338,15 +316,9 @@ class BitcoinConfProvider extends ChangeNotifier {
     return _client.prepareNetworkChange(request);
   }
 
-  /// [networkId] is the catalog id the user picked. The eCash entries share one
-  /// [BitcoinNetwork] slot, so the id is the only thing that names the fork.
+  /// [networkId] is the catalog id the user picked.
   Future<void> updateNetwork(BitcoinNetwork newNetwork, {String dataDir = '', String networkId = ''}) async {
-    _pendingSwitch = (
-      fromNetwork: network,
-      fromECashId: ecashNetworkId,
-      toNetwork: newNetwork,
-      toECashId: networkId,
-    );
+    _pendingSwitch = (fromNetwork: network, toNetwork: newNetwork);
     try {
       if (networkSwapper != null) {
         // bitwindowd keys its own runtime on the network, and forwards the id
@@ -370,9 +342,7 @@ class BitcoinConfProvider extends ChangeNotifier {
     if (hasPrivateBitcoinConf) {
       return;
     }
-    // An eCash id change keeps the slot, so compare the id too or a switch
-    // from one eCash fork to another reads as a no-op.
-    if (network == newNetwork && (networkId.isEmpty || networkId == ecashNetworkId)) {
+    if (network == newNetwork) {
       return;
     }
 
@@ -464,12 +434,6 @@ class BitcoinConfProvider extends ChangeNotifier {
     return resp.networks;
   }
 
-  /// What a move to another eCash network costs. Both fork mainnet, so the
-  /// blocks below the lower fork height are shared: the move resets the chain
-  /// to that block instead of downloading it again.
-  Future<PlanECashSwitchResponse> planECashSwitch(String networkId) =>
-      _client.planECashSwitch(PlanECashSwitchRequest(networkId: networkId));
-
   /// The picker row with this catalog id, or null when the list has none.
   NetworkOption? optionById(String id) {
     for (final option in networkOptions) {
@@ -483,8 +447,7 @@ class BitcoinConfProvider extends ChangeNotifier {
   /// The slot a picker row runs in.
   BitcoinNetwork networkFromOption(NetworkOption option) => _parseNetwork(option.network);
 
-  /// Switch to a picker row by its catalog id. The eCash rows share one
-  /// [BitcoinNetwork], so the id decides which fork boots.
+  /// Switch to a picker row by its catalog id.
   Future<void> swapNetworkById(BuildContext context, String id) async {
     final option = networkOptions.firstWhere((o) => o.id == id, orElse: () => NetworkOption());
     if (option.id.isEmpty) {
@@ -571,11 +534,6 @@ class BitcoinConfProvider extends ChangeNotifier {
   }
 }
 
-/// The live eCash network id, as the orchestrator resolved it from the
-/// published catalog. Falls back to the network this build shipped with, which
-/// is what the backend also falls back to before its catalog loads.
-String ecashNetworkId() => _resolved((p) => p.ecashNetworkId, _fallbackECashNetworkId);
-
 /// The live eCash network's esplora base URL, from the published catalog.
 String ecashEsploraUrl() => _resolved((p) => p.ecashEsploraUrl, _fallbackECashEsploraUrl);
 
@@ -590,6 +548,5 @@ String _resolved(String Function(BitcoinConfProvider) read, String fallback) {
   return value.isEmpty ? fallback : value;
 }
 
-const String _fallbackECashNetworkId = 'ecash';
 const String _fallbackECashEsploraUrl = 'https://esplora.ecash.ninja';
 const String _fallbackECashExplorerHost = 'explorer.ecash.ninja';

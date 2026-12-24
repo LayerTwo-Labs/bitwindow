@@ -16,8 +16,8 @@ func TestCatalogEntryForNetwork(t *testing.T) {
 	cat := netcatalog.Catalog{Networks: []netcatalog.Network{
 		{ID: "bitcoin", Family: "bitcoin"},
 		{ID: "signet", Family: "bitcoin"},
-		{ID: "drynet7", Family: netcatalog.FamilyECash, AssumeUTXO: &netcatalog.AssumeUTXO{Height: 7}},
-		{ID: "drynet9", Family: netcatalog.FamilyECash, AssumeUTXO: &netcatalog.AssumeUTXO{Height: newestHeight}},
+		{ID: "gammanet", Family: "ecash", AssumeUTXO: &netcatalog.AssumeUTXO{Height: 7}},
+		{ID: netcatalog.ECashID, Family: "ecash", AssumeUTXO: &netcatalog.AssumeUTXO{Height: newestHeight}},
 	}}
 
 	if got, ok := catalogEntryForNetwork(cat, config.NetworkMainnet); !ok || got.ID != "bitcoin" {
@@ -28,7 +28,7 @@ func TestCatalogEntryForNetwork(t *testing.T) {
 	}
 	got, ok := catalogEntryForNetwork(cat, config.NetworkECash)
 	if !ok || got.AssumeUTXO.Height != newestHeight {
-		t.Errorf("eCash -> %+v (ok=%v), want the newest generation", got, ok)
+		t.Errorf("eCash -> %+v (ok=%v), want the ecash row", got, ok)
 	}
 	if _, ok := catalogEntryForNetwork(cat, config.NetworkRegtest); ok {
 		t.Error("regtest has no catalog entry, want not found")

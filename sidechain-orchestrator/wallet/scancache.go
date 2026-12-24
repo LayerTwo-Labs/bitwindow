@@ -21,7 +21,7 @@ var electrumScanTables = []string{
 
 // electrumWalletTables also hold the receive index the user issued and the
 // wallet's own sends, which a scan rewrite keeps.
-var electrumWalletTables = append([]string{"electrum_issued", "electrum_sent", "electrum_seen"}, electrumScanTables...)
+var electrumWalletTables = append([]string{"electrum_issued", "electrum_sent", "electrum_seen", "electrum_spends"}, electrumScanTables...)
 
 // persistedAddr is one scanned chain address and the data fetched for it:
 // stats plus the UTXOs and transactions that back balance/history reads.
