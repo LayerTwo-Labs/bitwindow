@@ -13,6 +13,7 @@ import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 import 'package:bitwindow/sidechains/truthcoin_links.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/unparsable_chains_config_page.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/env.dart';
@@ -389,6 +390,9 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     paranoidMode: settingsProvider.bitwindowSettings.paranoidMode,
     migrate: !isSubWindow,
   );
+  if (!isSubWindow) {
+    await resolveUnparsableChainsConfig(chainsConfigProvider);
+  }
   GetIt.I.registerSingleton<ChainsConfigProvider>(chainsConfigProvider);
 
   if (!isSubWindow) {
