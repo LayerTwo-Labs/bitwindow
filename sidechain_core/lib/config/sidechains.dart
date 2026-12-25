@@ -415,7 +415,7 @@ class ZSide extends Sidechain {
   BinaryType get type => BinaryType.BINARY_TYPE_ZSIDE;
 
   @override
-  Color? get windowColor => const Color(0xff5B3A7A);
+  Color? get windowColor => const Color(0xff4F326A);
 
   @override
   Color color = SailColorScheme.blue;
@@ -619,6 +619,9 @@ class BitNames extends Sidechain {
   BinaryType get type => BinaryType.BINARY_TYPE_BITNAMES;
 
   @override
+  Color? get windowColor => const Color(0xffE3E0C0); // sage cream
+
+  @override
   Color color = SailColorScheme.green;
 
   @override
@@ -815,6 +818,9 @@ class Truthcoin extends Sidechain {
 
   @override
   BinaryType get type => BinaryType.BINARY_TYPE_TRUTHCOIN;
+
+  @override
+  Color? get windowColor => const Color(0xff00A651);
 
   @override
   Color color = SailColorScheme.orange;

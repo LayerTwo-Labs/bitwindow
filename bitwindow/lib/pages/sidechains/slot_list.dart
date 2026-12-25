@@ -159,6 +159,7 @@ class _SlotListRowState extends State<_SlotListRow> {
     final status = viewModel.statusFor(slot);
     final button = widget.nodeButtons && !phone ? _nodeButton(context, viewModel, slot) : null;
     final selection = theme.chrome.tableSelection ?? colors.formField;
+    final shade = slotShade(theme, slot);
     final title = overview.info.title;
     return MouseRegion(
       onEnter: (_) => setState(() => hovered = true),
@@ -176,8 +177,8 @@ class _SlotListRowState extends State<_SlotListRow> {
             color: widget.selected
                 ? selection
                 : hovered
-                ? selection.withValues(alpha: 0.5)
-                : null,
+                ? Color.alphaBlend(selection.withValues(alpha: 0.5), shade ?? const Color(0x00000000))
+                : shade,
             padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
             child: Row(
               children: [
@@ -205,6 +206,19 @@ class _SlotListRowState extends State<_SlotListRow> {
       ),
     );
   }
+}
+
+/// The menu bar colour of the window of the chain in [slot], so each row of the list wears its chain's colour.
+/// Null in Modern, and for a slot whose chain this app does not know.
+Color? slotShade(SailThemeData theme, int slot) {
+  if (!theme.isClassic) {
+    return null;
+  }
+  final chain = Sidechain.fromSlot(slot);
+  if (chain == null) {
+    return null;
+  }
+  return classicMenuBar(chain.windowColor ?? classicHighlight, dark: !theme.isLightMode());
 }
 
 /// The node button of [slot], or the in-app run button when the chain runs in this app.
