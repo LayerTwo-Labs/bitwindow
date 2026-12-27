@@ -99,7 +99,7 @@ void main() {
               SailColorScheme.orange,
               false,
               SailFontValues.inter,
-              SailThemeStyle.bitwindowV2,
+              SailThemeStyle.classic,
             ),
             child: const Scaffold(body: HDWalletTab()),
           ),

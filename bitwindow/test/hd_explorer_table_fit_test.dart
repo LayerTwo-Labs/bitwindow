@@ -1,8 +1,6 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
-
 import 'dart:io';
 
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/wallet_hd.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +10,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 import 'test_utils.dart';
 
@@ -116,7 +115,7 @@ void main() {
             SailColorScheme.orange,
             false,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            SailThemeStyle.classic,
           ),
           child: const Scaffold(
             body: Padding(
