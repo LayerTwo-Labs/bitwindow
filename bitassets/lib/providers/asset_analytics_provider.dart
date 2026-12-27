@@ -4,8 +4,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/env.dart';
-import 'package:sidechain_core/ticker.dart';
 import 'package:sidechain_core/rpcs/bitassets_rpc.dart';
+import 'package:sidechain_core/ticker.dart';
 
 /// Represents a user's holding of a specific asset
 class AssetHolding {

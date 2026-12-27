@@ -157,17 +157,39 @@ mainchain-grpc-port=${ports['mainchain-grpc-port']}
   String get homeTabLabel => 'Home';
 
   @override
+  List<ChainAction> get homeActions => const [
+    ChainAction(label: 'Trade', icon: SailSVGAsset.arrowDownUp, chainTab: 3),
+    ChainAction(label: 'Auction', icon: SailSVGAsset.hourglass, chainTab: 2),
+  ];
+
+  @override
   List<ShellTab> get tabs => const [
     ShellTab(
       label: 'BitAssets',
       route: BitAssetsTabRoute(),
+      modernIcon: SailSVGAsset.gem,
       sourceFiles: ['reserve_register_page.dart', 'paymail_page.dart'],
     ),
-    ShellTab(label: 'Messaging', route: BitAssetsMessagingRoute(), sourceFiles: ['messaging_view.dart']),
+    ShellTab(
+      label: 'Messaging',
+      route: BitAssetsMessagingRoute(),
+      modernIcon: SailSVGAsset.messageCircle,
+      sourceFiles: ['messaging_view.dart'],
+    ),
     ShellTab(label: 'Dutch Auction', route: DutchAuctionTabRoute(), sourceFiles: ['dutch_auction_page.dart']),
     ShellTab(label: 'AMM', route: AmmTabRoute(), sourceFiles: ['amm_page.dart']),
-    ShellTab(label: 'Explorer', route: AssetExplorerTabRoute(), commandLabel: 'Asset Explorer'),
-    ShellTab(label: 'Auctions', route: AuctionBrowserTabRoute(), commandLabel: 'Auction Browser'),
+    ShellTab(
+      label: 'Explorer',
+      route: AssetExplorerTabRoute(),
+      modernIcon: SailSVGAsset.search,
+      commandLabel: 'Asset Explorer',
+    ),
+    ShellTab(
+      label: 'Auctions',
+      route: AuctionBrowserTabRoute(),
+      modernIcon: SailSVGAsset.landmark,
+      commandLabel: 'Auction Browser',
+    ),
   ];
 
   @override

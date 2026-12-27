@@ -38,6 +38,12 @@ class BitAssetsProvider extends ChangeNotifier {
   /// True after the node answers one read of the wallet coins.
   bool walletRead = false;
 
+  /// Why the last read of the assets failed. Null after a good read.
+  String? assetsError;
+
+  /// Why the last read of the auctions failed. Null after a good read.
+  String? auctionsError;
+
   BitAssetsProvider() {
     rpc.addListener(fetch);
     if (GetIt.I.isRegistered<SyncProvider>()) {
@@ -108,6 +114,8 @@ class BitAssetsProvider extends ChangeNotifier {
     HashNameMappingSetting? newHashNameMapping;
     Map<String, int> newOwnedAmounts = ownedAmounts;
     bool newInitialized = initialized;
+    String? newAssetsError;
+    String? newAuctionsError;
 
     try {
       final loaded = await nameSettings.getValue(HashNameMappingSetting());
@@ -136,16 +144,23 @@ class BitAssetsProvider extends ChangeNotifier {
       newEntries = await rpc.listBitAssets();
       newInitialized = true;
     } catch (e) {
-      // Handle BitAssets error independently
+      newAssetsError = 'Could not load BitAssets: $e';
     }
 
     // Try to fetch Dutch Auctions
     try {
       newAuctions = await rpc.dutchAuctions();
     } catch (e) {
-      // Handle auction error independently
+      newAuctionsError = 'Could not load auctions: $e';
     }
 
+    final errorChanged = newAssetsError != assetsError || newAuctionsError != auctionsError;
+    assetsError = newAssetsError;
+    auctionsError = newAuctionsError;
+    final auctionsLoaded = newAuctions != null && _isLoadingAuctions;
+    if (newAuctions != null) {
+      _isLoadingAuctions = false;
+    }
     if (_dataHasChanged(newEntries, newAuctions, newHashNameMapping, newOwnedHashes, newOwnedAmounts, newInitialized)) {
       if (newHashNameMapping != null) {
         hashNameMapping = newHashNameMapping;
@@ -158,11 +173,12 @@ class BitAssetsProvider extends ChangeNotifier {
       }
       if (newAuctions != null) {
         auctions = newAuctions;
-        _isLoadingAuctions = false;
       }
       if (!_disposed) {
         notifyListeners();
       }
+    } else if ((errorChanged || auctionsLoaded) && !_disposed) {
+      notifyListeners();
     }
 
     _isFetching = false;

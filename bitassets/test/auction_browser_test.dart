@@ -140,7 +140,7 @@ void main() {
 
     expect(find.text('Set Price Alert'), findsOneWidget);
     expect(find.text('Favorite'), findsOneWidget);
-    expect(find.text('Copy auction ID'), findsOneWidget);
+    expect(find.text('Copy Auction ID'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await GetIt.I.reset();
   });

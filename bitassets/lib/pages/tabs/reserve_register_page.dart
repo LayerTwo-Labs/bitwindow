@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/providers/bitassets_provider.dart';
+import 'package:bitassets/widgets/modern_bitassets.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -19,6 +20,9 @@ class BitAssetsTabPage extends StatelessWidget {
       child: ViewModelBuilder<BitAssetsViewModel>.reactive(
         viewModelBuilder: () => BitAssetsViewModel(),
         builder: (context, model, child) {
+          if (!context.sailTheme.isClassic) {
+            return ModernBitAssets(model: model);
+          }
           final details = model.detailsEntry;
           final tabs = InlineTabBar(
             onTabChanged: (_) => model.closeDetails(),
@@ -137,66 +141,20 @@ class SendBitAssetTab extends StatefulWidget {
 }
 
 class _SendBitAssetTabState extends State<SendBitAssetTab> {
-  final BitAssetsRPC _rpc = GetIt.I.get<BitAssetsRPC>();
-  final NotificationProvider _notifications = GetIt.I.get<NotificationProvider>();
+  final SendBitAssetViewModel _send = SendBitAssetViewModel();
 
-  final TextEditingController _destController = TextEditingController();
-  final TextEditingController _amountController = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    _send.addListener(_onSend);
+  }
 
-  String? _selectedAssetId;
-  bool _isSending = false;
-  String? _error;
+  void _onSend() => setState(() {});
 
   @override
   void dispose() {
-    _destController.dispose();
-    _amountController.dispose();
+    _send.dispose();
     super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_selectedAssetId == null) {
-      setState(() => _error = 'Please select a BitAsset');
-      return;
-    }
-    if (_destController.text.trim().isEmpty) {
-      setState(() => _error = 'Please enter a destination address');
-      return;
-    }
-    final amount = int.tryParse(_amountController.text.trim());
-    if (amount == null || amount <= 0) {
-      setState(() => _error = 'Please enter a valid amount');
-      return;
-    }
-
-    setState(() {
-      _isSending = true;
-      _error = null;
-    });
-
-    try {
-      final txid = await _rpc.transferBitAsset(
-        assetId: _selectedAssetId!,
-        dest: _destController.text.trim(),
-        amount: amount,
-        feeSats: 1000, // Fixed fee for now
-      );
-
-      _notifications.add(
-        title: 'Success',
-        content: 'BitAsset transferred successfully! TXID: $txid',
-        dialogType: DialogType.success,
-      );
-
-      // Clear form
-      _destController.clear();
-      _amountController.clear();
-      setState(() => _selectedAssetId = null);
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      setState(() => _isSending = false);
-    }
   }
 
   @override
@@ -207,14 +165,14 @@ class _SendBitAssetTabState extends State<SendBitAssetTab> {
       child: SailCard(
         title: 'Send BitAsset',
         subtitle: 'Transfer BitAsset tokens to another address',
-        error: _error,
+        error: _send.sendError,
         child: SailColumn(
           spacing: SailStyleValues.padding12,
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SailDropdownButton<String>(
-              value: _selectedAssetId,
+              value: _send.assetId,
               items: myAssets
                   .map(
                     (a) => SailDropdownItem<String>(
@@ -223,22 +181,22 @@ class _SendBitAssetTabState extends State<SendBitAssetTab> {
                     ),
                   )
                   .toList(),
-              onChanged: (v) => setState(() => _selectedAssetId = v),
+              onChanged: _send.select,
             ),
             SailTextField(
               label: 'Destination Address',
               hintText: 'Enter recipient address',
-              controller: _destController,
+              controller: _send.destination,
             ),
             NumericField(
               label: 'Amount',
               hintText: '0',
-              controller: _amountController,
+              controller: _send.amount,
             ),
             SailButton(
               label: 'Send',
-              onPressed: _send,
-              loading: _isSending,
+              onPressed: _send.send,
+              loading: _send.sending,
               disabled: myAssets.isEmpty,
             ),
             if (myAssets.isEmpty)
@@ -438,18 +396,18 @@ class RegisterBitAssetTab extends StatelessWidget {
             ),
           ),
           SailTextField(
-            label: 'Commitment (optional)',
+            label: 'Commitment (Optional)',
             hintText: '64-character hex Blake3 hash',
             controller: model.commitmentController,
           ),
           _Pair(
             first: SailTextField(
-              label: 'IPv4 Address (optional)',
+              label: 'IPv4 Address (Optional)',
               hintText: 'Enter IPv4 address',
               controller: model.ipv4Controller,
             ),
             second: SailTextField(
-              label: 'IPv6 Address (optional)',
+              label: 'IPv6 Address (Optional)',
               hintText: 'Enter IPv6 address',
               controller: model.ipv6Controller,
             ),
@@ -457,10 +415,7 @@ class RegisterBitAssetTab extends StatelessWidget {
           SailCheckbox(
             label: 'Set Encryption Pubkey',
             value: model.useEncryptionKey,
-            onChanged: (value) {
-              model.useEncryptionKey = value;
-              model.notifyListeners();
-            },
+            onChanged: model.setUseEncryptionKey,
           ),
           if (model.useEncryptionKey && model.encryptionKey != null)
             SailTextField(
@@ -472,10 +427,7 @@ class RegisterBitAssetTab extends StatelessWidget {
           SailCheckbox(
             label: 'Set Signing Pubkey',
             value: model.useSigningKey,
-            onChanged: (value) {
-              model.useSigningKey = value;
-              model.notifyListeners();
-            },
+            onChanged: model.setUseSigningKey,
           ),
           if (model.useSigningKey && model.signingKey != null)
             SailTextField(
@@ -618,6 +570,86 @@ Future<void> showBitAssetDetails(BuildContext context, BitAssetEntry entry) asyn
   });
 }
 
+/// The form that sends a BitAsset.
+class SendBitAssetViewModel extends BaseViewModel {
+  static const feeSats = 1000;
+
+  final BitAssetsRPC _rpc = GetIt.I.get<BitAssetsRPC>();
+  final NotificationProvider _notifications = GetIt.I.get<NotificationProvider>();
+
+  final TextEditingController destination = TextEditingController();
+  final TextEditingController amount = TextEditingController();
+
+  String? assetId;
+  bool sending = false;
+  String? sendError;
+
+  void select(String? id) {
+    assetId = id;
+    notifyListeners();
+  }
+
+  /// Opens the form for [id], with no error of an earlier send.
+  void start(String id) {
+    sendError = null;
+    select(id);
+  }
+
+  void _fail(String text) {
+    sendError = text;
+    notifyListeners();
+  }
+
+  Future<void> send() async {
+    final assetId = this.assetId;
+    if (assetId == null) {
+      return _fail('Please select a BitAsset');
+    }
+    if (destination.text.trim().isEmpty) {
+      return _fail('Please enter a destination address');
+    }
+    final units = int.tryParse(amount.text.trim());
+    if (units == null || units <= 0) {
+      return _fail('Please enter a valid amount');
+    }
+
+    sending = true;
+    sendError = null;
+    notifyListeners();
+
+    try {
+      final txid = await _rpc.transferBitAsset(
+        assetId: assetId,
+        dest: destination.text.trim(),
+        amount: units,
+        feeSats: feeSats,
+      );
+
+      _notifications.add(
+        title: 'Success',
+        content: 'BitAsset transferred successfully! TXID: $txid',
+        dialogType: DialogType.success,
+      );
+
+      destination.clear();
+      amount.clear();
+      this.assetId = null;
+    } catch (e) {
+      sendError = e.toString();
+    } finally {
+      sending = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    destination.dispose();
+    amount.dispose();
+    super.dispose();
+  }
+}
+
 class BitAssetsViewModel extends BaseViewModel {
   final NotificationProvider notificationProvider = GetIt.I.get<NotificationProvider>();
   final BitAssetsProvider provider = GetIt.I.get<BitAssetsProvider>();
@@ -744,6 +776,25 @@ class BitAssetsViewModel extends BaseViewModel {
   int amountOf(String hash) => provider.ownedAmounts[hash] ?? 0;
 
   bool get isLoading => !provider.initialized;
+
+  /// Tells if the chain has [name]. Null while there is no name or no list.
+  String? stateOf(String name) {
+    if (name.trim().isEmpty || isLoading) {
+      return null;
+    }
+    final hash = blake3Hex(utf8.encode(name.trim()));
+    return provider.entries.any((entry) => entry.hash == hash) ? 'Registered' : 'Not registered';
+  }
+
+  void setUseEncryptionKey(bool value) {
+    useEncryptionKey = value;
+    notifyListeners();
+  }
+
+  void setUseSigningKey(bool value) {
+    useSigningKey = value;
+    notifyListeners();
+  }
 
   /// Shows [entry] in the side panel, or in a dialog on a phone.
   Future<void> showDetails(BuildContext context, BitAssetEntry entry) async {
