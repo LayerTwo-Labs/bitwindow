@@ -1,33 +1,12 @@
-import 'dart:convert';
-
 import 'package:bitwindow/models/account_activity.dart';
 import 'package:bitwindow/pages/sidechains/activity_table.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
-import 'package:bitwindow/utils/csv.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
+import 'package:bitwindow/widgets/csv_export.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
-
-/// Saves [items] as a CSV file the user picks.
-Future<void> exportActivityCsv(BuildContext context, List<ActivityItem> items) async {
-  if (items.isEmpty) {
-    showSailToast(context, 'No activity to export');
-    return;
-  }
-  final result = await FilePicker.saveFile(
-    dialogTitle: 'Export activity to CSV',
-    fileName: 'bitwindow-sidechain-activity-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.csv',
-    bytes: Uint8List.fromList(utf8.encode(encodeCsv(activityCsvRows(items)))),
-  );
-  if (result != null && context.mounted) {
-    showSailToast(context, 'Activity exported to ${result.toFilePath()}');
-  }
-}
 
 /// The items that pass the slot, type, date and search filters.
 List<ActivityItem> filterActivity(
@@ -108,7 +87,7 @@ class _SidechainActivityTabState extends State<SidechainActivityTab> {
                     value: _slot,
                     variant: ButtonVariant.secondary,
                     items: [
-                      const SailDropdownItem<int?>(value: null, label: 'All sidechains'),
+                      const SailDropdownItem<int?>(value: null, label: 'All Sidechains'),
                       for (final (slot, chain) in sidechains.sidechains.indexed)
                         if (chain != null || slot == _slot)
                           SailDropdownItem<int?>(value: slot, label: chain?.info.title ?? 'Slot $slot'),
@@ -120,7 +99,7 @@ class _SidechainActivityTabState extends State<SidechainActivityTab> {
                     value: _kind,
                     variant: ButtonVariant.secondary,
                     items: const [
-                      SailDropdownItem<ActivityKind?>(value: null, label: 'All types'),
+                      SailDropdownItem<ActivityKind?>(value: null, label: 'All Types'),
                       SailDropdownItem<ActivityKind?>(value: ActivityKind.deposit, label: 'Deposits'),
                       SailDropdownItem<ActivityKind?>(value: ActivityKind.withdrawal, label: 'Withdrawals'),
                     ],
@@ -131,7 +110,11 @@ class _SidechainActivityTabState extends State<SidechainActivityTab> {
                     label: 'Export CSV',
                     variant: ButtonVariant.ghost,
                     small: true,
-                    onPressed: () async => exportActivityCsv(context, items),
+                    onPressed: () async => saveActivityCsv(
+                      context,
+                      name: 'bitwindow-sidechain-activity',
+                      rows: activityCsvRows(items),
+                    ),
                   ),
                 ],
               ),
