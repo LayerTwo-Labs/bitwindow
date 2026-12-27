@@ -7,8 +7,8 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:path/path.dart' as path;
 import 'package:sail_ui/pages/router.dart';
-import 'package:sidechain_core/providers/price_provider.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 
 // register all global dependencies, for use in views, or in view models
 // each dependency can only be registered once
@@ -197,10 +197,8 @@ Future<void> initSidechainDependencies({
     if (GetIt.I.isRegistered<BalanceProvider>()) {
       unawaited(GetIt.I<BalanceProvider>().fetch());
     }
-    if (GetIt.I.isRegistered<SidechainTransactionsProvider>()) {
-      unawaited(GetIt.I<SidechainTransactionsProvider>().fetch());
-    }
   });
+  GetIt.I<SidechainTransactionsProvider>().follow(syncProvider, GetIt.I<BalanceProvider>());
   if (!GetIt.I.isRegistered<PriceProvider>()) {
     GetIt.I.registerLazySingleton<PriceProvider>(() => PriceProvider());
   }

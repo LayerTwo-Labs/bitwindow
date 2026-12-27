@@ -107,7 +107,7 @@ class SidechainOverviewTabPage extends StatelessWidget {
                         child: SailColumn(
                           spacing: SailStyleValues.padding16,
                           children: [
-                            SailText.secondary15('Pay to'),
+                            SailText.secondary15('Pay To'),
                             SailTextField(
                               controller: model.bitcoinAddressController,
                               hintText: sendAddressHint(model.sidechainName),
@@ -231,7 +231,7 @@ class SidechainSendCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SailText.primary13('Pay to'),
+          SailText.primary13('Pay To'),
           const SizedBox(height: SailStyleValues.padding08),
           SailTextField(controller: model.bitcoinAddressController, hintText: sendAddressHint(model.sidechainName)),
           const SizedBox(height: SailStyleValues.padding12),
@@ -392,7 +392,7 @@ class OverviewTabViewModel extends BaseViewModel with ChangeTrackingMixin {
 
       await successDialog(
         context: context,
-        action: 'Send on sidechain',
+        action: 'Send on Sidechain',
         title: 'You sent $sendAmount $ticker to $address',
         subtitle: 'TXID: $txid',
       );
@@ -429,15 +429,6 @@ class OverviewTabViewModel extends BaseViewModel with ChangeTrackingMixin {
       log.e('Could not execute withdrawal', error: error);
       rethrow;
     }
-  }
-
-  void castHelp(BuildContext context) async {
-    await showThemedDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return const DepositWithdrawHelp();
-      },
-    );
   }
 
   @override
@@ -1037,13 +1028,13 @@ class _UTXOTableState extends State<UTXOTable> {
             contextMenuItems: (rowId) => [
               SailMenuItem(
                 onSelected: () => Clipboard.setData(ClipboardData(text: rowId)),
-                child: SailText.primary12('Copy output'),
+                child: SailText.primary12('Copy Output'),
               ),
               SailMenuItem(
                 onSelected: () => Clipboard.setData(
                   ClipboardData(text: widget.entries.firstWhere((utxo) => utxo.outpoint == rowId).address),
                 ),
-                child: SailText.primary12('Copy address'),
+                child: SailText.primary12('Copy Address'),
               ),
             ],
           ),

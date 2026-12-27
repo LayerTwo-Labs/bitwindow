@@ -13,9 +13,112 @@ class SidechainConfEditorPage extends StatelessWidget {
     return ViewModelBuilder<SidechainConfEditorViewModel>.reactive(
       viewModelBuilder: () => SidechainConfEditorViewModel(),
       onViewModelReady: (viewModel) => viewModel.loadConfig(),
-      builder: (context, viewModel, child) => _SidechainConfEditorPageContent(viewModel: viewModel),
+      builder: (context, viewModel, child) => context.sailTheme.isClassic
+          ? _SidechainConfEditorPageContent(viewModel: viewModel)
+          : _ModernSidechainConf(viewModel: viewModel),
     );
   }
+}
+
+const _endpointLabels = {
+  'rpc-addr': 'RPC Address',
+  'rpc-host': 'RPC Host',
+  'rpc-port': 'RPC Port',
+  'net-addr': 'P2P Address',
+  'zmq-addr': 'ZMQ Address',
+  'mainchain-grpc-url': 'Mainchain gRPC URL',
+  'mainchain-grpc-host': 'Mainchain gRPC Host',
+  'mainchain-grpc-port': 'Mainchain gRPC Port',
+};
+
+const _logLevels = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
+
+String _confNote(String appName) =>
+    '$appName does not read from a config file. These settings are converted to CLI arguments when $appName starts. '
+    'Restart $appName after saving for changes to take effect.';
+
+/// The command that the saved config gives.
+String _cliPreview(SidechainConfEditorViewModel viewModel) {
+  final args = GetIt.I.get<GenericSidechainConfProvider>().getCliArgs();
+  return args.isEmpty ? '(no args)' : '${viewModel.module.chain.registryKey} ${args.join(' ')}';
+}
+
+GenericAppConfig _defaultsOf(SidechainConfEditorViewModel viewModel) =>
+    GenericAppConfig.parse(viewModel.module.defaultConf('signet'), appName: viewModel.module.fullName);
+
+class _ModernSidechainConf extends StatelessWidget {
+  final SidechainConfEditorViewModel viewModel;
+
+  const _ModernSidechainConf({required this.viewModel});
+
+  List<ModernConfOption> _options(GenericAppConfig config) {
+    final defaults = _defaultsOf(viewModel);
+    ModernConfOption option(
+      String key,
+      String label,
+      ModernConfInput input, {
+      String category = 'Settings',
+      String? initial,
+    }) => ModernConfOption(
+      name: key,
+      category: category,
+      label: label,
+      useful: category == 'Settings',
+      input: input,
+      hint: input == ModernConfInput.text ? initial ?? label : label,
+      options: input == ModernConfInput.select ? _logLevels : const [],
+      value: config.getSetting(key) ?? (input == ModernConfInput.text ? null : initial),
+      yes: 'true',
+      no: 'false',
+      onChanged: (value) => viewModel.updateSetting(key, value),
+    );
+    return [
+      // The mainchain owns the network.
+      ModernConfOption(
+        name: 'network',
+        category: 'Settings',
+        label: 'Network',
+        useful: true,
+        input: ModernConfInput.fixed,
+        value: GetIt.I.get<GenericSidechainConfProvider>().network,
+      ),
+      option('headless', 'Headless Mode', ModernConfInput.toggle),
+      option('log-level', 'Log Level', ModernConfInput.select, initial: 'DEBUG'),
+      if (defaults.hasSetting('log-level-file'))
+        option('log-level-file', 'Log Level (File)', ModernConfInput.select, initial: 'WARN'),
+      for (final MapEntry(:key, value: label) in _endpointLabels.entries)
+        if (defaults.hasSetting(key))
+          option(
+            key,
+            label,
+            ModernConfInput.text,
+            category: key.startsWith('mainchain-') ? 'Mainchain Connection' : 'Network Addresses',
+            initial: defaults.getSetting(key),
+          ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => ModernConfEditor(
+    title: '${viewModel.module.appName} Conf Configurator',
+    editorHint: '',
+    options: switch (viewModel.workingConfig) {
+      final config? => _options(config),
+      null => null,
+    },
+    loading: viewModel.isLoading,
+    error: viewModel.errorMessage,
+    onRetry: viewModel.loadConfig,
+    original: viewModel.originalConfig == null ? null : viewModel.originalConfigText,
+    working: viewModel.workingConfigText,
+    changed: viewModel.hasUnsavedChanges,
+    onEdit: viewModel.updateFromRawText,
+    onReset: viewModel.resetChanges,
+    onResetToDefault: viewModel.resetToDefault,
+    onSave: viewModel.saveConfig,
+    note: _confNote(viewModel.module.appName),
+    cliPreview: _cliPreview(viewModel),
+  );
 }
 
 class _SidechainConfEditorPageContent extends StatelessWidget {
@@ -33,7 +136,7 @@ class _SidechainConfEditorPageContent extends StatelessWidget {
     }
 
     return SailPage(
-      widgetTitle: SailText.secondary12('Back to settings'),
+      widgetTitle: SailText.secondary12('Back to Settings'),
       body: QtPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,8 +202,7 @@ class _SidechainConfEditorPageContent extends StatelessWidget {
                   const SailSpacing(SailStyleValues.padding08),
                   Expanded(
                     child: SailText.secondary12(
-                      '$appName does not read from a config file. These settings are converted to CLI arguments when $appName starts. '
-                      'Restart $appName after saving for changes to take effect.',
+                      _confNote(appName),
                       color: theme.colors.info,
                     ),
                   ),
@@ -188,8 +290,7 @@ class ConfEditorV2Body extends StatelessWidget {
                 const SailSpacing(SailStyleValues.padding08),
                 Expanded(
                   child: SailText.secondary12(
-                    '$appName does not read from a config file. These settings are converted to CLI arguments when $appName starts. '
-                    'Restart $appName after saving for changes to take effect.',
+                    _confNote(appName),
                   ),
                 ),
               ],
@@ -364,17 +465,6 @@ class _EditableConfigPanel extends StatelessWidget {
   }
 }
 
-const _endpointLabels = {
-  'rpc-addr': 'RPC Address',
-  'rpc-host': 'RPC Host',
-  'rpc-port': 'RPC Port',
-  'net-addr': 'P2P Address',
-  'zmq-addr': 'ZMQ Address',
-  'mainchain-grpc-url': 'Mainchain gRPC URL',
-  'mainchain-grpc-host': 'Mainchain gRPC Host',
-  'mainchain-grpc-port': 'Mainchain gRPC Port',
-};
-
 class _ConfiguratorPanel extends StatelessWidget {
   final SidechainConfEditorViewModel viewModel;
 
@@ -386,8 +476,7 @@ class _ConfiguratorPanel extends StatelessWidget {
     if (config == null) {
       return const SizedBox.shrink();
     }
-    final module = viewModel.module;
-    final defaults = GenericAppConfig.parse(module.defaultConf('signet'), appName: module.fullName);
+    final defaults = _defaultsOf(viewModel);
     final endpointKeys = defaults.settings.keys.where(_endpointLabels.containsKey).toList();
     final addressKeys = endpointKeys.where((key) => !key.startsWith('mainchain-')).toList();
     final mainchainKeys = endpointKeys.where((key) => key.startsWith('mainchain-')).toList();
@@ -415,7 +504,7 @@ class _ConfiguratorPanel extends StatelessWidget {
           _DropdownSetting(
             label: 'Log Level',
             currentValue: config.getSetting('log-level') ?? 'DEBUG',
-            options: const ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'],
+            options: _logLevels,
             onChanged: (value) => viewModel.updateSetting('log-level', value),
           ),
 
@@ -423,7 +512,7 @@ class _ConfiguratorPanel extends StatelessWidget {
             _DropdownSetting(
               label: 'Log Level (File)',
               currentValue: config.getSetting('log-level-file') ?? 'WARN',
-              options: const ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'],
+              options: _logLevels,
               onChanged: (value) => viewModel.updateSetting('log-level-file', value),
             ),
 
@@ -541,8 +630,6 @@ class _CliPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final confProvider = GetIt.I.get<GenericSidechainConfProvider>();
-    final cliArgs = confProvider.getCliArgs();
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -559,7 +646,7 @@ class _CliPreview extends StatelessWidget {
           const SailSpacing(SailStyleValues.padding08),
           Expanded(
             child: SailSelectableText(
-              cliArgs.isEmpty ? '(no args)' : '${viewModel.module.chain.registryKey} ${cliArgs.join(' ')}',
+              _cliPreview(viewModel),
               monospace: true,
             ),
           ),
@@ -577,14 +664,13 @@ class _CliPreviewText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cliArgs = GetIt.I.get<GenericSidechainConfProvider>().getCliArgs();
     return SailColumn(
       spacing: SailStyleValues.padding04,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SailText.secondary12('CLI Preview:', bold: true),
         SailSelectableText(
-          cliArgs.isEmpty ? '(no args)' : '${viewModel.module.chain.registryKey} ${cliArgs.join(' ')}',
+          _cliPreview(viewModel),
           monospace: true,
         ),
       ],

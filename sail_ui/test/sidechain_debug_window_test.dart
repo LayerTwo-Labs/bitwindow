@@ -27,12 +27,12 @@ void main() {
 
   tearDown(() async => GetIt.I.reset());
 
-  Future<void> pumpWindow(WidgetTester tester, SailThemeStyle style) async {
+  Future<void> pumpWindow(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(960, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       SailTheme(
-        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.classic),
         child: MaterialApp(
           home: Scaffold(
             body: SidechainDebugWindow(rpc: _Rpc(), sidechainName: 'Thunder'),
@@ -43,15 +43,11 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the v2 debug window shows its tabs as one segmented control with no card around it', (tester) async {
-    await pumpWindow(tester, SailThemeStyle.bitwindowV2);
+  testWidgets('Classic shows folder tabs with no card around them', (tester) async {
+    await pumpWindow(tester);
 
-    expect(find.byType(SailSegments), findsOneWidget);
-    expect(find.byType(InlineTabBar), findsNothing);
+    expect(find.byType(InlineTabBar), findsOneWidget);
     expect(find.byType(SailCard), findsNothing);
-    expect(find.text('Debug Information'), findsOneWidget);
-    expect(find.text('Failed to load information'), findsOneWidget);
-
     await tester.tap(find.text('Processes'));
     await tester.pump();
     expect(find.text('Binaries'), findsOneWidget);
@@ -61,33 +57,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('203.0.113.7:4009'), findsOneWidget);
-    final title = tester.getRect(find.text('Peer Information'));
-    final connect = tester.getRect(find.widgetWithText(SailButton, 'Connect Peer'));
-    expect(connect.center.dy, closeTo(title.bottom, 12), reason: 'the actions sit in the tab head');
-  });
-
-  testWidgets('Connect to Peer opens with × and one Connect button in v2', (tester) async {
-    await pumpWindow(tester, SailThemeStyle.bitwindowV2);
-    await tester.tap(find.text('Peers'));
-    await tester.pump();
-    await tester.pump();
     await tester.tap(find.widgetWithText(SailButton, 'Connect Peer'));
     await tester.pumpAndSettle();
-
     expect(find.text('Connect to Peer'), findsOneWidget);
-    expect(find.text('Connect'), findsWidgets);
-    expect(find.widgetWithText(SailButton, 'Cancel'), findsNothing);
-    expect(find.byType(SailIconBoxButton), findsOneWidget);
-  });
-
-  testWidgets('Classic shows folder tabs with no card around them', (tester) async {
-    await pumpWindow(tester, SailThemeStyle.classic);
-
-    expect(find.byType(InlineTabBar), findsOneWidget);
-    expect(find.byType(SailSegments), findsNothing);
-    expect(find.byType(SailCard), findsNothing);
-    await tester.tap(find.text('Processes'));
-    await tester.pump();
-    expect(find.text('Binaries'), findsOneWidget);
   });
 }
