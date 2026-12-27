@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as storage;
+import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 import 'package:sidechain_core/sidechain_core.dart';
 
 import 'mocks/api_mock.dart';
@@ -203,15 +203,6 @@ void main() {
     GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
     await TransactionStorage.saveTransaction(_tx('a', 'aa'));
 
-    late BuildContext context;
-    await tester.pumpWidget(
-      Builder(
-        builder: (c) {
-          context = c;
-          return const SizedBox();
-        },
-      ),
-    );
     await tester.pumpWidget(const SizedBox());
     final vm =
         CreateTransactionViewModel(
@@ -223,7 +214,7 @@ void main() {
           ..amountController.text = '0.2';
     addTearDown(vm.dispose);
 
-    await tester.runAsync(() => vm.createTransaction(context));
+    await tester.runAsync(() => vm.createTransaction());
 
     expect(vm.modalError, isNull);
     expect(orchestrator.multisigLounge.held?.map((i) => '${i.txid}:${i.vout}'), ['aa:1']);

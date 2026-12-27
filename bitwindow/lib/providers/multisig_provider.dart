@@ -7,11 +7,11 @@ import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart' as tspb;
 import 'package:logger/logger.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart' as tspb;
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
-import 'package:sail_ui/sail_ui.dart';
 
 OrchestratorMultisigLoungeRPC get _multisigLounge => GetIt.I.get<OrchestratorRPC>().multisigLounge;
 

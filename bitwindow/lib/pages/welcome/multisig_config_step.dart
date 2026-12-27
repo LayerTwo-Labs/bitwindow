@@ -3,18 +3,21 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bitwindow/pages/welcome/wallet_backup_page.dart';
-import 'package:bitwindow/utils/ur_key.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/utils/ur_key.dart';
 import 'package:bitwindow/widgets/hardware_device_picker.dart';
+import 'package:bitwindow/widgets/import_descriptor_dialog.dart';
 import 'package:bitwindow/widgets/key_qr_scanner.dart';
 import 'package:bitwindow/widgets/setup_action_button.dart';
 import 'package:bitwindow/widgets/ur_qr_scanner.dart' show urCameraScanSupported;
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+
+part 'wallet_setup_modern.dart';
 
 enum CosignerSource { software, xpub, file, qr, device }
 
@@ -31,6 +34,10 @@ const _addressTypes = {
   'pkh': 'Legacy (1...)',
   'sh': 'Legacy (3...)',
 };
+
+const _hardwareDeviceNames = {'bitbox02': 'BitBox02', 'keepkey': 'KeepKey', 'digitalbitbox': 'Digital Bitbox'};
+
+String _hardwareDeviceName(String type) => _hardwareDeviceNames[type] ?? type[0].toUpperCase() + type.substring(1);
 
 /// One cosigner in the multisig policy. A key is [isFilled] once it has an xpub.
 /// A cosigner with a [mnemonic] is held on disk and can sign; a cosigner with a
@@ -243,6 +250,9 @@ class SingleSigResult {
 /// local node, so only electrum can serve it.
 String defaultWalletProvider({required bool runsLocalBackends}) => runsLocalBackends ? 'core' : 'electrum';
 
+const _pathHelp = 'The account this key comes from. Pick a standard path or type your own.';
+const _devicePathHelp = 'Remove this key to read the device at another path.';
+
 class MultisigConfigStep extends StatefulWidget {
   final Future<void> Function(WalletSetupResult result) onConfigured;
 
@@ -293,6 +303,15 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   bool _building = false;
   String? _error;
   bool _restoringBackup = false;
+
+  /// The step that Modern shows.
+  _SetupStep _step = _SetupStep.home;
+
+  /// True while Modern reads a key.
+  bool _addingKey = false;
+
+  /// True while Modern makes the wallet, or hands a made one to the caller.
+  bool _leaving = false;
   late List<CosignerKeystore> _keystores;
   final TextEditingController _descriptor = TextEditingController();
   final FocusNode _descriptorFocus = FocusNode();
@@ -546,6 +565,66 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     }
   }
 
+  void _openStep(_SetupStep step) => setState(() {
+    _error = null;
+    _step = step;
+  });
+
+  /// The step that shows the whole wallet.
+  _SetupStep get _walletStep => _isSingle && _step != _SetupStep.key ? _SetupStep.wallet : _SetupStep.multisig;
+
+  /// Starts [step] with one empty key. False when the user keeps the seeds that are here.
+  Future<bool> _startSingle(BuildContext context) async {
+    if (_keystores.any((k) => k.isFilled) && !await _confirmReplace(context)) {
+      return false;
+    }
+    _update(() {
+      _error = null;
+      _total = 1;
+      _threshold = 1;
+      _scriptType = 'wpkh';
+      _addressTypeNote = null;
+      _selectedTab = 0;
+      _keystores = [CosignerKeystore(owner: 'Key 1')];
+      _showSelectedPath();
+    });
+    await _loadPathOptions();
+    return mounted;
+  }
+
+  /// Runs [add] for the selected key, then shows the wallet when the key is there.
+  Future<void> _addKeyWith(Future<void> Function(int index) add) async {
+    final index = _selectedTab;
+    setState(() => _addingKey = true);
+    try {
+      await add(index);
+    } finally {
+      if (mounted) {
+        setState(() => _addingKey = false);
+      }
+    }
+    if (mounted && _keystores[index].isFilled) {
+      _openStep(_walletStep);
+    }
+  }
+
+  /// Runs [leave] with the back lock off, so that the caller can close this page.
+  Future<void> _leaveWith(Future<void> Function() leave) async {
+    setState(() => _leaving = true);
+    await WidgetsBinding.instance.endOfFrame;
+    try {
+      await leave();
+    } finally {
+      if (mounted) {
+        setState(() => _leaving = false);
+      }
+    }
+  }
+
+  void _renameSelected(CosignerKeystore k, String name) => _update(() => k.owner = name);
+
+  void _setProvider(String provider) => setState(() => _provider = provider);
+
   String get _descriptorPreview {
     final parts = List.generate(_total, (i) {
       final k = _keystores[i];
@@ -670,21 +749,31 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   }
 
   void _replaceXpub(int index, String raw) {
+    if (_swapXpub(index, raw) case final error?) {
+      setState(() => _error = error);
+    }
+  }
+
+  /// Gives the error, or null when the key is in place.
+  String? _swapXpub(int index, String raw) {
     final parsed = parseKeyExpression(raw);
     if (!isPlausibleXpub(parsed.xpub)) {
-      setState(() => _error = 'That does not look like an xpub');
-      return;
+      return 'That does not look like an xpub';
     }
 
     _update(() {
       _error = null;
       _keystores[index].replaceKey(parsed);
     });
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (!context.sailTheme.isClassic) {
+      return _ModernSetup(state: this);
+    }
     return Column(
       children: [
         Expanded(
@@ -698,7 +787,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
                   children: [
                     Column(
                       children: [
-                        SailText.primary24('Set up your wallet', bold: true),
+                        SailText.primary24('Set Up Your Wallet', bold: true),
                         const SizedBox(height: 8),
                         SailText.secondary13(
                           _total == 1
@@ -848,7 +937,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
         if (v == null) {
           return;
         }
-        setState(() => _provider = v);
+        _setProvider(v);
       },
       items: [
         const SailDropdownItem<String>(value: 'electrum', label: 'Electrum'),
@@ -916,23 +1005,28 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
 
   String _addressTypeLabel(String scriptType) => _addressTypes[scriptType] ?? scriptType;
 
+  List<String> get _scriptTypes =>
+      _isSingle ? const ['wpkh', 'tr', 'sh-wpkh', 'pkh'] : const ['wsh', 'tr', 'sh-wsh', 'sh'];
+
+  Future<void> _changeScriptType(String scriptType) async {
+    _update(() {
+      _scriptType = scriptType;
+      _addressTypeNote = null;
+      _resetPendingPaths();
+    });
+    await _loadPathOptions();
+    await _rederiveHeldKeystores();
+  }
+
   Widget _scriptDropdown(BuildContext context) {
-    final values = _isSingle ? const ['wpkh', 'tr', 'sh-wpkh', 'pkh'] : const ['wsh', 'tr', 'sh-wsh', 'sh'];
     return SailDropdownButton<String>(
       value: _scriptType,
       onChanged: (v) async {
-        if (v == null) {
-          return;
+        if (v != null) {
+          await _changeScriptType(v);
         }
-        _update(() {
-          _scriptType = v;
-          _addressTypeNote = null;
-          _resetPendingPaths();
-        });
-        await _loadPathOptions();
-        await _rederiveHeldKeystores();
       },
-      items: values.map((v) => SailDropdownItem<String>(value: v, label: _addressTypeLabel(v))).toList(),
+      items: _scriptTypes.map((v) => SailDropdownItem<String>(value: v, label: _addressTypeLabel(v))).toList(),
     );
   }
 
@@ -947,7 +1041,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       maxLines: 4,
       onChanged: _onDescriptorChanged,
       suffixWidget: SailButton(
-        label: 'Import file',
+        label: 'Import File',
         variant: ButtonVariant.ghost,
         small: true,
         onPressed: () async => _importConfigFile(context),
@@ -961,7 +1055,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       final result = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['txt', 'json', 'conf'],
-        dialogTitle: 'Import multisig config',
+        dialogTitle: 'Import Multisig Config',
       );
       if (result == null) {
         return;
@@ -981,37 +1075,49 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     }
   }
 
-  Future<void> _applyConfig(BuildContext context, String content) async {
+  /// Asks before the seeds of this page go away. True when there is none, or when the user agrees.
+  Future<bool> _confirmReplace(BuildContext context) async {
     final held = _keystores.where((k) => k.held).length;
-    if (held > 0) {
-      final ok = await showThemedDialog<bool>(
-        context: context,
-        builder: (context) => SailModal(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: SailCard(
-            title: 'Replace keys?',
-            subtitle: 'This replaces all cosigners and discards $held software key(s) whose seed is held on disk.',
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                SailButton(
-                  label: 'Cancel',
-                  variant: ButtonVariant.ghost,
-                  onPressed: () async => Navigator.of(context).pop(false),
-                ),
-                const SizedBox(width: 8),
-                SailButton(
-                  label: 'Replace',
-                  onPressed: () async => Navigator.of(context).pop(true),
-                ),
-              ],
-            ),
+    if (held == 0) {
+      return true;
+    }
+    const title = 'Replace Keys?';
+    final text =
+        'This replaces all cosigners and discards $held software key${held == 1 ? '' : 's'} whose seed is held on disk.';
+    if (!context.sailTheme.isClassic) {
+      return confirmInPanel(context, title: title, text: text, action: 'Replace', destructive: true);
+    }
+    final ok = await showThemedDialog<bool>(
+      context: context,
+      builder: (context) => SailModal(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SailCard(
+          title: title,
+          subtitle: text,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              SailButton(
+                label: 'Cancel',
+                variant: ButtonVariant.ghost,
+                onPressed: () async => Navigator.of(context).pop(false),
+              ),
+              const SizedBox(width: 8),
+              SailButton(
+                label: 'Replace',
+                onPressed: () async => Navigator.of(context).pop(true),
+              ),
+            ],
           ),
         ),
-      );
-      if (ok != true) {
-        return;
-      }
+      ),
+    );
+    return ok ?? false;
+  }
+
+  Future<void> _applyConfig(BuildContext context, String content) async {
+    if (!await _confirmReplace(context)) {
+      return;
     }
 
     setState(() {
@@ -1112,7 +1218,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     if (k.isFilled)
       SailMenuItem(
         onSelected: () => unawaited(_renameKey(context, k)),
-        child: SailText.primary13('Rename key'),
+        child: SailText.primary13('Rename Key'),
       ),
     if (_total > 1)
       SailMenuItem(
@@ -1206,7 +1312,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
                 const Spacer(),
                 if (k.held) ...[
                   SailButton(
-                    label: 'View seed',
+                    label: 'View Seed',
                     variant: ButtonVariant.secondary,
                     onPressed: () async => _viewSeed(context, k),
                   ),
@@ -1266,12 +1372,19 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   }
 
   Future<void> _viewSeed(BuildContext context, CosignerKeystore k) async {
+    if (!context.sailTheme.isClassic) {
+      await showModernStep<void>(
+        context: context,
+        builder: (context) => _SeedStep(keystore: k),
+      );
+      return;
+    }
     await showThemedDialog<void>(
       context: context,
       builder: (context) => SailModal(
         constraints: const BoxConstraints(maxWidth: 520),
         child: SailCard(
-          title: '${k.owner} seed',
+          title: '${k.owner} Seed',
           subtitle: 'Anyone with these words can spend from this key.',
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1306,6 +1419,11 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     );
   }
 
+  Future<void> _pickPath(int index, String path) async {
+    _path.text = path;
+    await _onPathChanged(index, path);
+  }
+
   // Only a device key is pinned: its xpub was read at the old path, so the
   // device would have to be read again.
   Widget _derivationRow(BuildContext context, int index) {
@@ -1327,11 +1445,9 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       hint: 'Standard paths',
       enabled: editable,
       onChanged: (v) async {
-        if (v == null) {
-          return;
+        if (v != null) {
+          await _pickPath(index, v);
         }
-        _path.text = v;
-        await _onPathChanged(index, v);
       },
       items: _pathOptions
           .map(
@@ -1340,9 +1456,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
           .toList(),
     );
     final help = Tooltip(
-      message: editable
-          ? 'The account this key comes from. Pick a standard path or type your own.'
-          : 'Remove this key to read the device at another path.',
+      message: editable ? _pathHelp : _devicePathHelp,
       child: SailSVG.icon(SailSVGAsset.circleHelp, width: 16, color: theme.colors.textSecondary),
     );
     final error = _pathError == null ? null : SailText.secondary12(_pathError!, color: theme.colors.error);
@@ -1388,7 +1502,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       return 'On disk (can sign)';
     }
     if (k.isHardware) {
-      return 'Hardware (${k.hardwareDeviceType})';
+      return 'Hardware (${_hardwareDeviceName(k.hardwareDeviceType!)})';
     }
     return 'Watch-only';
   }
@@ -1396,11 +1510,11 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   Widget _sourcePicker(BuildContext context, int index) {
     final theme = SailTheme.of(context);
     final links = <(String, bool, Future<void> Function())>[
-      ('xPub/ Watch Only', !_restoringBackup, () async => _addFromPaste(context, index)),
-      ('Import file', !_restoringBackup, () async => _addFromFile(context, index)),
+      ('xPub / Watch-Only', !_restoringBackup, () async => _addFromPaste(context, index)),
+      ('Import File', !_restoringBackup, () async => _addFromFile(context, index)),
       ('Scan QR', urCameraScanSupported && !_restoringBackup, () async => _addFromQr(context, index)),
       ('Hardware Wallet', _pathError == null && !_restoringBackup, () async => _addFromDevice(context, index)),
-      ('Restore backup', !_restoringBackup, () async => _restoreFromBackup(context)),
+      ('Restore Backup', !_restoringBackup, () async => _restoreFromBackup(context)),
     ];
     if (SailStyleValues.phoneLayout(context)) {
       final enabled = _pathError == null && !_restoringBackup;
@@ -1413,12 +1527,12 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
             runSpacing: 8,
             children: [
               SailButton(
-                label: 'Generate new seed',
+                label: 'Generate New Seed',
                 disabled: !enabled,
                 onPressed: () async => _addSoftwareKeystore(context, index),
               ),
               SailButton(
-                label: 'Paste seed phrase',
+                label: 'Paste Seed Phrase',
                 variant: ButtonVariant.secondary,
                 disabled: !enabled,
                 onPressed: () async => _addSoftwareKeystore(context, index, mode: SeedEntryMode.importExisting),
@@ -1461,7 +1575,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
           runSpacing: 12,
           children: [
             SetupActionButton(
-              label: 'Generate new seed',
+              label: 'Generate New Seed',
               primary: true,
               enabled: _pathError == null && !_restoringBackup,
               onPressed: () async => _addSoftwareKeystore(context, index),
@@ -1469,7 +1583,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
             // Equal weight to generating: a user who already has a seed has
             // nowhere else to put it.
             SetupActionButton(
-              label: 'Paste seed phrase',
+              label: 'Paste Seed Phrase',
               enabled: _pathError == null && !_restoringBackup,
               onPressed: () async => _addSoftwareKeystore(context, index, mode: SeedEntryMode.importExisting),
             ),
@@ -1576,7 +1690,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   }
 
   Future<void> _addFromPaste(BuildContext context, int index) async {
-    final k = await showThemedDialog<CosignerKeystore>(
+    final k = await showModernStep<CosignerKeystore>(
       context: context,
       builder: (context) => _PasteXpubDialog(defaultOwner: 'Key ${index + 1}'),
     );
@@ -1592,7 +1706,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   Future<void> _restoreFromBackup(BuildContext context) async {
     setState(() => _error = null);
     final result = await FilePicker.pickFile(
-      dialogTitle: 'Upload wallet backup',
+      dialogTitle: 'Upload Wallet Backup',
       type: FileType.custom,
       allowedExtensions: ['zip', 'json'],
     );
@@ -1638,7 +1752,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       final result = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['json', 'conf', 'txt'],
-        dialogTitle: 'Select cosigner key file',
+        dialogTitle: 'Select Cosigner Key File',
       );
       if (result == null) {
         return;
@@ -1756,6 +1870,17 @@ String multisigCoreImportCommand(wmpb.CreateMultisigWalletResponse export) {
       "]'";
 }
 
+Future<void> _saveColdcardFile(BuildContext context, String config) async {
+  final path = await FilePicker.saveFile(
+    dialogTitle: 'Save Coldcard Multisig File',
+    fileName: 'multisig-coldcard.txt',
+    bytes: Uint8List.fromList(utf8.encode(config)),
+  );
+  if (path != null && context.mounted) {
+    showSailToast(context, 'Saved', variant: SailToastVariant.success);
+  }
+}
+
 Future<void> showMultisigExportDialog(
   BuildContext context, {
   required wmpb.CreateMultisigWalletResponse export,
@@ -1799,12 +1924,19 @@ Future<void> showMultisigExportDialog(
     );
   }
 
+  if (!context.sailTheme.isClassic) {
+    return showModernStep<void>(
+      context: context,
+      builder: (context) => _MultisigExportStep(export: export, coldcardConfig: coldcardConfig),
+    );
+  }
+
   return showThemedDialog<void>(
     context: context,
     builder: (context) => SailModal(
       constraints: const BoxConstraints(maxWidth: 640, maxHeight: 640),
       child: SailCard(
-        title: 'Multisig wallet created',
+        title: 'Multisig Wallet Created',
         subtitle: 'Back up these descriptors. Paste the command into Bitcoin Core to watch this wallet there.',
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1817,11 +1949,11 @@ Future<void> showMultisigExportDialog(
                   spacing: SailStyleValues.padding16,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    field('Receive descriptor', receive),
-                    field('Change descriptor', change),
-                    field('Bitcoin Core import', importCommand),
+                    field('Receive Descriptor', receive),
+                    field('Change Descriptor', change),
+                    field('Bitcoin Core Import', importCommand),
                     if (coldcardConfig != null) ...[
-                      field('Coldcard multisig setup', coldcardConfig),
+                      field('Coldcard Multisig Setup', coldcardConfig),
                       SailText.secondary12(
                         'Save this and import it on the Coldcard once (Settings → Multisig Wallets → '
                         'Import). Required before the Coldcard will sign.',
@@ -1829,22 +1961,10 @@ Future<void> showMultisigExportDialog(
                       Align(
                         alignment: Alignment.centerLeft,
                         child: SailButton(
-                          label: 'Save Coldcard file',
+                          label: 'Save Coldcard File',
                           variant: ButtonVariant.secondary,
                           small: true,
-                          onPressed: () async {
-                            final p = await FilePicker.saveFile(
-                              dialogTitle: 'Save Coldcard multisig file',
-                              fileName: 'multisig-coldcard.txt',
-                              bytes: Uint8List.fromList(utf8.encode(coldcardConfig)),
-                            );
-                            if (p == null) {
-                              return;
-                            }
-                            if (context.mounted) {
-                              showSailToast(context, 'Saved', variant: SailToastVariant.success);
-                            }
-                          },
+                          onPressed: () => _saveColdcardFile(context, coldcardConfig),
                         ),
                       ),
                     ],
@@ -1887,12 +2007,45 @@ class _PasteXpubDialogState extends State<_PasteXpubDialog> {
     super.dispose();
   }
 
+  Future<void> _add() async {
+    final k = _keystoreFromRaw(_key.text, _owner.text.trim());
+    if (k == null) {
+      setState(() => _error = 'That is not a valid extended public key');
+      return;
+    }
+    k.source = CosignerSource.xpub;
+    Navigator.of(context).pop(k);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Paste Extended Public Key',
+        text: 'An xpub / Zpub, or the full [fingerprint/origin]xpub form',
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Add', onPressed: _add)],
+        children: [
+          ModernFields(
+            children: [
+              ModernField(controller: _owner, label: 'Owner Name', hint: 'Cosigner name'),
+              ModernField(
+                controller: _key,
+                label: 'Extended Public Key',
+                hint: "[d34db33f/48'/1'/0'/2']tpub...  or  tpub...",
+                lines: 4,
+                error: _error,
+                trailing: ModernLink('Paste', onTap: () => pasteInto(_key)),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 560),
       child: SailCard(
-        title: 'Paste extended public key',
+        title: 'Paste Extended Public Key',
         subtitle: 'An xpub / Zpub, or the full [fingerprint/origin]xpub form',
         error: _error,
         child: SailColumn(
@@ -1901,13 +2054,13 @@ class _PasteXpubDialogState extends State<_PasteXpubDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SailTextField(
-              label: 'Owner name',
+              label: 'Owner Name',
               controller: _owner,
               hintText: 'Cosigner name',
               size: TextFieldSize.small,
             ),
             SailTextField(
-              label: 'Extended public key',
+              label: 'Extended Public Key',
               controller: _key,
               hintText: "[d34db33f/48'/1'/0'/2']tpub...  or  tpub...",
               size: TextFieldSize.small,
@@ -1936,15 +2089,7 @@ class _PasteXpubDialogState extends State<_PasteXpubDialog> {
                 const SizedBox(width: 8),
                 SailButton(
                   label: 'Add',
-                  onPressed: () async {
-                    final k = _keystoreFromRaw(_key.text, _owner.text.trim());
-                    if (k == null) {
-                      setState(() => _error = 'That is not a valid extended public key');
-                      return;
-                    }
-                    k.source = CosignerSource.xpub;
-                    Navigator.of(context).pop(k);
-                  },
+                  onPressed: _add,
                 ),
               ],
             ),
@@ -1958,7 +2103,7 @@ class _PasteXpubDialogState extends State<_PasteXpubDialog> {
 /// Asks for a new key name. Returns null when the user closes the dialog.
 Future<String?> showRenameKeyDialog(BuildContext context, String current) => widgetDialog<String>(
   context: context,
-  title: 'Rename key',
+  title: 'Rename Key',
   maxWidth: 440,
   child: _RenameKeyBody(current: current),
 );
