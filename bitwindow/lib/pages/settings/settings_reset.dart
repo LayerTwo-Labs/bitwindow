@@ -43,114 +43,111 @@ class _SettingsResetState extends State<SettingsReset> {
         _alsoResetSidechains;
   }
 
-  Widget _option({
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    required String label,
-    required String description,
-    bool destructive = false,
-  }) {
-    return SailSettingsRow(
-      leading: SailCheckbox(value: value, onChanged: onChanged),
-      label: label,
-      description: description,
-      destructive: destructive,
-      onTap: () => onChanged(!value),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final body = SailSettingsBody(
+      children: [
+        SailSettingsGroup(
+          title: 'What to Delete',
+          description: 'Pick the data to remove, then reset.',
+          children: [
+            SailSettingsCheck(
+              value: _deleteNodeSoftware,
+              onChanged: (v) => setState(() {
+                _deleteNodeSoftware = v;
+                _updateObliterate();
+              }),
+              label: 'Node Software',
+              description: 'Deletes all binaries, so they download again',
+            ),
+            SailSettingsCheck(
+              value: _deleteBlockchainData,
+              onChanged: (v) => setState(() {
+                _deleteBlockchainData = v;
+                _updateObliterate();
+              }),
+              label: 'Blockchain Data',
+              description: 'Syncs the blockchain again from scratch',
+            ),
+            SailSettingsCheck(
+              value: _deleteLogs,
+              onChanged: (v) => setState(() {
+                _deleteLogs = v;
+                _updateObliterate();
+              }),
+              label: 'Log Files',
+              description: 'Removes all debug and server logs',
+            ),
+            SailSettingsCheck(
+              value: _deleteSettings,
+              onChanged: (v) => setState(() {
+                _deleteSettings = v;
+                _updateObliterate();
+              }),
+              label: 'BitWindow Settings',
+              description: 'Sets all configuration back to the defaults',
+            ),
+            SailSettingsCheck(
+              value: _deleteWalletFiles,
+              onChanged: (v) => setState(() {
+                _deleteWalletFiles = v;
+                _updateObliterate();
+              }),
+              label: 'Wallet Files',
+              description: 'Back up your seed phrase first',
+              destructive: true,
+            ),
+            SailSettingsCheck(
+              value: _alsoResetSidechains,
+              onChanged: (v) => setState(() {
+                _alsoResetSidechains = v;
+                _updateObliterate();
+              }),
+              label: 'Apply to Sidechains Too',
+              description: 'Deletes the same data for every sidechain',
+            ),
+          ],
+        ),
+        SailSettingsGroup(
+          children: [
+            SailSettingsCheck(
+              value: _obliterateEverything,
+              onChanged: (v) => setState(() {
+                _obliterateEverything = v;
+                _deleteNodeSoftware = v;
+                _deleteBlockchainData = v;
+                _deleteLogs = v;
+                _deleteWalletFiles = v;
+                _deleteSettings = v;
+                _alsoResetSidechains = v;
+              }),
+              label: 'Obliterate Everything',
+              description: 'Selects every option above, sidechains included',
+              destructive: true,
+            ),
+          ],
+        ),
+      ],
+    );
+    if (!theme.isClassic) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SailStyleValues.padding16,
+        children: [
+          body,
+          ModernButton(
+            'Reset Selected',
+            destructive: true,
+            onPressed: _hasSelection ? () => _executeReset(context) : null,
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: SailSettingsBody(
-            children: [
-              SailSettingsGroup(
-                title: 'What to delete',
-                description: 'Pick the data to remove, then reset.',
-                children: [
-                  _option(
-                    value: _deleteNodeSoftware,
-                    onChanged: (v) => setState(() {
-                      _deleteNodeSoftware = v;
-                      _updateObliterate();
-                    }),
-                    label: 'Node software',
-                    description: 'Deletes all binaries, so they download again',
-                  ),
-                  _option(
-                    value: _deleteBlockchainData,
-                    onChanged: (v) => setState(() {
-                      _deleteBlockchainData = v;
-                      _updateObliterate();
-                    }),
-                    label: 'Blockchain data',
-                    description: 'Syncs the blockchain again from scratch',
-                  ),
-                  _option(
-                    value: _deleteLogs,
-                    onChanged: (v) => setState(() {
-                      _deleteLogs = v;
-                      _updateObliterate();
-                    }),
-                    label: 'Log files',
-                    description: 'Removes all debug and server logs',
-                  ),
-                  _option(
-                    value: _deleteSettings,
-                    onChanged: (v) => setState(() {
-                      _deleteSettings = v;
-                      _updateObliterate();
-                    }),
-                    label: 'BitWindow settings',
-                    description: 'Sets all configuration back to the defaults',
-                  ),
-                  _option(
-                    value: _deleteWalletFiles,
-                    onChanged: (v) => setState(() {
-                      _deleteWalletFiles = v;
-                      _updateObliterate();
-                    }),
-                    label: 'Wallet files',
-                    description: 'Back up your seed phrase first',
-                    destructive: true,
-                  ),
-                  _option(
-                    value: _alsoResetSidechains,
-                    onChanged: (v) => setState(() {
-                      _alsoResetSidechains = v;
-                      _updateObliterate();
-                    }),
-                    label: 'Apply to sidechains too',
-                    description: 'Deletes the same data for every sidechain',
-                  ),
-                ],
-              ),
-              SailSettingsGroup(
-                children: [
-                  _option(
-                    value: _obliterateEverything,
-                    onChanged: (v) => setState(() {
-                      _obliterateEverything = v;
-                      _deleteNodeSoftware = v;
-                      _deleteBlockchainData = v;
-                      _deleteLogs = v;
-                      _deleteWalletFiles = v;
-                      _deleteSettings = v;
-                      _alsoResetSidechains = v;
-                    }),
-                    label: 'Obliterate everything',
-                    description: 'Selects every option above, sidechains included',
-                    destructive: true,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: body),
         SailSeparator(thickness: 1, color: theme.colors.divider),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding08),
