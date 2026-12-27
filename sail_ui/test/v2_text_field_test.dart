@@ -33,7 +33,7 @@ void main() {
       final decoration = _decoration(tester);
       expect(decoration.fillColor, theme.colors.formField);
       expect((decoration.enabledBorder! as OutlineInputBorder).borderRadius, theme.chrome.radius);
-      expect(theme.chrome.radius, const BorderRadius.all(Radius.circular(6)));
+      expect(theme.chrome.radius, const BorderRadius.all(Radius.circular(12)));
     });
 
     testWidgets('a BitWindow v2 form field is 40 px tall with the form field fill in $mode mode', (tester) async {
