@@ -89,21 +89,21 @@ class _AnimatedURQRState extends State<AnimatedURQR> {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
+    final classic = theme.isClassic;
+    final code = SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Semantics(
+        label: 'qr code',
+        child: CustomPaint(painter: _painter(classic ? theme.colors.text : ModernQrField.ink)),
+      ),
+    );
     return SailColumn(
       spacing: SailStyleValues.padding08,
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: classic ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        SailCard(
-          padding: true,
-          child: SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: Semantics(
-              label: 'qr code',
-              child: CustomPaint(painter: _painter(theme.colors.text)),
-            ),
-          ),
-        ),
+        if (classic) SailCard(padding: true, child: code) else ModernQrField(child: code),
         if (_frames.length > 1)
           SailText.secondary12('Frame ${_index + 1} of ${_frames.length}')
         else

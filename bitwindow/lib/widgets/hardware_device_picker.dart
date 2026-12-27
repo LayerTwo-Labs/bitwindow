@@ -1,8 +1,8 @@
 import 'package:bitwindow/widgets/send_panel_parts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 /// Enumeration started ahead of the picker opening, plus the last devices seen.
 Future<List<wmpb.HardwareDevice>>? _prefetch;
@@ -30,7 +30,7 @@ void prefetchHardwareDevices() {
 
 /// Shows the hardware-device picker and returns the chosen device, or null.
 Future<wmpb.HardwareDevice?> showHardwareDevicePicker(BuildContext context) {
-  return showThemedDialog<wmpb.HardwareDevice>(
+  return showModernStep<wmpb.HardwareDevice>(
     context: context,
     builder: (context) => const HardwareDevicePicker(),
   );
@@ -146,8 +146,31 @@ class _HardwareDevicePickerState extends State<HardwareDevicePicker> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Connect Hardware Wallet',
+        text: _loading && _status != null ? _status : 'Unlock your device and select it',
+        onBack: ModernStep.closer(context),
+        error: _error,
+        buttons: [ModernButton('Rescan', secondary: true, loading: _loading, onPressed: () => _enumerate())],
+        children: [
+          if (_loading)
+            const ModernSkeletonRows(description: 'Looking for devices', count: 1)
+          else if (_devices.isEmpty)
+            const ModernEmpty('No devices found. Unlock the device and reconnect it.')
+          else
+            for (final device in _devices)
+              ModernRow(
+                icon: SailSVGAsset.shield,
+                title: device.model.isNotEmpty ? device.model : device.type,
+                subtitle: _hint(device) ?? (device.fingerprint.isEmpty ? null : 'Fingerprint: ${device.fingerprint}'),
+                onTap: _selectable(device) ? () => _select(device) : null,
+              ),
+        ],
+      );
+    }
     return SignDialog(
-      title: 'Connect hardware wallet',
+      title: 'Connect Hardware Wallet',
       subtitle: 'Unlock your device and select it',
       error: _error,
       button: SailButton(
@@ -223,7 +246,7 @@ class _HardwareDevicePickerState extends State<HardwareDevicePicker> {
         _loading = false;
         _status = null;
       });
-      final pin = await showThemedDialog<String>(context: context, builder: (context) => const TrezorPinDialog());
+      final pin = await showModernStep<String>(context: context, builder: (context) => const TrezorPinDialog());
       if (pin == null || pin.isEmpty) {
         try {
           await wallet.closeDevice(device: sel);
@@ -267,7 +290,7 @@ class _HardwareDevicePickerState extends State<HardwareDevicePicker> {
 
   Future<void> _enterPassphrase(wmpb.HardwareDevice d) async {
     final wallet = GetIt.I.get<OrchestratorRPC>().wallet;
-    final pass = await showThemedDialog<String>(context: context, builder: (context) => const DevicePassphraseDialog());
+    final pass = await showModernStep<String>(context: context, builder: (context) => const DevicePassphraseDialog());
     if (pass == null) {
       return;
     }
@@ -313,40 +336,47 @@ class _HardwareDevicePickerState extends State<HardwareDevicePicker> {
     }
   }
 
+  bool _needsPassphrase(wmpb.HardwareDevice d) => d.needsPassphrase && !_isLocked(d);
+
+  bool _isBlocked(wmpb.HardwareDevice d) =>
+      d.error.isNotEmpty && !_isLocked(d) && !_needsPassphrase(d) && !_isUninitialized(d) && !_isBusy(d);
+
+  bool _selectable(wmpb.HardwareDevice d) => !_isUninitialized(d) && !_isBusy(d) && !_isBlocked(d);
+
+  /// What keeps the device from use, or null.
+  String? _hint(wmpb.HardwareDevice d) {
+    if (_isLocked(d)) {
+      return 'Locked — tap to unlock';
+    }
+    if (_needsPassphrase(d)) {
+      return 'Passphrase required — tap to enter';
+    }
+    if (_isUninitialized(d)) {
+      return 'Not initialized — set up the device first';
+    }
+    if (_isBusy(d)) {
+      return 'Busy — reconnect, then Rescan';
+    }
+    return _isBlocked(d) ? d.error : null;
+  }
+
+  Future<void> _select(wmpb.HardwareDevice d) async {
+    if (_isLocked(d)) {
+      return _unlock(d);
+    }
+    if (_needsPassphrase(d)) {
+      return _enterPassphrase(d);
+    }
+    Navigator.of(context).pop(d);
+  }
+
   Widget _deviceTile(BuildContext context, wmpb.HardwareDevice d) {
     final theme = SailTheme.of(context);
-    final locked = _isLocked(d);
-    final needsPass = d.needsPassphrase && !locked;
-    final uninitialized = _isUninitialized(d);
-    final busy = _isBusy(d);
-    final blocked = d.error.isNotEmpty && !locked && !needsPass && !uninitialized && !busy;
-    final selectable = !uninitialized && !busy && !blocked;
-
-    String? hint;
-    if (locked) {
-      hint = 'Locked — tap to unlock';
-    } else if (needsPass) {
-      hint = 'Passphrase required — tap to enter';
-    } else if (uninitialized) {
-      hint = 'Not initialized — set up the device first';
-    } else if (busy) {
-      hint = 'Busy — reconnect, then Rescan';
-    } else if (blocked) {
-      hint = d.error;
-    }
+    final selectable = _selectable(d);
+    final hint = _hint(d);
 
     return SailTappable(
-      onTap: !selectable
-          ? null
-          : () async {
-              if (locked) {
-                return _unlock(d);
-              }
-              if (needsPass) {
-                return _enterPassphrase(d);
-              }
-              Navigator.of(context).pop(d);
-            },
+      onTap: selectable ? () => _select(d) : null,
       child: Opacity(
         opacity: selectable ? 1 : 0.5,
         child: Container(
@@ -407,8 +437,25 @@ class _DevicePassphraseDialogState extends State<DevicePassphraseDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Enter Passphrase',
+        text: 'The BIP39 passphrase selects which hidden wallet to open.',
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Confirm', onPressed: () async => Navigator.of(context).pop(_controller.text))],
+        children: [
+          ModernPasswordField(
+            controller: _controller,
+            label: 'Passphrase',
+            hint: 'Passphrase',
+            autofocus: true,
+            onSubmitted: (text) => Navigator.of(context).pop(text),
+          ),
+        ],
+      );
+    }
     return SignDialog(
-      title: 'Enter passphrase',
+      title: 'Enter Passphrase',
       subtitle: 'The BIP39 passphrase selects which hidden wallet to open.',
       maxWidth: 380,
       button: SailButton(
@@ -446,8 +493,48 @@ class _TrezorPinDialogState extends State<TrezorPinDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: 'Enter Device PIN',
+        text: 'Click the positions matching the scrambled digits shown on your device.',
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Unlock', onPressed: _pin.isEmpty ? null : () async => Navigator.of(context).pop(_pin))],
+        children: [
+          Container(
+            key: const Key('pin_field'),
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(color: theme.colors.background, borderRadius: BorderRadius.circular(14)),
+            child: Row(
+              children: [
+                Expanded(child: ModernText('•' * _pin.length)),
+                ModernLink('Clear', onTap: _pin.isEmpty ? null : () async => setState(() => _pin = '')),
+              ],
+            ),
+          ),
+          for (final row in _rows)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final pos in row)
+                    Expanded(
+                      child: ModernButton(
+                        key: Key('pin_position_$pos'),
+                        '•',
+                        secondary: true,
+                        onPressed: () async => setState(() => _pin += '$pos'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
     return SignDialog(
-      title: 'Enter device PIN',
+      title: 'Enter Device PIN',
       subtitle: 'Click the positions matching the scrambled digits shown on your device.',
       maxWidth: 340,
       button: SailButton(

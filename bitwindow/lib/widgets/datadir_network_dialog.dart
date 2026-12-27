@@ -15,12 +15,25 @@ bool canSwitchToDetected(BitcoinConfProvider conf, GetDatadirNetworkResponse ans
   return conf.networkOptions.any((option) => option.id == answer.detectedId);
 }
 
-/// States which network the blocks belong to and which one the app runs. Pops
+/// Asks whether the app moves to the network of the blocks, in a panel or in a Classic dialog.
+Future<bool> askDatadirNetworkSwitch(BuildContext context, GetDatadirNetworkResponse answer) async =>
+    await (context.sailTheme.isClassic
+        ? showThemedDialog<bool>(
+            context: context,
+            builder: (context) => DatadirNetworkDialog(answer: answer),
+          )
+        : askInPanel<bool>(context, (context, done) => DatadirNetworkDialog(answer: answer, done: done))) ??
+    false;
+
+/// States which network the blocks belong to and which one the app runs. Answers
 /// true when the user picks the switch to the network of the blocks.
 class DatadirNetworkDialog extends StatelessWidget {
-  const DatadirNetworkDialog({super.key, required this.answer});
+  const DatadirNetworkDialog({super.key, required this.answer, this.done});
 
   final GetDatadirNetworkResponse answer;
+
+  /// Closes the Modern panel. Null for the Classic dialog.
+  final ModernAnswer<bool>? done;
 
   String get _detected => networkLabel(answer.detectedName, answer.detectedId);
   String get _selected => networkLabel(answer.selectedName, answer.selectedId);
@@ -30,10 +43,13 @@ class DatadirNetworkDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final conf = GetIt.I.get<BitcoinConfProvider>();
     final canSwitch = canSwitchToDetected(conf, answer);
+    if (done case final done?) {
+      return _panel(context, conf, done, canSwitch: canSwitch);
+    }
 
     return SailDialog(
-      title: answer.mixed ? 'The block files hold two networks' : 'The blocks on disk are from $_detected',
-      subtitle: 'But you are on $_selected.',
+      title: _title,
+      subtitle: _subtitle,
       withCloseButton: true,
       child: SailColumn(
         spacing: SailStyleValues.padding16,
@@ -43,17 +59,42 @@ class DatadirNetworkDialog extends StatelessWidget {
           if (canSwitch)
             _repair(
               button: SailButton(
-                label: 'Switch to $_detected',
+                label: _switch,
                 variant: ButtonVariant.secondary,
                 onPressed: () async => Navigator.of(context).pop(true),
               ),
-              detail: 'The app runs the network these blocks belong to.',
+              detail: _switchDetail,
             ),
           for (final note in _notes(conf)) SailText.secondary13(note),
         ],
       ),
     );
   }
+
+  Widget _panel(BuildContext context, BitcoinConfProvider conf, ModernAnswer<bool> done, {required bool canSwitch}) {
+    final grey = SailTheme.of(context).colors.textSecondary;
+    return ModernPanel(
+      key: const ValueKey('datadir_network_panel'),
+      title: _title,
+      close: done,
+      footer: canSwitch ? ModernButton(_switch, onPressed: () => done(true)) : null,
+      children: [
+        ModernText(_subtitle, maxLines: 3),
+        const SizedBox(height: 12),
+        for (final text in [_cost, if (canSwitch) _switchDetail, ..._notes(conf)])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ModernText(text, size: 14, maxLines: 8, color: grey),
+          ),
+      ],
+    );
+  }
+
+  static const _switchDetail = 'The app runs the network these blocks belong to.';
+
+  String get _title => answer.mixed ? 'The Block Files Hold Two Networks' : 'The Blocks on Disk Are from $_detected';
+  String get _subtitle => 'But you are on $_selected.';
+  String get _switch => 'Switch to $_detected';
 
   /// What a start costs while the blocks stay as they are.
   String get _cost => answer.mixed

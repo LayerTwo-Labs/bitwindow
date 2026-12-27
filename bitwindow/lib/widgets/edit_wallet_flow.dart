@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bitwindow/utils/wallet_picture_path.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:bitwindow/utils/wallet_picture_path.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// Opens the edit dialog for one wallet: its name, its picture, and the
@@ -15,7 +15,7 @@ Future<void> editWallet(BuildContext context, WalletMetadata wallet) async {
     currentName: wallet.name,
     gradient: wallet.gradient,
     onChangePicture: () async => _pickWalletPicture(context),
-    onConfirmDelete: () async => _confirmDeleteWallet(context, wallet),
+    onConfirmDelete: (from) async => _confirmDeleteWallet(from, wallet),
     deleteBlockedReason: deleteBlockedReason(GetIt.I.get<WalletReaderProvider>().wallets, wallet),
   );
   if (result == null) {
@@ -98,19 +98,31 @@ Future<bool> _confirmDeleteWallet(BuildContext context, WalletMetadata wallet) a
     subtitle = deleteWalletSubtitle(wallet.name, sats.round());
   } catch (e) {
     subtitle =
-        'Could not read the balance of ${wallet.name}: ${extractConnectException(e)}. '
+        'Could not read the balance of ${wallet.name}: ${plainError(extractConnectException(e))}. '
         'Delete is off until the balance shows.';
     canDelete = false;
   }
   if (!context.mounted) {
     return false;
   }
+  final title = 'Delete ${wallet.name}?';
+  const action = 'Delete Wallet';
+  if (!context.sailTheme.isClassic) {
+    return confirmInPanel(
+      context,
+      title: title,
+      text: subtitle,
+      action: action,
+      destructive: true,
+      enabled: canDelete,
+    );
+  }
   final go = await showThemedDialog<bool>(
     context: context,
     builder: (context) => SailAlertCard(
-      title: 'Delete ${wallet.name}?',
+      title: title,
       subtitle: subtitle,
-      confirmText: 'Delete wallet',
+      confirmText: action,
       confirmButtonVariant: ButtonVariant.destructive,
       confirmDisabled: !canDelete,
       onConfirm: () async => Navigator.of(context).pop(true),
@@ -123,7 +135,7 @@ Future<bool> _confirmDeleteWallet(BuildContext context, WalletMetadata wallet) a
 /// Asks for an image file, then lets the user place it in the round window.
 Future<Uint8List?> _pickWalletPicture(BuildContext context) async {
   final picked = await FilePicker.pickFile(
-    dialogTitle: 'Choose a wallet picture',
+    dialogTitle: 'Choose a Wallet Picture',
     type: FileType.image,
   );
   final path = picked?.path;

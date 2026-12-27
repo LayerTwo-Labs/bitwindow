@@ -68,7 +68,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Connect hardware wallet'), findsOneWidget);
+      expect(find.text('Connect Hardware Wallet'), findsOneWidget);
       expect(find.byType(SailButton), findsOneWidget);
       expect(_button('Rescan'), findsOneWidget);
       expect(_button('Cancel'), findsNothing);

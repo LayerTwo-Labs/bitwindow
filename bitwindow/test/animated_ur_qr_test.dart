@@ -6,11 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-Widget _host(Uint8List psbt) => SailTheme(
-  data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+Widget _host(Uint8List psbt, {SailThemeData? theme}) => SailTheme(
+  data: theme ?? SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
   child: MaterialApp(
     home: Scaffold(
-      body: Center(child: AnimatedURQR(psbt: psbt)),
+      body: SizedBox(
+        width: 400,
+        child: Center(child: AnimatedURQR(psbt: psbt)),
+      ),
     ),
   ),
 );
@@ -37,5 +40,18 @@ void main() {
     expect(find.textContaining('Frame 1 of'), findsOneWidget);
     expect(identical(_painter(tester), first), isTrue);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the modern code is dark on white in dark mode, in the centre', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        Uint8List.fromList(List.generate(40, (i) => i)),
+        theme: SailThemeData.darkTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
+      ),
+    );
+    final painter = _painter(tester)! as QrPainter;
+    expect(painter.dataModuleStyle.color, SailColorScheme.black);
+    final code = tester.getRect(find.bySemanticsLabel('qr code'));
+    expect(code.center.dx, closeTo(200, 0.5));
   });
 }

@@ -9,7 +9,7 @@ import 'package:sail_ui/sail_ui.dart';
 /// [scriptType] selects which key a multi-key export gives back: the multisig
 /// policy's own script type, e.g. `wsh`.
 Future<UrKey?> showKeyQrScanner(BuildContext context, {required String scriptType}) {
-  return showThemedDialog<UrKey>(
+  return showModernStep<UrKey>(
     context: context,
     builder: (context) => KeyQrScannerDialog(scriptType: scriptType),
   );
@@ -120,27 +120,39 @@ class _KeyQrScannerDialogState extends State<KeyQrScannerDialog> {
     final received = _decoder.receivedCount;
     final expected = _decoder.expectedCount;
 
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Scan Key QR',
+        text: urCameraScanSupported ? null : 'Camera scanning is not available on this platform.',
+        onBack: ModernStep.closer(context),
+        error: _error,
+        children: [
+          if (urCameraScanSupported) ...[
+            Center(
+              child: ClipRRect(borderRadius: BorderRadius.circular(14), child: _camera()),
+            ),
+            const SizedBox(height: 12),
+            ModernText(
+              expected != null && expected > 1 ? 'Scanned $received of $expected parts' : '',
+              size: 14,
+              align: TextAlign.center,
+            ),
+          ],
+        ],
+      );
+    }
+
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 420),
       child: SailCard(
-        title: 'Scan key QR',
+        title: 'Scan Key QR',
         error: _error,
         child: SailColumn(
           spacing: SailStyleValues.padding16,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (urCameraScanSupported)
-              SizedBox(
-                width: 320,
-                height: 320,
-                child: MobileScanner(
-                  controller: _controller,
-                  onDetect: _onDetect,
-                  errorBuilder: (context, error) => Center(
-                    child: SailText.secondary13('Camera error: ${error.errorCode.name}'),
-                  ),
-                ),
-              )
+              _camera()
             else
               SailText.secondary13('Camera scanning is not available on this platform.'),
             if (urCameraScanSupported && expected != null && expected > 1)
@@ -160,4 +172,16 @@ class _KeyQrScannerDialogState extends State<KeyQrScannerDialog> {
       ),
     );
   }
+
+  Widget _camera() => SizedBox(
+    width: 320,
+    height: 320,
+    child: MobileScanner(
+      controller: _controller,
+      onDetect: _onDetect,
+      errorBuilder: (context, error) => Center(
+        child: SailText.secondary13('Camera error: ${error.errorCode.name}'),
+      ),
+    ),
+  );
 }

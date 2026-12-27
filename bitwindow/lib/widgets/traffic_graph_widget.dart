@@ -1,7 +1,7 @@
 import 'package:bitwindow/models/bandwidth_data.dart';
 import 'package:bitwindow/providers/network_provider.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:bitwindow/widgets/shown_signal.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -265,21 +265,25 @@ class TrafficGraphLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
 
-    return Row(
-      children: [
-        LegendItem(
-          color: theme.colors.success,
-          label: 'Received',
-          value: _formatBandwidth(currentRxRate),
-        ),
-        const SizedBox(width: SailStyleValues.padding20),
-        LegendItem(
-          color: theme.colors.orange,
-          label: 'Sent',
-          value: _formatBandwidth(currentTxRate),
-        ),
-      ],
+    final received = LegendItem(
+      color: theme.colors.success,
+      label: 'Received',
+      value: _formatBandwidth(currentRxRate),
     );
+    final sent = LegendItem(
+      color: theme.colors.orange,
+      label: 'Sent',
+      value: _formatBandwidth(currentTxRate),
+    );
+    return theme.isClassic
+        ? Row(
+            children: [
+              received,
+              const SizedBox(width: SailStyleValues.padding20),
+              sent,
+            ],
+          )
+        : Wrap(spacing: SailStyleValues.padding20, children: [received, sent]);
   }
 
   String _formatBandwidth(double bytesPerSec) {

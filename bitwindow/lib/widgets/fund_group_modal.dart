@@ -137,13 +137,15 @@ class FundGroupModalViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> selectGroup(MultisigGroup group) async {
+  /// Takes a funding address of [group]. [before] runs first, and its error shows too.
+  Future<void> selectGroup(MultisigGroup group, {Future<void> Function()? before}) async {
     selectedGroup = group;
     modalError = null;
     setBusy(true);
     notifyListeners();
 
     try {
+      await before?.call();
       currentAddress = await _generateMultisigAddress(group);
     } catch (e) {
       modalError = 'Failed to generate address: $e';

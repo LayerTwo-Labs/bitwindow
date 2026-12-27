@@ -1,8 +1,7 @@
+import 'package:bitwindow/models/claim_model.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
-import 'package:bitwindow/providers/psbt_draft_provider.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:bitwindow/utils/navigation_registry.dart';
+import 'package:bitwindow/widgets/modern_claim.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -26,16 +25,6 @@ bool showClaimCard({
     return true;
   }
   return hasFundsToClaim && hasClaims && !dismissed;
-}
-
-/// The wallet subtab to open after a claim run, or null to stay put. A split
-/// ends as a draft the cosigners sign on the send tab, so a clean run that
-/// drafted one takes the user there.
-int? forwardSubtabAfterClaim({required int drafted, required Object? firstError}) {
-  if (firstError != null || drafted == 0) {
-    return null;
-  }
-  return WalletSubtabs.send;
 }
 
 class ForkModeBanner extends StatelessWidget {
@@ -65,6 +54,9 @@ class ForkModeBanner extends StatelessWidget {
         if (!show) {
           return const SizedBox.shrink();
         }
+        if (!context.sailTheme.isClassic) {
+          return ModernClaimCard(fork: _fork, walletId: active);
+        }
         // The key drops the previous wallet's selection with its card.
         return _ClaimEcashCard(key: ValueKey(active ?? ''), fork: _fork, walletId: active);
       },
@@ -89,82 +81,25 @@ class _ClaimEcashCard extends StatefulWidget {
 }
 
 class _ClaimEcashCardState extends State<_ClaimEcashCard> {
-  final Map<String, Set<String>> _selected = {};
-  final Map<String, Set<String>> _seen = {};
-  bool _busy = false;
-  String? _claimError;
+  static const String _signPlace = 'on the send tab';
 
-  TransactionProvider get _transactions => GetIt.I<TransactionProvider>();
+  late final ClaimModel _model = ClaimModel(fork: widget.fork, walletId: widget.walletId)..addListener(_onChange);
 
-  /// Keep the selection valid against the current claims: drop wallets and
-  /// coins that left, drop coins that turned non-splittable, and check each
-  /// coin the first time it appears while it is selectable. A user uncheck
-  /// stays unchecked — a seen coin is never re-added.
-  /// The claims this card acts on: the open wallet's, and no other.
-  List<WalletClaim> get _claims => widget.fork.claimsForWallet(widget.walletId);
+  void _onChange() => setState(() {});
 
-  void _syncSelection() {
-    final walletIds = _claims.map((c) => c.walletId).toSet();
-    _selected.removeWhere((id, _) => !walletIds.contains(id));
-    _seen.removeWhere((id, _) => !walletIds.contains(id));
-    for (final claim in _claims) {
-      final seen = _seen.putIfAbsent(claim.walletId, () => {});
-      final selected = _selected.putIfAbsent(claim.walletId, () => {});
-      final selectable = <String>{};
-      for (final u in claim.utxos) {
-        if (widget.fork.canSelect(claim, u)) {
-          selectable.add(u.output);
-          if (seen.add(u.output)) {
-            selected.add(u.output);
-          }
-        } else {
-          seen.add(u.output);
-        }
-      }
-      selected.retainAll(selectable);
-    }
-  }
-
-  int get _selectedSats {
-    var sum = 0;
-    for (final claim in _claims) {
-      final selected = _selected[claim.walletId] ?? {};
-      for (final u in claim.utxos) {
-        if (selected.contains(u.output)) {
-          sum += u.valueSats.toInt();
-        }
-      }
-    }
-    return sum;
-  }
-
-  /// True when at least one wallet has a selection and every non-empty
-  /// selection can pay its sweep fee.
-  bool get _selectionValid {
-    var any = false;
-    for (final claim in _claims) {
-      final selected = _selected[claim.walletId] ?? {};
-      if (selected.isEmpty) {
-        continue;
-      }
-      any = true;
-      final sum = claim.utxos.where((u) => selected.contains(u.output)).fold<int>(0, (s, u) => s + u.valueSats.toInt());
-      if (sum < ForkProvider.minClaimSats(selected.length)) {
-        return false;
-      }
-    }
-    return any;
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final formatter = GetIt.I<FormatterProvider>();
-    _syncSelection();
-    final selectedSats = _selectedSats;
-    final claims = _claims;
-    final selectedClaims = _claims.where((c) => (_selected[c.walletId] ?? {}).isNotEmpty).toList();
-    final multisig = selectedClaims.where((c) => c.isMultisig).firstOrNull?.multisig;
+    final claims = _model.claims;
+    final receivedAt = _model.receivedAt;
+    final multisig = _model.selectedClaims.where((c) => c.isMultisig).firstOrNull?.multisig;
     Widget row(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: _row(
@@ -180,8 +115,6 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
           Builder(
             key: ValueKey('claim-wallet-${claim.walletId}'),
             builder: (_) {
-              final selected = _selected[claim.walletId] ?? {};
-              final receivedAt = _receivedAtByOutpoint();
               final multisigNote = claim.isMultisig ? ' · ${claim.multisig!.m}-of-${claim.multisig!.n} multisig' : '';
               final coinCount = claim.utxos.length == 1 ? '1 coin' : '${claim.utxos.length} coins';
               return DecoratedBox(
@@ -196,7 +129,7 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
                       const SizedBox(height: 2),
                       SailText.secondary12('$coinCount$multisigNote'),
                       const SizedBox(height: 10),
-                      SailText.secondary12('Coins to split'),
+                      SailText.secondary12('Coins to Split'),
                       const SizedBox(height: 4),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -211,12 +144,12 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
                         Divider(height: 1, color: theme.colors.divider),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: _coinLine(claim, u, selected, receivedAt, formatter),
+                          child: _coinLine(claim, u, receivedAt, formatter),
                         ),
                       ],
                       Divider(height: 1, color: theme.colors.divider),
                       const SizedBox(height: 10),
-                      SailText.secondary12('Transaction outputs'),
+                      SailText.secondary12('Transaction Outputs'),
                       const SizedBox(height: 10),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -239,24 +172,24 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            row('Network fee', '${ForkProvider.sweepFeeRateSatPerVbyte} sat/vB, from the output'),
+            row('Network Fee', '${ForkProvider.sweepFeeRateSatPerVbyte} ${activeTicker.feeRate}, from the output'),
             if (multisig != null) row('Signatures', '${multisig.m} of ${multisig.n} keys'),
-            row('Total to split', formatter.formatSats(selectedSats)),
+            row('Total to Split', formatter.formatSats(_model.selectedSats)),
           ],
         ),
-        if (_selectionValid || _busy) ...[
+        if (_model.valid || _model.busy) ...[
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: SailButton(
-              label: _buttonLabel(formatter, selectedSats, claims),
-              loadingLabel: 'Creating transaction',
-              loading: _busy,
+              label: _model.action,
+              loadingLabel: 'Creating Transaction',
+              loading: _model.busy,
               onPressed: () => _claim(context),
             ),
           ),
         ],
-        if (_claimError != null) ...[const SizedBox(height: 12), SailInlineError(_claimError!)],
+        if (_model.error case final error?) ...[const SizedBox(height: 12), SailInlineError(error)],
       ],
     );
 
@@ -284,7 +217,7 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: SailText.primary15('You have eCash to claim', bold: true)),
+                Expanded(child: SailText.primary15('You Have eCash to Claim', bold: true)),
                 SailIconBoxButton(
                   icon: SailSVGAsset.x,
                   tooltip: 'Close',
@@ -327,23 +260,9 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
     );
   }
 
-  /// A multisig split ends in a PSBT its cosigners still have to sign, so the
-  /// button never promises a finished split.
-  String _buttonLabel(FormatterProvider formatter, int selectedSats, List<WalletClaim> claims) {
-    final selectedClaims = claims.where((c) => (_selected[c.walletId] ?? {}).isNotEmpty).toList();
-    if (ForkProvider.splitNeedsSignatures(selectedClaims)) {
-      return 'Create split transaction';
-    }
-    if (claims.length > 1) {
-      return 'Split ${formatter.formatSats(selectedSats)} from all wallets';
-    }
-    return 'Split ${formatter.formatSats(selectedSats)}';
-  }
-
   Widget _coinLine(
     WalletClaim claim,
     bwpb.UnspentOutput u,
-    Set<String> selected,
     Map<String, DateTime> receivedAt,
     FormatterProvider formatter,
   ) {
@@ -352,15 +271,9 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
       opacity: selectable ? 1 : 0.45,
       child: _coinRow(
         lead: SailCheckbox(
-          value: selected.contains(u.output),
+          value: _model.selectedOf(claim).contains(u.output),
           enabled: selectable,
-          onChanged: (value) => setState(() {
-            if (value) {
-              selected.add(u.output);
-            } else {
-              selected.remove(u.output);
-            }
-          }),
+          onChanged: (_) => _model.toggle(claim, u),
         ),
         amount: SailText.primary13(formatter.formatSats(u.valueSats.toInt()), monospace: true),
         block: SailText.secondary13(u.height > 0 ? formatWithThousandSpacers(u.height) : '—', monospace: true),
@@ -396,25 +309,8 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
     ],
   );
 
-  /// Received timestamps only exist for the active wallet's UTXO list; other
-  /// wallets fall back to the block column.
-  Map<String, DateTime> _receivedAtByOutpoint() {
-    final out = <String, DateTime>{};
-    for (final u in _transactions.utxos) {
-      if (u.hasReceivedAt()) {
-        out[u.output] = u.receivedAt.toDateTime().toLocal();
-      }
-    }
-    return out;
-  }
-
   Widget _whyThisIsNecessary() {
-    final paragraphs = [
-      'You have coins on both BTC and ECX. We recommend splitting your coins to not lose any ECX or BTC you currently own.',
-      'By default, a transaction valid on bitcoin is also valid on eCash. Therefore, by spending your bitcoin, you will make that same transaction on eCash. If you do not control the receiving eCash wallet, you will lose your eCash.',
-      'Claiming sweeps the selected coins to a fresh address in the same wallet.',
-      if (_claims.any((c) => c.isMultisig)) 'A multisig wallet holds some of these coins. BitWindow builds a PSBT instead of a finished transaction, and nothing is broadcast until the cosigners sign it on the send tab.',
-    ];
+    final paragraphs = claimReasons(multisig: _model.claims.any((c) => c.isMultisig), signPlace: _signPlace);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -431,84 +327,20 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
   }
 
   Future<void> _claim(BuildContext context) async {
-    // Snapshot the plan first — claim() refetches and replaces the claims,
-    // so one wallet's failure must not misreport the wallets already swept.
-    final planned = _claims
-        .map(
-          (c) => (
-            walletId: c.walletId,
-            multisig: c.isMultisig,
-            outpoints: Set<String>.of(_selected[c.walletId] ?? {}),
-          ),
-        )
-        .where((p) => p.outpoints.isNotEmpty)
-        .toList();
-
-    var broadcast = 0;
-    var drafted = 0;
-    String? lastDraftId;
-    Object? firstError;
-    setState(() {
-      _busy = true;
-      _claimError = null;
-    });
-    try {
-      for (final p in planned) {
-        try {
-          if (p.multisig) {
-            lastDraftId = await widget.fork.createSplitDraft(p.walletId, outpoints: p.outpoints);
-            drafted++;
-          } else {
-            await widget.fork.claim(p.walletId, outpoints: p.outpoints);
-            broadcast++;
-          }
-        } catch (e) {
-          firstError ??= e;
-        }
-      }
-      if (drafted > 0) {
-        // The send tab lists the drafts it last loaded, so a fresh split only
-        // appears after this refetch.
-        await GetIt.I<PsbtDraftProvider>().fetch();
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-    if (!context.mounted) {
+    final result = await _model.claim();
+    if (!context.mounted || result.error != null) {
       return;
     }
-    final forwardTo = forwardSubtabAfterClaim(drafted: drafted, firstError: firstError);
-    if (forwardTo != null) {
-      WalletPage.setSubtab(forwardTo);
-      if (lastDraftId != null) {
-        WalletPage.selectSendDraft(lastDraftId);
+    if (opensSendAfterClaim(drafted: result.drafted, firstError: result.error)) {
+      WalletPage.openSubtab('Send');
+      if (result.draftId case final id?) {
+        WalletPage.selectSendDraft(id);
       }
     }
-    if (firstError != null) {
-      setState(
-        () => _claimError = 'Claimed ${broadcast + drafted} of ${planned.length} wallet(s). First error: $firstError',
-      );
-      return;
-    }
-    if (drafted > 0 && broadcast == 0) {
-      showSailToast(
-        context,
-        'Split transaction created. Sign it on the send tab.',
-        duration: const Duration(seconds: 5),
-      );
-      return;
-    }
-    if (drafted > 0) {
-      showSailToast(
-        context,
-        'Claimed eCash in $broadcast transaction(s). '
-        '$drafted split transaction(s) wait for signatures on the send tab.',
-        duration: const Duration(seconds: 5),
-      );
-      return;
-    }
-    showSailToast(context, 'Claimed eCash in $broadcast transaction(s).');
+    showSailToast(
+      context,
+      claimResultText(result, _signPlace),
+      duration: result.drafted > 0 ? const Duration(seconds: 5) : const Duration(seconds: 4),
+    );
   }
 }

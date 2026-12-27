@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitwindow/providers/address_book_provider.dart';
@@ -11,9 +12,9 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as walletpb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-import 'package:sail_ui/sail_ui.dart';
 
 import 'test_utils.dart';
 
@@ -84,7 +85,13 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   Future<String> combinePsbt({required List<String> psbtsBase64}) async => psbtsBase64.last;
 
   @override
-  Future<String> broadcastTransaction({required String walletId, required String txHex}) async => 'cc' * 32;
+  Future<String> broadcastTransaction({required String walletId, required String txHex}) async {
+    await holdBroadcast?.future;
+    return 'cc' * 32;
+  }
+
+  /// Holds a broadcast until the test completes it.
+  Completer<void>? holdBroadcast;
 
   @override
   Future<wmpb.ListReceiveAddressesResponse> listReceiveAddresses(String walletId) async {
@@ -125,6 +132,8 @@ class _FakeConf implements BitcoinConfProvider {
 }
 
 class _FakeNotifications implements NotificationProvider {
+  final titles = <String>[];
+
   @override
   void add({
     required String title,
@@ -136,7 +145,7 @@ class _FakeNotifications implements NotificationProvider {
     String action = '',
     Map<String, String> data = const {},
     String? id,
-  }) {}
+  }) => titles.add(title);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -194,9 +203,23 @@ class _TestWalletReader extends WalletReaderProvider {
   }
 }
 
+class _Drafts extends PsbtDraftProvider {
+  String? labelFailure;
+  int labelSaves = 0;
+
+  @override
+  Future<void> saveLabel(String id, String label) async {
+    labelSaves++;
+    if (labelFailure case final failure?) {
+      throw Exception(failure);
+    }
+    await super.saveLabel(id, label);
+  }
+}
+
 void main() {
   late _FakeOrchestrator orchestrator;
-  late PsbtDraftProvider draftProvider;
+  late _Drafts draftProvider;
 
   Future<String> setUpPanelDeps({bool oneKey = false, String hardwareDeviceType = ''}) async {
     await GetIt.I.reset();
@@ -216,7 +239,7 @@ void main() {
     GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
     GetIt.I.registerSingleton<TransactionProvider>(TransactionProvider());
 
-    draftProvider = PsbtDraftProvider();
+    draftProvider = _Drafts();
     GetIt.I.registerSingleton<PsbtDraftProvider>(draftProvider);
     await draftProvider.fetch();
     final draft = await draftProvider.create('cHNidP8B', walletId: 'wallet-1');
@@ -264,12 +287,12 @@ void main() {
 
     expect(find.byType(TxFlowDiagram), findsNothing);
     await openPanelMenu(tester);
-    await tester.tap(find.text('Show diagram'));
+    await tester.tap(find.text('Show Diagram'));
     await tester.pumpAndSettle();
 
     expect(find.byType(TxFlowDiagram), findsOneWidget);
     await openPanelMenu(tester);
-    expect(find.text('Hide diagram'), findsOneWidget);
+    expect(find.text('Hide Diagram'), findsOneWidget);
   });
 
   testWidgets('the Flow card shows each amount in the selected unit', (tester) async {
@@ -279,7 +302,7 @@ void main() {
     await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('SPENDS · 2 coins · ${formatSatoshis(40000000)}'), findsOneWidget);
+    expect(find.textContaining('Spends · 2 coins · ${formatSatoshis(40000000)}'), findsOneWidget);
     for (final sats in [30000000, 10000000, 19997800, 2200]) {
       expect(find.text(formatSatoshis(sats)), findsWidgets);
     }
@@ -327,7 +350,7 @@ void main() {
     // Cosigner 1 signed, cosigner 2 is a device that has not signed, and
     // cosigner 3 is watch-only. Only cosigner 2 may sign.
     expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Sign'), findsNothing);
-    expect(find.text('Awaiting signature'), findsNWidgets(2));
+    expect(find.text('Awaiting Signature'), findsNWidgets(2));
 
     for (final key in [0, 2]) {
       await tester.tap(find.byKey(Key('key_menu_$key')));
@@ -347,7 +370,7 @@ void main() {
 
     final primary = find.descendant(of: find.byType(SailSidePanel), matching: find.byType(SailButton));
     expect(primary, findsOneWidget);
-    expect(tester.widget<SailButton>(primary).label, 'Import a signature');
+    expect(tester.widget<SailButton>(primary).label, 'Import a Signature');
 
     orchestrator.wallet.status = wmpb.MultisigPsbtStatusResponse(
       threshold: 2,
@@ -362,9 +385,187 @@ void main() {
     expect(broadcastButton(tester).disabled, isFalse);
     expect(find.text('2 of 2 collected'), findsNWidgets(2));
     await openPanelMenu(tester);
-    expect(find.text('Import a signature'), findsOneWidget);
+    expect(find.text('Import a Signature'), findsOneWidget);
     expect(find.text('Copy PSBT'), findsOneWidget);
     expect(find.text('Discard'), findsOneWidget);
+  });
+
+  testWidgets('a broadcast saves the name that the field still holds', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    final draftId = await setUpPanelDeps();
+    GetIt.I.registerSingleton<ForkProvider>(ForkProvider());
+    GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
+    GetIt.I.registerSingleton<NotificationProvider>(_FakeNotifications());
+    orchestrator.wallet.status = wmpb.MultisigPsbtStatusResponse(
+      threshold: 2,
+      signatures: 2,
+      finalizable: true,
+      cosignerSigned: [true, true, false],
+    );
+    await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}));
+    await draftProvider.fetch();
+    await tester.pumpAndSettle();
+    final name = find.byKey(const ValueKey('draft_name'));
+    await tester.enterText(find.descendant(of: name, matching: find.byType(EditableText)), 'Tax');
+    final broadcast = find.byWidgetPredicate((w) => w is ModernButton && w.label == 'Broadcast');
+    tester.widget<ModernButton>(broadcast).onPressed!().ignore();
+    await tester.pumpAndSettle();
+    expect(draftProvider.drafts.single.label, 'Tax');
+    expect(draftProvider.drafts.single.txid, 'cc' * 32);
+  });
+
+  testWidgets('Enter in the name field saves the name one time', (tester) async {
+    final draftId = await setUpPanelDeps();
+    await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}));
+    await tester.pumpAndSettle();
+    final field = find.descendant(of: find.byKey(const ValueKey('draft_name')), matching: find.byType(EditableText));
+    await tester.enterText(field, 'Tax');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(draftProvider.labelSaves, 1);
+    expect(draftProvider.drafts.single.label, 'Tax');
+  });
+
+  testWidgets('the name field takes a name that lands late, and keeps an edit', (tester) async {
+    final draftId = await setUpPanelDeps();
+    await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}));
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('draft_name')),
+      matching: find.byType(EditableText),
+    );
+    String shown() => tester.widget<EditableText>(field).controller.text;
+    await draftProvider.rename(draftId, 'B');
+    await tester.pumpAndSettle();
+    expect(shown(), 'B');
+    await tester.enterText(field, 'Mine');
+    await draftProvider.rename(draftId, 'C');
+    await tester.pumpAndSettle();
+    expect(shown(), 'Mine');
+  });
+
+  testWidgets('a broadcast that fails after the panel closed says so in a notification', (tester) async {
+    final draftId = await setUpPanelDeps();
+    final notifications = _FakeNotifications();
+    GetIt.I.registerSingleton<ForkProvider>(ForkProvider());
+    GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
+    GetIt.I.registerSingleton<NotificationProvider>(notifications);
+    orchestrator.wallet
+      ..holdBroadcast = Completer<void>()
+      ..status = wmpb.MultisigPsbtStatusResponse(threshold: 2, signatures: 2, finalizable: true);
+    await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}));
+    await draftProvider.fetch();
+    await tester.pumpAndSettle();
+    final broadcast = find.byWidgetPredicate((w) => w is ModernButton && w.label == 'Broadcast');
+    tester.widget<ModernButton>(broadcast).onPressed!().ignore();
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    orchestrator.wallet.holdBroadcast!.completeError('offline');
+    await tester.pump();
+    expect(notifications.titles, ['Could not broadcast the transaction']);
+  });
+
+  testWidgets('Back on a phone saves the name that the field still holds', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    final draftId = await setUpPanelDeps();
+    await tester.pumpSailPage(
+      ModernPanelStack(
+        home: (context) => ModernButton(
+          'Open',
+          onPressed: () async => ModernPanelStack.of(context).push(
+            (context) => DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}),
+          ),
+        ),
+      ),
+      style: SailThemeStyle.bitwindowV2,
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(of: find.byKey(const ValueKey('draft_name')), matching: find.byType(EditableText)),
+      'Tax',
+    );
+    await tester.tap(find.byKey(const ValueKey('modern_panel_back')));
+    await tester.pumpAndSettle();
+    expect(draftProvider.drafts.single.label, 'Tax');
+  });
+
+  testWidgets('a name that did not save after Back says so in a notification', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    final draftId = await setUpPanelDeps();
+    final notifications = _FakeNotifications();
+    GetIt.I.registerSingleton<NotificationProvider>(notifications);
+    draftProvider.labelFailure = 'disk full';
+    await tester.pumpSailPage(
+      ModernPanelStack(
+        home: (_) => const SizedBox(),
+        first: (_) => DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}),
+      ),
+      style: SailThemeStyle.bitwindowV2,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(of: find.byKey(const ValueKey('draft_name')), matching: find.byType(EditableText)),
+      'Tax',
+    );
+    await tester.tap(find.byKey(const ValueKey('modern_panel_back')));
+    await tester.pumpAndSettle();
+    expect(notifications.titles, ['Could not save the name']);
+  });
+
+  testWidgets('Modern imports a signature in a panel over the saved transaction', (tester) async {
+    final draftId = await setUpPanelDeps();
+    await tester.pumpSailPage(
+      ModernPanelStack(
+        home: (context) => DraftPanel(walletId: 'wallet-1', draftId: draftId, close: () async {}),
+      ),
+      style: SailThemeStyle.bitwindowV2,
+    );
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('import_signature_panel'));
+    final before = draftProvider.drafts.single.psbtBase64;
+    Future<void> open() async {
+      await tester.tap(find.byWidgetPredicate((w) => w is ModernButton && w.label == 'Import a Signature'));
+      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget);
+      expect(find.text('Paste the base64 PSBT a cosigner signed elsewhere'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: find.byKey(const ValueKey('import_signature_text')), matching: find.byType(EditableText)),
+        ' cHNidP8Bsigned ',
+      );
+    }
+
+    await open();
+    await tester.tap(find.byKey(const ValueKey('modern_panel_back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(draftProvider.drafts.single.psbtBase64, before);
+
+    await open();
+    await tester.tap(find.byWidgetPredicate((w) => w is ModernButton && w.label == 'Import'));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(draftProvider.drafts.single.psbtBase64, 'cHNidP8Bsigned');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a broadcast in Classic keeps the name that the tab gave', (tester) async {
+    final draftId = await setUpPanelDeps();
+    GetIt.I.registerSingleton<ForkProvider>(ForkProvider());
+    GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
+    GetIt.I.registerSingleton<NotificationProvider>(_FakeNotifications());
+    orchestrator.wallet.status = wmpb.MultisigPsbtStatusResponse(threshold: 2, signatures: 2, finalizable: true);
+    await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId));
+    await draftProvider.rename(draftId, 'Tax');
+    await draftProvider.fetch();
+    await tester.pumpAndSettle();
+    broadcastButton(tester).onPressed!().ignore();
+    await tester.pumpAndSettle();
+    expect(draftProvider.drafts.single.txid, 'cc' * 32);
+    expect(draftProvider.drafts.single.label, 'Tax');
   });
 
   final locktimes = {
@@ -447,9 +648,9 @@ void main() {
       expect(tester.widget<SailButton>(button('Broadcast')).disabled, isFalse);
       await openPanelMenu(tester);
       expect(find.text('Copy PSBT'), findsOneWidget);
-      expect(find.text('Show diagram'), findsOneWidget);
+      expect(find.text('Show Diagram'), findsOneWidget);
       expect(find.text('Discard'), findsOneWidget);
-      expect(find.text('Import a signature'), findsNothing);
+      expect(find.text('Import a Signature'), findsNothing);
     });
 
     testWidgets('the payment and the change show the address form of the Send fields', (tester) async {
@@ -477,7 +678,7 @@ void main() {
       expect(draftProvider.drafts.single.txid, 'cc' * 32);
       expect(draftProvider.lockedOutpoints, isEmpty, reason: draftId);
       expect(find.text('cc' * 32), findsOneWidget);
-      expect(button('View transaction'), findsOneWidget);
+      expect(button('View Transaction'), findsOneWidget);
       expect(button('Broadcast'), findsNothing);
       expect(button('Discard'), findsNothing);
       expect(find.textContaining('· locked'), findsNothing);
@@ -490,7 +691,7 @@ void main() {
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
       expect(find.byType(SailButton).hitTestable(), findsOneWidget);
-      await tester.tap(button('Delete transaction'));
+      await tester.tap(button('Delete Transaction'));
       await tester.pumpAndSettle();
 
       expect(draftProvider.drafts, isEmpty);
@@ -501,7 +702,7 @@ void main() {
 
       expect(button('Broadcast'), findsNothing);
       await openPanelMenu(tester);
-      expect(find.text('Import a signature'), findsOneWidget);
+      expect(find.text('Import a Signature'), findsOneWidget);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
 
@@ -512,7 +713,7 @@ void main() {
       expect(tester.widget<SailButton>(button('Broadcast')).disabled, isFalse);
       expect(button('Sign with trezor'), findsNothing);
       await openPanelMenu(tester);
-      expect(find.text('Import a signature'), findsNothing);
+      expect(find.text('Import a Signature'), findsNothing);
     });
 
     testWidgets('on a phone the panel sits under the flow card at full width', (tester) async {
@@ -563,7 +764,7 @@ void main() {
       expect(find.byType(FlowChip), findsNothing);
       final theme = SailTheme.of(tester.element(find.text('Signed')));
       expect(tester.widget<Text>(find.text('Signed')).style?.color, theme.colors.success);
-      expect(find.text('Awaiting signature'), findsNWidgets(2));
+      expect(find.text('Awaiting Signature'), findsNWidgets(2));
       expect(find.text('payment'), findsOneWidget);
       expect(find.text('1 of 2 collected'), findsNWidgets(2));
     });
@@ -578,7 +779,7 @@ void main() {
       final keys = tester.getRect(find.text('Key 3'));
       final primary = find.descendant(of: find.byType(SailSidePanel), matching: find.byType(SailButton));
       expect(primary, findsOneWidget);
-      expect(tester.widget<SailButton>(primary).label, 'Import a signature');
+      expect(tester.widget<SailButton>(primary).label, 'Import a Signature');
       expect(tester.getRect(primary).top, greaterThan(keys.bottom));
     });
   });

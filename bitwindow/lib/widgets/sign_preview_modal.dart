@@ -43,10 +43,7 @@ class _SignPreviewModalState extends State<SignPreviewModal> {
     final tx = widget.transaction;
     final group = widget.group;
 
-    final unsignedWalletKeys = group.keys
-        .where((key) => key.isWallet)
-        .where((key) => !tx.keyPSBTs.any((kp) => kp.keyId == key.xpub && kp.isSigned))
-        .toList();
+    final unsigned = unsignedWalletKeys(tx, group);
 
     return SignDialog(
       title: 'Sign Transaction Preview',
@@ -55,7 +52,7 @@ class _SignPreviewModalState extends State<SignPreviewModal> {
       busy: _isSigning,
       button: SailButton(
         label: 'Sign Transaction',
-        onPressed: _isSigning || unsignedWalletKeys.isEmpty ? null : _handleSign,
+        onPressed: _isSigning || unsigned.isEmpty ? null : _handleSign,
         loading: _isSigning,
       ),
       child: SailColumn(
@@ -79,11 +76,11 @@ class _SignPreviewModalState extends State<SignPreviewModal> {
             title: 'Signing Information',
             children: [
               SailDetailLine(label: 'Current Signatures', value: '${tx.signatureCount}/${group.m}'),
-              SailDetailLine(label: 'Wallet Keys Available', value: '${unsignedWalletKeys.length}'),
-              if (unsignedWalletKeys.isNotEmpty)
+              SailDetailLine(label: 'Wallet Keys Available', value: '${unsigned.length}'),
+              if (unsigned.isNotEmpty)
                 SailDetailLine(
-                  label: 'Keys to be signed',
-                  value: unsignedWalletKeys.map((k) => k.owner).join(', '),
+                  label: 'Keys to Be Signed',
+                  value: unsigned.map((k) => k.owner).join(', '),
                 ),
             ],
           ),
@@ -118,6 +115,10 @@ class _StackedRow extends StatelessWidget {
   }
 }
 
+/// The keys of this wallet that did not sign [tx].
+List<MultisigKey> unsignedWalletKeys(MultisigTransaction tx, MultisigGroup group) =>
+    group.keys.where((key) => key.isWallet && !tx.keyPSBTs.any((kp) => kp.keyId == key.xpub && kp.isSigned)).toList();
+
 /// What a key did with the transaction, and the tone of its status dot.
 ({String label, SailStatusTone tone}) keyStatus(MultisigTransaction transaction, MultisigKey key) {
   final keyPSBT = transaction.keyPSBTs.where((kp) => kp.keyId == key.xpub).firstOrNull;
@@ -151,7 +152,7 @@ class _KeyStatusRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SailText.primary13(signer.owner, bold: true),
-              if (signer.isWallet) SailText.secondary12('Wallet Key'),
+              if (signer.isWallet) SailText.secondary12('Wallet key'),
             ],
           ),
         ),

@@ -42,39 +42,44 @@ class Pagination extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visiblePages = _visiblePages();
-    return SailRow(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 0,
-      children: [
-        SailButton(
-          label: 'Previous',
-          variant: ButtonVariant.ghost,
-          onPressed: currentPage > 1 ? () async => onPageChanged(currentPage - 1) : null,
-          icon: SailSVGAsset.chevronLeft,
-          iconHeight: 8,
-          small: true,
+    final children = [
+      SailButton(
+        label: 'Previous',
+        variant: ButtonVariant.ghost,
+        onPressed: currentPage > 1 ? () async => onPageChanged(currentPage - 1) : null,
+        icon: SailSVGAsset.chevronLeft,
+        iconHeight: 8,
+        small: true,
+      ),
+      SailSpacing(SailStyleValues.padding16),
+      ..._buildPageButtons(context, visiblePages),
+      SailSpacing(SailStyleValues.padding16),
+      SailButton(
+        label: 'Next',
+        variant: ButtonVariant.ghost,
+        onPressed: currentPage < totalPages ? () async => onPageChanged(currentPage + 1) : null,
+        endIcon: SailSVGAsset.chevronRight,
+        iconHeight: 8,
+        small: true,
+      ),
+      SailSpacing(SailStyleValues.padding16),
+      if (onPageSizeChanged != null)
+        SailDropdownButton<int>(
+          value: pageSize,
+          items: pageSizeOptions.map((size) => SailDropdownItem<int>(value: size, label: '$size / page')).toList(),
+          onChanged: (val) => onPageSizeChanged!(val ?? pageSize),
+          hint: 'Rows',
         ),
-        SailSpacing(SailStyleValues.padding16),
-        ..._buildPageButtons(context, visiblePages),
-        SailSpacing(SailStyleValues.padding16),
-        SailButton(
-          label: 'Next',
-          variant: ButtonVariant.ghost,
-          onPressed: currentPage < totalPages ? () async => onPageChanged(currentPage + 1) : null,
-          endIcon: SailSVGAsset.chevronRight,
-          iconHeight: 8,
-          small: true,
-        ),
-        SailSpacing(SailStyleValues.padding16),
-        if (onPageSizeChanged != null)
-          SailDropdownButton<int>(
-            value: pageSize,
-            items: pageSizeOptions.map((size) => SailDropdownItem<int>(value: size, label: '$size / page')).toList(),
-            onChanged: (val) => onPageSizeChanged!(val ?? pageSize),
-            hint: 'Rows',
-          ),
-      ],
-    );
+    ];
+    // A half card in Modern has no room for the pages on one line.
+    return context.sailTheme.isClassic
+        ? SailRow(mainAxisAlignment: MainAxisAlignment.center, spacing: 0, children: children)
+        : Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: SailStyleValues.padding08,
+            children: children,
+          );
   }
 
   List<Widget> _buildPageButtons(BuildContext context, List<int> visiblePages) {

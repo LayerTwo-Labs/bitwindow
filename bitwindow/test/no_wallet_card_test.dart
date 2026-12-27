@@ -154,20 +154,20 @@ void main() {
     reader.applyWatchFrame(_frame(hasWallet: false));
     await pumpLarge(tester, const NoWalletGate(child: Text('Send form')));
 
-    expect(find.text('You need a wallet to send and receive'), findsOneWidget);
+    expect(find.text('You Need a Wallet to Send and Receive'), findsOneWidget);
     expect(find.text('Make a new wallet, or restore one from its seed phrase or a descriptor.'), findsOneWidget);
     final buttons = tester.widgetList<SetupActionButton>(find.byType(SetupActionButton)).toList();
     expect(buttons.map((b) => (b.label, b.primary)), [
-      ('Generate wallet', true),
-      ('Paste seed phrase', false),
-      ('Import descriptor', false),
+      ('Generate Wallet', true),
+      ('Paste Seed Phrase', false),
+      ('Import Descriptor', false),
     ]);
     expect(find.text('Send form'), findsNothing);
 
     reader.applyWatchFrame(_frame(hasWallet: true));
     await tester.pump();
 
-    expect(find.text('You need a wallet to send and receive'), findsNothing);
+    expect(find.text('You Need a Wallet to Send and Receive'), findsNothing);
     expect(find.text('Send form'), findsOneWidget);
   });
 
@@ -175,7 +175,7 @@ void main() {
     reader.applyWatchFrame(_frame(hasWallet: false));
     await pumpLarge(tester, const NoWalletGate(child: Text('Send form')));
 
-    await tester.tap(find.text('Paste seed phrase'));
+    await tester.tap(find.text('Paste Seed Phrase'));
     await tester.pumpAndSettle();
 
     final page = tester.widget<WalletBackupPage>(find.byType(WalletBackupPage));
@@ -196,14 +196,14 @@ void main() {
     await pumpPhone(tester, const NoWalletGate(child: Text('Send form')));
 
     expect(find.byType(SetupActionButton), findsNothing);
-    final title = tester.getRect(find.text('You need a wallet to send and receive'));
+    final title = tester.getRect(find.text('You Need a Wallet to Send and Receive'));
     final subtitle = tester.getRect(
       find.text('Make a new wallet, or restore one from its seed phrase or a descriptor.'),
     );
     expect(subtitle.left, title.left);
     expect(title.top, lessThan(40));
-    expect(tester.widget<Text>(find.text('You need a wallet to send and receive')).style!.fontSize, 15);
-    final rows = ['Generate wallet', 'Paste seed phrase', 'Import descriptor'].map((l) => tester.getRect(find.text(l)));
+    expect(tester.widget<Text>(find.text('You Need a Wallet to Send and Receive')).style!.fontSize, 15);
+    final rows = ['Generate Wallet', 'Paste Seed Phrase', 'Import Descriptor'].map((l) => tester.getRect(find.text(l)));
     for (final row in rows) {
       expect(row.left, greaterThan(title.left));
       expect(row.left, lessThan(title.left + 40));
@@ -215,7 +215,7 @@ void main() {
     reader.applyWatchFrame(_frame(hasWallet: false));
     await pumpPhone(tester, const NoWalletGate(child: Text('Send form')));
 
-    await tester.tap(find.text('Paste seed phrase'));
+    await tester.tap(find.text('Paste Seed Phrase'));
     await tester.pumpAndSettle();
 
     expect(tester.widget<WalletBackupPage>(find.byType(WalletBackupPage)).mode, SeedEntryMode.importExisting);
@@ -240,7 +240,7 @@ void main() {
     await pumpLarge(tester, const ImportDescriptorDialog());
 
     final field = tester.getRect(find.byType(SailTextField));
-    final importFile = tester.getRect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Import file'));
+    final importFile = tester.getRect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Import File'));
     expect(field.contains(importFile.topLeft) && field.contains(importFile.bottomRight), isTrue);
     expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel'), findsNothing);
   });

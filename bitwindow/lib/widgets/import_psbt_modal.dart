@@ -8,41 +8,29 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-class ImportPSBTModal extends StatefulWidget {
-  final List<MultisigGroup> availableGroups;
-  final Function() onImportSuccess;
+/// Reads a PSBT export file, and imports it to a multisig group.
+class ImportPsbtModel extends BaseViewModel {
+  String? _groupId;
+  String? failure;
+  String? fileName;
 
-  const ImportPSBTModal({
-    super.key,
-    required this.availableGroups,
-    required this.onImportSuccess,
-  });
+  /// The content of the selected file.
+  Map<String, dynamic>? data;
+  String _txId = '';
+  String _psbt = '';
 
-  @override
-  State<ImportPSBTModal> createState() => _ImportPSBTModalState();
-}
+  String? get groupId => _groupId;
 
-class _ImportPSBTModalState extends State<ImportPSBTModal> {
-  final TextEditingController _psbtController = TextEditingController();
-  final TextEditingController _txIdController = TextEditingController();
-  String? _selectedGroupId;
-  bool _isImporting = false;
-  String? _modalError;
-  String? _selectedFileName;
-  Map<String, dynamic>? _importedData;
-
-  @override
-  void dispose() {
-    _psbtController.dispose();
-    _txIdController.dispose();
-    super.dispose();
+  set groupId(String? value) {
+    _groupId = value;
+    failure = null;
+    notifyListeners();
   }
 
-  Future<void> _pickAndLoadPSBTFile() async {
+  Future<void> pickFile() async {
     try {
-      setState(() {
-        _modalError = null;
-      });
+      failure = null;
+      notifyListeners();
 
       final result = await FilePicker.pickFile(
         type: FileType.custom,
@@ -55,29 +43,26 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
         final jsonString = await file.readAsString();
 
         try {
-          final data = json.decode(jsonString) as Map<String, dynamic>;
+          final decoded = json.decode(jsonString) as Map<String, dynamic>;
 
-          if (!data.containsKey('transaction_id') || !data.containsKey('psbt')) {
+          if (!decoded.containsKey('transaction_id') || !decoded.containsKey('psbt')) {
             throw Exception('Invalid PSBT export format');
           }
 
-          setState(() {
-            _importedData = data;
-            _selectedFileName = result.name;
-            _txIdController.text = data['transaction_id'] ?? '';
-            _psbtController.text = data['psbt'] ?? '';
-          });
+          final String txId = decoded['transaction_id'] ?? '';
+          final String psbt = decoded['psbt'] ?? '';
+          _txId = txId.trim();
+          _psbt = psbt;
+          data = decoded;
+          fileName = result.name;
         } catch (e) {
-          setState(() {
-            _modalError = 'Invalid JSON format: $e';
-          });
+          failure = 'Invalid JSON format: $e';
         }
       }
     } catch (e) {
-      setState(() {
-        _modalError = 'Failed to load file: $e';
-      });
+      failure = 'Failed to load file: $e';
     }
+    notifyListeners();
   }
 
   Future<bool> _isGroupChange(
@@ -115,21 +100,22 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
     return false;
   }
 
-  Future<void> _importPSBT() async {
-    if (_selectedGroupId == null || _txIdController.text.isEmpty || _psbtController.text.isEmpty) {
-      setState(() {
-        _modalError = 'Please select a file and choose a group';
-      });
-      return;
+  /// Imports the file to the group. Returns what it did, or null with [failure] when it fails.
+  Future<String?> importPsbt() async {
+    final groupId = _groupId;
+    final txId = _txId;
+    final psbt = _psbt;
+    if (groupId == null || txId.isEmpty || psbt.isEmpty) {
+      failure = 'Please select a file and choose a group';
+      notifyListeners();
+      return null;
     }
 
-    setState(() {
-      _isImporting = true;
-      _modalError = null;
-    });
+    failure = null;
+    setBusy(true);
 
     try {
-      final cleanPsbt = _psbtController.text.replaceAll(RegExp(r'\s'), '');
+      final cleanPsbt = psbt.replaceAll(RegExp(r'\s'), '');
 
       // decodepsbt is load-bearing here, not just a format gate: its result is
       // consumed below to reconstruct the transaction record (outputs/amounts,
@@ -140,15 +126,10 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
       }
 
       final groups = await MultisigStorage.loadGroups();
-      final group = groups.firstWhere(
-        (g) => g.id == _selectedGroupId,
-        orElse: () => throw Exception('Group not found'),
-      );
-
-      final txId = _txIdController.text.trim();
+      final group = groups.firstWhere((g) => g.id == groupId, orElse: () => throw Exception('Group not found'));
 
       final existingTx = await TransactionStorage.getTransaction(txId);
-      if (existingTx != null && existingTx.groupId != _selectedGroupId) {
+      if (existingTx != null && existingTx.groupId != groupId) {
         throw Exception('PSBT targets a transaction in another group');
       }
 
@@ -193,7 +174,7 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
 
         final newTx = MultisigTransaction(
           id: txId,
-          groupId: _selectedGroupId!,
+          groupId: groupId,
           initialPSBT: cleanPsbt,
           status: TxStatus.needsSignatures,
           type: TxType.withdrawal,
@@ -221,38 +202,61 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
 
       final signers = await TransactionStorage.recordPSBT(txId, cleanPsbt);
 
-      widget.onImportSuccess();
-
-      if (mounted) {
-        showSailToast(
-          context,
-          'PSBT imported successfully${signers.isEmpty ? ' (unsigned)' : ' (signed)'}',
-          variant: SailToastVariant.success,
-        );
-        Navigator.of(context).pop(true);
-      }
+      return 'PSBT imported successfully${signers.isEmpty ? ' (unsigned)' : ' (signed)'}';
     } catch (e) {
-      if (mounted) {
-        setState(() => _modalError = 'Failed to import PSBT: $e');
-      }
+      failure = 'Failed to import PSBT: $e';
+      return null;
     } finally {
-      if (mounted) {
-        setState(() => _isImporting = false);
-      }
+      setBusy(false);
+    }
+  }
+}
+
+class ImportPSBTModal extends StatefulWidget {
+  final List<MultisigGroup> availableGroups;
+  final Function() onImportSuccess;
+
+  const ImportPSBTModal({super.key, required this.availableGroups, required this.onImportSuccess});
+
+  @override
+  State<ImportPSBTModal> createState() => _ImportPSBTModalState();
+}
+
+class _ImportPSBTModalState extends State<ImportPSBTModal> {
+  final ImportPsbtModel _model = ImportPsbtModel();
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  Future<void> _importPSBT() async {
+    final done = await _model.importPsbt();
+    if (done == null) {
+      return;
+    }
+    widget.onImportSuccess();
+    if (mounted) {
+      showSailToast(context, done, variant: SailToastVariant.success);
+      Navigator.of(context).pop(true);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_selectedGroupId != null) {
-      final selectedGroup = widget.availableGroups.firstWhere((g) => g.id == _selectedGroupId);
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _model, builder: (context, _) => _dialog(context));
+
+  Widget _dialog(BuildContext context) {
+    if (_model.groupId != null) {
+      final selectedGroup = widget.availableGroups.firstWhere((g) => g.id == _model.groupId);
       return SailModal(
         constraints: const BoxConstraints(maxWidth: 600, maxHeight: 600),
         child: SailCard(
           withCloseButton: true,
           title: 'Import PSBT',
           subtitle: 'Import a partially signed Bitcoin transaction for ${selectedGroup.name}',
-          error: _modalError,
+          error: _model.failure,
           child: SingleChildScrollView(
             child: SailColumn(
               mainAxisSize: MainAxisSize.min,
@@ -285,7 +289,7 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                       SailButton(
                         label: 'Change',
                         onPressed: () async {
-                          setState(() => _selectedGroupId = null);
+                          _model.groupId = null;
                         },
                         variant: ButtonVariant.ghost,
                         small: true,
@@ -297,12 +301,12 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     border: Border.all(
-                      color: _selectedFileName != null
+                      color: _model.fileName != null
                           ? context.sailTheme.colors.success.withValues(alpha: 0.5)
                           : context.sailTheme.colors.textSecondary.withValues(alpha: 0.3),
                     ),
                     borderRadius: context.sailTheme.chrome.radius,
-                    color: _selectedFileName != null ? context.sailTheme.colors.success.withValues(alpha: 0.05) : null,
+                    color: _model.fileName != null ? context.sailTheme.colors.success.withValues(alpha: 0.05) : null,
                   ),
                   child: SailColumn(
                     spacing: SailStyleValues.padding12,
@@ -311,9 +315,9 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                       SailRow(
                         children: [
                           SailSVG.fromAsset(
-                            _selectedFileName != null ? SailSVGAsset.circleCheck : SailSVGAsset.upload,
+                            _model.fileName != null ? SailSVGAsset.circleCheck : SailSVGAsset.upload,
                             width: 24,
-                            color: _selectedFileName != null
+                            color: _model.fileName != null
                                 ? context.sailTheme.colors.success
                                 : context.sailTheme.colors.textSecondary,
                           ),
@@ -323,24 +327,16 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               spacing: SailStyleValues.padding04,
                               children: [
-                                SailText.primary13(
-                                  _selectedFileName ?? 'No file selected',
-                                ),
-                                if (_selectedFileName == null)
+                                SailText.primary13(_model.fileName ?? 'No file selected'),
+                                if (_model.fileName == null)
+                                  SailText.secondary12('Select a JSON file containing the PSBT export')
+                                else if (_model.data != null) ...[
+                                  SailText.secondary12('Transaction: ${_model.data!['transaction_id']}'),
                                   SailText.secondary12(
-                                    'Select a JSON file containing the PSBT export',
-                                  )
-                                else if (_importedData != null) ...[
-                                  SailText.secondary12(
-                                    'Transaction: ${_importedData!['transaction_id']}',
+                                    'Status: ${_model.data!['is_signed'] == true ? 'Signed' : 'Unsigned'}',
                                   ),
-                                  SailText.secondary12(
-                                    'Status: ${_importedData!['is_signed'] == true ? 'Signed' : 'Unsigned'}',
-                                  ),
-                                  if (_importedData!['key_owner'] != null)
-                                    SailText.secondary12(
-                                      'Key: ${_importedData!['key_owner']}',
-                                    ),
+                                  if (_model.data!['key_owner'] != null)
+                                    SailText.secondary12('Key: ${_model.data!['key_owner']}'),
                                 ],
                               ],
                             ),
@@ -348,14 +344,14 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                         ],
                       ),
                       SailButton(
-                        label: _selectedFileName != null ? 'Choose Different File' : 'Choose File',
-                        onPressed: _isImporting ? null : _pickAndLoadPSBTFile,
-                        variant: _selectedFileName != null ? ButtonVariant.secondary : ButtonVariant.primary,
+                        label: _model.fileName != null ? 'Choose Different File' : 'Choose File',
+                        onPressed: _model.isBusy ? null : _model.pickFile,
+                        variant: _model.fileName != null ? ButtonVariant.secondary : ButtonVariant.primary,
                       ),
                     ],
                   ),
                 ),
-                if (_importedData != null) ...[
+                if (_model.data != null) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -368,10 +364,8 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SailText.primary12('Import Details:'),
-                        if (_importedData!['exported_at'] != null)
-                          SailText.secondary12(
-                            'Exported: ${_importedData!['exported_at']}',
-                          ),
+                        if (_model.data!['exported_at'] != null)
+                          SailText.secondary12('Exported: ${_model.data!['exported_at']}'),
                       ],
                     ),
                   ),
@@ -382,9 +376,9 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                   children: [
                     SailButton(
                       label: 'Import',
-                      onPressed: _isImporting || _importedData == null ? null : _importPSBT,
-                      loading: _isImporting,
-                      disabled: _importedData == null,
+                      onPressed: _model.isBusy || _model.data == null ? null : _importPSBT,
+                      loading: _model.isBusy,
+                      disabled: _model.data == null,
                     ),
                   ],
                 ),
@@ -401,7 +395,7 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
         withCloseButton: true,
         title: 'Select Multisig Group',
         subtitle: 'Choose which group this PSBT belongs to',
-        error: _modalError,
+        error: _model.failure,
         child: SingleChildScrollView(
           child: SailColumn(
             mainAxisSize: MainAxisSize.min,
@@ -434,7 +428,7 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
                         const SizedBox(width: SailStyleValues.padding16),
                         SailButton(
                           label: 'Select Group',
-                          onPressed: () async => setState(() => _selectedGroupId = group.id),
+                          onPressed: () async => _model.groupId = group.id,
                           variant: ButtonVariant.primary,
                         ),
                       ],
