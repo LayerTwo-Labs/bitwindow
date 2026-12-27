@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/models/chat_models.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
+import 'package:bitwindow/widgets/modern_chat.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -17,6 +18,9 @@ class ChatPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return const ModernChatPage();
+    }
     final phone = SailStyleValues.phoneLayout(context);
 
     return QtPage(
@@ -549,97 +553,38 @@ class _AddContactDialog extends StatefulWidget {
 }
 
 class _AddContactDialogState extends State<_AddContactDialog> {
-  final searchController = TextEditingController();
-  BitnameEntry? selectedBitName;
-  bool isLoading = false;
+  late final AddContactViewModel contact = AddContactViewModel(widget.model);
 
   @override
   void initState() {
     super.initState();
-    searchController.addListener(_onSearchChanged);
+    contact.addListener(_onChanged);
   }
 
   @override
   void dispose() {
-    searchController.removeListener(_onSearchChanged);
-    searchController.dispose();
+    contact.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged() {
-    final match = _findMatchingBitName();
-    if (match != null && match.hash != selectedBitName?.hash) {
-      // New match found - save the mapping forever!
-      final query = searchController.text.trim();
-      widget.model.saveNameMapping(query);
-    }
-    setState(() {
-      selectedBitName = match;
-    });
-  }
-
-  BitnameEntry? _findMatchingBitName() {
-    final query = searchController.text.trim();
-    if (query.isEmpty) {
-      return null;
-    }
-
-    final searchHash = blake3Hex(utf8.encode(query));
-    return widget.model.allBitNames.where((entry) => entry.hash.toLowerCase() == searchHash).firstOrNull;
-  }
-
-  List<BitnameEntry> get filteredBitNames {
-    final typed = searchController.text.trim();
-    if (typed.isEmpty) {
-      return widget.model.allBitNames;
-    }
-    final query = typed.toLowerCase();
-    final searchHash = blake3Hex(utf8.encode(typed));
-
-    return widget.model.allBitNames.where((entry) {
-      if (entry.hash.toLowerCase() == searchHash) {
-        return true;
-      }
-      if (entry.plaintextName?.toLowerCase().contains(query) ?? false) {
-        return true;
-      }
-      // Hash prefix match
-      if (entry.hash.toLowerCase().contains(query)) {
-        return true;
-      }
-      return false;
-    }).toList();
-  }
+  void _onChanged() => setState(() {});
 
   Future<void> _addContact(BitnameEntry entry) async {
-    // Check if BitName has encryption pubkey (required for chat)
-    if (entry.details.encryptionPubkey == null) {
-      showSailToast(context, 'This BitName has no encryption key set - cannot chat');
-      return;
-    }
-
-    setState(() => isLoading = true);
-
-    try {
-      // The typed name hashes to this row, so it names the row even before
-      // the mapping save lands on disk.
-      final typed = searchController.text.trim();
-      final matched = _findMatchingBitName()?.hash == entry.hash ? typed : null;
-      await widget.model.addContactFromEntry(entry, plaintextName: matched);
+    if (await contact.add(entry) case final problem?) {
       if (mounted) {
-        Navigator.of(context).pop();
+        showSailToast(context, problem);
       }
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
+    } else if (mounted) {
+      Navigator.of(context).pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final filtered = filteredBitNames;
+    final filtered = contact.found;
+    final searchController = contact.searchController;
+    final selectedBitName = contact.match;
     final phone = SailStyleValues.phoneLayout(context);
 
     return SailDialog(
@@ -675,20 +620,20 @@ class _AddContactDialogState extends State<_AddContactDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           SailText.primary13('Match found: "${searchController.text.trim()}"', bold: true),
-                          SailText.secondary12('${selectedBitName!.hash.substring(0, 24)}...'),
+                          SailText.secondary12('${selectedBitName.hash.substring(0, 24)}...'),
                         ],
                       ),
                     ),
                     SailButton(
                       label: 'Add',
-                      loading: isLoading,
-                      onPressed: () async => _addContact(selectedBitName!),
+                      loading: contact.isBusy,
+                      onPressed: () async => _addContact(selectedBitName),
                     ),
                   ],
                 ),
               ),
             const SizedBox(height: SailStyleValues.padding12),
-            SailText.secondary12('${filtered.length} BitNames'),
+            SailText.secondary12('${filtered.length} BitName${filtered.length == 1 ? '' : 's'}'),
             const SizedBox(height: SailStyleValues.padding08),
             Expanded(
               child: DecoratedBox(
@@ -831,6 +776,74 @@ class _RegisterBitNameDialogState extends State<_RegisterBitNameDialog> {
   }
 }
 
+/// The known name of [entry], else the start of its hash.
+String bitNameLabel(BitnameEntry entry) => entry.plaintextName ?? '${entry.hash.substring(0, 8)}...';
+
+/// Whether [typed] is the name of [entry], or a part of its known name or hash.
+bool matchesBitName(BitnameEntry entry, String typed) {
+  final query = typed.toLowerCase();
+  return entry.hash.toLowerCase() == blake3Hex(utf8.encode(typed.trim())) ||
+      (entry.plaintextName?.toLowerCase().contains(query) ?? false) ||
+      entry.hash.toLowerCase().contains(query);
+}
+
+/// Finds a BitName by its name or hash, and adds it as a contact.
+class AddContactViewModel extends BaseViewModel {
+  final ChatViewModel _chat;
+  final TextEditingController searchController = TextEditingController();
+
+  AddContactViewModel(this._chat) {
+    searchController.addListener(_onSearch);
+  }
+
+  String get _typed => searchController.text.trim();
+
+  /// The BitName with exactly the typed name.
+  BitnameEntry? match;
+
+  List<BitnameEntry> get found =>
+      _typed.isEmpty ? _chat.allBitNames : _chat.allBitNames.where((entry) => matchesBitName(entry, _typed)).toList();
+
+  BitnameEntry? _findMatch() {
+    if (_typed.isEmpty) {
+      return null;
+    }
+    final hash = blake3Hex(utf8.encode(_typed));
+    return _chat.allBitNames.where((entry) => entry.hash.toLowerCase() == hash).firstOrNull;
+  }
+
+  void _onSearch() {
+    final found = _findMatch();
+    if (found != null && found.hash != match?.hash) {
+      unawaited(_chat.saveNameMapping(_typed));
+    }
+    match = found;
+    notifyListeners();
+  }
+
+  /// Adds [entry], and returns the problem when a chat with it is not possible.
+  Future<String?> add(BitnameEntry entry) async {
+    if (entry.details.encryptionPubkey == null) {
+      return 'This BitName has no encryption key set - cannot chat';
+    }
+    setBusy(true);
+    try {
+      // The typed name names the row before the mapping save lands on disk.
+      final matched = _findMatch()?.hash == entry.hash ? _typed : null;
+      await _chat.addContactFromEntry(entry, plaintextName: matched);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+}
+
 class ChatViewModel extends BaseViewModel {
   final ChatProvider _chatProvider = GetIt.I.get<ChatProvider>();
   final BitnamesRPC _bitnamesRPC = GetIt.I.get<BitnamesRPC>();
@@ -853,6 +866,8 @@ class ChatViewModel extends BaseViewModel {
 
   /// How many messages of one conversation the reader has not opened.
   int unreadCount(String contactId) => _chatProvider.unreadCount(contactId);
+
+  ChatMessage? lastMessage(ChatContact contact) => _chatProvider.lastMessage(contact);
 
   /// The postage the reader keeps, and what one message costs the wallet.
   int get postageSats => _chatProvider.postageSats;
@@ -977,10 +992,6 @@ class _SearchableIdentityDropdown extends StatefulWidget {
 }
 
 class _SearchableIdentityDropdownState extends State<_SearchableIdentityDropdown> {
-  String _displayName(BitnameEntry entry) {
-    return entry.plaintextName ?? '${entry.hash.substring(0, 8)}...';
-  }
-
   @override
   Widget build(BuildContext context) {
     return SailCombobox<BitnameEntry>(
@@ -988,7 +999,7 @@ class _SearchableIdentityDropdownState extends State<_SearchableIdentityDropdown
         for (final entry in widget.identities)
           SailComboboxItem(
             value: entry,
-            label: _displayName(entry),
+            label: bitNameLabel(entry),
             subtitle: '${entry.hash.substring(0, 16)}...',
           ),
       ],
@@ -996,17 +1007,7 @@ class _SearchableIdentityDropdownState extends State<_SearchableIdentityDropdown
       placeholder: 'Select identity',
       searchPlaceholder: 'Search by name or hash...',
       noResultsText: 'No matching identities found',
-      filter: (item, typed) {
-        final entry = item.value;
-        if (entry.hash.toLowerCase() == blake3Hex(utf8.encode(typed.trim()))) {
-          return true;
-        }
-        final query = typed.toLowerCase();
-        if (entry.plaintextName?.toLowerCase().contains(query) ?? false) {
-          return true;
-        }
-        return entry.hash.toLowerCase().contains(query);
-      },
+      filter: (item, typed) => matchesBitName(item.value, typed),
       onChanged: widget.onIdentitySelected,
     );
   }

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:bitwindow/models/chat_models.dart';
-import 'package:bitwindow/services/bitnames_secure_store.dart';
 import 'package:bitwindow/services/bitnames_message.dart';
+import 'package:bitwindow/services/bitnames_secure_store.dart';
 import 'package:bitwindow/services/chat_file_storage.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -77,7 +77,8 @@ class ChatProvider extends ChangeNotifier {
               : message.recipientPubkey == identity.details.encryptionPubkey);
   }
 
-  ChatContact _withPreview(ChatContact contact) {
+  /// The newest message between the selected identity and [contact].
+  ChatMessage? lastMessage(ChatContact contact) {
     final hash = _contactHash(contact);
     ChatMessage? last;
     for (final message in _messages) {
@@ -87,6 +88,11 @@ class ChatProvider extends ChangeNotifier {
         last = message;
       }
     }
+    return last;
+  }
+
+  ChatContact _withPreview(ChatContact contact) {
+    final last = lastMessage(contact);
     return contact.copyWith(
       lastMessage: last?.content,
       lastMessageTime: last?.timestamp,

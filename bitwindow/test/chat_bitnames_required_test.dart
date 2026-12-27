@@ -21,7 +21,7 @@ void main() {
     GetIt.I.registerSingleton<BalanceProvider>(BalanceProvider(connections: [rpc]));
     GetIt.I.registerSingleton<ChatProvider>(ChatProvider());
 
-    await tester.pumpSailPage(const ChatPage());
+    await tester.pumpClassicPage(const ChatPage());
 
     final card = find.ancestor(of: find.text('BitNames sidechain is not connected'), matching: find.byType(SailCard));
     final pageCenter = tester.getCenter(find.byType(ChatPage)).dx;
