@@ -66,9 +66,9 @@ void main() {
 
   Future<void> openStoreForm(WidgetTester tester) async {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const BitDriveTab());
+    await tester.pumpSailPage(const BitDriveTab(), style: SailThemeStyle.classic);
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Advanced settings'));
+    await tester.tap(find.text('Advanced Settings'));
     await tester.pump();
     await tester.enterText(
       fieldWithHint('Write anything here...'),
@@ -89,7 +89,7 @@ void main() {
 
   testWidgets('a typed fee rate goes to the server in sat/vB', (tester) async {
     await openStoreForm(tester);
-    expect(find.text('Fee rate (sat/vB)'), findsOneWidget);
+    expect(find.text('Fee Rate (sat/vB)'), findsOneWidget);
 
     await tester.enterText(feeField(), '7');
     await tester.pump();

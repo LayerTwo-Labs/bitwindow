@@ -30,6 +30,7 @@ class BitDriveProvider extends ChangeNotifier {
   bool _isScanning = false;
   bool get isScanning => _isScanning;
   List<PendingFile> _pendingDownloads = [];
+  List<PendingFile> get pendingDownloads => _pendingDownloads;
   int get pendingDownloadsCount => _pendingDownloads.length;
   bool get hasPendingDownloads => _pendingDownloads.isNotEmpty;
   bool _isDownloading = false;
@@ -265,6 +266,9 @@ class BitDriveProvider extends ChangeNotifier {
       final response = await bitwindowd.bitdrive.downloadPendingFiles();
       log.i('BitDrive: Downloaded ${response.downloadedCount} files (${response.failedCount} failed)');
       _pendingDownloads.clear();
+      if (response.failedCount > 0) {
+        error = 'BitWindow could not download ${response.failedCount} files';
+      }
     } catch (e) {
       log.e('BitDrive: Download error: $e');
       error = e.toString();

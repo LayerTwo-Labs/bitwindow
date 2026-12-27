@@ -59,7 +59,7 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
 Future<void> _pumpMyFiles(WidgetTester tester, {required bool phone}) async {
   SailStyleValues.phoneLayoutOverride = phone;
   addTearDown(() => tester.pumpWidget(const SizedBox()));
-  await tester.pumpSailPage(const BitDriveTab());
+  await tester.pumpSailPage(const BitDriveTab(), style: SailThemeStyle.classic);
   await tester.pump();
   await tester.tap(find.text('My Files'));
   await tester.pump();
@@ -91,9 +91,9 @@ void main() {
     await _pumpMyFiles(tester, phone: true);
 
     expect(tester.takeException(), isNull);
-    final title = tester.getRect(find.text('Your files stored on ${activeTicker.name}'));
-    final scan = tester.getRect(find.widgetWithText(SailButton, 'Scan for new'));
-    final download = tester.getRect(find.widgetWithText(SailButton, 'Download all'));
+    final title = tester.getRect(find.text('Your Files Stored on ${activeTicker.name}'));
+    final scan = tester.getRect(find.widgetWithText(SailButton, 'Scan for New'));
+    final download = tester.getRect(find.widgetWithText(SailButton, 'Download All'));
     expect(scan.top, greaterThan(title.bottom));
     expect(scan.left, title.left);
     expect(download.left, greaterThan(scan.right));
@@ -123,7 +123,7 @@ void main() {
   testWidgets('on a phone the Store tab stacks the steps above the form', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const BitDriveTab());
+    await tester.pumpSailPage(const BitDriveTab(), style: SailThemeStyle.classic);
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pump();
@@ -131,7 +131,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final why = tester.getRect(find.text('Why Use BitDrive?'));
-    final form = tester.getRect(find.text('What do you want to store?'));
+    final form = tester.getRect(find.text('What Do You Want to Store?'));
     expect(form.top, greaterThan(why.bottom));
     expect(form.left, closeTo(tester.getRect(find.text('How It Works')).left, 1));
   });
@@ -174,7 +174,7 @@ void main() {
   testWidgets('the desktop puts Store and My Files in a segmented control under the strip', (tester) async {
     SailStyleValues.phoneLayoutOverride = false;
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const BitDriveTab());
+    await tester.pumpSailPage(const BitDriveTab(), style: SailThemeStyle.classic);
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     await tester.pump();
 
@@ -188,10 +188,10 @@ void main() {
   testWidgets('on the desktop Download all sits in the "…" menu of My Files', (tester) async {
     await _pumpMyFiles(tester, phone: false);
 
-    expect(find.widgetWithText(SailButton, 'Scan for new'), findsOneWidget);
-    expect(find.text('Download all'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Scan for New'), findsOneWidget);
+    expect(find.text('Download All'), findsNothing);
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pumpAndSettle();
-    expect(find.text('Download all'), findsOneWidget);
+    expect(find.text('Download All'), findsOneWidget);
   });
 }
