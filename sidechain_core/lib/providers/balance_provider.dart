@@ -94,6 +94,12 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
 
   Iterable<RPCConnection> get _otherConnections => connections.where((rpc) => rpc != mainConnection);
 
+  /// True once a read of [rpc] worked.
+  bool reportedFor(RPCConnection rpc) => _reported.contains(rpc);
+
+  /// Why the last read of [rpc] failed, or null.
+  String? errorFor(RPCConnection rpc) => _readErrors[rpc];
+
   // Get balance for specific RPC
   (double confirmed, double pending) balanceFor(RPCConnection rpc) => _balances[rpc] ?? (0.0, 0.0);
 

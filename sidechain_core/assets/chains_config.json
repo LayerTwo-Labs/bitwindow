@@ -1,5 +1,5 @@
 {
-  "version": 37,
+  "version": 38,
   "binaries": {
     "bitcoincore": {
       "type": "core",
@@ -339,7 +339,7 @@
       "name": "Thunder",
       "version": "latest",
       "description": "Large & growing blocksize, plus fraud proofs",
-      "repo_url": "https://github.com/layerTwo-Labs/thunder-rust",
+      "repo_url": "https://github.com/LayerTwo-Labs/thunder-rust",
       "port": 6009,
       "chain_layer": 2,
       "color": "purple",
