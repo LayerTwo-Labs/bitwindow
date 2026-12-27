@@ -2,10 +2,33 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/sidechain_proposal_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/widgets/modern_sidechain_activation.dart';
 import 'package:bitwindow/widgets/network_unavailable_body.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+/// Why the page is not available on a network with no sidechains.
+const NetworkNotice activationNotice = (
+  heading: 'Unlock Sidechain Activation with BIP300',
+  intro:
+      'Sidechain activation is only available on Drivechain-enabled networks (eCash and Signet). '
+      'These networks implement BIP300, which enables trustless two-way pegged sidechains.',
+  sections: [
+    (
+      'What Is Sidechain Activation?',
+      'As a miner, you can propose new sidechains and vote on sidechain proposals. '
+          'Once a proposal receives enough votes, the sidechain becomes active and users can deposit funds.',
+    ),
+    (
+      'How to Enable',
+      '1. Go to Settings\n'
+          '2. Switch to "eCash" or "Signet" network\n'
+          '3. Restart BitWindow\n'
+          '4. Return here to manage sidechain proposals',
+    ),
+  ],
+);
 
 @RoutePage()
 class SidechainActivationManagementPage extends StatelessWidget {
@@ -16,6 +39,12 @@ class SidechainActivationManagementPage extends StatelessWidget {
     final confProvider = GetIt.I.get<BitcoinConfProvider>();
     final theme = SailTheme.of(context);
 
+    if (!theme.isClassic) {
+      return confProvider.networkSupportsSidechains
+          ? const ModernPushedPage(child: ModernSidechainActivation())
+          : const ModernUnavailablePage(title: 'Sidechain Activation', notice: activationNotice);
+    }
+
     if (!confProvider.networkSupportsSidechains) {
       return SailScaffold(
         backgroundColor: theme.colors.background,
@@ -25,25 +54,10 @@ class SidechainActivationManagementPage extends StatelessWidget {
           child: SailCard(
             title: 'Sidechain Activation',
             subtitle: 'Not available on this network',
-            child: const NetworkUnavailableBody(
-              heading: 'Unlock Sidechain Activation with BIP300',
-              intro:
-                  'Sidechain activation is only available on Drivechain-enabled networks (eCash and Signet). '
-                  'These networks implement BIP300, which enables trustless two-way pegged sidechains.',
-              sections: [
-                (
-                  'What is Sidechain Activation?',
-                  'As a miner, you can propose new sidechains and vote on sidechain proposals. '
-                      'Once a proposal receives enough votes, the sidechain becomes active and users can deposit funds.',
-                ),
-                (
-                  'How to Enable',
-                  '1. Go to Settings\n'
-                      '2. Switch to "eCash" or "Signet" network\n'
-                      '3. Restart BitWindow\n'
-                      '4. Return here to manage sidechain proposals',
-                ),
-              ],
+            child: NetworkUnavailableBody(
+              heading: activationNotice.heading,
+              intro: activationNotice.intro,
+              sections: activationNotice.sections,
             ),
           ),
         ),
@@ -98,52 +112,20 @@ class SidechainActivationManagementView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SailText.primary12('Escrow Status (Active Sidechains)'),
-                        const SizedBox(height: SailStyleValues.padding08),
-                        Expanded(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: context.sailTheme.colors.background,
-                              border: Border.all(
-                                color: context.sailTheme.colors.divider,
-                                width: 1.0,
-                              ),
-                              borderRadius: context.sailTheme.chrome.radius,
-                            ),
-                            child: ActiveSidechainsTable(blocks: model.activeSidechains),
-                          ),
-                        ),
-                      ],
+                    child: _TableSection(
+                      title: 'Escrow Status (Active Sidechains)',
+                      child: ActiveSidechainsTable(blocks: model.activeSidechains),
                     ),
                   ),
-                  const SizedBox(width: SailStyleValues.padding12),
+                  const SizedBox.square(dimension: SailStyleValues.padding12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SailText.primary12('Pending Sidechain Proposals'),
-                        const SizedBox(height: SailStyleValues.padding08),
-                        Expanded(
-                          child: Container(
-                            clipBehavior: Clip.antiAlias,
-                            decoration: BoxDecoration(
-                              color: context.sailTheme.colors.background,
-                              border: Border.all(
-                                color: context.sailTheme.colors.divider,
-                                width: 1.0,
-                              ),
-                              borderRadius: context.sailTheme.chrome.radius,
-                            ),
-                            child: PendingSidechainProposalsTable(
-                              proposals: model.sidechainProposals,
-                              activeSlots: model.activeSlots,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: _TableSection(
+                      title: 'Pending Sidechain Proposals',
+                      clip: true,
+                      child: PendingSidechainProposalsTable(
+                        proposals: model.sidechainProposals,
+                        activeSlots: model.activeSlots,
+                      ),
                     ),
                   ),
                 ],
@@ -160,6 +142,57 @@ class SidechainActivationManagementView extends StatelessWidget {
     );
   }
 }
+
+/// A table in a frame, under its title.
+class _TableSection extends StatelessWidget {
+  final String title;
+  final bool clip;
+  final Widget child;
+
+  const _TableSection({required this.title, this.clip = false, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.sailTheme;
+    final frame = BoxDecoration(
+      color: theme.colors.background,
+      border: Border.all(color: theme.colors.divider),
+      borderRadius: theme.chrome.radius,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SailText.primary12(title),
+        const SizedBox(height: SailStyleValues.padding08),
+        Expanded(
+          child: clip
+              ? Container(clipBehavior: Clip.antiAlias, decoration: frame, child: child)
+              : DecoratedBox(decoration: frame, child: child),
+        ),
+      ],
+    );
+  }
+}
+
+/// The value of [column] that the active sidechains sort by.
+Comparable<Object> activeSidechainValue(String column, SidechainOverview? sidechain) => switch (column) {
+  'name' => sidechain?.info.title ?? '',
+  'chaintipTxid' => sidechain?.info.chaintipTxid ?? '',
+  _ => sidechain?.info.slot ?? -1,
+} as Comparable<Object>;
+
+/// The value of [column] that the proposals sort by.
+Comparable<Object> proposalValue(String column, SidechainProposal proposal, {required bool replacement}) =>
+    switch (column) {
+      'voteCount' => proposal.voteCount,
+      'replacement' => replacement ? 1 : 0,
+      'title' => proposal.title,
+      'description' => proposal.description,
+      'age' => proposal.proposalAge,
+      'height' => proposal.proposalHeight,
+      'hash' => proposal.dataHash,
+      _ => proposal.slot,
+    } as Comparable<Object>;
 
 class ActiveSidechainsTable extends StatefulWidget {
   final List<SidechainOverview?> blocks;
@@ -179,13 +212,7 @@ class _ActiveSidechainsTableState extends State<ActiveSidechainsTable> {
   String sortColumn = 'slot';
   bool sortAscending = true;
 
-  Comparable<Object> sortValue(SidechainOverview? sidechain) {
-    return switch (sortColumn) {
-      'name' => sidechain?.info.title ?? '',
-      'chaintipTxid' => sidechain?.info.chaintipTxid ?? '',
-      _ => sidechain?.info.slot ?? -1,
-    } as Comparable<Object>;
-  }
+  Comparable<Object> sortValue(SidechainOverview? sidechain) => activeSidechainValue(sortColumn, sidechain);
 
   void onSort(String column) {
     setState(() {
@@ -254,6 +281,11 @@ class _ActiveSidechainsTableState extends State<ActiveSidechainsTable> {
 }
 
 Future<void> showSidechainActivationManagementModal(BuildContext context) {
+  if (!context.sailTheme.isClassic) {
+    return Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(builder: (_) => const SidechainActivationManagementPage()),
+    );
+  }
   final size = MediaQuery.of(context).size;
 
   return showThemedDialog<void>(
@@ -295,18 +327,8 @@ class _PendingSidechainProposalsTableState extends State<PendingSidechainProposa
 
   bool isReplacement(SidechainProposal proposal) => widget.activeSlots.contains(proposal.slot);
 
-  Comparable<Object> sortValue(SidechainProposal proposal) {
-    return switch (sortColumn) {
-      'voteCount' => proposal.voteCount,
-      'replacement' => isReplacement(proposal) ? 1 : 0,
-      'title' => proposal.title,
-      'description' => proposal.description,
-      'age' => proposal.proposalAge,
-      'height' => proposal.proposalHeight,
-      'hash' => proposal.dataHash,
-      _ => proposal.slot,
-    } as Comparable<Object>;
-  }
+  Comparable<Object> sortValue(SidechainProposal proposal) =>
+      proposalValue(sortColumn, proposal, replacement: isReplacement(proposal));
 
   void onSort(String column) {
     setState(() {

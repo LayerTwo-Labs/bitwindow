@@ -1,6 +1,3 @@
-import 'package:sidechain_core/providers/network_scoped.dart';
-import 'package:sidechain_core/providers/node_mode_provider.dart';
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +6,8 @@ import 'package:logger/logger.dart';
 import 'package:sidechain_core/gen/drivechain/v1/drivechain.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
+import 'package:sidechain_core/providers/network_scoped.dart';
+import 'package:sidechain_core/providers/node_mode_provider.dart';
 import 'package:sidechain_core/providers/sync_provider.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
@@ -36,6 +35,9 @@ class SidechainProvider extends ChangeNotifier implements NetworkScoped {
   List<SidechainOverview?> sidechains = List.filled(256, null);
 
   List<SidechainProposal> sidechainProposals = [];
+
+  /// The wallet that made the deposits of [sidechains].
+  String? depositsWalletId;
 
   bool _isFetching = false;
   bool _fetchAgain = false;
@@ -65,6 +67,7 @@ class SidechainProvider extends ChangeNotifier implements NetworkScoped {
   void clear() {
     sidechains = List.filled(256, null);
     sidechainProposals = [];
+    depositsWalletId = null;
     _lastWalletId = _walletReader.activeWalletId;
     error = null;
     loaded = false;
@@ -162,7 +165,8 @@ class SidechainProvider extends ChangeNotifier implements NetworkScoped {
       }
       // A chain with no sidechains answers with the list the provider starts
       // from, and the error of the tick before still has to go.
-      if (changed || error != null || !loaded) {
+      if (changed || error != null || !loaded || depositsWalletId != historyWalletId) {
+        depositsWalletId = historyWalletId;
         error = null;
         loaded = true;
         notifyListeners();
