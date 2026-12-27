@@ -1,7 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/check_provider.dart';
-import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -9,6 +9,61 @@ import 'package:sail_ui/sail_ui.dart';
 // The smallest amount the wallet sends to one address.
 const _minSats = 546;
 const _maxSats = 21000000 * 100000000;
+
+/// Creates a check of the active wallet, and asks for the password of a locked wallet.
+class CreateCheckModel extends BaseViewModel {
+  final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
+  final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
+  bool creating = false;
+  String? failure;
+
+  void clearFailure() => _fail(null);
+
+  void _fail(String? text) {
+    if (failure != text) {
+      failure = text;
+      notifyListeners();
+    }
+  }
+
+  /// Returns the id of a new check for [amountText] in [unit], or null after [failure] or a cancelled password.
+  Future<int?> create(BuildContext context, String amountText, BitcoinUnit unit) async {
+    final text = amountText.trim();
+    if (text.isEmpty) {
+      _fail('Please enter an amount');
+      return null;
+    }
+    final sats = parseAmount(text, unit);
+    if (sats == null || sats < _minSats || sats > _maxSats) {
+      _fail('Please enter a valid amount');
+      return null;
+    }
+
+    creating = true;
+    failure = null;
+    notifyListeners();
+    try {
+      return (await _checkProvider.createCheck(sats)).id.toInt();
+    } catch (e) {
+      if (!e.toString().toLowerCase().contains('wallet is locked')) {
+        _fail(errorText(e));
+        return null;
+      }
+      if (!await _walletReader.isWalletEncrypted()) {
+        _fail('Backend wallet not initialized. Please restart the app.');
+        return null;
+      }
+      if (!context.mounted) {
+        return null;
+      }
+      await showUnlockWalletDialog(context, message: 'Enter your wallet password to create checks');
+      return context.mounted && _walletReader.isWalletUnlocked ? await create(context, amountText, unit) : null;
+    } finally {
+      creating = false;
+      notifyListeners();
+    }
+  }
+}
 
 @RoutePage()
 class CreateCheckPage extends StatelessWidget {
@@ -57,31 +112,28 @@ class _CreateCheckForm extends StatefulWidget {
 }
 
 class _CreateCheckFormState extends State<_CreateCheckForm> {
-  final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
-  final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
+  final CreateCheckModel _model = CreateCheckModel();
   final TextEditingController _amountController = TextEditingController();
-  bool _isCreating = false;
-  String? _error;
 
   @override
   void dispose() {
+    _model.dispose();
     _amountController.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: _model, builder: (context, _) => _form(context));
+
+  Widget _form(BuildContext context) {
+    final error = _model.failure;
     final phone = SailStyleValues.phoneLayout(context);
     final field = SailTextField(
       controller: _amountController,
       hintText: '0.00000000',
       suffix: activeTicker.symbol,
       textFieldType: TextFieldType.bitcoin,
-      onChanged: (_) {
-        if (_error != null) {
-          setState(() => _error = null);
-        }
-      },
+      onChanged: (_) => _model.clearFailure(),
     );
     if (widget.onCreated != null) {
       return SailColumn(
@@ -89,10 +141,10 @@ class _CreateCheckFormState extends State<_CreateCheckForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SailText.secondary13('How much should the check be for?'),
+          SailText.secondary13('How Much Should the Check Be For?'),
           field,
-          if (_error != null) SailInlineError(_error!),
-          SailButton(label: 'Create', loading: _isCreating, onPressed: () async => _createCheck()),
+          if (error != null) SailInlineError(error),
+          SailButton(label: 'Create', loading: _model.creating, onPressed: () async => _createCheck()),
         ],
       );
     }
@@ -101,8 +153,8 @@ class _CreateCheckFormState extends State<_CreateCheckForm> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         phone
-            ? SailText.primary15('How much should the check be for?', bold: true)
-            : SailText.primary24('How much should the check be for?'),
+            ? SailText.primary15('How Much Should the Check Be For?', bold: true)
+            : SailText.primary24('How Much Should the Check Be For?'),
         field,
         SailRow(
           spacing: SailStyleValues.padding08,
@@ -115,82 +167,27 @@ class _CreateCheckFormState extends State<_CreateCheckForm> {
             ),
             SailButton(
               label: 'Create',
-              loading: _isCreating,
+              loading: _model.creating,
               onPressed: () async => _createCheck(),
             ),
           ],
         ),
-        if (_error != null) SailInlineError(_error!),
+        if (error != null) SailInlineError(error),
       ],
     );
   }
 
   Future<void> _createCheck() async {
-    final amountText = _amountController.text.trim();
-    if (amountText.isEmpty) {
-      setState(() => _error = 'Please enter an amount');
+    final id = await _model.create(context, _amountController.text, BitcoinUnit.btc);
+    if (id == null || !mounted) {
       return;
     }
-
-    final btcAmount = double.tryParse(amountText);
-    if (btcAmount == null || btcAmount <= 0) {
-      setState(() => _error = 'Please enter a valid amount');
+    final onCreated = widget.onCreated;
+    if (onCreated != null) {
+      onCreated(id);
       return;
     }
-
-    final sats = btcToSatoshi(btcAmount);
-    if (sats < _minSats || sats > _maxSats) {
-      setState(() => _error = 'Please enter a valid amount');
-      return;
-    }
-
-    setState(() {
-      _isCreating = true;
-      _error = null;
-    });
-
-    try {
-      final check = await _checkProvider.createCheck(sats);
-      if (!mounted) {
-        return;
-      }
-      final onCreated = widget.onCreated;
-      if (onCreated != null) {
-        onCreated(check.id.toInt());
-        return;
-      }
-      await context.router.replace(CheckDetailRoute(checkId: check.id.toInt()));
-    } catch (e) {
-      if (!mounted) {
-        return;
-      }
-
-      if (e.toString().toLowerCase().contains('wallet is locked')) {
-        final isEncrypted = await _walletReader.isWalletEncrypted();
-        if (!mounted) {
-          return;
-        }
-        if (isEncrypted) {
-          await showUnlockWalletDialog(context, message: 'Enter your wallet password to create checks');
-          if (!mounted) {
-            return;
-          }
-          if (_walletReader.isWalletUnlocked) {
-            await _createCheck();
-          }
-        } else {
-          setState(() => _error = 'Backend wallet not initialized. Please restart the app.');
-        }
-      } else {
-        setState(() => _error = errorText(e));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isCreating = false;
-        });
-      }
-    }
+    await context.router.replace(CheckDetailRoute(checkId: id));
   }
 }
 

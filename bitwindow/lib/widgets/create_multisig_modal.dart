@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
-import 'package:sidechain_core/utils/base58.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/base58.dart';
 
 class MultisigKey {
   final String owner;
@@ -140,7 +140,7 @@ class CreateMultisigModal extends StatelessWidget {
                         color: context.sailTheme.colors.error,
                       ),
                     SailCheckbox(
-                      label: 'Do not store on chain (Not recommended)',
+                      label: 'Do Not Store on Chain (Not Recommended)',
                       value: viewModel.shouldNotBroadcast,
                       onChanged: (value) => viewModel.setShouldNotBroadcast(value),
                     ),
@@ -183,7 +183,7 @@ class CreateMultisigModal extends StatelessWidget {
                             ],
                           ),
                           SailSpacing(SailStyleValues.padding04),
-                          SailText.secondary12('Keys added: ${viewModel.keys.length}/${viewModel.n}'),
+                          SailText.secondary12('Keys Added: ${viewModel.keys.length}/${viewModel.n}'),
                           if (viewModel.keys.length >= viewModel.n)
                             SailText.secondary12(
                               'Maximum keys reached',
@@ -341,7 +341,7 @@ class CreateMultisigModal extends StatelessWidget {
                                                 borderRadius: context.sailTheme.chrome.radiusSmall,
                                               ),
                                               child: SailText.secondary12(
-                                                key.isWallet ? 'Wallet Key' : 'External Key',
+                                                key.isWallet ? 'Wallet key' : 'External key',
                                                 color: key.isWallet
                                                     ? context.sailTheme.colors.primary
                                                     : context.sailTheme.colors.orange,
@@ -390,12 +390,16 @@ class CreateMultisigModal extends StatelessWidget {
                           else if (viewModel.canSaveGroup)
                             SailButton(
                               label: 'Save Multisig Group',
-                              onPressed: () => viewModel.saveMultisigGroup(context),
+                              onPressed: () async {
+                                if (await viewModel.saveMultisigGroup() && context.mounted) {
+                                  Navigator.of(context).pop(true);
+                                }
+                              },
                               loading: viewModel.isBusy,
                             )
                           else
                             SailButton(
-                              label: 'Need ${viewModel.keysToAdd} more key(s)',
+                              label: 'Need ${viewModel.keysToAdd} More Key(s)',
                               onPressed: null,
                               disabled: true,
                             ),
@@ -567,10 +571,7 @@ class CreateMultisigModalViewModel extends BaseViewModel {
       return;
     }
 
-    final nameAlreadyUsed = await _isNameAlreadyUsed(nameController.text.trim());
-    if (nameAlreadyUsed) {
-      parameterError = 'A multisig group with this name already exists';
-      notifyListeners();
+    if (!await _nameIsFree()) {
       return;
     }
 
@@ -582,6 +583,47 @@ class CreateMultisigModalViewModel extends BaseViewModel {
     pathController.text = "m/84'/1'/0'/0/0";
     notifyListeners();
     await generatePublicKey();
+  }
+
+  /// Makes the group ready for a key: checks its name, and generates the first key. False when a check fails.
+  Future<bool> startKeys() async {
+    if (currentStep == 0) {
+      await nextStep();
+      return currentStep == 1;
+    }
+    if (!canProceed || !await _nameIsFree()) {
+      return false;
+    }
+    if (ownerController.text.isEmpty || pathController.text.isEmpty) {
+      _fillNextKey();
+      notifyListeners();
+    }
+    return true;
+  }
+
+  /// Clears the key form for an external key, with a free name and the default path.
+  void _fillNextKey() {
+    ownerController.text = _generateUniqueKeyName(baseName: 'ExtKey');
+    pubkeyController.clear();
+    fingerprintController.clear();
+    pathController.text = "m/84'/$coinType/0'";
+  }
+
+  /// Checks the name again, then saves the group.
+  Future<bool> saveCheckedGroup() async => canProceed && await _nameIsFree() && await saveMultisigGroup();
+
+  Future<bool> _nameIsFree() async {
+    if (!await _isNameAlreadyUsed(nameController.text.trim())) {
+      return true;
+    }
+    parameterError = 'A multisig group with this name already exists';
+    notifyListeners();
+    return false;
+  }
+
+  void clearError() {
+    modalError = null;
+    notifyListeners();
   }
 
   void goBack() {
@@ -774,11 +816,7 @@ class CreateMultisigModalViewModel extends BaseViewModel {
     keys.add(key);
 
     if (keys.length < n) {
-      ownerController.text = _generateUniqueKeyName(baseName: 'ExtKey');
-      pubkeyController.clear();
-      fingerprintController.clear();
-
-      pathController.text = "m/84'/$coinType/0'";
+      _fillNextKey();
     } else {
       ownerController.clear();
       pubkeyController.clear();
@@ -800,9 +838,10 @@ class CreateMultisigModalViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> saveMultisigGroup(BuildContext context) async {
+  /// Stores the group. False with [modalError] when it fails.
+  Future<bool> saveMultisigGroup() async {
     if (!canSaveGroup) {
-      return;
+      return false;
     }
 
     try {
@@ -858,13 +897,11 @@ class CreateMultisigModalViewModel extends BaseViewModel {
 
       // Persist the group via backend RPC
       await MultisigStorage.saveGroups([group]);
-
-      if (context.mounted) {
-        Navigator.of(context).pop(true); // Return true to indicate success
-      }
+      return true;
     } catch (e) {
       GetIt.I.get<Logger>().e('Failed to save multisig group: $e');
       modalError = 'Failed to save multisig group: $e';
+      return false;
     } finally {
       setBusy(false);
       notifyListeners();
@@ -905,214 +942,6 @@ class CreateMultisigModalViewModel extends BaseViewModel {
     pubkeyController.dispose();
     pathController.dispose();
     fingerprintController.dispose();
-    super.dispose();
-  }
-}
-
-class ImportMultisigModal extends StatelessWidget {
-  const ImportMultisigModal({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ViewModelBuilder<ImportMultisigModalViewModel>.reactive(
-      viewModelBuilder: () => ImportMultisigModalViewModel(),
-      builder: (context, viewModel, child) {
-        return SailModal(
-          constraints: const BoxConstraints(maxWidth: 600, maxHeight: 700),
-          child: SailCard(
-            withCloseButton: true,
-            title: 'Import Multisig from TXID',
-            subtitle: 'Import a multisig group by providing the transaction ID',
-            error: viewModel.modalError,
-            child: SingleChildScrollView(
-              child: SailColumn(
-                mainAxisSize: MainAxisSize.min,
-                spacing: SailStyleValues.padding16,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!viewModel.hasFoundGroup) ...[
-                    SailTextField(
-                      label: 'Transaction ID',
-                      controller: viewModel.txidController,
-                      hintText: 'Paste the transaction ID containing the multisig data',
-                      size: TextFieldSize.small,
-                    ),
-                    SailButton(
-                      label: 'Fetch Multisig Data',
-                      onPressed: viewModel.canFetch ? () => viewModel.fetchMultisigData() : null,
-                      loading: viewModel.isBusy,
-                    ),
-                  ] else ...[
-                    SailText.primary15('Detected Keys'),
-                    SailText.secondary12(
-                      'The wallet has automatically detected which keys belong to you.',
-                    ),
-                    SailSpacing(SailStyleValues.padding08),
-                    if (viewModel.processedKeys != null)
-                      ...viewModel.processedKeys!.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final key = entry.value;
-                        return SailCard(
-                          shadowSize: ShadowSize.none,
-                          child: SailColumn(
-                            spacing: SailStyleValues.padding08,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SailRow(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  SailText.primary13('${index + 1}. ${key.owner}'),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: key.isWallet
-                                          ? context.sailTheme.colors.primary.withValues(alpha: 0.1)
-                                          : context.sailTheme.colors.text.withValues(alpha: 0.1),
-                                      borderRadius: context.sailTheme.chrome.radiusSmall,
-                                    ),
-                                    child: SailText.secondary12(
-                                      key.isWallet ? 'Wallet Key' : 'External Key',
-                                      color: key.isWallet
-                                          ? context.sailTheme.colors.primary
-                                          : context.sailTheme.colors.text,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SailText.secondary12('Path: ${key.derivationPath}'),
-                              SailText.secondary12('xPub: ${key.xpub.substring(0, 20)}...'),
-                            ],
-                          ),
-                        );
-                      }),
-                    SailSpacing(SailStyleValues.padding16),
-                    SailText.primary13('Group Info:'),
-                    SailText.secondary12('Name: ${viewModel.importedGroup?.name}'),
-                    SailText.secondary12('ID: ${viewModel.importedGroup?.id.toUpperCase()}'),
-                    SailText.secondary12('Required: ${viewModel.importedGroup?.m} of ${viewModel.importedGroup?.n}'),
-                    if (viewModel.processedKeys != null)
-                      SailText.secondary12(
-                        'Wallet controls ${viewModel.processedKeys!.where((k) => k.isWallet).length} of ${viewModel.processedKeys!.length} keys',
-                      ),
-                  ],
-                  SailRow(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (viewModel.hasFoundGroup)
-                        SailButton(
-                          label: 'Back',
-                          onPressed: () async => viewModel.goBack(),
-                          variant: ButtonVariant.ghost,
-                        )
-                      else
-                        Container(),
-                      SailRow(
-                        spacing: SailStyleValues.padding08,
-                        children: [
-                          if (viewModel.hasFoundGroup)
-                            SailButton(
-                              label: 'Import Group',
-                              onPressed: () async => await viewModel.importGroup(context),
-                              loading: viewModel.isBusy,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class ImportMultisigModalViewModel extends BaseViewModel {
-  OrchestratorMultisigLoungeRPC get _multisigLounge => GetIt.I.get<OrchestratorRPC>().multisigLounge;
-  WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
-
-  final TextEditingController txidController = TextEditingController();
-
-  String? modalError;
-  MultisigGroup? importedGroup;
-  List<MultisigKey>? processedKeys; // Keys with is_wallet flags set automatically
-  bool hasFoundGroup = false;
-
-  bool get canFetch => txidController.text.trim().isNotEmpty;
-
-  Future<void> fetchMultisigData() async {
-    try {
-      modalError = null;
-      setBusy(true);
-
-      final txid = txidController.text.trim();
-      final walletId = _walletReader.activeWalletId;
-      if (walletId == null) {
-        throw Exception('No active wallet');
-      }
-
-      final resp = await _multisigLounge.importGroupFromTxid(txid: txid, walletId: walletId);
-
-      final group = MultisigGroup.fromLoungeProto(resp.group, resp.walletKeyIndices.toSet());
-      importedGroup = group;
-      processedKeys = group.keys;
-
-      hasFoundGroup = true;
-    } catch (e) {
-      modalError = 'Failed to fetch multisig data: $e';
-    } finally {
-      setBusy(false);
-      notifyListeners();
-    }
-  }
-
-  void goBack() {
-    hasFoundGroup = false;
-    importedGroup = null;
-    processedKeys = null;
-    modalError = null;
-    notifyListeners();
-  }
-
-  Future<void> importGroup(BuildContext context) async {
-    if (importedGroup == null || processedKeys == null) {
-      return;
-    }
-
-    try {
-      modalError = null;
-      setBusy(true);
-
-      final updatedGroup = {
-        'id': importedGroup!.id,
-        'name': importedGroup!.name,
-        'n': importedGroup!.n,
-        'm': importedGroup!.m,
-        'keys': processedKeys!.map((key) => key.toJson()).toList(),
-        'created': importedGroup!.created,
-        'txid': txidController.text.trim(), // Include the TXID from import
-      };
-
-      // Persist via backend RPC
-      final group = MultisigGroup.fromJson(updatedGroup);
-      await MultisigStorage.saveGroups([group]);
-
-      if (context.mounted) {
-        Navigator.of(context).pop(true);
-      }
-    } catch (e) {
-      modalError = 'Failed to import group: $e';
-    } finally {
-      setBusy(false);
-      notifyListeners();
-    }
-  }
-
-  @override
-  void dispose() {
-    txidController.dispose();
     super.dispose();
   }
 }
