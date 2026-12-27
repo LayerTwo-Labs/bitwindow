@@ -1,12 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
-import 'package:truthcoin/routing/open_market.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
+import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/routing/router.dart';
+import 'package:truthcoin/widgets/modern/modern_trade_parts.dart';
 
 class TruthcoinWidgetCatalog {
   static final Map<String, HomepageWidgetInfo> _widgets = {
@@ -31,7 +32,7 @@ class TruthcoinWidgetCatalog {
                         pending: formatter.formatBTC(model.pendingBalance),
                         loading: LoadingDetails(
                           enabled: !model.balanceInitialized,
-                          description: 'Waiting for truthcoin to boot...',
+                          description: 'Waiting for Truthcoin to boot...',
                         ),
                       )
                     : SailColumn(
@@ -40,7 +41,7 @@ class TruthcoinWidgetCatalog {
                         children: [
                           SailSkeletonizer(
                             enabled: !model.balanceInitialized,
-                            description: 'Waiting for truthcoin to boot...',
+                            description: 'Waiting for Truthcoin to boot...',
                             child: SailText.primary24(
                               formatter.formatBTC(model.totalBalance),
                               bold: true,
@@ -89,7 +90,7 @@ class TruthcoinWidgetCatalog {
                       SailTextField(
                         loading: LoadingDetails(
                           enabled: model.receiveAddress == null,
-                          description: 'Waiting for truthcoin to boot...',
+                          description: 'Waiting for Truthcoin to boot...',
                         ),
                         controller: TextEditingController(text: model.receiveAddress),
                         hintText: 'Generating deposit address...',
@@ -121,7 +122,7 @@ class TruthcoinWidgetCatalog {
               child: SailColumn(
                 spacing: SailStyleValues.padding16,
                 children: [
-                  SailText.secondary15('Pay to'),
+                  SailText.secondary15('Pay To'),
                   SailTextField(
                     controller: model.bitcoinAddressController,
                     hintText: sendAddressHint(model.sidechainName),
@@ -210,7 +211,7 @@ class BalanceRow extends StatelessWidget {
             SailText.secondary15(label),
             SailSkeletonizer(
               enabled: loading,
-              description: 'Waiting for truthcoin to boot...',
+              description: 'Waiting for Truthcoin to boot...',
               child: SailText.secondary15(formatter.formatBTC(amount)),
             ),
           ],
@@ -419,67 +420,106 @@ class _MarketSummaryWidget extends StatelessWidget {
 
         return ListenableBuilder(
           listenable: formatter,
-          builder: (context, _) => SailCard(
-            title: 'Top Markets',
-            child: model.isLoading
-                ? SailSkeletonizer(
-                    enabled: true,
-                    description: 'Loading markets...',
-                    child: SailText.primary15('Loading...'),
-                  )
-                : model.topMarkets.isEmpty
-                ? SailColumn(
-                    children: [
-                      SailText.secondary15('No markets yet'),
-                      const SizedBox(height: 8),
-                      SailButton(
-                        plainLabel: true,
-                        label: 'Create market',
-                        small: true,
-                        onPressed: () async {
-                          await openMarketsRoute(const MarketCreationRoute());
-                        },
-                      ),
-                    ],
-                  )
-                : SailColumn(
-                    spacing: SailStyleValues.padding08,
-                    children: [
-                      ...model.topMarkets
-                          .take(3)
-                          .map(
-                            (market) => GestureDetector(
-                              onTap: () => openMarketsRoute(MarketDetailRoute(marketId: market.marketId)),
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                child: SailRow(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: SailText.primary13(
-                                        market.title.length > 30 ? '${market.title.substring(0, 30)}...' : market.title,
+          builder: (context, _) => !context.sailTheme.isClassic
+              ? _ModernTopMarkets(model: model)
+              : SailCard(
+                  title: 'Top Markets',
+                  child: model.isLoading
+                      ? SailSkeletonizer(
+                          enabled: true,
+                          description: 'Loading markets...',
+                          child: SailText.primary15('Loading...'),
+                        )
+                      : model.topMarkets.isEmpty
+                      ? SailColumn(
+                          children: [
+                            SailText.secondary15('No markets yet'),
+                            const SizedBox(height: 8),
+                            SailButton(
+                              plainLabel: true,
+                              label: 'Create Market',
+                              small: true,
+                              onPressed: () async {
+                                await openMarketsRoute(const MarketCreationRoute());
+                              },
+                            ),
+                          ],
+                        )
+                      : SailColumn(
+                          spacing: SailStyleValues.padding08,
+                          children: [
+                            ...model.topMarkets
+                                .take(3)
+                                .map(
+                                  (market) => GestureDetector(
+                                    onTap: () => openMarketsRoute(MarketDetailRoute(marketId: market.marketId)),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(8),
+                                      child: SailRow(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: SailText.primary13(
+                                              market.title.length > 30
+                                                  ? '${market.title.substring(0, 30)}...'
+                                                  : market.title,
+                                            ),
+                                          ),
+                                          SailText.secondary12(formatter.formatSats(market.volumeSats)),
+                                        ],
                                       ),
                                     ),
-                                    SailText.secondary12(formatter.formatSats(market.volumeSats)),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                            const SailSeparator(),
+                            SailButton(
+                              plainLabel: true,
+                              label: 'View All Markets',
+                              small: true,
+                              onPressed: () async {
+                                await openMarketsRoute(const MarketExplorerRoute());
+                              },
                             ),
-                          ),
-                      const SailSeparator(),
-                      SailButton(
-                        plainLabel: true,
-                        label: 'View all markets',
-                        small: true,
-                        onPressed: () async {
-                          await openMarketsRoute(const MarketExplorerRoute());
-                        },
-                      ),
-                    ],
-                  ),
-          ),
+                          ],
+                        ),
+                ),
         );
       },
+    );
+  }
+}
+
+class _ModernTopMarkets extends StatelessWidget {
+  final _MarketSummaryViewModel model;
+
+  const _ModernTopMarkets({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final markets = model.topMarkets;
+    if (markets.isEmpty && !model.isLoading) {
+      return ModernCard(
+        title: 'Top Markets',
+        trailing: ModernLink('Create Market', onTap: () => openMarketsRoute(const MarketCreationRoute())),
+        child: const ModernEmpty('No markets yet'),
+      );
+    }
+    return ModernCard(
+      title: 'Top Markets',
+      trailing: ModernLink('View All Markets', onTap: () => openMarketsRoute(const MarketExplorerRoute())),
+      child: markets.isEmpty
+          ? const ModernSkeletonRows(description: 'Loading markets...')
+          : Column(
+              children: [
+                for (final market in markets.take(3))
+                  ModernRow(
+                    icon: SailSVGAsset.scale,
+                    title: market.title,
+                    subtitle: 'Volume ${GetIt.I<FormatterProvider>().formatSats(market.volumeSats)}',
+                    onTap: () => openMarketsRoute(MarketDetailRoute(marketId: market.marketId)),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -519,54 +559,93 @@ class _PositionsSummaryWidget extends StatelessWidget {
 
         return ListenableBuilder(
           listenable: formatter,
-          builder: (context, _) => SailCard(
-            title: 'Your Positions',
-            error: model.positionsError,
-            child: model.isLoading
-                ? SailSkeletonizer(
-                    enabled: true,
-                    description: 'Loading positions...',
-                    child: SailText.primary15('Loading...'),
-                  )
-                : model.holdings == null || model.holdings!.positions.isEmpty
-                ? SailText.secondary15('No positions yet')
-                : SailColumn(
-                    spacing: SailStyleValues.padding08,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SailRow(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          SailText.secondary13('Active Markets'),
-                          SailText.primary15(model.holdings!.activeMarkets.toString(), bold: true),
-                        ],
-                      ),
-                      SailRow(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          SailText.secondary13('Total Value'),
-                          SailText.primary15(
-                            formatter.formatSats(model.holdings!.totalValueSats),
-                            bold: true,
-                          ),
-                        ],
-                      ),
-                      SailRow(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          SailText.secondary13('Unrealized P&L'),
-                          SailText.primary15(
-                            '${model.holdings!.totalUnrealizedPnl >= 0 ? '+' : ''}${model.holdings!.totalPnlPercent.toStringAsFixed(1)}%',
-                            bold: true,
-                            color: model.holdings!.hasProfits ? theme.colors.success : theme.colors.error,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-          ),
+          builder: (context, _) => !context.sailTheme.isClassic
+              ? _ModernPositions(model: model)
+              : SailCard(
+                  title: 'Your Positions',
+                  error: model.positionsError,
+                  child: model.isLoading
+                      ? SailSkeletonizer(
+                          enabled: true,
+                          description: 'Loading positions...',
+                          child: SailText.primary15('Loading...'),
+                        )
+                      : model.holdings == null || model.holdings!.positions.isEmpty
+                      ? SailText.secondary15('No positions yet')
+                      : SailColumn(
+                          spacing: SailStyleValues.padding08,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SailRow(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                SailText.secondary13('Active Markets'),
+                                SailText.primary15(model.holdings!.activeMarkets.toString(), bold: true),
+                              ],
+                            ),
+                            SailRow(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                SailText.secondary13('Total Value'),
+                                SailText.primary15(
+                                  formatter.formatSats(model.holdings!.totalValueSats),
+                                  bold: true,
+                                ),
+                              ],
+                            ),
+                            SailRow(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                SailText.secondary13('Unrealized P&L'),
+                                SailText.primary15(
+                                  '${model.holdings!.totalUnrealizedPnl >= 0 ? '+' : ''}${model.holdings!.totalPnlPercent.toStringAsFixed(1)}%',
+                                  bold: true,
+                                  color: model.holdings!.hasProfits ? theme.colors.success : theme.colors.error,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                ),
         );
       },
+    );
+  }
+}
+
+class _ModernPositions extends StatelessWidget {
+  final _PositionsSummaryViewModel model;
+
+  const _ModernPositions({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final holdings = model.holdings;
+    return ModernCard(
+      title: 'Your Positions',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (model.positionsError case final error?) ModernCardError(error),
+          if (holdings != null && holdings.positions.isNotEmpty) ...[
+            ModernValueRow('Active Markets', '${holdings.activeMarkets}'),
+            ModernValueRow('Total Value', GetIt.I<FormatterProvider>().formatSats(holdings.totalValueSats)),
+            ModernValueRow(
+              'Unrealized P&L',
+              '${holdings.totalUnrealizedPnl >= 0 ? '+' : ''}${holdings.totalPnlPercent.toStringAsFixed(1)}%',
+              color: switch (holdings.totalUnrealizedPnl) {
+                > 0 => colors.success,
+                < 0 => colors.error,
+                _ => null,
+              },
+            ),
+          ] else if (model.isLoading)
+            const ModernSkeletonRows(description: 'Loading positions...', count: 1)
+          else if (model.positionsError == null)
+            const ModernEmpty('No positions yet'),
+        ],
+      ),
     );
   }
 }
@@ -619,6 +698,8 @@ class _VotingStatusWidget extends StatelessWidget {
       viewModelBuilder: () => _VotingStatusViewModel(),
       onViewModelReady: (model) => model.init(),
       builder: (context, model, child) {
+        if (!context.sailTheme.isClassic) return _ModernVotingStatus(model: model);
+
         final theme = SailTheme.of(context);
 
         return SailCard(
@@ -683,7 +764,7 @@ class _VotingStatusWidget extends StatelessWidget {
                     const SailSeparator(),
                     SailButton(
                       plainLabel: true,
-                      label: 'Go to voting',
+                      label: 'Go to Voting',
                       small: true,
                       onPressed: () async {
                         await openHomeTab(const VotingDashboardRoute());
@@ -693,6 +774,46 @@ class _VotingStatusWidget extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+class _ModernVotingStatus extends StatelessWidget {
+  final _VotingStatusViewModel model;
+
+  const _ModernVotingStatus({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    Future<void> openVoting() => openHomeTab(const VotingDashboardRoute());
+    final loaded = model.slotStatus != null || model.currentPeriod != null;
+    return ModernCard(
+      title: 'Voting Status',
+      trailing: ModernLink('Go to Voting', onTap: openVoting),
+      child: model.isLoading && !loaded
+          ? const ModernSkeletonRows(description: 'Loading voting info...', count: 1)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (model.slotStatus case final status?)
+                  ModernValueRow(
+                    'Current Period',
+                    status.currentPeriodName.isEmpty ? '${status.currentPeriod}' : status.currentPeriodName,
+                  ),
+                if (model.currentPeriod case final period?) ...[
+                  ModernValueRow('Status', period.status),
+                  ModernValueRow('Decisions', '${period.decisions.length}'),
+                  ModernValueRow('Participation', period.stats.participationPercent),
+                ],
+                if (model.pendingVotesCount > 0)
+                  ModernRow(
+                    icon: SailSVGAsset.badgeCheck,
+                    accent: true,
+                    title: plural(model.pendingVotesCount, 'pending vote'),
+                    onTap: openVoting,
+                  ),
+              ],
+            ),
     );
   }
 }

@@ -20,7 +20,7 @@ void main() {
   });
 
   bool importDisabled(WidgetTester tester) =>
-      tester.widget<SailButton>(find.widgetWithText(SailButton, 'Import key')).disabled;
+      tester.widget<SailButton>(find.widgetWithText(SailButton, 'Import Key')).disabled;
 
   test('names what is wrong with a key', () {
     expect(privateKeyProblem(''), isNull);
@@ -31,17 +31,17 @@ void main() {
 
   testWidgets('imports a valid key and shows its address', (tester) async {
     await tester.pumpSailPage(const ImportKeyDialog());
-    expect(find.textContaining('does not back up this key'), findsOneWidget);
+    expect(find.textContaining('Does Not Back Up This Key'), findsOneWidget);
     expect(importDisabled(tester), true);
 
     await tester.enterText(find.byType(EditableText), key);
     await tester.pump();
     expect(importDisabled(tester), false);
 
-    await tester.tap(find.text('Import key'));
+    await tester.tap(find.text('Import Key'));
     await tester.pumpAndSettle();
     expect(rpc.lastImportedKey, key);
-    expect(find.text('Key imported'), findsOneWidget);
+    expect(find.text('Key Imported'), findsOneWidget);
     expect(find.text('tb1qimportedaddress'), findsOneWidget);
   });
 
@@ -50,10 +50,10 @@ void main() {
     await tester.pumpSailPage(const ImportKeyDialog());
     await tester.enterText(find.byType(EditableText), key);
     await tester.pump();
-    await tester.tap(find.text('Import key'));
+    await tester.tap(find.text('Import Key'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Key imported'), findsOneWidget);
+    expect(find.text('Key Imported'), findsOneWidget);
     expect(find.text('tb1qimportedaddress'), findsOneWidget);
     expect(find.textContaining('Failed to refresh the wallet'), findsOneWidget);
   });
@@ -72,11 +72,11 @@ void main() {
     await tester.pumpSailPage(const ImportKeyDialog());
     await tester.enterText(find.byType(EditableText), key);
     await tester.pump();
-    await tester.tap(find.text('Import key'));
+    await tester.tap(find.text('Import Key'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('The node refused the key'), findsOneWidget);
-    expect(find.text('Key imported'), findsNothing);
+    expect(find.text('Key Imported'), findsNothing);
   });
 }
 

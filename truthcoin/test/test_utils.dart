@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/sail_test_page.dart';
-import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
@@ -34,6 +34,7 @@ Future<void> _setDeviceSize() async {
 }
 
 extension TestExtension on WidgetTester {
+  /// Pumps [child] in the Classic look. See modern_harness.dart for the Modern one.
   Future<void> pumpSailPage(
     Widget child,
   ) async {
@@ -43,6 +44,12 @@ extension TestExtension on WidgetTester {
     await pumpWidget(
       SailApp(
         dense: false,
+        look: const SailAppLook(
+          theme: SailThemeValues.light,
+          font: SailFontValues.inter,
+          fontScale: 1,
+          style: SailThemeStyle.classic,
+        ),
         builder: (context) {
           return MaterialApp(home: SailTestPage(child: child));
         },

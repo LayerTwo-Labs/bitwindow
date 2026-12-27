@@ -39,6 +39,7 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, 'Send Votecoin'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('245,000 Votecoin'), findsOneWidget);
+    expect(find.text('Check the transfer before it goes to the chain.'), findsOneWidget);
     await tester.tap(find.text('Confirm send'));
     await tester.pump(const Duration(milliseconds: 500));
 

@@ -13,6 +13,64 @@ String? privateKeyProblem(String text) {
   return null;
 }
 
+const String importKeyHelp = 'Add one raw key to this wallet, such as the key of a genesis Votecoin holder.';
+const String keyImportedText =
+    'The wallet now signs for this address. Its coins and Votecoin show after the next block.';
+const String keyBackupTitle = 'Your Seed Phrase Does Not Back Up This Key';
+const String keyBackupText = 'Keep the key itself safe. A wallet restored from the seed alone loses this address.';
+
+/// The import of one raw private key.
+class ImportKeyModel extends ChangeNotifier {
+  late final TextEditingController key = TextEditingController()..addListener(notifyListeners);
+  bool importing = false;
+  String? error;
+
+  /// The address of the imported key.
+  String? address;
+  bool _disposed = false;
+
+  bool get valid => _keyPattern.hasMatch(key.text.trim());
+  String? get problem => privateKeyProblem(key.text);
+
+  void clearError() {
+    error = null;
+    notifyListeners();
+  }
+
+  Future<void> import() async {
+    importing = true;
+    error = null;
+    notifyListeners();
+    final rpc = GetIt.I.get<TruthcoinRPC>();
+    String? imported;
+    String? failure;
+    try {
+      imported = await rpc.importPrivateKey(key.text);
+      // The node finds the coins of the key on its next wallet update.
+      try {
+        await rpc.refreshWallet();
+      } catch (e) {
+        failure = 'Failed to refresh the wallet: ${extractConnectException(e)}';
+      }
+    } catch (e) {
+      failure = 'The node refused the key: ${extractConnectException(e)}';
+    }
+    if (_disposed) return;
+    if (imported != null) key.clear();
+    address = imported;
+    error = failure;
+    importing = false;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    key.dispose();
+    super.dispose();
+  }
+}
+
 /// Opens the import form. Answers the imported address, or null on cancel.
 Future<String?> showImportKeyDialog(BuildContext context) {
   return showThemedDialog<String>(context: context, builder: (context) => const ImportKeyDialog());
@@ -27,60 +85,26 @@ class ImportKeyDialog extends StatefulWidget {
 }
 
 class _ImportKeyDialogState extends State<ImportKeyDialog> {
-  final TextEditingController _controller = TextEditingController();
-  bool _importing = false;
-  String? _error;
-  String? _address;
-
-  bool get _valid => _keyPattern.hasMatch(_controller.text.trim());
-
-  Future<void> _import() async {
-    setState(() {
-      _importing = true;
-      _error = null;
-    });
-    final rpc = GetIt.I.get<TruthcoinRPC>();
-    try {
-      final address = await rpc.importPrivateKey(_controller.text);
-      // The node finds the coins of the key on its next wallet update.
-      String? refreshError;
-      try {
-        await rpc.refreshWallet();
-      } catch (e) {
-        refreshError = 'Failed to refresh the wallet: ${extractConnectException(e)}';
-      }
-      if (!mounted) return;
-      _controller.clear();
-      setState(() {
-        _address = address;
-        _error = refreshError;
-        _importing = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'The node refused the key: ${extractConnectException(e)}';
-        _importing = false;
-      });
-    }
-  }
+  final ImportKeyModel _model = ImportKeyModel();
 
   @override
   void dispose() {
-    _controller.dispose();
+    _model.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final address = _address;
+  Widget build(BuildContext context) => ListenableBuilder(listenable: _model, builder: (context, _) => _form(context));
+
+  Widget _form(BuildContext context) {
+    final address = _model.address;
 
     if (address != null) {
       return SailDialog(
-        title: 'Key imported',
-        subtitle: 'The wallet now signs for this address. Its coins and Votecoin show after the next block.',
+        title: 'Key Imported',
+        subtitle: keyImportedText,
         maxWidth: 480,
-        error: _error,
+        error: _model.error,
         actions: [
           SailButton(plainLabel: true, label: 'Done', onPressed: () async => Navigator.of(context).pop(address)),
         ],
@@ -89,10 +113,10 @@ class _ImportKeyDialogState extends State<ImportKeyDialog> {
     }
 
     return SailDialog(
-      title: 'Import private key',
-      subtitle: 'Add one raw key to this wallet, such as the key of a genesis Votecoin holder.',
+      title: 'Import Private Key',
+      subtitle: importKeyHelp,
       maxWidth: 480,
-      error: _error,
+      error: _model.error,
       actions: [
         SailButton(
           plainLabel: true,
@@ -102,10 +126,10 @@ class _ImportKeyDialogState extends State<ImportKeyDialog> {
         ),
         SailButton(
           plainLabel: true,
-          label: 'Import key',
-          loading: _importing,
-          disabled: !_valid,
-          onPressed: _import,
+          label: 'Import Key',
+          loading: _model.importing,
+          disabled: !_model.valid,
+          onPressed: () async => _model.import(),
         ),
       ],
       child: SailColumn(
@@ -113,24 +137,21 @@ class _ImportKeyDialogState extends State<ImportKeyDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SailTextField(
-            controller: _controller,
-            label: 'Private key',
+            controller: _model.key,
+            label: 'Private Key',
             hintText: '64 hex characters',
             monospace: true,
             obscureText: true,
             suffixWidget: PasteButton(
-              onPaste: (text) {
-                _controller.text = text.trim();
-                setState(() {});
-              },
+              onPaste: (text) => _model.key.text = text.trim(),
             ),
-            onChanged: (_) => setState(() => _error = null),
+            onChanged: (_) => _model.clearError(),
           ),
-          if (privateKeyProblem(_controller.text) case final problem?) SailInlineError(problem),
+          if (_model.problem case final problem?) SailInlineError(problem),
           const SailAlert(
             variant: SailAlertVariant.warning,
-            title: 'Your seed phrase does not back up this key',
-            description: 'Keep the key itself safe. A wallet restored from the seed alone loses this address.',
+            title: keyBackupTitle,
+            description: keyBackupText,
           ),
         ],
       ),

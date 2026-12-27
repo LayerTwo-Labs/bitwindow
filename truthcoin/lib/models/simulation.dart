@@ -354,9 +354,9 @@ int _half(List<String> names) => math.max(1, names.length ~/ 2);
 
 /// Vote patterns to fill a period with. Each gives a row per voter that repeats over the decisions.
 final simFills = <(String, List<List<double?>> Function(int voters, math.Random random))>[
-  ('All agree', (voters, _) => [for (var i = 0; i < voters; i++) _truth]),
-  ('Last voter disagrees', (voters, _) => [for (var i = 0; i < voters; i++) i == voters - 1 ? _lie : _truth]),
-  ('Half disagree', (voters, _) => [for (var i = 0; i < voters; i++) i < (voters + 1) ~/ 2 ? _truth : _lie]),
+  ('All Agree', (voters, _) => [for (var i = 0; i < voters; i++) _truth]),
+  ('Last Voter Disagrees', (voters, _) => [for (var i = 0; i < voters; i++) i == voters - 1 ? _lie : _truth]),
+  ('Half Disagree', (voters, _) => [for (var i = 0; i < voters; i++) i < (voters + 1) ~/ 2 ? _truth : _lie]),
   (
     'Random',
     (voters, random) => [
@@ -370,9 +370,9 @@ const simDefaultVoters = ['Alice', 'Bob', 'Carol', 'Marc'];
 
 /// Scenarios to start from, each made for the voters it is given.
 final simPresets = <(String, SimScenario Function(List<String> names))>[
-  ('Honest majority', (names) => _liars(names, math.max(1, names.length ~/ 4), 20)),
-  ('51% liars', (names) => _liars(names, _half(names), 51)),
-  ('Colluding minority', (names) => _liars(names, _half(names), 35)),
+  ('Honest Majority', (names) => _liars(names, math.max(1, names.length ~/ 4), 20)),
+  ('51% Liars', (names) => _liars(names, _half(names), 51)),
+  ('Colluding Minority', (names) => _liars(names, _half(names), 35)),
   (
     'Abstainers',
     (names) {
@@ -392,7 +392,7 @@ final simPresets = <(String, SimScenario Function(List<String> names))>[
     },
   ),
   (
-    'One whale',
+    'One Whale',
     (names) => _binary(
       [
         for (final (i, name) in names.indexed)
@@ -402,6 +402,6 @@ final simPresets = <(String, SimScenario Function(List<String> names))>[
       [for (var i = 0; i < names.length; i++) i == 0 ? _lie : _truth],
     ),
   ),
-  ('Tied vote', (names) => _liars(names, _half(names), 50)),
-  ('Late revealers', (names) => _liars(names, _half(names), 40, late: true)),
+  ('Tied Vote', (names) => _liars(names, _half(names), 50)),
+  ('Late Revealers', (names) => _liars(names, _half(names), 40, late: true)),
 ];

@@ -125,11 +125,17 @@ class TruthcoinModule extends SidechainModule {
   Map<String, HomepageWidgetInfo> get widgetCatalog => TruthcoinWidgetCatalog.getCatalogMap();
 
   @override
+  List<ChainAction> get homeActions => const [
+    ChainAction(label: 'Markets', icon: SailSVGAsset.scatterChart, chainTab: 0),
+    ChainAction(label: 'Voting', icon: SailSVGAsset.badgeCheck, chainTab: 2),
+  ];
+
+  @override
   List<ShellTab> get tabs => const [
     ShellTab(label: 'Markets', route: MarketsTabRoute()),
-    ShellTab(label: 'Portfolio', route: PortfolioRoute()),
+    ShellTab(label: 'Portfolio', route: PortfolioRoute(), modernIcon: SailSVGAsset.wallet),
     ShellTab(label: 'Voting', route: VotingDashboardRoute()),
-    ShellTab(label: 'Channels', route: ChannelsRoute()),
+    ShellTab(label: 'Channels', route: ChannelsRoute(), modernIcon: SailSVGAsset.arrowRightLeft),
   ];
 
   @override

@@ -7,6 +7,7 @@ import 'package:truthcoin/providers/price_history_provider.dart';
 
 const double _axisWidth = 44;
 const double _labelHeight = 22;
+const String _emptyText = 'The chart fills as the price moves';
 
 /// The chance range a chart shows, snapped to steps of 5 percent.
 (double, double) chartBounds(List<PricePoint> points) {
@@ -36,6 +37,9 @@ class PriceChart extends StatefulWidget {
   /// Writes a price for the axis and the tooltip. Null writes a percent.
   final String Function(double price)? formatPrice;
 
+  /// Draws the line alone, with no axis, grid, fill or tooltip.
+  final bool plain;
+
   const PriceChart({
     super.key,
     required this.points,
@@ -43,6 +47,7 @@ class PriceChart extends StatefulWidget {
     this.height = 220,
     this.onHover,
     this.formatPrice,
+    this.plain = false,
   });
 
   @override
@@ -83,6 +88,13 @@ class _PriceChartState extends State<PriceChart> {
     final theme = SailTheme.of(context);
     final points = widget.points;
 
+    if (points.length < 2 && widget.plain) {
+      return SizedBox(
+        height: widget.height,
+        child: const Center(child: ModernEmpty(_emptyText)),
+      );
+    }
+
     if (points.length < 2) {
       return Container(
         height: widget.height,
@@ -91,7 +103,7 @@ class _PriceChartState extends State<PriceChart> {
           color: theme.colors.formField,
           borderRadius: theme.chrome.radius,
         ),
-        child: SailText.secondary12('The chart fills as the price moves'),
+        child: SailText.secondary12(_emptyText),
       );
     }
 
@@ -105,8 +117,8 @@ class _PriceChartState extends State<PriceChart> {
       height: widget.height,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final plotWidth = math.max(1.0, constraints.maxWidth - _axisWidth);
-          final plotHeight = widget.height - _labelHeight;
+          final plotWidth = math.max(1.0, constraints.maxWidth - (widget.plain ? 0 : _axisWidth));
+          final plotHeight = widget.height - (widget.plain ? 0 : _labelHeight);
           final first = points.first.at.millisecondsSinceEpoch;
           final millis = math.max(1, points.last.at.millisecondsSinceEpoch - first);
           double xOf(PricePoint point) => (point.at.millisecondsSinceEpoch - first) / millis * plotWidth;
@@ -136,31 +148,34 @@ class _PriceChartState extends State<PriceChart> {
                         low: low,
                         high: high,
                         hovered: _hovered,
+                        plain: widget.plain,
                       ),
                       size: Size.infinite,
                     ),
                   ),
                 ),
               ),
-              for (var i = 0; i <= 4; i++)
-                Positioned(
-                  left: plotWidth + 8,
-                  top: plotHeight * i / 4 - 8,
-                  child: SailText.secondary12(
-                    formatPrice == null
-                        ? '${((high - (high - low) * i / 4) * 100).round()}%'
-                        : formatPrice(high - (high - low) * i / 4),
+              if (!widget.plain)
+                for (var i = 0; i <= 4; i++)
+                  Positioned(
+                    left: plotWidth + 8,
+                    top: plotHeight * i / 4 - 8,
+                    child: SailText.secondary12(
+                      formatPrice == null
+                          ? '${((high - (high - low) * i / 4) * 100).round()}%'
+                          : formatPrice(high - (high - low) * i / 4),
+                    ),
                   ),
-                ),
-              for (var i = 0; i < 4; i++)
-                Positioned(
-                  left: plotWidth * i / 4,
-                  bottom: 0,
-                  child: SailText.secondary12(
-                    timeFormat.format(points.first.at.add(Duration(milliseconds: (millis * i / 4).round()))),
+              if (!widget.plain)
+                for (var i = 0; i < 4; i++)
+                  Positioned(
+                    left: plotWidth * i / 4,
+                    bottom: 0,
+                    child: SailText.secondary12(
+                      timeFormat.format(points.first.at.add(Duration(milliseconds: (millis * i / 4).round()))),
+                    ),
                   ),
-                ),
-              if (hovered != null)
+              if (hovered != null && !widget.plain)
                 Positioned(
                   left: (xOf(hovered) - 70).clamp(0.0, math.max(0.0, plotWidth - 140)),
                   top: 0,
@@ -200,6 +215,7 @@ class _PriceChartPainter extends CustomPainter {
   final double low;
   final double high;
   final int? hovered;
+  final bool plain;
 
   _PriceChartPainter({
     required this.points,
@@ -210,6 +226,7 @@ class _PriceChartPainter extends CustomPainter {
     required this.low,
     required this.high,
     required this.hovered,
+    required this.plain,
   });
 
   @override
@@ -226,7 +243,7 @@ class _PriceChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
-    for (var i = 0; i <= 4; i++) {
+    for (var i = 0; i <= 4 && !plain; i++) {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
@@ -240,15 +257,17 @@ class _PriceChartPainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [line.withValues(alpha: 0.22), line.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
-    );
+    if (!plain) {
+      canvas.drawPath(
+        fill,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [line.withValues(alpha: 0.22), line.withValues(alpha: 0)],
+          ).createShader(Offset.zero & size),
+      );
+    }
 
     canvas.drawPath(
       path,
@@ -260,6 +279,7 @@ class _PriceChartPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
+    if (plain && hovered == null) return;
     final marked = hovered == null ? points.last : points[hovered!];
     final dot = at(marked);
     if (hovered != null) {
