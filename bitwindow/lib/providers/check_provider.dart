@@ -1,15 +1,14 @@
-import 'package:sidechain_core/providers/network_scoped.dart';
-
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
 import 'package:bitwindow/utils/fee_estimation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show PreviewSendResponse;
+import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:sidechain_core/providers/node_mode_provider.dart';
 import 'package:sidechain_core/providers/sync_provider.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
