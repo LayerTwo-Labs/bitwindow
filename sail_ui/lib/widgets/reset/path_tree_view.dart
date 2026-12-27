@@ -234,7 +234,7 @@ class _PathTreeItemState extends State<_PathTreeItem> {
               ),
               Expanded(
                 child: SailText.secondary12(
-                  '${widget.prefix}${widget.connector}${widget.name}${widget.isDirectory ? Platform.pathSeparator : ''}',
+                  '${widget.prefix}${widget.connector}${widget.name}${widget.isDirectory && !widget.name.endsWith(Platform.pathSeparator) ? Platform.pathSeparator : ''}',
                   monospace: true,
                 ),
               ),

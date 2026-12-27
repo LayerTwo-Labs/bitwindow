@@ -29,6 +29,11 @@ class _CLIConsoleViewState extends State<CLIConsoleView> {
 
   @override
   Widget build(BuildContext context) {
+    final console = _console();
+    return context.sailTheme.isClassic ? console : ModernConsoleCard(child: console);
+  }
+
+  Widget _console() {
     return FutureBuilder<List<ConsoleService>>(
       future: _services,
       builder: (context, snapshot) {

@@ -60,6 +60,32 @@ class ProgressStepTile extends StatelessWidget {
       );
     }
 
+    if (!theme.isClassic) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          spacing: 12,
+          children: [
+            SizedBox.square(
+              dimension: 20,
+              child: isActive ? LoadingIndicator.insideButton(theme.colors.text) : FittedBox(child: iconWidget),
+            ),
+            Expanded(
+              child: ModernText(
+                name,
+                maxLines: 2,
+                color: isFailed
+                    ? theme.colors.error
+                    : isActive || isCompleted
+                    ? theme.colors.text
+                    : theme.colors.textSecondary,
+              ),
+            ),
+            if (timeText.isNotEmpty) ModernText(timeText, size: 14, color: theme.colors.textSecondary),
+          ],
+        ),
+      );
+    }
     return SailRow(
       spacing: SailStyleValues.padding04,
       children: [

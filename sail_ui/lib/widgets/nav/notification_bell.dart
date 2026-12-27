@@ -23,20 +23,23 @@ class NotificationBell extends StatelessWidget {
       icon: SailSVGAsset.bell,
       label: label,
       small: true,
-      onPressed: () async {
-        final bounds = getGlobalBoundsForContext(context);
-        await showSailMenu(
-          context: context,
-          preferredAnchorPoint: label == null ? bounds.bottomRight : bounds.bottomLeft,
-          alignment: label == null ? Alignment.topRight : Alignment.topLeft,
-          menu: SailMenu(
-            width: _panelWidth,
-            items: [_NotificationPanel(provider: provider)],
-          ),
-        );
-      },
+      onPressed: () => showNotificationMenu(context, provider, alignEnd: label == null),
     );
   }
+}
+
+/// Opens the notifications under the widget of [context]. [alignEnd] lines up the right edges, else the left edges.
+Future<void> showNotificationMenu(BuildContext context, NotificationProvider provider, {bool alignEnd = true}) async {
+  final bounds = getGlobalBoundsForContext(context);
+  await showSailMenu(
+    context: context,
+    preferredAnchorPoint: alignEnd ? bounds.bottomRight : bounds.bottomLeft,
+    alignment: alignEnd ? Alignment.topRight : Alignment.topLeft,
+    menu: SailMenu(
+      width: _panelWidth,
+      items: [_NotificationPanel(provider: provider)],
+    ),
+  );
 }
 
 class _NotificationPanel extends StatelessWidget implements SailMenuEntity {
@@ -69,7 +72,7 @@ class _NotificationPanel extends StatelessWidget implements SailMenuEntity {
                   if (items.isNotEmpty)
                     SailButton(
                       variant: ButtonVariant.ghost,
-                      label: 'Clear all',
+                      label: 'Clear All',
                       small: true,
                       onPressed: () async => provider.clearAll(),
                     ),

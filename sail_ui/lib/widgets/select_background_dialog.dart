@@ -14,33 +14,24 @@ class SelectBackgroundDialog extends StatelessWidget {
   });
 
   static const List<BackgroundOption> _backgrounds = [
-    BackgroundOption(name: 'Bitcoin', svg: 'background_orange.svg'),
-    BackgroundOption(name: 'Forest', svg: 'background_forest.svg'),
-    BackgroundOption(name: 'Fog', svg: 'background_fog.svg'),
-    BackgroundOption(name: 'Ice', svg: 'background_ice.svg'),
-    BackgroundOption(name: 'Ocean', svg: 'background_ocean.svg'),
-    BackgroundOption(name: 'Northern', svg: 'background_northern.svg'),
-    BackgroundOption(
-      name: 'Northern Blue',
-      svg: 'background_northern_blue.svg',
-    ),
-    BackgroundOption(
-      name: 'Northern Green',
-      svg: 'background_northern_green.svg',
-    ),
-    BackgroundOption(
-      name: 'Northern Dark',
-      svg: 'background_northern_dark_green.svg',
-    ),
-    BackgroundOption(name: 'Sphere', svg: 'background_sphere.svg'),
-    BackgroundOption(name: 'Contact', svg: 'background_contact.svg'),
-    BackgroundOption(name: 'Hooked', svg: 'background_hooked.svg'),
-    BackgroundOption(name: 'Swirl Green', svg: 'background_swirl_green.svg'),
-    BackgroundOption(name: 'Swirl Orange', svg: 'background_swirl_orange.svg'),
-    BackgroundOption(name: 'Swirl Purple', svg: 'background_swirl_purple.svg'),
-    BackgroundOption(name: 'Sky', svg: 'background_blue.svg'),
-    BackgroundOption(name: 'Purple', svg: 'background_purple.svg'),
-    BackgroundOption(name: 'Sunrise', svg: 'background_sunrise.svg'),
+    BackgroundOption(name: 'Ember', svg: 'background_ember.svg'),
+    BackgroundOption(name: 'Dawn', svg: 'background_dawn.svg'),
+    BackgroundOption(name: 'Gold', svg: 'background_gold.svg'),
+    BackgroundOption(name: 'Citrus', svg: 'background_citrus.svg'),
+    BackgroundOption(name: 'Meadow', svg: 'background_meadow.svg'),
+    BackgroundOption(name: 'Pine', svg: 'background_pine.svg'),
+    BackgroundOption(name: 'Lagoon', svg: 'background_lagoon.svg'),
+    BackgroundOption(name: 'Glacier', svg: 'background_glacier.svg'),
+    BackgroundOption(name: 'Sky', svg: 'background_sky.svg'),
+    BackgroundOption(name: 'Cobalt', svg: 'background_cobalt.svg'),
+    BackgroundOption(name: 'Midnight', svg: 'background_midnight.svg'),
+    BackgroundOption(name: 'Iris', svg: 'background_iris.svg'),
+    BackgroundOption(name: 'Orchid', svg: 'background_orchid.svg'),
+    BackgroundOption(name: 'Rose', svg: 'background_rose.svg'),
+    BackgroundOption(name: 'Cherry', svg: 'background_cherry.svg'),
+    BackgroundOption(name: 'Sand', svg: 'background_sand.svg'),
+    BackgroundOption(name: 'Graphite', svg: 'background_graphite.svg'),
+    BackgroundOption(name: 'Aurora', svg: 'background_aurora.svg'),
   ];
 
   @override
@@ -171,7 +162,7 @@ class _BackgroundTileState extends State<_BackgroundTile> {
                     Center(
                       child: widget.isTaken
                           ? SailText.primary12(
-                              'Already in use',
+                              'Already in Use',
                               color: Colors.white.withValues(alpha: 0.8),
                             )
                           : widget.isSelected

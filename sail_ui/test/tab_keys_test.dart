@@ -21,7 +21,12 @@ const _groups = [
 void main() {
   late TabsRouter tabs;
 
-  Future<void> pump(WidgetTester tester, {List<List<int>>? groups = _groups, List<bool>? enabled}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    List<List<int>>? groups = _groups,
+    List<bool>? enabled,
+    Widget Function(Widget app)? wrap,
+  }) async {
     final router = RootStackRouter.build(
       routes: [
         NamedRouteDef(
@@ -54,7 +59,8 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router.config()));
+    final app = MaterialApp.router(routerConfig: router.config());
+    await tester.pumpWidget(wrap?.call(app) ?? app);
     await tester.pumpAndSettle();
   }
 
@@ -150,6 +156,24 @@ void main() {
     await right(tester);
     expect(tabs.activeIndex, 3);
     expect(_field.selection.baseOffset, greaterThan(0));
+  });
+
+  testWidgets('the keys rest while a dialog of an outer navigator covers the page', (tester) async {
+    final outer = GlobalKey<NavigatorState>();
+    await pump(
+      tester,
+      wrap: (app) => MaterialApp(navigatorKey: outer, home: app),
+    );
+    final before = tabs.activeIndex;
+    showDialog<void>(context: outer.currentContext!, builder: (_) => const Text('dialog'));
+    await tester.pumpAndSettle();
+    await right(tester);
+    expect(tabs.activeIndex, before);
+
+    outer.currentState!.pop();
+    await tester.pumpAndSettle();
+    await right(tester);
+    expect(tabs.activeIndex, isNot(before));
   });
 
   testWidgets('the keys rest while a dialog covers the route', (tester) async {

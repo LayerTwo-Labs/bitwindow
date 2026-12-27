@@ -267,22 +267,10 @@ class _DrawerMenuSection extends StatelessWidget {
 
   const _DrawerMenuSection({required this.menu});
 
-  static Iterable<PlatformMenuItem> _items(List<PlatformMenuItem> menus) sync* {
-    for (final entry in menus) {
-      if (entry is PlatformMenuItemGroup) {
-        yield* _items(entry.members);
-      } else if (entry is PlatformMenu) {
-        yield* _items(entry.menus);
-      } else {
-        yield entry;
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
-    final items = _items(menu.menus).toList();
+    final items = flatMenuItems(menu.menus).toList();
     if (items.isEmpty) {
       return const SizedBox.shrink();
     }

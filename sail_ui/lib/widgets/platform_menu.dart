@@ -77,14 +77,14 @@ class CrossPlatformMenuBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailStyleValues.phoneLayout(context)) {
+    if (SailStyleValues.phoneDevice) {
       return child;
     }
     if (Platform.isMacOS) {
       return PlatformMenuBar(menus: _withEditMenu(menus), child: child);
     }
 
-    return SailMenuBar(menus: menus, child: child);
+    return SailMenuBar(menus: menus, shown: !SailStyleValues.phoneLayout(context), child: child);
   }
 }
 
@@ -94,9 +94,12 @@ class CrossPlatformMenuBar extends StatelessWidget {
 // it — the "safety triangle" / menu-aim behaviour.
 class SailMenuBar extends StatefulWidget {
   final List<PlatformMenuItem> menus;
+
+  /// False hides the bar and keeps the shortcuts of its items.
+  final bool shown;
   final Widget child;
 
-  const SailMenuBar({super.key, required this.menus, required this.child});
+  const SailMenuBar({super.key, required this.menus, this.shown = true, required this.child});
 
   @override
   State<SailMenuBar> createState() => _SailMenuBarState();
@@ -159,6 +162,11 @@ class _SailMenuBarState extends State<SailMenuBar> {
   KeyEventResult _onKey(KeyEvent event) {
     if (!mounted || _menus.isEmpty) {
       return KeyEventResult.ignored;
+    }
+    if (!widget.shown) {
+      return (ModalRoute.isCurrentOf(context) ?? true) && event is KeyDownEvent && _runShortcut(event)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
     }
     final kb = HardwareKeyboard.instance;
     final key = event.logicalKey;
@@ -254,7 +262,7 @@ class _SailMenuBarState extends State<SailMenuBar> {
   }
 
   bool _runShortcut(KeyEvent event) {
-    for (final item in _menus.expand((m) => _leavesOf(m.menus))) {
+    for (final item in _menus.expand((m) => flatMenuItems(m.menus))) {
       final s = item.shortcut;
       // Shortcuts are authored with meta for macOS Cmd; Ctrl here.
       if (s is SingleActivator &&
@@ -313,49 +321,51 @@ class _SailMenuBarState extends State<SailMenuBar> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        MouseRegion(
-          onHover: (event) => _aim.updatePointer(event.position),
-          child: Container(
-            height: context.sailTheme.chrome.density.menuBarHeight,
-            padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4 * context.sailTheme.chrome.density.spacingScale),
-            decoration: BoxDecoration(
-              color: context.sailTheme.isClassic
-                  ? classicMenuBar(
-                      context.sailTheme.windowColor ?? classicHighlight,
-                      dark: !context.sailTheme.isLightMode(),
-                    )
-                  : context.sailTheme.colors.background,
-              border: Border(bottom: BorderSide(color: context.sailTheme.colors.border)),
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < _menus.length; i++)
-                  _MenuButton(
-                    key: _keys[i],
-                    menu: _menus[i],
-                    aim: _aim,
-                    mark: _marks[i],
-                    showMarks: _alt || _active != null,
-                    selected: _active == i,
-                    keyboard: _active != null,
-                    onOpened: () => _opened(i),
-                  ),
-              ],
+        if (widget.shown)
+          MouseRegion(
+            onHover: (event) => _aim.updatePointer(event.position),
+            child: Container(
+              height: context.sailTheme.chrome.density.menuBarHeight,
+              padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4 * context.sailTheme.chrome.density.spacingScale),
+              decoration: BoxDecoration(
+                color: context.sailTheme.isClassic
+                    ? classicMenuBar(
+                        context.sailTheme.windowColor ?? classicHighlight,
+                        dark: !context.sailTheme.isLightMode(),
+                      )
+                    : context.sailTheme.colors.background,
+                border: Border(bottom: BorderSide(color: context.sailTheme.colors.border)),
+              ),
+              child: Row(
+                children: [
+                  for (var i = 0; i < _menus.length; i++)
+                    _MenuButton(
+                      key: _keys[i],
+                      menu: _menus[i],
+                      aim: _aim,
+                      mark: _marks[i],
+                      showMarks: _alt || _active != null,
+                      selected: _active == i,
+                      keyboard: _active != null,
+                      onOpened: () => _opened(i),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
         Expanded(child: widget.child),
       ],
     );
   }
 }
 
-Iterable<PlatformMenuItem> _leavesOf(List<PlatformMenuItem> items) sync* {
+/// The items of [items], without the groups and the menus around them.
+Iterable<PlatformMenuItem> flatMenuItems(List<PlatformMenuItem> items) sync* {
   for (final item in items) {
     if (item is PlatformMenuItemGroup) {
-      yield* _leavesOf(item.members);
+      yield* flatMenuItems(item.members);
     } else if (item is PlatformMenu) {
-      yield* _leavesOf(item.menus);
+      yield* flatMenuItems(item.menus);
     } else {
       yield item;
     }
@@ -586,7 +596,7 @@ class _MenuButtonState extends State<_MenuButton> {
   int? _item;
   int _leafIndex = 0;
 
-  List<PlatformMenuItem> get _leaves => _leavesOf(widget.menu.menus).toList();
+  List<PlatformMenuItem> get _leaves => flatMenuItems(widget.menu.menus).toList();
 
   bool get isOpen => _controller.isOpen;
 

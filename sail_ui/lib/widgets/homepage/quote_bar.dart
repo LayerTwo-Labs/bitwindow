@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:sail_ui/sail_ui.dart';
 
-/// Full-width slim strip showing a rotating Bitcoin / liberty quote.
+/// A rotating Bitcoin / liberty quote: a full-width slim strip in Classic, plain grey text outside it.
 ///
 /// Outside Classic, quotes auto-advance every 5 minutes; the prev/next arrows
 /// change the quote (and reset that timer).
@@ -105,12 +105,59 @@ class _QuoteBarState extends State<QuoteBar> {
     _startTimer();
   }
 
+  Widget _modernArrow(String key, SailSVGAsset icon, int delta) => SailTappable(
+    key: ValueKey(key),
+    borderRadius: BorderRadius.circular(14),
+    onTap: _quotes.isEmpty ? null : () async => _advance(delta),
+    child: SizedBox.square(
+      dimension: 28,
+      child: Center(
+        child: SailSVG.fromAsset(icon, width: 14, height: 14, color: context.sailTheme.colors.textSecondary),
+      ),
+    ),
+  );
+
+  Widget _arrow(String key, SailSVGAsset icon, int delta) => SailButton(
+    key: ValueKey(key),
+    icon: icon,
+    variant: ButtonVariant.icon,
+    small: true,
+    iconHeight: 10,
+    iconWidth: 10,
+    padding: const EdgeInsets.all(4),
+    onPressed: _quotes.isEmpty ? null : () async => _advance(delta),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
     final classic = context.sailTheme.isClassic;
     final quote = _quotes.isEmpty ? null : _quotes[_index];
     final leading = widget.leading;
+    final arrow = classic ? _arrow : _modernArrow;
+    final previous = arrow('quote_bar_prev', SailSVGAsset.chevronLeft, -1);
+    final next = arrow('quote_bar_next', SailSVGAsset.chevronRight, 1);
+
+    if (!classic) {
+      return Row(
+        spacing: 12,
+        children: [
+          previous,
+          Expanded(
+            child: quote == null
+                ? const SizedBox(height: 32)
+                : Column(
+                    children: [
+                      SailText.secondary13(quote.quote, textAlign: TextAlign.center),
+                      const SizedBox(height: 2),
+                      SailText.secondary13('— ${quote.author}', textAlign: TextAlign.center),
+                    ],
+                  ),
+          ),
+          next,
+        ],
+      );
+    }
 
     return Container(
       constraints: BoxConstraints(minHeight: 56, maxHeight: leading == null ? 72 : double.infinity),
@@ -132,16 +179,7 @@ class _QuoteBarState extends State<QuoteBar> {
               ),
               child: leading,
             ),
-          SailButton(
-            key: const ValueKey('quote_bar_prev'),
-            icon: SailSVGAsset.chevronLeft,
-            variant: ButtonVariant.icon,
-            small: true,
-            iconHeight: 10,
-            iconWidth: 10,
-            padding: const EdgeInsets.all(4),
-            onPressed: _quotes.isEmpty ? null : () async => _advance(-1),
-          ),
+          previous,
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -152,46 +190,20 @@ class _QuoteBarState extends State<QuoteBar> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        if (classic)
-                          SailText.primary14(
-                            quote.quote,
-                            italic: true,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        else
-                          SailText.primary12(
-                            quote.quote,
-                            italic: true,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        SailText.primary14(
+                          quote.quote,
+                          italic: true,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 2),
-                        if (classic)
-                          SailText.secondary13('— ${quote.author}', textAlign: TextAlign.center)
-                        else
-                          SailText.secondary12(
-                            '— ${quote.author}',
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        SailText.secondary13('— ${quote.author}', textAlign: TextAlign.center),
                       ],
                     ),
             ),
           ),
-          SailButton(
-            key: const ValueKey('quote_bar_next'),
-            icon: SailSVGAsset.chevronRight,
-            variant: ButtonVariant.icon,
-            small: true,
-            iconHeight: 10,
-            iconWidth: 10,
-            padding: const EdgeInsets.all(4),
-            onPressed: _quotes.isEmpty ? null : () async => _advance(1),
-          ),
+          next,
         ],
       ),
     );
