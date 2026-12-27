@@ -29,7 +29,7 @@ void main() {
 
     await tester.pumpSailPage(SettingsPage(initialSection: last));
 
-    expect(find.text('Build date'), findsOneWidget);
+    expect(find.text('Build Date'), findsOneWidget);
     expect(find.text('Commit'), findsOneWidget);
   });
 }
