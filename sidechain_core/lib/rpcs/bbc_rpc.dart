@@ -1,6 +1,8 @@
+import 'package:collection/collection.dart';
 import 'package:connectrpc/protobuf.dart';
 import 'package:connectrpc/protocol/connect.dart' as connect;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/auth/local_auth.dart';
@@ -181,18 +183,30 @@ class BbcLive extends BbcRPC {
   @override
   Future<List<CoreTransaction>> listTransactions() async {
     final resp = await _client.listTransactions(pb.ListTransactionsRequest(count: Int64(100)));
-    return resp.transactions
-        .map(
-          (tx) => CoreTransaction.fromMap({
-            'txid': tx.txid,
-            'amount': bitcoin.satoshiToBTC(tx.amountSats.toInt()),
-            'confirmations': tx.confirmations.toInt(),
-            'time': tx.time.toInt(),
-            'address': tx.address,
-            'category': tx.category,
-          }),
-        )
-        .toList();
+    return toCoreTransactions(resp.transactions);
+  }
+
+  @visibleForTesting
+  static List<CoreTransaction> toCoreTransactions(List<pb.Transaction> entries) =>
+      groupBy(entries, (tx) => tx.txid).values.map(_toCoreTransaction).toList();
+
+  /// One transaction from its wallet [entries], one for each output. Each send entry repeats the whole fee.
+  static CoreTransaction _toCoreTransaction(List<pb.Transaction> entries) {
+    final tx = entries.first;
+    final fee = entries.map((entry) => entry.feeSats.toInt()).max;
+    final net = entries.map((entry) => entry.amountSats.toInt()).sum - fee;
+    final time = tx.time.toInt();
+    return CoreTransaction.fromMap({
+      'txid': tx.txid,
+      // Satoshis, as on each other sidechain.
+      'amount': net.toDouble(),
+      'fee': bitcoin.satoshiToBTC(fee),
+      'confirmations': tx.confirmations.toInt(),
+      'time': time,
+      'blocktime': tx.confirmations > 0 ? time : 0,
+      'address': tx.address,
+      'category': net < 0 ? 'send' : 'receive',
+    });
   }
 
   // ── Not available on this chain ────────────────────────────────────────────

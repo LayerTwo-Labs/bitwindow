@@ -86,6 +86,9 @@ class SidechainUTXO {
     this.kind = UtxoKind.value,
   });
 
+  /// The sats that a withdrawal output locks: its value and its mainchain fee. 0 for any other coin.
+  int get lockedSats => withdrawal ? valueSats : 0;
+
   factory SidechainUTXO.fromJson(Map<String, dynamic> json) {
     final outpoint = Outpoint.fromJson(json['outpoint'] as Map<String, dynamic>);
     final content = json['output']['content'] as Map<String, dynamic>;
@@ -117,8 +120,12 @@ class BitnamesUTXO extends SidechainUTXO {
     required super.valueSats,
     required super.type,
     required super.confirmed,
+    super.withdrawal,
     required this.content,
   });
+
+  @override
+  int get lockedSats => lockedContentSats(jsonDecode(content) as Map<String, dynamic>);
 
   factory BitnamesUTXO.fromJson(Map<String, dynamic> json) {
     final outpoint = Outpoint.fromJson(json['outpoint'] as Map<String, dynamic>);
@@ -147,6 +154,7 @@ class BitnamesUTXO extends SidechainUTXO {
       valueSats: valueSats,
       type: type,
       confirmed: json['confirmed'] as bool? ?? true,
+      withdrawal: withdrawalContent(content) != null,
       content: jsonEncode(content),
     );
   }
@@ -182,6 +190,19 @@ enum UtxoKind { value, withdrawal, swapOffer, swapReserved, swapProven, unknown 
   if (proven is Map<String, dynamic>) return (UtxoKind.swapProven, sats(proven['amount_sats']));
   return (UtxoKind.unknown, 0);
 }
+
+/// The withdrawal that an output [content] holds, or null for any other output.
+Map<String, dynamic>? withdrawalContent(Map<String, dynamic> content) =>
+    switch (content['Withdrawal'] ?? content['BitcoinWithdrawal']) {
+      final Map<String, dynamic> withdrawal => withdrawal,
+      _ => null,
+    };
+
+/// The sats that a withdrawal output with [content] locks. 0 for any other output.
+int lockedContentSats(Map<String, dynamic> content) => switch (withdrawalContent(content)) {
+  final withdrawal? => _withdrawalSats(withdrawal),
+  null => 0,
+};
 
 /// A withdrawal output locks its value and its mainchain fee, as the orchestrator counts it.
 int _withdrawalSats(Map<String, dynamic> withdrawal) =>
