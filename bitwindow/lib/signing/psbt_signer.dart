@@ -1,9 +1,10 @@
 import 'package:bitwindow/widgets/airgap_sign_step.dart';
 import 'package:bitwindow/widgets/hardware_device_picker.dart';
+import 'package:bitwindow/widgets/modern_airgap_sign.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 /// Produces a partial-signature PSBT for one keystore/leg.
 abstract class PsbtSigner {
@@ -44,14 +45,16 @@ class SoftwarePsbtSigner implements PsbtSigner {
 class AirgapPsbtSigner implements PsbtSigner {
   @override
   Future<String> signPsbt(String unsignedPsbtBase64, BuildContext context) async {
-    final signed = await showThemedDialog<String>(
-      context: context,
-      builder: (context) => AirgapSignStep(
-        unsignedPsbtBase64: unsignedPsbtBase64,
-        onSigned: (s) => Navigator.of(context).pop(s),
-        onCancel: () => Navigator.of(context).pop(),
-      ),
-    );
+    final signed = context.sailTheme.isClassic
+        ? await showThemedDialog<String>(
+            context: context,
+            builder: (context) => AirgapSignStep(
+              unsignedPsbtBase64: unsignedPsbtBase64,
+              onSigned: (s) => Navigator.of(context).pop(s),
+              onCancel: () => Navigator.of(context).pop(),
+            ),
+          )
+        : await signOutsideInPanel(context, unsignedPsbtBase64);
     if (signed == null || signed.isEmpty) {
       throw const PsbtSigningCancelled();
     }

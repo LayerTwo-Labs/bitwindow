@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 
 /// Signing progress for one draft, derived from the orchestrator.
 class DraftSigningStatus {
@@ -175,11 +175,16 @@ class PsbtDraftProvider extends ChangeNotifier implements NetworkScoped {
   /// Saves a new label. A failure goes to [modelError], which the draft panel shows.
   Future<void> rename(String id, String label) async {
     try {
-      await _serializedSave(id, (d) async => d.label = label);
+      await saveLabel(id, label);
     } catch (e) {
       modelError = errorReason(e);
       notifyListeners();
     }
+  }
+
+  /// Saves a new label, and throws on a failure.
+  Future<void> saveLabel(String id, String label) async {
+    await _serializedSave(id, (d) async => d.label = label);
   }
 
   Future<void> setTxid(String id, String txid) async {

@@ -120,11 +120,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(EditableText), base64.encode(utf8.encode('hello world')));
-    await tester.tap(find.text('Sign with external signer').hitTestable());
+    await tester.tap(find.text('Sign with External Signer').hitTestable());
     await tester.pumpAndSettle();
 
     expect(find.text('Not a valid base64 PSBT'), findsOneWidget);
-    expect(find.text('External signer (airgap)'), findsNothing);
+    expect(find.text('External Signer (Airgap)'), findsNothing);
   });
 
   testWidgets('a PSBT with line breaks opens the signer with the same bytes', (tester) async {
@@ -132,7 +132,7 @@ void main() {
 
     final wrapped = '  ${_unsignedPsbt.substring(0, 64)}\r\n${_unsignedPsbt.substring(64)}\n';
     await tester.enterText(find.byType(EditableText), wrapped);
-    await tester.tap(find.text('Sign with external signer').hitTestable());
+    await tester.tap(find.text('Sign with External Signer').hitTestable());
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Not a valid base64 PSBT'), findsNothing);
@@ -146,7 +146,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(wallet.decodes, [(_unsignedPsbt, 'w1', true)]);
-    expect(find.text('External signer (airgap)'), findsNothing);
+    expect(find.text('External Signer (Airgap)'), findsNothing);
     final formatter = GetIt.I<FormatterProvider>();
     expect(find.text('${formatter.formatSats(10000000)} to bcrt1qpayment'), findsOneWidget);
     expect(find.text('${formatter.formatSats(399999718)} to bcrt1qchange'), findsOneWidget);
@@ -165,27 +165,27 @@ void main() {
     await tester.pumpSailPage(const PsbtSignerTab());
 
     await tester.enterText(find.byType(EditableText), _unsignedPsbt);
-    await tester.tap(find.text('Sign with external signer').hitTestable());
+    await tester.tap(find.text('Sign with External Signer').hitTestable());
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.textContaining('Could not read the PSBT'), findsOneWidget);
-    expect(find.text('External signer (airgap)'), findsNothing);
+    expect(find.text('External Signer (Airgap)'), findsNothing);
   });
 
   testWidgets('a broadcast leaves the txid on the card and empties the field', (tester) async {
     await tester.pumpSailPage(const PsbtSignerTab());
 
     await tester.enterText(find.byType(EditableText), _unsignedPsbt);
-    await tester.tap(find.text('Sign with external signer').hitTestable());
+    await tester.tap(find.text('Sign with External Signer').hitTestable());
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Next: import signed'));
+    await tester.tap(find.text('Next: Import Signed'));
     await tester.pump(const Duration(seconds: 1));
     await tester.enterText(find.byType(EditableText).last, _unsignedPsbt);
-    await tester.tap(find.text('Confirm signed'));
+    await tester.tap(find.text('Confirm Signed'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 10));
 
-    expect(find.text('External signer (airgap)'), findsNothing);
+    expect(find.text('External Signer (Airgap)'), findsNothing);
     expect(find.text('txid1'), findsOneWidget);
     expect(find.text('Pays'), findsNothing);
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
@@ -201,13 +201,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(tester.takeException(), isNull);
-    final button = find.text('Sign with external signer');
+    final button = find.text('Sign with External Signer');
     await tester.ensureVisible(button);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(button.hitTestable());
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('External signer (airgap)'), findsOneWidget);
+    expect(find.text('External Signer (Airgap)'), findsOneWidget);
   });
 
   testWidgets('a change of wallet reads the PSBT again for the new wallet', (tester) async {
@@ -231,9 +231,9 @@ void main() {
     await tester.enterText(find.byType(EditableText), _unsignedPsbt);
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Fee rate'), findsOneWidget);
+    expect(find.text('Fee Rate'), findsOneWidget);
     expect(find.text('2.00 ${activeTicker.feeRate}'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Fee')).dy, lessThan(tester.getTopLeft(find.text('Fee rate')).dy));
+    expect(tester.getTopLeft(find.text('Fee')).dy, lessThan(tester.getTopLeft(find.text('Fee Rate')).dy));
   });
 
   testWidgets('a PSBT of unknown size shows no fee rate', (tester) async {
