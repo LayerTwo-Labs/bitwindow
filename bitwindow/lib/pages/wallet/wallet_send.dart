@@ -1,44 +1,41 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
-import 'package:bitwindow/env.dart';
-import 'package:bitwindow/main.dart';
-import 'package:bitwindow/providers/address_book_provider.dart';
-import 'package:bitwindow/providers/blockchain_provider.dart';
-import 'package:bitwindow/providers/fork_provider.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/widgets/transaction_graph_card.dart';
-import 'package:bitwindow/widgets/tx_flow_diagram.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
+import 'package:bitwindow/providers/blockchain_provider.dart';
+import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
-import 'package:bitwindow/utils/bitcoin_uri.dart';
+import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/signing/psbt_signer.dart';
 import 'package:bitwindow/signing/sign_and_broadcast.dart';
-import 'package:sidechain_core/utils/base58.dart';
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
+import 'package:bitwindow/utils/bitcoin_uri.dart';
+import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:bitwindow/utils/deposit_address.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
-import 'package:bitwindow/providers/sidechain_provider.dart';
-import 'package:bitwindow/widgets/chain_rail.dart';
-import 'package:bitwindow/widgets/draft_panel.dart';
-import 'package:bitwindow/widgets/replay_protection_dialog.dart';
-import 'package:bitwindow/widgets/send_panel_parts.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
-import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/utils/fee_estimation.dart';
+import 'package:bitwindow/widgets/draft_panel.dart';
+import 'package:bitwindow/widgets/modern_copy_row.dart';
+import 'package:bitwindow/widgets/replay_protection_dialog.dart';
+import 'package:bitwindow/widgets/send_panel_parts.dart';
+import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as pb;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pbserver.dart' hide CoinSelectionStrategy;
-import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
+import 'package:sidechain_core/utils/base58.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 class SendTab extends ViewModelWidget<SendPageViewModel> {
   const SendTab({super.key});
@@ -149,8 +146,6 @@ class SendSummaryPanel extends StatelessWidget {
   /// A send to a BIP47 payment code broadcasts at once, with no saved transaction.
   final bool sendsNow;
 
-  /// A send to a sidechain deposit address deposits at once.
-  final bool deposits;
   final Future<void> Function() onCreate;
   final VoidCallback onCancel;
   final Future<void> Function() onClear;
@@ -175,7 +170,6 @@ class SendSummaryPanel extends StatelessWidget {
     this.error,
     required this.creating,
     required this.sendsNow,
-    this.deposits = false,
     required this.onCreate,
     required this.onCancel,
     required this.onClear,
@@ -188,19 +182,16 @@ class SendSummaryPanel extends StatelessWidget {
 
   List<SailMenuEntity> _menu(BuildContext context) => [
     if (onAirgap != null)
-      sendMenuItem(context, 'External signer (airgap)', creating ? null : () => unawaited(onAirgap!())),
+      sendMenuItem(context, 'External Signer (Airgap)', creating ? null : () => unawaited(onAirgap!())),
     if (deviceType != null)
       sendMenuItem(context, 'Sign with $deviceType', creating ? null : () => unawaited(onDevice())),
-    sendMenuItem(context, showGraph ? 'Hide graph' : 'Show graph', onToggleGraph),
+    sendMenuItem(context, showGraph ? 'Hide Graph' : 'Show Graph', onToggleGraph),
     const SailMenuItemDivider(),
-    if (_cancelable)
+    if (creating)
       sendMenuItem(context, 'Cancel', onCancel)
     else
-      sendMenuItem(context, 'Clear All', creating ? null : () => unawaited(onClear())),
+      sendMenuItem(context, 'Clear All', () => unawaited(onClear())),
   ];
-
-  /// A deposit broadcasts in one call, so nothing can stop it once it starts.
-  bool get _cancelable => creating && !deposits;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +203,7 @@ class SendSummaryPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SendAmountBlock(
-            label: deposits ? 'You deposit' : 'You send',
+            label: 'You Send',
             amount: total,
             otherUnit: totalOtherUnit,
             onSwapUnit: onSwapUnit,
@@ -220,13 +211,13 @@ class SendSummaryPanel extends StatelessWidget {
           SailDetailGroup(fill: SailDetailFill.canvas, children: details),
           ?feeField,
           SailButton(
-            label: deposits ? 'Deposit' : (sendsNow ? 'Send' : 'Create Transaction'),
-            loadingLabel: deposits ? 'Depositing' : (sendsNow ? 'Sending' : 'Creating…'),
+            label: sendsNow ? 'Send' : 'Create Transaction',
+            loadingLabel: sendsNow ? 'Sending' : 'Creating…',
             loading: creating,
             disabled: creating,
             onPressed: onCreate,
           ),
-          if (_cancelable)
+          if (creating)
             SailButton(
               variant: ButtonVariant.outline,
               label: 'Cancel',
@@ -289,7 +280,7 @@ const everyCoinHeldError = 'Saved transactions and frozen coins hold every coin.
 const noCoinsError = 'This wallet has no coins to send.';
 
 /// Why MAX fills no amount: the coin list of the wallet is not read yet.
-const coinsNotReadError = 'The coins of this wallet are not read yet. Try MAX again when they show.';
+const coinsNotReadError = 'The coins of this wallet are not read yet. Try Max again when they show.';
 
 /// Why MAX fills no amount: the only free coins are unconfirmed coins from other wallets.
 const unconfirmedCoinsError = 'No coin is free to send until the incoming coins get 1 confirmation.';
@@ -300,8 +291,8 @@ const othersTakeAllError = 'The other recipients take all the free coins. No amo
 /// The name of a fee target in blocks. Null is a fee the user typed.
 String feeTargetLabel(int? confTarget) => switch (confTarget) {
   null => 'Custom',
-  1 => 'Next block',
-  final blocks => '$blocks blocks',
+  1 => 'Next Block',
+  final blocks => '$blocks Blocks',
 };
 
 /// The fee target the send shows after an estimate for [confTarget] with
@@ -362,23 +353,18 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
   Widget build(BuildContext context, SendPageViewModel viewModel) {
     final canRemove = viewModel.recipients.length > 1;
     final phone = SailStyleValues.phoneLayout(context);
-    final deposit = viewModel.deposit;
-    final depositError = viewModel.depositError;
 
     return SailCard(
-      title: deposit == null ? 'Pay to' : null,
-      widgetHeaderEnd: viewModel.deposits
-          ? null
-          : SailButton(
-              label: 'Add recipient',
-              variant: ButtonVariant.ghost,
-              onPressed: () async => viewModel.addRecipient(),
-            ),
+      title: 'Pay To',
+      widgetHeaderEnd: SailButton(
+        label: 'Add Recipient',
+        variant: ButtonVariant.ghost,
+        onPressed: () async => viewModel.addRecipient(),
+      ),
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (deposit != null) DepositTitle(deposit: deposit),
           if (!phone) RecipientColumnLabels(currentUnit: viewModel.currentUnit, canRemove: canRemove),
           for (int i = 0; i < viewModel.recipients.length; i++)
             _RecipientDivider(
@@ -393,49 +379,17 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
                 currentUnit: viewModel.currentUnit,
                 onSaveToAddressBook: viewModel.saveToAddressBook,
                 onRemove: canRemove ? () => viewModel.removeRecipient(i) : null,
-                addressError: viewModel.isDepositAddress(viewModel.recipients[i])
-                    ? depositError
-                    : viewModel.addressErrorOf(viewModel.recipients[i]),
+                addressError: viewModel.addressErrorOf(viewModel.recipients[i]),
               ),
             ),
           // With more recipients, only MAX picks the recipient that pays the fee.
           if (viewModel.recipients.length == 1)
             AddFeeOnTopCheckbox(
               subtractFee: viewModel.recipients.first.subtractFee,
-              onSubtractFeeChanged: (val) {
-                viewModel.recipients.first.subtractFee = val;
-                viewModel.notifyListeners();
-              },
+              onSubtractFeeChanged: viewModel.setSubtractFee,
             ),
         ],
       ),
-    );
-  }
-}
-
-/// The title of a send to a deposit address, with the chain name in the chain colour.
-class DepositTitle extends StatelessWidget {
-  final SendDeposit deposit;
-
-  const DepositTitle({super.key, required this.deposit});
-
-  @override
-  Widget build(BuildContext context) {
-    final small = SailTheme.of(context).chrome.density.smallTitles;
-    final color = switch (deposit.sidechain) {
-      final chain? => chainColor(chain.type),
-      null => null,
-    };
-    Widget text(String label, {Color? color}) => small
-        ? SailText.primary13(label, bold: true, color: color)
-        : SailText.primary16(label, bold: true, color: color);
-    return SailRow(
-      key: const Key('deposit_title'),
-      spacing: SailStyleValues.padding04,
-      children: [
-        text('Deposit to'),
-        Flexible(child: text(deposit.chainName, color: color)),
-      ],
     );
   }
 }
@@ -541,7 +495,7 @@ class RecipientRow extends StatelessWidget {
           : null,
     );
     final maxButton = SailButton(
-      label: 'MAX',
+      label: 'Max',
       variant: ButtonVariant.link,
       onPressed: () async => onUseAvailableBalance(index),
       padding: EdgeInsets.zero,
@@ -666,8 +620,8 @@ class AddressBookButton extends StatelessWidget {
           context,
           SailMenu(
             items: [
-              sendMenuItem(context, 'Pick from address book', () => unawaited(_openBook(context))),
-              sendMenuItem(context, 'Save to address book', _canSave ? () => unawaited(onSave(address)) : null),
+              sendMenuItem(context, 'Pick from Address Book', () => unawaited(_openBook(context))),
+              sendMenuItem(context, 'Save to Address Book', _canSave ? () => unawaited(onSave(address)) : null),
             ],
           ),
         ),
@@ -691,7 +645,7 @@ class AddFeeOnTopCheckbox extends StatelessWidget {
     return SailCheckbox(
       key: const Key('recipient_add_fee_on_top'),
       value: !subtractFee,
-      label: 'Add fee on top of amount',
+      label: 'Add Fee on Top of Amount',
       onChanged: (addFeeOnTop) => onSubtractFeeChanged(!addFeeOnTop),
     );
   }
@@ -729,9 +683,6 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
     final total = known(viewModel.totalSats);
     final notification = viewModel.notificationCostSats;
     final oneKey = !viewModel.isMultisig;
-    if (viewModel.deposits) {
-      return _depositSummary(context, viewModel, fmt, otherUnit);
-    }
 
     return SendSummaryPanel(
       total: summarySats(total, fmt),
@@ -741,7 +692,7 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
         SailDetailLine(label: 'Recipients', value: '${viewModel.recipients.length}'),
         SailDetailLine(label: 'Amount', value: fmt(viewModel.amountSats), monospace: true),
         SailDetailLine.child(
-          label: 'Pay from',
+          label: 'Pay From',
           child: SailPopover(
             side: SailPopoverSide.bottom,
             alignment: SailPopoverAlignment.end,
@@ -760,13 +711,13 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
           ),
         ),
         SailDetailLine(
-          label: 'Fee amount',
+          label: 'Fee Amount',
           value: summarySats(known(viewModel.paidFeeSats), (sats) => '$estimate${fmt(sats)}'),
           monospace: true,
         ),
-        if (notification > 0) SailDetailLine(label: 'BIP47 notification', value: fmt(notification), monospace: true),
+        if (notification > 0) SailDetailLine(label: 'BIP47 Notification', value: fmt(notification), monospace: true),
         SailDetailLine(
-          label: 'Balance after',
+          label: 'Balance After',
           value: summarySats(balanceAfterSats(viewModel.balanceSats, total), fmt),
           monospace: true,
         ),
@@ -805,68 +756,6 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
       onToggleGraph: viewModel.toggleTransactionGraph,
     );
   }
-}
-
-Widget _depositSummary(
-  BuildContext context,
-  SendPageViewModel viewModel,
-  String Function(int sats) fmt,
-  BitcoinUnit otherUnit,
-) {
-  final amounts = viewModel.depositAmounts;
-  final deposit = viewModel.deposit;
-  final chain = deposit?.chainName ?? 'Sidechain';
-  return SendSummaryPanel(
-    total: summarySats(amounts?.total, fmt),
-    totalOtherUnit: summarySats(amounts?.total, (sats) => formatBitcoinWithUnit(satoshiToBTC(sats), otherUnit)),
-    onSwapUnit: viewModel.swapUnit,
-    details: [
-      SailDetailLine(label: 'Sidechain', value: deposit == null ? '–' : '$chain · slot ${deposit.slot}'),
-      SailDetailLine(label: 'Amount', value: fmt(viewModel.amountSats), monospace: true),
-      SailDetailLine(
-        label: '$chain gets',
-        value: summarySats(amounts == null ? null : max(0, amounts.chainGets), fmt),
-        monospace: true,
-      ),
-      SailDetailLine.child(
-        label: 'Fee',
-        child: _FeeMenu(
-          onTarget: viewModel.selectFeeTarget,
-          onCustom: viewModel.selectCustomFee,
-          child: _SummaryChoice(feeChoiceLabel(viewModel.selectedConfTarget, viewModel.estimatedSatPerVByte)),
-        ),
-      ),
-      SailDetailLine(label: 'Fee amount', value: summarySats(viewModel.depositFeeSats, fmt), monospace: true),
-      SailDetailLine(
-        label: 'Balance after',
-        value: summarySats(balanceAfterSats(viewModel.balanceSats, amounts?.total), fmt),
-        monospace: true,
-      ),
-    ],
-    feeField: viewModel.customFee
-        ? SailTextField(
-            key: const Key('send_custom_fee'),
-            label: 'Fee',
-            controller: viewModel.feeController,
-            hintText: 'Fee',
-            size: TextFieldSize.small,
-            textFieldType: viewModel.currentUnit == BitcoinUnit.btc ? TextFieldType.bitcoin : TextFieldType.number,
-            suffixWidget: SailText.secondary13(viewModel.currentUnit.symbol),
-          )
-        : null,
-    error: viewModel.depositShownError,
-    creating: viewModel.isBusy,
-    sendsNow: true,
-    deposits: true,
-    onCreate: viewModel.depositNow,
-    onCancel: viewModel.cancelCreate,
-    onClear: viewModel.clearAll,
-    onAirgap: null,
-    deviceType: null,
-    onDevice: () async {},
-    showGraph: viewModel.showTransactionGraph,
-    onToggleGraph: viewModel.toggleTransactionGraph,
-  );
 }
 
 /// A summary value that opens a menu: its label and a down chevron.
@@ -986,7 +875,7 @@ class PayFromPanel extends ViewModelWidget<SendPageViewModel> {
             SailRow(
               spacing: SailStyleValues.padding12,
               children: [
-                SailText.secondary13('Coin selection'),
+                SailText.secondary13('Coin Selection'),
                 SailDropdownButton<CoinSelectionStrategy>(
                   value: viewModel.coinSelectionStrategy,
                   items: [
@@ -1147,6 +1036,14 @@ int insertedLength(String before, String after) {
 String amountTextInUnit(int sats, BitcoinUnit unit) =>
     unit == BitcoinUnit.sats ? sats.toString() : satoshiToBTC(sats).toStringAsFixed(8);
 
+/// A payment that went out. [address] is null for more than one recipient, and [chain] names the chain of a deposit.
+///
+/// [estimate] is true when the backend changes the amount by the exact fee.
+typedef SentPayment = ({int sats, bool estimate, String? address, int recipients, String txid, String? chain});
+
+/// The wallet and the payments of the form when the user pressed its button.
+typedef _ShownForm = ({String? walletId, Map<String, int>? destinations, String coins, String? feePayer});
+
 /// Orchestrator migration status:
 /// - Balance/UTXOs/transactions: routed via providers (already on orchestrator)
 /// - createTransaction, sendNow: routed via orchestrator shared wallet RPC
@@ -1221,7 +1118,7 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   /// The sats of the deposit. Null while the amount or the fee is unknown.
-  ({int deposited, int chainGets, int total})? get depositAmounts {
+  ({int deposited, int total})? get depositAmounts {
     final fee = depositFeeSats;
     if (fee == null || amountSats <= 0) {
       return null;
@@ -1242,10 +1139,28 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   /// Opens the draft's own panel.
-  void selectDraftById(String id) => selectSendTab(draftTabIndex(drafts, id));
+  void selectDraftById(String id) {
+    openDraftId = id;
+    selectSendTab(draftTabIndex(drafts, id));
+  }
 
   void selectSendTab(int index) {
     sendTabIndex = index;
+    notifyListeners();
+  }
+
+  /// The saved transaction that the Send panel shows in place of the form, or null.
+  String? openDraftId;
+
+  void closeDraft() {
+    openDraftId = null;
+    notifyListeners();
+  }
+
+  /// Takes the fee from the amount of the sole recipient, or adds it on top.
+  void setSubtractFee(bool subtractFee) {
+    _maxPayer = null;
+    recipients.first.subtractFee = subtractFee;
     notifyListeners();
   }
 
@@ -1287,8 +1202,8 @@ class SendPageViewModel extends BaseViewModel {
 
   List<RecipientModel> recipients = [];
 
-  /// The recipient MAX filled on a form with more recipients, and the total
-  /// of the form then. That recipient pays the fee until the form changes.
+  /// The recipient MAX filled, and the total of the form then. That recipient
+  /// pays the fee until the form changes. A sole recipient is here only in Modern.
   ({RecipientModel recipient, int totalSats})? _maxPayer;
   BitcoinUnit? _previousUnit;
 
@@ -1339,6 +1254,19 @@ class SendPageViewModel extends BaseViewModel {
   );
 
   int get feeSats => feeController.text.isEmpty ? 0 : parseAmountToSatoshis(feeController.text, currentUnit);
+
+  /// What [recipient] gets: the amount in its field, less the fee when it pays one that is known.
+  int recipientSats(RecipientModel recipient) {
+    final text = recipient.amountController.text;
+    final sats = parseAmountToSatoshis(text.isEmpty ? '0' : text, currentUnit);
+    return recipient == _feePayer && hasSend && !feeFailed ? max(sats - paidFeeSats, 0) : sats;
+  }
+
+  /// What all recipients get.
+  int get recipientsSats => recipients.map(recipientSats).sum;
+
+  /// Why the coins of the wallet are not known, or null.
+  String? get coinsError => transactionsProvider.coinsError;
 
   /// What the payment pays as a fee. The fee of the BIP47 notification is not in it.
   int get paidFeeSats => _formPreview?.feeSats.toInt() ?? feeSats;
@@ -1396,20 +1324,48 @@ class SendPageViewModel extends BaseViewModel {
 
   String? sendError;
 
+  /// The payment that went out last, or null.
+  SentPayment? sent;
+
+  void leaveReceipt() {
+    if (sent != null) {
+      sent = null;
+      notifyListeners();
+    }
+  }
+
+  /// What the recipients of the form get, without a fee that comes out of an amount.
+  int get _paidSats => switch (_formPreview) {
+    final preview? when preview.outputs.isNotEmpty =>
+      preview.outputs.where((o) => !o.isChange && o.address.isNotEmpty).map((o) => o.amountSats.toInt()).sum,
+    _ => amountSats - (_subtractFeeFromAmount ? paidFeeSats : 0),
+  };
+
+  /// Keeps what the form pays, for the receipt of the transaction that sends [sats] of it.
+  SentPayment Function(String txid) _payment(int sats, {String? chain}) {
+    final addresses = {for (final r in recipients) r.address};
+    final address = addresses.length == 1 ? addresses.first : null;
+    final count = addresses.length;
+    final estimate = feeIsEstimate && _subtractFeeFromAmount;
+    return (txid) => (sats: sats, estimate: estimate, address: address, recipients: count, txid: txid, chain: chain);
+  }
+
   /// Why the estimate of the selected fee target failed. A form edit keeps it.
   String? feeTargetError;
 
   /// The error under the send buttons.
-  String? get shownError => sendError ?? _maxError ?? _previewError ?? feeTargetError;
+  String? get shownError => sendError ?? maxError ?? _previewError ?? feeTargetError;
 
   /// The error under the deposit button. A deposit has no preview.
-  String? get depositShownError => sendError ?? _maxError ?? feeTargetError;
+  String? get depositShownError => sendError ?? maxError ?? feeTargetError;
 
   /// Why MAX filled no amount, and the form and coins it saw then.
   ({String form, String message})? _maxFailure;
 
   /// Why MAX filled no amount. Null once the form or the coins change.
-  String? get _maxError => _maxFailure?.form == _maxFormKey() ? _maxFailure?.message : null;
+  String? get maxError => _maxFailure?.form == _maxFormKey() ? _maxFailure?.message : null;
+
+  String get _selectedOutputs => (selectedUtxos.map((u) => u.output).toList()..sort()).join(',');
 
   String _maxFormKey() => [
     recipients.map((r) => '${r.addressController.text}=${r.amountController.text}').join(','),
@@ -1417,7 +1373,7 @@ class SendPageViewModel extends BaseViewModel {
     _walletReadError,
     (allUtxos.map((u) => '${u.output}:${u.safe}').toList()..sort()).join(','),
     (heldOutpoints.toList()..sort()).join(','),
-    (selectedUtxos.map((u) => u.output).toList()..sort()).join(','),
+    _selectedOutputs,
   ].join('|');
 
   void _failMax(String message) {
@@ -1442,12 +1398,17 @@ class SendPageViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  /// Puts the fee back on top of a form with more recipients.
+  /// Puts the fee back on top.
   void _dropMaxPayer() {
-    if (_maxPayer case (:final recipient, totalSats: _) when recipients.length > 1) {
-      recipient.subtractFee = false;
-    }
+    _maxPayer?.recipient.subtractFee = false;
     _maxPayer = null;
+  }
+
+  /// Other coins void the amount that MAX filled. A sole recipient keeps it, and its fee, until the amount changes.
+  void _dropSharedMaxPayer() {
+    if (recipients.length > 1) {
+      _dropMaxPayer();
+    }
   }
 
   void _onUnitChanged() {
@@ -1567,13 +1528,8 @@ class SendPageViewModel extends BaseViewModel {
     // Refresh on open — the provider's startup fetch can race bitwindowd's
     // connection, leaving the dropdown empty until some later refetch.
     await addressBookProvider.fetch();
-    applicationDir = await Environment.datadir();
-    logFile = await getLogFile();
     await estimate;
   }
-
-  Directory? applicationDir;
-  File? logFile;
 
   @override
   void dispose() {
@@ -1598,6 +1554,11 @@ class SendPageViewModel extends BaseViewModel {
     _scheduleFeePreview();
     super.notifyListeners();
   }
+
+  /// The address and the amount of each recipient.
+  List<(String, int)> get _typedPayments => [
+    for (final r in recipients) (r.address, parseAmountToSatoshis(r.amountController.text, currentUnit)),
+  ];
 
   Future<void> onUseAvailableBalance(int index) async {
     _maxFailure = null;
@@ -1627,6 +1588,7 @@ class SendPageViewModel extends BaseViewModel {
       final walletId = _walletReader.activeWalletId;
       final recipientCount = recipients.length;
       final recipient = recipients[index];
+      final payments = _typedPayments;
       final selection = selectedUtxos.map((u) => u.output).toList();
       final keepBackSats = deposits ? 0 : await _notificationKeepBack(index, availableSats, otherSats);
       final formChanged =
@@ -1634,6 +1596,7 @@ class SendPageViewModel extends BaseViewModel {
           _walletReader.activeWalletId != walletId ||
           recipients.length != recipientCount ||
           recipients[index] != recipient ||
+          (_modernLook && !const ListEquality<(String, int)>().equals(_typedPayments, payments)) ||
           !const ListEquality<String>().equals(selectedUtxos.map((u) => u.output).toList(), selection);
       if (keepBackSats == null || formChanged) {
         return;
@@ -1647,12 +1610,13 @@ class SendPageViewModel extends BaseViewModel {
         _failMax(othersTakeAllError);
         return;
       }
+      final maxSetsPayer = recipientCount > 1 || (_modernLook && (_maxPayer != null || !recipient.subtractFee));
       _dropMaxPayer();
       for (final r in recipients) {
         r.subtractFee = r == recipient;
       }
       recipient.amountController.text = amountTextInUnit(amount, currentUnit);
-      if (recipientCount > 1) {
+      if (maxSetsPayer) {
         _maxPayer = (recipient: recipient, totalSats: amountSats);
       }
       notifyListeners();
@@ -1748,6 +1712,8 @@ class SendPageViewModel extends BaseViewModel {
   /// the same call, so it cannot wait in a saved transaction.
   Future<void> sendNow(BuildContext context) async {
     setSendError(null);
+    final form = _shownForm;
+    final cost = _shownCost;
     final plan = await askReplayProtect(context);
     if (plan == null || !context.mounted) {
       return;
@@ -1761,7 +1727,7 @@ class SendPageViewModel extends BaseViewModel {
     final feeSats = parseAmountToSatoshis(feeController.text, currentUnit);
 
     setBusy(true);
-    if (!await _confirmFeeIsPriced()) {
+    if (!await _confirmFeeIsPriced(form, cost)) {
       setBusy(false);
       return;
     }
@@ -1772,6 +1738,7 @@ class SendPageViewModel extends BaseViewModel {
       destinations[address] =
           (destinations[address] ?? 0) + parseAmountToSatoshis(r.amountController.text, currentUnit);
     }
+    final payment = _payment(_paidSats);
 
     try {
       final walletId = _walletReader.activeWalletId;
@@ -1794,22 +1761,35 @@ class SendPageViewModel extends BaseViewModel {
       if (plan.risky && allowReplay) {
         GetIt.I<ForkProvider>().rememberUnprotectedSend(txid);
       }
+      sent = payment(txid);
       await clearAll();
       log.d('Sent transaction: txid=$txid');
       final network = GetIt.I.get<BitcoinConfProvider>().network;
       GetIt.I.get<NotificationProvider>().add(
-        title: 'Transaction sent',
+        title: 'Transaction Sent',
         content: txid,
         dialogType: DialogType.info,
-        links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+        links: [NotificationLink(text: 'View Transaction', url: mempoolTxUrl(txid, network))],
       );
     } catch (error) {
       log.e('Error sending transaction: $error');
-      sendError = 'Could not send transaction: ${errorReason(error)}';
+      _showFailure('Could not send transaction', error);
     } finally {
       setBusy(false);
       notifyListeners();
       await _readWallet();
+    }
+  }
+
+  /// Shows why a payment failed: on the page, or as a notification once the user closed it.
+  void _showFailure(String title, Object error) {
+    sendError = '$title: ${errorReason(error)}';
+    if (disposed) {
+      GetIt.I.get<NotificationProvider>().add(
+        title: title,
+        content: errorReason(error),
+        dialogType: DialogType.error,
+      );
     }
   }
 
@@ -1828,8 +1808,11 @@ class SendPageViewModel extends BaseViewModel {
 
   Future<void> _deposit() async {
     setSendError(null);
-    if (_feeTargetEstimate case final estimate?) {
-      await estimate;
+    final walletId = activeWalletId;
+    final form = _shownForm;
+    await _newestFeeEstimate();
+    if (!_paysStill(form)) {
+      return;
     }
     if (!customFee && _estimatedSatPerVByte == null) {
       return;
@@ -1839,7 +1822,6 @@ class SendPageViewModel extends BaseViewModel {
       return;
     }
     final target = deposit;
-    final walletId = activeWalletId;
     final recipient = recipients.firstOrNull;
     if (target == null || recipient == null) {
       return;
@@ -1875,6 +1857,7 @@ class SendPageViewModel extends BaseViewModel {
       return;
     }
 
+    final payment = _payment(amounts.deposited, chain: target.chainName);
     try {
       final txid = await bitwindowd.wallet.createSidechainDeposit(
         walletId,
@@ -1883,18 +1866,19 @@ class SendPageViewModel extends BaseViewModel {
         satoshiToBTC(amounts.deposited),
         satoshiToBTC(fee),
       );
+      sent = payment(txid);
       await clearAll();
       log.d('Deposited to slot ${target.slot}: txid=$txid');
       final network = GetIt.I.get<BitcoinConfProvider>().network;
       GetIt.I.get<NotificationProvider>().add(
-        title: 'Deposit sent to ${target.chainName}',
+        title: 'Deposit Sent to ${target.chainName}',
         content: txid,
         dialogType: DialogType.info,
-        links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+        links: [NotificationLink(text: 'View Transaction', url: mempoolTxUrl(txid, network))],
       );
     } catch (error) {
       log.e('Error creating deposit: $error');
-      sendError = 'Could not create deposit: ${errorReason(error)}';
+      _showFailure('Could not create deposit', error);
     } finally {
       notifyListeners();
       await _readWallet();
@@ -1917,16 +1901,21 @@ class SendPageViewModel extends BaseViewModel {
   /// saves it in its own tab. Nothing goes to the network.
   Future<void> createTransaction(BuildContext context) async {
     setSendError(null);
+    final form = _shownForm;
+    final cost = _shownCost;
+    final walletId = form.walletId;
+    if (walletId == null) {
+      return;
+    }
     final plan = await askReplayProtect(context);
-    final walletId = activeWalletId;
-    if (plan == null || walletId == null || !context.mounted) {
+    if (plan == null || !context.mounted) {
       return;
     }
     final run = ++_createRun;
     creating = true;
     notifyListeners();
     try {
-      await _createDraft(context, walletId, run, allowReplay: plan.allowReplay);
+      await _createDraft(walletId, run, allowReplay: plan.allowReplay, form: form, cost: cost);
     } finally {
       if (run == _createRun && !disposed) {
         creating = false;
@@ -1942,14 +1931,20 @@ class SendPageViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> _createDraft(BuildContext context, String walletId, int run, {required bool allowReplay}) async {
+  Future<void> _createDraft(
+    String walletId,
+    int run, {
+    required bool allowReplay,
+    required _ShownForm form,
+    required ({int fee, int total}) cost,
+  }) async {
     final generation = draftProvider.generation;
     // The PSBT belongs to the wallet and the network that built it.
     bool moved() => activeWalletId != walletId || draftProvider.generation != generation;
     bool canceled() => run != _createRun || disposed || moved();
     try {
       final draft = await buildSignAndSave(
-        build: () => buildUnsignedPsbtForAirgap(context, allowReplay: allowReplay),
+        build: () async => (await _buildPsbt(allowReplay: allowReplay, form: form, cost: cost))?.psbt,
         sign: holdsKey ? (psbt) => _orchestratorWallet.signPsbt(walletId: walletId, psbtBase64: psbt) : null,
         save: (psbt) => draftProvider.create(psbt, walletId: walletId),
         discard: draftProvider.delete,
@@ -1962,6 +1957,7 @@ class SendPageViewModel extends BaseViewModel {
         return;
       }
       sendTabIndex = draftTabIndex(drafts, draft.id);
+      openDraftId = draft.id;
       await clearAll();
     } catch (error) {
       log.e('Error creating transaction: $error');
@@ -1969,16 +1965,18 @@ class SendPageViewModel extends BaseViewModel {
     }
   }
 
-  /// Build an unsigned PSBT from the current recipients/fee/coin-selection for
-  /// an external (airgap) signer. Returns base64, or null after surfacing an
-  /// error toast.
-  Future<String?> buildUnsignedPsbtForAirgap(BuildContext context, {bool allowReplay = false}) async {
+  /// [form] and [cost] are the payment the user saw before a question; a changed wallet or payment stops the build.
+  Future<({String psbt, SentPayment Function(String txid) payment})?> _buildPsbt({
+    required bool allowReplay,
+    required _ShownForm form,
+    required ({int fee, int total}) cost,
+  }) async {
     if (_formError case final error?) {
       setSendError(error);
       return null;
     }
     final feeSats = parseAmountToSatoshis(feeController.text, currentUnit);
-    if (!await _confirmFeeIsPriced()) {
+    if (!await _confirmFeeIsPriced(form, cost)) {
       return null;
     }
 
@@ -1996,8 +1994,9 @@ class SendPageViewModel extends BaseViewModel {
         destinations[address] = (destinations[address] ?? 0) + satoshis;
       }
 
+      final payment = _payment(_paidSats);
       final fee = sendFee(estimatedSatPerVByte: _estimatedSatPerVByte, typedFeeSats: feeSats);
-      return await _orchestratorWallet.createPsbt(
+      final psbt = await _orchestratorWallet.createPsbt(
         walletId: walletId,
         destinations: destinations,
         feeRateSatPerVbyte: fee.feeRateSatPerVbyte,
@@ -2008,6 +2007,7 @@ class SendPageViewModel extends BaseViewModel {
         allowReplay: allowReplay,
         coinOrder: coinSelectionStrategy.coinOrder,
       );
+      return (psbt: psbt, payment: payment);
     } catch (error) {
       log.e('Error building unsigned PSBT: $error');
       sendError = 'Could not build PSBT: ${errorReason(error)}';
@@ -2025,19 +2025,22 @@ class SendPageViewModel extends BaseViewModel {
       return;
     }
     setSendError(null);
+    final form = _shownForm;
+    final cost = _shownCost;
     final plan = await askReplayProtect(context);
     if (plan == null || !context.mounted) {
       return;
     }
-    final psbt = await buildUnsignedPsbtForAirgap(context, allowReplay: plan.allowReplay);
-    if (psbt == null || !context.mounted) {
+    final built = await _buildPsbt(allowReplay: plan.allowReplay, form: form, cost: cost);
+    if (built == null || !context.mounted) {
       return;
     }
     final String? txid;
     try {
-      txid = await signAndBroadcast(context, walletId: walletId, unsignedPsbtBase64: psbt, signer: signer);
+      txid = await signAndBroadcast(context, walletId: walletId, unsignedPsbtBase64: built.psbt, signer: signer);
     } catch (e) {
-      setSendError('Failed to broadcast: ${errorReason(e)}');
+      _showFailure('Failed to broadcast', e);
+      notifyListeners();
       return;
     }
     if (txid == null) {
@@ -2049,11 +2052,16 @@ class SendPageViewModel extends BaseViewModel {
     if (context.mounted) {
       showSailToast(context, 'Transaction broadcast', variant: SailToastVariant.success);
     }
+    sent = built.payment(txid);
     await clearAll();
     await _readWallet();
   }
 
+  /// The number of the form. It changes when the form starts again or takes coins from another page.
+  int formId = 0;
+
   Future<void> clearAll() async {
+    formId++;
     _maxPayer = null;
     // Remove listeners from all recipients
     for (final recipient in recipients) {
@@ -2093,15 +2101,18 @@ class SendPageViewModel extends BaseViewModel {
       return;
     }
 
-    await showThemedDialog(
-      context: context,
-      builder: (context) => SaveToAddressBookDialog(
-        address: address,
-        initialLabel: uriLabelFor(_openedUri, address),
-        addressBookProvider: addressBookProvider,
-        log: log,
-      ),
+    SaveToAddressBookDialog form({Future<void> Function()? close}) => SaveToAddressBookDialog(
+      address: address,
+      initialLabel: uriLabelFor(_openedUri, address),
+      addressBookProvider: addressBookProvider,
+      log: log,
+      close: close,
     );
+    if (context.sailTheme.isClassic) {
+      await showThemedDialog(context: context, builder: (context) => form());
+    } else {
+      await ModernColumns.ask(context, (context, close) => form(close: close));
+    }
   }
 
   BitcoinURI? _openedUri;
@@ -2109,6 +2120,8 @@ class SendPageViewModel extends BaseViewModel {
   void handleBitcoinURI(BitcoinURI uri) async {
     await clearAll();
     if (recipients.isNotEmpty) {
+      sent = null;
+      openDraftId = null;
       _openedUri = uri;
       recipients.first.fill(uri, currentUnit);
     }
@@ -2124,13 +2137,18 @@ class SendPageViewModel extends BaseViewModel {
     for (final recipient in recipients) {
       if (recipient.openRequest(network, currentUnit) case final uri?) {
         _openedUri = uri;
+        if (_modernLook && uri.amount != null && _maxPayer?.recipient == recipient) {
+          _dropMaxPayer();
+        }
       }
     }
   }
 
   /// Selects the spendable coins of [outpoints] and returns how many it took.
   int selectOutpoints(Iterable<String> outpoints) {
-    _dropMaxPayer();
+    _dropSharedMaxPayer();
+    formId++;
+    openDraftId = null;
     selectedUtxos = coinsAt(availableUtxos, outpoints);
     notifyListeners();
     return selectedUtxos.length;
@@ -2142,7 +2160,7 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   void onSelectionChanged(List<UnspentOutput> selected) {
-    _dropMaxPayer();
+    _dropSharedMaxPayer();
     selectedUtxos = coinsAt(allUtxos, selected.map((u) => u.output));
     notifyListeners();
   }
@@ -2153,6 +2171,15 @@ class SendPageViewModel extends BaseViewModel {
       recipients.length == 1 ? (recipients.first.subtractFee ? recipients.first : null) : _maxPayer?.recipient;
 
   bool get _subtractFeeFromAmount => _feePayer != null;
+
+  /// True when the wallet adds coins to the selected ones, to pay the whole send or its BIP47 notification.
+  bool get addsCoins {
+    final notification = _sendNotificationInput;
+    final cost = knownSummarySats(totalSats, hasSend: hasSend, feeFailed: feeFailed) ?? amountSats;
+    return selectedUtxos.isNotEmpty &&
+        (selectedUtxos.map((u) => u.valueSats.toInt()).sum < cost ||
+            (notification != null && selectedUtxos.none((u) => u.output == notification.output)));
+  }
 
   /// The address that pays the fee of a send to more recipients. A sole
   /// recipient needs no name.
@@ -2239,7 +2266,7 @@ class SendPageViewModel extends BaseViewModel {
     final walletId = _walletReader.activeWalletId;
     final destinations = _destinationsWith(index: index, sats: availableSats - otherSats);
     if (walletId == null || destinations == null) {
-      setSendError('Enter an address and an amount for each recipient before you use MAX.');
+      setSendError('Enter an address and an amount for each recipient before you use Max.');
       return null;
     }
     try {
@@ -2390,14 +2417,11 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   /// Prices the form now when no preview priced it. False when the fee target
-  /// has no rate, the cost of the send changed or the preview failed. The page shows why.
-  Future<bool> _confirmFeeIsPriced() async {
-    ({int fee, int total}) shown() => (fee: paidFeeSats, total: totalSats);
-    final before = shown();
-    if (_feeTargetEstimate case final estimate?) {
-      await estimate;
-    }
-    if (!customFee && _estimatedSatPerVByte == null) {
+  /// has no rate, the send no longer costs [cost], the form is no longer [form] or the preview failed. The page
+  /// shows why.
+  Future<bool> _confirmFeeIsPriced(_ShownForm form, ({int fee, int total}) cost) async {
+    await _newestFeeEstimate();
+    if (!_paysStill(form) || (!customFee && _estimatedSatPerVByte == null)) {
       return false;
     }
     final key = _currentFeePreviewKey();
@@ -2408,28 +2432,65 @@ class SendPageViewModel extends BaseViewModel {
       _feePreviewKey = key;
       _feePreviewKeyAt = DateTime.now();
       await _previewFee(key, errorNow: true);
-      if (_pricedKey != key) {
+      if (!_paysStill(form) || _pricedKey != key) {
         return false;
       }
     }
-    if (shown() != before) {
+    if (_shownCost != cost) {
       setSendError('The fee changed. Check the new fee and send again.');
       return false;
     }
     return true;
   }
 
+  ({int fee, int total}) get _shownCost => (fee: paidFeeSats, total: totalSats);
+
+  _ShownForm get _shownForm => (
+    walletId: activeWalletId,
+    destinations: _destinationsWith(),
+    coins: _selectedOutputs,
+    feePayer: _subtractFeeFromAmount ? _feePayerAddress : null,
+  );
+
+  /// False, with an error, when the user closed the page, or when the wallet, a payment, its coins or its fee payer is not the one of [form].
+  bool _paysStill(_ShownForm form) {
+    if (disposed) {
+      _showFailure('Payment Not Sent', 'You closed the payment before its fee was ready.');
+      return false;
+    }
+    if (form.walletId != activeWalletId) {
+      setSendError('You selected another wallet. Check the payment and send again.');
+      return false;
+    }
+    final now = _shownForm;
+    if (!const MapEquality<String, int>().equals(form.destinations, now.destinations) ||
+        form.coins != now.coins ||
+        form.feePayer != now.feePayer) {
+      setSendError('The payment changed. Check it and send again.');
+      return false;
+    }
+    return true;
+  }
+
+  /// Fills in a fee that the wallet calculated. The error of the last send stays.
   void _setFeeFromSats(int feeSats) {
+    final error = sendError;
     if (currentUnit == BitcoinUnit.btc) {
       feeController.text = satoshiToBTC(feeSats).toStringAsFixed(8);
     } else {
       feeController.text = feeSats.toString();
     }
+    sendError = error;
   }
 
   /// Prices the fee for a confirmation in [confTarget] blocks. A failed or
   /// missing estimate keeps the target with no rate, so no send goes out until an estimate succeeds.
-  Future<void> selectFeeTarget(int confTarget) => _feeTargetEstimate = _estimateFeeTarget(confTarget);
+  Future<void> selectFeeTarget(int confTarget) {
+    sendError = null;
+    return _followFeeTarget(confTarget);
+  }
+
+  Future<void> _followFeeTarget(int confTarget) => _feeTargetEstimate = _estimateFeeTarget(confTarget);
 
   Future<void> _estimateFeeTarget(int confTarget) async {
     final request = ++_feeTargetRequest;
@@ -2453,6 +2514,14 @@ class SendPageViewModel extends BaseViewModel {
     notifyListeners();
   }
 
+  /// Waits until no fee estimate runs. A new block or another wallet starts one during the wait.
+  Future<void> _newestFeeEstimate() async {
+    for (Future<void>? waited; waited != _feeTargetEstimate;) {
+      waited = _feeTargetEstimate;
+      await waited;
+    }
+  }
+
   int _feeTargetRequest = 0;
   Future<void>? _feeTargetEstimate;
   int? _requestedTarget;
@@ -2469,7 +2538,7 @@ class SendPageViewModel extends BaseViewModel {
       _estimatedWalletId = walletId;
       sendError = null;
       if (target != null) {
-        unawaited(selectFeeTarget(target));
+        unawaited(_followFeeTarget(target));
       }
     }
     notifyListeners();
@@ -2485,7 +2554,7 @@ class SendPageViewModel extends BaseViewModel {
     _tipHash = tip;
     final target = _requestedTarget ?? selectedConfTarget;
     if (target != null && (seen || feeTargetError != null)) {
-      unawaited(selectFeeTarget(target));
+      unawaited(_followFeeTarget(target));
     }
   }
 
@@ -2605,7 +2674,8 @@ class _UTXOSelectorState extends State<UTXOSelector> {
 }
 
 /// The label that [uri] gives to [address], or '' when it gives none.
-String uriLabelFor(BitcoinURI? uri, String address) => uri != null && uri.address == address ? uri.label ?? '' : '';
+String uriLabelFor(BitcoinURI? uri, String address) =>
+    uri != null && displayAddress(uri.address) == displayAddress(address) ? uri.label ?? '' : '';
 
 class SaveToAddressBookDialog extends StatefulWidget {
   final String address;
@@ -2615,12 +2685,16 @@ class SaveToAddressBookDialog extends StatefulWidget {
   final AddressBookProvider addressBookProvider;
   final Logger log;
 
+  /// Closes the Modern panel. Null in the Classic dialog.
+  final Future<void> Function()? close;
+
   const SaveToAddressBookDialog({
     super.key,
     required this.address,
     this.initialLabel = '',
     required this.addressBookProvider,
     required this.log,
+    this.close,
   });
 
   @override
@@ -2648,35 +2722,69 @@ class _SaveToAddressBookDialogState extends State<SaveToAddressBookDialog> {
     setState(() => _error = null);
   }
 
+  Future<void> _save() async {
+    if (labelController.text.isEmpty) {
+      return;
+    }
+    setState(() => _error = null);
+    try {
+      await widget.addressBookProvider.createEntry(
+        labelController.text,
+        widget.address,
+        Direction.DIRECTION_SEND,
+      );
+      if (mounted) {
+        showSailToast(context, 'Address saved to address book');
+        if (widget.close case final close?) {
+          await close();
+        } else {
+          Navigator.pop(context);
+        }
+      }
+    } catch (e) {
+      widget.log.e('Error saving to address book: $e');
+      if (mounted) {
+        setState(() => _error = 'Failed to save address: ${errorReason(e)}');
+      }
+    }
+  }
+
+  Widget _panel(BuildContext context, Future<void> Function() close) => ModernPanel(
+    key: const ValueKey('save_address_panel'),
+    title: 'Save to Address Book',
+    close: close,
+    footer: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_error case final error?) ModernFormError(error),
+        ModernButton('Save', onPressed: labelController.text.isEmpty ? null : _save),
+      ],
+    ),
+    children: [
+      ModernCopyRow('Address', displayAddress(widget.address), maxLines: 4),
+      const SizedBox(height: 8),
+      ModernField(
+        key: const ValueKey('save_address_label'),
+        controller: labelController,
+        label: 'Label',
+        hint: 'Enter a label for this address',
+        autofocus: true,
+        onSubmitted: (_) => _save(),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (widget.close case final close?) {
+      return _panel(context, close);
+    }
     return SignDialog(
       title: 'Save to Address Book',
       maxWidth: 440,
       button: SailButton(
         label: 'Save',
-        onPressed: () async {
-          if (labelController.text.isEmpty) {
-            return;
-          }
-          setState(() => _error = null);
-          try {
-            await widget.addressBookProvider.createEntry(
-              labelController.text,
-              widget.address,
-              Direction.DIRECTION_SEND,
-            );
-            if (context.mounted) {
-              Navigator.pop(context);
-              showSailToast(context, 'Address saved to address book');
-            }
-          } catch (e) {
-            widget.log.e('Error saving to address book: $e');
-            if (mounted) {
-              setState(() => _error = 'Failed to save address: ${errorReason(e)}');
-            }
-          }
-        },
+        onPressed: _save,
         disabled: labelController.text.isEmpty,
       ),
       child: SailColumn(
