@@ -51,11 +51,11 @@ Future<void> _thunder(WidgetTester tester, PhoneUi ui, RegtestControl regtest, T
   ui.step('create-wallet');
   await ui.waitFor(find.text('All binaries connected'), timeout: const Duration(minutes: 4));
   await ui.tap(ui.topmost(find.text('No wallet')));
-  await ui.tapText('Generate wallet');
+  await ui.tapText('Generate Wallet');
   await ui.waitFor(find.text('Continue'));
   await ui.tapText('Continue');
-  await ui.tapText('Skip and create wallet');
-  await ui.tapText('Create without backup');
+  await ui.tapText('Skip and Create Wallet');
+  await ui.tapText('Create Without Backup');
   await ui.waitFor(find.text('wallet1'), timeout: const Duration(minutes: 2));
   await ui.shot('wallet');
 
@@ -128,10 +128,10 @@ Future<void> _thunder(WidgetTester tester, PhoneUi ui, RegtestControl regtest, T
   await ui.waitUntil(() => find.text('Deposit to Thunder').evaluate().isEmpty, 'the deposit sheet to close');
   ui.step('bmm');
   await ui.tapText('BMM');
-  await ui.waitFor(find.text('Start auto-bidding').hitTestable(), timeout: const Duration(minutes: 2));
+  await ui.waitFor(find.text('Start Auto-Bidding').hitTestable(), timeout: const Duration(minutes: 2));
   await ui.shot('bmm');
-  await ui.tap(find.text('Start auto-bidding'));
-  await ui.waitFor(find.text('Stop auto-bidding'), reason: 'auto-bidding runs');
+  await ui.tap(find.text('Start Auto-Bidding'));
+  await ui.waitFor(find.text('Stop Auto-Bidding'), reason: 'auto-bidding runs');
   final startHeight = await thunder.blockCount();
   await mineUntil(() async => await thunder.blockCount() >= startHeight + 2, 'two BMM blocks');
   await ui.shot('bmm-blocks');
