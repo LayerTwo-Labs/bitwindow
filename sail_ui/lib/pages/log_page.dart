@@ -6,13 +6,75 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/env.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/env.dart';
 
 final _leadingTimestamp = RegExp(r'^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?\s*');
 
 /// [line] without the timestamp that a daemon puts in front of it.
 String stripLogTimestamp(String line) => line.replaceFirst(_leadingTimestamp, '');
+
+/// The captured output of [type], or of every binary in the order of time. The oldest entry is first.
+List<FullProcessLogEntry> processLogs(BinaryType? type) {
+  final logs = GetIt.I.get<LogProvider>();
+  if (type != null) {
+    return [...logs.getLogsForBinary(type)];
+  }
+  return [for (final binary in GetIt.I.get<BinaryProvider>().binaries) ...logs.getLogsForBinary(binary.type)]
+    ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+}
+
+final _ansiCode = RegExp(r'\x1B\[([0-9;]*)m');
+
+/// [text] with its ANSI colour codes as styles over [style]. A colour that [palette] does not know is the colour of
+/// [style].
+TextSpan ansiSpan(String text, TextStyle style, Color? Function(int code) palette) {
+  text = text.replaceAll(RegExp(r'^flutter: '), '');
+  final spans = <TextSpan>[];
+  var color = style.color;
+  var bold = false;
+  var last = 0;
+
+  void add(int end) {
+    if (end > last) {
+      spans.add(
+        TextSpan(
+          text: text.substring(last, end),
+          style: style.copyWith(color: color, fontWeight: bold ? SailStyleValues.boldWeight : null),
+        ),
+      );
+    }
+  }
+
+  for (final match in _ansiCode.allMatches(text)) {
+    add(match.start);
+    for (final code in match.group(1)!.split(';').map(int.tryParse)) {
+      switch (code) {
+        case 0:
+          color = style.color;
+          bold = false;
+        case 1:
+          bold = true;
+        case != null && >= 30 && <= 37:
+          color = palette(code) ?? style.color;
+      }
+    }
+    last = match.end;
+  }
+  add(text.length);
+  return TextSpan(children: spans);
+}
+
+Color? _classicPalette(int code) => switch (code) {
+  30 => Colors.black,
+  31 => Colors.red,
+  32 => Colors.green,
+  33 => Colors.yellow,
+  34 => Colors.blue,
+  35 => Colors.purple,
+  36 => Colors.cyan,
+  _ => null,
+};
 
 @RoutePage()
 class LogPage extends StatefulWidget {
@@ -39,6 +101,12 @@ class _LogPageState extends State<LogPage> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      final logs = ModernLogs(logPath: widget.logPath, title: widget.title, binaryType: widget.binaryType);
+      return context.findAncestorWidgetOfExactType<QtPage>() == null
+          ? ModernPushedPage(child: SailSelectionArea(child: logs))
+          : logs;
+    }
     return Scaffold(
       backgroundColor: theme.colors.background,
       appBar: widget.backBar && Navigator.canPop(context) ? SailAppBar.build(context) : null,
@@ -151,7 +219,11 @@ class _FileLogsTabState extends State<_FileLogsTab> {
                     message: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Text.rich(
-                        _parseAnsiCodes(logMsg, theme.colors.text),
+                        ansiSpan(
+                          logMsg,
+                          SailStyleValues.twelve.copyWith(color: theme.colors.text, fontFamily: SailFonts.mono),
+                          _classicPalette,
+                        ),
                         softWrap: false,
                       ),
                     ),
@@ -260,77 +332,6 @@ class _FileLogsTabState extends State<_FileLogsTab> {
     setState(() {
       _stickToBottom = maxScroll - currentScroll <= 50.0;
     });
-  }
-
-  TextSpan _parseAnsiCodes(String text, Color textColor) {
-    final spans = <TextSpan>[];
-    var currentColor = textColor;
-    var currentBold = false;
-
-    text = text.replaceAll(RegExp(r'^flutter: '), '');
-
-    final ansiRegex = RegExp(r'\x1B\[([0-9;]*)m');
-    var lastMatchEnd = 0;
-
-    for (final match in ansiRegex.allMatches(text)) {
-      if (match.start > lastMatchEnd) {
-        spans.add(
-          TextSpan(
-            text: text.substring(lastMatchEnd, match.start),
-            style: SailStyleValues.twelve.copyWith(
-              color: currentColor,
-              fontWeight: currentBold ? SailStyleValues.boldWeight : null,
-              fontFamily: SailFonts.mono,
-            ),
-          ),
-        );
-      }
-
-      final code = match.group(1) ?? '';
-      for (final num in code.split(';')) {
-        switch (num) {
-          case '0': // Reset
-            currentColor = textColor;
-            currentBold = false;
-          case '1': // Bold
-            currentBold = true;
-          case '30':
-            currentColor = Colors.black;
-          case '31':
-            currentColor = Colors.red;
-          case '32':
-            currentColor = Colors.green;
-          case '33':
-            currentColor = Colors.yellow;
-          case '34':
-            currentColor = Colors.blue;
-          case '35':
-            currentColor = Colors.purple;
-          case '36':
-            currentColor = Colors.cyan;
-          case '37':
-            currentColor = textColor;
-        }
-      }
-
-      lastMatchEnd = match.end;
-    }
-
-    // Add remaining text
-    if (lastMatchEnd < text.length) {
-      spans.add(
-        TextSpan(
-          text: text.substring(lastMatchEnd),
-          style: SailStyleValues.twelve.copyWith(
-            color: currentColor,
-            fontWeight: currentBold ? SailStyleValues.boldWeight : null,
-            fontFamily: SailFonts.mono,
-          ),
-        ),
-      );
-    }
-
-    return TextSpan(children: spans);
   }
 
   void _startTailing() {
@@ -511,17 +512,7 @@ class _ProcessLogsTabState extends State<_ProcessLogsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final allLogs = <FullProcessLogEntry>[];
-
-    if (widget.binaryType != null) {
-      allLogs.addAll(_logProvider.getLogsForBinary(widget.binaryType!));
-    } else {
-      for (final binary in _binaryProvider.binaries) {
-        allLogs.addAll(_logProvider.getLogsForBinary(binary.type));
-      }
-      allLogs.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    }
-
+    final allLogs = processLogs(widget.binaryType);
     final theme = SailTheme.of(context);
     return SailCard(
       title: widget.title,
