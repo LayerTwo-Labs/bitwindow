@@ -11,7 +11,7 @@ Widget _card(String? background) => SailTheme(
       body: Center(
         child: SizedBox(
           width: 400,
-          child: StoryCard(title: 'Title', subtitle: 'Read time: 1 min', onPressed: () {}, background: background),
+          child: StoryCard(title: 'Title', subtitle: 'Read Time: 1 min', onPressed: () {}, background: background),
         ),
       ),
     ),
