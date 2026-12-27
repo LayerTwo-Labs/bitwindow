@@ -77,7 +77,7 @@ void main() {
 
   testWidgets('the Starters tab names the pinned wallet after a wallet switch', (tester) async {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const StartersTab());
+    await tester.pumpClassicPage(const StartersTab());
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('Wallet: First wallet'), findsOneWidget);
@@ -94,7 +94,7 @@ void main() {
     reader.wallets = [_wallet('watch', 'Watch wallet', watchOnly: true)];
     reader.activeWalletId = 'watch';
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const StartersTab());
+    await tester.pumpClassicPage(const StartersTab());
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.textContaining('Wallet:'), findsNothing);

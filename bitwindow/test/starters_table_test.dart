@@ -74,7 +74,7 @@ void main() {
 
   Future<void> pumpStarters(WidgetTester tester) async {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const StartersTab());
+    await tester.pumpClassicPage(const StartersTab());
     await tester.binding.setSurfaceSize(const Size(1440, 1024));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pump(const Duration(seconds: 1));
@@ -116,7 +116,7 @@ void main() {
   testWidgets('a click on a starter with no mnemonic opens no panel', (tester) async {
     await pumpStarters(tester);
 
-    await tester.tap(find.text('Bitnames'));
+    await tester.tap(find.text('BitNames'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(StarterPanel), findsNothing);
   });

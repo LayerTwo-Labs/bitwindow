@@ -79,7 +79,7 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const StartersTab());
+    await tester.pumpClassicPage(const StartersTab());
     await tester.pump(const Duration(seconds: 1));
   }
 
