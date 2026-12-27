@@ -8,8 +8,8 @@ import { Button, Card, copyText, DotsMenu, IconButton, InlineError, LabeledCheck
 import { flipBytes, type HashRow, hashRows, hmacRows, inputError } from '@/lib/hash-calculator';
 
 const help = [
-  "SHA256D: 256 bit output from Bitcoin's SHA-256D [sha256(sha256())] hash function. Outputs in Little-Endian byte order.",
-  "Hash160: 160 bit output from Bitcoin's Hash160 [RIPEMD160(sha256())] hash function. Outputs in Little-Endian byte order.",
+  "SHA256D: 256 bit output from Bitcoin's SHA-256D [sha256(sha256())] hash function. Outputs in little-endian byte order.",
+  "Hash160: 160 bit output from Bitcoin's Hash160 [RIPEMD160(sha256())] hash function. Outputs in little-endian byte order.",
   'RIPEMD160: 160 bit RIPE Message Digest.',
   'SHA256: 256 bit output from the Secure Hash Algorithm 2 hash function.',
   'SHA512: 512 bit output from the Secure Hash Algorithm 2 hash function.',
