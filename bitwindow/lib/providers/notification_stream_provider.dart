@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:bitwindow/utils/explorer_url.dart';
-import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 
 class NotificationStreamProvider extends ChangeNotifier {
   final log = GetIt.I.get<Logger>();
@@ -92,7 +92,7 @@ class NotificationStreamProvider extends ChangeNotifier {
           ? const []
           : [
               NotificationLink(
-                text: 'View transaction',
+                text: 'View Transaction',
                 url: mempoolTxUrl(txid, GetIt.I.get<BitcoinConfProvider>().network),
               ),
             ],
