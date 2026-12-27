@@ -1,6 +1,6 @@
 import 'package:bitwindow/pages/overview_page.dart';
-import 'package:bitwindow/widgets/news_topics.dart';
 import 'package:bitwindow/providers/news_provider.dart';
+import 'package:bitwindow/widgets/news_topics.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -138,7 +138,7 @@ void main() {
   Future<RecordingMisc> open(WidgetTester tester) async {
     final api = TopicAPI();
     GetIt.I.registerSingleton<BitwindowRPC>(api);
-    await tester.pumpSailPage(const SizedBox(width: 700, child: ManageNewsSubscriptionsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, child: ManageNewsSubscriptionsView()));
     await tester.pumpAndSettle();
     return api.misc;
   }
@@ -214,7 +214,7 @@ void main() {
     await settle(tester);
 
     expect(api.sent, isEmpty);
-    expect(find.textContaining('Invalid URL format'), findsOneWidget);
+    expect(find.textContaining('The URL must have the format'), findsOneWidget);
   });
 
   testWidgets('Import rejects invalid retention and keeps the valid topic', (tester) async {
@@ -230,7 +230,7 @@ void main() {
 
     await tester.tap(button('Import'));
     await openDialog(tester);
-    await tester.tap(button('Create 1 topic'));
+    await tester.tap(button('Create 1 Topic'));
     await settle(tester);
 
     expect(api.sent, [('ba042002', 0)]);
@@ -284,7 +284,7 @@ void main() {
 
     await tester.tap(button('Import'));
     await openDialog(tester);
-    await tester.tap(button('Create 2 topics'));
+    await tester.tap(button('Create 2 Topics'));
     await settle(tester);
 
     expect(api.sent, [('ba042002', 0)]);
@@ -354,7 +354,7 @@ void main() {
 
     expect(find.byType(SailInlineError), findsNothing);
     await type(1, 'a1b2c3');
-    expect(find.text('Identifier must be exactly 8 hex characters'), findsOneWidget);
+    expect(find.text('Header bytes must be exactly 8 hex characters'), findsOneWidget);
     expect(tester.widget<SailButton>(button('Create Topic')).onPressed, isNotNull);
 
     await type(1, topicId);
@@ -376,7 +376,7 @@ void main() {
   });
 
   for (final (url, error) in [
-    ('7{a1b2}Bad', 'Invalid URL format. Expected: {days}{identifier}Name'),
+    ('7{a1b2}Bad', 'The URL must have the format {days}{identifier}Name.'),
     ('7{$topicId}A name of more than twenty characters', 'Name must be 20 characters or less'),
     ('300{$topicId}QA Days', 'Retention days must be between 0 and 255 (0 = infinite)'),
   ]) {
@@ -482,7 +482,7 @@ void main() {
     await tester.tap(button('Import'));
     await openDialog(tester);
 
-    expect(find.text('Create 1 topic?'), findsOneWidget);
+    expect(find.text('Create 1 Topic?'), findsOneWidget);
     expect(find.text('QA Imported (e5e5e5e5), 5 days  ·  ≈ 0.0000,3171 BTC'), findsOneWidget);
     expect(find.text('Network fee: ≈ 0.0000,3171 BTC. 1 topic is already in Your Topics.'), findsOneWidget);
 
@@ -501,7 +501,7 @@ void main() {
     await openDialog(tester);
 
     expect(find.textContaining('Japan Weekly (a2a2a2a2), 7 days'), findsOneWidget);
-    await tester.tap(button('Create 1 topic'));
+    await tester.tap(button('Create 1 Topic'));
     await settle(tester);
 
     expect(api.sent, isEmpty);
@@ -576,7 +576,7 @@ void main() {
     expect(api.subscriptions, [('c3c3c3c3', true)]);
     expect(api.sent, isEmpty);
     expect(GetIt.I<NewsProvider>().topics.map((t) => t.topic), contains('c3c3c3c3'));
-    expect(find.text('Other topics on the chain:'), findsNothing);
+    expect(find.text('Other Topics on the Chain:'), findsNothing);
   });
 
   testWidgets('Subscribe lists the other topics on the chain, each with Subscribe in its menu', (tester) async {
@@ -584,7 +584,7 @@ void main() {
     await tester.tap(find.text('Subscribe'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Other topics on the chain:'), findsOneWidget);
+    expect(find.text('Other Topics on the Chain:'), findsOneWidget);
     expect(find.text('Other Topic'), findsOneWidget);
     expect(find.text('Saved Topic'), findsNothing);
 
@@ -594,7 +594,7 @@ void main() {
 
     expect(api.subscriptions, [('c3c3c3c3', true)]);
     expect(api.sent, isEmpty);
-    expect(find.text('Other topics on the chain:'), findsNothing);
+    expect(find.text('Other Topics on the Chain:'), findsNothing);
   });
 
   testWidgets('Import subscribes to a topic on the chain and creates only the new one', (tester) async {
@@ -611,9 +611,9 @@ void main() {
     await tester.tap(button('Import'));
     await openDialog(tester);
 
-    expect(find.text('Create 1 topic?'), findsOneWidget);
+    expect(find.text('Create 1 Topic?'), findsOneWidget);
     expect(find.text('Other Topic (c3c3c3c3) is on the chain. It costs nothing.'), findsOneWidget);
-    await tester.tap(button('Create 1 topic'));
+    await tester.tap(button('Create 1 Topic'));
     await settle(tester);
 
     expect(api.subscriptions, [('c3c3c3c3', true)]);
@@ -656,9 +656,9 @@ void main() {
     await tester.tap(button('Import'));
     await openDialog(tester);
 
-    expect(find.text('Create 1 topic?'), findsOneWidget);
+    expect(find.text('Create 1 Topic?'), findsOneWidget);
     expect(find.text('Other Topic (c3c3c3c3) is on the chain. It costs nothing.'), findsOneWidget);
-    expect(find.text('Line 1: Invalid URL format. Expected: {days}{identifier}Name'), findsOneWidget);
+    expect(find.text('Line 1: The URL must have the format {days}{identifier}Name.'), findsOneWidget);
     expect(find.text('Line 5 (e6e6e6e6): Name must be 20 characters or less'), findsOneWidget);
 
     await tester.tap(button('Cancel'));
@@ -686,9 +686,9 @@ void main() {
       find.text(
         [
           'Failed to import 5 lines.',
-          'Line 1: Invalid URL format. Expected: {days}{identifier}Name',
-          'Line 2: Invalid URL format. Expected: {days}{identifier}Name',
-          'Line 3: Invalid URL format. Expected: {days}{identifier}Name',
+          'Line 1: The URL must have the format {days}{identifier}Name.',
+          'Line 2: The URL must have the format {days}{identifier}Name.',
+          'Line 3: The URL must have the format {days}{identifier}Name.',
           '2 more lines failed.',
         ].join('\n'),
       ),
@@ -709,6 +709,6 @@ void main() {
     expect(import.listed, 1);
     expect(import.free.map((f) => (f.where, f.topic.topic)), [('Line 3 (c3c3c3c3)', 'c3c3c3c3')]);
     expect(import.toCreate.map((t) => (t.where, t.line.name)), [('Line 4 (e5e5e5e5)', 'New')]);
-    expect(import.refused.map(refusedLineText), ['Line 7: Invalid URL format. Expected: {days}{identifier}Name']);
+    expect(import.refused.map(refusedLineText), ['Line 7: The URL must have the format {days}{identifier}Name.']);
   });
 }

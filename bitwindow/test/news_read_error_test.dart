@@ -264,7 +264,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Could not read the news.'), findsNWidgets(2));
-    expect(find.text('Nothing here yet'), findsNothing);
+    expect(find.text('Nothing Here Yet'), findsNothing);
     expect(find.text('Broadcast a story to start the feed.'), findsNothing);
   });
 
@@ -278,7 +278,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Could not read the topics.'), findsNWidgets(2));
-    expect(find.text('Nothing here yet'), findsNothing);
+    expect(find.text('Nothing Here Yet'), findsNothing);
   });
 
   testWidgets('the Hacker Coin News card shows the empty feed text after a good read', (tester) async {
@@ -288,7 +288,7 @@ void main() {
     await pumpHackerCard(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Nothing here yet'), findsNWidgets(2));
+    expect(find.text('Nothing Here Yet'), findsNWidgets(2));
   });
 
   testWidgets('Broadcast News shows why it has no topics when the topic read fails', (tester) async {

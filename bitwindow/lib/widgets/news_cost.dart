@@ -26,7 +26,7 @@ String feeAmount(NewsFeeEstimate estimate) =>
 
 /// The size of an estimate, and the rate it assumes.
 String feeRate(NewsFeeEstimate estimate) =>
-    '${estimate.vsize} vB at ${estimate.feeSatPerVbyte.toStringAsFixed(1)} sat/vB';
+    '${estimate.vsize} vB at ${estimate.feeSatPerVbyte.toStringAsFixed(1)} ${activeTicker.feeRate}';
 
 /// The fee, the size and the rate of an estimate, in one line.
 String formatFee(NewsFeeEstimate estimate) => '${feeAmount(estimate)}  ·  ${feeRate(estimate)}';

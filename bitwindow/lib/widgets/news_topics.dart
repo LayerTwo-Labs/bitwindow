@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bitwindow/utils/error_text.dart';
+import 'package:bitwindow/widgets/modern_topics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -14,7 +15,7 @@ class TopicLine {
   const TopicLine({required this.retentionDays, required this.topic, required this.name});
 
   /// Why a line is not in the form {days}{identifier}Name.
-  static const formatError = 'Invalid URL format. Expected: {days}{identifier}Name';
+  static const formatError = 'The URL must have the format {days}{identifier}Name.';
 
   static final _format = RegExp(r'^(\d+)\{([a-fA-F0-9]{8})\}(.+)$');
 
@@ -53,10 +54,10 @@ const topicNameBytes = 64;
 /// Why a new topic is not valid, or null when it is.
 String? topicError({required String topic, required String name, required int? retentionDays}) {
   if (topic.length != 8) {
-    return 'Identifier must be exactly 8 hex characters';
+    return 'Header bytes must be exactly 8 hex characters';
   }
   if (!RegExp(r'^[0-9A-Fa-f]+$').hasMatch(topic)) {
-    return 'Identifier must contain only valid hex characters (0-9, A-F)';
+    return 'Header bytes must contain only valid hex characters (0-9, A-F)';
   }
   if (name.trim().isEmpty) {
     return 'Enter a name';
@@ -181,16 +182,29 @@ Future<NewsFeeEstimate> estimateTopicFee(TopicLine line) => GetIt.I.get<Bitwindo
   retentionDays: line.retentionDays,
 );
 
+/// The sum of the fees of [topics], or null when one of them has no fee.
+String? newTopicsFee(List<NewTopic> topics) {
+  final fees = [for (final topic in topics) topic.estimate?.feeSats];
+  return fees.contains(null)
+      ? null
+      : '≈ ${GetIt.I.get<FormatterProvider>().formatSats(fees.fold(0, (sum, fee) => sum + fee!.toInt()))}';
+}
+
+/// Says that [count] topics of an import are not new, or null when all are.
+String? listedTopicsText(int count) => switch (count) {
+  0 => null,
+  1 => '1 topic is already in Your Topics.',
+  _ => '$count topics are already in Your Topics.',
+};
+
 /// Lists [topics] with the fee of each, and the other lines of [import], and
 /// asks before the app creates the topics.
 Future<bool> confirmNewTopics(BuildContext context, List<NewTopic> topics, TopicImport import) async {
-  final listed = import.listed;
-  final count = topics.length == 1 ? '1 topic' : '${topics.length} topics';
-  final fees = [for (final topic in topics) topic.estimate?.feeSats];
+  if (!context.sailTheme.isClassic) {
+    return confirmTopicsInPanel(context, topics, import);
+  }
+  final count = topics.length == 1 ? '1 Topic' : '${topics.length} Topics';
   final formatter = GetIt.I.get<FormatterProvider>();
-  final total = fees.contains(null)
-      ? 'Network fee: unknown.'
-      : 'Network fee: ≈ ${formatter.formatSats(fees.fold(0, (sum, fee) => sum + fee!.toInt()))}.';
   var confirmed = false;
 
   await showThemedDialog(
@@ -230,9 +244,8 @@ Future<bool> confirmNewTopics(BuildContext context, List<NewTopic> topics, Topic
             SailText.primary13(line, color: context.sailTheme.colors.error),
           SailText.secondary12(
             [
-              total,
-              if (listed == 1) '1 topic is already in Your Topics.',
-              if (listed > 1) '$listed topics are already in Your Topics.',
+              'Network fee: ${newTopicsFee(topics) ?? 'unknown'}.',
+              ?listedTopicsText(import.listed),
             ].join(' '),
           ),
         ],
