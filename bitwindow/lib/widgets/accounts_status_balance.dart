@@ -24,7 +24,7 @@ class AccountsStatusBalance extends StatelessWidget {
       listenable: Listenable.merge([accounts, formatter, ?balance]),
       builder: (context, _) {
         if (accounts.accounts.isEmpty || GetIt.I<WalletReaderProvider>().hasNoWallet) {
-          return SailText.secondary12('No wallet');
+          return SailText.secondary12('No Wallet');
         }
         final count = accounts.accounts.length;
         final error = accounts.balanceError;

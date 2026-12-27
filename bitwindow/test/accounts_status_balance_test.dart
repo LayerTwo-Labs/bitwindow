@@ -1,5 +1,4 @@
 import 'package:bitwindow/models/account_activity.dart';
-import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:flutter/material.dart';
