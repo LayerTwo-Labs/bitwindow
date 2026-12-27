@@ -5,6 +5,8 @@ import 'package:bitwindow/pages/wallet/wallet_hd.dart';
 import 'package:bitwindow/providers/content_provider.dart';
 import 'package:bitwindow/widgets/converter_window.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
+import 'package:bitwindow/widgets/modern_learn.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -17,19 +19,46 @@ class LearnPage extends StatelessWidget {
 
   static const String learnSubtabLabel = 'Learn';
 
+  static final GlobalKey<InlineTabBarState> tabKey = GlobalKey<InlineTabBarState>();
+
+  /// The tab a caller asked for before the page mounted. The next build opens it.
+  static String? _pendingSubtab;
+
+  /// Opens a tab by label.
+  static void openSubtab(String label) {
+    final state = tabKey.currentState;
+    if (state == null) {
+      _pendingSubtab = label;
+      return;
+    }
+    final index = state.widget.tabs.indexWhere((tab) => tab.label == label);
+    if (index >= 0) {
+      state.setIndex(index, null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return QtPage(
-      child: InlineTabBar(
-        tabs: [
-          const SingleTabItem(label: 'Hash Calculator', child: HashCalculator()),
-          const SingleTabItem(label: 'Merkle Tree', child: MerkleTreeDialog(embedded: true)),
-          const SingleTabItem(label: 'Converter', child: ConverterWindow()),
-          const SingleTabItem(label: 'HD Wallet Explorer', child: HDWalletTab()),
-          if (context.sailTheme.isClassic)
-            const SingleTabItem(label: 'Decode Transaction', child: LoadTransactionDialog()),
-          const SingleTabItem(label: learnSubtabLabel, child: LearnArticles()),
-        ],
+    if (_pendingSubtab case final label?) {
+      _pendingSubtab = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => openSubtab(label));
+    }
+    return ModernBack(
+      onBack: openMore,
+      child: QtPage(
+        child: InlineTabBar(
+          key: tabKey,
+          hideStrip: true,
+          tabs: [
+            const SingleTabItem(label: 'Hash Calculator', child: HashCalculator()),
+            const SingleTabItem(label: 'Merkle Tree', child: MerkleTreeDialog(embedded: true)),
+            const SingleTabItem(label: 'Converter', child: ConverterWindow()),
+            const SingleTabItem(label: 'HD Wallet Explorer', child: HDWalletTab()),
+            if (context.sailTheme.isClassic)
+              const SingleTabItem(label: 'Decode Transaction', child: LoadTransactionDialog()),
+            const SingleTabItem(label: learnSubtabLabel, child: LearnArticles()),
+          ],
+        ),
       ),
     );
   }
@@ -41,6 +70,9 @@ class LearnArticles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const ModernLearnPage();
+    }
     return ViewModelBuilder<LearnPageViewModel>.reactive(
       viewModelBuilder: () => LearnPageViewModel(),
       builder: (context, model, child) {
@@ -306,7 +338,7 @@ class _ArticleRow extends StatelessWidget {
                 children: [
                   SailText.primary15(article.title),
                   const SizedBox(height: 2),
-                  SailText.secondary12('Read time: ${expectedReadTime(article.markdown)}'),
+                  SailText.secondary12('Read Time: ${expectedReadTime(article.markdown)}'),
                 ],
               ),
             ),
@@ -333,7 +365,7 @@ class ArticleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return StoryCard(
       title: article.title,
-      subtitle: 'Read time: ${expectedReadTime(article.markdown)}',
+      subtitle: 'Read Time: ${expectedReadTime(article.markdown)}',
       largeIcon: true,
       background: article.background,
       onPressed: () => showArticleDetails(context, article, groupTitle),
