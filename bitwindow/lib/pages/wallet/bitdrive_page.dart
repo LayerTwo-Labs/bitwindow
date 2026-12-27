@@ -1,15 +1,16 @@
 import 'dart:convert';
 
 import 'package:bitwindow/providers/bitdrive_provider.dart';
+import 'package:bitwindow/widgets/modern_bitdrive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:path/path.dart' as p;
-import 'package:sidechain_core/utils/share_file.dart';
-import 'package:sidechain_core/gen/bitdrive/v1/bitdrive.pb.dart' as bitdrivepb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/bitdrive/v1/bitdrive.pb.dart' as bitdrivepb;
+import 'package:sidechain_core/utils/share_file.dart';
 
 class BitDriveTab extends StatelessWidget {
   const BitDriveTab({super.key});
@@ -19,6 +20,9 @@ class BitDriveTab extends StatelessWidget {
     return ViewModelBuilder<BitDriveViewModel>.reactive(
       viewModelBuilder: () => BitDriveViewModel(),
       builder: (context, model, child) {
+        if (!context.sailTheme.isClassic) {
+          return BitDriveView(model: model);
+        }
         if (!SailStyleValues.phoneLayout(context)) {
           return _DesktopBitDrive(model: model);
         }
@@ -96,7 +100,7 @@ class _AdvancedToggle extends StatelessWidget {
               width: 16,
               color: context.sailTheme.colors.textSecondary,
             ),
-            SailText.secondary12('Advanced settings'),
+            SailText.secondary12('Advanced Settings'),
           ],
         ),
       ),
@@ -169,7 +173,7 @@ class _StoreForm extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showTitle) SailText.primary15('What do you want to store?', bold: true),
+        if (showTitle) SailText.primary15('What Do You Want to Store?', bold: true),
         SailTextField(
           controller: model.textController,
           maxLines: 4,
@@ -229,7 +233,7 @@ class _StoreForm extends StatelessWidget {
                 SailCheckbox(
                   value: model.shouldEncrypt,
                   onChanged: model.onEncryptChanged,
-                  label: 'Encrypt content (uses your wallet key)',
+                  label: 'Encrypt Content (Uses Your Wallet Key)',
                 ),
                 SailRow(
                   spacing: SailStyleValues.padding08,
@@ -237,7 +241,7 @@ class _StoreForm extends StatelessWidget {
                     SizedBox(
                       width: 150,
                       child: NumericField(
-                        label: 'Fee rate (sat/vB)',
+                        label: 'Fee Rate (${activeTicker.feeRate})',
                         controller: model.feeController,
                         hintText: '1',
                         textFieldType: TextFieldType.number,
@@ -338,7 +342,7 @@ class _DesktopStore extends StatelessWidget {
       ),
       child: SingleChildScrollView(
         child: SailCard(
-          title: 'What do you want to store?',
+          title: 'What Do You Want to Store?',
           child: _StoreForm(model: model, showTitle: false, fullWidthStore: true),
         ),
       ),
@@ -358,14 +362,14 @@ class _MyFilesTab extends StatelessWidget {
     }
     final pending = model.pendingDownloadsCount;
     return SailCard(
-      title: 'Your files stored on ${activeTicker.name}',
+      title: 'Your Files Stored on ${activeTicker.name}',
       subtitle: '${model.downloadedFiles.length} files downloaded${pending > 0 ? ', $pending pending' : ''}',
       bottomPadding: false,
       widgetHeaderEnd: SailRow(
         spacing: SailStyleValues.padding08,
         children: [
           SailButton(
-            label: 'Scan for new',
+            label: 'Scan for New',
             variant: ButtonVariant.secondary,
             loading: model.isScanning,
             loadingLabel: 'Scanning...',
@@ -376,7 +380,7 @@ class _MyFilesTab extends StatelessWidget {
               SailMenuItem(
                 onSelected: pending == 0 || model.isDownloading ? null : () => model.downloadFiles(),
                 child: SailText.primary12(
-                  model.isDownloading ? 'Downloading...' : 'Download all',
+                  model.isDownloading ? 'Downloading...' : 'Download All',
                   color: pending == 0 ? context.sailTheme.colors.textTertiary : null,
                 ),
               ),
@@ -393,7 +397,7 @@ class _MyFilesTab extends StatelessWidget {
                   SailSVG.fromAsset(SailSVGAsset.folder, color: context.sailTheme.colors.textTertiary, width: 48),
                   SailText.secondary13('No files downloaded yet'),
                   SailText.secondary12(
-                    'Click "Scan for new" to find files stored on ${activeTicker.name}',
+                    'Click "Scan for New" to find files stored on ${activeTicker.name}',
                     color: context.sailTheme.colors.textTertiary,
                   ),
                 ],
@@ -411,7 +415,7 @@ class _MyFilesTab extends StatelessWidget {
                 return [
                   SailTableCell(value: formatDay(bitDriveFileDate(file))),
                   SailTableCell(value: file.filename),
-                  SailTableCell(value: _formatFileSize(file.sizeBytes.toInt()), alignment: Alignment.centerRight),
+                  SailTableCell(value: formatFileSize(file.sizeBytes.toInt()), alignment: Alignment.centerRight),
                 ];
               },
               rowCount: model.downloadedFiles.length,
@@ -421,7 +425,8 @@ class _MyFilesTab extends StatelessWidget {
   }
 }
 
-String _formatFileSize(int bytes) {
+/// The size of a file, such as "84.2 KB".
+String formatFileSize(int bytes) {
   if (bytes < 1024) {
     return '$bytes B';
   }
@@ -447,7 +452,7 @@ class _PhoneMyFiles extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SailText.primary15('Your files stored on ${activeTicker.name}', bold: true),
+        SailText.primary15('Your Files Stored on ${activeTicker.name}', bold: true),
         SailText.secondary12(
           '${files.length} files downloaded${model.pendingDownloadsCount > 0 ? ', ${model.pendingDownloadsCount} pending' : ''}',
         ),
@@ -458,7 +463,7 @@ class _PhoneMyFiles extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
             SailButton(
-              label: 'Scan for new',
+              label: 'Scan for New',
               variant: model.pendingDownloadsCount > 0 ? ButtonVariant.secondary : ButtonVariant.primary,
               small: true,
               loading: model.isScanning,
@@ -466,7 +471,7 @@ class _PhoneMyFiles extends StatelessWidget {
               onPressed: () async => model.scanFiles(),
             ),
             SailButton(
-              label: 'Download all',
+              label: 'Download All',
               variant: model.pendingDownloadsCount > 0 ? ButtonVariant.primary : ButtonVariant.secondary,
               small: true,
               disabled: model.pendingDownloadsCount == 0,
@@ -505,7 +510,7 @@ class _PhoneMyFiles extends StatelessWidget {
                               trailing: SailRow(
                                 spacing: SailStyleValues.padding12,
                                 children: [
-                                  SailText.primary13(_formatFileSize(file.sizeBytes.toInt())),
+                                  SailText.primary13(formatFileSize(file.sizeBytes.toInt())),
                                   SailSVG.fromAsset(
                                     SailSVGAsset.share,
                                     width: 14,
@@ -539,6 +544,14 @@ class BitDriveViewModel extends BaseViewModel {
   String? fileError;
   String? textError;
   String? storeError;
+
+  /// Why the last action on the files failed.
+  String? _actionError;
+
+  /// Why the list of the files did not load.
+  String? _listError;
+
+  String? get filesError => _actionError ?? _listError;
   bool get shouldEncrypt => provider.shouldEncrypt;
   bool get canStore =>
       ((textController.text.isNotEmpty && textError == null) || selectedFileContent != null) && feeRate != null;
@@ -602,13 +615,15 @@ class BitDriveViewModel extends BaseViewModel {
   Future<void> scanFiles() async {
     notifyListeners();
     await provider.scanForFiles();
+    _actionError = provider.error;
     notifyListeners();
   }
 
   Future<void> downloadFiles() async {
     notifyListeners();
     await provider.downloadPendingFiles();
-    await _loadDownloadedFiles();
+    _actionError = provider.error;
+    await loadFiles();
     notifyListeners();
   }
 
@@ -617,12 +632,13 @@ class BitDriveViewModel extends BaseViewModel {
       _bitdriveDir = await bitwindowd.bitdrive.getBitdriveDir();
     } catch (e) {
       log.e('Error getting bitdrive dir from backend: $e');
+      _actionError = 'Error getting bitdrive dir from backend: $e';
     }
-    await _loadDownloadedFiles();
+    await loadFiles();
     notifyListeners();
   }
 
-  Future<void> _loadDownloadedFiles() async {
+  Future<void> loadFiles() async {
     try {
       final files = await provider.listFiles();
       // Sort by createdAt descending (newest first)
@@ -632,9 +648,12 @@ class BitDriveViewModel extends BaseViewModel {
         return bTime.compareTo(aTime);
       });
       downloadedFiles = files;
+      _listError = null;
       notifyListeners();
     } catch (e) {
       log.e('Error loading downloaded files: $e');
+      _listError = 'Error loading downloaded files: $e';
+      notifyListeners();
     }
   }
 
@@ -653,8 +672,12 @@ class BitDriveViewModel extends BaseViewModel {
     }
     try {
       await bitwindowd.bitdrive.openBitdriveDir();
+      _actionError = null;
+      notifyListeners();
     } catch (e) {
       log.e('Error opening BitDrive directory: $e');
+      _actionError = 'Error opening BitDrive directory: $e';
+      notifyListeners();
     }
   }
 

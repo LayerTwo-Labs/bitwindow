@@ -81,7 +81,7 @@ void main() {
 
   testWidgets('an oversize text shows the size error and disables Store', (tester) async {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpSailPage(const BitDriveTab());
+    await tester.pumpSailPage(const BitDriveTab(), style: SailThemeStyle.classic);
     await tester.pump(const Duration(seconds: 1));
 
     await tester.enterText(textField(), 'small text');
