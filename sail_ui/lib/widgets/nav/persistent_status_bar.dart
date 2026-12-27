@@ -90,7 +90,7 @@ class PersistentStatusBar extends StatelessWidget {
                       child: SailText.primary12(label, color: SailColorScheme.red),
                     ),
                     SailButton(
-                      label: 'Send Logs To Devs',
+                      label: 'Send Logs to Devs',
                       small: true,
                       variant: ButtonVariant.outline,
                       onPressed: openLogs,

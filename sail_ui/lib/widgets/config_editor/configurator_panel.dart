@@ -5,6 +5,85 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:sail_ui/sail_ui.dart';
 
+const _networkSpecificKeys = {
+  'datadir',
+  'port',
+  'rpcport',
+  'rpcbind',
+  'bind',
+};
+
+/// The network section that holds [option]. Null for the global settings.
+String? confSection(BitcoinConfigEditorViewModel viewModel, BitcoinConfigOption option) =>
+    _networkSpecificKeys.contains(option.key) ? viewModel.confProvider.network.toCoreNetwork() : null;
+
+/// The value of [option] that Bitcoin Core uses.
+String? confValue(BitcoinConfigEditorViewModel viewModel, BitcoinConfigOption option) {
+  final section = confSection(viewModel, option);
+  return section != null
+      ? viewModel.workingConfig!.getEffectiveSetting(option.key, section)
+      : viewModel.workingConfig!.getSetting(option.key);
+}
+
+/// Lets the user select the file or the directory of [option]. [onError] gets the reason of a failure.
+Future<String?> pickConfPath(BitcoinConfigOption option, String current, void Function(String error) onError) async {
+  final directory = option.inputType == ConfigInputType.directory;
+  try {
+    if (!directory) {
+      final file = await FilePicker.pickFile(
+        initialDirectory: current.isNotEmpty ? path.dirname(current) : null,
+        type: FileType.any,
+      );
+      return file?.path;
+    }
+    final result = await pickDirectoryPath(initialDirectory: current.isNotEmpty ? current : null);
+    if (result == null) {
+      return null;
+    }
+    final testFile = File(path.join(result, '.bitwindow_test'));
+    try {
+      await testFile.writeAsString('test');
+      await testFile.delete();
+    } catch (e) {
+      onError('Selected directory is not writable: $e');
+      return null;
+    }
+    return result;
+  } catch (e) {
+    onError('Error selecting ${directory ? 'directory' : 'file'}: $e');
+    return null;
+  }
+}
+
+/// The hint of a field with the amount or the number of [option], with its unit when [showUnit] is set.
+String confNumberHint(BitcoinConfigOption option, {bool showUnit = true}) {
+  final unit = showUnit ? option.unit : null;
+  final value = option.defaultValue?.toString();
+  if (value == null) {
+    return 'Enter ${option.description.toLowerCase()}${unit != null ? ' ($unit)' : ''}';
+  }
+  final text = switch (option) {
+    _ when option.inputType == ConfigInputType.bitcoinAmount => _formatBitcoinAmount(value),
+    _ when option.key.endsWith('port') => value,
+    _ => formatWithThousandSpacers(int.tryParse(value) ?? 0),
+  };
+  return 'Default: $text${unit != null ? ' $unit' : ''}';
+}
+
+String _formatBitcoinAmount(String value) {
+  if (value.isEmpty) {
+    return value;
+  }
+  final number = double.tryParse(value);
+  if (number == null) {
+    return value;
+  }
+  if (value.contains('e') || value.contains('E')) {
+    return number.toStringAsFixed(8).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+  return value;
+}
+
 class ConfiguratorPanel extends ViewModelWidget<BitcoinConfigEditorViewModel> {
   const ConfiguratorPanel({super.key});
 
@@ -54,20 +133,7 @@ class _ConfiguratorPanelContentState extends State<_ConfiguratorPanelContent> {
     setState(() => _searchQuery = _searchController.text.toLowerCase());
   }
 
-  static const _networkSpecificKeys = {
-    'datadir',
-    'port',
-    'rpcport',
-    'rpcbind',
-    'bind',
-  };
-
-  String? _getSectionForOption(BitcoinConfigOption option) {
-    if (_networkSpecificKeys.contains(option.key)) {
-      return (widget.viewModel.confProvider.network).toCoreNetwork();
-    }
-    return null;
-  }
+  String? _getSectionForOption(BitcoinConfigOption option) => confSection(widget.viewModel, option);
 
   List<BitcoinConfigOption> _getFilteredOptions() {
     List<BitcoinConfigOption> options = BitcoinConfigOptions.allOptions;
@@ -321,10 +387,7 @@ class _OptionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final section = getSectionForOption(option);
-    final currentValue = section != null
-        ? viewModel.workingConfig!.getEffectiveSetting(option.key, section)
-        : viewModel.workingConfig!.getSetting(option.key);
+    final currentValue = confValue(viewModel, option);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -502,14 +565,9 @@ class _NumberInputState extends State<_NumberInput> {
 
   @override
   Widget build(BuildContext context) {
-    final defaultStr = widget.option.defaultValue?.toString();
-    final formattedDefault = defaultStr != null ? formatWithThousandSpacers(int.tryParse(defaultStr) ?? 0) : null;
-
     return SailTextField(
       controller: _controller,
-      hintText: formattedDefault != null
-          ? 'Default: $formattedDefault${widget.option.unit != null ? ' ${widget.option.unit}' : ''}'
-          : 'Enter ${widget.option.description.toLowerCase()}${widget.option.unit != null ? ' (${widget.option.unit})' : ''}',
+      hintText: confNumberHint(widget.option),
       suffix: widget.option.unit,
     );
   }
@@ -552,30 +610,11 @@ class _BitcoinAmountInputState extends State<_BitcoinAmountInput> {
     widget.onChanged(value.trim().isEmpty ? null : value);
   }
 
-  String _formatBitcoinAmount(String value) {
-    if (value.isEmpty) {
-      return value;
-    }
-    final number = double.tryParse(value);
-    if (number == null) {
-      return value;
-    }
-    if (value.contains('e') || value.contains('E')) {
-      return number.toStringAsFixed(8).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
-    }
-    return value;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final defaultStr = widget.option.defaultValue?.toString();
-    final formattedDefault = defaultStr != null ? _formatBitcoinAmount(defaultStr) : null;
-
     return SailTextField(
       controller: _controller,
-      hintText: formattedDefault != null
-          ? 'Default: $formattedDefault${widget.option.unit != null ? ' ${widget.option.unit}' : ''}'
-          : 'Enter ${widget.option.description.toLowerCase()}${widget.option.unit != null ? ' (${widget.option.unit})' : ''}',
+      hintText: confNumberHint(widget.option),
       suffix: widget.option.unit,
     );
   }
@@ -669,62 +708,25 @@ class _FileInputState extends State<_FileInput> {
 
   Future<void> _selectPath() async {
     setState(() => _isLoading = true);
-
-    try {
-      String? result;
-
-      if (widget.option.inputType == ConfigInputType.directory) {
-        result = await pickDirectoryPath(
-          initialDirectory: _controller.text.isNotEmpty ? _controller.text : null,
-        );
-      } else {
-        final fileResult = await FilePicker.pickFile(
-          initialDirectory: _controller.text.isNotEmpty ? path.dirname(_controller.text) : null,
-          type: FileType.any,
-        );
-        result = fileResult?.path;
-      }
-
-      if (result != null) {
-        if (widget.option.inputType == ConfigInputType.directory) {
-          final testFile = File(path.join(result, '.bitwindow_test'));
-          try {
-            await testFile.writeAsString('test');
-            await testFile.delete();
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  showCloseIcon: true,
-                  content: Text('Selected directory is not writable: $e'),
-                  backgroundColor: SailTheme.of(context).colors.error,
-                ),
-              );
-            }
-            return;
-          }
-        }
-
-        _controller.text = result;
-        widget.onChanged(result);
-      }
-    } catch (e) {
+    final result = await pickConfPath(widget.option, _controller.text, (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             showCloseIcon: true,
-            content: Text(
-              'Error selecting ${widget.option.inputType == ConfigInputType.directory ? 'directory' : 'file'}: $e',
-            ),
+            content: Text(error),
             backgroundColor: SailTheme.of(context).colors.error,
           ),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    });
+    if (!mounted) {
+      return;
     }
+    if (result != null) {
+      _controller.text = result;
+      widget.onChanged(result);
+    }
+    setState(() => _isLoading = false);
   }
 
   @override

@@ -41,27 +41,30 @@ class SailMenu extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) {
+    final list = _list();
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.sailTheme.colors.background,
         borderRadius: context.sailTheme.chrome.radius,
         border: Border.all(color: context.sailTheme.colors.border, width: 1),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null)
-            Padding(
-              padding: EdgeInsets.only(top: 10, bottom: 10, left: 12),
-              child: SailText.primary13(title!, bold: true),
-            ),
-          if (title != null) Divider(height: 1),
-          ...items,
-        ],
-      ),
+      child: context.sailTheme.isClassic ? list : SingleChildScrollView(primary: false, child: list),
     );
   }
+
+  Widget _list() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (title != null)
+        Padding(
+          padding: EdgeInsets.only(top: 10, bottom: 10, left: 12),
+          child: SailText.primary13(title!, bold: true),
+        ),
+      if (title != null) Divider(height: 1),
+      ...items,
+    ],
+  );
 }
 
 abstract class SailMenuEntity extends Widget {
@@ -223,7 +226,7 @@ class MempoolMenuItem extends StatelessWidget implements SailMenuEntity {
       onSelected: () async {
         await openUrl(Uri.parse(mempoolTxUrl(txid, network)));
       },
-      child: SailText.primary12('View transaction'),
+      child: SailText.primary12('View Transaction'),
     );
   }
 }

@@ -159,46 +159,106 @@ class _ResetConfirmationPageState extends State<ResetConfirmationPage> {
           Navigator.of(context).pop(true);
         }
       },
-      child: Scaffold(
-        backgroundColor: theme.colors.background,
-        appBar: AppBar(
-          backgroundColor: theme.colors.background,
-          foregroundColor: theme.colors.text,
-          leading: SailAppBarBackButton(
-            onPressed: _isDeleting && !_deletionComplete ? null : _handleBack,
-          ),
-        ),
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: SailStyleValues.phoneLayout(context) ? 0 : 32.0),
-              child: SizedBox(
-                width: 800,
-                child: _gathering
-                    ? Center(
-                        child: SailRow(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          spacing: SailStyleValues.padding08,
-                          children: [
-                            SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.primary),
-                            ),
-                            SailText.secondary13('Gathering files...'),
-                          ],
-                        ),
-                      )
-                    : _gatherError != null
-                    ? Center(child: SailText.secondary13('Could not compute reset preview: $_gatherError'))
-                    : _items.isEmpty
-                    ? Center(child: SailText.secondary13('Nothing to delete.'))
-                    : _buildContent(theme, successCount, errorCount, hasMovedItems, resetVerb),
+      child: !theme.isClassic
+          ? _buildStep(successCount, errorCount, hasMovedItems, resetVerb)
+          : Scaffold(
+              backgroundColor: theme.colors.background,
+              appBar: AppBar(
+                backgroundColor: theme.colors.background,
+                foregroundColor: theme.colors.text,
+                leading: SailAppBarBackButton(
+                  onPressed: _isDeleting && !_deletionComplete ? null : _handleBack,
+                ),
+              ),
+              body: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: SailStyleValues.phoneLayout(context) ? 0 : 32.0),
+                    child: SizedBox(
+                      width: 800,
+                      child: _gathering
+                          ? Center(
+                              child: SailRow(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                spacing: SailStyleValues.padding08,
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.primary),
+                                  ),
+                                  SailText.secondary13('Gathering files...'),
+                                ],
+                              ),
+                            )
+                          : _gatherError != null
+                          ? Center(child: SailText.secondary13('Could not compute reset preview: $_gatherError'))
+                          : _items.isEmpty
+                          ? Center(child: SailText.secondary13('Nothing to delete.'))
+                          : _buildContent(theme, successCount, errorCount, hasMovedItems, resetVerb),
+                    ),
+                  ),
+                ),
               ),
             ),
+    );
+  }
+
+  static String _title(ResetHeaderState state) => switch (state) {
+    ResetHeaderState.success => 'Reset Complete',
+    ResetHeaderState.partial => 'Reset Partially Complete',
+    ResetHeaderState.confirm => 'Confirm Deletion',
+  };
+
+  String _status(int successCount, int errorCount, bool hasMovedItems, String resetVerb) {
+    if (_deletionComplete) {
+      return '${hasMovedItems ? 'Reset' : 'Deleted'} $successCount items${errorCount > 0 ? ', $errorCount failed' : ''}';
+    }
+    if (_isDeleting) {
+      return _stoppingBinaries ? 'Stopping binaries...' : 'Deleting: ${_currentIndex + 1} / ${_items.length}';
+    }
+    return 'The following ${_items.length} items will be $resetVerb:';
+  }
+
+  static String _deleteLabel(int count, bool hasMovedItems) =>
+      hasMovedItems ? 'Reset $count Items' : 'Delete $count Items';
+
+  Widget _buildStep(int successCount, int errorCount, bool hasMovedItems, String resetVerb) {
+    final state = resetHeaderState(deletionComplete: _deletionComplete, errorCount: errorCount);
+    final ready = !_gathering && _gatherError == null && _items.isNotEmpty;
+    final running = _isDeleting && !_deletionComplete;
+    return ModernStep(
+      title: _title(state),
+      text: _gathering
+          ? 'Gathering files...'
+          : ready
+          ? _status(successCount, errorCount, hasMovedItems, resetVerb)
+          : _gatherError == null
+          ? 'Nothing to delete.'
+          : null,
+      done: state == ResetHeaderState.success,
+      onBack: () async => _handleBack(),
+      locked: running,
+      error: _gatherError == null ? null : 'Could not compute reset preview: $_gatherError',
+      buttons: [
+        if (ready && _deletionComplete)
+          ModernButton('Continue', onPressed: () async => _handleBack())
+        else if (ready) ...[
+          ModernButton(
+            _deleteLabel(_items.length, hasMovedItems),
+            destructive: true,
+            loading: running,
+            onPressed: _startDeletion,
           ),
-        ),
-      ),
+          ModernButton('Cancel', secondary: true, onPressed: running ? null : () async => _handleBack()),
+        ],
+      ],
+      children: [
+        if (ready)
+          _isDeleting
+              ? _DeletionProgress(filesToDelete: _items)
+              : PathTreeView(paths: _items.map((f) => f.path).toList()),
+      ],
     );
   }
 
@@ -230,34 +290,22 @@ class _ResetConfirmationPageState extends State<ResetConfirmationPage> {
         height: 32,
       ),
     };
-    final title = switch (state) {
-      ResetHeaderState.success => 'Reset Complete',
-      ResetHeaderState.partial => 'Reset Partially Complete',
-      ResetHeaderState.confirm => 'Confirm Deletion',
-    };
-    final Widget status;
-    if (_isDeleting && !_deletionComplete) {
-      status = _stoppingBinaries
-          ? SailRow(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: SailStyleValues.padding08,
-              children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.primary),
-                ),
-                SailText.secondary13('Stopping binaries...'),
-              ],
-            )
-          : SailText.secondary13('Deleting: ${_currentIndex + 1} / ${_items.length}');
-    } else if (_deletionComplete) {
-      status = SailText.secondary13(
-        '${hasMovedItems ? 'Reset' : 'Deleted'} $successCount items${errorCount > 0 ? ', $errorCount failed' : ''}',
-      );
-    } else {
-      status = SailText.secondary13('The following ${_items.length} items will be $resetVerb:');
-    }
+    final title = _title(state);
+    final statusText = _status(successCount, errorCount, hasMovedItems, resetVerb);
+    final status = _stoppingBinaries && !_deletionComplete
+        ? SailRow(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: SailStyleValues.padding08,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.primary),
+              ),
+              SailText.secondary13(statusText),
+            ],
+          )
+        : SailText.secondary13(statusText);
     final paths = _isDeleting
         ? _DeletionProgress(filesToDelete: _items)
         : PathTreeView(paths: _items.map((f) => f.path).toList());
@@ -273,7 +321,7 @@ class _ResetConfirmationPageState extends State<ResetConfirmationPage> {
         ),
         const SizedBox(width: SailStyleValues.padding12),
         SailButton(
-          label: hasMovedItems ? 'Reset ${_items.length} items' : 'Delete ${_items.length} items',
+          label: _deleteLabel(_items.length, hasMovedItems),
           variant: ButtonVariant.destructive,
           onPressed: () async => await _startDeletion(),
         ),

@@ -226,7 +226,7 @@ void main() {
     await tester.pumpWidget(wrap(const PersistentStatusBar()));
     await tester.pump();
 
-    expect(find.widgetWithText(SailButton, 'Send Logs To Devs'), findsWidgets);
+    expect(find.widgetWithText(SailButton, 'Send Logs to Devs'), findsWidgets);
   });
 
   testWidgets('mounts cleanly as Scaffold.bottomNavigationBar under MaterialApp.builder (crash regression)', (

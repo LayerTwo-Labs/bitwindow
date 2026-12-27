@@ -161,11 +161,17 @@ class SailEntropyKeyboardState extends State<SailEntropyKeyboard> {
     final board = Container(
       width: double.infinity,
       padding: const EdgeInsets.all(_padding),
-      decoration: BoxDecoration(
-        color: theme.colors.backgroundSecondary,
-        borderRadius: context.sailTheme.chrome.radius,
-        border: Border.all(color: theme.colors.border, width: _border),
-      ),
+      decoration: theme.isClassic
+          ? BoxDecoration(
+              color: theme.colors.backgroundSecondary,
+              borderRadius: context.sailTheme.chrome.radius,
+              border: Border.all(color: theme.colors.border, width: _border),
+            )
+          : BoxDecoration(
+              color: theme.colors.background,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: theme.colors.background, width: _border),
+            ),
       child: widget.showKeys ? _keys(context) : _blank(context),
     );
     final face = widget.showKeys ? board : SizedBox(height: widget.hiddenHeight, child: board);
@@ -266,7 +272,9 @@ class SailEntropyKeyboardState extends State<SailEntropyKeyboard> {
       height: keySize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: hovered ? theme.colors.orange : theme.colors.background,
+        color: hovered
+            ? (theme.isClassic ? theme.colors.orange : theme.colors.text)
+            : (theme.isClassic ? theme.colors.background : theme.colors.backgroundSecondary),
         borderRadius: BorderRadius.circular(4),
       ),
       child: SailText.primary13(

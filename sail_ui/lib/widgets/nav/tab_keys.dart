@@ -6,8 +6,16 @@ import 'package:flutter/services.dart';
 /// Switches the top tab on Ctrl+Left/Right (wrapping) and Alt+1..9. A focused text field keeps Ctrl+arrows.
 ///
 /// Each of [groups] is one top tab, in on-screen order: the router indexes it shows, landing on the first.
-/// Null groups make each router index a tab. A tab that [enabled] marks false is skipped.
-bool handleTabKey(KeyEvent event, TabsRouter tabs, {List<List<int>>? groups, List<bool>? enabled}) {
+/// Null groups make each router index a tab. A tab that [enabled] marks false is skipped. [current] names the group
+/// on screen when the router index does not tell it. [onSelect] opens a group in place of its first index.
+bool handleTabKey(
+  KeyEvent event,
+  TabsRouter tabs, {
+  List<List<int>>? groups,
+  List<bool>? enabled,
+  int? current,
+  ValueChanged<int>? onSelect,
+}) {
   final kb = HardwareKeyboard.instance;
   final key = event.logicalKey;
   final all =
@@ -19,20 +27,21 @@ bool handleTabKey(KeyEvent event, TabsRouter tabs, {List<List<int>>? groups, Lis
     return false;
   }
   bool on(int n) => enabled == null || n >= enabled.length || enabled[n];
+  final shown = current ?? all.indexWhere((g) => g.contains(tabs.activeIndex));
+  final select = onSelect ?? (n) => tabs.setActiveIndex(all[n].first);
   final inTextField = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
   if (kb.isControlPressed &&
       !kb.isAltPressed &&
       (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.arrowLeft)) {
     if (inTextField) return false;
     final step = key == LogicalKeyboardKey.arrowRight ? 1 : -1;
-    final current = all.indexWhere((g) => g.contains(tabs.activeIndex));
-    var n = current >= 0 ? current : (step > 0 ? all.length - 1 : 0);
+    var n = shown >= 0 ? shown : (step > 0 ? all.length - 1 : 0);
     for (var i = 0; i < all.length; i++) {
       n = (n + step) % all.length;
       if (on(n)) break;
     }
-    if (n != current && on(n)) {
-      tabs.setActiveIndex(all[n].first);
+    if (n != shown && on(n)) {
+      select(n);
     }
     return true;
   }
@@ -46,8 +55,9 @@ bool handleTabKey(KeyEvent event, TabsRouter tabs, {List<List<int>>? groups, Lis
       n >= 0 &&
       n < 9 &&
       n < all.length) {
-    if (on(n) && !all[n].contains(tabs.activeIndex)) {
-      tabs.setActiveIndex(all[n].first);
+    // [onSelect] can close a page that covers the shown group.
+    if (on(n) && (n != shown || onSelect != null)) {
+      select(n);
     }
     return true;
   }
@@ -89,10 +99,22 @@ class _TopTabKeysState extends State<TopTabKeys> {
   }
 
   bool _onKey(KeyEvent event) {
-    if (!mounted || !widget.active || !(ModalRoute.isCurrentOf(context) ?? true)) {
+    if (!mounted || !widget.active || _covered) {
       return false;
     }
     return handleTabKey(event, widget.tabs, groups: widget.groups, enabled: widget.enabled);
+  }
+
+  /// True while another route, such as a dialog, is above the page in its own navigator or in one around it.
+  bool get _covered {
+    for (ModalRoute<dynamic>? route = ModalRoute.of(context); route != null;) {
+      if (!route.isCurrent) {
+        return true;
+      }
+      final around = route.navigator?.context;
+      route = around == null ? null : ModalRoute.of(around);
+    }
+    return false;
   }
 
   @override

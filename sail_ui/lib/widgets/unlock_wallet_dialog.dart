@@ -9,7 +9,7 @@ Future<bool> showUnlockWalletDialog(
   required String message,
   String wrongPasswordText = 'Incorrect password',
 }) async {
-  final unlocked = await showThemedDialog<bool>(
+  final unlocked = await showModernStep<bool>(
     context: context,
     builder: (context) => UnlockWalletDialog(
       title: title,
@@ -41,6 +41,9 @@ class _UnlockWalletDialogState extends State<UnlockWalletDialog> {
   final _passwordFocus = FocusNode();
   bool _unlocking = false;
 
+  /// Modern shows the error under the field.
+  String? _error;
+
   @override
   void dispose() {
     _passwordController.dispose();
@@ -52,7 +55,10 @@ class _UnlockWalletDialogState extends State<UnlockWalletDialog> {
     if (_unlocking) {
       return;
     }
-    setState(() => _unlocking = true);
+    setState(() {
+      _unlocking = true;
+      _error = null;
+    });
     try {
       final unlocked = await GetIt.I.get<WalletReaderProvider>().unlockWallet(_passwordController.text);
       if (!mounted) {
@@ -64,23 +70,45 @@ class _UnlockWalletDialogState extends State<UnlockWalletDialog> {
       }
       setState(() => _unlocking = false);
       _passwordFocus.requestFocus();
-      showSailToast(context, widget.wrongPasswordText);
+      _showError(widget.wrongPasswordText);
     } catch (e) {
       if (!mounted) {
         return;
       }
       setState(() => _unlocking = false);
       _passwordFocus.requestFocus();
-      showSailToast(
-        context,
-        'Error unlocking wallet: ${extractConnectException(e)}',
-        variant: SailToastVariant.destructive,
-      );
+      _showError('Error unlocking wallet: ${extractConnectException(e)}', variant: SailToastVariant.destructive);
+    }
+  }
+
+  void _showError(String error, {SailToastVariant variant = SailToastVariant.defaultVariant}) {
+    if (context.sailTheme.isClassic) {
+      showSailToast(context, error, variant: variant);
+    } else {
+      setState(() => _error = error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: widget.title,
+        text: widget.message,
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Unlock', loading: _unlocking, onPressed: _unlock)],
+        children: [
+          ModernPasswordField(
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            autofocus: true,
+            readOnly: _unlocking,
+            error: _error,
+            onSubmitted: (_) => _unlock(),
+          ),
+        ],
+      );
+    }
     return SailDialog(
       title: widget.title,
       withCloseButton: true,

@@ -1,11 +1,10 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// The word counts of a BIP39 phrase.
 const bip39WordCounts = [12, 15, 18, 21, 24];
 
-/// A numbered BIP39 phrase. Words read down each column, so word N stays in the
-/// same place whatever the column count.
+/// A numbered BIP39 phrase. Classic words read down each column. Modern words read along each row.
 class SailMnemonicGrid extends StatefulWidget {
   final List<String> words;
   final int columns;
@@ -87,8 +86,10 @@ class _SailMnemonicGridState extends State<SailMnemonicGrid> {
     final rows = (_count + columns - 1) ~/ columns;
     final showBits = widget.bits != null && widget.bits!.length == widget.words.length;
 
-    // Words read down the columns, so tree order is not word order. Number the
-    // cells so tab follows 1, 2, 3 rather than the layout.
+    final classic = SailTheme.of(context).isClassic;
+
+    // Classic words read down the columns, so tree order is not word order.
+    // The number of each cell makes tab follow 1, 2, 3.
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
       child: Column(
@@ -101,12 +102,69 @@ class _SailMnemonicGridState extends State<SailMnemonicGrid> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (int c = 0; c < columns; c++) ...[
-                    if (c > 0) const SizedBox(width: 16),
-                    Expanded(child: _cell(context, c * rows + r, showBits)),
+                    if (c > 0) SizedBox(width: classic ? 16 : 8),
+                    Expanded(
+                      child: classic
+                          ? _cell(context, c * rows + r, showBits)
+                          : _modernCell(context, r * columns + c, showBits),
+                    ),
                   ],
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modernCell(BuildContext context, int index, bool showBits) {
+    if (index >= _count) {
+      return const SizedBox.shrink();
+    }
+    final theme = SailTheme.of(context);
+    final controllers = widget.controllers;
+    return Container(
+      constraints: BoxConstraints(minHeight: showBits ? 60 : 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(color: theme.colors.background, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        spacing: 8,
+        children: [
+          ModernText('${index + 1}', color: theme.colors.textSecondary),
+          Expanded(
+            child: controllers == null
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: ModernText(widget.words[index]),
+                      ),
+                      if (showBits) SailText.secondary12(widget.bits![index], monospace: true),
+                    ],
+                  )
+                : FocusTraversalOrder(
+                    order: NumericFocusOrder(index.toDouble()),
+                    child: TextField(
+                      controller: controllers[index],
+                      focusNode: _nodes[index],
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      cursorColor: theme.colors.text,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.25,
+                        color: theme.colors.text,
+                        fontFamily: theme.chrome.textFamily(),
+                      ),
+                      decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none),
+                      onChanged: (v) => widget.onChanged?.call(index, v),
+                      onSubmitted: (_) => _advance(index),
+                    ),
+                  ),
+          ),
         ],
       ),
     );

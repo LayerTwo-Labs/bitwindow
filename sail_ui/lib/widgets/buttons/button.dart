@@ -1,10 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
-
-import 'dart:async';
 
 enum ButtonVariant {
   primary,
@@ -475,7 +475,7 @@ class __SailScaleButtonState extends State<_SailScaleButton> {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: isLink ? Colors.transparent : currentColor,
-                borderRadius: isLink ? null : theme.chrome.radius,
+                borderRadius: isLink ? null : theme.chrome.buttonRadius ?? theme.chrome.radius,
                 border: widget.borderColor != null ? Border.all(color: widget.borderColor!, width: 1) : null,
               ),
               child: widget.child,

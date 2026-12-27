@@ -12,6 +12,9 @@ class InlineTabBar extends StatefulWidget {
   /// Sits at the left of the tab strip and moves the strip to the right, as in a card head.
   final Widget? leading;
 
+  /// Shows only the open tab, with no tab strip. Folder tabs ignore it.
+  final bool hideStrip;
+
   const InlineTabBar({
     super.key,
     required this.tabs,
@@ -20,6 +23,7 @@ class InlineTabBar extends StatefulWidget {
     this.onTabChanged,
     this.endWidget,
     this.leading,
+    this.hideStrip = false,
   });
 
   @override
@@ -157,6 +161,9 @@ class InlineTabBarState extends State<InlineTabBar> {
     final theme = SailTheme.of(context);
     if (theme.chrome.folderTabs) {
       return _folder(context, theme);
+    }
+    if (widget.hideStrip) {
+      return _selectedChild();
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
