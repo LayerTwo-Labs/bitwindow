@@ -1215,6 +1215,7 @@ class Transaction extends $pb.GeneratedMessage {
     $fixnum.Int64? time,
     $core.String? address,
     $core.String? category,
+    $fixnum.Int64? feeSats,
   }) {
     final result = Transaction._();
     if (txid != null) result.txid = txid;
@@ -1223,6 +1224,7 @@ class Transaction extends $pb.GeneratedMessage {
     if (time != null) result.time = time;
     if (address != null) result.address = address;
     if (category != null) result.category = category;
+    if (feeSats != null) result.feeSats = feeSats;
     return result;
   }
 
@@ -1243,6 +1245,7 @@ class Transaction extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'time')
     ..aOS(5, _omitFieldNames ? '' : 'address')
     ..aOS(6, _omitFieldNames ? '' : 'category')
+    ..aInt64(7, _omitFieldNames ? '' : 'feeSats')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1318,6 +1321,16 @@ class Transaction extends $pb.GeneratedMessage {
   $core.bool hasCategory() => $_has(5);
   @$pb.TagNumber(6)
   void clearCategory() => $_clearField(6);
+
+  /// The fee of the transaction when this wallet sent it, else 0.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get feeSats => $_getI64(6);
+  @$pb.TagNumber(7)
+  set feeSats($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasFeeSats() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearFeeSats() => $_clearField(7);
 }
 
 class ListTransactionsResponse extends $pb.GeneratedMessage {

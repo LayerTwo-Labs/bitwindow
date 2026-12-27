@@ -407,4 +407,7 @@ message WalletTransaction {
   bool confirmed = 3;
   // The lowest output index the wallet owns. Zero when the wallet owns no output.
   uint32 vout = 4;
+  bool is_deposit = 5;
+  // True when the wallet sends coins to the mainchain.
+  bool is_withdrawal = 6;
 }

@@ -586,6 +586,8 @@ const SidechainWalletTransaction$json = {
     {'1': 'block_time', '3': 5, '4': 1, '5': 3, '10': 'blockTime'},
     {'1': 'confirmed', '3': 6, '4': 1, '5': 8, '10': 'confirmed'},
     {'1': 'vout', '3': 7, '4': 1, '5': 13, '10': 'vout'},
+    {'1': 'is_deposit', '3': 8, '4': 1, '5': 8, '10': 'isDeposit'},
+    {'1': 'is_withdrawal', '3': 9, '4': 1, '5': 8, '10': 'isWithdrawal'},
   ],
 };
 
@@ -594,7 +596,9 @@ final $typed_data.Uint8List sidechainWalletTransactionDescriptor =
     $convert.base64Decode('ChpTaWRlY2hhaW5XYWxsZXRUcmFuc2FjdGlvbhISCgR0eGlkGAEgASgJUgR0eGlkEh0KCnZhbH'
         'VlX3NhdHMYAiABKANSCXZhbHVlU2F0cxIZCghmZWVfc2F0cxgDIAEoA1IHZmVlU2F0cxIhCgxi'
         'bG9ja19oZWlnaHQYBCABKA1SC2Jsb2NrSGVpZ2h0Eh0KCmJsb2NrX3RpbWUYBSABKANSCWJsb2'
-        'NrVGltZRIcCgljb25maXJtZWQYBiABKAhSCWNvbmZpcm1lZBISCgR2b3V0GAcgASgNUgR2b3V0');
+        'NrVGltZRIcCgljb25maXJtZWQYBiABKAhSCWNvbmZpcm1lZBISCgR2b3V0GAcgASgNUgR2b3V0'
+        'Eh0KCmlzX2RlcG9zaXQYCCABKAhSCWlzRGVwb3NpdBIjCg1pc193aXRoZHJhd2FsGAkgASgIUg'
+        'xpc1dpdGhkcmF3YWw=');
 
 const $core.Map<$core.String, $core.dynamic> ThunderServiceBase$json = {
   '1': 'ThunderService',

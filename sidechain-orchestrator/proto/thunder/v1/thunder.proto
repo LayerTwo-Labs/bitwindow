@@ -313,4 +313,8 @@ message SidechainWalletTransaction {
   // The first output this wallet owns. A row the wallet only spends from
   // carries zero, because it owns no output there.
   uint32 vout = 7;
+  // True for a mainchain deposit, whose txid is a mainchain txid.
+  bool is_deposit = 8;
+  // True when the wallet sends coins to the mainchain.
+  bool is_withdrawal = 9;
 }

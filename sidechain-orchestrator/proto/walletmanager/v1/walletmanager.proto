@@ -455,6 +455,10 @@ message WalletMetadata {
   // master_mnemonic alone does not restore the wallet. Set for the starter
   // wallet only.
   bool seed_has_passphrase = 19;
+
+  // True when the wallet holds no seed. While it is active, the sidechains use
+  // the starter wallet.
+  bool seedless = 20;
 }
 
 message MultisigInfo {

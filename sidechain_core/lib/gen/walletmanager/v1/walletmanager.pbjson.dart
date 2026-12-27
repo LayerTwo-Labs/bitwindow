@@ -566,6 +566,7 @@ const WalletMetadata$json = {
     {'1': 'account_index', '3': 17, '4': 1, '5': 13, '10': 'accountIndex'},
     {'1': 'derivation_path', '3': 18, '4': 1, '5': 9, '10': 'derivationPath'},
     {'1': 'seed_has_passphrase', '3': 19, '4': 1, '5': 8, '10': 'seedHasPassphrase'},
+    {'1': 'seedless', '3': 20, '4': 1, '5': 8, '10': 'seedless'},
   ],
 };
 
@@ -586,7 +587,7 @@ final $typed_data.Uint8List walletMetadataDescriptor =
         'Uglpc1N0YXJ0ZXISHwoLc2NyaXB0X3R5cGUYECABKAlSCnNjcmlwdFR5cGUSIwoNYWNjb3VudF'
         '9pbmRleBgRIAEoDVIMYWNjb3VudEluZGV4EicKD2Rlcml2YXRpb25fcGF0aBgSIAEoCVIOZGVy'
         'aXZhdGlvblBhdGgSLgoTc2VlZF9oYXNfcGFzc3BocmFzZRgTIAEoCFIRc2VlZEhhc1Bhc3NwaH'
-        'Jhc2U=');
+        'Jhc2USGgoIc2VlZGxlc3MYFCABKAhSCHNlZWRsZXNz');
 
 @$core.Deprecated('Use multisigInfoDescriptor instead')
 const MultisigInfo$json = {
