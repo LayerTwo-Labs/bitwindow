@@ -50,7 +50,7 @@ void main() {
     testWidgets('shows the error that save returns under the fields', (tester) async {
       await tester.pumpWidget(editCard((_) async => 'Enter a positive fee rate'));
 
-      await tester.tap(find.widgetWithText(SailButton, 'Save changes').first);
+      await tester.tap(find.widgetWithText(SailButton, 'Save Changes').first);
       await tester.pump();
 
       expect(
@@ -61,7 +61,7 @@ void main() {
 
     testWidgets('an edit clears the error', (tester) async {
       await tester.pumpWidget(editCard((_) async => 'Enter a positive fee rate'));
-      await tester.tap(find.widgetWithText(SailButton, 'Save changes').first);
+      await tester.tap(find.widgetWithText(SailButton, 'Save Changes').first);
       await tester.pump();
 
       await tester.enterText(find.byType(TextField), '5');
@@ -84,13 +84,13 @@ void main() {
       );
 
       expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Accelerate'), findsOneWidget);
-      expect(find.text('Save changes'), findsNothing);
+      expect(find.text('Save Changes'), findsNothing);
     });
 
     testWidgets('a save with no error shows nothing', (tester) async {
       await tester.pumpWidget(editCard((_) async => null));
 
-      await tester.tap(find.widgetWithText(SailButton, 'Save changes').first);
+      await tester.tap(find.widgetWithText(SailButton, 'Save Changes').first);
       await tester.pump();
 
       expect(find.byType(SailInlineError), findsNothing);

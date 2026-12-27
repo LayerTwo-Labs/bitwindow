@@ -245,7 +245,10 @@ class SailAppState extends State<SailApp> with WidgetsBindingObserver {
         data: MediaQuery.of(context).copyWith(
           textScaler: _fontScale == 1.0 ? platformScaler : _ScaledTextScaler(platformScaler, _fontScale),
         ),
-        child: Builder(builder: widget.builder),
+        child: PhoneLayoutScope(
+          phone: isMobile || (!theme.isClassic && MediaQuery.sizeOf(context).width < modernPhoneMaxWidth),
+          child: Builder(builder: widget.builder),
+        ),
       ),
     );
   }

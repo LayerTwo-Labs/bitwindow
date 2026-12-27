@@ -211,4 +211,21 @@ void main() {
       expect(find.text('Copy'), findsNothing);
     });
   }
+
+  testWidgets('a scope sets the phone layout of a table', (tester) async {
+    await tester.pumpWidget(PhoneLayoutScope(phone: true, child: _table()));
+    await tester.pumpAndSettle();
+    expect(find.text('Status'), findsOneWidget);
+    expect(find.text('Note'), findsNothing);
+  });
+
+  testWidgets('the same table shows all its columns when the phone layout ends', (tester) async {
+    final table = _table();
+    for (final phone in [true, false, true]) {
+      await tester.pumpWidget(PhoneLayoutScope(phone: phone, child: table));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Note'), phone ? findsNothing : findsOneWidget);
+    }
+  });
 }

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart' show InputBorder, InputDecoration, TextField, Tooltip;
 import 'package:flutter/gestures.dart' show kDoubleTapSlop, kDoubleTapTimeout, kDoubleTapTouchSlop, kPrimaryButton;
+import 'package:flutter/material.dart' show InputBorder, InputDecoration, TextField, Tooltip;
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
