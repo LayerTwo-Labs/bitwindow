@@ -75,11 +75,11 @@ void main() {
         sendNews<void>(
           () async => throw BitwindowException('not enough coins'),
           shown: () => false,
-          done: 'Comment posted',
+          done: 'Comment Posted',
         ),
         throwsA(isA<BitwindowException>()),
       );
-      expect(bell(), [('News send failed', 'Not enough coins', DialogType.error)]);
+      expect(bell(), [('News Send Failed', 'Not enough coins', DialogType.error)]);
     });
 
     test('a failure on an open screen stays on that screen', () async {
@@ -97,15 +97,15 @@ void main() {
       final result = await sendNews(
         () async => 'txid',
         shown: () => false,
-        done: 'Comment posted',
+        done: 'Comment Posted',
         detail: 'A comment',
       );
       expect(result, 'txid');
-      expect(bell(), [('Comment posted', 'A comment', DialogType.success)]);
+      expect(bell(), [('Comment Posted', 'A comment', DialogType.success)]);
     });
 
     test('a success on an open screen, or with no done title, gives no notification', () async {
-      await sendNews(() async {}, shown: () => true, done: 'Comment posted');
+      await sendNews(() async {}, shown: () => true, done: 'Comment Posted');
       await sendNews(() async {}, shown: () => false);
       expect(bell(), isEmpty);
     });
@@ -155,7 +155,7 @@ void main() {
       await tester.runAsync(() => send);
 
       expect(rpc.fakeMisc.reacted, [3003]);
-      expect(bell(), [('Reaction sent', '🔥 ${formatSatoshis(3003)} on "QA story"', DialogType.success)]);
+      expect(bell(), [('Reaction Sent', '🔥 ${formatSatoshis(3003)} on "QA story"', DialogType.success)]);
       await tester.pump(const Duration(seconds: 5));
     });
 
@@ -165,7 +165,7 @@ void main() {
       rpc.fakeMisc.gate.complete();
       await tester.runAsync(() => send);
 
-      expect(bell(), [('News send failed', 'Fee exceeds maximum configured by user', DialogType.error)]);
+      expect(bell(), [('News Send Failed', 'Fee exceeds maximum configured by user', DialogType.error)]);
       await tester.pump(const Duration(seconds: 5));
     });
   });

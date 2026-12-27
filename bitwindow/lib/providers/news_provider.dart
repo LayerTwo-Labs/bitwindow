@@ -25,6 +25,9 @@ class NewsProvider extends ChangeNotifier {
 
   /// Each topic in a block or in the mempool, subscribed or not.
   List<Topic> chainTopics = [];
+
+  /// The topics of the user that the Modern Coin News does not show.
+  final hiddenTopics = ValueNotifier<List<String>>(const []);
   bool initialized = false;
   bool _newsRead = false;
   bool _topicsRead = false;
@@ -228,6 +231,7 @@ class NewsProvider extends ChangeNotifier {
     _syncProvider.removeListener(_onSyncChanged);
     _bitwindowd.removeListener(_onConnectionChanged);
     indexState.dispose();
+    hiddenTopics.dispose();
     super.dispose();
   }
 }

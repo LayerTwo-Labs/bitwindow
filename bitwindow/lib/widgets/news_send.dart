@@ -16,7 +16,7 @@ Future<T> sendNews<T>(
   } catch (e) {
     if (!shown()) {
       GetIt.I.get<NotificationProvider>().add(
-        title: 'News send failed',
+        title: 'News Send Failed',
         content: errorText(e),
         dialogType: DialogType.error,
       );
