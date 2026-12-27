@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -13,6 +13,7 @@ import 'package:zside/providers/transactions_provider.dart';
 import 'package:zside/providers/zside_provider.dart';
 import 'package:zside/routing/router.dart';
 import 'package:zside/widgets/homepage_widget_catalog.dart';
+import 'package:zside/widgets/zside_pools_card.dart';
 
 class ZSideModule extends SidechainModule {
   @override
@@ -115,13 +116,24 @@ class ZSideModule extends SidechainModule {
   bool get homepageCardsRight => true;
 
   @override
-  Set<String> get headerCovers => const {};
+  String get historyNote => 'Shielded transfers do not show here.';
 
   @override
   String get homeTabLabel => 'Home';
 
   @override
   List<String> get homepageSourceFiles => const ['zside_bill_page.dart'];
+
+  @override
+  List<ChainAction> get homeActions => const [
+    ChainAction(label: 'Shield', icon: SailSVGAsset.shield, chainTab: 0),
+    ChainAction(label: 'Melt', icon: SailSVGAsset.iconMelt, chainTab: 1),
+  ];
+
+  @override
+  List<Widget> homeSections(BuildContext context, {required void Function(int chainTab) openTab}) => const [
+    ZSidePoolsCard(),
+  ];
 
   @override
   List<ShellTab> get tabs => const [
@@ -147,7 +159,7 @@ ChainEvent meltEvent(CompletedMelt melt, String Function(double btc) formatBTC) 
   final failed = melt.failed == 0 ? '' : ' ${melt.failed} failed.';
   return ChainEvent(
     id: 'zside-melt-${melt.startedAt.microsecondsSinceEpoch}',
-    title: 'Melt complete on ZSide',
+    title: 'Melt Complete on ZSide',
     content: 'ZSide shielded $coins, ${formatBTC(melt.amount)} in all.$failed',
     tab: const ZSideMeltCastTabRoute(),
   );

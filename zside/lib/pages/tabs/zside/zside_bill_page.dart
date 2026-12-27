@@ -1,17 +1,14 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
-import 'package:get_it/get_it.dart';
-import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:zside/providers/cast_provider.dart';
 
-/// Formats a bill amount in sats, or in BTC with spaced decimals from 1 BTC up.
+/// Formats a bill amount in sats, or in whole coins from 1 coin up, without a unit.
 String billAmountLabel(int sats) {
   if (sats < 100000000) {
     return _groupDigits(sats.toString());
   }
-  final fraction = (sats % 100000000).toString().padLeft(8, '0');
-  return '${_groupDigits((sats ~/ 100000000).toString())}.${fraction.substring(0, 2)} ${_groupDigits(fraction.substring(2))}';
+  return formatBitcoin(satoshiToBTC(sats), symbol: '');
 }
 
 String _groupDigits(String digits) {
@@ -22,16 +19,9 @@ String _groupDigits(String digits) {
   return groups.join(' ');
 }
 
-/// Shows the Bill Amounts table in a dialog.
-Future<void> showBillAmounts(BuildContext context) async {
-  final classic = SailTheme.of(context).isClassic;
-  await widgetDialog(
-    context: context,
-    title: classic ? 'Bill Table' : 'Bill Amounts',
-    maxWidth: classic ? 640 : 820,
-    child: classic ? const ClassicBillTable() : const BillAmountsTable(),
-  );
-}
+/// Shows the bill table of the Classic look in a dialog.
+Future<void> showBillAmounts(BuildContext context) =>
+    widgetDialog(context: context, title: 'Bill Table', maxWidth: 640, child: const ClassicBillTable());
 
 /// A bill of 2^(powerOf-1) sats in BTC, without a unit.
 String billBTC(int powerOf) => formatBitcoin(satoshiToBTC(1 << (powerOf - 1)), symbol: '');
@@ -98,6 +88,14 @@ class ZSideBillPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!SailTheme.of(context).isClassic) {
+      return ModernPushedPage(
+        child: ModernToolPage(
+          title: 'Bill Amounts',
+          children: (context) => const [ModernCard(child: BillDays())],
+        ),
+      );
+    }
     return SailPage(
       widgetTitle: SailText.primary15('Bill Amounts'),
       scrollable: true,
@@ -159,29 +157,44 @@ class BillAmountsTable extends StatelessWidget {
   }
 }
 
-class ZSideBillTabViewModel extends BaseViewModel {
-  final log = Logger(level: Level.debug);
-  CastProvider get _castProvider => GetIt.I.get<CastProvider>();
-  ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
+/// The bill amounts in sats under the day of their cast: seven columns, or a row for each day where these do not fit.
+class BillDays extends StatelessWidget {
+  const BillDays({super.key});
 
-  List<PendingCastBill> get pendingBills => _castProvider.futureCasts.toList().sublist(1);
-
-  Binary get chain => _rpc.chain;
-
-  bool hideDust = true;
-
-  void setShowAll(bool to) {
-    hideDust = to;
-    notifyListeners();
-  }
-
-  ZSideBillTabViewModel() {
-    _castProvider.addListener(notifyListeners);
-  }
+  static String _amounts(int day) =>
+      [for (var bill = day; bill < maxCastFactor; bill += 7) billAmountLabel(1 << bill)].join('\n');
 
   @override
-  void dispose() {
-    super.dispose();
-    _castProvider.removeListener(notifyListeners);
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ModernNote(
+        'These bills are the fixed amounts that all Cast operations will choose from. '
+        'Amounts below 1 ${activeTicker.symbol} are in ${activeTicker.subunit}.',
+      ),
+      LayoutBuilder(
+        builder: (context, constraints) => constraints.maxWidth < 900
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (var day = 0; day < 7; day++) ModernValueRow(billDayName(day + 1), _amounts(day))],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var day = 0; day < 7; day++)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        spacing: 12,
+                        children: [
+                          ModernText(billDayName(day + 1), size: 14, color: SailTheme.of(context).colors.textSecondary),
+                          ModernText(_amounts(day), size: 14, maxLines: 6, align: TextAlign.end),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    ],
+  );
 }

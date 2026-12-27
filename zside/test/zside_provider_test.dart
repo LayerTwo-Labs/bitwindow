@@ -143,7 +143,7 @@ void main() {
       (btc) => '$btc BTC',
     );
 
-    expect(event.title, 'Melt complete on ZSide');
+    expect(event.title, 'Melt Complete on ZSide');
     expect(event.content, 'ZSide shielded 3 UTXOs, 1.5 BTC in all. 1 failed.');
     expect(event.tab.routeName, ZSideMeltCastTabRoute.name);
     expect(event.id, 'zside-melt-${DateTime.utc(2026, 11, 1).microsecondsSinceEpoch}');

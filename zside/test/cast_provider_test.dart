@@ -85,7 +85,7 @@ void main() {
 
     expect(rpc.deshielded, hasLength(1), reason: 'the second bill must not deshield');
     expect(casts.scheduled, isEmpty);
-    expect(notifications.history.single.title, 'Cast stopped');
+    expect(notifications.history.single.title, 'Cast Stopped');
     expect(notifications.history.single.content, contains('not enough funds'));
   });
 

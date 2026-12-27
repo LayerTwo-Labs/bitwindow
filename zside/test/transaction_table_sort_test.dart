@@ -89,7 +89,7 @@ void main() {
     expect(find.text('Wallet Transaction History'), findsOneWidget);
     expect(
       find.text(
-        'zSide records no time for a coin, so this list has no Date column. Shielded transfers do not show here.',
+        'ZSide records no time for a coin, so this list has no Date column. Shielded transfers do not show here.',
       ),
       findsOneWidget,
     );
