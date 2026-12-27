@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:flutter/services.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -163,7 +163,7 @@ void main() {
     final amount = tester.getRect(find.text('Deposit Amount'));
     final from = tester.getRect(find.text('From Wallet'));
     final fee = tester.getRect(find.text('Fee'));
-    final target = tester.getRect(find.text('Fee target'));
+    final target = tester.getRect(find.text('Fee Target'));
     expect(from.top, greaterThan(amount.bottom));
     expect(from.left, amount.left);
     expect(target.top, greaterThan(fee.bottom));
@@ -288,7 +288,7 @@ void main() {
     expect(find.textContaining('Invalid deposit address'), findsOneWidget);
   });
 
-  Finder maxButton() => find.byWidgetPredicate((widget) => widget is SailButton && widget.label == 'MAX');
+  Finder maxButton() => find.byWidgetPredicate((widget) => widget is SailButton && widget.label == 'Max');
   Finder amountField() => find.widgetWithText(NumericField, 'Deposit Amount').first;
   Finder feeField() => find.widgetWithText(NumericField, 'Fee').first;
   String amountText(WidgetTester tester) => tester.widget<NumericField>(amountField()).controller!.text;
@@ -512,7 +512,7 @@ void main() {
       );
       await pumpForm(tester);
 
-      for (final header in ['Txid', 'Amount', 'Fee', 'Conf', 'Visible on sidechain?']) {
+      for (final header in ['TXID', 'Amount', 'Fee', 'Conf', 'Visible on Sidechain?']) {
         expect(
           find.descendant(of: find.byKey(const ValueKey('recent_deposits')), matching: find.text(header)),
           findsOneWidget,
@@ -521,7 +521,7 @@ void main() {
       }
       expect(find.text('Not yet. Waiting for confirmations.'), findsOneWidget);
       expect(find.text('Ready for sidechain processing'), findsOneWidget);
-      expect(find.text('Dropped — deposit again'), findsOneWidget);
+      expect(find.text('Dropped — Deposit Again'), findsOneWidget);
     });
 
     testWidgets('the ? next to the footer explains when a deposit shows up', (tester) async {
@@ -529,7 +529,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('deposit_help')));
       await tester.pumpAndSettle();
 
-      expect(find.text('When does a deposit show up?'), findsOneWidget);
+      expect(find.text('When Does a Deposit Show Up?'), findsOneWidget);
     });
   });
 

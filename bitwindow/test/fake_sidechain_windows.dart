@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/pages/sidechains_page.dart' show DrivechainRequest;
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -11,6 +12,9 @@ class FakeSidechainWindows implements SidechainWindows {
   int closed = 0;
 
   @override
+  bool isMain = true;
+
+  @override
   ChainRail? rail;
 
   List<String> get chains => [for (final (chain, _, _) in opened) chain];
@@ -20,7 +24,7 @@ class FakeSidechainWindows implements SidechainWindows {
       opened.add((chain.name, tab?.routeName, page?.routeName));
 
   @override
-  Future<void> showSidechains() async => shownSidechains++;
+  Future<void> showSidechains([DrivechainRequest? request]) async => shownSidechains++;
 
   @override
   Future<void> closeWindow() async => closed++;

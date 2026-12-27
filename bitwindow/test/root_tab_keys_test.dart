@@ -1,10 +1,10 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/root_page.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 final _field = TextEditingController(text: 'one two');
 final _key = GlobalKey<AutoTabsRouterState>();
@@ -86,6 +86,44 @@ void main() {
     expect(tabs.activeIndex, 2);
     await chord(tester, LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit1);
     expect(tabs.activeIndex, 0);
+  });
+
+  testWidgets('a named current group moves from there, and onSelect opens the group', (tester) async {
+    await pumpApp(tester);
+    final opened = <int>[];
+    // The router shows the page of group 1, which belongs to group 2 at this time.
+    tabs.setActiveIndex(1);
+    await tester.pumpAndSettle();
+    bool handler(KeyEvent e) => handleTabKey(e, tabs, current: 2, onSelect: opened.add);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    handler(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.digit2,
+        logicalKey: LogicalKeyboardKey.digit2,
+        timeStamp: Duration.zero,
+      ),
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    handler(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.arrowRight,
+        logicalKey: LogicalKeyboardKey.arrowRight,
+        timeStamp: Duration.zero,
+      ),
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    handler(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.digit3,
+        logicalKey: LogicalKeyboardKey.digit3,
+        timeStamp: Duration.zero,
+      ),
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(opened, [1, 0, 2], reason: 'the key of the current group selects it again');
+    expect(tabs.activeIndex, 1);
   });
 
   testWidgets('Ctrl+Shift+Right and Ctrl+Alt+3 keep the tab', (tester) async {

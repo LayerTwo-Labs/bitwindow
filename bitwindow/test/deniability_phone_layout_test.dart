@@ -62,7 +62,7 @@ void main() {
     final denyAll = find.widgetWithText(SailButton, 'Deny All');
     expect(denyAll, findsOneWidget);
     expect(tester.widget<SailButton>(denyAll).small, isTrue);
-    final title = tester.getRect(find.text('Your UTXOs with denial info'));
+    final title = tester.getRect(find.text('Your UTXOs with Denial Info'));
     expect(tester.getRect(denyAll).top, lessThan(title.bottom));
   });
 

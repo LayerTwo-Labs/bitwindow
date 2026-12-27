@@ -14,8 +14,17 @@ class FakeDrafts extends ChangeNotifier implements PsbtDraftProvider {
   };
 
   @override
+  bool isBroadcastPending(String id) => false;
+
+  @override
+  DraftSigningStatus? statusFor(String id) => null;
+
+  @override
   PsbtDraft? draftSpending(String outpoint) =>
       drafts.where((d) => d.txid.isEmpty && d.inputs.contains(outpoint)).firstOrNull;
+
+  @override
+  String? modelError;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

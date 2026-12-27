@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
-import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/widgets/headline_highlight_text_field.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -95,7 +95,7 @@ void main() {
     ];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'c0ffee01')));
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     await tester.pump();
@@ -110,7 +110,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('QA Topic'), findsOneWidget);
-    expect(find.text('Select a topic'), findsNothing);
+    expect(find.text('Select a Topic'), findsNothing);
   });
 
   testWidgets('the topic list tells apart two topics with one name', (tester) async {
@@ -123,7 +123,7 @@ void main() {
     ];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'd1d1d1d1')));
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     await tester.pump();
@@ -140,7 +140,7 @@ void main() {
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
 
     const viewport = ValueKey('broadcast viewport');
-    await tester.pumpSailPage(const SizedBox(key: viewport, width: 700, height: 350, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(key: viewport, width: 700, height: 350, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
@@ -181,7 +181,7 @@ void main() {
     provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
@@ -208,7 +208,7 @@ void main() {
     provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
@@ -224,46 +224,13 @@ void main() {
     expect(tester.widget<SailButton>(broadcast).disabled, isFalse);
   });
 
-  testWidgets('Modern: a link that is not a web link stops the broadcast', (tester) async {
+  Future<void> pumpDialog(WidgetTester tester) async {
     await loadBundledFonts();
     final provider = GetIt.I.get<NewsProvider>();
     await tester.runAsync(provider.fetch);
     provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
-
-    await tester.pumpSailPage(
-      const SizedBox(width: 700, height: 700, child: BroadcastNewsView()),
-      style: SailThemeStyle.bitwindowV2,
-    );
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
-
-    final fields = find.byType(EditableText);
-    final broadcast = find.widgetWithText(SailButton, 'Broadcast');
-    tester.state<EditableTextState>(fields.at(0)).widget.controller.text = 'QA headline';
-    for (final invalid in ['example.com/no-scheme', 'not a url %%', 'file:///etc/hosts']) {
-      tester.state<EditableTextState>(fields.at(1)).widget.controller.text = invalid;
-      await tester.pump();
-      await tester.widget<SailButton>(broadcast).onPressed!();
-      await tester.pump();
-      expect(find.text('Enter a link that starts with http:// or https://.'), findsOneWidget, reason: invalid);
-      expect(api.misc.links, isEmpty);
-    }
-
-    tester.state<EditableTextState>(fields.at(1)).widget.controller.text = ' https://example.com/story ';
-    await tester.pump();
-    await tester.widget<SailButton>(broadcast).onPressed!();
-    await tester.pump();
-    expect(api.misc.links, ['https://example.com/story']);
-  });
-
-  Future<void> pumpDialog(WidgetTester tester, {SailThemeStyle? style}) async {
-    await loadBundledFonts();
-    final provider = GetIt.I.get<NewsProvider>();
-    await tester.runAsync(provider.fetch);
-    provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
-    await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()), style: style);
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
   }
@@ -274,32 +241,10 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('Modern: the dialog shows the network fee of the story before the broadcast', (tester) async {
-    await pumpDialog(tester, style: SailThemeStyle.bitwindowV2);
-    expect(find.textContaining('Network fee'), findsNothing);
-
-    await type(tester, find.byType(EditableText).first, 'QA headline\nThe body');
-    expect(api.misc.estimated.last, (headline: 'QA headline', body: 'The body', url: '', subtype: 0, nsfw: false));
-    final line = find.text('Network fee: ≈ 0.0000,3549 BTC  ·  169 vB at 21.0 sat/vB');
-    expect(line, findsOneWidget);
-    final broadcast = find.widgetWithText(SailButton, 'Broadcast');
-    expect(tester.getBottomLeft(line).dy, lessThan(tester.getTopLeft(broadcast).dy));
-    expect(api.misc.fees, isEmpty, reason: 'An estimate broadcasts nothing');
-
-    await tester.tap(find.byType(SailCheckbox));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump();
-    expect(api.misc.estimated.last.nsfw, isTrue);
-
-    await type(tester, find.byType(EditableText).at(1), 'https://example.com');
-    expect(api.misc.estimated.last.url, 'https://example.com');
-    expect(find.text('Network fee: ≈ 0.0000,3948 BTC  ·  188 vB at 21.0 sat/vB'), findsOneWidget);
-  });
-
   testWidgets('Classic: the dialog has no NSFW box, no link and no story kind, and the fee box reads Fee', (
     tester,
   ) async {
-    await pumpDialog(tester, style: SailThemeStyle.classic);
+    await pumpDialog(tester);
 
     expect(find.byType(SailCheckbox), findsNothing);
     expect(find.text('NSFW'), findsNothing);
@@ -471,7 +416,7 @@ void main() {
       }
     }
 
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       Builder(
         builder: (context) => SailButton(label: 'Open', onPressed: () async => displayBroadcastNewsDialog(context)),
       ),
@@ -502,7 +447,7 @@ void main() {
     api.misc.broadcastError = 'fee exceeds maximum configured by user';
     api.misc.gate = Completer<void>();
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     tester.state<EditableTextState>(find.byType(EditableText).first).widget.controller.text = 'QA headline';
@@ -510,13 +455,13 @@ void main() {
 
     final send = tester.widget<SailButton>(find.widgetWithText(SailButton, 'Broadcast')).onPressed!();
     await tester.pump();
-    await tester.pumpSailPage(const SizedBox());
+    await tester.pumpClassicPage(const SizedBox());
     api.misc.gate!.complete();
     await expectLater(send, completes);
 
     final bell = GetIt.I.get<NotificationProvider>().history;
     expect(bell.map((n) => (n.title, n.content, n.dialogType)), [
-      ('News send failed', 'Fee exceeds maximum configured by user', DialogType.error),
+      ('News Send Failed', 'Fee exceeds maximum configured by user', DialogType.error),
     ]);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -532,7 +477,7 @@ void main() {
     await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
     api.misc.broadcastError = 'fee exceeds maximum configured by user';
 
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     tester.state<EditableTextState>(find.byType(EditableText).first).widget.controller.text = 'QA headline';

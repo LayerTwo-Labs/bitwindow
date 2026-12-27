@@ -34,14 +34,14 @@ class _FakeTimestampProvider extends ChangeNotifier implements TimestampProvider
 Future<void> _pump(WidgetTester tester, {required bool phone}) async {
   SailStyleValues.phoneLayoutOverride = phone;
   GetIt.I.registerSingleton<TimestampProvider>(_FakeTimestampProvider());
-  await tester.pumpSailPage(const TimestampDetailPage(timestampId: 7));
+  await tester.pumpSailPage(const TimestampDetailPage(timestampId: 7), style: SailThemeStyle.classic);
   if (phone) {
     await tester.binding.setSurfaceSize(const Size(390, 844));
   }
   await tester.pump();
 }
 
-/// The active theme's card inset (16 in v2, denser in Classic).
+/// The card inset of the active theme.
 double _cardPad(WidgetTester tester) =>
     SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
 

@@ -152,7 +152,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Your Check was Cashed'), findsOneWidget);
+    expect(find.text('Your Check Was Cashed'), findsOneWidget);
     final check = checks.checks.single;
     expect(check.sweptTxid, _sweepTxid);
     expect(check.onCheckSats, Int64.ZERO);

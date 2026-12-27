@@ -1,17 +1,17 @@
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/peers_provider.dart';
-import 'package:bitwindow/widgets/chain_activity.dart';
-import 'package:flutter/widgets.dart';
+import 'package:bitwindow/widgets/modern_home.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.connect.client.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/mocks/mocks.dart';
-import 'package:sail_ui/sail_ui.dart';
 
 import 'mocks/api_mock.dart';
 import 'test_utils.dart';
@@ -191,31 +191,19 @@ void main() {
     expect(recentChanges, 1);
   });
 
-  testWidgets('light mode shows the hosted rows in Latest Chain Activity', (tester) async {
+  testWidgets('light mode shows the hosted blocks in the Latest blocks panel', (tester) async {
     final provider = await tester.runAsync(() => boot(wmpb.NodeMode.NODE_MODE_LIGHT));
     orchestrator.hosted = ListHostedChainActivityResponse(
       blocks: [HostedBlock(height: 974512, hash: 'b2', blockTime: Int64(1765464720), txCount: 3)],
-      transactions: [HostedTransaction(txid: 'mempooltx', feeSats: Int64(226), vsize: 141)],
     );
     GetIt.I.registerSingleton<BlockchainProvider>(provider!);
     await tester.runAsync(provider.fetch);
 
-    await tester.pumpSailPage(const SizedBox(width: 1200, height: 600, child: ChainActivityCard()));
+    await tester.pumpSailPage(SizedBox(width: 384, height: 600, child: LatestBlocksPanel(close: () async {})));
     await tester.pumpAndSettle();
 
-    expect(find.text('Block 974512'), findsOneWidget);
-    expect(find.text('Mempool tx'), findsOneWidget);
+    expect(find.text('974 512'), findsOneWidget);
     expect(find.text('3 txs'), findsOneWidget);
-    expect(find.text('1.6 sat/vB'), findsOneWidget);
-
-    final icons = find.descendant(
-      of: find.byType(ChainActivityTable),
-      matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
-    );
-    final labelLeft = tester.getTopLeft(find.text('Mempool tx')).dx;
-    final iconRight = tester.getTopRight(icons.last).dx;
-    expect(labelLeft - iconRight, SailStyleValues.padding08);
-    expect(find.widgetWithText(SailTableHeaderCell, ''), findsNothing);
   });
 
   test('the fee shows as a rate, or in sats when the size is unknown', () {

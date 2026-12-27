@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 import 'test_utils.dart';
 
@@ -51,5 +52,18 @@ void main() {
       expect(labels.toSet(), expected.toSet());
       expect(labels, hasLength(expected.length));
     });
+  });
+
+  testWidgets('both rates of the legend fit a card of 162 px in Modern', (tester) async {
+    await loadBundledFonts();
+    await tester.pumpSailPage(
+      style: SailThemeStyle.bitwindowV2,
+      const Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: 162, child: TrafficGraphLegend(currentRxRate: 10240, currentTxRate: 20480)),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('20.0 KB/s'), findsOneWidget);
   });
 }

@@ -14,9 +14,9 @@ void main() {
   final logFile = File('bitwindow.log');
 
   test('each window type maps to its page', () {
-    expect(inAppWindowPage(SubWindowTypes.addressbookId, const {}, logFile), isA<AddressBookTable>());
-    expect(inAppWindowPage(SubWindowTypes.messageSignerId, const {}, logFile), isA<MessageSigner>());
-    expect(inAppWindowPage(SubWindowTypes.converterId, const {}, logFile), isA<ConverterWindow>());
+    expect(windowPage(SubWindowTypes.addressbookId, const {}, logFile), isA<AddressBookTable>());
+    expect(windowPage(SubWindowTypes.messageSignerId, const {}, logFile), isA<MessageSigner>());
+    expect(windowPage(SubWindowTypes.converterId, const {}, logFile), isA<ConverterWindow>());
   });
 
   test('a sidechain window maps to the chain view of the desktop window', () {
@@ -24,13 +24,13 @@ void main() {
     addTearDown(GetIt.I.reset);
     final arguments = {'chain': 'thunder'};
 
-    final page = inAppWindowPage(sidechainWindowId, arguments, logFile);
+    final page = windowPage(sidechainWindowId, arguments, logFile);
 
     expect(page, isA<SidechainWindowApp>());
     expect((page as SidechainWindowApp).arguments, arguments);
   });
 
   test('an unknown window type maps to an error card', () {
-    expect(inAppWindowPage('nope', const {}, logFile), isA<SailCard>());
+    expect(windowPage('nope', const {}, logFile), isA<SailCard>());
   });
 }
