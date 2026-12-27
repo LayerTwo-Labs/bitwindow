@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:coinshift/widgets/swap/modern_buy.dart';
 import 'package:coinshift/widgets/swap/pay_panel.dart';
 import 'package:coinshift/widgets/swap/reserve_dialog.dart';
 import 'package:coinshift/widgets/swap/swap_view.dart';
@@ -16,6 +17,7 @@ class BuyEcxPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final classic = SailTheme.of(context).isClassic;
     return QtPage(
       child: ViewModelBuilder<BuyEcxViewModel>.reactive(
         viewModelBuilder: () => GetIt.I.get<BuyEcxViewModel>(),
@@ -23,6 +25,9 @@ class BuyEcxPage extends StatelessWidget {
         onViewModelReady: (model) => model.attach(),
         onDispose: (model) => model.detach(),
         builder: (context, model, _) {
+          if (!classic) {
+            return BuyEcxView(model: model);
+          }
           final selected = model.selected;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,7 +74,7 @@ class _OffersCard extends StatelessWidget {
         children: [
           SailText.secondary12('BTC tip ${tip ?? '—'}${guest == null ? '' : ' (guest $guest)'}'),
           SailSegments(
-            labels: const ['All', 'Not mine'],
+            labels: const ['All', 'Not Mine'],
             activeIndex: filters.indexOf(model.filter),
             onSelect: (i) => model.setFilter(filters[i]),
           ),
@@ -144,8 +149,8 @@ class _TakerReservationsCard extends StatelessWidget {
         headerBuilder: (context) => const [
           SailTableHeaderCell(name: 'ID'),
           SailTableHeaderCell(name: 'BTC', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Pay by'),
-          SailTableHeaderCell(name: 'Blocks left'),
+          SailTableHeaderCell(name: 'Pay By'),
+          SailTableHeaderCell(name: 'Blocks Left'),
           SailTableHeaderCell(name: 'State'),
         ],
         rowBuilder: (context, i, selected) {

@@ -15,6 +15,7 @@ class PayPanel extends StatelessWidget {
     final theme = SailTheme.of(context);
     final i = model.instructions?.id == row.id ? model.instructions : null;
     final address = i != null && i.safeToPay ? i.address : null;
+    final action = swapNextAction(row, i, regtest: model.isRegtest, manualTip: model.realBtcTip != null);
     final open = row.awaitsProof;
     final unpaidReserved = row.status == SwapHistoryStatus.reserved && (i?.paid ?? row.paid) == null;
     return SailSidePanel(
@@ -26,15 +27,11 @@ class PayPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SailText.secondary13('Reservation ${row.shortId}: ${row.displayState}'),
-          SailText.primary13(
-            swapNextAction(row, i, regtest: model.isRegtest, manualTip: model.realBtcTip != null),
-            bold: true,
-            overflow: TextOverflow.visible,
-          ),
+          if (action.isNotEmpty) SailText.primary13(action, bold: true, overflow: TextOverflow.visible),
           if (address != null)
             SailDetailGroup(
               children: [
-                SailStackedDetail(label: 'Pay exactly this address', value: address, copyValue: address),
+                SailStackedDetail(label: 'Pay Exactly This Address', value: address, copyValue: address),
                 SailStackedDetail(
                   label: 'Amount',
                   value: '${swapAmount(i!.btcSats)} BTC (${i.btcSats} sats)',
@@ -51,14 +48,14 @@ class PayPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: SailTextField(
-                    label: 'Real BTC tip',
+                    label: 'Real BTC Tip',
                     hintText: 'BTC block height',
                     controller: model.realBtcTipController,
                     textFieldType: TextFieldType.number,
                     onSubmitted: (_) => model.setRealBtcTip(),
                   ),
                 ),
-                SailButton(label: 'Use tip', variant: ButtonVariant.outline, onPressed: () => model.setRealBtcTip()),
+                SailButton(label: 'Use Tip', variant: ButtonVariant.outline, onPressed: () => model.setRealBtcTip()),
               ],
             ),
           if (model.instructionsError != null)
@@ -70,11 +67,11 @@ class PayPanel extends StatelessWidget {
               runSpacing: SailStyleValues.padding08,
               children: [
                 if (model.isRegtest && address != null)
-                  SailButton(label: 'Pay from BTC guest wallet', onPressed: () => model.payFromGuest()),
-                SailButton(label: 'Relay BTC headers', variant: ButtonVariant.outline, onPressed: () => model.relay()),
+                  SailButton(label: 'Pay from BTC Guest Wallet', onPressed: () => model.payFromGuest()),
+                SailButton(label: 'Relay BTC Headers', variant: ButtonVariant.outline, onPressed: () => model.relay()),
                 if (model.isRegtest)
                   SailButton(
-                    label: 'Mine 1 BTC block and relay',
+                    label: 'Mine 1 BTC Block and Relay',
                     variant: ButtonVariant.outline,
                     onPressed: () => model.mineAndRelay(),
                   ),
@@ -82,7 +79,7 @@ class PayPanel extends StatelessWidget {
             ),
           if (open) ...[
             SailTextField(
-              label: 'Paste your BTC TxID',
+              label: 'Paste Your BTC TXID',
               hintText: '<txid>[:vout]',
               controller: model.txidController,
               monospace: true,
@@ -102,15 +99,15 @@ class PayPanel extends StatelessWidget {
           if (i != null)
             SailDetailGroup(
               children: [
-                SailDetailLine(label: 'Pay deadline', value: 'BTC block ${i.payDeadline}'),
-                SailDetailLine(label: 'BTC tip in CoinShift', value: '${i.btcTipL2}'),
-                SailDetailLine(label: 'BTC tip of the guest', value: '${i.btcTipGuest ?? '—'}'),
-                SailDetailLine(label: 'Blocks left', value: '${i.blocksLeft}'),
-                SailDetailLine(label: 'L2 burials', value: '${i.l2Burials} of ${i.l2BurialsNeeded}'),
+                SailDetailLine(label: 'Pay Deadline', value: 'BTC block ${i.payDeadline}'),
+                SailDetailLine(label: 'BTC Tip in CoinShift', value: '${i.btcTipL2}'),
+                SailDetailLine(label: 'BTC Tip of the Guest', value: '${i.btcTipGuest ?? '—'}'),
+                SailDetailLine(label: 'Blocks Left', value: '${i.blocksLeft}'),
+                SailDetailLine(label: 'L2 Burials', value: '${i.l2Burials} of ${i.l2BurialsNeeded}'),
               ],
             ),
           if (open) ...[
-            SailText.secondary13('one output for this reservation: $swapOneOutputText'),
+            SailText.secondary13('One output for this reservation: $swapOneOutputText'),
             SailText.secondary13(swapLatePayText),
             SailText.secondary13(swapPayEarlyText),
           ],

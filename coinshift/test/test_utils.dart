@@ -1,13 +1,13 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:coinshift/routing/router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/router.gr.dart';
-import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:coinshift/routing/router.dart';
+import 'package:sidechain_core/mocks/mocks.dart';
 
 import 'mocks/storage_mock.dart';
 
