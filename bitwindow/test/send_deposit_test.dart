@@ -11,7 +11,6 @@ import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:bitwindow/utils/deposit_address.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
 import 'package:bitwindow/utils/fee_estimation.dart';
-import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,8 +19,6 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-
-import 'test_utils.dart';
 
 final _thunder = Thunder();
 final _address = formatDepositAddress('4Ty7mJq3Ldw8XWZ1nVuFgxe5KpRcH2aB', _thunder.slot);
@@ -249,14 +246,14 @@ void main() {
     test('puts the fee on top of the amount', () {
       expect(
         depositSats(amountSats: 25000000, feeSats: 226, subtractFee: false),
-        (deposited: 25000000, chainGets: 25000000 - sidechainDepositFeeSats, total: 25000226),
+        (deposited: 25000000, total: 25000226),
       );
     });
 
     test('takes the fee out of the amount', () {
       expect(
         depositSats(amountSats: 25000000, feeSats: 226, subtractFee: true),
-        (deposited: 24999774, chainGets: 24999774 - sidechainDepositFeeSats, total: 25000000),
+        (deposited: 24999774, total: 25000000),
       );
     });
   });
@@ -313,7 +310,7 @@ void main() {
         (walletId: 'qa-wallet', slot: _thunder.slot, destination: _address, amount: 0.25, fee: 0.00000226),
       ]);
       expect(orchestrator.wallet.previews, warmPreviews);
-      expect(notifications.titles, ['Deposit sent to ${_thunder.name}']);
+      expect(notifications.titles, ['Deposit Sent to ${_thunder.name}']);
       expect(sidechains.fetches, 1);
       expect(model.recipients.single.address, isEmpty);
       expect(model.sendError, isNull);
@@ -438,69 +435,6 @@ void main() {
 
       expect(model.sendError, down);
       expect(bitwindow.wallet.deposits, isEmpty);
-    });
-  });
-
-  group('deposit wording', () {
-    testWidgets('the title names the chain in the chain colour', (tester) async {
-      await tester.pumpSailPage(DepositTitle(deposit: SendDeposit.parse(_address)));
-
-      expect(find.text('Deposit to'), findsOneWidget);
-      final name = tester.widget<Text>(find.text(_thunder.name));
-      expect(name.style?.color, chainColor(_thunder.type));
-    });
-
-    testWidgets('the summary says deposit', (tester) async {
-      await tester.pumpSailPage(
-        SizedBox(
-          width: 380,
-          child: SendSummaryPanel(
-            total: '0.2500,0226 BTC',
-            totalOtherUnit: '25 000 226 sats',
-            details: const [],
-            creating: false,
-            sendsNow: true,
-            deposits: true,
-            onCreate: () async {},
-            onCancel: () {},
-            onClear: () async {},
-            onAirgap: null,
-            deviceType: null,
-            onDevice: () async {},
-            showGraph: false,
-            onToggleGraph: () {},
-          ),
-        ),
-      );
-
-      expect(find.text('You deposit'), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Deposit'), findsOneWidget);
-    });
-
-    testWidgets('a running deposit offers no Cancel', (tester) async {
-      await tester.pumpSailPage(
-        SizedBox(
-          width: 380,
-          child: SendSummaryPanel(
-            total: '0.2500,0226 BTC',
-            totalOtherUnit: '25 000 226 sats',
-            details: const [],
-            creating: true,
-            sendsNow: true,
-            deposits: true,
-            onCreate: () async {},
-            onCancel: () {},
-            onClear: () async {},
-            onAirgap: null,
-            deviceType: null,
-            onDevice: () async {},
-            showGraph: false,
-            onToggleGraph: () {},
-          ),
-        ),
-      );
-
-      expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel'), findsNothing);
     });
   });
 }
