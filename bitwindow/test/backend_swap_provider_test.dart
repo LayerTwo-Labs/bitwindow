@@ -22,10 +22,10 @@ void main() {
 
   test('the label names the step and the seconds on it', () {
     swap.report(BackendSwapStep.stop);
-    expect(swap.navLabel, 'Old backend stops (0s)');
+    expect(swap.navLabel, 'Old Backend Stops (0s)');
 
     clock = clock.add(const Duration(seconds: 12));
-    expect(swap.navLabel, 'Old backend stops (12s)');
+    expect(swap.navLabel, 'Old Backend Stops (12s)');
   });
 
   test('a new step starts the seconds again', () {
