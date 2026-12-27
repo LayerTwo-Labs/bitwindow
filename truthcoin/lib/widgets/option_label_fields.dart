@@ -49,7 +49,7 @@ class OptionLabelFields extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: SailButton(
             plainLabel: true,
-            label: 'Add option',
+            label: 'Add Option',
             icon: SailSVGAsset.plus,
             variant: ButtonVariant.outline,
             small: true,

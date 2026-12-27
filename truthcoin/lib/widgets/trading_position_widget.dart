@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/market_provider.dart';
+import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/routing/router.dart';
 
 class TradingPositionWidget extends StatelessWidget {
@@ -41,7 +41,7 @@ class TradingPositionWidget extends StatelessWidget {
                     const SizedBox(height: 8),
                     SailButton(
                       plainLabel: true,
-                      label: 'Browse markets',
+                      label: 'Browse Markets',
                       small: true,
                       onPressed: () async {
                         await openMarketsRoute(const MarketExplorerRoute());

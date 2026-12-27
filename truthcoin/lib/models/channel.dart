@@ -153,6 +153,8 @@ class OwnChannel {
   /// The number of the latest state both parties signed. The opening is state 1.
   int get stateNumber => agreed?.number ?? 1;
 
+  int get trades => (stateNumber - 1) ~/ 2;
+
   /// The latest split both parties signed.
   List<ChannelBalance> get balances {
     if (agreed case final state?) return state.balances;
