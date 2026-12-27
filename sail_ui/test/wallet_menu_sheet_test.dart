@@ -8,7 +8,7 @@ WalletMetadata _wallet(String id, String name) => WalletMetadata(
   id: id,
   name: name,
   gradient: WalletGradient(
-    backgroundSvg: 'background_northern.svg',
+    backgroundSvg: 'background_aurora.svg',
     colors: const ['#000000', '#111111', '#222222'],
     stops: const [0, 0.5, 1],
     centerX: 0,
@@ -62,7 +62,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(tester.getRect(find.byType(SailCard)).bottom, _screen.height);
-      for (final label in ['savings', 'Edit wallet1', 'Create new wallet']) {
+      for (final label in ['savings', 'Edit wallet1', 'Create New Wallet']) {
         final row = find.ancestor(of: find.text(label), matching: find.byType(Container)).first;
         expect(tester.getSize(row).height, 44, reason: label);
       }
@@ -81,7 +81,7 @@ void main() {
       await tester.tap(find.text('savings'));
       await tester.pumpAndSettle();
       expect(selected, 'b');
-      expect(find.text('Create new wallet'), findsNothing);
+      expect(find.text('Create New Wallet'), findsNothing);
     });
 
     testWidgets('a long wallet list scrolls inside the sheet', (tester) async {
@@ -101,8 +101,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.scrollUntilVisible(find.text('Create new wallet'), 200, scrollable: find.byType(Scrollable).last);
-      expect(find.text('Create new wallet').hitTestable(), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Create New Wallet'), 200, scrollable: find.byType(Scrollable).last);
+      expect(find.text('Create New Wallet').hitTestable(), findsOneWidget);
     });
 
     testWidgets('the Edit link of another wallet closes the sheet and edits that wallet', (tester) async {
@@ -140,9 +140,9 @@ void main() {
 
       await tester.tap(find.text('No wallet'));
       await tester.pumpAndSettle();
-      expect(find.text('Generate wallet'), findsOneWidget);
-      expect(find.text('Paste seed phrase'), findsOneWidget);
-      expect(find.text('Import descriptor'), findsOneWidget);
+      expect(find.text('Generate Wallet'), findsOneWidget);
+      expect(find.text('Paste Seed Phrase'), findsOneWidget);
+      expect(find.text('Import Descriptor'), findsOneWidget);
     });
   });
 

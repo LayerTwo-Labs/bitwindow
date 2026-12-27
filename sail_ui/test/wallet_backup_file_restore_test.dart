@@ -251,7 +251,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Click to choose backup file...'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore selected backup'));
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore Selected Backup'));
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
@@ -274,7 +274,7 @@ void main() {
 
         expect(api.wallet.restores, ['']);
         expect(binaries.stopped, isEmpty);
-        expect(stepNames(tester), ['Validating backup file', 'Restoring wallet files', 'Restore complete']);
+        expect(stepNames(tester), ['Validating Backup File', 'Restoring Wallet Files', 'Restore Complete']);
         expect(
           tester.widgetList<ProgressStepTile>(find.byType(ProgressStepTile)).every((t) => t.isCompleted),
           isTrue,
@@ -291,7 +291,7 @@ void main() {
         await openAndRestore(tester, size);
 
         expect(api.wallet.restores, ['']);
-        expect(stepNames(tester), ['Validating backup file', 'Adding the wallets of the backup', 'Restore complete']);
+        expect(stepNames(tester), ['Validating Backup File', 'Adding the Wallets of the Backup', 'Restore Complete']);
         expect(
           tester.widgetList<ProgressStepTile>(find.byType(ProgressStepTile)).every((t) => t.isCompleted),
           isTrue,
@@ -312,7 +312,7 @@ void main() {
         of: find.byType(Dialog),
         matching: find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore'),
       );
-      expect(find.text('Encrypted wallet backup'), findsOneWidget);
+      expect(find.text('Encrypted Wallet Backup'), findsOneWidget);
       expect(tester.widget<SailButton>(restoreButton()).disabled, isTrue);
 
       await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)), 'wrong horse');
@@ -324,7 +324,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
 
-      expect(find.text('Encrypted wallet backup'), findsOneWidget);
+      expect(find.text('Encrypted Wallet Backup'), findsOneWidget);
       expect(find.text(wrongBackupPassword), findsOneWidget);
       expect(find.textContaining('Restore failed'), findsNothing);
 
@@ -346,7 +346,7 @@ void main() {
       await openAndRestore(tester, const Size(1024, 700));
 
       final failed = tester.widget<ProgressStepTile>(
-        find.byWidgetPredicate((w) => w is ProgressStepTile && w.name == 'Adding the wallets of the backup'),
+        find.byWidgetPredicate((w) => w is ProgressStepTile && w.name == 'Adding the Wallets of the Backup'),
       );
       expect(failed.isFailed, isTrue);
       expect(find.text('Restore failed: every wallet of the backup is here already'), findsOneWidget);
