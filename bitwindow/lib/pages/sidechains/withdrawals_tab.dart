@@ -66,7 +66,7 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (history.attacks.isNotEmpty) ...[
+            if (history.hasWarning) ...[
               BundleAttackCard(
                 history: history,
                 onSelect: (id) => highlightedWithdrawal.value =
@@ -116,15 +116,20 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
                 rowBuilder: (context, index, selected) {
                   final row = rows[index];
                   final hash = txidOrder(row.bundle.m6id);
-                  final attack = row.bundle.status == 'pending' && history.isAttack(row.bundle.m6id);
-                  final color = attack ? red : null;
+                  final pending = row.bundle.status == 'pending';
+                  final warning = pending && history.isAttack(row.bundle.m6id)
+                      ? 'ATTACK: not built by ${widget.name}'
+                      : pending && history.isAbandoned(row.bundle.m6id)
+                      ? 'DROPPED by ${widget.name}'
+                      : null;
+                  final color = warning == null ? null : red;
                   return [
                     SailTableCell(
                       value: '${hash.substring(0, hash.length < 16 ? hash.length : 16)}…',
                       copyValue: hash,
                       textColor: color,
                     ),
-                    SailTableCell(value: attack ? 'ATTACK: not built by ${widget.name}' : row.status, textColor: color),
+                    SailTableCell(value: warning ?? row.status, textColor: color),
                     SailTableCell(value: row.age, textColor: color),
                     SailTableCell(value: row.maxAge, textColor: color),
                     SailTableCell(value: row.acks, textColor: color),

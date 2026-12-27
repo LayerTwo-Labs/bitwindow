@@ -28,7 +28,19 @@ class _History extends ChangeNotifier implements WithdrawalHistoryProvider {
   @override
   final List<String> attacks;
 
-  _History({this.current, this.attacks = const []});
+  @override
+  final List<String> abandoned;
+
+  @override
+  bool get hasWarning => attacks.isNotEmpty || abandoned.isNotEmpty;
+
+  @override
+  final String? nodeError;
+
+  @override
+  bool get unjudged => nodeError != null;
+
+  _History({this.current, this.attacks = const [], this.abandoned = const [], this.nodeError});
 
   @override
   int? votesOf(String m6id) => 7;
@@ -151,6 +163,17 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.textContaining('Bundle:')).width, greaterThan(100));
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a bundle the chain gave up shows its own alert', (tester) async {
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(abandoned: ['cd' * 32]));
+      final parts = await pumpBar(tester, []);
+      expect(parts.first, "DROPPED: bundle ${'cd' * 8}… is no longer this chain's");
+    });
+
+    testWidgets('a node that cannot judge the bundles reads Unknown', (tester) async {
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(nodeError: 'Method not found'));
+      expect(await pumpBar(tester, []), ['Bundle: Unknown', 'dot', '2 peers']);
     });
 
     testWidgets('no leading segment leaves the bar as it was', (tester) async {

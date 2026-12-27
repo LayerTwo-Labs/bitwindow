@@ -100,7 +100,8 @@ class _ModernWithdrawalsState extends State<ModernWithdrawals> {
           : null,
       side: wide ? figures : null,
       children: (context) => [
-        if (bundle && _model.history.attacks.isNotEmpty) _AttackCard(model: _model),
+        if (bundle)
+          for (final warning in bundleWarnings(_model.history)) _WarningCard(model: _model, warning: warning),
         if (!wide) ?figures,
         if (bundle) _bundled() else _candidates(mineOnly),
       ],
@@ -217,24 +218,26 @@ class _BundleCard extends StatelessWidget {
   }
 }
 
-/// The bundles that the mainchain votes on and that this chain did not build.
-class _AttackCard extends StatelessWidget {
+/// Bundles that the mainchain votes on and that nobody must ACK.
+class _WarningCard extends StatelessWidget {
   final WithdrawalsModel model;
 
-  const _AttackCard({required this.model});
+  final BundleWarning warning;
+
+  const _WarningCard({required this.model, required this.warning});
 
   @override
   Widget build(BuildContext context) {
     final history = model.history;
     return ModernCard(
-      key: const ValueKey('bundle_attack_card'),
+      key: ValueKey(warning.key),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ModernText(attackTitle(history.attacks.length), size: 18, bold: true, maxLines: 3),
+          ModernText(warning.title, size: 18, bold: true, maxLines: 3),
           const SizedBox(height: 8),
-          const ModernCardError(attackWarning),
-          for (final id in history.attacks)
+          ModernCardError(warning.text),
+          for (final id in warning.ids)
             GestureDetector(
               onSecondaryTapUp: (_) => openRowMenu(context, [
                 SailMenuItem(onSelected: () => copyValue(context, 'Hash', id), child: SailText.primary12('Copy Hash')),

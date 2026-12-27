@@ -331,7 +331,7 @@ List<PageRouteInfo> embeddedTabRoutes(SidechainModule module) => [
 /// The tabs that Classic does not have. They work while the node does not run.
 const embeddedPages = {ChainActivityRoute.name, ChainMoreRoute.name};
 
-/// The attack alert of the open chain, above its pages. Empty while there is no attack.
+/// The bundle alert of the open chain, above its pages. Empty while there is no warning.
 class BundleAttackBanner extends StatelessWidget {
   final VoidCallback onOpen;
 
@@ -345,7 +345,7 @@ class BundleAttackBanner extends StatelessWidget {
     final history = GetIt.I.get<WithdrawalHistoryProvider>();
     return ListenableBuilder(
       listenable: history,
-      builder: (context, _) => history.attacks.isEmpty
+      builder: (context, _) => !history.hasWarning
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.fromLTRB(modernPageMargin, 0, modernPageMargin, modernGap),

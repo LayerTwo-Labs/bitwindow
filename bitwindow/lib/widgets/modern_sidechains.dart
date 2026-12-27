@@ -110,17 +110,17 @@ class _BundlesPanelState extends State<BundlesPanel> {
       footer: _bundleButtons(context, slot, widget.close, ack: rows.isNotEmpty),
       children: [
         ChainSelectRow(slot: slot, detail: 'Withdrawal bundles', onChanged: (slot) => setState(() => _slot = slot)),
-        if (history.attacks.isNotEmpty) _AttackCard(history: history, onSelect: open),
+        for (final warning in bundleWarnings(history)) _WarningCard(warning: warning, onSelect: open),
         const SizedBox(height: 8),
         if (rows.isEmpty) ModernEmpty('No withdrawal bundles for ${chainName(slot)} yet.'),
         for (final row in rows)
           ModernRow(
             key: ValueKey('bundle_${row.bundle.m6id}'),
             icon: _statusIcon(row, history),
-            iconColor: _isAttack(row, history) ? SailTheme.of(context).colors.error : null,
-            accent: row.bundle.status == 'pending' && !_isAttack(row, history),
+            iconColor: _warningOf(row, history) != null ? SailTheme.of(context).colors.error : null,
+            accent: row.bundle.status == 'pending' && _warningOf(row, history) == null,
             title: _statusText(row, history),
-            titleColor: _isAttack(row, history) ? SailTheme.of(context).colors.error : null,
+            titleColor: _warningOf(row, history) != null ? SailTheme.of(context).colors.error : null,
             subtitle:
                 '${shortId(txidOrder(row.bundle.m6id))} · block ${formatWithThousandSpacers(row.bundle.blockHeight)}',
             trailing: switch (_acks(row, knownVotes(history, row.bundle.m6id), history.voteThreshold)) {
@@ -161,14 +161,19 @@ List<WithdrawalRow> _rowsOf(int slot, WithdrawalHistoryProvider history) => [
     withdrawalRow(bundle, votes: knownVotes(history, bundle.m6id), threshold: history.voteThreshold),
 ];
 
-bool _isAttack(WithdrawalRow row, WithdrawalHistoryProvider history) =>
-    row.bundle.status == 'pending' && history.isAttack(row.bundle.m6id);
+/// The word for a pending bundle that nobody must ACK, or null.
+String? _warningOf(WithdrawalRow row, WithdrawalHistoryProvider history) => row.bundle.status != 'pending'
+    ? null
+    : history.isAttack(row.bundle.m6id)
+    ? 'Attack'
+    : history.isAbandoned(row.bundle.m6id)
+    ? 'Dropped'
+    : null;
 
-String _statusText(WithdrawalRow row, WithdrawalHistoryProvider history) =>
-    _isAttack(row, history) ? 'Attack' : row.status;
+String _statusText(WithdrawalRow row, WithdrawalHistoryProvider history) => _warningOf(row, history) ?? row.status;
 
 SailSVGAsset _statusIcon(WithdrawalRow row, WithdrawalHistoryProvider history) => switch (row.bundle.status) {
-  _ when _isAttack(row, history) => SailSVGAsset.triangleAlert,
+  _ when _warningOf(row, history) != null => SailSVGAsset.triangleAlert,
   'pending' => SailSVGAsset.clock,
   'failed' => SailSVGAsset.x,
   _ => SailSVGAsset.check,
@@ -203,18 +208,18 @@ Widget? _bundleButtons(BuildContext context, int slot, Future<void> Function() c
   );
 }
 
-/// The bundles that the mainchain votes on and the chain did not build.
-class _AttackCard extends StatelessWidget {
-  final WithdrawalHistoryProvider history;
+/// Bundles that the mainchain votes on and that nobody must ACK.
+class _WarningCard extends StatelessWidget {
+  final BundleWarning warning;
   final ValueChanged<String> onSelect;
 
-  const _AttackCard({required this.history, required this.onSelect});
+  const _WarningCard({required this.warning, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
     final red = SailTheme.of(context).colors.error;
     return Container(
-      key: const ValueKey('bundle_attack_card'),
+      key: ValueKey(warning.key),
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(16)),
@@ -223,13 +228,13 @@ class _AttackCard extends StatelessWidget {
         spacing: 8,
         children: [
           ModernText(
-            attackTitle(history.attacks.length),
+            warning.title,
             bold: true,
             maxLines: 3,
             color: red,
           ),
-          const ModernText(attackWarning, size: 14, maxLines: 5),
-          for (final id in history.attacks) ModernLink('${shortId(id)} ›', onTap: () async => onSelect(id)),
+          ModernText(warning.text, size: 14, maxLines: 5),
+          for (final id in warning.ids) ModernLink('${shortId(id)} ›', onTap: () async => onSelect(id)),
         ],
       ),
     );
@@ -250,6 +255,7 @@ class _BundlePanel extends StatelessWidget {
     final row = _rowsOf(slot, history).firstWhereOrNull((r) => sameM6id(r.bundle.m6id, m6id));
     final hash = row == null ? m6id : txidOrder(row.bundle.m6id);
     final attack = history.isAttack(m6id);
+    final abandoned = history.isAbandoned(m6id);
     final votes = knownVotes(history, m6id);
     return ModernPanel(
       key: const ValueKey('bundle_panel'),
@@ -274,11 +280,17 @@ class _BundlePanel extends StatelessWidget {
           ModernValueRow('Paid Out', row.paidOut),
         ] else ...[
           if (attack) ModernValueRow('Status', 'ATTACK: not built by ${chainName(slot)}'),
+          if (abandoned) ModernValueRow('Status', 'DROPPED by ${chainName(slot)}'),
           if (_ackCount(votes, history.voteThreshold) case final acks?) ModernValueRow('ACKs', acks),
         ],
-        if (attack) ...[
+        if (attack || abandoned) ...[
           const SizedBox(height: 12),
-          ModernText(attackWarning, size: 14, maxLines: 5, color: SailTheme.of(context).colors.error),
+          ModernText(
+            attack ? attackWarning : abandonedWarning,
+            size: 14,
+            maxLines: 5,
+            color: SailTheme.of(context).colors.error,
+          ),
         ],
       ],
     );

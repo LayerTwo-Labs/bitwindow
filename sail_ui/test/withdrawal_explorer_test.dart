@@ -44,11 +44,17 @@ class _History extends WithdrawalHistoryProvider {
   String? current;
 
   final List<String> attackIds;
+  final List<String> abandonedIds;
+
+  @override
+  final bool unjudged;
 
   _History({
     this.votes = const {_pending: 1506, _newer: 0},
     this.current = _pendingTxid,
     this.attackIds = const [],
+    this.abandonedIds = const [],
+    this.unjudged = false,
     pb.GetWithdrawalsResponse? own,
   }) {
     this.own = own ?? pb.GetWithdrawalsResponse();
@@ -70,6 +76,9 @@ class _History extends WithdrawalHistoryProvider {
 
   @override
   List<String> get attacks => attackIds;
+
+  @override
+  List<String> get abandoned => abandonedIds;
 
   @override
   int get voteThreshold => 6048;
@@ -561,6 +570,41 @@ void main() {
     expect(find.textContaining('list_withdrawal_bundles'), findsWidgets);
   });
 
+  testWidgets('a bundle the chain gave up shows its own warning, not an attack', (tester) async {
+    useHistory(_History(abandonedIds: const [_newerTxid], votes: const {_pending: 1506, _newer: 40}));
+    await _pump(tester);
+
+    final card = find.byKey(const ValueKey('bundle_abandoned_card'));
+    expect(find.byKey(const ValueKey('bundle_attack_card')), findsNothing);
+    expect(find.descendant(of: card, matching: find.text(abandonedWarning)), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('40 of 6 048 ACKs')), findsOneWidget);
+
+    await pumpBar(tester, ChainBundleStatus(onOpen: () {}));
+    expect(find.text("DROPPED: bundle ${_newerTxid.substring(0, 16)}… is no longer this chain's"), findsOneWidget);
+    expect(find.textContaining('ATTACK'), findsNothing);
+  });
+
+  testWidgets('a node that cannot judge the bundles shows the reason, not None yet', (tester) async {
+    useHistory(_History(current: null, unjudged: true)..nodeError = 'rpc error -32601: Method not found');
+    await _pump(tester);
+    expect(find.text('rpc error -32601: Method not found'), findsOneWidget);
+    expect(find.textContaining('None yet'), findsNothing);
+
+    await pumpBar(tester, ChainBundleStatus(onOpen: () {}));
+    expect(find.text('Bundle: Unknown'), findsOneWidget);
+  });
+
+  testWidgets('a failed first read shows the reason in the explorer', (tester) async {
+    useHistory(
+      _History(current: null)
+        ..own = null
+        ..nodeError = 'connection refused',
+    );
+    await _pump(tester);
+    expect(find.text('connection refused'), findsOneWidget);
+    expect(find.text('Reading the bundle from the node'), findsNothing);
+  });
+
   testWidgets('Next Bundle lists the candidate withdrawals by mainchain fee', (tester) async {
     await _pump(tester);
     await nextBundle(tester);
@@ -660,6 +704,21 @@ void main() {
       await tap(tester, key('withdrawals_menu'));
       await tap(tester, find.text('Current Bundle'));
       expect(find.text('1 506 of 6 048 ACKs'), findsOneWidget);
+    });
+
+    testWidgets('a bundle the chain gave up shows its own warning', (tester) async {
+      useHistory(_History(abandonedIds: const [_newerTxid]));
+      await pump(tester);
+      expect(key('bundle_abandoned_card'), findsOneWidget);
+      expect(find.text(abandonedWarning), findsOneWidget);
+      expect(key('bundle_attack_card'), findsNothing);
+    });
+
+    testWidgets('a node that cannot judge the bundles shows the reason', (tester) async {
+      useHistory(_History(current: null, unjudged: true)..nodeError = 'Method not found');
+      await pump(tester);
+      expect(find.text('Method not found'), findsOneWidget);
+      expect(find.textContaining('None yet'), findsNothing);
     });
 
     testWidgets('the search shows the bundle of a hash', (tester) async {

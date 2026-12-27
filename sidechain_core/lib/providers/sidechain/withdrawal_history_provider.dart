@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
+import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/cusf/common/v1/common.pb.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.connect.client.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.pb.dart';
@@ -649,18 +650,33 @@ List<MyWithdrawal> paidWithdrawals(Object? stxosJson) {
 }
 
 /// What this chain's own node says of a bundle the mainchain votes on.
-enum BundleVerdict { real, attack }
+enum BundleVerdict {
+  /// The chain built the bundle and stands behind it.
+  real,
+
+  /// The chain built the bundle, then dropped or failed it and gave the coins back.
+  abandoned,
+
+  /// The chain saw the submit of a bundle it did not build.
+  attack,
+}
 
 /// The node statuses of a bundle the chain built and still stands behind.
 const _standing = {'Pending', 'Submitted', 'Confirmed'};
 
-/// bundleVerdict reads a get_withdrawal_bundle answer: real only for a bundle the chain built and did not give up.
-BundleVerdict bundleVerdict(Object? record) {
+/// bundleVerdict reads a get_withdrawal_bundle answer, or returns null for a bundle the node has no record of.
+BundleVerdict? bundleVerdict(Object? record) {
+  // A node that is behind has no record of an honest bundle yet.
+  if (record == null) {
+    return null;
+  }
+  if (record is! Map<String, dynamic>) {
+    throw const FormatException('a bundle record is not an object');
+  }
   if (knownBundle(record) == null) {
     return BundleVerdict.attack;
   }
-  final status = (record! as Map<String, dynamic>)['status'];
-  return _standing.contains(status) ? BundleVerdict.real : BundleVerdict.attack;
+  return _standing.contains(record['status']) ? BundleVerdict.real : BundleVerdict.abandoned;
 }
 
 /// sameM6id is true when [a] and [b] name one bundle, in either byte order.
@@ -676,8 +692,14 @@ String otherOrder(String m6id) => m6id.length == 64 ? _reversed(m6id.toLowerCase
 String _reversed(String hex) => [for (var i = hex.length - 2; i >= 0; i -= 2) hex.substring(i, i + 2)].join();
 
 /// The bundle text of a chain's status bar, from its own node alone, as the Qt sidechain wallet words it; null
-/// before the node answered. [current] is the chain's bundle in txid order.
-String? bundleBanner({required pb.GetWithdrawalsResponse? own, required String? current, required int? blockCount}) {
+/// before the node answered. [current] is the chain's bundle in txid order. [unjudged] is true when the node cannot
+/// say whether a bundle the mainchain votes on is its own.
+String? bundleBanner({
+  required pb.GetWithdrawalsResponse? own,
+  required String? current,
+  required int? blockCount,
+  bool unjudged = false,
+}) {
   if (own == null) {
     return null;
   }
@@ -686,6 +708,9 @@ String? bundleBanner({required pb.GetWithdrawalsResponse? own, required String? 
   }
   if (own.bundle.present) {
     return 'Bundle: Pending';
+  }
+  if (unjudged) {
+    return 'Bundle: Unknown';
   }
   if (own.lastFailedHeight > 0) {
     final wait = blockCount == null ? 0 : own.lastFailedHeight + withdrawalBundleFailureGap - blockCount;
@@ -699,10 +724,18 @@ String? bundleBanner({required pb.GetWithdrawalsResponse? own, required String? 
 /// The status bar text of the bundles the mainchain votes on that the chain did not build, or null for none.
 String? attackBanner(List<String> attacks) => switch (attacks.length) {
   0 => null,
-  1 =>
-    "ATTACK: bundle ${attacks.single.length > 16 ? '${attacks.single.substring(0, 16)}…' : attacks.single} is not this chain's",
+  1 => "ATTACK: bundle ${_shortM6id(attacks.single)} is not this chain's",
   final n => "ATTACK: $n bundles are not this chain's",
 };
+
+/// The status bar text of the bundles the mainchain votes on that the chain gave up, or null for none.
+String? abandonedBanner(List<String> abandoned) => switch (abandoned.length) {
+  0 => null,
+  1 => "DROPPED: bundle ${_shortM6id(abandoned.single)} is no longer this chain's",
+  final n => "DROPPED: $n bundles are no longer this chain's",
+};
+
+String _shortM6id(String m6id) => m6id.length > 16 ? '${m6id.substring(0, 16)}…' : m6id;
 
 /// How the bundle history asks this chain's own node about bundles.
 class BundleNode {
@@ -745,6 +778,12 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   /// The node's verdict on each bundle the mainchain votes on, by M6ID in the enforcer's byte order.
   final Map<String, BundleVerdict> _verdicts = {};
 
+  /// Why the last read of the chain's own node failed, or null when it answered.
+  String? nodeError;
+
+  /// True when the node cannot say whether a bundle the mainchain votes on is its own.
+  bool get unjudged => nodeError != null && (_cache?.votes.keys.any((id) => !_verdicts.containsKey(id)) ?? false);
+
   WithdrawalHistoryProvider({ValidatorServiceClient Function()? validator, int Function()? slot, BundleNode? node})
     : _validator = validator ?? (() => GetIt.I.get<EnforcerRPC>().validator),
       _slot = slot ?? (() => GetIt.I.get<SidechainRPC>().chain.slot),
@@ -778,16 +817,27 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   }
 
   /// The bundles the mainchain votes on that this chain's node did not build, in txid order, most votes first.
-  List<String> get attacks {
+  List<String> get attacks => _judged(BundleVerdict.attack);
+
+  /// The bundles the mainchain votes on that this chain built and then gave up, in txid order, most votes first.
+  List<String> get abandoned => _judged(BundleVerdict.abandoned);
+
+  /// True while the mainchain votes on a bundle that nobody must ACK.
+  bool get hasWarning => attacks.isNotEmpty || abandoned.isNotEmpty;
+
+  List<String> _judged(BundleVerdict verdict) {
     final out = [
       for (final MapEntry(:key, :value) in _verdicts.entries)
-        if (value == BundleVerdict.attack) key,
+        if (value == verdict) key,
     ]..sort((a, b) => (votesOf(b) ?? 0).compareTo(votesOf(a) ?? 0));
     return [for (final id in out) otherOrder(id)];
   }
 
   /// True when [m6id] is a bundle the mainchain votes on that this chain's node did not build.
   bool isAttack(String m6id) => attacks.any((id) => sameM6id(id, m6id));
+
+  /// True when [m6id] is a bundle the mainchain votes on that this chain built and then gave up.
+  bool isAbandoned(String m6id) => abandoned.any((id) => sameM6id(id, m6id));
 
   /// The hash a reader asked Withdrawal Explorer to show, until the explorer takes it.
   String? _revealed;
@@ -861,9 +911,18 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   }
 
   /// Reads the node's own bundle and its verdict on each bundle the mainchain votes on. A failed read keeps the
-  /// last answer. Returns true when an answer changed.
+  /// last answer and sets [nodeError]. Returns true when an answer changed.
   Future<bool> _askNode() async {
     var changed = false;
+    String? failure;
+    bool done() {
+      if (nodeError != failure) {
+        nodeError = failure;
+        changed = true;
+      }
+      return changed && !_disposed;
+    }
+
     final read = _node.own;
     if (read != null) {
       try {
@@ -872,7 +931,9 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
           own = next;
           changed = true;
         }
-      } catch (_) {}
+      } catch (e) {
+        failure = extractConnectException(e);
+      }
     }
     final lookup = _node.lookup;
     final live = _cache?.votes.keys.toSet() ?? const <String>{};
@@ -881,21 +942,28 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
       changed = true;
     }
     if (lookup == null || own == null) {
-      return changed;
+      return done();
     }
     await Future.wait([
       for (final id in live)
         () async {
           try {
             final verdict = bundleVerdict(await lookup(otherOrder(id)));
-            if (_verdicts[id] != verdict) {
-              _verdicts[id] = verdict;
-              changed = true;
+            if (_verdicts[id] == verdict) {
+              return;
             }
-          } catch (_) {}
+            if (verdict == null) {
+              _verdicts.remove(id);
+            } else {
+              _verdicts[id] = verdict;
+            }
+            changed = true;
+          } catch (e) {
+            failure ??= extractConnectException(e);
+          }
         }(),
     ]);
-    return changed && !_disposed;
+    return done();
   }
 
   @override
