@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:bitwindow/models/bandwidth_data.dart';
-import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/pages/learn_page.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/pages/root_page.dart';
 import 'package:bitwindow/providers/network_provider.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
