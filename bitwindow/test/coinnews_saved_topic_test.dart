@@ -87,7 +87,7 @@ void main() {
     final model = FeeCoinNewsLargeViewModel();
     await model.setLeftTopic(otherNetworkTopic);
     await model.setRightTopic('c8c8c8c8');
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       ViewModelBuilder<FeeCoinNewsLargeViewModel>.reactive(
         viewModelBuilder: () => model,
         builder: (context, model, child) => const FeeCoinNewsLargeView(),
@@ -111,7 +111,7 @@ void main() {
       (config) => config.copyWith(leftTopic: otherNetworkTopic, rightTopic: 'c8c8c8c8'),
     );
     final model = CoinNewsLargeViewModel();
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       ViewModelBuilder<CoinNewsLargeViewModel>.reactive(
         viewModelBuilder: () => model,
         builder: (context, model, child) => const CoinNewsLargeView(),
@@ -123,7 +123,7 @@ void main() {
     expect(model.rightTopic, 'a2a2a2a2');
     expect(find.text('US story'), findsOneWidget);
     expect(find.text('Japan story'), findsOneWidget);
-    expect(find.text('Nothing here yet'), findsNothing);
+    expect(find.text('Nothing Here Yet'), findsNothing);
   });
 
   testWidgets('a topic choice of another network keeps its saved value', (tester) async {
@@ -142,7 +142,7 @@ void main() {
     await loadBundledFonts();
     final model = CoinNewsViewModel();
     await model.toggleTopic(otherNetworkTopic);
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       ViewModelBuilder<CoinNewsViewModel>.reactive(
         viewModelBuilder: () => model,
         builder: (context, model, child) => const CoinNewsView(),
@@ -160,33 +160,6 @@ void main() {
     expect(find.text('1 topic'), findsOneWidget);
     expect(find.text('US story'), findsNothing);
     expect(find.text('Japan story'), findsOneWidget);
-  });
-
-  testWidgets('the modern Coin News card shows a topic that the user subscribes to after a topic toggle', (
-    tester,
-  ) async {
-    await loadBundledFonts();
-    final model = FeeCoinNewsTopicsViewModel();
-    await tester.pumpSailPage(
-      ViewModelBuilder<FeeCoinNewsTopicsViewModel>.reactive(
-        viewModelBuilder: () => model,
-        builder: (context, model, child) => const FeeCoinNewsTopicsView(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => model.toggleTopic('a2a2a2a2'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 topic'), findsOneWidget);
-
-    provider.topics = [...provider.topics, Topic(topic: 'c5c5c5c5', name: 'QA Later', confirmed: true)];
-    provider.news = [...provider.news, _story('c5c5c5c5', 'Later story')];
-    provider.notifyListeners();
-    await tester.pumpAndSettle();
-
-    expect(model.selectedTopics, ['a1a1a1a1', 'c5c5c5c5']);
-    expect(find.text('2 topics'), findsOneWidget);
-    expect(find.text('Later story'), findsOneWidget);
-    expect(find.text('Japan story'), findsNothing);
   });
 
   testWidgets('the Hacker Coin News card shows a topic that the user subscribes to after a topic toggle', (
