@@ -65,6 +65,11 @@ class SidepotModule extends SidechainModule {
   Map<String, HomepageWidgetInfo> get widgetCatalog => SidepotWidgetCatalog.getCatalogMap();
 
   @override
+  List<ChainAction> get homeActions => const [
+    ChainAction(label: 'Game', icon: SailSVGAsset.spade, chainTab: 0),
+  ];
+
+  @override
   List<ShellTab> get tabs => const [
     ShellTab(label: 'Game', route: SidepotGameRoute(), sourceFiles: ['sidepot_game_page.dart']),
   ];

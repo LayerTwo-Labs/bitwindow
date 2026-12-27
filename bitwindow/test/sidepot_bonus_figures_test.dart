@@ -6,11 +6,11 @@ import 'test_utils.dart';
 
 void main() {
   const figures = [
-    ('Bonus pool', '1 250 000 sats'),
-    ('Bonus for the next block', '62 500 sats'),
-    ('Fees in the next block', '1 200 sats'),
-    ('Bid that earns it', '31 250 sats'),
-    ('Profit if won', '32 450 sats'),
+    ('Bonus Pool', '1 250 000 sats'),
+    ('Bonus for the Next Block', '62 500 sats'),
+    ('Fees in the Next Block', '1 200 sats'),
+    ('Bid That Earns It', '31 250 sats'),
+    ('Profit at That Bid', '32 450 sats'),
   ];
 
   testWidgets('the figures stay inside the note of a 1024 px window', (tester) async {
@@ -28,6 +28,9 @@ void main() {
       expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(box.right), reason: label);
       expect(tester.getRect(find.text(value)).right, lessThanOrEqualTo(box.right), reason: value);
     }
-    expect(tester.getRect(find.text('Profit if won')).top, greaterThan(tester.getRect(find.text('Bonus pool')).top));
+    expect(
+      tester.getRect(find.text('Profit at That Bid')).top,
+      greaterThan(tester.getRect(find.text('Bonus Pool')).top),
+    );
   });
 }
