@@ -21,7 +21,7 @@ void main() {
     swap.report(BackendSwapStep.stop);
     await tester.pumpSailPage(BackendSwapSplash(swap: swap));
 
-    expect(find.text('Old backend stops (0s)'), findsOneWidget);
+    expect(find.text('Old Backend Stops (0s)'), findsOneWidget);
     expect(find.text(BackendSwapStep.stop.detail), findsOneWidget);
 
     swap.finish();
@@ -41,7 +41,7 @@ void main() {
 
     expect(find.text(backendSwapReason), findsOneWidget);
     expect(find.text(BackendSwapStep.stop.label), findsOneWidget);
-    expect(find.text('New backend starts (0s)'), findsOneWidget);
+    expect(find.text('New Backend Starts (0s)'), findsOneWidget);
 
     swap.finish();
   });
@@ -50,7 +50,7 @@ void main() {
     swap.report(BackendSwapStep.stop);
     await tester.pumpSailPage(BackendSwapBar(swap: swap, child: const SizedBox.shrink()));
 
-    expect(find.text('Old backend stops (0s)'), findsOneWidget);
+    expect(find.text('Old Backend Stops (0s)'), findsOneWidget);
     expect(find.text(backendSwapOpenSteps), findsOneWidget);
 
     swap.finish();

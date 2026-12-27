@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/providers/backend_swap_provider.dart';
+import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -18,12 +19,15 @@ const String backendSwapOpenSteps = 'Click for the steps';
 /// What the splash screen reads when no swap runs.
 const String splashStartLabel = 'Starting BitWindow...';
 
-Future<void> openBackendSwap(BuildContext context) => widgetDialog(
-  context: context,
-  title: 'Backend restart',
-  maxWidth: 520,
-  child: const BackendSwapSteps(),
-);
+Future<void> openBackendSwap(BuildContext context) {
+  const title = 'Backend Restart';
+  if (context.sailTheme.isClassic) {
+    return widgetDialog(context: context, title: title, maxWidth: 520, child: const BackendSwapSteps());
+  }
+  // The bar of the app stands above the routes.
+  final inside = Navigator.maybeOf(context)?.context ?? GetIt.I.get<AppRouter>().navigatorKey.currentContext!;
+  return tellInPanel(inside, title: title, children: const [ModernBackendSwapSteps()]);
+}
 
 /// The bottom bar of a route that carries no [BottomNav]. A running swap reads
 /// over the error banner, because a planned stop is not a fault.
@@ -116,6 +120,44 @@ class BackendSwapSteps extends StatelessWidget {
   }
 }
 
+/// The steps of the running swap in a Modern panel.
+class ModernBackendSwapSteps extends StatelessWidget {
+  final BackendSwapProvider? swap;
+
+  const ModernBackendSwapSteps({super.key, this.swap});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = swap ?? GetIt.I.get<BackendSwapProvider>();
+    return ListenableBuilder(
+      listenable: provider,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const ModernText(backendSwapReason, maxLines: 5),
+          const SizedBox(height: 12),
+          if (provider.steps.isEmpty) const ModernFactRow(icon: SailSVGAsset.check, title: backendSwapDone),
+          for (final step in provider.steps)
+            ModernFactRow(
+              icon: step == provider.failedStep
+                  ? SailSVGAsset.circleX
+                  : step == provider.step
+                  ? SailSVGAsset.clock
+                  : SailSVGAsset.check,
+              accent: step == provider.step,
+              title: step == provider.step
+                  ? '${step.label} (${compactDuration(Duration(seconds: provider.seconds))})'
+                  : step.label,
+              titleLines: 2,
+              detail: ModernText(step.detail, size: 14, maxLines: 4),
+            ),
+          if (provider.error case final error?) ModernFormError('The swap stopped: $error'),
+        ],
+      ),
+    );
+  }
+}
+
 /// The splash screen line. It names the step while a swap runs.
 class BackendSwapSplash extends StatelessWidget {
   const BackendSwapSplash({super.key, this.swap});
@@ -130,6 +172,14 @@ class BackendSwapSplash extends StatelessWidget {
       listenable: provider,
       builder: (context, _) {
         final step = provider.step;
+        final label = step == null ? splashStartLabel : provider.navLabel;
+        if (!context.sailTheme.isClassic) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [ModernSplashText(label), if (step != null) ModernSplashText(step.detail)],
+          );
+        }
         return SailColumn(
           spacing: SailStyleValues.padding04,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -137,7 +187,7 @@ class BackendSwapSplash extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SailText.primary10(
-              step == null ? splashStartLabel : provider.navLabel,
+              label,
               color: colors.inactiveNavText,
             ),
             if (step != null)
