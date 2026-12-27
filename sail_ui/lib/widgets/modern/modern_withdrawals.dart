@@ -41,6 +41,7 @@ class _ModernWithdrawalsState extends State<ModernWithdrawals> {
     phonePage: true,
     (context, close) => _HistoryPanel(
       read: _model.readOwnHistory,
+      history: _model.history,
       onShow: (id) async {
         _model.select(id);
         withdrawalExplorerView.value = 0;
@@ -258,13 +259,14 @@ class _WarningCard extends StatelessWidget {
   }
 }
 
-/// The bundles that the chain built. A tap shows one of them.
+/// The bundles that the chain built, or those the mainchain saw for a node that cannot list its own. A tap shows one.
 class _HistoryPanel extends StatefulWidget {
   final Future<List<OwnBundleRecord>> Function() read;
+  final WithdrawalHistoryProvider history;
   final Future<void> Function(String m6id) onShow;
   final Future<void> Function() close;
 
-  const _HistoryPanel({required this.read, required this.onShow, required this.close});
+  const _HistoryPanel({required this.read, required this.history, required this.onShow, required this.close});
 
   @override
   State<_HistoryPanel> createState() => _HistoryPanelState();
@@ -281,8 +283,11 @@ class _HistoryPanelState extends State<_HistoryPanel> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _history,
+    listenable: Listenable.merge([_history, widget.history]),
     builder: (context, _) {
+      if (_history.unlisted) {
+        return _mainchain(context);
+      }
       final rows = _history.bundles ?? const <OwnBundleRecord>[];
       return ModernPanel(
         key: const ValueKey('bundle_history_panel'),
@@ -311,4 +316,32 @@ class _HistoryPanelState extends State<_HistoryPanel> {
       );
     },
   );
+
+  Widget _mainchain(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final rows = mainchainBundleRows(context, widget.history);
+    return ModernPanel(
+      key: const ValueKey('bundle_history_panel'),
+      title: 'Sidechain Withdrawal History',
+      close: widget.close,
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final row = rows[i];
+        return ModernRow(
+          key: ValueKey('bundle_${row.m6id}'),
+          icon: row.warning ? SailSVGAsset.triangleAlert : SailSVGAsset.layers,
+          iconColor: row.warning ? colors.error : null,
+          title: shortId(row.m6id),
+          titleColor: row.warning ? colors.error : null,
+          subtitle: 'Mainchain block ${formatWithThousandSpacers(row.height)}',
+          trailing: ModernAmount(row.amount, row.status, chevron: true),
+          onTap: () => widget.onShow(row.m6id),
+        );
+      },
+      children: [
+        ModernText(mainchainBundlesNote, size: 14, maxLines: 3, color: colors.textSecondary),
+        if (rows.isEmpty) ModernEmpty(noMainchainBundlesText(widget.history)),
+      ],
+    );
+  }
 }

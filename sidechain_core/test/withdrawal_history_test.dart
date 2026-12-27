@@ -517,6 +517,11 @@ void main() {
     );
   });
 
+  test('nodeLacksMethod reads the JSON-RPC code of a missing method', () {
+    expect(nodeLacksMethod(Exception('rpc error -32601: Method not found')), isTrue);
+    expect(nodeLacksMethod(Exception('connection refused')), isFalse);
+  });
+
   group('the node judges each bundle the mainchain votes on', () {
     final real = 'aa' * 32;
     final attack = 'bb' * 32;

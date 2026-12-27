@@ -252,7 +252,8 @@ class _BundleExplorerState extends State<_BundleExplorer> {
               onPressed: () async {
                 await showThemedDialog<void>(
                   context: context,
-                  builder: (_) => BundleHistoryDialog(read: model.readOwnHistory, onShow: model.select),
+                  builder: (_) =>
+                      BundleHistoryDialog(read: model.readOwnHistory, history: history, onShow: model.select),
                 );
               },
             ),
@@ -265,7 +266,7 @@ class _BundleExplorerState extends State<_BundleExplorer> {
   }
 }
 
-/// Reads the bundles that the chain built, again and again.
+/// Reads the bundles that the chain built, again and again. [unlisted] is true for a node that cannot list them.
 class BundleHistoryModel extends ChangeNotifier {
   static const _interval = Duration(seconds: 5);
 
@@ -275,6 +276,7 @@ class BundleHistoryModel extends ChangeNotifier {
 
   List<OwnBundleRecord>? bundles;
   String? error;
+  bool unlisted = false;
 
   bool get loading => bundles == null && error == null;
 
@@ -287,8 +289,10 @@ class BundleHistoryModel extends ChangeNotifier {
     try {
       bundles = await _source();
       error = null;
+      unlisted = false;
     } catch (e) {
-      error = extractConnectException(e);
+      unlisted = nodeLacksMethod(e);
+      error = unlisted ? null : extractConnectException(e);
     }
     if (!_disposed) {
       notifyListeners();
@@ -303,15 +307,40 @@ class BundleHistoryModel extends ChangeNotifier {
   }
 }
 
-/// The withdrawal bundles the chain built, as the Qt Sidechain Withdrawal History window lists them.
+const mainchainBundlesNote = 'This node cannot list its own bundles. These are the bundles the mainchain saw.';
+
+/// One bundle the mainchain saw, as a history row shows it. [warning] is true for a bundle that nobody must ACK.
+typedef MainchainBundleRow = ({String m6id, int height, String amount, String status, bool warning});
+
+/// The bundles the mainchain saw, newest first.
+List<MainchainBundleRow> mainchainBundleRows(BuildContext context, WithdrawalHistoryProvider history) => [
+  for (final record in history.bundles.reversed)
+    (
+      m6id: otherOrder(record.m6id),
+      height: record.height,
+      amount: _readPayout(record).total(context),
+      status: _statusText(otherOrder(record.m6id), record, history),
+      warning: history.isAttack(record.m6id) || history.isAbandoned(record.m6id),
+    ),
+];
+
+/// Why the list of the bundles the mainchain saw is empty.
+String noMainchainBundlesText(WithdrawalHistoryProvider history) =>
+    history.error ?? (history.loaded ? 'No withdrawal bundles yet' : 'Reading the bundle history');
+
+/// The withdrawal bundles the chain built, as the Qt Sidechain Withdrawal History window lists them. A node that
+/// cannot list them shows the bundles the mainchain saw.
 class BundleHistoryDialog extends StatefulWidget {
   /// Reads the bundles from the chain's own node.
   final Future<List<OwnBundleRecord>> Function() read;
 
+  /// The bundles the mainchain saw.
+  final WithdrawalHistoryProvider history;
+
   /// Shows one bundle in Bundle Explorer.
   final void Function(String m6id) onShow;
 
-  const BundleHistoryDialog({super.key, required this.read, required this.onShow});
+  const BundleHistoryDialog({super.key, required this.read, required this.history, required this.onShow});
 
   @override
   State<BundleHistoryDialog> createState() => _BundleHistoryDialogState();
@@ -326,44 +355,78 @@ class _BundleHistoryDialogState extends State<BundleHistoryDialog> {
     super.dispose();
   }
 
+  void _show(String id) {
+    widget.onShow(id);
+    Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SailDialog(
+    title: 'Sidechain Withdrawal History',
+    subtitle: _history.unlisted ? mainchainBundlesNote : 'Double click to show on Withdrawal Bundle explorer',
+    error: _history.error,
+    withCloseButton: true,
+    maxWidth: 1100,
+    maxHeight: 600,
+    child: SizedBox(
+      height: 420,
+      child: _history.unlisted
+          ? ListenableBuilder(listenable: widget.history, builder: (context, _) => _mainchainTable(context))
+          : _ownTable(context),
+    ),
+  );
+
+  Widget _ownTable(BuildContext context) {
     final rows = _history.bundles ?? const <OwnBundleRecord>[];
-    return SailDialog(
-      title: 'Sidechain Withdrawal History',
-      subtitle: 'Double click to show on Withdrawal Bundle explorer',
-      error: _history.error,
-      withCloseButton: true,
-      maxWidth: 1100,
-      maxHeight: 600,
-      child: SizedBox(
-        height: 420,
-        child: SailTable(
-          key: const ValueKey('bundle_history'),
-          getRowId: (index) => rows[index].m6id,
-          headerBuilder: (context) => const [
-            SailTableHeaderCell(name: 'Sidechain Block #', alignment: Alignment.centerRight),
-            SailTableHeaderCell(name: 'Hash'),
-            SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
-            SailTableHeaderCell(name: 'Status'),
-          ],
-          rowBuilder: (context, index, selected) {
-            final row = rows[index];
-            return [
-              SailTableCell(value: '${row.heightCreated}', alignment: Alignment.centerRight),
-              SailTableCell(value: row.m6id, monospace: true),
-              SailTableCell(value: explorerAmount(context, row.totalSats), alignment: Alignment.centerRight),
-              SailTableCell(value: ownBundleStatusLabel(row.status)),
-            ];
-          },
-          rowCount: rows.length,
-          onDoubleTap: (id) {
-            widget.onShow(id);
-            Navigator.of(context).pop();
-          },
-          emptyPlaceholder: _history.loading ? 'Reading the bundles' : 'No withdrawal bundles yet',
-        ),
-      ),
+    return SailTable(
+      key: const ValueKey('bundle_history'),
+      getRowId: (index) => rows[index].m6id,
+      headerBuilder: (context) => const [
+        SailTableHeaderCell(name: 'Sidechain Block #', alignment: Alignment.centerRight),
+        SailTableHeaderCell(name: 'Hash'),
+        SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
+        SailTableHeaderCell(name: 'Status'),
+      ],
+      rowBuilder: (context, index, selected) {
+        final row = rows[index];
+        return [
+          SailTableCell(value: '${row.heightCreated}', alignment: Alignment.centerRight),
+          SailTableCell(value: row.m6id, monospace: true),
+          SailTableCell(value: explorerAmount(context, row.totalSats), alignment: Alignment.centerRight),
+          SailTableCell(value: ownBundleStatusLabel(row.status)),
+        ];
+      },
+      rowCount: rows.length,
+      onDoubleTap: _show,
+      emptyPlaceholder: _history.loading ? 'Reading the bundles' : 'No withdrawal bundles yet',
+    );
+  }
+
+  Widget _mainchainTable(BuildContext context) {
+    final red = SailTheme.of(context).colors.error;
+    final rows = mainchainBundleRows(context, widget.history);
+    return SailTable(
+      key: const ValueKey('mainchain_bundle_history'),
+      getRowId: (index) => rows[index].m6id,
+      headerBuilder: (context) => const [
+        SailTableHeaderCell(name: 'Mainchain Block #', alignment: Alignment.centerRight),
+        SailTableHeaderCell(name: 'Hash'),
+        SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
+        SailTableHeaderCell(name: 'Status'),
+      ],
+      rowBuilder: (context, index, selected) {
+        final row = rows[index];
+        final color = row.warning ? red : null;
+        return [
+          SailTableCell(value: '${row.height}', alignment: Alignment.centerRight, textColor: color),
+          SailTableCell(value: row.m6id, monospace: true, textColor: color),
+          SailTableCell(value: row.amount, alignment: Alignment.centerRight, textColor: color),
+          SailTableCell(value: row.status, textColor: color),
+        ];
+      },
+      rowCount: rows.length,
+      onDoubleTap: _show,
+      emptyPlaceholder: noMainchainBundlesText(widget.history),
     );
   }
 }

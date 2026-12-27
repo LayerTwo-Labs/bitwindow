@@ -679,6 +679,9 @@ BundleVerdict? bundleVerdict(Object? record) {
   return _standing.contains(record['status']) ? BundleVerdict.real : BundleVerdict.abandoned;
 }
 
+/// True when [error] says that the node does not serve the method.
+bool nodeLacksMethod(Object error) => extractConnectException(error).contains('-32601');
+
 /// sameM6id is true when [a] and [b] name one bundle, in either byte order.
 bool sameM6id(String a, String b) {
   final x = a.trim().toLowerCase();
