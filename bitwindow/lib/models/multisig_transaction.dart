@@ -20,13 +20,13 @@ extension TxStatusExtension on TxStatus {
   String get displayName {
     switch (this) {
       case TxStatus.needsSignatures:
-        return 'Needs Signatures';
+        return 'Needs signatures';
       case TxStatus.awaitingSignedPSBTs:
-        return 'Awaiting Signed PSBTs';
+        return 'Awaiting signed PSBTs';
       case TxStatus.readyToCombine:
-        return 'Ready to Combine';
+        return 'Ready to combine';
       case TxStatus.readyForBroadcast:
-        return 'Ready to Broadcast';
+        return 'Ready to broadcast';
       case TxStatus.broadcasted:
         return 'Broadcasted';
       case TxStatus.confirmed:

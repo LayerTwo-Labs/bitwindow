@@ -110,12 +110,12 @@ void main() {
     expect(find.byType(SetupActionButton), findsNothing);
     expect(find.text('\u00b7'), findsNothing);
     expect(tester.widget<Text>(find.text('Keys')).style!.fontSize, 15);
-    final generate = tester.getRect(find.widgetWithText(SailButton, 'Generate new seed').first);
+    final generate = tester.getRect(find.widgetWithText(SailButton, 'Generate New Seed').first);
     expect(generate.height, lessThan(44));
     expect(generate.width, lessThan(200));
     final keys = tester.getRect(find.text('Keys'));
     expect(generate.left, closeTo(keys.left, 2));
-    expect(tester.getRect(find.text('xPub/ Watch Only').first).left, closeTo(keys.left, 16));
+    expect(tester.getRect(find.text('xPub / Watch-Only').first).left, closeTo(keys.left, 16));
     expect(tester.takeException(), isNull);
   });
 
@@ -260,7 +260,7 @@ void main() {
     const key =
         '[73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M';
     final single = await addKeyAndNext(tester, () async {
-      await tester.tap(find.text('xPub/ Watch Only').hitTestable().first);
+      await tester.tap(find.text('xPub / Watch-Only').hitTestable().first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.enterText(find.byType(EditableText).last, key);
       await tester.tap(find.text('Add'));
@@ -289,7 +289,7 @@ void main() {
   final addKeyBox = find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.plus);
 
   Future<void> pasteKey(WidgetTester tester, [String key = pastedKey]) async {
-    await tester.tap(find.text('xPub/ Watch Only').hitTestable().first);
+    await tester.tap(find.text('xPub / Watch-Only').hitTestable().first);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.enterText(find.byType(EditableText).last, key);
     await tester.tap(find.text('Add'));
@@ -336,7 +336,7 @@ void main() {
 
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pumpAndSettle();
-    expect(find.text('Rename key'), findsNothing);
+    expect(find.text('Rename Key'), findsNothing);
     await tester.tap(find.text('Delete key'));
     await tester.pumpAndSettle();
 
@@ -358,10 +358,10 @@ void main() {
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pumpAndSettle();
     expect(find.text('Delete key'), findsNothing, reason: 'the last key cannot be deleted');
-    await tester.tap(find.text('Rename key'));
+    await tester.tap(find.text('Rename Key'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rename key'), findsOneWidget);
+    expect(find.text('Rename Key'), findsOneWidget);
     await tester.enterText(find.byType(EditableText).last, 'Cold key');
     await tester.tap(find.widgetWithText(SailButton, 'Rename'));
     await tester.pumpAndSettle();
