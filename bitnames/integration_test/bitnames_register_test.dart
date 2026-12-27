@@ -73,7 +73,7 @@ void main() {
       );
       await ui.shot('registered');
 
-      final mine = find.widgetWithText(SailCard, 'Your Bitnames');
+      final mine = find.widgetWithText(SailCard, 'Your BitNames');
       await ui.waitFor(
         () => tester.any(find.descendant(of: mine, matching: find.text(name))),
         'the name in Your Bitnames',

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 class BitnamesWidgetCatalog {
   static final Map<String, HomepageWidgetInfo> _widgets = {
@@ -26,7 +26,7 @@ class BitnamesWidgetCatalog {
                         pending: formatter.formatBTC(model.pendingBalance),
                         loading: LoadingDetails(
                           enabled: !model.balanceInitialized,
-                          description: 'Waiting for bitnames to boot...',
+                          description: 'Waiting for BitNames to boot...',
                         ),
                       )
                     : SailColumn(
@@ -35,7 +35,7 @@ class BitnamesWidgetCatalog {
                         children: [
                           SailSkeletonizer(
                             enabled: !model.balanceInitialized,
-                            description: 'Waiting for bitnames to boot...',
+                            description: 'Waiting for BitNames to boot...',
                             child: SailText.primary24(
                               formatter.formatBTC(model.totalBalance),
                               bold: true,
@@ -84,7 +84,7 @@ class BitnamesWidgetCatalog {
                       SailTextField(
                         loading: LoadingDetails(
                           enabled: model.receiveAddress == null,
-                          description: 'Waiting for bitnames to boot...',
+                          description: 'Waiting for BitNames to boot...',
                         ),
                         controller: TextEditingController(text: model.receiveAddress),
                         hintText: 'Generating deposit address...',
@@ -116,7 +116,7 @@ class BitnamesWidgetCatalog {
               child: SailColumn(
                 spacing: SailStyleValues.padding16,
                 children: [
-                  SailText.secondary15('Pay to'),
+                  SailText.secondary15('Pay To'),
                   SailTextField(
                     controller: model.bitcoinAddressController,
                     hintText: sendAddressHint(model.sidechainName),

@@ -87,9 +87,9 @@ void main() {
 
     expect(panel('Register'), findsOneWidget);
     expect(tester.getSize(panel('Register')).width, SailSidePanel.width);
-    expect(find.text('Your Bitnames'), findsOneWidget);
-    expect(find.text('All Bitnames'), findsOneWidget);
-    expect(tester.getTopLeft(panel('Register')).dx, greaterThan(tester.getTopRight(find.text('All Bitnames')).dx));
+    expect(find.text('Your BitNames'), findsOneWidget);
+    expect(find.text('All BitNames'), findsOneWidget);
+    expect(tester.getTopLeft(panel('Register')).dx, greaterThan(tester.getTopRight(find.text('All BitNames')).dx));
     expect(
       tester.getTopLeft(find.text('Plaintext Name').first).dx,
       lessThan(tester.getTopLeft(find.text('Hash').first).dx),
@@ -104,7 +104,7 @@ void main() {
     await tester.pump();
     expect(find.byType(SailSidePanel), findsNothing);
 
-    await tester.tap(find.text('Register New Bitname'));
+    await tester.tap(find.text('Register New BitName'));
     await tester.pump();
     expect(panel('Register'), findsOneWidget);
   });
@@ -157,9 +157,9 @@ void main() {
     await tester.tap(find.text('satoshi').last);
     await tester.pump();
 
-    expect(panel('Bitname Details'), findsOneWidget);
+    expect(panel('BitName Details'), findsOneWidget);
     expect(panel('Register'), findsNothing);
-    expect(find.descendant(of: panel('Bitname Details'), matching: find.text(_satoshi.hash)), findsWidgets);
+    expect(find.descendant(of: panel('BitName Details'), matching: find.text(_satoshi.hash)), findsWidgets);
   });
 
   testWidgets('the details panel shows the data the address serves', (tester) async {
@@ -170,7 +170,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump();
 
-    expect(find.text('Data from address'), findsOneWidget);
+    expect(find.text('Data from Address'), findsOneWidget);
     await _capture(tester, 'details');
   });
   testWidgets('a phone stacks the forms and shows no side panel', (tester) async {
@@ -180,7 +180,7 @@ void main() {
 
     expect(find.byType(SailSidePanel), findsNothing);
     expect(find.text('Enter name to reserve'), findsOneWidget);
-    expect(find.text('Register New Bitname'), findsNothing);
+    expect(find.text('Register New BitName'), findsNothing);
   });
 }
 
