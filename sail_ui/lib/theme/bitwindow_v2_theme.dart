@@ -36,13 +36,12 @@ const Color _dPrimaryButtonText = Color(0xff000000);
 const Color _dText = Color(0xffFFFFFF);
 const Color _dTextSecondary = Color(0xffBBBBBB);
 const Color _dAccentSubtle = Color(0xff311D06);
-const Color _dDestructiveText = Color(0xffFD7979);
+const Color _dNegative = Color(0xffFD7979);
 
-/// Card surface: raised fill, hairline border, 8 px radius.
+/// Card surface: raised fill, no border, 20 px radius.
 BoxDecoration bitwindowV2Panel(SailColor colors) => BoxDecoration(
   color: colors.backgroundSecondary,
-  borderRadius: const BorderRadius.all(Radius.circular(8)),
-  border: Border.all(color: colors.border, width: 1.0),
+  borderRadius: const BorderRadius.all(Radius.circular(20)),
 );
 
 SailColor bitwindowV2LightTheme(Color accent) => SailColor(
@@ -72,9 +71,9 @@ SailColor bitwindowV2LightTheme(Color accent) => SailColor(
   actionHeader: _lSurface,
   chip: _lChip,
   disabledBackground: _lDisabled,
-  primaryButtonBackground: _accent,
+  primaryButtonBackground: _lText,
   primaryButtonText: _lSurface,
-  primaryButtonHover: _accent.withValues(alpha: 0.9),
+  primaryButtonHover: _lText.withValues(alpha: 0.9),
   secondaryButtonBackground: _lSunken,
   secondaryButtonText: _lText,
   secondaryButtonHover: _lSunken.withValues(alpha: 0.9),
@@ -100,7 +99,7 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
   popoverBackground: _dSheetCard,
   formField: _dSunken,
   border: _dBorder,
-  divider: _dBorder,
+  divider: _dSunken,
   shadow: const Color.from(
     alpha: 0.18,
     red: 224 / 255,
@@ -114,7 +113,7 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
   iconHighlighted: _accent,
   icon: _dTextSecondary,
   primary: _accent,
-  error: _negative,
+  error: _dNegative,
   success: _positive,
   info: _info,
   warning: _accent,
@@ -125,14 +124,14 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
   actionHeader: _dSurface,
   chip: _dSheetCard,
   disabledBackground: _dSunken,
-  primaryButtonBackground: _accent,
+  primaryButtonBackground: _dText,
   primaryButtonText: _dPrimaryButtonText,
-  primaryButtonHover: _accent.withValues(alpha: 0.9),
+  primaryButtonHover: _dText.withValues(alpha: 0.9),
   secondaryButtonBackground: _dSunken,
   secondaryButtonText: _dText,
   secondaryButtonHover: _dSunken.withValues(alpha: 0.9),
   destructiveButtonBackground: _dSunken,
-  destructiveButtonText: _dDestructiveText,
+  destructiveButtonText: _dNegative,
   destructiveButtonHover: _dSunken.withValues(alpha: 0.9),
   outlineButtonText: _dText,
   outlineButtonBorder: _dSunken,
@@ -147,9 +146,12 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
 );
 
 const SailChrome bitwindowV2Chrome = SailChrome(
-  radius: BorderRadius.all(Radius.circular(6)),
-  radiusSmall: BorderRadius.all(Radius.circular(4)),
-  radiusLarge: BorderRadius.all(Radius.circular(8)),
+  radius: BorderRadius.all(Radius.circular(12)),
+  radiusSmall: BorderRadius.all(Radius.circular(6)),
+  radiusLarge: BorderRadius.all(Radius.circular(20)),
+  buttonRadius: BorderRadius.all(Radius.circular(26)),
+  cardBorder: false,
+  density: SailDensity(cardPadding: 20, cardShadow: false, homepageGap: 16),
   fontFamily: null,
   sansFamily: SailFonts.specialGothic,
   sansName: 'Special Gothic',
