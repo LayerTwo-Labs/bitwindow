@@ -2,6 +2,61 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// The fields of the mining settings, from the settings of the server.
+class MiningSettingsForm {
+  final StratumProvider _stratum = GetIt.I.get<StratumProvider>();
+
+  final TextEditingController port = TextEditingController();
+  final TextEditingController threads = TextEditingController();
+  final TextEditingController minDifficulty = TextEditingController();
+  late bool cpuMining;
+  late bool keepMining;
+
+  MiningSettingsForm() {
+    final settings = _stratum.status.settings;
+    port.text = '${settings.port}';
+    threads.text = '${settings.cpuThreads}';
+    minDifficulty.text = settings.minDifficulty > 0 ? '${settings.minDifficulty.round()}' : '';
+    cpuMining = settings.cpuMining;
+    keepMining = settings.keepMiningOnClose;
+  }
+
+  void dispose() {
+    port.dispose();
+    threads.dispose();
+    minDifficulty.dispose();
+  }
+
+  /// Saves the fields. Returns why it could not, or null.
+  Future<String?> save() async {
+    final portNumber = int.tryParse(port.text.trim());
+    if (portNumber == null || portNumber < 1 || portNumber > 65535) {
+      return 'The port must be a number from 1 to 65535';
+    }
+    final threadCount = int.tryParse(threads.text.trim());
+    if (threadCount == null || threadCount < 1) {
+      return 'The thread count must be 1 or more';
+    }
+    final difficultyText = minDifficulty.text.trim();
+    final difficulty = difficultyText.isEmpty ? 0 : int.tryParse(difficultyText);
+    if (difficulty == null || difficulty < 0) {
+      return 'The minimum difficulty must be a number of 0 or more';
+    }
+    try {
+      await _stratum.setMiningSettings(
+        port: portNumber,
+        cpuMining: cpuMining,
+        cpuThreads: threadCount,
+        keepMiningOnClose: keepMining,
+        minDifficulty: difficulty.toDouble(),
+      );
+      return null;
+    } catch (e) {
+      return extractConnectException(e);
+    }
+  }
+}
+
 class MiningSettingsDialog extends StatefulWidget {
   const MiningSettingsDialog({super.key});
 
@@ -10,74 +65,31 @@ class MiningSettingsDialog extends StatefulWidget {
 }
 
 class _MiningSettingsDialogState extends State<MiningSettingsDialog> {
-  late final StratumProvider _stratum = GetIt.I.get<StratumProvider>();
-
-  late final TextEditingController _port;
-  late final TextEditingController _threads;
-  late final TextEditingController _minDifficulty;
-  late bool _cpuMining;
-  late bool _keepMining;
+  final MiningSettingsForm _form = MiningSettingsForm();
   String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    final settings = _stratum.status.settings;
-    _port = TextEditingController(text: '${settings.port}');
-    _threads = TextEditingController(text: '${settings.cpuThreads}');
-    _minDifficulty = TextEditingController(
-      text: settings.minDifficulty > 0 ? '${settings.minDifficulty.round()}' : '',
-    );
-    _cpuMining = settings.cpuMining;
-    _keepMining = settings.keepMiningOnClose;
-  }
-
-  @override
   void dispose() {
-    _port.dispose();
-    _threads.dispose();
-    _minDifficulty.dispose();
+    _form.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    final port = int.tryParse(_port.text.trim());
-    if (port == null || port < 1 || port > 65535) {
-      setState(() => _error = 'The port must be a number from 1 to 65535');
+    final error = await _form.save();
+    if (!mounted) {
       return;
     }
-    final threads = int.tryParse(_threads.text.trim());
-    if (threads == null || threads < 1) {
-      setState(() => _error = 'The thread count must be 1 or more');
-      return;
-    }
-    final minDifficultyText = _minDifficulty.text.trim();
-    final minDifficulty = minDifficultyText.isEmpty ? 0 : int.tryParse(minDifficultyText);
-    if (minDifficulty == null || minDifficulty < 0) {
-      setState(() => _error = 'The minimum difficulty must be a number of 0 or more');
-      return;
-    }
-    try {
-      await _stratum.setMiningSettings(
-        port: port,
-        cpuMining: _cpuMining,
-        cpuThreads: threads,
-        keepMiningOnClose: _keepMining,
-        minDifficulty: minDifficulty.toDouble(),
-      );
-    } catch (e) {
-      setState(() => _error = extractConnectException(e));
-      return;
-    }
-    if (mounted) {
+    if (error == null) {
       Navigator.of(context).pop();
+      return;
     }
+    setState(() => _error = error);
   }
 
   @override
   Widget build(BuildContext context) {
     return SailDialog(
-      title: 'Mining settings',
+      title: 'Mining Settings',
       error: _error,
       maxWidth: 520,
       withCloseButton: true,
@@ -87,30 +99,30 @@ class _MiningSettingsDialogState extends State<MiningSettingsDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SailTextField(
-            controller: _port,
+            controller: _form.port,
             label: 'Port',
             hintText: '3333',
             textFieldType: TextFieldType.number,
           ),
           SailTextField(
-            controller: _minDifficulty,
-            label: 'Minimum difficulty',
+            controller: _form.minDifficulty,
+            label: 'Minimum Difficulty',
             hintText: '8192',
             textFieldType: TextFieldType.number,
           ),
           _row(
-            'Mine with this computer',
-            SailSwitch(value: _cpuMining, onChanged: (next) => setState(() => _cpuMining = next)),
+            'Mine with This Computer',
+            SailSwitch(value: _form.cpuMining, onChanged: (next) => setState(() => _form.cpuMining = next)),
           ),
           SailTextField(
-            controller: _threads,
-            label: 'CPU threads',
+            controller: _form.threads,
+            label: 'CPU Threads',
             hintText: '4',
             textFieldType: TextFieldType.number,
           ),
           _row(
-            'Keep mining when bitwindow closes',
-            SailSwitch(value: _keepMining, onChanged: (next) => setState(() => _keepMining = next)),
+            'Keep Mining When BitWindow Closes',
+            SailSwitch(value: _form.keepMining, onChanged: (next) => setState(() => _form.keepMining = next)),
           ),
         ],
       ),

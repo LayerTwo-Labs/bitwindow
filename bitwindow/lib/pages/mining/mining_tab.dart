@@ -1,69 +1,14 @@
 import 'dart:async';
 
 import 'package:bitwindow/dialogs/mining_settings_dialog.dart';
-import 'package:bitwindow/pages/mining/mining_page.dart';
+import 'package:bitwindow/pages/mining/mining_model.dart';
 import 'package:bitwindow/pages/mining/mining_parts.dart';
-import 'package:bitwindow/pages/mining/pools_tab.dart';
-import 'package:bitwindow/providers/mining_pools_provider.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/modern_mining.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/stratum/v1/stratum.pb.dart';
-
-const _soloKey = 'solo';
-const _customKey = 'custom';
-const _poolKeyPrefix = 'pool:';
-const _registryKeyPrefix = 'registry:';
-
-const _soloDescription = 'Your node builds each block. A block that you find pays the full reward to you.';
-const _poolDescription = 'The pool splits each block among its miners. You get smaller payouts more often.';
-const _customDescription = 'Send the work to a Stratum pool that you type in.';
-
-const _ranges = [
-  (HashrateRange.HASHRATE_RANGE_HOUR, '1 h'),
-  (HashrateRange.HASHRATE_RANGE_DAY, '24 h'),
-  (HashrateRange.HASHRATE_RANGE_WEEK, '7 d'),
-];
-
-/// The dropdown key of a target the backend holds.
-String targetKey(Target target) {
-  return switch (target.kind) {
-    TargetKind.TARGET_KIND_POOL => '$_poolKeyPrefix${target.poolId}',
-    TargetKind.TARGET_KIND_CUSTOM => _customKey,
-    _ => _soloKey,
-  };
-}
-
-/// The status of a found block: immature until it has 100 confirmations.
-String blockStatus(int confirmations) {
-  if (confirmations < 0) {
-    return 'Orphaned';
-  }
-  if (confirmations >= 100) {
-    return 'Mature';
-  }
-  return 'Immature · $confirmations of 100';
-}
-
-/// chartLabels writes the time under the plot, oldest first.
-List<String> chartLabels(List<HashratePoint> points, HashrateRange range) {
-  if (points.isEmpty) {
-    return const [];
-  }
-  String two(int n) => n.toString().padLeft(2, '0');
-  String label(HashratePoint point) {
-    final at = point.time.toDateTime().toLocal();
-    if (range == HashrateRange.HASHRATE_RANGE_WEEK) {
-      return '${two(at.day)}.${two(at.month)}';
-    }
-    return '${two(at.hour)}:${two(at.minute)}';
-  }
-
-  final steps = [0, points.length ~/ 4, points.length ~/ 2, points.length * 3 ~/ 4, points.length - 1];
-  return [for (final i in steps) label(points[i])];
-}
 
 class MiningTab extends StatefulWidget {
   const MiningTab({super.key});
@@ -73,166 +18,29 @@ class MiningTab extends StatefulWidget {
 }
 
 class _MiningTabState extends State<MiningTab> {
-  late final StratumProvider _stratum = GetIt.I.get<StratumProvider>();
-  late final MiningPoolsProvider _shares = GetIt.I.get<MiningPoolsProvider>();
+  final MiningModel _model = MiningModel();
 
-  final _poolUrl = TextEditingController();
-  final _worker = TextEditingController();
-  final _password = TextEditingController(text: 'x');
-  String? _choice;
-  bool _savedCustomShown = false;
-  String? _serverError;
-  String? _chartError;
-  String? _minerError;
-  bool _listening = false;
+  StratumProvider get _stratum => _model.stratum;
 
   @override
   void initState() {
     super.initState();
-    MiningPage.requestedPoolUrl.addListener(_takeRequestedPool);
-    _showSavedCustom();
-    _takeRequestedPool();
+    _model.addListener(_onChange);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _listen(TickerMode.valuesOf(context).enabled);
-  }
-
-  /// A hidden tab drops its listeners, so the providers stop their full polls.
-  void _listen(bool shown) {
-    if (shown == _listening) {
-      return;
-    }
-    _listening = shown;
-    if (shown) {
-      _stratum.addListener(_onChange);
-      _shares.addListener(_onChange);
-      _showSavedCustom();
-      return;
-    }
-    _stratum.removeListener(_onChange);
-    _shares.removeListener(_onChange);
+    _model.listen(TickerMode.valuesOf(context).enabled);
   }
 
   @override
   void dispose() {
-    _listen(false);
-    MiningPage.requestedPoolUrl.removeListener(_takeRequestedPool);
-    _poolUrl.dispose();
-    _worker.dispose();
-    _password.dispose();
+    _model.dispose();
     super.dispose();
   }
 
-  void _onChange() {
-    if (mounted) {
-      _showSavedCustom();
-      setState(() {});
-    }
-  }
-
-  void _showSavedCustom() {
-    if (_savedCustomShown || _stratum.status.target.kind != TargetKind.TARGET_KIND_CUSTOM) {
-      return;
-    }
-    _savedCustomShown = true;
-    _fillCustomFields();
-  }
-
-  void _takeRequestedPool() {
-    final url = MiningPage.requestedPoolUrl.value;
-    if (url == null) {
-      return;
-    }
-    MiningPage.requestedPoolUrl.value = null;
-    _fillPool(url);
-  }
-
-  void _fillPool(String url) {
-    _fillCustomFields();
-    _poolUrl.text = url;
-    if (mounted) {
-      setState(() => _choice = _customKey);
-    }
-  }
-
-  String get _currentKey => _choice ?? targetKey(_stratum.status.target);
-
-  Target _customTarget() {
-    return Target(
-      kind: TargetKind.TARGET_KIND_CUSTOM,
-      url: _poolUrl.text.trim(),
-      worker: _worker.text.trim(),
-      password: _password.text,
-    );
-  }
-
-  void _fillCustomFields() {
-    final saved = _stratum.status.target;
-    if (saved.kind == TargetKind.TARGET_KIND_CUSTOM) {
-      _poolUrl.text = saved.url;
-      _worker.text = saved.worker;
-      _password.text = saved.password;
-      return;
-    }
-    if (_worker.text.isEmpty && GetIt.I.isRegistered<TransactionProvider>()) {
-      _worker.text = '${GetIt.I.get<TransactionProvider>().address}.';
-    }
-  }
-
-  Future<void> _choose(String key) async {
-    if (key.startsWith(_registryKeyPrefix)) {
-      _fillPool(key.substring(_registryKeyPrefix.length));
-      return;
-    }
-    setState(() => _choice = key);
-    if (key == _customKey) {
-      _fillCustomFields();
-      return;
-    }
-    final target = key == _soloKey
-        ? Target(kind: TargetKind.TARGET_KIND_SOLO)
-        : Target(kind: TargetKind.TARGET_KIND_POOL, poolId: key.substring(_poolKeyPrefix.length));
-    await _run('Could not change where the work goes', (e) => _serverError = e, () => _stratum.setTarget(target));
-    if (mounted) {
-      setState(() => _choice = null);
-    }
-  }
-
-  Future<void> _switchToCustom() async {
-    final done = await _run(
-      'Could not change where the work goes',
-      (e) => _serverError = e,
-      () => _stratum.setTarget(_customTarget()),
-    );
-    if (done && mounted) {
-      setState(() => _choice = null);
-    }
-  }
-
-  Future<void> _start() async {
-    await _run('Could not start the stratum server', (e) => _serverError = e, () async {
-      if (_currentKey == _customKey) {
-        await _stratum.setTarget(_customTarget());
-      }
-      await _stratum.start(_stratum.status.settings.port);
-    });
-  }
-
-  Future<bool> _run(String failure, void Function(String? error) setError, Future<void> Function() action) async {
-    setState(() => setError(null));
-    try {
-      await action();
-      return true;
-    } catch (e) {
-      if (mounted) {
-        setState(() => setError('$failure: ${extractConnectException(e)}'));
-      }
-      return false;
-    }
-  }
+  void _onChange() => setState(() {});
 
   Future<void> _copy(String label, String value) async {
     await Clipboard.setData(ClipboardData(text: value));
@@ -241,79 +49,15 @@ class _MiningTabState extends State<MiningTab> {
     }
   }
 
-  List<SailComboboxItem<String>> _targetItems() {
-    final window = miningPoolWindowLabel(_shares.window);
-    String shareLabel(MiningPoolShare share) => '${(share.share * 100).toStringAsFixed(0)}% of blocks · $window';
-
-    final pools = <({SailComboboxItem<String> item, int blocks})>[];
-    for (final pool in _stratum.pools) {
-      final share = _shares.shareFor(pool.url);
-      final reach = share == null ? (pool.hasHashrate() ? formatHashrate(pool.hashrate) : '—') : shareLabel(share);
-      pools.add((
-        blocks: share?.blockCount ?? -1,
-        item: SailComboboxItem(
-          value: '$_poolKeyPrefix${pool.id}',
-          label: pool.name,
-          subtitle: _poolDescription,
-          section: 'Pools',
-          searchValue: '${pool.name} ${pool.url}',
-          trailing: [reach, if (pool.fee.isNotEmpty) '${pool.fee} fee'],
-        ),
-      ));
-    }
-    for (final share in _shares.pools) {
-      final url = share.pool.stratumUrl;
-      if (url.isEmpty || _stratum.pools.any((pool) => samePoolUrl(pool.url, url))) {
-        continue;
-      }
-      pools.add((
-        blocks: share.blockCount,
-        item: SailComboboxItem(
-          value: '$_registryKeyPrefix$url',
-          label: share.pool.name,
-          subtitle: _poolDescription,
-          section: 'Pools',
-          searchValue: '${share.pool.name} $url',
-          trailing: [shareLabel(share), '${formatPoolFee(share.pool.feeBps)} fee'],
-        ),
-      ));
-    }
-    pools.sort((a, b) => b.blocks.compareTo(a.blocks));
-
-    return [
-      const SailComboboxItem(
-        value: _soloKey,
-        label: 'Solo, your node',
-        subtitle: _soloDescription,
-        section: 'Your node',
-        trailing: ['No fee'],
-      ),
-      for (final pool in pools) pool.item,
-      const SailComboboxItem(
-        value: _customKey,
-        label: 'Custom pool',
-        subtitle: _customDescription,
-        section: 'Other',
-      ),
-    ];
-  }
-
-  String _description(String key) {
-    if (key == _soloKey) {
-      return _soloDescription;
-    }
-    if (key == _customKey) {
-      return _customDescription;
-    }
-    return _poolDescription;
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return MiningView(model: _model);
+    }
     final status = _stratum.status;
-    final key = _currentKey;
-    final solo = key == _soloKey;
-    final connected = status.running && !(key == _customKey && status.target.kind != TargetKind.TARGET_KIND_CUSTOM);
+    final key = _model.currentKey;
+    final solo = key == soloTargetKey;
+    final connected = _model.connected;
 
     return SailColumn(
       spacing: SailStyleValues.padding12,
@@ -321,9 +65,9 @@ class _MiningTabState extends State<MiningTab> {
       children: [
         SailStrip(
           lead: MiningStripLead(
-            title: 'Stratum server',
+            title: 'Stratum Server',
             subtitle: 'Mining for ASIC miners on your network',
-            error: _serverError ?? _stratum.error ?? (status.error.isEmpty ? null : status.error),
+            error: _model.error,
           ),
           stats: _stats(status, solo),
           status: SailStatusPill(
@@ -334,17 +78,16 @@ class _MiningTabState extends State<MiningTab> {
             status.running
                 ? SailButton(
                     label: 'Stop',
-                    onPressed: () async =>
-                        _run('Could not stop the stratum server', (e) => _serverError = e, _stratum.stop),
+                    onPressed: _model.stop,
                   )
-                : SailButton(label: 'Start', onPressed: () async => _start()),
+                : SailButton(label: 'Start', onPressed: _model.start),
             SailRowMenuButton(
               items: () => [
                 SailMenuItem(
                   onSelected: () => unawaited(
                     showThemedDialog(context: context, builder: (context) => const MiningSettingsDialog()),
                   ),
-                  child: SailText.primary12('Mining settings'),
+                  child: SailText.primary12('Mining Settings'),
                 ),
               ],
             ),
@@ -363,7 +106,7 @@ class _MiningTabState extends State<MiningTab> {
                       if (status.running) _hashrateCard(),
                       SailCard(
                         title: 'Miners',
-                        error: _minerError,
+                        error: _model.minerError,
                         child: SailTable(
                           shrinkWrap: true,
                           getRowId: (i) => '${status.miners[i].address}/${status.miners[i].worker}',
@@ -372,13 +115,13 @@ class _MiningTabState extends State<MiningTab> {
                             SailTableHeaderCell(name: 'Worker'),
                             SailTableHeaderCell(name: 'Address'),
                             SailTableHeaderCell(name: 'Hashrate'),
-                            SailTableHeaderCell(name: 'Best share'),
-                            SailTableHeaderCell(name: 'Accepted / rejected'),
+                            SailTableHeaderCell(name: 'Best Share'),
+                            SailTableHeaderCell(name: 'Accepted / Rejected'),
                             SailTableHeaderCell(name: 'Temperature'),
                             SailTableHeaderCell(name: 'Fan'),
                             SailTableHeaderCell(name: 'Power'),
-                            SailTableHeaderCell(name: 'Work mode'),
-                            SailTableHeaderCell(name: 'Last share'),
+                            SailTableHeaderCell(name: 'Work Mode'),
+                            SailTableHeaderCell(name: 'Last Share'),
                           ],
                           rowCount: status.miners.length,
                           rowBuilder: (context, row, selected) => _minerRow(status.miners[row]),
@@ -392,7 +135,7 @@ class _MiningTabState extends State<MiningTab> {
               ),
               const SizedBox(width: SailStyleValues.padding12),
               SailSidePanel(
-                title: 'Mine to',
+                title: 'Mine To',
                 menuItems: connected ? () => _copyItems(status) : null,
                 child: SailColumn(
                   spacing: SailStyleValues.padding12,
@@ -400,22 +143,22 @@ class _MiningTabState extends State<MiningTab> {
                   children: [
                     LayoutBuilder(
                       builder: (context, constraints) => SailCombobox<String>(
-                        items: _targetItems(),
+                        items: _model.targetItems(),
                         value: key,
                         width: constraints.maxWidth,
                         popoverWidth: 480,
                         popoverAlignment: SailPopoverAlignment.end,
                         searchPlaceholder: 'Search pools',
                         noResultsText: 'No pool found',
-                        onChanged: (next) => _choose(next),
+                        onChanged: _model.choose,
                       ),
                     ),
-                    SailText.secondary13(_description(key)),
+                    SailText.secondary13(_model.targetDescription(key)),
                     if (!status.running)
                       _stoppedFields(status)
                     else if (!connected) ...[
                       ..._customFields(),
-                      SailButton(label: 'Mine to this pool', onPressed: () async => _switchToCustom()),
+                      SailButton(label: 'Mine to This Pool', onPressed: _model.switchToCustom),
                     ] else
                       _connectPanel(status),
                   ],
@@ -432,12 +175,12 @@ class _MiningTabState extends State<MiningTab> {
     return [
       if (status.poolUrl.isNotEmpty)
         SailMenuItem(
-          onSelected: () => unawaited(_copy('Pool address', status.poolUrl)),
-          child: SailText.primary12('Copy pool address'),
+          onSelected: () => unawaited(_copy('Pool Address', status.poolUrl)),
+          child: SailText.primary12('Copy Pool Address'),
         ),
       SailMenuItem(
         onSelected: () => unawaited(_copy('Password', 'x')),
-        child: SailText.primary12('Copy password'),
+        child: SailText.primary12('Copy Password'),
       ),
     ];
   }
@@ -445,11 +188,11 @@ class _MiningTabState extends State<MiningTab> {
   Widget _connectPanel(GetStratumStatusResponse status) {
     return SailDetailGroup(
       children: [
-        _field('Pool address', status.poolUrl.isEmpty ? '—' : status.poolUrl, info: poolAddressInfo),
+        _field('Pool Address', status.poolUrl.isEmpty ? '—' : status.poolUrl, info: poolAddressInfo),
         _field('Worker', 'Any name'),
         _field('Password', 'x'),
-        if (status.target.kind == TargetKind.TARGET_KIND_CUSTOM) _field('Pool worker', status.target.worker),
-        if (_currentKey != _customKey) _payoutField(status),
+        if (status.target.kind == TargetKind.TARGET_KIND_CUSTOM) _field('Pool Worker', status.target.worker),
+        if (_model.currentKey != customTargetKey) _payoutField(status),
       ],
     );
   }
@@ -457,13 +200,13 @@ class _MiningTabState extends State<MiningTab> {
   /// A custom pool pays whatever its own worker name earns, so this address
   /// says nothing there.
   Widget _payoutField(GetStratumStatusResponse status) {
-    return _field('Payout address', status.payoutAddress.isEmpty ? '—' : status.payoutAddress);
+    return _field('Payout Address', status.payoutAddress.isEmpty ? '—' : status.payoutAddress);
   }
 
   Widget _field(String label, String value, {String? info}) => SailDetailLine(label: label, value: value, info: info);
 
   Widget _stoppedFields(GetStratumStatusResponse status) {
-    if (_currentKey == _customKey) {
+    if (_model.currentKey == customTargetKey) {
       return SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -475,9 +218,9 @@ class _MiningTabState extends State<MiningTab> {
 
   List<Widget> _customFields() {
     return [
-      SailTextField(controller: _poolUrl, label: 'Pool address', hintText: 'stratum+tcp://'),
-      SailTextField(controller: _worker, label: 'Worker', hintText: 'address.worker'),
-      SailTextField(controller: _password, label: 'Password', hintText: 'x'),
+      SailTextField(controller: _model.poolUrl, label: 'Pool Address', hintText: 'stratum+tcp://'),
+      SailTextField(controller: _model.worker, label: 'Worker', hintText: 'address.worker'),
+      SailTextField(controller: _model.password, label: 'Password', hintText: 'x'),
     ];
   }
 
@@ -498,7 +241,7 @@ class _MiningTabState extends State<MiningTab> {
         ),
       ),
       MiningStat(
-        label: 'Best share',
+        label: 'Best Share',
         value: formatDifficulty(status.bestShare),
         subtitle: 'of ${formatDifficulty(status.networkDifficulty)} needed for a block',
         info: bestShareInfo(
@@ -509,20 +252,20 @@ class _MiningTabState extends State<MiningTab> {
       ),
       if (solo) ...[
         MiningStat(
-          label: 'Blocks found',
+          label: 'Blocks Found',
           value: '${status.blocksFound.length}',
           subtitle: 'since the server started',
           info: blocksFoundInfo,
         ),
         MiningStat(
-          label: 'Expected time to a block',
+          label: 'Expected Time to a Block',
           value: expected == null ? '—' : formatLongDuration(expected),
           subtitle: 'at the current hashrate',
           info: expectedTimeInfo,
         ),
       ] else ...[
         MiningStat(
-          label: 'Accepted shares',
+          label: 'Accepted Shares',
           value: '${status.acceptedShares}',
           subtitle: '${status.rejectedShares} rejected',
           info: recentSharesInfo,
@@ -541,14 +284,14 @@ class _MiningTabState extends State<MiningTab> {
     final history = _stratum.history;
     return SailCard(
       title: 'Hashrate',
-      error: _chartError,
+      error: _model.chartError,
       widgetHeaderEnd: SailToggleGroup<HashrateRange>(
         singleChoice: true,
         values: [_stratum.range],
-        items: [for (final (range, label) in _ranges) SailToggleGroupItem(value: range, label: label)],
+        items: [for (final (range, label) in hashrateRanges) SailToggleGroupItem(value: range, label: label)],
         onChanged: (values) {
           if (values.isNotEmpty) {
-            _run('Could not read the hashrate chart', (e) => _chartError = e, () => _stratum.setRange(values.first));
+            _model.setRange(values.first);
           }
         },
       ),
@@ -573,7 +316,7 @@ class _MiningTabState extends State<MiningTab> {
 
   Widget _sharesCard(GetStratumStatusResponse status) {
     return SailCard(
-      title: 'Recent shares',
+      title: 'Recent Shares',
       titleTooltip: recentSharesInfo,
       widgetHeaderEnd: SailText.secondary12(
         'last ${status.recentShares.length} · a block needs ${formatDifficulty(status.networkDifficulty)}',
@@ -587,7 +330,7 @@ class _MiningTabState extends State<MiningTab> {
           SailTableHeaderCell(name: 'Worker'),
           SailTableHeaderCell(name: 'Target'),
           SailTableHeaderCell(name: 'Actual'),
-          SailTableHeaderCell(name: 'Share hash'),
+          SailTableHeaderCell(name: 'Share Hash'),
         ],
         rowCount: status.recentShares.length,
         rowBuilder: (context, row, selected) => _shareRow(status.recentShares[row]),
@@ -607,16 +350,16 @@ class _MiningTabState extends State<MiningTab> {
 
   Widget _blocksCard(GetStratumStatusResponse status) {
     return SailCard(
-      title: 'Blocks found',
+      title: 'Blocks Found',
       child: SailTable(
         shrinkWrap: true,
         getRowId: (i) => status.blocksFound[i].hash,
         emptyPlaceholder: 'No block found',
         headerBuilder: (context) => const [
           SailTableHeaderCell(name: 'Height'),
-          SailTableHeaderCell(name: 'Block hash'),
+          SailTableHeaderCell(name: 'Block Hash'),
           SailTableHeaderCell(name: 'Reward'),
-          SailTableHeaderCell(name: 'Found by'),
+          SailTableHeaderCell(name: 'Found By'),
           SailTableHeaderCell(name: 'Time'),
           SailTableHeaderCell(name: 'Status'),
         ],
@@ -641,7 +384,7 @@ class _MiningTabState extends State<MiningTab> {
   Widget _poolBlocksCard() {
     final blocks = _stratum.poolBlocks;
     return SailCard(
-      title: 'Blocks the pool found',
+      title: 'Blocks the Pool Found',
       subtitle: blocks.unavailable.isEmpty ? null : blocks.unavailable,
       child: SailTable(
         shrinkWrap: true,
@@ -649,10 +392,10 @@ class _MiningTabState extends State<MiningTab> {
         emptyPlaceholder: blocks.unavailable.isEmpty ? 'No block found' : blocks.unavailable,
         headerBuilder: (context) => const [
           SailTableHeaderCell(name: 'Height'),
-          SailTableHeaderCell(name: 'Block hash'),
-          SailTableHeaderCell(name: 'Pool reward'),
-          SailTableHeaderCell(name: 'Found by'),
-          SailTableHeaderCell(name: 'My payout'),
+          SailTableHeaderCell(name: 'Block Hash'),
+          SailTableHeaderCell(name: 'Pool Reward'),
+          SailTableHeaderCell(name: 'Found By'),
+          SailTableHeaderCell(name: 'My Payout'),
           SailTableHeaderCell(name: 'Time'),
           SailTableHeaderCell(name: 'Status'),
         ],
@@ -692,36 +435,23 @@ class _MiningTabState extends State<MiningTab> {
       miner.workMode == WorkMode.WORK_MODE_UNSPECIFIED
           ? SailTableCell(value: '—')
           : SailTableCell(
-              value: _workModeLabel(miner.workMode),
+              value: workModeLabel(miner.workMode),
               width: 120,
               child: SailDropdownButton<WorkMode>(
                 value: miner.workMode,
                 items: [
                   for (final mode in const [WorkMode.WORK_MODE_LOW, WorkMode.WORK_MODE_MID, WorkMode.WORK_MODE_HIGH])
-                    SailDropdownItem<WorkMode>(value: mode, label: _workModeLabel(mode)),
+                    SailDropdownItem<WorkMode>(value: mode, label: workModeLabel(mode)),
                 ],
                 onChanged: (mode) {
                   if (mode == null || mode == miner.workMode) {
                     return;
                   }
-                  _run(
-                    'Could not set the work mode',
-                    (e) => _minerError = e,
-                    () => _stratum.setWorkMode(miner.address, mode),
-                  );
+                  _model.setWorkMode(miner, mode);
                 },
               ),
             ),
       SailTableCell(value: lastShare),
     ];
-  }
-
-  String _workModeLabel(WorkMode mode) {
-    return switch (mode) {
-      WorkMode.WORK_MODE_LOW => 'Low',
-      WorkMode.WORK_MODE_MID => 'Mid',
-      WorkMode.WORK_MODE_HIGH => 'High',
-      _ => '—',
-    };
   }
 }

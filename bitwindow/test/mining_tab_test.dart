@@ -1,4 +1,5 @@
 import 'package:bitwindow/dialogs/mining_settings_dialog.dart';
+import 'package:bitwindow/pages/mining/mining_model.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
@@ -7,8 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart' as wkt;
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/stratum/v1/stratum.pb.dart';
 import 'package:sidechain_core/rpcs/orchestrator_stratum_rpc.dart';
 
@@ -161,17 +162,17 @@ void main() {
       );
     });
 
-    expect(find.text('Stratum server'), findsOneWidget);
+    expect(find.text('Stratum Server'), findsOneWidget);
     expect(find.text('Mining for ASIC miners on your network'), findsOneWidget);
     expect(find.text('Stopped'), findsOneWidget);
-    expect(find.text('Solo, your node  ·  No fee'), findsOneWidget);
-    expect(find.text('Payout address'), findsOneWidget);
+    expect(find.text('Solo, Your Node  ·  No Fee'), findsOneWidget);
+    expect(find.text('Payout Address'), findsOneWidget);
     expect(find.text('bc1qpayout'), findsOneWidget);
     expect(find.text('No miner connected'), findsOneWidget);
     expect(find.text('No share yet'), findsOneWidget);
     expect(find.text('No block found'), findsOneWidget);
     expect(find.text('CPU miner'), findsNothing);
-    expect(find.text('Mine with this computer'), findsNothing);
+    expect(find.text('Mine with This Computer'), findsNothing);
   });
 
   testWidgets('a running solo server with a miner and a block', (tester) async {
@@ -264,7 +265,7 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byType(SailStrip), matching: find.byType(SailRowMenuButton)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mining settings'));
+    await tester.tap(find.text('Mining Settings'));
     await tester.pumpAndSettle();
 
     expect(find.byType(MiningSettingsDialog), findsOneWidget);
@@ -330,8 +331,8 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byType(SailSidePanel), matching: find.byType(SailRowMenuButton)));
     await tester.pumpAndSettle();
-    expect(find.text('Copy password'), findsOneWidget);
-    await tester.tap(find.text('Copy pool address'));
+    expect(find.text('Copy Password'), findsOneWidget);
+    await tester.tap(find.text('Copy Pool Address'));
     await tester.pump();
 
     expect(copied, 'stratum+tcp://192.168.1.20:3333');
@@ -351,11 +352,11 @@ void main() {
     await tester.pumpSailPage(const MiningSettingsDialog());
     await tester.pump();
 
-    expect(find.text('Mining settings'), findsOneWidget);
-    expect(find.text('Mine with this computer'), findsOneWidget);
-    expect(find.text('CPU threads'), findsOneWidget);
-    expect(find.text('Keep mining when bitwindow closes'), findsOneWidget);
-    expect(find.text('Minimum difficulty'), findsOneWidget);
+    expect(find.text('Mining Settings'), findsOneWidget);
+    expect(find.text('Mine with This Computer'), findsOneWidget);
+    expect(find.text('CPU Threads'), findsOneWidget);
+    expect(find.text('Keep Mining When BitWindow Closes'), findsOneWidget);
+    expect(find.text('Minimum Difficulty'), findsOneWidget);
 
     await tester.tap(find.byType(SailSwitch).first);
     await tester.pump(const Duration(milliseconds: 300));
@@ -387,7 +388,7 @@ void main() {
       );
     });
 
-    expect(find.text('Recent shares'), findsOneWidget);
+    expect(find.text('Recent Shares'), findsOneWidget);
     expect(find.text('last 1 · a block needs 4.00G'), findsOneWidget);
     expect(find.text('8.19K'), findsOneWidget);
     expect(find.text('40.96K'), findsOneWidget);
@@ -425,13 +426,13 @@ void main() {
 
     expect(find.text('bip300 pool  ·  16.5 TH/s  ·  1% fee'), findsOneWidget);
     expect(find.text('bc1qpayout'), findsOneWidget);
-    expect(find.text('Accepted shares'), findsOneWidget);
+    expect(find.text('Accepted Shares'), findsOneWidget);
     expect(find.text('1 rejected'), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
     expect(find.text('pool.beta.bip300.xyz:3334'), findsOneWidget);
-    expect(find.text('Blocks the pool found'), findsOneWidget);
+    expect(find.text('Blocks the Pool Found'), findsOneWidget);
     expect(find.text('avalon.1 (you)'), findsOneWidget);
-    expect(find.text('Blocks found'), findsNothing);
+    expect(find.text('Blocks Found'), findsNothing);
   });
 
   testWidgets('a pool block with no time reads as unavailable', (tester) async {
@@ -491,8 +492,8 @@ void main() {
       );
     });
 
-    expect(find.text('Pool worker'), findsOneWidget);
-    expect(find.text('Payout address'), findsNothing);
+    expect(find.text('Pool Worker'), findsOneWidget);
+    expect(find.text('Payout Address'), findsNothing);
     expect(find.text('bc1qpayout'), findsNothing);
   });
 
@@ -524,11 +525,11 @@ void main() {
 
     await tester.tap(find.text(pool));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Solo, your node'));
+    await tester.tap(find.text('Solo, Your Node'));
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
     expect(find.text(pool), findsOneWidget);
-    expect(find.text('Accepted shares'), findsOneWidget);
+    expect(find.text('Accepted Shares'), findsOneWidget);
   });
 
   testWidgets('a custom pool opens its fields on a running server', (tester) async {
@@ -540,13 +541,13 @@ void main() {
       );
     });
 
-    await tester.tap(find.text('Solo, your node  ·  No fee'));
+    await tester.tap(find.text('Solo, Your Node  ·  No Fee'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Custom pool'));
+    await tester.tap(find.text('Custom Pool'));
     await tester.pumpAndSettle();
 
-    expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Mine to this pool'), findsOneWidget);
-    expect(find.text('Pool address'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Mine to This Pool'), findsOneWidget);
+    expect(find.text('Pool Address'), findsOneWidget);
     expect(find.text('Any name'), findsNothing);
   });
 
@@ -635,12 +636,12 @@ void main() {
       shares: [poolShare('eCPool.tech', url, 43, feeBps: 50)],
     );
 
-    await tester.tap(find.text('Solo, your node  ·  No fee'));
+    await tester.tap(find.text('Solo, Your Node  ·  No Fee'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('eCPool.tech'));
     await tester.pumpAndSettle();
 
-    expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Mine to this pool'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Mine to This Pool'), findsOneWidget);
     expect(find.text(url), findsOneWidget);
   });
 
@@ -653,7 +654,7 @@ void main() {
     });
 
     expect(find.text(url), findsOneWidget);
-    expect(find.text('Custom pool'), findsOneWidget);
+    expect(find.text('Custom Pool'), findsOneWidget);
     expect(MiningPage.requestedPoolUrl.value, isNull);
   });
 

@@ -85,6 +85,7 @@ class MiningPage extends StatelessWidget {
       child: QtPage(
         child: InlineTabBar(
           key: tabKey,
+          hideStrip: true,
           tabs: [
             // The statistics poll while they show, so they leave with the tab.
             SingleTabItem(
