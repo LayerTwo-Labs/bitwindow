@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/models/bandwidth_data.dart';
 import 'package:bitwindow/providers/network_provider.dart';
+import 'package:bitwindow/widgets/modern_network_stats.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -45,7 +46,10 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.sailTheme;
+    if (!context.sailTheme.isClassic) {
+      final view = NetworkStatsView(network: _networkProvider);
+      return widget.embedded ? view : ModernPushedPage(child: view);
+    }
     final phone = SailStyleValues.phoneLayout(context);
     final gap = phone ? SailStyleValues.padding12 : 32.0;
 
@@ -65,7 +69,7 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SailSVG.fromAsset(SailSVGAsset.circleAlert, width: 48, color: theme.colors.error),
+                  SailSVG.fromAsset(SailSVGAsset.circleAlert, width: 48, color: context.sailTheme.colors.error),
                   const SizedBox(height: 16),
                   SailText.primary15('Error loading network statistics'),
                   const SizedBox(height: 8),
@@ -147,11 +151,13 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                               group('Data Transfer', [
                                 (
                                   'Total Received',
-                                  stats.totalBytesReceived > 0 ? _formatBytes(stats.totalBytesReceived.toInt()) : 'N/A',
+                                  stats.totalBytesReceived > 0
+                                      ? formatTraffic(stats.totalBytesReceived.toInt())
+                                      : 'N/A',
                                 ),
                                 (
                                   'Total Sent',
-                                  stats.totalBytesSent > 0 ? _formatBytes(stats.totalBytesSent.toInt()) : 'N/A',
+                                  stats.totalBytesSent > 0 ? formatTraffic(stats.totalBytesSent.toInt()) : 'N/A',
                                 ),
                               ]),
                               if (stats.hasBitcoindBandwidth() || stats.hasEnforcerBandwidth()) ...[
@@ -174,7 +180,7 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                     ),
                     gap,
                     if (bandwidthHistory.length > 1)
-                      _BandwidthGraph(bandwidthHistory: bandwidthHistory, formatBandwidth: _formatBandwidth)
+                      _BandwidthGraph(bandwidthHistory: bandwidthHistory, formatBandwidth: formatBandwidth)
                     else
                       Align(
                         alignment: Alignment.centerRight,
@@ -230,11 +236,11 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                     children: [
                       StatRow(
                         label: 'Total Received',
-                        value: stats!.totalBytesReceived > 0 ? _formatBytes(stats!.totalBytesReceived.toInt()) : 'N/A',
+                        value: stats!.totalBytesReceived > 0 ? formatTraffic(stats!.totalBytesReceived.toInt()) : 'N/A',
                       ),
                       StatRow(
                         label: 'Total Sent',
-                        value: stats!.totalBytesSent > 0 ? _formatBytes(stats!.totalBytesSent.toInt()) : 'N/A',
+                        value: stats!.totalBytesSent > 0 ? formatTraffic(stats!.totalBytesSent.toInt()) : 'N/A',
                       ),
                     ],
                   ),
@@ -242,7 +248,7 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                     SizedBox(height: gap),
                     _BandwidthGraph(
                       bandwidthHistory: bandwidthHistory,
-                      formatBandwidth: _formatBandwidth,
+                      formatBandwidth: formatBandwidth,
                     ),
                   ],
                   if (stats!.hasBitcoindBandwidth() || stats!.hasEnforcerBandwidth()) ...[
@@ -292,45 +298,47 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
       child: body,
     );
   }
+}
 
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) {
-      return '$bytes B';
-    }
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(2)} KB';
-    }
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
-    }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+/// [bytes] in B, KB, MB or GB.
+String formatTraffic(int bytes) {
+  if (bytes < 1024) {
+    return '$bytes B';
   }
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(2)} KB';
+  }
+  if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+}
 
-  String _formatBandwidth(double bytesPerSec) {
-    if (bytesPerSec < 1024) {
-      return '${bytesPerSec.toStringAsFixed(1)} B/s';
-    }
-    if (bytesPerSec < 1024 * 1024) {
-      return '${(bytesPerSec / 1024).toStringAsFixed(1)} KB/s';
-    }
-    return '${(bytesPerSec / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+/// A rate in B/s, KB/s or MB/s.
+String formatBandwidth(double bytesPerSec) {
+  if (bytesPerSec < 1024) {
+    return '${bytesPerSec.toStringAsFixed(1)} B/s';
   }
+  if (bytesPerSec < 1024 * 1024) {
+    return '${(bytesPerSec / 1024).toStringAsFixed(1)} KB/s';
+  }
+  return '${(bytesPerSec / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+}
 
-  String _formatHashrate(double hashrate) {
-    if (hashrate < 1000) {
-      return '${hashrate.toStringAsFixed(0)} H/s';
-    }
-    if (hashrate < 1000000) {
-      return '${(hashrate / 1000).toStringAsFixed(2)} KH/s';
-    }
-    if (hashrate < 1000000000) {
-      return '${(hashrate / 1000000).toStringAsFixed(2)} MH/s';
-    }
-    if (hashrate < 1000000000000) {
-      return '${(hashrate / 1000000000).toStringAsFixed(2)} GH/s';
-    }
-    return '${(hashrate / 1000000000000).toStringAsFixed(2)} TH/s';
+String _formatHashrate(double hashrate) {
+  if (hashrate < 1000) {
+    return '${hashrate.toStringAsFixed(0)} H/s';
   }
+  if (hashrate < 1000000) {
+    return '${(hashrate / 1000).toStringAsFixed(2)} KH/s';
+  }
+  if (hashrate < 1000000000) {
+    return '${(hashrate / 1000000).toStringAsFixed(2)} MH/s';
+  }
+  if (hashrate < 1000000000000) {
+    return '${(hashrate / 1000000000).toStringAsFixed(2)} GH/s';
+  }
+  return '${(hashrate / 1000000000000).toStringAsFixed(2)} TH/s';
 }
 
 /// Top of the bandwidth graph Y axis: the peak rate plus 10%, at least 1 KB/s.

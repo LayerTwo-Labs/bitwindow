@@ -31,7 +31,7 @@ class NetworkSwapPage extends StatefulWidget {
 class _NetworkSwapPageState extends State<NetworkSwapPage> {
   Logger get _log => GetIt.I.get<Logger>();
 
-  final _SwapStep _step = _SwapStep('Switching network');
+  final _SwapStep _step = _SwapStep('Switching Network');
 
   bool _isSwapping = false;
   bool _swapComplete = false;
