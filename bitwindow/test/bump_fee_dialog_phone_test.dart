@@ -86,12 +86,12 @@ void main() {
     await _pumpDialog(tester);
 
     expect(find.byType(SailButton), findsOneWidget);
-    expect(_button('Replace transaction'), findsOneWidget);
+    expect(_button('Replace Transaction'), findsOneWidget);
     expect(_button('Close'), findsNothing);
     expect(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.x), findsOneWidget);
 
     await openMenu(tester);
-    expect(find.text('Cancel transaction'), findsOneWidget);
+    expect(find.text('Cancel Transaction'), findsOneWidget);
     expect(find.text('I want to RBF it'), findsOneWidget);
   });
 
@@ -109,18 +109,18 @@ void main() {
   testWidgets('Cancel transaction has a ← back and one destructive button', (tester) async {
     await _pumpDialog(tester);
     await openMenu(tester);
-    await tester.tap(find.text('Cancel transaction'));
+    await tester.tap(find.text('Cancel Transaction'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cancel the transaction'), findsOneWidget);
+    expect(find.text('Cancel the Transaction'), findsOneWidget);
     expect(find.text('Returns to this wallet'), findsOneWidget);
     expect(find.byType(SailButton), findsOneWidget);
-    expect(tester.widget<SailButton>(_button('Cancel transaction')).variant, ButtonVariant.destructive);
+    expect(tester.widget<SailButton>(_button('Cancel Transaction')).variant, ButtonVariant.destructive);
     expect(_button('Back'), findsNothing);
 
     await tester.tap(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.arrowLeft));
     await tester.pumpAndSettle();
-    expect(find.text('Bump the fee'), findsOneWidget);
+    expect(find.text('Bump the Fee'), findsOneWidget);
   });
 
   testWidgets('Cancel transaction names each later transaction it removes', (tester) async {
@@ -134,7 +134,7 @@ void main() {
     ];
     await _pumpDialog(tester);
     await openMenu(tester);
-    await tester.tap(find.text('Cancel transaction'));
+    await tester.tap(find.text('Cancel Transaction'));
     await tester.pumpAndSettle();
 
     expect(find.text('Also cancels'), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
   testWidgets('Cancel transaction with no later transaction names none', (tester) async {
     await _pumpDialog(tester);
     await openMenu(tester);
-    await tester.tap(find.text('Cancel transaction'));
+    await tester.tap(find.text('Cancel Transaction'));
     await tester.pumpAndSettle();
 
     expect(find.text('Also cancels'), findsNothing);
@@ -160,8 +160,8 @@ void main() {
     await _pumpDialog(tester, phone: true);
 
     expect(find.text('This transaction'), findsOneWidget);
-    expect(find.text('New fee'), findsOneWidget);
-    expect(_button('Replace transaction'), findsOneWidget);
+    expect(find.text('New Fee'), findsOneWidget);
+    expect(_button('Replace Transaction'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
