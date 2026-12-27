@@ -14,8 +14,8 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
-import 'test_utils.dart';
 import 'fake_address_book.dart';
+import 'test_utils.dart';
 
 final _wallet = WalletData(
   version: 1,
@@ -165,7 +165,7 @@ void main() {
     await _pump(tester, phone: true);
 
     expect(tester.takeException(), isNull);
-    final limit = tester.getRect(find.text('Coin size limit'));
+    final limit = tester.getRect(find.text('Coin Size Limit'));
     final coins = tester.getRect(find.text('Coins').first);
     final plan = tester.getRect(find.text('Plan'));
     expect(coins.top, greaterThan(limit.bottom));
@@ -176,14 +176,14 @@ void main() {
     expect(tester.widget<SailSlider>(slider).trackColor, isNotNull);
     final value = tester.getRect(find.text(GetIt.I<FormatterProvider>().formatSats(100000)));
     expect(value.top, greaterThan(tester.getRect(slider).bottom), reason: 'the limit shows under the slider');
-    final hide = tester.getRect(find.widgetWithText(SailButton, 'Hide frozen (0)'));
+    final hide = tester.getRect(find.widgetWithText(SailButton, 'Hide Frozen (0)'));
     final clear = tester.getRect(find.widgetWithText(SailButton, 'Clear'));
-    final coinsCard = tester.getRect(find.ancestor(of: find.text('Hide frozen (0)'), matching: find.byType(SailCard)));
+    final coinsCard = tester.getRect(find.ancestor(of: find.text('Hide Frozen (0)'), matching: find.byType(SailCard)));
     final pad = SailTheme.of(tester.element(slider)).chrome.density.cardPadding;
     expect(hide.left, closeTo(coinsCard.left + pad, 1));
     expect(clear.right, closeTo(coinsCard.right - pad, 1));
     expect(find.byType(SailCheckbox), findsNWidgets(3), reason: 'one per coin, none in the card head');
-    final runs = tester.getRect(find.text('Consolidation runs'));
+    final runs = tester.getRect(find.text('Consolidation Runs'));
     expect(runs.top, greaterThan(coins.bottom));
     expect(plan.top, greaterThan(runs.bottom));
     final card = tester.getRect(find.ancestor(of: slider, matching: find.byType(SailCard)).first);
@@ -205,7 +205,7 @@ void main() {
   testWidgets('the desktop keeps the plan at the side and the run columns', (tester) async {
     await _pump(tester, phone: false);
 
-    final limit = tester.getRect(find.text('Coin size limit'));
+    final limit = tester.getRect(find.text('Coin Size Limit'));
     final plan = tester.getRect(find.text('Plan'));
     expect(plan.left, greaterThan(limit.right));
     expect(tester.widget<SailSlider>(find.byType(SailSlider)).showSteps, isTrue);
@@ -239,7 +239,7 @@ void main() {
     expect(find.byType(SailSkeletonizer), findsWidgets);
     expect(
       tester
-          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 coins'))
+          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 Coins'))
           .disabled,
       isTrue,
     );
@@ -283,12 +283,12 @@ void main() {
   testWidgets('a coin with no own label shows the label of its address', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
-    transactions.utxos.first.label = 'Address label';
+    transactions.utxos.first.label = 'Address Label';
     transactions.utxos[1].label = 'Hidden address label';
     (GetIt.I<CoinSelectionProvider>() as _FakeCoinSelection).labels['${'1' * 64}:0'] = 'Own label';
     await _pump(tester, phone: false, size: const Size(1280, 800));
 
-    expect(find.text('Address label'), findsOneWidget);
+    expect(find.text('Address Label'), findsOneWidget);
     expect(find.text('Own label'), findsOneWidget);
     expect(find.text('Hidden address label'), findsNothing);
   });
@@ -312,7 +312,7 @@ void main() {
       ..startBlockReason = reason;
     await _pump(tester, phone: false);
 
-    final button = find.widgetWithText(SailButton, 'Consolidate 3 coins');
+    final button = find.widgetWithText(SailButton, 'Consolidate 3 Coins');
     expect(tester.widget<SailButton>(button).disabled, isTrue);
     expect(tester.getRect(find.text(reason)).top, greaterThanOrEqualTo(tester.getRect(button).bottom));
 
@@ -333,7 +333,7 @@ void main() {
         ..error = null
         ..notifyListeners();
       await _pump(tester, phone: phone);
-      final button = find.widgetWithText(SailButton, 'Consolidate 3 coins');
+      final button = find.widgetWithText(SailButton, 'Consolidate 3 Coins');
       if (phone) {
         await tester.scrollUntilVisible(button, 200, scrollable: find.byType(Scrollable).first);
       }
@@ -362,24 +362,24 @@ void main() {
     await _pump(tester, phone: false, size: const Size(1440, 900));
 
     expect(find.widgetWithText(SailSidePanel, 'Plan'), findsOneWidget);
-    expect(find.widgetWithText(SailButton, 'Select all'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Select All'), findsNothing);
     expect(find.widgetWithText(SailButton, 'Clear'), findsNothing);
     expect(find.widgetWithText(SailButton, 'Stop'), findsNothing);
     expect(find.widgetWithText(SailButton, 'Show'), findsNothing);
 
     final coinsMenu = find.descendant(
-      of: find.ancestor(of: find.text('Hide frozen (0)'), matching: find.byType(SailCard)).first,
+      of: find.ancestor(of: find.text('Hide Frozen (0)'), matching: find.byType(SailCard)).first,
       matching: find.byType(SailRowMenuButton),
     );
     await tester.tap(coinsMenu.first);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Select all'), findsOneWidget);
+    expect(find.text('Select All'), findsOneWidget);
     await tester.tap(find.text('Clear'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('0 of 3 coins selected'), findsOneWidget);
 
     final runsMenu = find.descendant(
-      of: find.ancestor(of: find.text('Consolidation runs'), matching: find.byType(SailCard)).first,
+      of: find.ancestor(of: find.text('Consolidation Runs'), matching: find.byType(SailCard)).first,
       matching: find.byType(SailRowMenuButton),
     );
     await tester.tap(runsMenu.first);
@@ -398,12 +398,12 @@ void main() {
     expect(find.text('In the mempool'), findsNothing);
 
     final runMenus = find.descendant(
-      of: find.ancestor(of: find.text('Consolidation runs'), matching: find.byType(SailCard)).first,
+      of: find.ancestor(of: find.text('Consolidation Runs'), matching: find.byType(SailCard)).first,
       matching: find.byType(SailRowMenuButton),
     );
     await tester.tap(runMenus.at(1));
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Send again'));
+    await tester.tap(find.text('Send Again'));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(consolidation.sentAgain, [run]);
@@ -417,7 +417,7 @@ void main() {
 
     final formatter = GetIt.I<FormatterProvider>();
     expect(find.text('${formatter.formatSats(50000)} · Not in mempool'), findsOneWidget);
-    await tester.tap(find.widgetWithText(SailButton, 'Send again'));
+    await tester.tap(find.widgetWithText(SailButton, 'Send Again'));
     await tester.pump();
 
     expect(consolidation.sentAgain, [run]);
@@ -448,7 +448,7 @@ void main() {
     );
     expect(
       tester
-          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 coins'))
+          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 Coins'))
           .disabled,
       isTrue,
     );
@@ -470,7 +470,7 @@ void main() {
     );
     expect(
       tester
-          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 coins'))
+          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 Coins'))
           .disabled,
       isTrue,
     );
@@ -507,7 +507,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _pump(tester, phone: false, size: const Size(1024, 560));
 
-    final button = tester.getRect(find.widgetWithText(SailButton, 'Consolidate 3 coins'));
+    final button = tester.getRect(find.widgetWithText(SailButton, 'Consolidate 3 Coins'));
     expect(button.bottom, lessThanOrEqualTo(560));
     for (final note in ['A new address for each transaction. Every address belongs to this wallet.', reason]) {
       expect(tester.getRect(find.text(note)).top, greaterThanOrEqualTo(button.bottom));

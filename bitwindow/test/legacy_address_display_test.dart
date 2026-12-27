@@ -1,7 +1,7 @@
-import 'package:sidechain_core/utils/base58.dart';
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sidechain_core/sidechain_core.dart';
+import 'package:sidechain_core/utils/base58.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 void main() {
   const regtest = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;

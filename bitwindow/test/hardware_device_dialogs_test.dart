@@ -4,13 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 void main() {
-  final v2 = SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2);
+  final classic = SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic);
 
   Future<Future<String?>> open(WidgetTester tester, Widget dialog) async {
     late Future<String?> result;
     await tester.pumpWidget(
       SailTheme(
-        data: v2,
+        data: classic,
         child: MaterialApp(
           home: Builder(
             builder: (context) => TextButton(
@@ -35,7 +35,7 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel'), findsNothing);
     final card = tester.getRect(find.byType(SailCard));
     final unlock = tester.getRect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Unlock'));
-    expect(unlock.width, closeTo(card.width - 32, 1));
+    expect(unlock.width, closeTo(card.width - 12, 1));
     expect(button(tester, 'Unlock').disabled, isTrue);
 
     await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == '•').first);
@@ -56,7 +56,7 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel'), findsNothing);
     final card = tester.getRect(find.byType(SailCard));
     final confirm = tester.getRect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Confirm'));
-    expect(confirm.width, closeTo(card.width - 32, 1));
+    expect(confirm.width, closeTo(card.width - 12, 1));
 
     await tester.enterText(find.byType(TextField), 'hidden');
     await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Confirm'));

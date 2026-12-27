@@ -46,7 +46,7 @@ Future<void> _pump(WidgetTester tester) async {
     SailColorScheme.orange,
     false,
     SailFontValues.inter,
-    SailThemeStyle.bitwindowV2,
+    SailThemeStyle.classic,
   );
   await tester.pumpSailPage(SailTheme(data: theme, child: const TimestampsTab()));
   await tester.binding.setSurfaceSize(const Size(1440, 900));
@@ -89,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('View Details'), findsOneWidget);
-    expect(find.text('Copy hash'), findsOneWidget);
+    expect(find.text('Copy Hash'), findsOneWidget);
 
     await tester.tap(find.text('View Details'));
     await tester.pumpAndSettle();

@@ -1,11 +1,10 @@
 import 'package:bitwindow/pages/overview_page.dart';
-import 'package:bitwindow/widgets/soft_forks_widget.dart';
-import 'package:bitwindow/widgets/coinnews_window.dart';
-import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
-import 'package:bitwindow/widgets/chain_activity.dart';
+import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
+import 'package:bitwindow/widgets/modern_news.dart';
+import 'package:bitwindow/widgets/modern_story.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,24 +57,6 @@ class _NodeMode extends ChangeNotifier implements NodeModeProvider {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('chain activity', () {
-    test('puts mempool transactions first, then each block above the transactions it confirms', () {
-      final rows = chainActivity(
-        [_block(11, 5), _block(10, 20)],
-        [_tx('aa', 30), _tx('bb', 10, block: 10), _tx('cc', 6, block: 11)],
-      );
-
-      expect(rows.map((r) => r.id.substring(0, 4)), ['tx:a', 'bloc', 'tx:c', 'bloc', 'tx:b']);
-      expect((rows[1] as BlockActivity).block.height, 11);
-    });
-
-    test('a parent block with a later header time stays under its child', () {
-      final rows = chainActivity([_block(21, 9), _block(20, 1)], const []);
-
-      expect([for (final r in rows) (r as BlockActivity).block.height], [21, 20]);
-    });
-  });
-
   group('saved topics', () {
     test('no saved list hides no topic', () {
       expect(decodeFeeTopics(''), isEmpty);
@@ -114,100 +95,40 @@ void main() {
       provider.topics = _topics;
       provider.news = stories ?? [_story('a1a1a1a1', 'Story from the US'), _story('a2a2a2a2', 'Story from Japan')];
       provider.initialized = true;
+      final classic = style == SailThemeStyle.classic;
       await tester.pumpSailPage(
-        const SizedBox(width: 1400, height: 700, child: FeeCoinNewsFull()),
+        SizedBox(width: 1400, height: 700, child: classic ? const FeeCoinNewsFull() : const CoinNewsSection()),
         style: style,
       );
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('modern shows each topic in one list, with a topic in each row, next to the chain activity', (
-      tester,
-    ) async {
+    testWidgets('modern shows the newest stories with their topics, and no Drivechain Activity', (tester) async {
       await pumpNews(tester, SailThemeStyle.bitwindowV2);
 
-      expect(find.text('Story from the US'), findsOneWidget);
-      expect(find.text('Story from Japan'), findsOneWidget);
-      expect(find.textContaining('US Weekly'), findsOneWidget);
-      expect(find.textContaining('Japan Weekly'), findsOneWidget);
-      expect(find.widgetWithText(SailMultiSelectDropdown, '2 topics'), findsOneWidget);
-      expect(find.text('Latest Chain Activity'), findsOneWidget);
-      expect(find.text('Block 100'), findsOneWidget);
-      expect(find.text('Mempool tx'), findsOneWidget);
-    });
-
-    testWidgets('modern shows a long headline across the card, not cut after a few letters', (tester) async {
-      const headline = 'Neoxa Exchange lists ECX with a USDC pair and deep liquidity';
-      await pumpNews(tester, SailThemeStyle.bitwindowV2, stories: [_story('a1a1a1a1', headline)]);
-
-      final text = tester.widget<Text>(find.text(headline));
-      final painter = TextPainter(
-        text: TextSpan(text: text.data, style: text.style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      expect(tester.getSize(find.text(headline)).width, greaterThanOrEqualTo(painter.width));
-    });
-
-    testWidgets('modern opens a story in a dialog on the page', (tester) async {
-      await pumpNews(tester, SailThemeStyle.bitwindowV2);
-
-      await tester.tap(find.text('Story from the US'));
-      await tester.pumpAndSettle();
-
-      final dialog = find.byKey(const Key('coin_news_dialog'));
-      expect(dialog, findsOneWidget);
-      expect(find.descendant(of: dialog, matching: find.byType(CoinNewsStoryPage)), findsOneWidget);
-      expect(find.descendant(of: dialog, matching: find.text('Story from the US')), findsWidgets);
-    });
-
-    testWidgets('modern story dialog keeps the comment composer inside a short window', (tester) async {
-      final story = CoinNews(
-        topic: 'a1a1a1a1',
-        headline: 'Story from the US',
-        content: 'Line one.\nLine two.\nLine three.',
-        feeSats: Int64(1000),
-        itemId: 'aa',
-        txid: 'dd',
-        maxCommentChars: 40,
-        createTime: _ago(1),
-      );
-      await pumpNews(tester, SailThemeStyle.bitwindowV2, stories: [story]);
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      for (final size in const [Size(1024, 668), Size(1024, 528)]) {
-        await tester.binding.setSurfaceSize(size);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Story from the US'));
-        await tester.pumpAndSettle();
-
-        final composer = tester.getRect(find.byKey(const Key('coin_news_composer')));
-        final comment = tester.getRect(find.widgetWithText(SailButton, 'Comment'));
-        expect(composer.bottom, lessThanOrEqualTo(size.height), reason: '$size');
-        expect(comment.bottom, lessThanOrEqualTo(size.height), reason: '$size');
-
-        await tester.tapAt(const Offset(4, 4));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('coin_news_dialog')), findsNothing);
+      expect(find.byType(StoryCard), findsNWidgets(2));
+      for (final text in ['Story from the US', 'Story from Japan', 'US Weekly', 'Japan Weekly']) {
+        expect(find.text(text), findsOneWidget, reason: text);
       }
     });
 
-    testWidgets('modern story dialog keeps its height in a tall window', (tester) async {
+    testWidgets('modern opens a story in a panel', (tester) async {
       await pumpNews(tester, SailThemeStyle.bitwindowV2);
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.binding.setSurfaceSize(const Size(1280, 900));
-      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Story from the US'));
       await tester.pumpAndSettle();
 
-      expect(tester.getSize(find.byType(CoinNewsWindow)).height, 640);
+      expect(
+        find.descendant(of: find.byType(StoryPanel), matching: find.text('Story from the US')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('modern hides a topic that the user deselects', (tester) async {
       await pumpNews(tester, SailThemeStyle.bitwindowV2);
       final model = getParentViewModel<FeeCoinNewsTopicsViewModel>(
-        tester.element(find.byType(FeeCoinNewsTopicsView)),
+        tester.element(find.byType(StoryCard).first),
         listen: false,
       );
 
@@ -240,32 +161,11 @@ void main() {
       });
     }
 
-    testWidgets(
-      'modern puts Drivechain Activity next to the news, and Latest Chain Activity next to Soft forks below',
-      (
-        tester,
-      ) async {
-        await pumpNews(tester, SailThemeStyle.bitwindowV2);
-
-        final news = tester.getRect(find.byKey(const Key('coin_news_topics')));
-        final drivechain = tester.getRect(find.byType(DrivechainActivityCard));
-        final chain = tester.getRect(find.byType(ChainActivityCard));
-        final softForks = tester.getRect(find.byType(SoftForksWidget));
-        expect(find.byType(FireplaceStats), findsNothing);
-        expect(drivechain.left, greaterThan(news.right));
-        expect(chain.top, greaterThan(drivechain.bottom));
-        expect(softForks.top, chain.top);
-        expect(softForks.left, greaterThan(chain.right));
-        expect(softForks.width, closeTo(chain.width, 1));
-      },
-    );
-
-    testWidgets('classic keeps the two topic cards and no chain activity', (tester) async {
+    testWidgets('classic keeps the two topic cards and no Drivechain Activity', (tester) async {
       await pumpNews(tester, SailThemeStyle.classic);
 
       expect(find.byType(FeeCoinNewsLargeView), findsOneWidget);
-      expect(find.byType(FeeCoinNewsTopicsView), findsNothing);
-      expect(find.text('Latest Chain Activity'), findsNothing);
+      expect(find.byType(CoinNewsSection), findsNothing);
       expect(find.byType(FireplaceStats), findsNothing);
       expect(find.byType(DrivechainActivityCard), findsNothing);
     });

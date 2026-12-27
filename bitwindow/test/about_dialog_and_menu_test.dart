@@ -10,7 +10,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('About dialog renders refreshed copy', (tester) async {
-    await tester.pumpSailPage(const AboutBitwindowDialog());
+    await tester.pumpClassicPage(const AboutBitwindowDialog());
 
     expect(find.textContaining('BitWindow — GUI for the BIP300/301 sidechain enforcer.'), findsOneWidget);
     expect(find.textContaining('2009-2026 The Drivechain developers'), findsOneWidget);
@@ -21,7 +21,7 @@ void main() {
   });
 
   testWidgets('About dialog closes with a × in the head and has no OK button', (tester) async {
-    await tester.pumpSailPage(const AboutBitwindowDialog());
+    await tester.pumpClassicPage(const AboutBitwindowDialog());
 
     expect(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.x), findsOneWidget);
     expect(find.byType(SailButton), findsNothing);
@@ -77,7 +77,7 @@ void main() {
       // identical across platforms so the shortcut and label match.
       final items = buildVisibilityMenuItems();
       expect(items, hasLength(1));
-      expect(items.single.label, 'Minimize bitwindow');
+      expect(items.single.label, 'Minimize BitWindow');
       expect(items.single.shortcut, const SingleActivator(LogicalKeyboardKey.keyM, meta: true));
 
       expect(
@@ -90,7 +90,7 @@ void main() {
 
   group('phoneMenus', () {
     void noop() {}
-    final about = PlatformMenuItem(label: 'About bitwindow', onSelected: noop);
+    final about = PlatformMenuItem(label: 'About BitWindow', onSelected: noop);
     final stats = PlatformMenuItem(label: 'Network Statistics', onSelected: noop);
     final viewLogs = PlatformMenuItem(label: 'View Logs', onSelected: noop);
     final desktop = [
@@ -100,7 +100,7 @@ void main() {
           PlatformMenuItemGroup(members: [about]),
           PlatformMenuItemGroup(members: buildVisibilityMenuItems()),
           PlatformMenuItemGroup(
-            members: [PlatformMenuItem(label: 'Quit bitwindow', onSelected: noop)],
+            members: [PlatformMenuItem(label: 'Quit BitWindow', onSelected: noop)],
           ),
         ],
       ),
@@ -150,7 +150,7 @@ void main() {
     test('the desktop menus keep every item', () {
       phoneMenus(desktop);
 
-      expect(items(desktop).map((i) => i.label), contains('Quit bitwindow'));
+      expect(items(desktop).map((i) => i.label), contains('Quit BitWindow'));
       expect(items(desktop), hasLength(8));
     });
   });

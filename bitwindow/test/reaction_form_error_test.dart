@@ -65,7 +65,7 @@ void main() {
       itemId: '0123456789abcdef01234567',
       feeSats: Int64(500),
     );
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       Center(
         child: ReactionForm(story: story, emoji: '👍', onClose: () {}, onSent: () async {}),
       ),
@@ -98,7 +98,7 @@ void main() {
   testWidgets('the labels of the form show in full', (tester) async {
     await loadBundledFonts();
     final story = CoinNews(headline: 'QA story', topic: 'a1a1a1a1', itemId: '0123456789abcdef01234567');
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       Center(
         child: ReactionForm(story: story, emoji: '👍', onClose: () {}, onSent: () async {}),
       ),

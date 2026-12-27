@@ -1,21 +1,21 @@
+import 'package:bitwindow/models/claim_model.dart';
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
-import 'package:bitwindow/utils/navigation_registry.dart';
 import 'package:bitwindow/widgets/fork_mode_banner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 
 void main() {
-  group('forwardSubtabAfterClaim', () {
+  group('opensSendAfterClaim', () {
     test('a clean split run forwards to the send tab', () {
-      expect(forwardSubtabAfterClaim(drafted: 1, firstError: null), WalletSubtabs.send);
+      expect(opensSendAfterClaim(drafted: 1, firstError: null), isTrue);
     });
 
     test('a broadcast-only run stays on the current tab', () {
-      expect(forwardSubtabAfterClaim(drafted: 0, firstError: null), isNull);
+      expect(opensSendAfterClaim(drafted: 0, firstError: null), isFalse);
     });
 
     test('a failed run stays put so the user reads the error', () {
-      expect(forwardSubtabAfterClaim(drafted: 1, firstError: Exception('boom')), isNull);
+      expect(opensSendAfterClaim(drafted: 1, firstError: Exception('boom')), isFalse);
     });
   });
 

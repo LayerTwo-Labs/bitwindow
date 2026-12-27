@@ -86,7 +86,7 @@ void main() {
     final card = tester.getRect(find.byType(SailCard).first);
     final field = tester.getRect(find.byType(SailTextField));
     final search = tester.getRect(find.widgetWithText(SailButton, 'Search'));
-    final load = tester.getRect(find.widgetWithText(SailButton, 'Load transaction'));
+    final load = tester.getRect(find.widgetWithText(SailButton, 'Load Transaction'));
     final cardPadding = SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
     expect(field.width, closeTo(card.width - 2 * cardPadding - 2, 2));
     expect(search.top, greaterThan(field.bottom));
@@ -110,13 +110,13 @@ void main() {
     final field = tester.getRect(find.byType(SailTextField));
     final search = tester.getRect(find.widgetWithText(SailButton, 'Search'));
     expect(search.left, greaterThan(field.right));
-    expect(find.widgetWithText(SailButton, 'Load transaction'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Load Transaction'), findsNothing);
     final newest = tester.getRect(find.text('921847'));
     final older = tester.getRect(find.text('921846'));
     expect(older.top, greaterThan(newest.bottom));
 
     await tester.tap(find.byType(SailRowMenuButton).first);
     await tester.pumpAndSettle();
-    expect(find.text('Load transaction'), findsOneWidget);
+    expect(find.text('Load Transaction'), findsOneWidget);
   });
 }

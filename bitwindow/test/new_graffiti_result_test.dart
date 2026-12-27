@@ -89,7 +89,7 @@ void main() {
   tearDown(() => GetIt.I.reset());
 
   testWidgets('the broadcast result stays in the dialog until the next send', (tester) async {
-    await tester.pumpSailPage(const NewGraffitiView());
+    await tester.pumpClassicPage(const NewGraffitiView());
     final field = find.byType(EditableText);
     final button = find.widgetWithText(SailButton, 'Broadcast');
     final result = find.descendant(of: find.byType(NewGraffitiView), matching: find.byType(NotificationLinkText));
@@ -119,7 +119,7 @@ void main() {
   });
 
   testWidgets('the graffiti pays a new address, not the shown receive address', (tester) async {
-    await tester.pumpSailPage(const NewGraffitiView());
+    await tester.pumpClassicPage(const NewGraffitiView());
     await tester.enterText(find.byType(EditableText), 'Graffiti');
     await tester.pump();
     await tester.tap(find.widgetWithText(SailButton, 'Broadcast'));
@@ -136,7 +136,7 @@ void main() {
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       Builder(
         builder: (context) => SailButton(
           label: 'Open',

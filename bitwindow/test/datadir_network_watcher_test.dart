@@ -9,6 +9,7 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
+import '../../sail_ui/test/modern_harness.dart';
 import 'mocks/store_mock.dart';
 
 class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
@@ -57,6 +58,9 @@ class _FakeNodeMode extends ChangeNotifier implements NodeModeProvider {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+/// The display name the network catalog gives each network id.
+String _catalogName(String id) => const {'bitcoin': 'Bitcoin', 'ecash': 'eCash'}[id] ?? id;
+
 class _FakeOrchestrator implements OrchestratorRPC {
   bool answers = false;
   int calls = 0;
@@ -74,9 +78,9 @@ class _FakeOrchestrator implements OrchestratorRPC {
       firstMagic: firstMagic,
       magic: 'eca5b104',
       detectedId: last,
-      detectedName: last,
+      detectedName: _catalogName(last),
       selectedId: last,
-      selectedName: last,
+      selectedName: _catalogName(last),
     );
   }
 
@@ -85,13 +89,13 @@ class _FakeOrchestrator implements OrchestratorRPC {
       mismatch: true,
       magic: 'eca5a104',
       detectedId: detected,
-      detectedName: detected,
+      detectedName: _catalogName(detected),
       // One network wrote every record, so both ends name it.
       firstMagic: 'eca5a104',
       firstId: detected,
-      firstName: detected,
+      firstName: _catalogName(detected),
       selectedId: selected,
-      selectedName: selected,
+      selectedName: _catalogName(selected),
       switchReadsBlocks: reads,
     );
   }
@@ -102,13 +106,13 @@ class _FakeOrchestrator implements OrchestratorRPC {
       mismatch: true,
       mixed: true,
       firstId: first,
-      firstName: first,
+      firstName: _catalogName(first),
       firstMagic: 'eca5a104',
       detectedId: last,
-      detectedName: last,
+      detectedName: _catalogName(last),
       magic: 'eca5b104',
       selectedId: selected,
-      selectedName: selected,
+      selectedName: _catalogName(selected),
       switchReadsBlocks: true,
     );
   }
@@ -220,8 +224,8 @@ void main() {
     expect(await watcher.check(), isTrue);
 
     final notice = GetIt.I.get<NotificationProvider>().history.single;
-    expect(notice.title, 'The blocks on disk are from bitcoin');
-    expect(notice.content, 'But you are on ecash. Switch to bitcoin.');
+    expect(notice.title, 'The Blocks on Disk Are from Bitcoin');
+    expect(notice.content, 'But you are on eCash. Switch to Bitcoin.');
   });
 
   // An unknown magic at either end is no answer. A check recorded over it bars
@@ -262,7 +266,7 @@ void main() {
     rpc.sayMixed('ecash', 'bitcoin', 'ecash');
     expect(await watcher.check(), isTrue);
 
-    expect(provider.history.single.title, 'The block files hold two networks');
+    expect(provider.history.single.title, 'The Block Files Hold Two Networks');
     expect(provider.pendingModal, isNotNull, reason: 'the modal opens for the new state');
   });
 
@@ -299,13 +303,13 @@ void main() {
     ];
 
     expect(await watcher.check(), isTrue);
-    expect(provider.history.single.content, contains('Switch to bitcoin'));
+    expect(provider.history.single.content, contains('Switch to Bitcoin'));
     await provider.markRead(datadirNoticeId);
 
     conf.hasPrivateBitcoinConf = true;
     expect(await watcher.check(), isTrue);
 
-    expect(provider.history.single.content, 'But you are on ecash. Open this notice to read what to do.');
+    expect(provider.history.single.content, 'But you are on eCash. Open this notice to read what to do.');
     expect(provider.activeBanner, isNotNull, reason: 'the new text earns a fresh banner');
   });
 
@@ -326,7 +330,7 @@ void main() {
 
     expect(
       GetIt.I.get<NotificationProvider>().history.single.content,
-      'But you are on ecash. Open this notice to read what to do.',
+      'But you are on eCash. Open this notice to read what to do.',
     );
   });
 
@@ -336,7 +340,7 @@ void main() {
     final provider = GetIt.I.get<NotificationProvider>();
     provider.add(
       id: '$datadirNoticeId-1790000000000000',
-      title: 'The blocks on disk are from bitcoin',
+      title: 'The Blocks on Disk Are from bitcoin',
       content: 'You selected ecash. Switch to bitcoin?',
       dialogType: DialogType.error,
       style: NotificationStyle.modalThenBanner,
@@ -350,7 +354,7 @@ void main() {
     expect(await watcher.check(), isTrue);
 
     expect(provider.history.single.id, datadirNoticeId);
-    expect(provider.history.single.content, contains('But you are on ecash.'));
+    expect(provider.history.single.content, contains('But you are on eCash.'));
 
     rpc.response = GetDatadirNetworkResponse(mismatch: false);
     expect(await watcher.check(), isTrue);
@@ -524,7 +528,7 @@ void main() {
     final answer = await openRepairs(tester);
 
     expect(find.textContaining('reads another data directory'), findsOneWidget);
-    expect(_button('Switch to bitcoin'), findsNothing);
+    expect(_button('Switch to Bitcoin'), findsNothing);
 
     await tester.tap(_closeX);
     await tester.pumpAndSettle();
@@ -544,9 +548,9 @@ void main() {
 
     await openRepairs(tester);
 
-    expect(find.text('The blocks on disk are from bitcoin'), findsWidgets);
-    expect(find.text('But you are on ecash.'), findsWidgets);
-    expect(_button('Switch to bitcoin'), findsOneWidget);
+    expect(find.text('The Blocks on Disk Are from Bitcoin'), findsWidgets);
+    expect(find.text('But you are on eCash.'), findsWidgets);
+    expect(_button('Switch to Bitcoin'), findsOneWidget);
   });
 
   // The user's own file names the network, so the switch is not the app's to
@@ -563,7 +567,7 @@ void main() {
     await openRepairs(tester);
 
     expect(find.textContaining('Your own bitcoin.conf names the network'), findsOneWidget);
-    expect(_button('Switch to bitcoin'), findsNothing);
+    expect(_button('Switch to Bitcoin'), findsNothing);
     expect(_button('Close'), findsNothing);
     expect(_closeX, findsOneWidget);
   });
@@ -579,10 +583,10 @@ void main() {
 
     await openRepairs(tester);
 
-    expect(find.text('The block files hold two networks'), findsWidgets);
-    expect(find.text('But you are on ecash.'), findsWidgets);
-    expect(_button('Switch to bitcoin'), findsNothing);
-    expect(_button('Switch to ecash'), findsNothing);
+    expect(find.text('The Block Files Hold Two Networks'), findsWidgets);
+    expect(find.text('But you are on eCash.'), findsWidgets);
+    expect(_button('Switch to Bitcoin'), findsNothing);
+    expect(_button('Switch to eCash'), findsNothing);
     expect(find.textContaining('No node reads every block'), findsOneWidget);
   });
 
@@ -597,8 +601,8 @@ void main() {
     expect(await watcher.check(), isTrue);
 
     final notice = GetIt.I.get<NotificationProvider>().history.single;
-    expect(notice.title, 'The block files hold two networks');
-    expect(notice.content, 'bitcoin and ecash records sit in one directory, and you are on ecash.');
+    expect(notice.title, 'The Block Files Hold Two Networks');
+    expect(notice.content, 'Bitcoin and eCash records sit in one directory, and you are on eCash.');
   });
 
   // The state can move while the dialog stands open. A switch that acts on the
@@ -612,12 +616,12 @@ void main() {
     ];
 
     final answer = await openRepairs(tester);
-    expect(_button('Switch to bitcoin'), findsOneWidget);
+    expect(_button('Switch to Bitcoin'), findsOneWidget);
 
     // The blocks move to another network while the dialog stands open.
     rpc.say('signet', 'ecash');
 
-    await tester.tap(_button('Switch to bitcoin'));
+    await tester.tap(_button('Switch to Bitcoin'));
     await tester.pumpAndSettle();
 
     expect(answer[0], isFalse, reason: 'the banner stays, and the new notice carries the new state');
@@ -642,7 +646,85 @@ void main() {
     await tester.tap(_closeX);
     await tester.pumpAndSettle();
 
-    expect(_button('Switch to bitcoin'), findsNothing);
+    expect(_button('Switch to Bitcoin'), findsNothing);
     expect(answer[0], isFalse);
+  });
+
+  group('Modern', () {
+    setUpAll(loadModernFonts);
+
+    Finder key(String key) => find.byKey(ValueKey(key));
+
+    Future<List<bool?>> openPanel(WidgetTester tester, {String window = 'desktop'}) async {
+      final (:size, :phone, :dark) = modernWindows[window]!;
+      final answer = <bool?>[null];
+      await pumpModern(
+        tester,
+        ModernToolPage(
+          title: 'Network',
+          children: (context) => [
+            ModernButton(
+              'go',
+              onPressed: () async =>
+                  answer[0] = await openDatadirNetworkSwitch(context, _noticeFor(rpc.response, conf)),
+            ),
+          ],
+        ),
+        size: size,
+        phone: phone,
+        dark: dark,
+        shell: true,
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      return answer;
+    }
+
+    setUp(() {
+      rpc.answers = true;
+      rpc.say('bitcoin', 'ecash');
+      conf.networks = [
+        NetworkOption(id: 'bitcoin', displayName: 'Bitcoin', network: 'mainnet'),
+        NetworkOption(id: 'ecash', displayName: 'eCash', network: 'ecash'),
+      ];
+    });
+
+    for (final window in modernWindows.keys) {
+      testWidgets('the panel fits $window, and a close leaves the notice', (tester) async {
+        final answer = await openPanel(tester, window: window);
+        expect(find.text('The Blocks on Disk Are from Bitcoin'), findsOneWidget);
+        expect(
+          tester.widget<ModernPanel>(find.byKey(const ValueKey('datadir_network_panel'))).title,
+          'The Blocks on Disk Are from Bitcoin',
+          reason: 'the title shows in the panel header, as in every other panel',
+        );
+        expect(find.text('Switch to Bitcoin'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await modernShot('datadir_network_$window');
+
+        await tester.tap(key('modern_panel_close'));
+        await tester.pumpAndSettle();
+        expect(answer[0], isFalse);
+      });
+    }
+
+    testWidgets('a private bitcoin.conf offers no switch', (tester) async {
+      conf.hasPrivateBitcoinConf = true;
+      await openPanel(tester);
+      expect(find.textContaining('Your own bitcoin.conf names the network'), findsOneWidget);
+      expect(find.text('Switch to Bitcoin'), findsNothing);
+      await modernShot('datadir_network_private');
+    });
+
+    testWidgets('a state that moves under the panel stops the switch', (tester) async {
+      final answer = await openPanel(tester);
+      rpc.say('signet', 'ecash');
+      await tester.tap(find.text('Switch to Bitcoin'));
+      await tester.pumpAndSettle();
+      expect(answer[0], isFalse);
+      expect(find.textContaining('The state moved'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
   });
 }

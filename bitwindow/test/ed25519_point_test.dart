@@ -1,6 +1,6 @@
 import 'package:bitwindow/utils/ed25519_point.dart';
-import 'package:sidechain_core/utils/hex.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/utils/hex.dart';
 
 void main() {
   test('accepts the RFC 8032 test public keys', () {

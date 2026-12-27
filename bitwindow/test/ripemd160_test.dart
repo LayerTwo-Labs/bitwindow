@@ -1,7 +1,7 @@
 import 'package:bitwindow/utils/ripemd160.dart';
-import 'package:sidechain_core/utils/hex.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/utils/hex.dart';
 
 String _hash(String ascii) => hexEncode(ripemd160(ascii.codeUnits));
 

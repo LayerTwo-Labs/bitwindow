@@ -84,7 +84,7 @@ void main() {
       final destination = tester.getRect(find.text(_destination));
       expect(destination.top, greaterThan(destinationLabel.bottom));
       expect(destination.left, destinationLabel.left);
-      expect(find.text('Keys to be signed'), findsOneWidget);
+      expect(find.text('Keys to Be Signed'), findsOneWidget);
     });
 
     testWidgets('on $layout one key status row per key, with a dot', (tester) async {
@@ -97,7 +97,7 @@ void main() {
       expect(find.text('Ready to sign'), findsOneWidget);
       expect(find.text('Signed'), findsOneWidget);
       expect(find.text('Awaiting external signature'), findsOneWidget);
-      expect(find.text('Wallet Key'), findsOneWidget);
+      expect(find.text('Wallet key'), findsOneWidget);
       expect(find.byType(SailStatusDot), findsNWidgets(3));
     });
   }

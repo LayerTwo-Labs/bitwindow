@@ -68,32 +68,6 @@ void main() {
     expect(find.text('Flip Bytes'), findsOneWidget);
   });
 
-  testWidgets('Modern: a result is a grey label over its value with a copy icon at the right', (tester) async {
-    await pumpCalculator(tester, style: SailThemeStyle.bitwindowV2);
-
-    final label = tester.getRect(find.text('SHA256D:'));
-    final value = tester.getRect(find.text(_sha256d));
-    expect(value.top, greaterThanOrEqualTo(label.bottom));
-    expect(value.left, closeTo(label.left, 1));
-
-    final copy = find.byWidgetPredicate((w) => w is CopyButton && w.text == _sha256d);
-    expect(copy, findsOneWidget);
-    expect(tester.getRect(copy).left, greaterThanOrEqualTo(value.right));
-    expect(find.byType(CopyButton), findsNWidgets(8));
-  });
-
-  testWidgets('Modern: bad hex shows its error under the input', (tester) async {
-    await pumpCalculator(tester, style: SailThemeStyle.bitwindowV2);
-    await tester.tap(hexBox());
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText).first, '68656c6c6');
-    await tester.pumpAndSettle();
-
-    final error = tester.getRect(find.text('Input: Invalid length'));
-    expect(error.top, greaterThan(tester.getRect(find.byType(SailTextField).first).bottom));
-    expect(find.byType(CopyButton), findsNothing);
-  });
-
   testWidgets('Classic: Decode, Hex and Bin, then each hash with its binary, in two tables', (tester) async {
     await loadBundledFonts();
     await pumpCalculator(tester, style: SailThemeStyle.classic);

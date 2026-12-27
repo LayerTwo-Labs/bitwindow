@@ -1,15 +1,15 @@
 import 'package:fixnum/src/int64.dart';
 import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/bitdrive/v1/bitdrive.pb.dart';
-import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
 import 'package:sidechain_core/gen/bitwindowd/v1/bitwindowd.pb.dart';
+import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as consolidationpb;
 import 'package:sidechain_core/gen/drivechain/v1/drivechain.pb.dart';
 import 'package:sidechain_core/gen/m4/v1/m4.pb.dart' as m4pb;
 import 'package:sidechain_core/gen/misc/v1/misc.pb.dart';
+import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
 import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sidechain_core/gen/utils/v1/utils.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
-import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as consolidationpb;
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart' as walletpsbtpb;
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 
