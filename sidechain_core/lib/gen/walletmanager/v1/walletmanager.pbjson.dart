@@ -1467,14 +1467,14 @@ const ClaimFaucetRequest$json = {
   '1': 'ClaimFaucetRequest',
   '2': [
     {'1': 'destination', '3': 1, '4': 1, '5': 9, '10': 'destination'},
-    {'1': 'amount_btc', '3': 2, '4': 1, '5': 1, '8': {}, '10': 'amountBtc'},
+    {'1': 'amount_btc', '3': 2, '4': 1, '5': 1, '10': 'amountBtc'},
   ],
 };
 
 /// Descriptor for `ClaimFaucetRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List claimFaucetRequestDescriptor =
-    $convert.base64Decode('ChJDbGFpbUZhdWNldFJlcXVlc3QSIAoLZGVzdGluYXRpb24YASABKAlSC2Rlc3RpbmF0aW9uEi'
-        '0KCmFtb3VudF9idGMYAiABKAFCDrpICxIJIQAAAAAAAAAAUglhbW91bnRCdGM=');
+    $convert.base64Decode('ChJDbGFpbUZhdWNldFJlcXVlc3QSIAoLZGVzdGluYXRpb24YASABKAlSC2Rlc3RpbmF0aW9uEh'
+        '0KCmFtb3VudF9idGMYAiABKAFSCWFtb3VudEJ0Yw==');
 
 @$core.Deprecated('Use claimFaucetResponseDescriptor instead')
 const ClaimFaucetResponse$json = {
@@ -1521,7 +1521,6 @@ const SendTransactionRequest$json = {
     {'1': 'subtract_fee_from_address', '3': 14, '4': 1, '5': 9, '10': 'subtractFeeFromAddress'},
   ],
   '3': [SendTransactionRequest_DestinationsEntry$json],
-  '7': {},
   '9': [
     {'1': 8, '2': 9},
   ],
@@ -1553,12 +1552,7 @@ final $typed_data.Uint8List sendTransactionRequestDescriptor =
         '53YWxsZXRtYW5hZ2VyLnYxLkV4dGVybmFsSW5wdXRSDmV4dGVybmFsSW5wdXRzEiAKC3JlcGxh'
         'Y2VhYmxlGAsgASgIUgtyZXBsYWNlYWJsZRI5ChlzdWJ0cmFjdF9mZWVfZnJvbV9hZGRyZXNzGA'
         '4gASgJUhZzdWJ0cmFjdEZlZUZyb21BZGRyZXNzGj8KEURlc3RpbmF0aW9uc0VudHJ5EhAKA2tl'
-        'eRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAE6mwK6SJcCGpMBCgxzZW5kLm'
-        '91dHB1dHMSLHRoZSByZXF1ZXN0IG11c3QgaW5jbHVkZSBhdCBsZWFzdCBvbmUgb3V0cHV0GlVz'
-        'aXplKHRoaXMuZGVzdGluYXRpb25zKSA+IDAgfHwgdGhpcy5vcF9yZXR1cm5faGV4ICE9ICcnIH'
-        'x8IHNpemUodGhpcy5yYXdfb3V0cHV0cykgPiAwGn8KCXNlbmQuZmVlcxIydGhlIHJlcXVlc3Qg'
-        'Y2Fubm90IHNldCBib3RoIGZlZSByYXRlIGFuZCBmaXhlZCBmZWUaPnRoaXMuZmVlX3JhdGVfc2'
-        'F0X3Blcl92Ynl0ZSA8PSAwLjAgfHwgdGhpcy5maXhlZF9mZWVfc2F0cyA8PSAwSgQICBAJ');
+        'eRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAFKBAgIEAk=');
 
 @$core.Deprecated('Use sendTransactionResponseDescriptor instead')
 const SendTransactionResponse$json = {
@@ -1596,7 +1590,6 @@ const PreviewSendRequest$json = {
     {'1': 'fixed_fee_sats', '3': 11, '4': 1, '5': 3, '10': 'fixedFeeSats'},
   ],
   '3': [PreviewSendRequest_DestinationsEntry$json],
-  '7': {},
 };
 
 @$core.Deprecated('Use previewSendRequestDescriptor instead')
@@ -1622,10 +1615,7 @@ final $typed_data.Uint8List previewSendRequestDescriptor =
         'Y29pbl9vcmRlchgJIAEoDjIbLndhbGxldG1hbmFnZXIudjEuQ29pbk9yZGVyUgljb2luT3JkZX'
         'ISOQoZc3VidHJhY3RfZmVlX2Zyb21fYWRkcmVzcxgKIAEoCVIWc3VidHJhY3RGZWVGcm9tQWRk'
         'cmVzcxIkCg5maXhlZF9mZWVfc2F0cxgLIAEoA1IMZml4ZWRGZWVTYXRzGj8KEURlc3RpbmF0aW'
-        '9uc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAE6iQG6'
-        'SIUBGoIBCgxwcmV2aWV3LmZlZXMSMnRoZSByZXF1ZXN0IGNhbm5vdCBzZXQgYm90aCBmZWUgcm'
-        'F0ZSBhbmQgZml4ZWQgZmVlGj50aGlzLmZlZV9yYXRlX3NhdF9wZXJfdmJ5dGUgPD0gMC4wIHx8'
-        'IHRoaXMuZml4ZWRfZmVlX3NhdHMgPD0gMA==');
+        '9uc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAE=');
 
 @$core.Deprecated('Use previewSendResponseDescriptor instead')
 const PreviewSendResponse$json = {
