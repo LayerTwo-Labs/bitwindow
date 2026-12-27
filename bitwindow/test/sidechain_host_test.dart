@@ -5,14 +5,15 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
 import 'package:bitnames/bitnames_module.dart';
+import 'package:bitwindow/pages/chain_pages.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
-import 'package:bitwindow/pages/sidechains/parent_chain_header.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/modern_chain_home.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,10 +25,26 @@ import 'package:sail_ui/shell/shell.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:thunder/thunder_module.dart';
 import 'package:truthcoin/routing/router.dart' show MarketDetailRoute, MarketsTabRoute;
+import 'package:truthcoin/truthcoin_module.dart';
 import 'package:zside/zside_module.dart';
 
 import 'fake_sidechain_windows.dart';
+import 'modern_harness.dart' show testWalletData;
 import 'test_utils.dart';
+
+class _Downloads extends DownloadProvider {
+  final progress = <BinaryType, DownloadProgress>{};
+
+  _Downloads() : super(startTimer: false);
+
+  void show(DownloadProgress status) {
+    progress[status.binary] = status;
+    notifyListeners();
+  }
+
+  @override
+  DownloadProgress? statusFor(BinaryType binary) => progress[binary];
+}
 
 class _BitAssetsRPC extends BitAssetsRPC {
   _BitAssetsRPC() : super(binaryType: BinaryType.BINARY_TYPE_BITASSETS);
@@ -58,12 +75,15 @@ class _Window extends ChangeNotifier implements WindowProvider {
 List<AutoRoute> _tabRoutes() => [
   for (final name in {
     for (final module in hostedModules)
-      for (final route in shellTabRoutes(module)) route.routeName,
+      for (final route in embeddedTabRoutes(module)) route.routeName,
   })
-    AutoRoute(
-      page: PageInfo(name, builder: (_) => Text('page $name')),
-      initial: name == SidechainHomepageRoute.name,
-    ),
+    if (name == ChainMoreRoute.name)
+      AutoRoute(page: ChainMoreRoute.page)
+    else
+      AutoRoute(
+        page: PageInfo(name, builder: (_) => Text('page $name')),
+        initial: name == SidechainHomepageRoute.name,
+      ),
 ];
 
 /// A sidechain window with a text in place of each tab.
@@ -318,7 +338,7 @@ void main() {
               index: index,
               activeIndex: index.withdrawalExplorer,
               onSelect: (tab) => selected = tab,
-              trailing: SailText.secondary13('Total sidechain wealth: 2.13038800 BTC'),
+              trailing: SailText.secondary13('Total Sidechain Wealth: 2.13038800 BTC'),
             ),
           ],
         ),
@@ -329,7 +349,7 @@ void main() {
         'Withdrawal Explorer',
         'BMM',
       ]);
-      expect(find.text('Total sidechain wealth: 2.13038800 BTC'), findsOneWidget);
+      expect(find.text('Total Sidechain Wealth: 2.13038800 BTC'), findsOneWidget);
 
       await tester.tap(find.text('BMM'));
       expect(selected, index.bmm);
@@ -397,6 +417,7 @@ void main() {
           chainEvents: false,
         ),
       );
+      GetIt.I.registerSingleton<WalletReaderProvider>(WalletReaderProvider(appDir));
       (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setConnected(true);
     });
 
@@ -700,15 +721,7 @@ void main() {
 
       await tester.tap(find.text('File'));
       await tester.pumpAndSettle();
-      final inHeader = find.descendant(
-        of: find.byKey(const ValueKey('parent_chain_header')),
-        matching: find.text('Thunder'),
-      );
-      expect(
-        find.text('Thunder').evaluate().length,
-        inHeader.evaluate().length,
-        reason: 'the chain of the window is not in the list',
-      );
+      expect(find.text('Thunder'), findsNothing, reason: 'the chain of the window is not in the list');
       await tester.tap(find.text('BitAssets'));
       await tester.pumpAndSettle();
       expect(windows.chains, ['BitAssets']);
@@ -740,99 +753,103 @@ void main() {
       expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget, reason: 'the keys skip the dimmed tabs');
     });
 
-    testWidgets('Classic shows no parent chain header', (tester) async {
-      await pumpWindow(tester, style: SailThemeStyle.classic);
+    Finder navPage(ShellPage page) => find.byKey(ValueKey('chain_page_${page.name}'));
 
-      expect(find.byKey(const ValueKey('parent_chain_header')), findsNothing);
-      expect(find.text('Your Thunder balance'), findsNothing);
-    });
-
-    testWidgets('a running chain shows the parent chain header on its own tabs, and not on Parent Chain', (
-      tester,
-    ) async {
+    testWidgets('a modern window has a side nav with the pages of the chain, and no big tabs', (tester) async {
+      GetIt.I.get<BitAssetsRPC>().connected = true;
       await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
 
-      final header = find.byKey(const ValueKey('parent_chain_header'));
-      expect(header, findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('Your Thunder balance')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('Deposits on the way')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('Your withdrawals')), findsOneWidget);
+      expect(find.byType(QtTab), findsNothing);
+      expect(find.byKey(const ValueKey('chain_status_bar')), findsNothing);
+      expect(tester.widget<ChainPageItem>(navPage(ShellPage.home)).selected, isTrue);
 
-      await tester.tap(find.text('Parent Chain'));
+      await tester.tap(navPage(ShellPage.activity));
       await tester.pumpAndSettle();
-      expect(header, findsNothing);
+      expect(find.text('page ${ChainActivityRoute.name}'), findsOneWidget);
+
+      await tester.tap(navPage(ShellPage.more));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChainMorePage), findsOneWidget);
+      expect(tester.widget<ChainPageItem>(navPage(ShellPage.more)).selected, isTrue);
+
+      await tester.tap(find.text('BitAssets'));
+      expect(windows.chains, ['BitAssets']);
+      await tester.tap(find.text('All Sidechains'));
+      expect(windows.shownSidechains, 1);
     });
 
-    testWidgets('the header holds the balance, so Home hides its balance card; Classic and Parent Chain keep it', (
-      tester,
-    ) async {
-      Set<String> hidden() => tester.widget<HomepageHidden>(find.byType(HomepageHidden)).ids;
-
+    Future<void> openMore(WidgetTester tester) async {
       await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
-      expect(hidden(), {'balance_card'});
-
-      await tester.tap(find.text('Parent Chain'));
+      await tester.tap(navPage(ShellPage.more));
       await tester.pumpAndSettle();
-      expect(hidden(), isEmpty);
+    }
 
-      await pumpWindow(tester, style: SailThemeStyle.classic);
-      expect(hidden(), isEmpty);
-    });
-
-    testWidgets('the header shows Pending only when the pending balance is not zero', (tester) async {
-      final balance = GetIt.I.get<BalanceProvider>();
-      final thunder = GetIt.I.get<ThunderRPC>();
-      balance.setBalance(thunder, 1, 0);
-      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
-
-      final header = find.byKey(const ValueKey('parent_chain_header'));
-      expect(find.descendant(of: header, matching: find.text('Pending')), findsNothing);
-
-      balance.setBalance(thunder, 1, 0.5);
+    testWidgets('a failed stop on More shows its error', (tester) async {
+      await openMore(tester);
+      await tester.tap(find.text('Stop Thunder'));
       await tester.pumpAndSettle();
-      expect(find.descendant(of: header, matching: find.text('Pending')), findsOneWidget);
-
-      balance.setBalance(thunder, 1.5, 0);
-      await tester.pumpAndSettle();
-      expect(find.descendant(of: header, matching: find.text('Pending')), findsNothing);
+      expect(find.textContaining('Could not stop Thunder'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
     });
 
-    testWidgets('the header shows a dash for deposits before the slot list loads', (tester) async {
-      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
-
-      final header = find.byKey(const ValueKey('parent_chain_header'));
-      expect(find.descendant(of: header, matching: find.text(unknownFigure)), findsWidgets);
-    });
-
-    testWidgets('the header wraps in a narrow window and does not overflow', (tester) async {
-      await pumpWindow(tester, size: const Size(700, 1024), style: SailThemeStyle.bitwindowV2);
-
-      expect(find.byKey(const ValueKey('parent_chain_header')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      expect(
-        tester.getTopLeft(find.text('Deposits on the way')).dy,
-        greaterThan(tester.getTopLeft(find.text('Your Thunder balance')).dy),
-        reason: 'the figures move under the balance',
-      );
-    });
-
-    testWidgets('Withdraw in the header opens Withdraw from Sidechain under Parent Chain', (tester) async {
-      transferView.value = 1;
-      addTearDown(() => transferView.value = 0);
-      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
-
-      await tester.tap(find.widgetWithText(SailButton, 'Withdraw'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
-      expect(transferView.value, 0);
-    });
-
-    testWidgets('a stopped chain shows no parent chain header', (tester) async {
+    testWidgets('More shows the progress of a download', (tester) async {
+      final downloads = _Downloads();
+      GetIt.I.registerSingleton<DownloadProvider>(downloads);
       run(false);
-      await pumpWindow(tester);
+      await openMore(tester);
+      expect(find.text('Download Thunder'), findsOneWidget);
+      downloads.show(const DownloadProgress(binary: BinaryType.BINARY_TYPE_THUNDER, mbDownloaded: 62, mbTotal: 100));
+      await tester.pump();
+      expect(find.text('Download Thunder'), findsNothing);
+      expect(find.textContaining('62%'), findsOneWidget);
+    });
 
-      expect(find.byKey(const ValueKey('parent_chain_header')), findsNothing);
+    testWidgets('a tab under More keeps More selected, also from the arguments of the window', (tester) async {
+      await pumpWindow(tester, tab: const ConsoleTabRoute(), style: SailThemeStyle.bitwindowV2);
+      expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+      expect(tester.widget<ChainPageItem>(navPage(ShellPage.more)).selected, isTrue);
+    });
+
+    testWidgets('a narrow modern window has the tab bar', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(420, 800);
+      addTearDown(tester.view.reset);
+      await pumpWindow(tester, size: const Size(420, 800), style: SailThemeStyle.bitwindowV2);
+
+      expect(find.byType(ModernSideNav), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('phone_tab_more')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChainMorePage), findsOneWidget);
+      await tester.tap(find.text('Sidechains'));
+      expect(windows.shownSidechains, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a wallet with no seed sees no wallet page in the window', (tester) async {
+      GetIt.I.get<WalletReaderProvider>()
+        ..wallets = [testWalletData('w5', 'Vault', seedless: true)]
+        ..activeWalletId = 'w5';
+      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
+      expect(find.byType(SeedlessCard), findsOneWidget);
+      await tester.tap(navPage(ShellPage.activity));
+      await tester.pumpAndSettle();
+      expect(find.byType(SeedlessCard), findsOneWidget);
+      await tester.tap(navPage(ShellPage.more));
+      await tester.pumpAndSettle();
+      expect(find.byType(SeedlessCard), findsNothing);
+      expect(homepageEditable(tester.element(find.byType(HostedChainView)), ThunderModule()), isFalse);
+
+      await pumpWindow(tester, style: SailThemeStyle.classic);
+      expect(find.byType(SeedlessCard), findsNothing);
+      expect(homepageEditable(tester.element(find.byType(HostedChainView)), ThunderModule()), isTrue);
+    });
+
+    testWidgets('a Modern homepage has an editor only when a widget can go on it', (tester) async {
+      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
+      final context = tester.element(find.byType(HostedChainView));
+      expect(homepageEditable(context, ThunderModule()), isFalse);
+      expect(homepageEditable(context, TruthcoinModule()), isTrue);
     });
 
     testWidgets('Parent Chain opens Transfer, and its row opens Withdrawal Explorer and BMM', (tester) async {
@@ -906,7 +923,7 @@ void main() {
         tester.widget<SailButton>(find.byKey(const ValueKey('chain_stopped_start'))).variant,
         ButtonVariant.primary,
       );
-      expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'View logs')).variant, ButtonVariant.link);
+      expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'View Logs')).variant, ButtonVariant.link);
     });
 
     testWidgets('a chain that starts shows the starting card, not the homepage, until it runs', (tester) async {
@@ -920,7 +937,7 @@ void main() {
 
       expect(find.text('Thunder is starting'), findsOneWidget);
       expect(find.byKey(const ValueKey('chain_stopped_start')), findsNothing);
-      expect(find.widgetWithText(SailButton, 'View logs'), findsOneWidget);
+      expect(find.widgetWithText(SailButton, 'View Logs'), findsOneWidget);
       expect(tester.widget<QtTab>(find.widgetWithText(QtTab, 'Home')).onTap, isNull);
 
       (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setInitializing(false);
@@ -964,6 +981,195 @@ void main() {
         find.byWidgetPredicate((w) => w is SailButton && w.icon == SailSVGAsset.ellipsisVertical),
       );
       expect(menu.height, lessThan(deposit.height + 4), reason: 'the menu button is about as tall as the others');
+    });
+  });
+
+  group('embedded chain', () {
+    late Directory appDir;
+    late ChainRail rail;
+    late _WindowRouter router;
+
+    setUp(() async {
+      await GetIt.I.reset();
+      appDir = await Directory.systemTemp.createTemp('embedded-chain');
+      router = _WindowRouter();
+      rail = ChainRail()..inUse = true;
+      GetIt.I.registerSingleton<ChainRail>(rail);
+      GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
+      GetIt.I.registerSingleton<WindowProvider>(_Window(appDir));
+      GetIt.I.registerSingleton<SidechainWindows>(FakeSidechainWindows()..rail = rail);
+      GetIt.I.registerSingleton<WalletReaderProvider>(WalletReaderProvider(appDir));
+      GetIt.I.registerSingleton<SidechainProvider>(_Slots());
+      GetIt.I.registerSingleton<OrchestratorRPC>(MockOrchestratorRPC());
+      GetIt.I.registerSingleton<ThunderRPC>(MockThunderRPC()..setConnected(true));
+      GetIt.I.registerSingleton<BinaryProvider>(
+        // ignore: invalid_use_of_visible_for_testing_member
+        BinaryProvider.test(appDir: appDir, binaries: [Thunder()]),
+      );
+      GetIt.I.registerSingleton<SyncProvider>(SyncProvider(startTimer: false));
+      GetIt.I.registerSingleton<BalanceProvider>(BalanceProvider(connections: [GetIt.I.get<ThunderRPC>()]));
+      await registerTestDependencies();
+      if (!GetIt.I.isRegistered<NotificationProvider>()) {
+        GetIt.I.registerSingleton<NotificationProvider>(NotificationProvider());
+      }
+      GetIt.I.registerSingleton<HostedChains>(
+        HostedChains(
+          binaries: GetIt.I.get<BinaryProvider>(),
+          modules: const [],
+          applicationDir: appDir,
+          log: GetIt.I.get<Logger>(),
+          navigatorFor: (module) => HostChainNavigator(module.chain, () => router),
+          chainEvents: false,
+        ),
+      );
+    });
+
+    tearDown(() async {
+      await GetIt.I.reset();
+      await appDir.delete(recursive: true);
+    });
+
+    Future<void> pumpEmbedded(WidgetTester tester, {ShellPage page = ShellPage.home, bool phone = false}) async {
+      SailStyleValues.phoneLayoutOverride = phone;
+      addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(minutes: 2));
+      });
+      await tester.binding.setSurfaceSize(phone ? const Size(390, 700) : const Size(1200, 800));
+      await rail.openPage('thunder', page);
+      await tester.pumpWidget(
+        EmbeddedChain(
+          child: SidechainWindowApp(
+            arguments: rail.request!,
+            log: GetIt.I.get<Logger>(),
+            router: router,
+            look: SailAppLook(
+              theme: SailThemeValues.light,
+              font: SailFontValues.inter,
+              fontScale: 1,
+              style: SailThemeStyle.bitwindowV2,
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 200 && find.byType(HostedChainView).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    for (final phone in [false, true]) {
+      testWidgets('Home shows no nav and no status bar of its own, ${phone ? 'phone' : 'desktop'}', (tester) async {
+        await pumpEmbedded(tester, phone: phone);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
+        expect(find.byType(TopNav), findsNothing);
+        expect(find.byKey(const ValueKey('chain_status_bar')), findsNothing);
+        expect(rail.chainPage, ShellPage.home);
+      });
+    }
+
+    testWidgets('the nav opens Activity, also while the node does not run', (tester) async {
+      (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setConnected(false);
+      await pumpEmbedded(tester, page: ShellPage.activity);
+
+      expect(find.text('page ${ChainActivityRoute.name}'), findsOneWidget);
+      expect(find.byType(ChainStoppedCard), findsNothing);
+      expect(rail.chainPage, ShellPage.activity);
+    });
+
+    testWidgets('More holds the tools of the chain, and stays selected on the tool it opens', (tester) async {
+      await pumpEmbedded(tester, page: ShellPage.more);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('chain_status_bar')), findsOneWidget);
+      for (final label in [
+        'Explorer',
+        'Throughput',
+        'Console',
+        'Settings',
+        'Withdrawal Explorer',
+        'BMM',
+        'Stop Thunder',
+        'Node Settings',
+        'View Logs',
+        'Debug Window',
+      ]) {
+        expect(find.byKey(ValueKey('more_$label')), findsOneWidget, reason: label);
+      }
+
+      await tester.ensureVisible(find.byKey(const ValueKey('more_Console')));
+      await tester.tap(find.byKey(const ValueKey('more_Console')));
+      await tester.pumpAndSettle();
+      expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+      expect(rail.chainPage, ShellPage.more);
+    });
+
+    testWidgets('a wallet with no seed opens no page of another wallet, but keeps the tools', (tester) async {
+      final wallets = GetIt.I.get<WalletReaderProvider>();
+      await pumpEmbedded(tester);
+      final homepage = GetIt.I.get<SidechainHomepageProvider>()..startEdit();
+      expect(homepage.editing, isTrue);
+      wallets
+        ..wallets = [testWalletData('w5', 'Vault', seedless: true)]
+        ..activeWalletId = 'w5'
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Vault has no seed on this computer'), findsOneWidget);
+      expect(homepage.editing, isFalse, reason: 'the card covers the Done button');
+      for (final (page, shown) in [(ShellPage.activity, false), (ShellPage.more, true)]) {
+        await rail.openPage('thunder', page);
+        await tester.pumpAndSettle();
+        expect(find.byType(SeedlessCard), shown ? findsNothing : findsOneWidget, reason: '$page');
+      }
+      for (final (label, blocked) in [('Throughput', false), ('Transfer', true)]) {
+        await rail.openPage('thunder', ShellPage.more);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(ValueKey('more_$label')));
+        await tester.tap(find.byKey(ValueKey('more_$label')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SeedlessCard), blocked ? findsOneWidget : findsNothing, reason: label);
+      }
+    });
+
+    testWidgets('the buttons of a stopped chain block a second tap', (tester) async {
+      (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setConnected(false);
+      await pumpEmbedded(tester);
+      final buttons = find.descendant(of: find.byType(ChainStoppedCard), matching: find.byType(ModernTaskButton));
+      expect(buttons, findsWidgets);
+      expect(find.descendant(of: find.byType(ChainStoppedCard), matching: find.byType(SailButton)), findsNothing);
+    });
+
+    testWidgets('a page over the chain mutes the tab keys of the chain', (tester) async {
+      await pumpEmbedded(tester);
+      Future<void> next() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      rail.showOver(const SizedBox());
+      await tester.pumpAndSettle();
+      await next();
+      expect(rail.chainPage, ShellPage.home);
+
+      rail.closeOver();
+      await tester.pumpAndSettle();
+      await next();
+      expect(rail.chainPage, isNot(ShellPage.home));
+    });
+
+    testWidgets('the nav changes the page of the open chain', (tester) async {
+      await pumpEmbedded(tester);
+
+      await rail.openPage('thunder', ShellPage.more);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('more_Console')), findsOneWidget);
+      expect(rail.chainPage, ShellPage.more);
     });
   });
 
