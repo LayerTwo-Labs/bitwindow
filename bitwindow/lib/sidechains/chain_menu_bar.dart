@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
@@ -45,7 +46,7 @@ List<PlatformMenuItem> chainMenus({
         ]),
         group([
           item('All Sidechains', () => unawaited(windows.showSidechains())),
-          if (others.isEmpty) item('No other sidechains running', null),
+          if (others.isEmpty) item('No Other Sidechains Running', null),
           for (final entry in others)
             item(
               entry.problem == null ? entry.module.chain.name : '${entry.module.chain.name} (failed to start)',
@@ -99,10 +100,12 @@ List<PlatformMenuItem> chainMenus({
           if (module.hasConfEditor) item('Edit Configuration', model.editConf),
           item(
             'Edit Home Page',
-            whenRunning(() {
-              open(index.homepage);
-              model.editHomepage();
-            }),
+            homepageEditable(context, module)
+                ? whenRunning(() {
+                    open(index.homepage);
+                    model.editHomepage();
+                  })
+                : null,
           ),
         ]),
         group([item('Options...', whenRunning(() => open(index.settings)))]),
@@ -113,11 +116,11 @@ List<PlatformMenuItem> chainMenus({
       menus: [
         group([
           item(
-            'Debug window',
+            'Debug Window',
             () => unawaited(model.openDebugWindow(context)),
             shortcut: const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true),
           ),
-          item('Command-line options', null),
+          item('Command-Line Options', null),
         ]),
         group([item('About $name', () => unawaited(showChainAbout(context, model.chain)))]),
         group([
@@ -174,6 +177,7 @@ class _ChainMenuBarState extends State<ChainMenuBar> {
     final editing = GetIt.I.get<SidechainHomepageProvider>().editing;
     final key = [
       editing,
+      homepageEditable(context, model.module),
       model.running,
       model.starting,
       model.chain.isDownloaded,
@@ -187,42 +191,66 @@ class _ChainMenuBarState extends State<ChainMenuBar> {
   }
 }
 
-/// Shows the hash calculator in a dialog.
-Future<void> showHashCalculator(BuildContext context) => showThemedDialog(
-  context: context,
-  builder: (context) => const SailDialog(
-    title: 'Hash Calculator',
-    maxWidth: 900,
-    maxHeight: 720,
-    withCloseButton: true,
-    child: HashCalculator(),
-  ),
-);
+/// Shows the hash calculator.
+Future<void> showHashCalculator(BuildContext context) => context.sailTheme.isClassic
+    ? showThemedDialog(
+        context: context,
+        builder: (context) => const SailDialog(
+          title: 'Hash Calculator',
+          maxWidth: 900,
+          maxHeight: 720,
+          withCloseButton: true,
+          child: HashCalculator(),
+        ),
+      )
+    : pushModernTool(context, const HashCalculator());
 
 /// Shows the name, version and source of [chain].
-Future<void> showChainAbout(BuildContext context, Sidechain chain) => showThemedDialog(
-  context: context,
-  builder: (context) => SailDialog(
-    title: 'About ${chain.name}',
-    maxWidth: 520,
-    maxHeight: 360,
-    withCloseButton: true,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SailText.primary13(chain.description),
-        const SizedBox(height: SailStyleValues.padding12),
-        SailText.secondary13('Version ${chain.version} · sidechain slot ${chain.slot}'),
-        const SizedBox(height: SailStyleValues.padding12),
-        SailText.secondary12(chain.repoUrl),
-        const SizedBox(height: SailStyleValues.padding08),
-        SailButton(
-          label: 'View source code',
-          variant: ButtonVariant.link,
-          onPressed: () => openUrl(Uri.parse(chain.repoUrl)),
+Future<void> showChainAbout(BuildContext context, Sidechain chain) => !context.sailTheme.isClassic
+    ? ModernColumns.show(
+        context,
+        id: 'chain_about',
+        (context, close) => ModernPanel(
+          title: 'About ${chain.name}',
+          close: close,
+          children: [
+            ModernText(chain.description, maxLines: 12),
+            const SizedBox(height: 8),
+            ModernValueRow('Version', chain.version),
+            ModernValueRow('Sidechain Slot', '${chain.slot}'),
+            ModernRow(
+              icon: SailSVGAsset.externalLink,
+              title: 'View Source Code',
+              subtitle: chain.repoUrl,
+              subtitleLines: 3,
+              onTap: () => openUrl(Uri.parse(chain.repoUrl)),
+            ),
+          ],
         ),
-      ],
-    ),
-  ),
-);
+      )
+    : showThemedDialog(
+        context: context,
+        builder: (context) => SailDialog(
+          title: 'About ${chain.name}',
+          maxWidth: 520,
+          maxHeight: 360,
+          withCloseButton: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SailText.primary13(chain.description),
+              const SizedBox(height: SailStyleValues.padding12),
+              SailText.secondary13('Version ${chain.version} · sidechain slot ${chain.slot}'),
+              const SizedBox(height: SailStyleValues.padding12),
+              SailText.secondary12(chain.repoUrl),
+              const SizedBox(height: SailStyleValues.padding08),
+              SailButton(
+                label: 'View Source Code',
+                variant: ButtonVariant.link,
+                onPressed: () => openUrl(Uri.parse(chain.repoUrl)),
+              ),
+            ],
+          ),
+        ),
+      );

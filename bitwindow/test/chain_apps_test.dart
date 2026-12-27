@@ -55,7 +55,7 @@ void main() {
       final parsed = LaunchArgs.parse(args);
       expect(parsed.chain, 'thunder');
       expect(parsed.request, request);
-      expect(LaunchArgs.parse(showSidechainsArgs).show, showSidechainsPage);
+      expect(LaunchArgs.parse(showSidechainsArgs()).show, showSidechainsPage);
     });
   });
 

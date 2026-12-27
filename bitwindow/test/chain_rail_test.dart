@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+import 'modern_harness.dart';
 
 class _Binaries extends ChangeNotifier implements BinaryProvider {
   final Set<BinaryType> up = {};
@@ -51,8 +55,9 @@ Binary _installed(Binary base) => base.copyWith(
   ),
 );
 
-SailThemeData _theme(SailThemeStyle style) =>
-    SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style);
+SailThemeData _theme(SailThemeStyle style, {bool dark = false}) => dark
+    ? SailThemeData.darkTheme(SailColorScheme.orange, true, SailFontValues.inter, style)
+    : SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style);
 
 class _Backend extends ChangeNotifier implements BackendStateProvider {
   @override
@@ -89,6 +94,7 @@ class _Sidechains extends ChangeNotifier implements SidechainProvider {
 void main() {
   late _Binaries binaries;
   late ChainRail rail;
+  late ShellPage? l1Page;
   late _Conf conf;
   late _Sidechains activation;
 
@@ -103,21 +109,36 @@ void main() {
     activation = _Sidechains();
     GetIt.I.registerSingleton<SidechainProvider>(activation);
     rail = ChainRail();
+    GetIt.I.registerSingleton<ChainRail>(rail);
+    l1Page = ShellPage.home;
   });
 
   tearDown(() => GetIt.I.reset());
 
-  Future<void> pumpRail(WidgetTester tester, {bool sidechains = true}) async {
+  Future<void> pumpRail(WidgetTester tester, {bool sidechains = true, bool locked = false, bool dark = false}) async {
+    final actions = ChainNavActions(
+      rail: rail,
+      l1Page: () => l1Page,
+      openL1: (page) {
+        l1Page = page;
+        rail.showL1();
+      },
+      openDrivechain: () {
+        l1Page = null;
+        rail.showL1();
+      },
+    );
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: SailTheme(
-          data: _theme(SailThemeStyle.bitwindowV2),
+          data: _theme(SailThemeStyle.bitwindowV2, dark: dark),
           child: Scaffold(
             body: ChainRailLayout(
-              rail: rail,
+              actions: actions,
               sidechains: sidechains,
+              locked: locked,
               child: const Center(child: Text('page')),
             ),
           ),
@@ -130,24 +151,26 @@ void main() {
   Finder tile(String key) => find.descendant(of: item(key), matching: find.byKey(const ValueKey('chain_rail_tile')));
   Finder label(String key, String text) => find.descendant(of: item(key), matching: find.text(text));
 
+  double rowTop(WidgetTester tester, Sidechain chain) => tester.getTopLeft(item(chain.registryKey)).dy;
+
   testWidgets('the rail has a fixed width, and the page fills the rest', (tester) async {
     await pumpRail(tester);
 
-    final railSize = tester.getSize(find.byKey(const ValueKey('chain_rail')));
-    expect(railSize.width, chainRailWidth);
-    expect(tester.getCenter(find.text('page')).dx, closeTo(chainRailWidth + (1200 - chainRailWidth) / 2, 1));
+    final railSize = tester.getSize(find.byKey(const ValueKey('modern_side_nav')));
+    expect(railSize.width, modernNavWidth);
+    expect(tester.getCenter(find.text('page')).dx, closeTo(modernNavWidth + (1200 - modernNavWidth) / 2, 1));
   });
 
-  testWidgets('each chain shows its name under a 40 px tile, centered', (tester) async {
+  testWidgets('each chain shows its name beside a 40 px tile, on its centre line', (tester) async {
     await pumpRail(tester);
     final thunder = Thunder().registryKey;
 
     expect(tester.getSize(tile(thunder)), const Size(40, 40));
     final tileRect = tester.getRect(tile(thunder));
     final labelRect = tester.getRect(label(thunder, 'Thunder'));
-    expect(labelRect.top, greaterThanOrEqualTo(tileRect.bottom));
-    expect(labelRect.center.dx, closeTo(tileRect.center.dx, 1));
-    expect(tester.widget<Text>(label(thunder, 'Thunder')).style!.fontSize, 11);
+    expect(labelRect.left, greaterThanOrEqualTo(tileRect.right));
+    expect(labelRect.center.dy, closeTo(tileRect.center.dy, 1));
+    expect(tester.widget<Text>(label(thunder, 'Thunder')).style!.fontSize, 16);
   });
 
   testWidgets('L1 is named after the coin of the network', (tester) async {
@@ -184,11 +207,11 @@ void main() {
 
   testWidgets('the rail holds only chains: no pickers, soft forks, deposit or run buttons', (tester) async {
     await pumpRail(tester);
-    final rail = find.byKey(const ValueKey('chain_rail'));
+    final rail = find.byKey(const ValueKey('modern_side_nav'));
 
     expect(find.descendant(of: rail, matching: find.byType(SailDropdownButton<String>)), findsNothing);
     expect(find.descendant(of: rail, matching: find.byType(SailButton)), findsNothing);
-    expect(find.descendant(of: rail, matching: find.text('Soft forks')), findsNothing);
+    expect(find.descendant(of: rail, matching: find.text('Soft Forks')), findsNothing);
     expect(find.descendant(of: rail, matching: find.text('Network')), findsNothing);
     final keys = [
       for (final widget in tester.widgetList(find.descendant(of: rail, matching: find.byWidgetPredicate((_) => true))))
@@ -222,31 +245,35 @@ void main() {
     expect(chainColor(BinaryType.BINARY_TYPE_UNSPECIFIED), isNull);
   });
 
-  testWidgets('a chain icon in the rail has the chain colour, and a chain that is not installed is dimmed', (
-    tester,
-  ) async {
-    await pumpRail(tester);
+  for (final dark in [false, true]) {
+    testWidgets('a chain icon in the rail has the chain colour, and a chain that is not installed is grey, '
+        '${dark ? 'dark' : 'light'}', (tester) async {
+      await pumpRail(tester, dark: dark);
+      final colors = _theme(SailThemeStyle.bitwindowV2, dark: dark).colors;
 
-    ColorFilter? iconFilter(Sidechain chain) {
-      final picture = tester.widget(
-        find
-            .descendant(
-              of: item(chain.registryKey),
-              matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
-            )
-            .first,
-      );
-      return (picture as dynamic).colorFilter as ColorFilter?;
-    }
+      ColorFilter? iconFilter(Sidechain chain) {
+        final picture = tester.widget(
+          find
+              .descendant(
+                of: item(chain.registryKey),
+                matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
+              )
+              .first,
+        );
+        return (picture as dynamic).colorFilter as ColorFilter?;
+      }
 
-    for (final chain in [Thunder(), BitNames(), BitAssets()]) {
-      expect(iconFilter(chain), ColorFilter.mode(chainColor(chain.type)!, BlendMode.srcIn));
-    }
-    double opacity(Sidechain chain) =>
-        tester.widget<Opacity>(find.descendant(of: item(chain.registryKey), matching: find.byType(Opacity))).opacity;
-    expect(opacity(Thunder()), 1);
-    expect(opacity(BitAssets()), 0.45);
-  });
+      final context = tester.element(item(Thunder().registryKey));
+      for (final chain in [Thunder(), BitNames()]) {
+        expect(iconFilter(chain), ColorFilter.mode(iconTint(context, chainColor(chain.type))!, BlendMode.srcIn));
+      }
+      expect(iconFilter(BitAssets()), ColorFilter.mode(colors.textSecondary, BlendMode.srcIn));
+      double luminance(Color c) => c.computeLuminance() + 0.05;
+      final (icon, back) = (luminance(colors.textSecondary), luminance(colors.background));
+      expect(max(icon, back) / min(icon, back), greaterThanOrEqualTo(3));
+      expect(find.descendant(of: item(BitAssets().registryKey), matching: find.byType(Opacity)), findsNothing);
+    });
+  }
 
   List<SailStatusTone> tones(WidgetTester tester, String key) => [
     for (final dot in tester.widgetList<SailStatusDot>(
@@ -329,53 +356,58 @@ void main() {
     expect(item(BitAssets().registryKey), findsNothing);
   });
 
-  testWidgets('the L1 top bar holds the wallet picker at the start, and the network picker before the end', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    const routes = [TopNavRoute(label: 'Overview', icon: SailSVGAsset.house)];
-    final router = RootStackRouter.build(
-      routes: [
-        NamedRouteDef(
-          name: 'HomeRoute',
-          initial: true,
-          builder: (context, data) => AutoTabsRouter(
-            routes: const [NamedRoute('OverviewRoute')],
-            builder: (context, child) => Scaffold(
-              body: Column(
-                children: [
-                  const RailL1TopNav(
-                    routes: routes,
-                    locked: false,
-                    wallet: Text('wallet picker'),
-                    network: Text('network picker'),
-                    end: Text('end'),
-                  ),
-                  Expanded(child: child),
-                ],
-              ),
-            ),
-          ),
-          children: [NamedRouteDef(name: 'OverviewRoute', builder: (_, _) => const SizedBox())],
-        ),
-      ],
-    );
-    await tester.pumpWidget(
-      SailTheme(
-        data: _theme(SailThemeStyle.bitwindowV2),
-        child: MaterialApp.router(routerConfig: router.config()),
-      ),
-    );
-    await tester.pump();
+  Finder page(ShellPage page) => find.byKey(ValueKey('chain_page_${page.name}'));
 
-    double left(String text) => tester.getTopLeft(find.text(text)).dx;
-    expect(left('wallet picker'), lessThan(left('Overview')));
-    expect(left('Overview'), lessThan(left('network picker')));
-    expect(left('network picker'), lessThan(left('end')));
+  ShellPage selectedPage(WidgetTester tester) =>
+      tester.widgetList<ChainPageItem>(find.byType(ChainPageItem)).singleWhere((item) => item.selected).page;
+
+  testWidgets('the open chain alone shows its pages, under its row', (tester) async {
+    await pumpRail(tester);
+    expect(find.byType(ChainPageItem), findsNWidgets(ShellPage.values.length));
+    expect(selectedPage(tester), ShellPage.home);
+    expect(tester.getTopLeft(page(ShellPage.more)).dy, lessThan(tester.getTopLeft(item('drivechain')).dy));
+
+    await tester.tap(find.text('Thunder'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChainPageItem), findsNWidgets(ShellPage.values.length));
+    expect(tester.getTopLeft(page(ShellPage.home)).dy, greaterThan(rowTop(tester, Thunder())));
+    expect(tester.getTopLeft(page(ShellPage.more)).dy, lessThan(rowTop(tester, BitNames())));
   });
 
-  double rowTop(WidgetTester tester, Sidechain chain) => tester.getTopLeft(item(chain.registryKey)).dy;
+  testWidgets('a change of chain keeps the page', (tester) async {
+    await pumpRail(tester);
+
+    await tester.tap(page(ShellPage.activity));
+    await tester.tap(find.text('Thunder'));
+    await tester.pumpAndSettle();
+    expect(rail.chainPage, ShellPage.activity);
+    expect(selectedPage(tester), ShellPage.activity);
+
+    await tester.tap(find.text('eCash'));
+    await tester.pumpAndSettle();
+    expect(l1Page, ShellPage.activity);
+  });
+
+  testWidgets('Drivechain has no pages, and a chain opened from it starts at Home', (tester) async {
+    await pumpRail(tester);
+
+    await tester.tap(find.text('Drivechain'));
+    rail.chainPage = ShellPage.more;
+    await tester.pumpAndSettle();
+    expect(find.byType(ChainPageItem), findsNothing);
+
+    await tester.tap(find.text('Thunder'));
+    await tester.pumpAndSettle();
+    expect(rail.chainPage, ShellPage.home);
+  });
+
+  testWidgets('a locked nav ignores a tap', (tester) async {
+    await pumpRail(tester, locked: true);
+
+    await tester.tap(find.text('Thunder'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(rail.chain, isNull);
+  });
 
   testWidgets('regtest shows every sidechain, active or not', (tester) async {
     conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
@@ -412,6 +444,48 @@ void main() {
     expect(rail.chain, isNull);
   });
 
+  test('a move to another page closes the page over it', () async {
+    rail.inUse = true;
+    for (final move in [
+      () async => rail.showL1(),
+      () => rail.show({'chain': 'thunder'}),
+      () async => rail.closeOver(),
+    ]) {
+      rail.showOver(const SizedBox());
+      expect(rail.over, isNotNull);
+      await move();
+      expect(rail.over, isNull);
+    }
+  });
+
+  testWidgets('a tool page shows beside the side nav, and over the window without it', (tester) async {
+    late BuildContext context;
+    await pumpModern(
+      tester,
+      Builder(
+        builder: (c) {
+          context = c;
+          return const SizedBox();
+        },
+      ),
+    );
+    rail
+      ..inUse = true
+      ..sideNav = true;
+    const tool = SizedBox(key: ValueKey('tool'));
+    unawaited(pushModernTool(context, tool));
+    await tester.pumpAndSettle();
+    expect(rail.over, tool);
+    expect(find.byWidget(tool), findsNothing);
+
+    rail
+      ..closeOver()
+      ..sideNav = false;
+    unawaited(pushModernTool(context, tool));
+    await tester.pumpAndSettle();
+    expect(find.byWidget(tool), findsOneWidget);
+  });
+
   test('the rail tells its listeners only when the chain changes', () async {
     var changes = 0;
     rail.addListener(() => changes++);
@@ -423,47 +497,5 @@ void main() {
 
     expect(changes, 2);
     expect(rail.chain, isNull);
-  });
-
-  for (final (style, shown) in [(SailThemeStyle.bitwindowV2, true), (SailThemeStyle.classic, false)]) {
-    testWidgets('the ${style.name} look ${shown ? 'shows' : 'does not show'} the rail on a desktop', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      late bool result;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: SailTheme(
-            data: _theme(style),
-            child: Builder(
-              builder: (context) {
-                result = chainRailShown(context);
-                return const SizedBox();
-              },
-            ),
-          ),
-        ),
-      );
-      expect(result, shown);
-    });
-  }
-
-  testWidgets('a phone does not show the rail', (tester) async {
-    SailStyleValues.phoneLayoutOverride = true;
-    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
-    late bool result;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SailTheme(
-          data: _theme(SailThemeStyle.bitwindowV2),
-          child: Builder(
-            builder: (context) {
-              result = chainRailShown(context);
-              return const SizedBox();
-            },
-          ),
-        ),
-      ),
-    );
-    expect(result, isFalse);
   });
 }

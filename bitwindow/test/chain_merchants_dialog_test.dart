@@ -17,7 +17,7 @@ void main() {
 
   for (final size in const [Size(1200, 600), Size(1024, 700)]) {
     testWidgets('the dialog fits a ${size.width.toInt()}x${size.height.toInt()} window', (tester) async {
-      await tester.pumpSailPage(const Center(child: ChainMerchantsDialog()));
+      await tester.pumpClassicPage(const Center(child: ChainMerchantsDialog()));
       await tester.binding.setSurfaceSize(size);
       await tester.pumpAndSettle();
 
@@ -32,7 +32,7 @@ void main() {
   }
 
   testWidgets('each name is in line with its description', (tester) async {
-    await tester.pumpSailPage(const Center(child: ChainMerchantsDialog()));
+    await tester.pumpClassicPage(const Center(child: ChainMerchantsDialog()));
     await tester.pumpAndSettle();
 
     for (final merchant in ChainMerchantsDialog.merchants) {

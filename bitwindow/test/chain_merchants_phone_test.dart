@@ -23,7 +23,7 @@ void main() {
     addTearDown(() => openUrlProcessRunner = Process.run);
     SailStyleValues.phoneLayoutOverride = true;
     await loadBundledFonts();
-    await tester.pumpSailPage(const ChainMerchantsDialog());
+    await tester.pumpClassicPage(const ChainMerchantsDialog());
     await tester.binding.setSurfaceSize(const Size(390, 800));
     await tester.pumpAndSettle();
 
@@ -44,14 +44,14 @@ void main() {
   });
 
   testWidgets('on desktop the merchants stay a table', (tester) async {
-    await tester.pumpSailPage(const ChainMerchantsDialog());
+    await tester.pumpClassicPage(const ChainMerchantsDialog());
     await tester.pumpAndSettle();
 
     expect(find.byType(SailTable), findsOneWidget);
   });
 
   testWidgets('on desktop the table sits in a bordered card and each name is an accent link', (tester) async {
-    await tester.pumpSailPage(const ChainMerchantsDialog());
+    await tester.pumpClassicPage(const ChainMerchantsDialog());
     await tester.pumpAndSettle();
 
     final card = find.byKey(const Key('merchant-table-card'));
