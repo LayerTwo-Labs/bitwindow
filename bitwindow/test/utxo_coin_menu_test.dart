@@ -2,6 +2,7 @@ import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart';
@@ -11,13 +12,10 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
+import 'fake_address_book.dart';
+import 'fake_drafts.dart';
 import 'mocks/api_mock.dart';
 import 'test_utils.dart';
-
-import 'package:bitwindow/providers/psbt_draft_provider.dart';
-
-import 'fake_drafts.dart';
-import 'fake_address_book.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
@@ -97,7 +95,7 @@ class _Bitwindow extends MockAPI {
 final _coin = UnspentOutput(
   output: '${'a' * 64}:0',
   address: 'bcrt1qcoin',
-  label: 'Address label',
+  label: 'Address Label',
   valueSats: Int64(150000),
   confirmations: 3,
   derivationPath: "m/84'/1'/0'/0/7",
@@ -161,14 +159,14 @@ void main() {
 
     expect(bitwindow.metadata.writes, [_coin.output]);
     expect(GetIt.I<CoinSelectionProvider>().isFrozen(_coin.output), isTrue);
-    expect(find.text('Hide frozen (1)'), findsOneWidget);
+    expect(find.text('Hide Frozen (1)'), findsOneWidget);
   });
 
   testWidgets('the row menu leaves a coin alone while a consolidation holds it', (tester) async {
     consolidation.reserved = {_coin.output};
     await openRowMenu(tester);
 
-    await tester.tap(find.text('Held by a consolidation'));
+    await tester.tap(find.text('Held by a Consolidation'));
     await tester.pumpAndSettle();
 
     expect(bitwindow.metadata.writes, isEmpty);
@@ -192,7 +190,7 @@ void main() {
   });
 
   test('a coin label falls back to the label of its address', () async {
-    expect(coinLabel(_coin), 'Address label');
+    expect(coinLabel(_coin), 'Address Label');
 
     await GetIt.I<CoinSelectionProvider>().setLabel(_coin.output, 'Own label');
 

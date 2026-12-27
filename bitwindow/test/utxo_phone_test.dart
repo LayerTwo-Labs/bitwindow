@@ -2,6 +2,7 @@ import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart';
@@ -11,12 +12,9 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
-import 'test_utils.dart';
-
-import 'package:bitwindow/providers/psbt_draft_provider.dart';
-
-import 'fake_drafts.dart';
 import 'fake_address_book.dart';
+import 'fake_drafts.dart';
+import 'test_utils.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
