@@ -10,8 +10,12 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/sidechains/bmm_tab.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/widgets/modern/modern_bids.dart';
+
 import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+
+import 'modern_harness.dart';
 
 class _Chain implements SidechainRPC {
   @override
@@ -53,7 +57,7 @@ class _Bmm extends ChangeNotifier implements BMMProvider {
   bmmpb.Bid? liveBid = bmmpb.Bid(bidSats: Int64(8000), criticalHash: '3fa91c02${'0' * 56}');
 
   @override
-  bmmpb.Round? get current => bmmpb.Round(prevMainHash: 'cur', blockWorthSats: Int64(12400));
+  final bmmpb.Round? current = bmmpb.Round(prevMainHash: 'cur', blockWorthSats: Int64(12400));
 
   @override
   List<bmmpb.Bid> currentBids = [
@@ -90,7 +94,18 @@ class _Bmm extends ChangeNotifier implements BMMProvider {
     ),
   ];
 
+  @override
+  int get openingBidSats => 3000;
+
+  @override
+  int get maxBidSats => 20000;
+
   bool cleared = false;
+
+  (int, int?)? manual;
+
+  @override
+  Future<void> bidManually(int bidSats, {int? maxBidSats}) async => manual = (bidSats, maxBidSats);
 
   @override
   Future<void> clearHistory() async => cleared = true;
@@ -138,6 +153,11 @@ void main() {
       ..enforcerSyncInfo = SyncInfo(progressCurrent: 42, progressGoal: 42, lastBlockAt: null);
     GetIt.I.registerSingleton<NodeModeProvider>(mode);
     GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
+    final log = GetIt.I.get<Logger>();
+    GetIt.I.registerSingleton<ClientSettings>(ClientSettings(store: MemoryStore(), log: log));
+    GetIt.I.registerSingleton<BitwindowClientSettings>(BitwindowClientSettings(store: MemoryStore(), log: log));
+    GetIt.I.registerSingleton<SettingsProvider>(await SettingsProvider.create());
+    GetIt.I.registerSingleton<FormatterProvider>(FormatterProvider(GetIt.I.get<SettingsProvider>()));
     GetIt.I.registerSingleton<SyncProvider>(sync);
     GetIt.I.registerSingleton<WalletReaderProvider>(_Wallets());
     bmm = _Bmm();
@@ -157,8 +177,8 @@ void main() {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final data = light
-        ? SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2)
-        : SailThemeData.darkTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2);
+        ? SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.classic)
+        : SailThemeData.darkTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.classic);
     await tester.pumpWidget(
       MaterialApp(
         home: SailTheme(
@@ -181,31 +201,31 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final wallet = tester.getRect(find.text('Wallet:'));
-    expect(tester.getCenter(find.text('Min bid:')).dy, closeTo(wallet.center.dy, 1));
-    expect(tester.getCenter(find.text('Max bid:')).dy, closeTo(wallet.center.dy, 1));
+    expect(tester.getCenter(find.text('Min Bid:')).dy, closeTo(wallet.center.dy, 1));
+    expect(tester.getCenter(find.text('Max Bid:')).dy, closeTo(wallet.center.dy, 1));
     expect(tester.getRect(find.text('BMM')).right, lessThan(wallet.left));
-    expect(find.widgetWithText(SailButton, 'Bid manually'), findsNothing);
-    expect(find.widgetWithText(SailButton, 'Clear history'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Bid Manually'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Clear History'), findsNothing);
 
     await tester.tap(find.byType(SailRowMenuButton).first);
     await tester.pumpAndSettle();
-    expect(find.text('Bid manually'), findsOneWidget);
+    expect(find.text('Bid Manually'), findsOneWidget);
   });
 
   testWidgets('the two tables fill the page, the current slot shows its stats at the right', (tester) async {
     await pumpBody(tester);
 
     final page = tester.getRect(find.byType(BmmPageBody));
-    final historic = tester.getRect(find.text('Historic bids'));
-    final bids = tester.getRect(find.text('Bids on next block'));
+    final historic = tester.getRect(find.text('Historic Bids'));
+    final bids = tester.getRect(find.text('Bids on Next Block'));
     expect(historic.top, greaterThan(bids.bottom + 150));
     expect(historic.top, greaterThan(page.center.dy - 50));
     expect(find.byKey(const ValueKey('bmm-page-scroll')), findsNothing);
 
-    final head = tester.getRect(find.text('Current slot'));
+    final head = tester.getRect(find.text('Current Slot'));
     final hint = tester.getRect(find.textContaining('Waiting for a miner'));
     expect(hint.top, greaterThan(head.bottom - 1));
-    expect(tester.getRect(find.text('Block worth')).left, greaterThan(hint.right));
+    expect(tester.getRect(find.text('Block Worth')).left, greaterThan(hint.right));
     expect(find.text('Leading'), findsOneWidget);
     expect(find.text('Outbid'), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
@@ -218,19 +238,19 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('bmm-page-scroll')), findsOneWidget);
-    expect(find.text('Historic bids'), findsOneWidget);
+    expect(find.text('Historic Bids'), findsOneWidget);
   });
 
   testWidgets('Clear history sits in the "…" of the historic bids', (tester) async {
     await pumpBody(tester, light: false);
     await _capture(tester, 'bmm-dark');
 
-    final historic = tester.getRect(find.text('Historic bids'));
+    final historic = tester.getRect(find.text('Historic Bids'));
     final menu = find.byType(SailRowMenuButton).evaluate().map((e) => tester.getRect(find.byWidget(e.widget))).toList();
     final headMenu = menu.firstWhere((rect) => (rect.top - historic.top).abs() < 20);
     await tester.tapAt(headMenu.center);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear history'));
+    await tester.tap(find.text('Clear History'));
     await tester.pumpAndSettle();
 
     expect(bmm.cleared, isTrue);
@@ -240,13 +260,121 @@ void main() {
     await pumpBody(tester);
     await tester.tap(find.byType(SailRowMenuButton).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bid manually'));
+    await tester.tap(find.text('Bid Manually'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Manual bid'), findsOneWidget);
-    expect(find.text('Place bid'), findsWidgets);
+    expect(find.text('Manual Bid'), findsOneWidget);
+    expect(find.text('Place Bid'), findsWidgets);
     expect(find.widgetWithText(SailButton, 'Cancel'), findsNothing);
     expect(find.byType(SailIconBoxButton), findsWidgets);
+
+    await tester.enterText(find.byType(EditableText).last, '8001');
+    await tester.tap(find.widgetWithText(SailButton, 'Place Bid').last);
+    await tester.pumpAndSettle();
+    expect(bmm.manual, (8001, null));
+  });
+
+  for (final MapEntry(key: name, value: window) in modernWindows.entries) {
+    testWidgets('the Modern page holds the bid, the controls and the lists, $name', (tester) async {
+      await pumpModern(
+        tester,
+        QtPage(child: BMMTab(provider: bmm)),
+        size: window.size,
+        phone: window.phone,
+        dark: window.dark,
+        shell: true,
+        onBack: () async {},
+      );
+      await tester.pumpAndSettle();
+      await modernShot('bmm-$name');
+
+      expect(tester.takeException(), isNull);
+      for (final text in [
+        'Next Block',
+        'Block Worth',
+        'Auto-Bidding',
+        'Max Bid',
+        'Bids on Next Block',
+        'Bid History',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+  }
+
+  testWidgets('a manual bid of the Modern page never costs more than the typed amount', (tester) async {
+    await pumpModern(tester, QtPage(child: BMMTab(provider: bmm)), shell: true);
+    await tester.tap(find.text('Bid Manually'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('amount_shown')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('amount_field')), '0.00008001');
+    await tester.pump();
+    await modernShot('bmm-manual');
+    await tester.tap(find.text('Place Bid'));
+    await tester.pumpAndSettle();
+
+    expect(bmm.manual, (8001, 8001));
+    expect(find.text('Place Bid'), findsNothing, reason: 'the panel closes');
+  });
+
+  testWidgets('the lists of bids open beside the Modern page', (tester) async {
+    await pumpModern(tester, QtPage(child: BMMTab(provider: bmm)), shell: true);
+    await tester.tap(find.text('Bids on Next Block'));
+    await tester.pumpAndSettle();
+    await modernShot('bmm-bids');
+    expect(find.byType(ModernNextBids), findsOneWidget);
+    await tester.tap(find.text('Bid History'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ModernBidHistory), findsOneWidget);
+    expect(find.byType(ModernNextBids), findsNothing);
+  });
+
+  testWidgets('the bid pages of a phone follow the bids', (tester) async {
+    await pumpModern(
+      tester,
+      QtPage(child: BMMTab(provider: bmm)),
+      size: const Size(390, 844),
+      phone: true,
+      shell: true,
+    );
+    Future<void> open(String row) async {
+      await tester.ensureVisible(find.text(row));
+      await tester.tap(find.text(row));
+      await tester.pumpAndSettle();
+    }
+
+    await open('Bids on Next Block');
+    expect(find.text('${groupDigits(9000)} szats'), findsNothing);
+    bmm
+      ..currentBids = [bmmpb.Bid(bidSats: Int64(9000), txid: 'a' * 64), ...bmm.currentBids]
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('${groupDigits(9000)} szats'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('modern_panel_close')));
+    await tester.pumpAndSettle();
+
+    await open('Bid History');
+    expect(find.text('Bid ${groupDigits(7800)} szats'), findsOneWidget);
+    bmm
+      ..history = []
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('Bid ${groupDigits(7800)} szats'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('modern_panel_close')));
+    await tester.pumpAndSettle();
+
+    bmm
+      ..liveBid = null
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    await open('Bid Manually');
+    expect(find.byKey(const ValueKey('bmm_replaces')), findsNothing);
+    bmm
+      ..liveBid = bmmpb.Bid(bidSats: Int64(8000))
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bmm_replaces')), findsOneWidget);
   });
 }
 

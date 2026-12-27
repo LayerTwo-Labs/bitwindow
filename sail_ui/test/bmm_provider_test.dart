@@ -5,8 +5,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
 
 // Bidding runs in the backend. The provider only reflects what the stream says
 // and turns bidding on and off, so that is all these cover.
@@ -16,6 +16,7 @@ class _FakeBmmRPC implements OrchestratorBmmRPC {
   int startCalls = 0;
   int stopCalls = 0;
   int manualBids = 0;
+  int? lastManualMax;
   int? lastMaxBid;
   String? lastWalletId;
   bool? lastCapToBlockWorth;
@@ -51,8 +52,10 @@ class _FakeBmmRPC implements OrchestratorBmmRPC {
     required int bidSats,
     String? walletId,
     String? replaceTxid,
+    int? maxBidSats,
   }) async {
     manualBids++;
+    lastManualMax = maxBidSats;
     return bmmpb.CreateBidResponse();
   }
 
@@ -137,6 +140,13 @@ void main() {
 
     expect(bmm.startCalls, 1);
     expect(bmm.lastMaxBid, 50000);
+  });
+
+  test('the first bid is no more than the max bid', () {
+    final provider = newProvider()..nextBlockFeeRateSatVb = 3;
+    expect(provider.openingBidSats, 752);
+    provider.setMaxBidAmount(0.000006);
+    expect(provider.openingBidSats, 600);
   });
 
   test('bids spend from the picked wallet, and the active wallet stays put', () async {
@@ -345,6 +355,9 @@ void main() {
   test('a manual bid goes straight to the backend', () async {
     final provider = newProvider();
     await provider.bidManually(15000);
-    expect(bmm.manualBids, 1);
+    expect((bmm.manualBids, bmm.lastManualMax), (1, null));
+
+    await provider.bidManually(15000, maxBidSats: 15000);
+    expect(bmm.lastManualMax, 15000);
   });
 }
