@@ -6,7 +6,11 @@ class SailSettingsSection {
   final String label;
   final WidgetBuilder builder;
 
-  const SailSettingsSection({required this.label, required this.builder});
+  /// The icon and the current value, for a list that shows them.
+  final SailSVGAsset? icon;
+  final String Function(BuildContext context)? summary;
+
+  const SailSettingsSection({required this.label, required this.builder, this.icon, this.summary});
 }
 
 /// Settings shell: page header, side nav, and the selected section.
@@ -215,6 +219,9 @@ class SailSettingsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    }
     return SingleChildScrollView(
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: ConstrainedBox(
@@ -245,6 +252,18 @@ class SailSettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      final panel = context.findAncestorWidgetOfExactType<ModernPanel>()?.title;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title case final heading? when heading != panel) ModernGroupTitle(heading),
+          if (description case final description?)
+            ModernText(description, size: 14, maxLines: 8, color: theme.colors.textSecondary),
+          ...children,
+        ],
+      );
+    }
 
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
@@ -285,6 +304,9 @@ class SailSettingsRow extends StatelessWidget {
   final Color? descriptionColor;
   final Widget? leading;
   final Widget? trailing;
+
+  /// Marks a [trailing] that a narrow panel puts below the label.
+  final bool wideTrailing;
   final Widget? child;
   final bool destructive;
   final VoidCallback? onTap;
@@ -296,14 +318,54 @@ class SailSettingsRow extends StatelessWidget {
     this.descriptionColor,
     this.leading,
     this.trailing,
+    this.wideTrailing = false,
     this.child,
     this.destructive = false,
     this.onTap,
   });
 
+  Widget _modern(SailColor colors) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 12,
+            children: [
+              ?leading,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    ModernText(label, maxLines: 2, color: destructive ? colors.error : null),
+                    if (description case final description?)
+                      ModernText(description, size: 14, maxLines: 12, color: descriptionColor ?? colors.textSecondary),
+                  ],
+                ),
+              ),
+              if (!wideTrailing) ?trailing,
+            ],
+          ),
+          if (wideTrailing) ?trailing,
+          ?child,
+        ],
+      ),
+    );
+    final onTap = this.onTap;
+    return onTap == null
+        ? content
+        : SailTappable(onTap: () async => onTap(), borderRadius: BorderRadius.circular(12), child: content);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return _modern(theme.colors);
+    }
 
     final head = Row(
       crossAxisAlignment: CrossAxisAlignment.center,

@@ -33,97 +33,93 @@ class _SettingsResetState extends State<SettingsReset> {
     _obliterateEverything = _deleteBlockchainData && _deleteLogs && _deleteSettings && _deleteWalletFiles;
   }
 
-  Widget _option({
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    required String label,
-    required String description,
-    bool destructive = false,
-  }) {
-    return SailSettingsRow(
-      leading: SailCheckbox(value: value, onChanged: onChanged),
-      label: label,
-      description: description,
-      destructive: destructive,
-      onTap: () => onChanged(!value),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    final body = SailSettingsBody(
+      bottomPadding: 80,
       children: [
-        SailSettingsBody(
-          bottomPadding: 80,
+        SailSettingsGroup(
+          title: 'What to Delete',
+          description: 'Pick the data to remove, then reset.',
           children: [
-            SailSettingsGroup(
-              title: 'What to delete',
-              description: 'Pick the data to remove, then reset.',
-              children: [
-                _option(
-                  value: _deleteBlockchainData,
-                  onChanged: (v) => setState(() {
-                    _deleteBlockchainData = v;
-                    _updateObliterate();
-                  }),
-                  label: 'Blockchain data',
-                  description: 'Syncs the blockchain again from scratch',
-                ),
-                _option(
-                  value: _deleteLogs,
-                  onChanged: (v) => setState(() {
-                    _deleteLogs = v;
-                    _updateObliterate();
-                  }),
-                  label: 'Log files',
-                  description: 'Removes all debug and server logs',
-                ),
-                _option(
-                  value: _deleteSettings,
-                  onChanged: (v) => setState(() {
-                    _deleteSettings = v;
-                    _updateObliterate();
-                  }),
-                  label: '${widget.appName} settings',
-                  description: 'Sets all configuration back to the defaults',
-                ),
-                _option(
-                  value: _deleteWalletFiles,
-                  onChanged: (v) => setState(() {
-                    _deleteWalletFiles = v;
-                    _updateObliterate();
-                  }),
-                  label: 'Wallet files',
-                  description: 'Back up your seed phrase first',
-                  destructive: true,
-                ),
-              ],
+            SailSettingsCheck(
+              value: _deleteBlockchainData,
+              onChanged: (v) => setState(() {
+                _deleteBlockchainData = v;
+                _updateObliterate();
+              }),
+              label: 'Blockchain Data',
+              description: 'Syncs the blockchain again from scratch',
             ),
-            SailSettingsGroup(
-              children: [
-                _option(
-                  value: _obliterateEverything,
-                  onChanged: (v) => setState(() {
-                    _obliterateEverything = v;
-                    _deleteBlockchainData = v;
-                    _deleteLogs = v;
-                    _deleteSettings = v;
-                    _deleteWalletFiles = v;
-                  }),
-                  label: 'Obliterate everything',
-                  description: 'Deletes all ${widget.appName} data',
-                  destructive: true,
-                ),
-              ],
+            SailSettingsCheck(
+              value: _deleteLogs,
+              onChanged: (v) => setState(() {
+                _deleteLogs = v;
+                _updateObliterate();
+              }),
+              label: 'Log Files',
+              description: 'Removes all debug and server logs',
+            ),
+            SailSettingsCheck(
+              value: _deleteSettings,
+              onChanged: (v) => setState(() {
+                _deleteSettings = v;
+                _updateObliterate();
+              }),
+              label: '${widget.appName} Settings',
+              description: 'Sets all configuration back to the defaults',
+            ),
+            SailSettingsCheck(
+              value: _deleteWalletFiles,
+              onChanged: (v) => setState(() {
+                _deleteWalletFiles = v;
+                _updateObliterate();
+              }),
+              label: 'Wallet Files',
+              description: 'Back up your seed phrase first',
+              destructive: true,
             ),
           ],
         ),
+        SailSettingsGroup(
+          children: [
+            SailSettingsCheck(
+              value: _obliterateEverything,
+              onChanged: (v) => setState(() {
+                _obliterateEverything = v;
+                _deleteBlockchainData = v;
+                _deleteLogs = v;
+                _deleteSettings = v;
+                _deleteWalletFiles = v;
+              }),
+              label: 'Obliterate Everything',
+              description: 'Deletes all ${widget.appName} data',
+              destructive: true,
+            ),
+          ],
+        ),
+      ],
+    );
+    const action = 'Reset Selected';
+    if (!context.sailTheme.isClassic) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SailStyleValues.padding16,
+        children: [
+          body,
+          ModernButton(action, destructive: true, onPressed: _hasSelection ? () => _executeReset(context) : null),
+        ],
+      );
+    }
+    return Stack(
+      children: [
+        body,
         BottomActionBar(
           maxWidth: double.infinity,
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
             SailButton(
-              label: 'Reset Selected',
+              label: action,
               variant: ButtonVariant.destructive,
               skipLoading: true,
               disabled: !_hasSelection,
