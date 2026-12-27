@@ -1,18 +1,17 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/gestures.dart';
-import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton, SidechainType, SyncInfo, SyncProvider;
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton, SidechainType, SyncInfo, SyncProvider;
 import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
-import 'package:sidechain_core/providers/balance_provider.dart';
+import 'package:truthcoin/pages/market_explorer_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
-
-import 'package:truthcoin/pages/market_explorer_page.dart';
 import 'package:truthcoin/widgets/market_card.dart';
 
 import '../fixtures/test_data.dart';
@@ -55,7 +54,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MarketCard), findsNWidgets(3));
-      expect(find.text('Prediction markets'), findsOneWidget);
+      expect(find.text('Prediction Markets'), findsOneWidget);
       final live = tester.getTopLeft(find.text('US Presidential Election 2028 Winner'));
       final cancelled = tester.getTopLeft(find.text('Cancelled Market Example'));
       expect(live.dy <= cancelled.dy, isTrue);
@@ -87,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No market matches the filter'), findsOneWidget);
 
-      await tester.tap(find.text('Clear filters'));
+      await tester.tap(find.text('Clear Filters'));
       await tester.pumpAndSettle();
       expect(find.byType(MarketCard), findsNWidgets(3));
     });
@@ -184,7 +183,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MarketCard), findsNothing);
-      expect(find.text('Prediction markets'), findsOneWidget);
+      expect(find.text('Prediction Markets'), findsOneWidget);
       expect(find.text('US Presidential Election 2028 Winner'), findsOneWidget);
       expect(find.text('Will BTC reach \$100k by end of 2026?'), findsOneWidget);
       expect(find.text('Cancelled Market Example'), findsOneWidget);
@@ -201,7 +200,7 @@ void main() {
 
       expect(find.byType(MarketSidePanel), findsOneWidget);
       expect(find.text('Buy Yes 65%'), findsWidgets);
-      expect(find.text('Outcome prices'), findsOneWidget);
+      expect(find.text('Outcome Prices'), findsOneWidget);
     });
 
     testWidgets('the row "…" holds Buy Yes, Buy No and Trade', (tester) async {
@@ -228,7 +227,7 @@ void main() {
       await tester.pumpSailPage(const MarketExplorerPage());
       await tester.pumpAndSettle();
 
-      final label = tester.widgetList<Text>(find.text('Create market')).first;
+      final label = tester.widgetList<Text>(find.text('Create Market')).first;
       expect(label.style?.fontWeight, FontWeight.w400);
     });
 

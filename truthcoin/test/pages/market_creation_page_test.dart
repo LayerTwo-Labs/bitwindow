@@ -91,7 +91,7 @@ void main() {
 
       expect(find.text('Question'), findsOneWidget);
       expect(find.text('Decisions'), findsOneWidget);
-      expect(find.text('Liquidity and fee'), findsOneWidget);
+      expect(find.text('Liquidity and Fee'), findsOneWidget);
     });
 
     testWidgets('shows the preview and the cost', (WidgetTester tester) async {
@@ -100,7 +100,7 @@ void main() {
 
       expect(find.text('Preview'), findsOneWidget);
       expect(find.text('Cost'), findsOneWidget);
-      expect(find.text('What happens next'), findsOneWidget);
+      expect(find.text('What Happens Next'), findsOneWidget);
     });
 
     testWidgets('the cost shows the fee rate and a total before the network fee', (WidgetTester tester) async {
@@ -108,7 +108,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1 sat/byte'), findsOneWidget);
-      expect(find.text('Total before network fee'), findsOneWidget);
+      expect(find.text('Total Before Network Fee'), findsOneWidget);
       expect(find.text('Total'), findsNothing);
     });
 
@@ -116,7 +116,7 @@ void main() {
       await tester.pumpSailPage(const MarketCreationPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('Create market'), findsWidgets);
+      expect(find.text('Create Market'), findsWidgets);
     });
 
     testWidgets(
@@ -127,7 +127,7 @@ void main() {
 
         for (final label in [
           'Add New Decision',
-          'Create market',
+          'Create Market',
         ]) {
           final text = tester.widgetList<Text>(find.text(label)).last;
           expect(text.style?.fontWeight, FontWeight.w400, reason: label);
@@ -150,8 +150,8 @@ void main() {
       await tester.pumpSailPage(const MarketCreationPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('New decision #1'), findsOneWidget);
-      expect(find.text('New decision #2'), findsNothing);
+      expect(find.text('New Decision #1'), findsOneWidget);
+      expect(find.text('New Decision #2'), findsNothing);
       final periodLabels = find.text('Period 21 · 9 sats · 30 slots').evaluate().length;
       expect(periodLabels, greaterThan(0));
 
@@ -162,14 +162,14 @@ void main() {
       await tester.tap(addButton);
       await tester.pumpAndSettle();
 
-      expect(find.text('New decision #2'), findsOneWidget);
+      expect(find.text('New Decision #2'), findsOneWidget);
       expect(
         find.text('Period 21 · 9 sats · 30 slots'),
         findsNWidgets(periodLabels * 2),
       );
       expect(find.text('Header'), findsNWidgets(2));
-      expect(find.text('Option 0 label'), findsNWidgets(2));
-      expect(find.text('Option 1 label'), findsNWidgets(2));
+      expect(find.text('Option 0 Label'), findsNWidgets(2));
+      expect(find.text('Option 1 Label'), findsNWidgets(2));
     });
 
     testWidgets(
@@ -204,8 +204,8 @@ void main() {
         await tester.tap(find.text('Remove'));
         await tester.pumpAndSettle();
 
-        expect(find.text('New decision #1'), findsOneWidget);
-        expect(find.text('New decision #2'), findsNothing);
+        expect(find.text('New Decision #1'), findsOneWidget);
+        expect(find.text('New Decision #2'), findsNothing);
         expect(
           find.byKey(const ValueKey('remove_new_decision_1')),
           findsNothing,
@@ -232,11 +232,11 @@ void main() {
       await tester.tap(find.text('Scaled'));
       await tester.pumpAndSettle();
       expect(find.text('Min'), findsOneWidget);
-      expect(find.text('Option 0 label'), findsNothing);
+      expect(find.text('Option 0 Label'), findsNothing);
 
       await tester.tap(find.text('Category'));
       await tester.pumpAndSettle();
-      expect(find.text('Option labels'), findsOneWidget);
+      expect(find.text('Option Labels'), findsOneWidget);
       expect(find.text('Min'), findsNothing);
     });
 
@@ -250,7 +250,7 @@ void main() {
       expect(inputs, findsNWidgets(2));
       expect(find.byKey(const ValueKey('remove_option_1')), findsNothing);
 
-      final add = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Add option');
+      final add = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Add Option');
       await tester.ensureVisible(add);
       await tester.tap(add);
       await tester.pumpAndSettle();
