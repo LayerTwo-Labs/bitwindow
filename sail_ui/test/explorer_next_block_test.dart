@@ -122,7 +122,7 @@ void main() {
             SailColorScheme.orange,
             true,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            SailThemeStyle.classic,
           ),
           child: child!,
         ),
@@ -171,7 +171,7 @@ void main() {
     await tester.tap(_next);
     await tester.pumpAndSettle();
 
-    expect(find.text('Bids on next block'), findsOneWidget);
+    expect(find.text('Bids on Next Block'), findsOneWidget);
     expect(find.text('You'), findsOneWidget);
     expect(find.text('Leading'), findsOneWidget);
   });
