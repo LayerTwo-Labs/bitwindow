@@ -1,15 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'dart:async';
-
-import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as walletpb;
 
@@ -264,7 +263,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(SailButton, 'Bump fee'), findsNothing, reason: 'no buttons in rows');
+      expect(find.widgetWithText(SailButton, 'Bump Fee'), findsNothing, reason: 'no buttons in rows');
       final table = find.byType(SailTable);
       final menu = find.byType(SailRowMenuButton);
       expect(menu, findsNWidgets(2));
@@ -275,7 +274,7 @@ void main() {
       expect(tester.getRect(find.byWidget(sentMenu.widget)).right, lessThanOrEqualTo(tester.getRect(table).right));
       await tester.tap(find.byWidget(sentMenu.widget));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Bump fee'));
+      await tester.tap(find.text('Bump Fee'));
       await tester.pumpAndSettle();
       expect(model.bumped, ['cd' * 32]);
       expect(tester.takeException(), isNull);
@@ -324,7 +323,7 @@ void main() {
       await tester.tap(find.text('Add Note'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).last, 'rent $i');
-      await tester.tap(find.text('Save changes').last);
+      await tester.tap(find.text('Save Changes').last);
       await tester.pumpAndSettle();
       expect(model.saved[tx.txid], 'rent $i');
     }
