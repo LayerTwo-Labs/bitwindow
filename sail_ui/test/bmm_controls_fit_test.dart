@@ -89,11 +89,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final card = tester.getRect(find.byType(BmmControls));
-    final toggle = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Start auto-bidding');
+    final toggle = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Start Auto-Bidding');
     expect(card.contains(tester.getRect(toggle).bottomRight - const Offset(1, 1)), isTrue);
     final menu = find.byType(SailRowMenuButton);
-    expect(card.contains(tester.getRect(menu).bottomRight - const Offset(1, 1)), isTrue, reason: 'Bid manually');
-    for (final label in ['Min bid:', 'Max bid:']) {
+    expect(card.contains(tester.getRect(menu).bottomRight - const Offset(1, 1)), isTrue, reason: 'Bid Manually');
+    for (final label in ['Min Bid:', 'Max Bid:']) {
       expect(card.contains(tester.getRect(find.text(label)).center), isTrue, reason: label);
     }
   });
