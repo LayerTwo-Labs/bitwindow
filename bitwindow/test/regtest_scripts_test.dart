@@ -687,7 +687,7 @@ void main() {
       {for (final tab in RegtestTab.values.skip(1)) tab: RegtestScript.inTab(tab)[1].title},
       {
         RegtestTab.thunder: 'Activate Thunder',
-        RegtestTab.zside: 'Activate zSide',
+        RegtestTab.zside: 'Activate ZSide',
         RegtestTab.bitnames: 'Activate BitNames',
         RegtestTab.truthcoin: 'Activate Truthcoin',
         RegtestTab.coinshift: 'Activate CoinShift',
@@ -711,6 +711,10 @@ void main() {
     expect(miner.autoMinePointed, 1);
     expect(miner.autoMine, isFalse, reason: 'the user starts it');
     expect(chain.calls, isEmpty);
+    expect(
+      _log(scripts),
+      contains('More > Mining is set to find a block every 20 seconds; turn on the switch to start'),
+    );
   });
 
   test('Deniability denies the largest mature coin and mines until its 3 hops are done', () async {
@@ -762,10 +766,27 @@ void main() {
 
     expect(scripts.status[RegtestScript.bitDrive], ScriptStatus.done, reason: _log(scripts).join('\n'));
     expect(chain.calls, ['bitdrive store', 'mine 1']);
-    expect(_log(scripts), contains('Read the note back from the chain; see Send/Receive > BitDrive'));
+    expect(_log(scripts), contains('Read the note back from the chain; see More > BitDrive'));
   });
 
-  test('Activate zSide, BitNames and Truthcoin each deposit and withdraw on their slot', () async {
+  test('Classic names its own menus and its box', () async {
+    SailApp.activeStyle = SailThemeStyle.classic;
+    addTearDown(() => SailApp.activeStyle = null);
+    final (scripts, _) = _setup(_Chain());
+
+    await scripts.run(RegtestScript.bitDrive);
+    await scripts.run(RegtestScript.continuousBlocks);
+
+    expect(
+      _log(scripts),
+      containsAll([
+        'Read the note back from the chain; see Send/Receive > BitDrive',
+        'Network > Mining is set to find a block every 20 seconds; tick the box to start',
+      ]),
+    );
+  });
+
+  test('Activate ZSide, BitNames and Truthcoin each deposit and withdraw on their slot', () async {
     for (final (script, slot) in [
       (RegtestScript.activateZSide, 98),
       (RegtestScript.activateBitNames, 2),
@@ -1519,10 +1540,10 @@ void main() {
     final reset = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').first;
     await tester.tap(reset);
     await tester.pumpAndSettle();
-    expect(find.text('Reset the regtest environment?'), findsOneWidget);
+    expect(find.text('Reset the Regtest Environment?'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('Reset the regtest environment?'), findsNothing);
+    expect(find.text('Reset the Regtest Environment?'), findsNothing);
     expect(chain.calls, isEmpty);
     expect(scripts.log, isEmpty);
 
@@ -1535,7 +1556,7 @@ void main() {
   });
 
   test(
-    'zSide: Deposit, Shield, Deshield deposits, shields, pays a shielded address, deshields and withdraws',
+    'ZSide: Deposit, Shield, Deshield deposits, shields, pays a shielded address, deshields and withdraws',
     () async {
       final chain = _Chain();
       final (scripts, miner) = _setup(chain);
@@ -1564,7 +1585,7 @@ void main() {
           'Sent 0.01 ECX to the new shielded address zs1new (ztx)',
           'Deshielded 0.02 ECX (ztx)',
           'Withdrawal paid: 0.05 ECX to bcrt1qmain',
-          'zSide holds 0.07998 ECX shielded and 0.12999 ECX transparent',
+          'ZSide holds 0.07998 ECX shielded and 0.12999 ECX transparent',
         ]),
       );
       expect(miner.held, isFalse);

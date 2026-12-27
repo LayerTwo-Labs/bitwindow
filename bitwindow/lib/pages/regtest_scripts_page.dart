@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/providers/regtest_scripts_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/widgets/modern_regtest_scripts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -13,8 +14,12 @@ class RegtestScriptsPage extends StatelessWidget {
   const RegtestScriptsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const QtPage(child: RegtestScriptsView());
+  Widget build(BuildContext context) => QtPage(
+    child: context.sailTheme.isClassic ? const RegtestScriptsView() : const ModernRegtestScripts(),
+  );
 }
+
+const scriptsHint = 'Each script mines its own blocks. Mining pauses for anything else while one runs.';
 
 /// The regtest scripts in a tab per chain, each with a Run button, above their shared log.
 class RegtestScriptsView extends StatelessWidget {
@@ -44,24 +49,27 @@ class _ScriptTab extends StatelessWidget {
     final scripts = GetIt.I.get<RegtestScriptsProvider>();
     return ListenableBuilder(
       listenable: scripts,
-      builder: (context, _) => SailColumn(
-        spacing: SailStyleValues.padding12,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SailCard(
-            title: '${tab.title} Scripts',
-            subtitle: 'Each script mines its own blocks. Mining pauses for anything else while one runs.',
-            child: SailColumn(
-              spacing: SailStyleValues.padding08,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final script in RegtestScript.inTab(tab)) _ScriptRow(scripts: scripts, script: script),
-              ],
-            ),
+      builder: (context, _) {
+        final card = SailCard(
+          title: '${tab.title} Scripts',
+          subtitle: scriptsHint,
+          child: SailColumn(
+            spacing: SailStyleValues.padding08,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final script in RegtestScript.inTab(tab)) _ScriptRow(scripts: scripts, script: script),
+            ],
           ),
-          Expanded(child: _Log(lines: scripts.log)),
-        ],
-      ),
+        );
+        return SailColumn(
+          spacing: SailStyleValues.padding12,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            card,
+            Expanded(child: _Log(lines: scripts.log)),
+          ],
+        );
+      },
     );
   }
 }
@@ -95,15 +103,7 @@ class _ScriptRow extends StatelessWidget {
                   label: 'Run',
                   disabled: scripts.busy,
                   skipLoading: true,
-                  onPressed: () async {
-                    if (script == RegtestScript.resetEnvironment && !await _confirmReset(context)) {
-                      return;
-                    }
-                    if (script == RegtestScript.continuousBlocks) {
-                      openMining();
-                    }
-                    unawaited(scripts.run(script));
-                  },
+                  onPressed: () => runRegtestScript(context, script),
                 ),
         ),
         Expanded(
@@ -113,7 +113,7 @@ class _ScriptRow extends StatelessWidget {
             children: [
               SailText.primary13(script.title, bold: true),
               SailText.secondary12(script.description),
-              if (running && (script == RegtestScript.mine5000 || script == RegtestScript.resetEnvironment))
+              if (running && hasProgress(script))
                 LinearProgressIndicator(
                   value: scripts.progress,
                   minHeight: 4,
@@ -137,15 +137,35 @@ class _ScriptRow extends StatelessWidget {
   }
 }
 
+/// Starts [script]. A reset asks first.
+Future<void> runRegtestScript(BuildContext context, RegtestScript script) async {
+  if (script == RegtestScript.resetEnvironment && !await _confirmReset(context)) {
+    return;
+  }
+  if (script == RegtestScript.continuousBlocks) {
+    openMining();
+  }
+  unawaited(GetIt.I.get<RegtestScriptsProvider>().run(script));
+}
+
+/// True for a script that knows its share of blocks mined.
+bool hasProgress(RegtestScript script) => script == RegtestScript.mine5000 || script == RegtestScript.resetEnvironment;
+
 Future<bool> _confirmReset(BuildContext context) async {
+  const title = 'Reset the Regtest Environment?';
+  const text =
+      'This stops Bitcoin Core, the enforcer and every sidechain, deletes the regtest chain and starts again '
+      'at block 0. Wallet files move to wallet_backups.';
+  const action = 'Reset';
+  if (!context.sailTheme.isClassic) {
+    return confirmInPanel(context, title: title, text: text, action: action, destructive: true);
+  }
   final confirmed = await showThemedDialog<bool>(
     context: context,
     builder: (dialogContext) => SailAlertCard(
-      title: 'Reset the regtest environment?',
-      subtitle:
-          'This stops Bitcoin Core, the enforcer and every sidechain, deletes the regtest chain and starts again '
-          'at block 0. Wallet files move to wallet_backups.',
-      confirmText: 'Reset',
+      title: title,
+      subtitle: text,
+      confirmText: action,
       confirmButtonVariant: ButtonVariant.destructive,
       onConfirm: () async => Navigator.of(dialogContext).pop(true),
       onCancel: () async => Navigator.of(dialogContext).pop(false),
@@ -154,12 +174,13 @@ Future<bool> _confirmReset(BuildContext context) async {
   return confirmed == true;
 }
 
+/// The clock time of a log line.
+String logTime(DateTime t) => [t.hour, t.minute, t.second].map((n) => n.toString().padLeft(2, '0')).join(':');
+
 class _Log extends StatelessWidget {
   final List<RegtestLogLine> lines;
 
   const _Log({required this.lines});
-
-  static String _time(DateTime t) => [t.hour, t.minute, t.second].map((n) => n.toString().padLeft(2, '0')).join(':');
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +195,7 @@ class _Log extends StatelessWidget {
               itemBuilder: (context, i) {
                 final line = lines[lines.length - 1 - i];
                 return SailText.primary12(
-                  '${_time(line.time)}  ${line.text}',
+                  '${logTime(line.time)}  ${line.text}',
                   monospace: true,
                   color: line.error ? theme.colors.error : null,
                 );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bitwindow/pages/mining/mining_parts.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
+import 'package:bitwindow/widgets/modern_mining.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -17,32 +18,19 @@ class RegtestMiningTab extends StatefulWidget {
 
 class _RegtestMiningTabState extends State<RegtestMiningTab> {
   RegtestMiningProvider get _miner => GetIt.I.get<RegtestMiningProvider>();
-  late final TextEditingController _interval = TextEditingController(text: '${_miner.intervalSeconds}');
-  Timer? _debounce;
+  late final AutoMineInterval _interval = AutoMineInterval(_miner);
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _interval.dispose();
     super.dispose();
   }
 
-  // Waits for typing to pause, so a half-typed '120' never runs a 1 s timer.
-  void _onIntervalChanged(String text) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 800), () => _applyInterval(text));
-  }
-
-  void _applyInterval(String text) {
-    _debounce?.cancel();
-    final seconds = int.tryParse(text);
-    if (seconds != null) {
-      _miner.setInterval(seconds);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const RegtestMiningView();
+    }
     return ListenableBuilder(
       listenable: _miner,
       builder: (context, _) {
@@ -56,10 +44,10 @@ class _RegtestMiningTabState extends State<RegtestMiningTab> {
                 title: 'Regtest',
                 subtitle: 'You are in regtest mode, so you are the only miner.',
               ),
-              stats: [MiningStat(label: 'Blocks found', value: '${miner.blocksFound}')],
+              stats: [MiningStat(label: 'Blocks Found', value: '${miner.blocksFound}')],
               actions: [
                 SailButton(
-                  label: 'Find next block',
+                  label: 'Find Next Block',
                   loading: miner.mining,
                   loadingLabel: 'Mining',
                   disabled: !miner.ready,
@@ -69,30 +57,30 @@ class _RegtestMiningTabState extends State<RegtestMiningTab> {
             ),
             _Flash(
               pointed: miner.autoMinePointed,
-              onPointed: () => _interval.text = '${miner.intervalSeconds}',
+              onPointed: _interval.show,
               child: SailRow(
                 spacing: SailStyleValues.padding08,
                 children: [
                   SailCheckbox(
                     value: miner.autoMine,
                     onChanged: (on) {
-                      _applyInterval(_interval.text);
+                      _interval.apply();
                       miner.setAutoMine(on);
                     },
-                    label: 'Automatically find a new block every',
+                    label: 'Automatically Find a New Block Every',
                   ),
                   SizedBox(
                     width: 64,
                     child: SailTextField(
-                      controller: _interval,
+                      controller: _interval.text,
                       hintText: '60',
                       dense: true,
                       textFieldType: TextFieldType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: _onIntervalChanged,
-                      onSubmitted: (text) {
-                        _applyInterval(text);
-                        _interval.text = '${miner.intervalSeconds}';
+                      onChanged: _interval.changed,
+                      onSubmitted: (_) {
+                        _interval.apply();
+                        _interval.show();
                       },
                     ),
                   ),
@@ -107,6 +95,41 @@ class _RegtestMiningTabState extends State<RegtestMiningTab> {
       },
     );
   }
+}
+
+/// The field with the seconds between two automatic blocks.
+class AutoMineInterval {
+  final RegtestMiningProvider _miner;
+  final TextEditingController text;
+  Timer? _debounce;
+
+  AutoMineInterval(this._miner) : text = TextEditingController(text: '${_miner.intervalSeconds}');
+
+  void dispose() {
+    _debounce?.cancel();
+    text.dispose();
+  }
+
+  // Waits for typing to pause, so a half-typed '120' never runs a 1 s timer.
+  void changed(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 800), apply);
+  }
+
+  /// The typed seconds that the miner did not get yet.
+  int? get waiting => _debounce?.isActive ?? false ? int.tryParse(text.text) : null;
+
+  /// Gives the typed seconds to the miner.
+  void apply() {
+    _debounce?.cancel();
+    final seconds = int.tryParse(text.text);
+    if (seconds != null) {
+      _miner.setInterval(seconds);
+    }
+  }
+
+  /// Shows the seconds that the miner uses.
+  void show() => text.text = '${_miner.intervalSeconds}';
 }
 
 /// Blinks [child] a few times each time [pointed] grows.
