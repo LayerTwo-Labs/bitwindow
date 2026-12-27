@@ -10,6 +10,9 @@ class MinerWidget extends StatelessWidget {
     return ViewModelBuilder<MinerViewModel>.reactive(
       viewModelBuilder: () => MinerViewModel(),
       builder: (context, model, child) {
+        if (!SailTheme.of(context).isClassic) {
+          return _ModernMiner(model: model);
+        }
         return SailCard(
           title: 'Miner',
           child: SailColumn(
@@ -17,12 +20,12 @@ class MinerWidget extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _InfoRow(
-                label: 'Block height',
+                label: 'Block Height',
                 value: model.blockHeight?.toString() ?? '-',
                 loading: model.blockHeight == null,
               ),
               _InfoRow(
-                label: 'Best hash',
+                label: 'Best Hash',
                 value: model.bestHashTruncated,
                 loading: model.bestHash == null,
               ),
@@ -45,6 +48,36 @@ class MinerWidget extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ModernMiner extends StatelessWidget {
+  final MinerViewModel model;
+
+  const _ModernMiner({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final height = model.blockHeight;
+    final hash = model.bestHash;
+    return ModernCard(
+      title: 'Miner',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModernSumRow('Block Height', height == null ? '—' : formatWithThousandSpacers(height)),
+          ModernSumRow(
+            'Best Hash',
+            hash == null ? '—' : shortId(hash),
+            chevron: false,
+            onTap: hash == null ? null : () => copyValue(context, 'Best Hash', hash),
+          ),
+          const SizedBox(height: 12),
+          if (model.mineError ?? model.infoError case final error?) ModernFormError(error),
+          ModernTaskButton('Mine / Refresh Block', onPressed: model.mine),
+        ],
+      ),
     );
   }
 }
@@ -84,6 +117,9 @@ class MinerViewModel extends BaseViewModel {
   bool isMining = false;
   String? mineError;
 
+  /// Why the tip did not load.
+  String? infoError;
+
   String get bestHashTruncated {
     if (bestHash == null) return '-';
     if (bestHash!.length <= 8) return bestHash!;
@@ -98,9 +134,11 @@ class MinerViewModel extends BaseViewModel {
     try {
       blockHeight = await _rpc.getBlockCount();
       bestHash = await _rpc.getBestSidechainBlockHash();
+      infoError = null;
       notifyListeners();
     } catch (e) {
-      // Ignore errors during initial fetch
+      infoError = e.toString();
+      notifyListeners();
     }
   }
 

@@ -10,6 +10,9 @@ class ParentChainInfoWidget extends StatelessWidget {
     return ViewModelBuilder<ParentChainInfoViewModel>.reactive(
       viewModelBuilder: () => ParentChainInfoViewModel(),
       builder: (context, model, child) {
+        if (!SailTheme.of(context).isClassic) {
+          return _ModernParentChainInfo(model: model);
+        }
         final theme = SailTheme.of(context);
 
         return SailCard(
@@ -28,18 +31,18 @@ class ParentChainInfoWidget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _InfoRow(
-                      label: 'Mainchain tip hash',
+                      label: 'Mainchain Tip Hash',
                       value: model.mainchainTipHash ?? '-',
                       loading: model.mainchainTipHash == null,
                       selectable: true,
                     ),
                     _InfoRow(
-                      label: 'Mainchain tip height',
+                      label: 'Mainchain Tip Height',
                       value: model.mainchainTipHeight?.toString() ?? '-',
                       loading: model.mainchainTipHeight == null,
                     ),
                     _InfoRow(
-                      label: 'Sidechain wealth',
+                      label: 'Sidechain Wealth',
                       value: model.sidechainWealthFormatted,
                       loading: model.sidechainWealth == null,
                     ),
@@ -47,6 +50,44 @@ class ParentChainInfoWidget extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+class _ModernParentChainInfo extends StatelessWidget {
+  final ParentChainInfoViewModel model;
+
+  const _ModernParentChainInfo({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final hash = model.mainchainTipHash;
+    final height = model.mainchainTipHeight;
+    return ModernCard(
+      title: 'Parent Chain Info',
+      trailing: ModernRoundButton(
+        icon: SailSVGAsset.refreshCw,
+        tooltip: 'Refresh',
+        onCard: true,
+        onTap: model.refresh,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (model.errorMessage case final error?)
+            ModernCardError(error)
+          else ...[
+            ModernSumRow(
+              'Mainchain Tip Hash',
+              hash == null ? '—' : shortId(hash),
+              chevron: false,
+              onTap: hash == null ? null : () => copyValue(context, 'Mainchain Tip Hash', hash),
+            ),
+            ModernSumRow('Mainchain Tip Height', height == null ? '—' : formatWithThousandSpacers(height)),
+            ModernSumRow('Sidechain Wealth', model.sidechainWealth == null ? '—' : model.sidechainWealthFormatted),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -94,7 +135,7 @@ class ParentChainInfoViewModel extends BaseViewModel {
 
   String get sidechainWealthFormatted {
     if (sidechainWealth == null) return '-';
-    return '${sidechainWealth!.toStringAsFixed(8)} ${activeTicker.symbol}';
+    return GetIt.I.get<FormatterProvider>().formatBTC(sidechainWealth!);
   }
 
   ParentChainInfoViewModel() {

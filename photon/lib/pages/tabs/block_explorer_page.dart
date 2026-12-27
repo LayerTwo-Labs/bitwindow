@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:photon/widgets/modern_blocks.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -10,6 +11,9 @@ class BlockExplorerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!SailTheme.of(context).isClassic) {
+      return const PhotonBlocksView();
+    }
     return QtPage(
       child: ViewModelBuilder<BlockExplorerViewModel>.reactive(
         viewModelBuilder: () => BlockExplorerViewModel(),
@@ -57,7 +61,7 @@ class _BlockNavigationControls extends StatelessWidget {
       children: [
         SailIconBoxButton(
           icon: SailSVGAsset.chevronLeft,
-          tooltip: 'Previous block',
+          tooltip: 'Previous Block',
           size: 36,
           onPressed: model.canGoBack ? () async => model.goBack() : null,
         ),
@@ -71,7 +75,7 @@ class _BlockNavigationControls extends StatelessWidget {
         ),
         SailIconBoxButton(
           icon: SailSVGAsset.chevronRight,
-          tooltip: 'Next block',
+          tooltip: 'Next Block',
           size: 36,
           onPressed: model.canGoForward ? () async => model.goForward() : null,
         ),
@@ -101,23 +105,23 @@ class _BlockDetails extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _BlockInfoRow(label: 'Block hash', value: block['hash']?.toString() ?? '-', selectable: true),
-          _BlockInfoRow(label: 'Merkle root', value: block['merkle_root']?.toString() ?? '-', selectable: true),
-          _BlockInfoRow(label: 'Prev side hash', value: block['prev_side_hash']?.toString() ?? '-', selectable: true),
-          _BlockInfoRow(label: 'Prev main hash', value: block['prev_main_hash']?.toString() ?? '-', selectable: true),
+          _BlockInfoRow(label: 'Block Hash', value: block['hash']?.toString() ?? '-', selectable: true),
+          _BlockInfoRow(label: 'Merkle Root', value: block['merkle_root']?.toString() ?? '-', selectable: true),
+          _BlockInfoRow(label: 'Prev Side Hash', value: block['prev_side_hash']?.toString() ?? '-', selectable: true),
+          _BlockInfoRow(label: 'Prev Main Hash', value: block['prev_main_hash']?.toString() ?? '-', selectable: true),
           _BlockInfoRow(
-            label: 'Num transactions',
+            label: 'Num Transactions',
             value: (block['num_transactions'] ?? block['transactions']?.length ?? 0).toString(),
           ),
-          _BlockInfoRow(label: 'Coinbase value', value: _formatCoinbaseValue(block['coinbase_value'], formatter)),
-          _BlockInfoRow(label: 'Body size', value: _formatSize(block['body_size'] as int?)),
-          _BlockInfoRow(label: 'Num sigops', value: (block['num_sigops'] ?? 0).toString()),
+          _BlockInfoRow(label: 'Coinbase Value', value: formatCoinbaseValue(block['coinbase_value'], formatter)),
+          _BlockInfoRow(label: 'Body Size', value: formatBlockSize(block['body_size'] as int?)),
+          _BlockInfoRow(label: 'Num Sigops', value: (block['num_sigops'] ?? 0).toString()),
           if (block['body_size_limit'] != null)
-            _BlockInfoRow(label: 'Body size limit', value: _formatSize(block['body_size_limit'] as int?)),
+            _BlockInfoRow(label: 'Body Size Limit', value: formatBlockSize(block['body_size_limit'] as int?)),
           if (block['body_sigops_limit'] != null)
-            _BlockInfoRow(label: 'Body sigops limit', value: (block['body_sigops_limit']).toString()),
+            _BlockInfoRow(label: 'Body Sigops Limit', value: (block['body_sigops_limit']).toString()),
           if (block['utreexo_accumulator'] != null) ...[
-            const _BlockInfoRow(label: 'Utreexo accumulator', value: ''),
+            const _BlockInfoRow(label: 'Utreexo Accumulator', value: ''),
             const SizedBox(height: SailStyleValues.padding12),
             Container(
               padding: const EdgeInsets.all(SailStyleValues.padding12),
@@ -132,24 +136,24 @@ class _BlockDetails extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _formatCoinbaseValue(dynamic value, FormatterProvider formatter) {
-    if (value == null) return '-';
-    if (value is int) {
-      return formatter.formatSats(value);
-    }
-    return value.toString();
+String formatCoinbaseValue(dynamic value, FormatterProvider formatter) {
+  if (value == null) return '-';
+  if (value is int) {
+    return formatter.formatSats(value);
   }
+  return value.toString();
+}
 
-  String _formatSize(int? bytes) {
-    if (bytes == null) return '-';
-    if (bytes < 1024) {
-      return '$bytes B';
-    } else if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(2)} KiB';
-    } else {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MiB';
-    }
+String formatBlockSize(int? bytes) {
+  if (bytes == null) return '-';
+  if (bytes < 1024) {
+    return '$bytes B';
+  } else if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(2)} KiB';
+  } else {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MiB';
   }
 }
 

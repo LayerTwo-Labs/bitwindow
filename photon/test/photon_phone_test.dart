@@ -101,6 +101,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(SidechainNotice), findsOneWidget);
     expect(find.text('Could not get best hash'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.tooltip == 'Previous block'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.tooltip == 'Previous Block'), findsOneWidget);
   });
 }

@@ -76,10 +76,20 @@ class PhotonModule extends SidechainModule {
 
   @override
   List<ShellTab> get tabs => const [
-    ShellTab(label: 'Block Explorer', route: BlockExplorerRoute()),
-    ShellTab(label: 'Mempool', route: MempoolExplorerRoute(), commandLabel: 'Mempool Explorer'),
-    ShellTab(label: 'Withdrawals', route: WithdrawalsRoute()),
-    ShellTab(label: 'Tx Builder', route: TransactionBuilderRoute(), commandLabel: 'Transaction Builder'),
+    ShellTab(label: 'Block Explorer', route: BlockExplorerRoute(), modernIcon: SailSVGAsset.blocks, usesWallet: false),
+    ShellTab(
+      label: 'Mempool',
+      route: MempoolExplorerRoute(),
+      modernIcon: SailSVGAsset.clock,
+      commandLabel: 'Mempool Explorer',
+    ),
+    ShellTab(label: 'Withdrawals', route: WithdrawalsRoute(), modernIcon: SailSVGAsset.arrowUp),
+    ShellTab(
+      label: 'Tx Builder',
+      route: TransactionBuilderRoute(),
+      modernIcon: SailSVGAsset.fileText,
+      commandLabel: 'Transaction Builder',
+    ),
   ];
 
   @override

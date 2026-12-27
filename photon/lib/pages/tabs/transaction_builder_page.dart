@@ -1,8 +1,12 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:photon/widgets/modern_builder.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+const utxoSelectionNote =
+    'UTXO selection is informational. The wallet will automatically select UTXOs for the transaction.';
 
 @RoutePage()
 class TransactionBuilderPage extends StatelessWidget {
@@ -14,6 +18,9 @@ class TransactionBuilderPage extends StatelessWidget {
       child: ViewModelBuilder<TransactionBuilderViewModel>.reactive(
         viewModelBuilder: () => TransactionBuilderViewModel(),
         builder: (context, model, child) {
+          if (!SailTheme.of(context).isClassic) {
+            return PhotonBuilderView(model: model);
+          }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -160,10 +167,7 @@ class _TransactionCreatorPanel extends StatelessWidget {
           spacing: SailStyleValues.padding12,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SidechainNotice(
-              message:
-                  'UTXO selection is informational. The wallet will automatically select UTXOs for the transaction.',
-            ),
+            const SidechainNotice(message: utxoSelectionNote),
             SailText.primary13('Create Output', bold: true),
             SailTextField(
               label: 'Destination Address',
@@ -283,7 +287,36 @@ class TransactionBuilderViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> sendTransaction(BuildContext context) async {
+  /// Sends the coins. [txid] or [sendError] holds the result.
+  Future<void> send() => _send();
+
+  Future<void> sendTransaction(BuildContext context) => _send(
+    onSent: (txid) async {
+      if (context.mounted) {
+        await successDialog(
+          context: context,
+          action: 'Send Transaction',
+          title: 'Transaction Sent Successfully',
+          subtitle: 'TXID: $txid',
+        );
+      }
+    },
+    onFailed: (error) async {
+      if (context.mounted) {
+        await errorDialog(
+          context: context,
+          action: 'Send Transaction',
+          title: 'Failed to Send Transaction',
+          subtitle: error,
+        );
+      }
+    },
+  );
+
+  Future<void> _send({
+    Future<void> Function(String txid)? onSent,
+    Future<void> Function(String error)? onFailed,
+  }) async {
     if (!canSend) return;
 
     isSending = true;
@@ -305,24 +338,10 @@ class TransactionBuilderViewModel extends BaseViewModel {
         refreshUtxos(),
       ]);
 
-      if (context.mounted) {
-        await successDialog(
-          context: context,
-          action: 'Send Transaction',
-          title: 'Transaction sent successfully',
-          subtitle: 'TXID: $resultTxid',
-        );
-      }
+      await onSent?.call(resultTxid);
     } catch (e) {
       sendError = e.toString();
-      if (context.mounted) {
-        await errorDialog(
-          context: context,
-          action: 'Send Transaction',
-          title: 'Failed to send transaction',
-          subtitle: e.toString(),
-        );
-      }
+      await onFailed?.call(e.toString());
     } finally {
       isSending = false;
       notifyListeners();
