@@ -5,6 +5,12 @@ import 'package:sail_ui/sail_ui.dart';
 
 const _badgeOverhang = 8.0;
 
+/// The space between a Modern widget and its frame in edit mode.
+const _modernOutset = 6.0;
+
+/// How far the edit frame and its badge go out of a widget.
+double _overhang(BuildContext context) => context.sailTheme.isClassic ? _badgeOverhang : _badgeOverhang + _modernOutset;
+
 /// The homepage widgets. In edit mode the user drags, removes and adds widgets.
 class HomepageView extends StatefulWidget {
   final HomepageProvider provider;
@@ -23,6 +29,12 @@ class HomepageView extends StatefulWidget {
   /// Ids of widgets whose row takes the height the page has to spare, so the rows below it reach the bottom.
   final Set<String> stretch;
 
+  /// Scrolls above the widgets. The editor hides it.
+  final Widget? header;
+
+  /// Scrolls under the widgets. The editor hides it.
+  final Widget? footer;
+
   static const double sideColumnWidth = 400;
   static const double rightColumnWidth = 380;
 
@@ -33,6 +45,8 @@ class HomepageView extends StatefulWidget {
     this.halvesRight = false,
     this.editButton = true,
     this.stretch = const {},
+    this.header,
+    this.footer,
   });
 
   @override
@@ -49,11 +63,7 @@ class _HomepageViewState extends State<HomepageView> {
       await widget.provider.finishEdit();
     } catch (e) {
       if (mounted) {
-        showSailToast(
-          context,
-          'Could not save the homepage: $e',
-          variant: SailToastVariant.destructive,
-        );
+        showSailToast(context, 'Could not save the homepage: $e', variant: SailToastVariant.destructive);
       }
     }
   }
@@ -68,15 +78,21 @@ class _HomepageViewState extends State<HomepageView> {
         final editButton = !widget.editButton
             ? null
             : Center(
-                child: SailButton(
-                  key: const Key('HomepageEdit'),
-                  label: 'Edit homepage',
-                  variant: ButtonVariant.outline,
-                  small: true,
-                  skipLoading: true,
-                  disabled: !provider.ready,
-                  onPressed: () async => provider.startEdit(),
-                ),
+                child: !context.sailTheme.isClassic
+                    ? ModernLink(
+                        'Edit Homepage',
+                        key: const Key('HomepageEdit'),
+                        onTap: provider.ready ? () async => provider.startEdit() : null,
+                      )
+                    : SailButton(
+                        key: const Key('HomepageEdit'),
+                        label: 'Edit Homepage',
+                        variant: ButtonVariant.outline,
+                        small: true,
+                        skipLoading: true,
+                        disabled: !provider.ready,
+                        onPressed: () async => provider.startEdit(),
+                      ),
               );
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -101,7 +117,7 @@ class _HomepageViewState extends State<HomepageView> {
       children: [
         Expanded(
           child: ClipRect(
-            clipper: _OutsetClipper(editing ? _badgeOverhang : 0),
+            clipper: _OutsetClipper(editing ? _overhang(context) : 0),
             child: switch (editing ? null : _stretchRow(context)) {
               final stretch? => LayoutBuilder(
                 builder: (context, constraints) => SingleChildScrollView(
@@ -120,8 +136,11 @@ class _HomepageViewState extends State<HomepageView> {
                   spacing: _unscaled(context, gap),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (!editing) ?widget.header,
+                    // Room for the frame and the badge of the first widget.
+                    if (editing && !context.sailTheme.isClassic) const SizedBox.shrink(),
                     ..._rows(context, editing),
-                    if (!editing) ?editButton,
+                    if (!editing) ...[?widget.footer, ?editButton],
                   ],
                 ),
               ),
@@ -131,7 +150,11 @@ class _HomepageViewState extends State<HomepageView> {
         if (editing)
           _EditBar(
             saving: provider.saving,
-            onAdd: () => showWidgetLibrary(context, provider),
+            onAdd: () => showWidgetLibrary(
+              context,
+              provider,
+              hidden: context.sailTheme.isClassic ? const {} : HomepageHidden.of(context),
+            ),
             onDone: _done,
           ),
       ],
@@ -179,10 +202,7 @@ class _HomepageViewState extends State<HomepageView> {
     final right = widget.halvesRight;
     final middle = right ? <HomepageWidgetEntry>[] : halves.skip(_sideColumnHalves).toList();
     final topBars = middle.isEmpty ? bars : <HomepageWidgetEntry>[];
-    final left = [
-      if (middle.isNotEmpty) ...bars,
-      ...right ? halves : halves.take(_sideColumnHalves),
-    ];
+    final left = [if (middle.isNotEmpty) ...bars, ...right ? halves : halves.take(_sideColumnHalves)];
     Widget scrolled(List<HomepageWidgetEntry> column, {Widget? footer}) => SingleChildScrollView(
       child: SailColumn(
         spacing: _unscaled(context, gap),
@@ -194,10 +214,7 @@ class _HomepageViewState extends State<HomepageView> {
       key: const Key('HomepageFilled'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final bar in topBars) ...[
-          _cell(bar, false),
-          SizedBox(height: gap),
-        ],
+        for (final bar in topBars) ...[_cell(bar, false), SizedBox(height: gap)],
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -209,10 +226,7 @@ class _HomepageViewState extends State<HomepageView> {
                 ),
                 SizedBox(width: gap),
               ],
-              if (middle.isNotEmpty) ...[
-                Expanded(child: scrolled(middle)),
-                SizedBox(width: gap),
-              ],
+              if (middle.isNotEmpty) ...[Expanded(child: scrolled(middle)), SizedBox(width: gap)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,10 +331,7 @@ class _HomepageViewState extends State<HomepageView> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: HomepageView.sideColumnWidth,
-              child: column(halves),
-            ),
+            SizedBox(width: HomepageView.sideColumnWidth, child: column(halves)),
             SizedBox(width: gap),
             Expanded(child: column(fulls)),
           ],
@@ -331,10 +342,7 @@ class _HomepageViewState extends State<HomepageView> {
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: HomepageView.sideColumnWidth,
-            child: column([...bars, ...halves.take(_sideColumnHalves)]),
-          ),
+          SizedBox(width: HomepageView.sideColumnWidth, child: column([...bars, ...halves.take(_sideColumnHalves)])),
           SizedBox(width: gap),
           Expanded(child: column(middle)),
           SizedBox(width: gap),
@@ -353,12 +361,7 @@ class _HomepageCell extends StatelessWidget {
   /// Non-null puts the widget in edit mode, under this key.
   final GlobalKey? editKey;
 
-  const _HomepageCell({
-    super.key,
-    required this.entry,
-    required this.provider,
-    required this.editKey,
-  });
+  const _HomepageCell({super.key, required this.entry, required this.provider, required this.editKey});
 
   @override
   Widget build(BuildContext context) {
@@ -367,12 +370,7 @@ class _HomepageCell extends StatelessWidget {
     if (key == null) {
       return child;
     }
-    return _EditableWidget(
-      key: key,
-      widgetId: entry.info.id,
-      provider: provider,
-      child: child,
-    );
+    return _EditableWidget(key: key, widgetId: entry.info.id, provider: provider, child: child);
   }
 }
 
@@ -477,17 +475,13 @@ class _EditableWidget extends StatelessWidget {
   final HomepageProvider provider;
   final Widget child;
 
-  const _EditableWidget({
-    super.key,
-    required this.widgetId,
-    required this.provider,
-    required this.child,
-  });
+  const _EditableWidget({super.key, required this.widgetId, required this.provider, required this.child});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final radius = theme.chrome.radius;
+    final outset = theme.isClassic ? 0.0 : _modernOutset;
 
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) {
@@ -527,10 +521,7 @@ class _EditableWidget extends StatelessWidget {
               Positioned.fill(
                 child: DecoratedBox(
                   key: const Key('HomepageDropPlace'),
-                  decoration: BoxDecoration(
-                    color: theme.colors.backgroundSecondary,
-                    borderRadius: radius,
-                  ),
+                  decoration: BoxDecoration(color: theme.colors.backgroundSecondary, borderRadius: radius),
                 ),
               ),
             ],
@@ -541,13 +532,14 @@ class _EditableWidget extends StatelessWidget {
               CustomPaint(
                 foregroundPainter: _DashedOutline(
                   color: theme.colors.textTertiary,
-                  radius: radius,
+                  radius: theme.isClassic ? radius : BorderRadius.circular(modernCardRadius + outset),
+                  outset: outset,
                 ),
                 child: IgnorePointer(child: child),
               ),
               Positioned(
-                left: -_badgeOverhang,
-                top: -_badgeOverhang,
+                left: -_overhang(context),
+                top: -_overhang(context),
                 child: HomepageRoundBadge(
                   key: Key('HomepageRemove-$widgetId'),
                   icon: SailSVGAsset.minus,
@@ -568,12 +560,7 @@ class HomepageRoundBadge extends StatelessWidget {
   final VoidCallback? onTap;
   final bool light;
 
-  const HomepageRoundBadge({
-    super.key,
-    required this.icon,
-    this.onTap,
-    this.light = false,
-  });
+  const HomepageRoundBadge({super.key, required this.icon, this.onTap, this.light = false});
 
   @override
   Widget build(BuildContext context) {
@@ -582,27 +569,15 @@ class HomepageRoundBadge extends StatelessWidget {
       width: 24,
       height: 24,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: light ? colors.backgroundSecondary : colors.text,
-      ),
-      child: SailSVG.icon(
-        icon,
-        width: 14,
-        height: 14,
-        color: light ? colors.text : colors.background,
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: light ? colors.backgroundSecondary : colors.text),
+      child: SailSVG.icon(icon, width: 14, height: 14, color: light ? colors.text : colors.background),
     );
     if (onTap == null) {
       return badge;
     }
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: badge,
-      ),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: badge),
     );
   }
 }
@@ -612,15 +587,35 @@ class _EditBar extends StatelessWidget {
   final VoidCallback onAdd;
   final Future<void> Function() onDone;
 
-  const _EditBar({
-    required this.saving,
-    required this.onAdd,
-    required this.onDone,
-  });
+  const _EditBar({required this.saving, required this.onAdd, required this.onDone});
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
+    if (!context.sailTheme.isClassic) {
+      return Padding(
+        key: const Key('HomepageEditBar'),
+        padding: const EdgeInsets.symmetric(vertical: modernGap),
+        child: ModernCard(
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: ModernButton(
+                  'Add Widget',
+                  key: const Key('HomepageAddWidget'),
+                  secondary: true,
+                  onPressed: saving ? null : () async => onAdd(),
+                ),
+              ),
+              Expanded(
+                child: ModernButton('Done', key: const Key('HomepageDone'), loading: saving, onPressed: onDone),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Container(
       key: const Key('HomepageEditBar'),
       margin: const EdgeInsets.only(top: SailStyleValues.padding12),
@@ -640,12 +635,7 @@ class _EditBar extends StatelessWidget {
             disabled: saving,
             onPressed: () async => onAdd(),
           ),
-          SailButton(
-            key: const Key('HomepageDone'),
-            label: 'Done',
-            loading: saving,
-            onPressed: onDone,
-          ),
+          SailButton(key: const Key('HomepageDone'), label: 'Done', loading: saving, onPressed: onDone),
         ],
       ),
     );
@@ -668,8 +658,9 @@ class _OutsetClipper extends CustomClipper<Rect> {
 class _DashedOutline extends CustomPainter {
   final Color color;
   final BorderRadius radius;
+  final double outset;
 
-  const _DashedOutline({required this.color, required this.radius});
+  const _DashedOutline({required this.color, required this.radius, required this.outset});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -677,7 +668,7 @@ class _DashedOutline extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
-    final outline = Path()..addRRect(radius.toRRect(Offset.zero & size).deflate(0.5));
+    final outline = Path()..addRRect(radius.toRRect((Offset.zero & size).inflate(outset)).deflate(0.5));
     const dash = 6.0;
     const gap = 4.0;
     for (final metric in outline.computeMetrics()) {
@@ -688,7 +679,7 @@ class _DashedOutline extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedOutline old) => old.color != color || old.radius != radius;
+  bool shouldRepaint(_DashedOutline old) => old.color != color || old.radius != radius || old.outset != outset;
 }
 
 /// A column [gap] apart whose [stretch] child takes what [height] leaves, and never less than its own height.
