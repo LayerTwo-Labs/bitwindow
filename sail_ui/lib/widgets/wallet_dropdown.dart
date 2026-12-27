@@ -124,11 +124,11 @@ class WalletDropdown extends StatelessWidget {
               ),
             ),
           if (empty == null)
-            _MenuAction(icon: SailSVGAsset.plus, label: 'Create new wallet', onSelected: onCreateWallet)
+            _MenuAction(icon: SailSVGAsset.plus, label: 'Create New Wallet', onSelected: onCreateWallet)
           else ...[
-            _MenuAction(icon: SailSVGAsset.plus, label: 'Generate wallet', onSelected: empty.onGenerate),
-            _MenuAction(icon: SailSVGAsset.clipboardPaste, label: 'Paste seed phrase', onSelected: empty.onPasteSeed),
-            _MenuAction(icon: SailSVGAsset.download, label: 'Import descriptor', onSelected: empty.onImportDescriptor),
+            _MenuAction(icon: SailSVGAsset.plus, label: 'Generate Wallet', onSelected: empty.onGenerate),
+            _MenuAction(icon: SailSVGAsset.clipboardPaste, label: 'Paste Seed Phrase', onSelected: empty.onPasteSeed),
+            _MenuAction(icon: SailSVGAsset.download, label: 'Import Descriptor', onSelected: empty.onImportDescriptor),
           ],
         ],
       ),
@@ -175,20 +175,20 @@ extension on WalletDropdown {
           if (availableWallets.isNotEmpty)
             Divider(key: const Key('wallet_menu_divider'), height: 9, color: theme.colors.divider),
           if (empty == null) ...[
-            _MenuAction(icon: SailSVGAsset.plus, label: 'Create new wallet', onSelected: onCreateWallet, plain: true),
+            _MenuAction(icon: SailSVGAsset.plus, label: 'Create New Wallet', onSelected: onCreateWallet, plain: true),
             for (final action in moreActions)
               _MenuAction(icon: action.icon, label: action.label, onSelected: action.onSelected, plain: true),
           ] else ...[
-            _MenuAction(icon: SailSVGAsset.plus, label: 'Generate wallet', onSelected: empty.onGenerate, plain: true),
+            _MenuAction(icon: SailSVGAsset.plus, label: 'Generate Wallet', onSelected: empty.onGenerate, plain: true),
             _MenuAction(
               icon: SailSVGAsset.clipboardPaste,
-              label: 'Paste seed phrase',
+              label: 'Paste Seed Phrase',
               onSelected: empty.onPasteSeed,
               plain: true,
             ),
             _MenuAction(
               icon: SailSVGAsset.download,
-              label: 'Import descriptor',
+              label: 'Import Descriptor',
               onSelected: empty.onImportDescriptor,
               plain: true,
             ),
@@ -471,23 +471,23 @@ class _PhoneWalletButton extends StatelessWidget {
                   row(
                     sheet,
                     onTap: d.onCreateWallet,
-                    child: const _ActionLabel(icon: SailSVGAsset.plus, label: 'Create new wallet'),
+                    child: const _ActionLabel(icon: SailSVGAsset.plus, label: 'Create New Wallet'),
                   )
                 else ...[
                   row(
                     sheet,
                     onTap: empty.onGenerate,
-                    child: const _ActionLabel(icon: SailSVGAsset.plus, label: 'Generate wallet'),
+                    child: const _ActionLabel(icon: SailSVGAsset.plus, label: 'Generate Wallet'),
                   ),
                   row(
                     sheet,
                     onTap: empty.onPasteSeed,
-                    child: const _ActionLabel(icon: SailSVGAsset.clipboardPaste, label: 'Paste seed phrase'),
+                    child: const _ActionLabel(icon: SailSVGAsset.clipboardPaste, label: 'Paste Seed Phrase'),
                   ),
                   row(
                     sheet,
                     onTap: empty.onImportDescriptor,
-                    child: const _ActionLabel(icon: SailSVGAsset.download, label: 'Import descriptor'),
+                    child: const _ActionLabel(icon: SailSVGAsset.download, label: 'Import Descriptor'),
                   ),
                 ],
               ],

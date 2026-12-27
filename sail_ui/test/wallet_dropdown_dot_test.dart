@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 import 'svg_finder.dart';
@@ -9,7 +9,7 @@ WalletMetadata _wallet(String id, String name) => WalletMetadata(
   id: id,
   name: name,
   gradient: WalletGradient(
-    backgroundSvg: 'background_northern.svg',
+    backgroundSvg: 'background_aurora.svg',
     colors: const ['#000000', '#111111', '#222222'],
     stops: const [0, 0.5, 1],
     centerX: 0,
@@ -121,9 +121,9 @@ void main() {
 
     final divider = tester.getRect(find.byKey(const Key('wallet_menu_divider')));
     expect(divider.top, greaterThan(tester.getRect(find.text('Cold')).bottom));
-    expect(divider.bottom, lessThanOrEqualTo(tester.getRect(find.text('Create new wallet')).top));
+    expect(divider.bottom, lessThanOrEqualTo(tester.getRect(find.text('Create New Wallet')).top));
 
-    final theme = SailTheme.of(tester.element(find.text('Create new wallet')));
+    final theme = SailTheme.of(tester.element(find.text('Create New Wallet')));
     final plus = tester.widget<Container>(
       find.ancestor(of: findSailSVG(SailSVGAsset.plus), matching: find.byType(Container)).first,
     );

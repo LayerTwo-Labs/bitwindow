@@ -41,8 +41,24 @@ Future<RenderImage> _drawn(WidgetTester tester) async {
 }
 
 void main() {
+  test('the app ships each background, and no other', () {
+    final files = [
+      for (final file in Directory('assets/svgs').listSync())
+        if (file.uri.pathSegments.last.startsWith('background_')) file.uri.pathSegments.last,
+    ];
+    expect(files, unorderedEquals(WalletGradient.allBackgrounds));
+  });
+
+  test('the server names the backgrounds of the app, in the same order', () {
+    final code = File('../sidechain-orchestrator/wallet/picture.go').readAsStringSync();
+    expect(
+      [for (final match in RegExp('"(background_.+?)"').allMatches(code)) match[1]].where((n) => n!.endsWith('.svg')),
+      WalletGradient.allBackgrounds,
+    );
+  });
+
   testWidgets('the generated avatar draws an image of its own pixel size', (tester) async {
-    await tester.pumpWidget(_host('background_sphere.svg'));
+    await tester.pumpWidget(_host('background_cobalt.svg'));
     final image = await _drawn(tester);
 
     final pixels = (24 * tester.view.devicePixelRatio).ceil();
@@ -51,11 +67,11 @@ void main() {
   });
 
   testWidgets('a second avatar of the same size draws in its first frame', (tester) async {
-    await tester.pumpWidget(_host('background_sphere.svg'));
+    await tester.pumpWidget(_host('background_cobalt.svg'));
     await _drawn(tester);
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(_host('background_sphere.svg'));
+    await tester.pumpWidget(_host('background_cobalt.svg'));
 
     expect(tester.renderObject<RenderImage>(find.byType(RawImage)).image, isNotNull);
   });
@@ -71,7 +87,7 @@ void main() {
     }))!;
     addTearDown(() => file.parent.deleteSync(recursive: true));
 
-    await tester.pumpWidget(_host('background_sphere.svg', picturePath: file.path));
+    await tester.pumpWidget(_host('background_cobalt.svg', picturePath: file.path));
     final image = await _drawn(tester);
 
     final pixels = (24 * tester.view.devicePixelRatio).ceil();

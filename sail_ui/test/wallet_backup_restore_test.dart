@@ -85,7 +85,7 @@ Future<void> _openBackupPassword(WidgetTester tester, _WalletRPC rpc, Size size)
   await tester.pumpAndSettle();
   await tester.tap(find.text('Local backup'));
   await tester.pumpAndSettle();
-  await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore selected backup'));
+  await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore Selected Backup'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -111,7 +111,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         await tester.pumpAndSettle();
-        expect(find.text('Encrypted wallet backup'), findsNothing);
+        expect(find.text('Encrypted Wallet Backup'), findsNothing);
         expect(find.text('Wallet restored successfully!'), findsOneWidget);
         expect(rpc.restoredBackup, 'local-backup');
         expect(rpc.receivedPassword == password, isTrue);

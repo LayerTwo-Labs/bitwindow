@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 WalletGradient _gradient({String? picturePath}) => WalletGradient(
-  backgroundSvg: 'background_northern.svg',
+  backgroundSvg: 'background_aurora.svg',
   picturePath: picturePath,
   colors: const ['#000000', '#111111', '#222222'],
   stops: const [0, 0.5, 1],

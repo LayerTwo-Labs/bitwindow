@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
@@ -7,9 +8,9 @@ import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 import 'package:logger/logger.dart';
 import 'package:path/path.dart' as path;
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/utils/share_file.dart';
-import 'package:sail_ui/sail_ui.dart';
 
 /// Create a wallet backup zip file via backend RPC.
 /// The backend reads wallet.json from disk and exports multisig/transaction
@@ -112,9 +113,7 @@ Future<void> Function(String path) backupSharer = shareFile;
 
 /// Check if current wallet exists
 Future<bool> hasCurrentWallet(WalletWriterProvider walletProvider) async {
-  final walletJsonFile = File(
-    path.join(walletProvider.bitwindowAppDir.path, 'wallet.json'),
-  );
+  final walletJsonFile = File(path.join(walletProvider.bitwindowAppDir.path, 'wallet.json'));
   return await walletJsonFile.exists();
 }
 
@@ -143,10 +142,7 @@ class _PageTitle extends StatelessWidget {
 class BackupWalletPage extends StatefulWidget {
   final String appName;
 
-  const BackupWalletPage({
-    super.key,
-    @PathParam('appName') this.appName = 'wallet',
-  });
+  const BackupWalletPage({super.key, @PathParam('appName') this.appName = 'wallet'});
 
   @override
   State<BackupWalletPage> createState() => _BackupWalletPageState();
@@ -223,11 +219,7 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
     });
 
     try {
-      await createWalletBackup(
-        destinationPath: _selectedPath!,
-        log: log,
-        walletProvider: walletProvider,
-      );
+      await createWalletBackup(destinationPath: _selectedPath!, log: log, walletProvider: walletProvider);
 
       if (mounted) {
         setState(() {
@@ -246,9 +238,59 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
     }
   }
 
+  Widget _buildModern(BuildContext context) {
+    if (_success) {
+      return ModernStep(
+        key: const ValueKey('done'),
+        title: 'Backup Complete!',
+        done: true,
+        text: 'Your wallet has been backed up successfully.',
+        buttons: [ModernButton('Complete', onPressed: ModernStep.closer(context))],
+        children: [ModernText(_selectedPath ?? '', size: 14, maxLines: 6)],
+      );
+    }
+    final phone = SailStyleValues.phoneLayout(context);
+    final folder = _selectedPath;
+    return ModernStep(
+      title: 'Backup Your Wallet',
+      text: 'Create a secure backup of your wallet.',
+      onBack: ModernStep.closer(context),
+      locked: _isCreatingBackup,
+      error: _error,
+      buttons: [
+        ModernButton(
+          'Create Backup',
+          loading: _isCreatingBackup,
+          onPressed: phone ? _shareBackup : (folder == null ? null : _createBackup),
+        ),
+      ],
+      children: [
+        const ModernGroupTitle('What Will Be Backed Up'),
+        const _ModernLines([
+          'Master wallet and all derived keys',
+          'All sidechain wallet seeds',
+          'Multisig group configurations',
+          'Transaction history and notes',
+        ]),
+        if (!phone) ...[
+          const SizedBox(height: 12),
+          ModernRow(
+            icon: SailSVGAsset.folderOpen,
+            title: 'Save Location',
+            subtitle: folder ?? 'Select a folder',
+            onTap: _selectSaveLocation,
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return _buildModern(context);
+    }
 
     if (_success) {
       return _BackupSuccessScreen(selectedPath: _selectedPath);
@@ -263,28 +305,16 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
           padding: phone ? EdgeInsets.zero : const EdgeInsets.all(16),
           decoration: phone
               ? null
-              : BoxDecoration(
-                  color: theme.colors.backgroundSecondary,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+              : BoxDecoration(color: theme.colors.backgroundSecondary, borderRadius: BorderRadius.circular(8)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SailText.primary13(
-                'What will be backed up:',
-                bold: true,
-              ),
+              SailText.primary13('What Will Be Backed Up:', bold: true),
               const SizedBox(height: 12),
-              const BulletPoint(
-                'Master wallet and all derived keys',
-              ),
+              const BulletPoint('Master wallet and all derived keys'),
               const BulletPoint('All sidechain wallet seeds'),
-              const BulletPoint(
-                'Multisig group configurations',
-              ),
-              const BulletPoint(
-                'Transaction history and notes',
-              ),
+              const BulletPoint('Multisig group configurations'),
+              const BulletPoint('Transaction history and notes'),
             ],
           ),
         ),
@@ -292,31 +322,20 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
           const SizedBox(height: 24),
 
           // File selection
-          SailText.primary13('Save location:', bold: true),
+          SailText.primary13('Save Location:', bold: true),
           const SizedBox(height: 8),
           GestureDetector(
             onTap: _isCreatingBackup ? null : _selectSaveLocation,
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                border: Border.all(
-                  color: _selectedPath != null ? theme.colors.primary : theme.colors.border,
-                ),
+                border: Border.all(color: _selectedPath != null ? theme.colors.primary : theme.colors.border),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
-                  Expanded(
-                    child: SailText.secondary13(
-                      _selectedPath ?? 'Click to choose save location...',
-                    ),
-                  ),
-                  SailSVG.fromAsset(
-                    SailSVGAsset.folderOpen,
-                    width: 20,
-                    height: 20,
-                    color: theme.colors.textSecondary,
-                  ),
+                  Expanded(child: SailText.secondary13(_selectedPath ?? 'Click to choose save location...')),
+                  SailSVG.fromAsset(SailSVGAsset.folderOpen, width: 20, height: 20, color: theme.colors.textSecondary),
                 ],
               ),
             ),
@@ -331,10 +350,7 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
               color: theme.colors.error.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: SailText.primary13(
-              _error!,
-              color: theme.colors.error,
-            ),
+            child: SailText.primary13(_error!, color: theme.colors.error),
           ),
         ],
       ],
@@ -364,7 +380,7 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
         backgroundColor: theme.colors.background,
         body: SafeArea(
           child: SailPanelPage(
-            title: 'Backup your wallet',
+            title: 'Backup Your Wallet',
             subtitle: 'Create a secure backup of your wallet. This includes your master seed, all sidechain wallets, multisig configurations, and transaction history.',
             actions: actions,
             children: [body],
@@ -385,14 +401,10 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _PageTitle(
-                  title: 'Backup your wallet',
+                  title: 'Backup Your Wallet',
                   subtitle: 'Create a secure backup of your wallet. This includes your master seed, all sidechain wallets, multisig configurations, and transaction history.',
                 ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: body,
-                  ),
-                ),
+                Expanded(child: SingleChildScrollView(child: body)),
                 const SizedBox(height: 24),
                 // Navigation buttons
                 actions,
@@ -404,6 +416,32 @@ class _BackupWalletPageState extends State<BackupWalletPage> {
       ),
     );
   }
+}
+
+/// Lines of plain text, each with a dot.
+class _ModernLines extends StatelessWidget {
+  final List<String> lines;
+
+  const _ModernLines(this.lines);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final line in lines)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              const ModernText('\u2022'),
+              Expanded(child: ModernText(line, maxLines: 3)),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
 class _BackupSuccessScreen extends StatelessWidget {
@@ -425,31 +463,15 @@ class _BackupSuccessScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SailSVG.fromAsset(
-                  SailSVGAsset.circleCheck,
-                  width: 80,
-                  height: 80,
-                  color: SailColorScheme.green,
-                ),
+                SailSVG.fromAsset(SailSVGAsset.circleCheck, width: 80, height: 80, color: SailColorScheme.green),
                 const SizedBox(height: 24),
-                SailText.primary40(
-                  'Backup complete!',
-                  bold: true,
-                  textAlign: TextAlign.center,
-                ),
+                SailText.primary40('Backup complete!', bold: true, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
-                SailText.primary15(
-                  'Your wallet has been backed up successfully.',
-                  textAlign: TextAlign.center,
-                ),
+                SailText.primary15('Your wallet has been backed up successfully.', textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 SelectableText(
                   selectedPath ?? '',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: theme.colors.textSecondary,
-                    fontFamily: SailFonts.mono,
-                  ),
+                  style: TextStyle(fontSize: 13, color: theme.colors.textSecondary, fontFamily: SailFonts.mono),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -477,11 +499,7 @@ class RestoreProgressStep {
   DateTime? endTime;
   bool isFailed = false;
 
-  RestoreProgressStep({
-    String? id,
-    required this.name,
-    required this.startTime,
-  }) : id = id ?? name;
+  RestoreProgressStep({String? id, required this.name, required this.startTime}) : id = id ?? name;
 
   bool get isCompleted => endTime != null && !isFailed;
   Duration? get duration => endTime?.difference(startTime);
@@ -494,11 +512,7 @@ class RestoreWalletPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const WalletBackupRestoreOptions(
-      showScaffold: true,
-      showTitle: true,
-      showBackButton: true,
-    );
+    return const WalletBackupRestoreOptions(showScaffold: true, showTitle: true, showBackButton: true);
   }
 }
 
@@ -604,11 +618,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
   void _initializeSteps(List<String> stepNames) {
     setState(() {
       _steps.clear();
-      _steps.addAll(
-        stepNames.map(
-          (name) => RestoreProgressStep(name: name, startTime: DateTime.now()),
-        ),
-      );
+      _steps.addAll(stepNames.map((name) => RestoreProgressStep(name: name, startTime: DateTime.now())));
       _currentStepIndex = -1;
       _success = false;
     });
@@ -658,18 +668,18 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
 
   Future<void> _addFromFile(File file) async {
     _autoBackupPath = null;
-    _initializeSteps(['Validating backup file', 'Adding the wallets of the backup', 'Restore complete']);
+    _initializeSteps(['Validating Backup File', 'Adding the Wallets of the Backup', 'Restore Complete']);
     setState(() {
       _isRestoring = true;
       _error = null;
     });
 
     try {
-      _updateStatus('Validating backup file');
+      _updateStatus('Validating Backup File');
       final result = await restoreWalletBackupFile(
         file,
         askPassword: (filename, error) => showBackupPasswordDialog(context, backupName: filename, error: error),
-        onValidated: () => _updateStatus('Adding the wallets of the backup'),
+        onValidated: () => _updateStatus('Adding the Wallets of the Backup'),
       );
       if (!mounted) {
         return;
@@ -681,7 +691,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
         });
         return;
       }
-      _updateStatus('Restore complete');
+      _updateStatus('Restore Complete');
       setState(() {
         _steps[_currentStepIndex].endTime = DateTime.now();
         _success = true;
@@ -700,20 +710,15 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
 
     _autoBackupPath = null;
     if (hasCurrent) {
-      final timestamp = DateFormat(
-        'yyyy-MM-dd_HH-mm-ss',
-      ).format(DateTime.now());
-      _autoBackupPath = path.join(
-        walletProvider.bitwindowAppDir.path,
-        'wallet-backup-before-restore-$timestamp.zip',
-      );
+      final timestamp = DateFormat('yyyy-MM-dd_HH-mm-ss').format(DateTime.now());
+      _autoBackupPath = path.join(walletProvider.bitwindowAppDir.path, 'wallet-backup-before-restore-$timestamp.zip');
     }
 
     _initializeSteps([
-      if (hasCurrent) 'Backing up current wallet',
-      'Validating backup file',
-      'Restoring wallet files',
-      'Restore complete',
+      if (hasCurrent) 'Backing Up Current Wallet',
+      'Validating Backup File',
+      'Restoring Wallet Files',
+      'Restore Complete',
     ]);
 
     setState(() {
@@ -723,20 +728,16 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
 
     try {
       if (_autoBackupPath != null) {
-        _updateStatus('Backing up current wallet');
-        await createWalletBackup(
-          destinationPath: _autoBackupPath!,
-          log: log,
-          walletProvider: walletProvider,
-        );
+        _updateStatus('Backing Up Current Wallet');
+        await createWalletBackup(destinationPath: _autoBackupPath!, log: log, walletProvider: walletProvider);
       }
 
-      _updateStatus('Validating backup file');
+      _updateStatus('Validating Backup File');
       // The backend restarts Bitcoin Core and the enforcer itself.
-      await restoreWalletBackupFile(file, onValidated: () => _updateStatus('Restoring wallet files'));
+      await restoreWalletBackupFile(file, onValidated: () => _updateStatus('Restoring Wallet Files'));
       log.i('Wallet restore completed via RPC');
 
-      _updateStatus('Restore complete');
+      _updateStatus('Restore Complete');
 
       setState(() {
         if (_currentStepIndex >= 0 && _currentStepIndex < _steps.length) {
@@ -813,13 +814,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
     setState(() {
       _steps.clear();
       _steps.addAll(
-        steps.map(
-          (step) => RestoreProgressStep(
-            id: step.stepId,
-            name: step.name,
-            startTime: DateTime.now(),
-          ),
-        ),
+        steps.map((step) => RestoreProgressStep(id: step.stepId, name: step.name, startTime: DateTime.now())),
       );
       _currentStepIndex = -1;
     });
@@ -889,10 +884,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       0,
       (total, balance) => total + balance.confirmedSats.toInt(),
     );
-    final pendingSats = backup.latestKnownBalance.fold<int>(
-      0,
-      (total, balance) => total + balance.pendingSats.toInt(),
-    );
+    final pendingSats = backup.latestKnownBalance.fold<int>(0, (total, balance) => total + balance.pendingSats.toInt());
     final confirmed = formatBitcoin(satoshiToBTC(confirmedSats));
     if (pendingSats == 0) {
       return confirmed;
@@ -917,7 +909,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
           final pending = formatBitcoin(satoshiToBTC(balance.pendingSats.toInt()));
           return '$name: $confirmed + $pending pending';
         })
-        .join('  ');
+        .join(' · ');
   }
 
   String _binaryDisplayName(BinaryType binary) {
@@ -967,10 +959,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
           color: theme.colors.error.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: SailText.primary13(
-          _backupListError!,
-          color: theme.colors.error,
-        ),
+        child: SailText.primary13(_backupListError!, color: theme.colors.error),
       );
     }
 
@@ -997,9 +986,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: selected ? theme.colors.primary.withValues(alpha: 0.08) : theme.colors.background,
-                border: Border.all(
-                  color: selected ? theme.colors.primary : theme.colors.border,
-                ),
+                border: Border.all(color: selected ? theme.colors.primary : theme.colors.border),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -1045,9 +1032,114 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
     );
   }
 
+  Widget _buildModern(BuildContext context) {
+    // The caller needs to know that the wallet is here.
+    Future<void> close() async => Navigator.of(context).pop(_success);
+    if (_isRestoring || _success) {
+      final error = _success ? null : _error;
+      final previous = _success ? _autoBackupPath : null;
+      final done = _success || error != null;
+      return PopScope<bool?>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && done) {
+            unawaited(close());
+          }
+        },
+        child: ModernStep(
+          key: const ValueKey('progress'),
+          title: 'Restoring Wallet',
+          text: error != null
+              ? null
+              : !_success
+              ? 'Please wait while your wallet is restored...'
+              : _addedWallets
+              ? 'Restored the backup. Your other wallets stay.'
+              : 'Wallet restored successfully!',
+          error: error == null ? null : 'Restore failed: $error',
+          buttons: [if (done) ModernButton('Close', secondary: !_success, onPressed: close)],
+          children: [
+            for (final (index, step) in _steps.indexed)
+              ProgressStepTile(
+                name: step.name,
+                isCompleted: step.isCompleted,
+                isFailed: step.isFailed,
+                duration: step.duration,
+                isActive: index == _currentStepIndex && !step.isCompleted && !step.isFailed,
+              ),
+            if (previous != null) ...[
+              const ModernGroupTitle('Previous Wallet Backed Up To'),
+              ModernText(previous, size: 14, maxLines: 6),
+            ],
+          ],
+        ),
+      );
+    }
+    final file = _selectedFile;
+    return ModernStep(
+      key: const ValueKey('options'),
+      title: 'Restore from Backup',
+      text: 'This will restore your master seed and all sidechain wallets.',
+      onBack: ModernStep.closer(context),
+      error: _error,
+      buttons: [
+        ModernButton(
+          'Restore Selected Backup',
+          onPressed: file == null && _selectedBackup == null ? null : _startRestore,
+        ),
+      ],
+      children: [
+        const ModernGroupTitle('Local Wallet Backups'),
+        if (_loadingBackups)
+          const ModernSkeletonRows(description: 'Loading local wallet backups...', count: 2)
+        else if (_backupListError case final error?)
+          ModernCardError(error)
+        else if (_localBackups.isEmpty)
+          const ModernEmpty('No local wallet backups found')
+        else
+          for (final backup in _localBackups)
+            ModernChoiceRow(
+              icon: backup.encrypted ? SailSVGAsset.lock : SailSVGAsset.wallet,
+              title: _formatBackupDate(backup),
+              subtitle: _modernBackupLine(backup),
+              subtitleLines: 6,
+              selected: _selectedBackup?.backupId == backup.backupId,
+              onTap: backup.valid ? () async => _selectLocalBackup(backup) : null,
+            ),
+        const ModernGroupTitle('Backup File'),
+        ModernChoiceRow(
+          icon: SailSVGAsset.fileArrowUp,
+          title: file == null ? 'Select Backup File' : path.basename(file.path),
+          subtitle: file == null ? 'From this device' : path.dirname(file.path),
+          selected: file != null,
+          onTap: _selectBackupFile,
+        ),
+        const SizedBox(height: 8),
+        const _ModernLines([
+          '.zip - Full backup (wallet, multisig, transactions)',
+          '.json - Just wallet.json (master seed only)',
+        ]),
+      ],
+    );
+  }
+
+  String _modernBackupLine(wmpb.WalletBackup backup) {
+    if (!backup.valid) {
+      return backup.errorMessage;
+    }
+    return switch (backup.latestKnownBalance.length) {
+      0 => _formatBackupBalance(backup),
+      1 => _formatBalanceBreakdown(backup),
+      _ => '${_formatBackupBalance(backup)} · ${_formatBalanceBreakdown(backup)}',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return _buildModern(context);
+    }
 
     if (_isRestoring || _success) {
       final progress = _RestoreProgressCard(
@@ -1077,7 +1169,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
         backgroundColor: theme.colors.background,
         body: SafeArea(
           child: SailPanelPage(
-            title: 'Restore from backup',
+            title: 'Restore from Backup',
             subtitle: 'Restore your wallet from a local backup or a backup file. This will restore your master seed and all sidechain wallets.',
             actions: _restoreActions(),
             children: [_buildRestoreOptionsBody(theme)],
@@ -1110,15 +1202,11 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       children: [
         if (widget.showTitle)
           _PageTitle(
-            title: 'Restore from backup',
+            title: 'Restore from Backup',
             subtitle: 'Restore your wallet from a local backup or a backup file. This will restore your master seed and all sidechain wallets.',
           ),
         if (widget.showScaffold)
-          Expanded(
-            child: SingleChildScrollView(
-              child: _buildRestoreOptionsBody(theme),
-            ),
-          )
+          Expanded(child: SingleChildScrollView(child: _buildRestoreOptionsBody(theme)))
         else
           _buildRestoreOptionsBody(theme),
         const SizedBox(height: 24),
@@ -1140,7 +1228,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
             },
           ),
         SailButton(
-          label: 'Restore selected backup',
+          label: 'Restore Selected Backup',
           variant: ButtonVariant.primary,
           disabled: _selectedFile == null && _selectedBackup == null,
           onPressed: _startRestore,
@@ -1159,60 +1247,39 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
           padding: phone ? EdgeInsets.zero : const EdgeInsets.all(16),
           decoration: phone
               ? null
-              : BoxDecoration(
-                  color: theme.colors.backgroundSecondary,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+              : BoxDecoration(color: theme.colors.backgroundSecondary, borderRadius: BorderRadius.circular(8)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SailText.primary13(
-                'Backup restore',
-                bold: true,
-              ),
+              SailText.primary13('Backup Restore', bold: true),
               const SizedBox(height: 12),
-              const BulletPoint(
-                '.zip - Full backup (wallet, multisig, transactions)',
-              ),
-              const BulletPoint(
-                '.json - Just wallet.json (master seed only)',
-              ),
+              const BulletPoint('.zip - Full backup (wallet, multisig, transactions)'),
+              const BulletPoint('.json - Just wallet.json (master seed only)'),
             ],
           ),
         ),
         const SizedBox(height: 24),
 
-        SailText.primary13('Local wallet backups:', bold: true),
+        SailText.primary13('Local Wallet Backups:', bold: true),
         const SizedBox(height: 8),
         _buildLocalBackups(theme),
         const SizedBox(height: 24),
 
         // File selection
-        SailText.primary13('Select backup file:', bold: true),
+        SailText.primary13('Select Backup File:', bold: true),
         const SizedBox(height: 8),
         GestureDetector(
           onTap: _selectBackupFile,
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              border: Border.all(
-                color: _selectedFile != null ? theme.colors.primary : theme.colors.border,
-              ),
+              border: Border.all(color: _selectedFile != null ? theme.colors.primary : theme.colors.border),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               children: [
-                Expanded(
-                  child: SailText.secondary13(
-                    _selectedFile?.path ?? 'Click to choose backup file...',
-                  ),
-                ),
-                SailSVG.fromAsset(
-                  SailSVGAsset.fileArrowUp,
-                  width: 20,
-                  height: 20,
-                  color: theme.colors.textSecondary,
-                ),
+                Expanded(child: SailText.secondary13(_selectedFile?.path ?? 'Click to choose backup file...')),
+                SailSVG.fromAsset(SailSVGAsset.fileArrowUp, width: 20, height: 20, color: theme.colors.textSecondary),
               ],
             ),
           ),
@@ -1226,10 +1293,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
               color: theme.colors.error.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: SailText.primary13(
-              _error!,
-              color: theme.colors.error,
-            ),
+            child: SailText.primary13(_error!, color: theme.colors.error),
           ),
         ],
       ],
@@ -1240,10 +1304,10 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
 /// Asks for the password of an encrypted backup. [backupName] tells the user
 /// which backup it is. [error] shows under the field. Null means the user cancelled.
 Future<String?> showBackupPasswordDialog(BuildContext context, {required String backupName, String? error}) {
-  return showSailDialog<String>(
-    context: context,
-    builder: (_) => _BackupPasswordDialog(backupDate: backupName, error: error),
-  );
+  Widget build(BuildContext _) => _BackupPasswordDialog(backupDate: backupName, error: error);
+  return context.sailTheme.isClassic
+      ? showSailDialog<String>(context: context, builder: build)
+      : showModernStep<String>(context: context, builder: build);
 }
 
 class _BackupPasswordDialog extends StatefulWidget {
@@ -1281,6 +1345,23 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: 'Encrypted Wallet Backup',
+        text: widget.backupDate,
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Restore', onPressed: _controller.text.isEmpty ? null : () async => _submit())],
+        children: [
+          ModernPasswordField(
+            controller: _controller,
+            hint: 'Enter wallet password',
+            autofocus: true,
+            error: widget.error,
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      );
+    }
     return Dialog(
       backgroundColor: theme.colors.background,
       shape: SailSheetScope.of(context) ? null : RoundedRectangleBorder(borderRadius: theme.chrome.radiusLarge),
@@ -1291,7 +1372,7 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SailText.primary20('Encrypted wallet backup', bold: true),
+            SailText.primary20('Encrypted Wallet Backup', bold: true),
             const SizedBox(height: 16),
             SailText.secondary13(widget.backupDate),
             const SizedBox(height: 20),
@@ -1309,10 +1390,7 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: SailText.primary13('Cancel'),
-                ),
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: SailText.primary13('Cancel')),
                 const SizedBox(width: 8),
                 SailButton(
                   label: 'Restore',
@@ -1397,11 +1475,7 @@ class _RestoreProgressCard extends StatelessWidget {
                       SailText.primary13('Previous wallet backed up to:'),
                       SelectableText(
                         autoBackupPath!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colors.textSecondary,
-                          fontFamily: SailFonts.mono,
-                        ),
+                        style: TextStyle(fontSize: 12, color: theme.colors.textSecondary, fontFamily: SailFonts.mono),
                       ),
                     ],
                   ),
