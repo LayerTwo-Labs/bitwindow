@@ -13,7 +13,7 @@ void main() {
   PlatformMenuItem leaf(String label, {SingleActivator? shortcut, bool enabled = true}) =>
       PlatformMenuItem(label: label, shortcut: shortcut, onSelected: enabled ? () => ran.add(label) : null);
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {bool shown = true}) async {
     ran = [];
     childKeys = [];
     fieldFocus = FocusNode();
@@ -24,6 +24,7 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: SailMenuBar(
+              shown: shown,
               menus: [
                 PlatformMenu(
                   label: 'File',
@@ -87,6 +88,18 @@ void main() {
     });
     return found;
   }
+
+  testWidgets('a hidden bar keeps its shortcuts, and leaves Alt alone', (tester) async {
+    await pump(tester, shown: false);
+    expect(find.text('File'), findsNothing);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await key(tester, LogicalKeyboardKey.keyQ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(ran, ['Quit']);
+    await key(tester, LogicalKeyboardKey.altLeft);
+    await key(tester, LogicalKeyboardKey.f10);
+    expect(childKeys, contains(LogicalKeyboardKey.f10));
+  });
 
   testWidgets('Alt tap selects the first menu without opening it, arrows open and run items', (tester) async {
     await pump(tester);

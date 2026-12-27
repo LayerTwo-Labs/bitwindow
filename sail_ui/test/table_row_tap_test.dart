@@ -165,9 +165,9 @@ void main() {
       await tester.tap(find.text('Add Note'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).last, 'rent');
-      await tester.tap(find.text('Save changes').last);
+      await tester.tap(find.text('Save Changes').last);
       await tester.pumpAndSettle();
-      expect(find.text('Save changes'), findsNothing);
+      expect(find.text('Save Changes'), findsNothing);
     }
   });
 }

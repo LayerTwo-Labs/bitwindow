@@ -9,7 +9,7 @@ WalletMetadata _wallet(String id, String name) => WalletMetadata(
   id: id,
   name: name,
   gradient: WalletGradient(
-    backgroundSvg: 'background_northern.svg',
+    backgroundSvg: 'background_aurora.svg',
     colors: const ['#000000', '#111111', '#222222'],
     stops: const [0, 0.5, 1],
     centerX: 0,
@@ -21,14 +21,18 @@ WalletMetadata _wallet(String id, String name) => WalletMetadata(
   lastUsed: DateTime(2026),
 );
 
-Future<void> _pump(WidgetTester tester, Widget Function(BuildContext) home) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget Function(BuildContext) home, {
+  SailThemeStyle style = SailThemeStyle.bitwindowV2,
+}) async {
   tester.view.physicalSize = _screen;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => SailTheme(
-        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
         child: child ?? const SizedBox(),
       ),
       home: Scaffold(body: Builder(builder: home)),
@@ -57,10 +61,11 @@ Future<void> _openEditWallet(WidgetTester tester) async {
         currentName: 'wallet1',
         gradient: _wallet('a', 'wallet1').gradient,
         onChangePicture: () async => null,
-        onConfirmDelete: () async => false,
+        onConfirmDelete: (_) async => false,
       ),
       child: const Text('open'),
     ),
+    style: SailThemeStyle.classic,
   );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
@@ -73,7 +78,7 @@ ButtonVariant _variant(WidgetTester tester, String label) => tester.widget<SailB
 Widget _alert(BuildContext context, {ButtonVariant? confirm}) => SailAlertCard(
   title: 'Delete wallet1?',
   subtitle: 'The wallet leaves this computer.',
-  confirmText: 'Delete wallet',
+  confirmText: 'Delete Wallet',
   confirmButtonVariant: confirm,
   onConfirm: () async => Navigator.of(context).pop(),
 );
@@ -88,10 +93,10 @@ void main() {
       await _openEditWallet(tester);
 
       expect(tester.takeException(), isNull);
-      expect(_variant(tester, 'Delete wallet'), ButtonVariant.destructive);
+      expect(_variant(tester, 'Delete Wallet'), ButtonVariant.destructive);
       expect(_variant(tester, 'Cancel'), ButtonVariant.secondary);
       expect(_variant(tester, 'Save'), ButtonVariant.primary);
-      final delete = tester.getRect(_button('Delete wallet'));
+      final delete = tester.getRect(_button('Delete Wallet'));
       final cancel = tester.getRect(_button('Cancel'));
       final save = tester.getRect(_button('Save'));
       expect(delete.right, lessThan(cancel.left));
@@ -103,9 +108,9 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(_variant(tester, 'Cancel'), ButtonVariant.secondary);
-      expect(_variant(tester, 'Delete wallet'), ButtonVariant.destructive);
+      expect(_variant(tester, 'Delete Wallet'), ButtonVariant.destructive);
       final cancel = tester.getRect(_button('Cancel'));
-      final action = tester.getRect(_button('Delete wallet'));
+      final action = tester.getRect(_button('Delete Wallet'));
       expect(cancel.right, lessThan(action.left));
       expect(cancel.width, closeTo(action.width, 1));
       expect(tester.getRect(find.byType(SailCard)).bottom, _screen.height);
@@ -114,7 +119,7 @@ void main() {
     testWidgets('an alert sheet fills its action when no style is given', (tester) async {
       await _openDialog(tester, (context) => _alert(context));
 
-      expect(_variant(tester, 'Delete wallet'), ButtonVariant.primary);
+      expect(_variant(tester, 'Delete Wallet'), ButtonVariant.primary);
     });
   });
 
@@ -124,7 +129,7 @@ void main() {
     testWidgets('Edit wallet keeps the outline Cancel and the ghost Delete wallet', (tester) async {
       await _openEditWallet(tester);
 
-      expect(_variant(tester, 'Delete wallet'), ButtonVariant.ghost);
+      expect(_variant(tester, 'Delete Wallet'), ButtonVariant.ghost);
       expect(_variant(tester, 'Cancel'), ButtonVariant.outline);
     });
 
@@ -132,7 +137,7 @@ void main() {
       await _openDialog(tester, (context) => _alert(context));
 
       expect(_button('Cancel'), findsNothing);
-      expect(_variant(tester, 'Delete wallet'), ButtonVariant.primary);
+      expect(_variant(tester, 'Delete Wallet'), ButtonVariant.primary);
       expect(tester.getRect(find.byType(SailCard)).bottom, lessThan(_screen.height - 20));
     });
   });

@@ -526,7 +526,7 @@ void main() {
           sync.chainSourceError = null;
         }
 
-        final button = find.widgetWithText(SailButton, 'Run everything locally');
+        final button = find.widgetWithText(SailButton, 'Run Everything Locally');
         expect(button, light ? findsWidgets : findsNothing);
         if (light) {
           await tester.tap(button.first);
