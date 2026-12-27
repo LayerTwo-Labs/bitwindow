@@ -175,7 +175,7 @@ class CastProvider extends ChangeNotifier {
         log.e('could not cast pow=$powerOf: $error');
         bill.pendingShields.clear();
         GetIt.I.get<NotificationProvider>().add(
-          title: 'Cast stopped',
+          title: 'Cast Stopped',
           content: 'Could not deshield ${pending.amount} BTC: $error',
           dialogType: DialogType.error,
         );

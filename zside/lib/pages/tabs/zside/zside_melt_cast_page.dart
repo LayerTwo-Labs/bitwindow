@@ -4,10 +4,11 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:zside/providers/cast_provider.dart';
-import 'package:zside/providers/zside_provider.dart';
+import 'package:zside/pages/tabs/zside/modern_zside.dart';
 import 'package:zside/pages/tabs/zside/zside_bill_page.dart';
 import 'package:zside/pages/tabs/zside/zside_melt_cast_classic.dart';
+import 'package:zside/providers/cast_provider.dart';
+import 'package:zside/providers/zside_provider.dart';
 import 'package:zside/widgets/containers/tabs/zside_tab_widgets.dart';
 
 @RoutePage()
@@ -16,25 +17,23 @@ class ZSideMeltCastTabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).isClassic && !SailStyleValues.phoneLayout(context)) {
+    if (!SailTheme.of(context).isClassic) {
+      return const ZSideView(lead: ZSideLead.meltCast);
+    }
+    if (!SailStyleValues.phoneLayout(context)) {
       return const ClassicMeltCastPage();
     }
     return ViewModelBuilder.reactive(
       viewModelBuilder: () => ZSideMeltCastViewModel(),
       builder: ((context, model, child) {
-        final phone = SailStyleValues.phoneLayout(context);
         final melts = MeltCastCard(
-          title: 'Pending melts',
-          action: 'Melt',
-          line: 'Click here to Melt ALL of your transparent Coins',
+          title: 'Pending Melts',
           subtitle: 'See list of ongoing melts and their status',
-          onAction: () async => model.melt(context),
-          showAction: !phone,
           menuItems: () => [
-            SailMenuItem(onSelected: () => model.meltHelp(context), child: SailText.primary12('Melt help')),
+            SailMenuItem(onSelected: () => model.meltHelp(context), child: SailText.primary12('Melt Help')),
             SailMenuItem(
               onSelected: () => model.doEverything(context),
-              child: SailText.primary12('Do everything for me'),
+              child: SailText.primary12('Do Everything for Me'),
             ),
             SailMenuItem(
               onSelected: () => model.consolidateTransparent(context),
@@ -44,14 +43,10 @@ class ZSideMeltCastTabPage extends StatelessWidget {
           table: PendingMeltTable(entries: model.pendingMelts, onMelt: () => model.melt(context)),
         );
         final casts = MeltCastCard(
-          title: 'Pending casts',
-          action: 'Cast',
-          line: 'Click here to Cast 95-100% of your z-value as 4 new Coins',
+          title: 'Pending Casts',
           subtitle: 'See list of ongoing casts and their status',
-          onAction: () async => model.cast(context),
-          showAction: !phone,
           menuItems: () => [
-            SailMenuItem(onSelected: () => model.castHelp(context), child: SailText.primary12('Cast help')),
+            SailMenuItem(onSelected: () => model.castHelp(context), child: SailText.primary12('Cast Help')),
             SailMenuItem(onSelected: () => model.viewBills(context), child: SailText.primary12('Bill Amounts')),
             SailMenuItem(
               onSelected: () => model.consolidateShielded(context),
@@ -61,30 +56,17 @@ class ZSideMeltCastTabPage extends StatelessWidget {
           table: PendingCastsTable(entries: model.pendingNonEmptyBills, chain: model.chain),
         );
 
-        if (phone) {
-          return QtPage(
-            child: SingleChildScrollView(
-              child: SailColumn(
-                spacing: SailStyleValues.padding12,
-                children: [
-                  MeltButton(onPressed: () async => model.melt(context)),
-                  SizedBox(height: 360, child: melts),
-                  CastButton(onPressed: () async => model.cast(context)),
-                  SizedBox(height: 360, child: casts),
-                ],
-              ),
-            ),
-          );
-        }
-
         return QtPage(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: melts),
-              const SizedBox(width: SailStyleValues.padding12),
-              Expanded(child: casts),
-            ],
+          child: SingleChildScrollView(
+            child: SailColumn(
+              spacing: SailStyleValues.padding12,
+              children: [
+                MeltButton(onPressed: () async => model.melt(context)),
+                SizedBox(height: 360, child: melts),
+                CastButton(onPressed: () async => model.cast(context)),
+                SizedBox(height: 360, child: casts),
+              ],
+            ),
           ),
         );
       }),
@@ -92,25 +74,17 @@ class ZSideMeltCastTabPage extends StatelessWidget {
   }
 }
 
-/// A card of pending melts or casts: the title, its one action and a "…" menu, two help lines, and the table.
+/// A phone card of pending melts or casts: the title, a "…" menu, a help line and the table.
 class MeltCastCard extends StatelessWidget {
   final String title;
-  final String action;
-  final String line;
   final String subtitle;
-  final Future<void> Function() onAction;
-  final bool showAction;
   final List<SailMenuEntity> Function() menuItems;
   final Widget table;
 
   const MeltCastCard({
     super.key,
     required this.title,
-    required this.action,
-    required this.line,
     required this.subtitle,
-    required this.onAction,
-    required this.showAction,
     required this.menuItems,
     required this.table,
   });
@@ -120,14 +94,7 @@ class MeltCastCard extends StatelessWidget {
     return SailCard(
       bottomPadding: false,
       title: title,
-      subtitle: showAction ? line : null,
-      widgetHeaderEnd: SailRow(
-        spacing: SailStyleValues.padding08,
-        children: [
-          if (showAction) SailButton(label: action, onPressed: onAction),
-          SailRowMenuButton(items: menuItems),
-        ],
-      ),
+      widgetHeaderEnd: SailRowMenuButton(items: menuItems),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -136,188 +103,6 @@ class MeltCastCard extends StatelessWidget {
           Expanded(child: table),
         ],
       ),
-    );
-  }
-}
-
-class ZSideShieldCastViewModel extends BaseViewModel {
-  bool castMode = true;
-
-  void setCastMode(bool to) {
-    castMode = to;
-    notifyListeners();
-  }
-
-  ZSideShieldCastViewModel();
-}
-
-class ZSideMeltCast extends StatelessWidget {
-  const ZSideMeltCast({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-
-    return ViewModelBuilder.reactive(
-      viewModelBuilder: () => ZSideMeltCastViewModel(),
-      builder: ((context, model, child) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: SailStyleValues.padding32),
-          child: SailColumn(
-            spacing: 0,
-            children: [
-              ActionTile(
-                title: "What's going on?",
-                category: Category.sidechain,
-                icon: SailSVGAsset.iconArrow,
-                onTap: () async {
-                  await model.meltAndCastHelp(context);
-                },
-              ),
-              ActionTile(
-                title: 'Do everything for me',
-                category: Category.sidechain,
-                icon: SailSVGAsset.iconArrow,
-                onTap: () async {
-                  await model.doEverything(context);
-                },
-              ),
-              SailRow(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 0,
-                children: [
-                  Flexible(
-                    child: SailColumn(
-                      spacing: SailStyleValues.padding32,
-                      children: [
-                        DashboardGroup(
-                          title: 'Melt',
-                          widgetEnd: HelpButton(onPressed: () => model.meltHelp(context)),
-                          children: [
-                            ActionTile(
-                              title: 'Melt',
-                              category: Category.sidechain,
-                              icon: SailSVGAsset.iconArrow,
-                              onTap: () async {
-                                model.melt(context);
-                              },
-                            ),
-                          ],
-                        ),
-                        if (model.pendingMelts.isNotEmpty)
-                          DashboardGroup(
-                            title: 'Pending melts',
-                            children: [
-                              SizedBox(
-                                height: 300,
-                                child: PendingMeltTable(
-                                  entries: model.pendingMelts,
-                                  onMelt: () => model.melt(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                  SailSeparator.vertical(
-                    thickness: 1,
-                    color: theme.colors.divider,
-                  ),
-                  Flexible(
-                    child: SailColumn(
-                      spacing: SailStyleValues.padding32,
-                      children: [
-                        DashboardGroup(
-                          title: 'Cast',
-                          widgetEnd: SailRow(
-                            spacing: SailStyleValues.padding08,
-                            children: [
-                              HelpButton(onPressed: () => model.castHelp(context)),
-                              SailButton(
-                                variant: ButtonVariant.icon,
-                                onPressed: () => model.viewBills(context),
-                                icon: SailSVGAsset.iconCalendar,
-                              ),
-                            ],
-                          ),
-                          children: [
-                            ActionTile(
-                              title: 'Cast',
-                              category: Category.sidechain,
-                              icon: SailSVGAsset.iconArrow,
-                              onTap: () async {
-                                model.cast(context);
-                              },
-                            ),
-                          ],
-                        ),
-                        if (model.pendingNonEmptyBills.isNotEmpty)
-                          DashboardGroup(
-                            title: 'Pending casts',
-                            children: [
-                              SizedBox(
-                                height: 300,
-                                child: PendingCastsTable(
-                                  entries: model.pendingNonEmptyBills,
-                                  chain: model.chain,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SailSpacing(SailStyleValues.padding32),
-              DashboardGroup(
-                title: 'Consolidate',
-                children: [
-                  ActionTile(
-                    title: 'Consolidate Transparent',
-                    category: Category.sidechain,
-                    icon: SailSVGAsset.iconArrow,
-                    onTap: () async {
-                      model.consolidateTransparent(context);
-                    },
-                  ),
-                  ActionTile(
-                    title: 'Consolidate Private',
-                    category: Category.sidechain,
-                    icon: SailSVGAsset.iconArrow,
-                    onTap: () async {
-                      model.consolidateShielded(context);
-                    },
-                  ),
-                ],
-              ),
-              const SailSpacing(SailStyleValues.padding32),
-              DashboardGroup(
-                title: 'UTXOs',
-                widgetTrailing: SailText.secondary13(model.unshieldedUTXOs.length.toString()),
-                widgetEnd: SailToggle(
-                  label: 'Hide dust UTXOs',
-                  value: model.hideDust,
-                  onChanged: (to) => model.setShowAll(to),
-                ),
-                children: [
-                  SizedBox(
-                    height: 300,
-                    child: UTXOsTable(
-                      entries: model.allUTXOs,
-                      hideDust: model.hideDust,
-                      onMeltSingle: (context, utxo) => model.meltSingle(context, utxo),
-                      onCastSingle: (context, utxo) => model.castSingle(context, utxo),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      }),
     );
   }
 }
@@ -335,10 +120,6 @@ class ZSideMeltCastViewModel extends BaseViewModel {
       _zsideProvider.utxosToMelt.where((element) => element.executeTime.isAfter(DateTime.now())).toList();
   List<PendingCastBill> get pendingNonEmptyBills =>
       _castProvider.futureCasts.where((element) => element.pendingShields.isNotEmpty).toList();
-  List<UnshieldedUTXO> get unshieldedUTXOs =>
-      _zsideProvider.unshieldedUTXOs.where((u) => !hideDust || u.amount > zsideFee).toList();
-  List<ShieldedUTXO> get shieldedUTXOs => _zsideProvider.shieldedUTXOs;
-  List<dynamic> get allUTXOs => [...unshieldedUTXOs, ...shieldedUTXOs];
 
   List<CoreTransaction> get transparentTransactions => _zsideProvider.transparentTransactions;
   List<ShieldedUTXO> get privateTransactions => _zsideProvider.privateTransactions;
@@ -346,12 +127,6 @@ class ZSideMeltCastViewModel extends BaseViewModel {
   double get balance => _balanceProvider.balance + _balanceProvider.pendingBalance;
 
   bool castMode = true;
-  bool hideDust = true;
-
-  void setShowAll(bool to) {
-    hideDust = to;
-    notifyListeners();
-  }
 
   void setCastMode(bool to) {
     castMode = to;
@@ -389,15 +164,6 @@ class ZSideMeltCastViewModel extends BaseViewModel {
       context: context,
       builder: (BuildContext context) {
         return MeltSingleUTXOAction(utxo: unshieldedUTXO);
-      },
-    );
-  }
-
-  void castSingle(BuildContext context, ShieldedUTXO shieldedUTXO) async {
-    await showThemedDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return CastSingleUTXOAction(utxo: shieldedUTXO);
       },
     );
   }
@@ -689,26 +455,30 @@ class _PendingCastsTableState extends State<PendingCastsTable> {
       ),
     );
   }
-
-  String formatExecuteIn(Duration duration) {
-    if (duration.inDays > 1) {
-      return '${duration.inDays} days';
-    }
-
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes % 60;
-
-    if (duration.inDays == 1) {
-      return '1 day ${hours % 24} hours';
-    }
-
-    if (hours == 0) {
-      return '$minutes minutes';
-    }
-
-    return '$hours hours ${minutes > 0 ? '$minutes minutes' : ''}';
-  }
 }
+
+/// The time left before a cast runs, such as "3 days". A time in the past is "0 minutes".
+String formatExecuteIn(Duration left) {
+  final duration = left.isNegative ? Duration.zero : left;
+  if (duration.inDays > 1) {
+    return _count(duration.inDays, 'day');
+  }
+
+  final hours = duration.inHours;
+  final minutes = duration.inMinutes % 60;
+
+  if (duration.inDays == 1) {
+    return '1 day ${_count(hours % 24, 'hour')}';
+  }
+
+  if (hours == 0) {
+    return _count(minutes, 'minute');
+  }
+
+  return minutes > 0 ? '${_count(hours, 'hour')} ${_count(minutes, 'minute')}' : _count(hours, 'hour');
+}
+
+String _count(int n, String unit) => n == 1 ? '$n $unit' : '$n ${unit}s';
 
 /// The Melt action card above the pending melts on a phone.
 class MeltButton extends StatelessWidget {
@@ -786,241 +556,6 @@ class _PhoneActionCard extends StatelessWidget {
             ),
             SailText.secondary12(line),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class UTXOsTable extends StatefulWidget {
-  final List<dynamic> entries;
-  final bool hideDust;
-  final Function(BuildContext, UnshieldedUTXO) onMeltSingle;
-  final Function(BuildContext, ShieldedUTXO) onCastSingle;
-
-  const UTXOsTable({
-    super.key,
-    required this.entries,
-    required this.hideDust,
-    required this.onMeltSingle,
-    required this.onCastSingle,
-  });
-
-  @override
-  State<UTXOsTable> createState() => _UTXOsTableState();
-}
-
-class _UTXOsTableState extends State<UTXOsTable> {
-  String sortColumn = 'amount';
-  bool sortAscending = true;
-  List<dynamic> entries = [];
-
-  @override
-  void initState() {
-    super.initState();
-    entries = widget.entries;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!foundation.listEquals(entries, widget.entries)) {
-      entries = List.from(widget.entries);
-      sortEntries();
-    }
-  }
-
-  void onSort(String column) {
-    setState(() {
-      if (sortColumn == column) {
-        sortAscending = !sortAscending;
-      } else {
-        sortColumn = column;
-        sortAscending = true;
-      }
-      sortEntries();
-    });
-  }
-
-  void sortEntries() {
-    entries.sort((a, b) {
-      dynamic aValue;
-      dynamic bValue;
-
-      switch (sortColumn) {
-        case 'amount':
-          aValue = a is UnshieldedUTXO ? a.amount : a.amount;
-          bValue = b is UnshieldedUTXO ? b.amount : b.amount;
-          break;
-        case 'type':
-          aValue = a is UnshieldedUTXO ? 'Unshielded' : 'Shielded';
-          bValue = b is UnshieldedUTXO ? 'Unshielded' : 'Shielded';
-          break;
-        case 'confirmations':
-          aValue = a is UnshieldedUTXO ? a.confirmations : a.confirmations;
-          bValue = b is UnshieldedUTXO ? b.confirmations : b.confirmations;
-          break;
-      }
-
-      return sortAscending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final formatter = GetIt.I<FormatterProvider>();
-
-    return ListenableBuilder(
-      listenable: formatter,
-      builder: (context, child) => SailTable(
-        getRowId: (index) => entries[index] is UnshieldedUTXO
-            ? (entries[index] as UnshieldedUTXO).address
-            : (entries[index] as ShieldedUTXO).txid,
-        headerBuilder: (context) => [
-          SailTableHeaderCell(
-            name: 'Amount',
-            onSort: () => onSort('amount'),
-          ),
-          SailTableHeaderCell(
-            name: 'Status',
-            onSort: () => onSort('type'),
-          ),
-          SailTableHeaderCell(
-            name: 'Confirmations',
-            onSort: () => onSort('confirmations'),
-          ),
-          const SailTableHeaderCell(name: 'Actions'),
-        ],
-        rowBuilder: (context, row, selected) {
-          final entry = entries[row];
-          final isUnshielded = entry is UnshieldedUTXO;
-          final amount = isUnshielded ? entry.amount : entry.amount;
-          final confirmations = isUnshielded ? entry.confirmations : entry.confirmations;
-          final isSafeAmount = isCastAmount(amount);
-          final color = getCastColor(amount, SailTheme.of(context).colors);
-
-          return [
-            SailTableCell(
-              value: formatter.formatBTC(amount),
-              child: SailTooltip(
-                message: isUnshielded
-                    ? (isSafeAmount ? 'Melted, safe UTXO' : 'Not melted, unsafe amount')
-                    : (isSafeAmount ? 'Casted, safe UTXO' : 'Not casted, unsafe UTXO'),
-                child: SailText.primary13(
-                  formatter.formatBTC(amount),
-                  color: color,
-                  monospace: true,
-                ),
-              ),
-            ),
-            SailTableCell(
-              value: isUnshielded ? 'Unshielded' : 'Shielded',
-              child: Row(
-                children: [
-                  SailText.primary13(
-                    isUnshielded ? 'Unshielded' : 'Shielded',
-                    monospace: true,
-                  ),
-                  const SizedBox(width: 8),
-                  SailTooltip(
-                    message: isUnshielded
-                        ? (isSafeAmount ? 'Melted' : 'Not melted')
-                        : (isSafeAmount ? 'Casted' : 'Not casted'),
-                    child: SailSVG.icon(
-                      isSafeAmount ? SailSVGAsset.iconSuccess : SailSVGAsset.iconWarning,
-                      width: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SailTableCell(
-              value: confirmations.toString(),
-              child: Row(
-                children: [
-                  SailText.primary13(
-                    confirmations.toString(),
-                    monospace: true,
-                  ),
-                  const SizedBox(width: 8),
-                  SailTooltip(
-                    message: confirmations >= 1 ? '$confirmations confirmations' : 'Unconfirmed',
-                    child: SailSVG.icon(
-                      confirmations >= 1 ? SailSVGAsset.iconSuccess : SailSVGAsset.iconPending,
-                      width: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SailTableCell(
-              value: '',
-              child: SailButton(
-                variant: ButtonVariant.secondary,
-                label: isUnshielded ? 'Melt' : 'Cast',
-                onPressed: () async {
-                  if (isUnshielded) {
-                    await widget.onMeltSingle(context, entry);
-                  } else {
-                    await widget.onCastSingle(context, entry);
-                  }
-                },
-                disabled: amount <= zsideFee,
-              ),
-            ),
-          ];
-        },
-        rowCount: entries.length,
-        sortColumnIndex: [
-          'amount',
-          'type',
-          'confirmations',
-        ].indexOf(sortColumn),
-        sortAscending: sortAscending,
-        onDoubleTap: (rowId) {
-          final utxo = entries.firstWhere(
-            (u) => (u is UnshieldedUTXO ? u.address : u.txid) == rowId,
-          );
-          _showUTXODetails(context, utxo);
-        },
-      ),
-    );
-  }
-
-  void _showUTXODetails(BuildContext context, dynamic utxo) {
-    final formatter = GetIt.I<FormatterProvider>();
-    showThemedDialog(
-      context: context,
-      builder: (context) => SailModal(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: SailCard(
-          title: 'UTXO Details',
-          withCloseButton: true,
-          subtitle: 'Details of the selected UTXO',
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DetailRow(
-                  label: 'Amount',
-                  value: formatter.formatBTC(utxo.amount),
-                ),
-                DetailRow(
-                  label: 'Type',
-                  value: utxo is UnshieldedUTXO ? 'Unshielded' : 'Shielded',
-                ),
-                DetailRow(
-                  label: utxo is UnshieldedUTXO ? 'Address' : 'TxID',
-                  value: utxo is UnshieldedUTXO ? utxo.address : utxo.txid,
-                ),
-                DetailRow(
-                  label: 'Confirmations',
-                  value: utxo.confirmations.toString(),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

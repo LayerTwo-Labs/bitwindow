@@ -132,7 +132,7 @@ class ZSideWidgetCatalog {
                   SailRow(
                     spacing: SailStyleValues.padding08,
                     children: [
-                      SailText.secondary15('Pay to'),
+                      SailText.secondary15('Pay To'),
                       if (model.addressType.isNotEmpty) ...[
                         SailText.secondary13(
                           '(${model.addressType})',
@@ -466,15 +466,6 @@ class OverviewTabViewModel extends BaseViewModel {
     }
   }
 
-  void castHelp(BuildContext context) async {
-    await showThemedDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return const DepositWithdrawHelp();
-      },
-    );
-  }
-
   @override
   void dispose() {
     bitcoinAddressController.dispose();
@@ -571,7 +562,7 @@ class _TransactionTableState extends State<TransactionTable> {
           return SailCard(
             title: 'Wallet Transaction History',
             subtitle:
-                'zSide records no time for a coin, so this list has no Date column. '
+                'ZSide records no time for a coin, so this list has no Date column. '
                 'Shielded transfers do not show here.',
             bottomPadding: false,
             widgetHeaderEnd: SizedBox(width: 300, child: widget.searchWidget),

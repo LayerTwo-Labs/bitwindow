@@ -5,13 +5,13 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
-import 'package:sidechain_core/sidechain_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sail_ui/pages/sail_test_page.dart';
 import 'package:sail_ui/pages/sidechains/parent_chain_page.dart';
+import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:sidechain_core/sidechain_core.dart';
 import 'package:zside/providers/cast_provider.dart';
 import 'package:zside/providers/transactions_provider.dart';
 

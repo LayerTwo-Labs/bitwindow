@@ -91,7 +91,7 @@ class ZSideProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (err) {
-      final message = 'Could not load the zSide wallet: $err';
+      final message = 'Could not load the ZSide wallet: $err';
       if (error != message) {
         error = message;
         notifyListeners();
