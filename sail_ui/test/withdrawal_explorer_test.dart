@@ -90,6 +90,7 @@ class _History extends WithdrawalHistoryProvider {
 class _Rpc extends MockThunderRPC {
   bool paidOut = false;
   bool noHistory = false;
+  bool historyDown = false;
 
   @override
   Future<dynamic> callRAW(String method, [dynamic params]) async {
@@ -126,7 +127,8 @@ class _Rpc extends MockThunderRPC {
         },
         'status': 'Submitted',
       },
-      'list_withdrawal_bundles' when noHistory => throw Exception('Method not found: list_withdrawal_bundles'),
+      'list_withdrawal_bundles' when historyDown => throw Exception('connection refused'),
+      'list_withdrawal_bundles' when noHistory => throw Exception('rpc error -32601: Method not found'),
       'list_withdrawal_bundles' => [
         {
           'm6id': _paidTxid,
@@ -562,12 +564,51 @@ void main() {
     expect(_stat('Mainchain Status', 'Paid out'), findsOneWidget);
   });
 
-  testWidgets('a node with no bundle list says so in Bundle History', (tester) async {
+  testWidgets('a node with no bundle list shows the bundles the mainchain saw', (tester) async {
     rpc.noHistory = true;
+    useHistory(_History(attackIds: const [_newerTxid]));
     await _pump(tester);
     await openHistory(tester);
 
-    expect(find.textContaining('list_withdrawal_bundles'), findsWidgets);
+    final table = find.byKey(const ValueKey('mainchain_bundle_history'));
+    expect(
+      find.text('This node cannot list its own bundles. These are the bundles the mainchain saw.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('-32601'), findsNothing);
+    for (final text in ['974100', _paidTxid, 'Paid out', 'Failed', '1 506 of 6 048 ACKs']) {
+      expect(
+        find.descendant(of: table, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    expect(
+      tester.getTopLeft(find.text('974600')).dy,
+      lessThan(tester.getTopLeft(find.text('974100')).dy),
+      reason: 'newest first',
+    );
+    final cells = tester.widgetList<SailTableCell>(find.descendant(of: table, matching: find.byType(SailTableCell)));
+    final red = SailTheme.of(tester.element(table)).colors.error;
+    expect(cells.firstWhere((c) => c.value == _newerTxid).textColor, red);
+    expect(cells.firstWhere((c) => c.value == _paidTxid).textColor, isNull);
+
+    final row = find.descendant(of: table, matching: find.text(_paidTxid));
+    await tester.tap(row);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Sidechain Withdrawal History'), findsNothing);
+    expect(_stat('Mainchain Status', 'Paid out'), findsOneWidget);
+  });
+
+  testWidgets('a node that does not answer shows the reason in Bundle History', (tester) async {
+    rpc.historyDown = true;
+    await _pump(tester);
+    await openHistory(tester);
+
+    expect(find.textContaining('connection refused'), findsWidgets);
+    expect(find.byKey(const ValueKey('mainchain_bundle_history')), findsNothing);
   });
 
   testWidgets('a bundle the chain gave up shows its own warning, not an attack', (tester) async {
@@ -757,12 +798,16 @@ void main() {
       expect(find.text('Selected Bundle'), findsOneWidget);
     });
 
-    testWidgets('a node with no bundle list says so in the history', (tester) async {
+    testWidgets('a node with no bundle list shows the bundles the mainchain saw', (tester) async {
       rpc.noHistory = true;
       await pump(tester);
       await tap(tester, key('withdrawals_menu'));
       await tap(tester, find.text('Bundle History'));
-      expect(find.textContaining('list_withdrawal_bundles'), findsOneWidget);
+      expect(find.text(mainchainBundlesNote), findsOneWidget);
+      expect(find.text('Mainchain block 974 100'), findsOneWidget);
+      await tap(tester, key('bundle_$_paidTxid'));
+      expect(key('bundle_history_panel'), findsNothing);
+      expect(find.text('Selected Bundle'), findsOneWidget);
     });
 
     testWidgets('Mine only keeps the withdrawals of this wallet, and its pill shows all again', (tester) async {
