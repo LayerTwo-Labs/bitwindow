@@ -18,7 +18,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, {double width = 358}) async {
-    await tester.pumpSailPage(SizedBox(width: width, height: 700, child: const GraffitiExplorerView()));
+    await tester.pumpClassicPage(SizedBox(width: width, height: 700, child: const GraffitiExplorerView()));
     await tester.pump();
   }
 

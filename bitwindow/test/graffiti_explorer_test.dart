@@ -1,7 +1,6 @@
-import 'package:bitwindow/pages/overview_page.dart';
-
 import 'dart:async';
 
+import 'package:bitwindow/pages/overview_page.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,7 +78,7 @@ void main() {
 
   Future<void> pump(WidgetTester tester) async {
     SailStyleValues.phoneLayoutOverride = false;
-    await tester.pumpSailPage(const SizedBox(width: 1200, height: 700, child: GraffitiExplorerView()));
+    await tester.pumpClassicPage(const SizedBox(width: 1200, height: 700, child: GraffitiExplorerView()));
     await tester.pumpAndSettle();
   }
 
@@ -98,13 +97,13 @@ void main() {
     expect(find.byType(SailIconBoxButton), findsNothing);
 
     SailStyleValues.phoneLayoutOverride = false;
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       SailTheme(
         data: SailThemeData.lightTheme(
           SailColorScheme.orange,
           false,
           SailFontValues.inter,
-          SailThemeStyle.bitwindowV2,
+          SailThemeStyle.classic,
         ),
         child: Builder(
           builder: (context) =>
