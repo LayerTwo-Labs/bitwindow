@@ -1,10 +1,21 @@
-import 'package:sail_ui/sail_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+const encryptWalletHint = 'You will need to enter this password every time you start BitWindow.';
+const encryptWalletWarning =
+    'WARNING: If you lose your password, you will need to restore your wallet '
+    'using your seed phrase. Make sure to keep your seed phrase safe!';
 
 /// Dialog for encrypting an unencrypted wallet
 class EncryptWalletDialog extends StatefulWidget {
-  const EncryptWalletDialog({super.key});
+  /// Closes the panel of the modern look. Null in a dialog.
+  final Future<void> Function()? close;
+
+  /// Runs with the context of the panel after the change, before the panel closes.
+  final void Function(BuildContext context)? onDone;
+
+  const EncryptWalletDialog({super.key, this.close, this.onDone});
 
   @override
   State<EncryptWalletDialog> createState() => _EncryptWalletDialogState();
@@ -64,6 +75,11 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
         return;
       }
 
+      if (widget.close case final close?) {
+        widget.onDone?.call(context);
+        await close();
+        return;
+      }
       // Encryption successful, close dialog
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -74,13 +90,59 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
         _errorMessage = 'Error encrypting wallet: ${extractConnectException(e)}';
         _isEncrypting = false;
       });
-      _passwordFocus.requestFocus();
+      // The panel takes no focus until it builds again.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _passwordFocus.requestFocus());
     }
   }
+
+  Widget _panel(Future<void> Function() close) => ModernPanel(
+    busy: _isEncrypting,
+    title: 'Encrypt Wallet',
+    close: close,
+    footer: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (_errorMessage case final error?) ModernCardError(error),
+        ModernButton('Encrypt Wallet', loading: _isEncrypting, onPressed: _encrypt),
+      ],
+    ),
+    children: [
+      ModernFields(
+        children: [
+          const ModernText(encryptWalletHint, maxLines: 4),
+          ModernText(
+            encryptWalletWarning,
+            size: 14,
+            maxLines: 8,
+            color: SailTheme.of(context).colors.textSecondary,
+          ),
+          ModernPasswordField(
+            label: 'Password',
+            hint: 'Enter a password',
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            autofocus: true,
+            readOnly: _isEncrypting,
+          ),
+          ModernPasswordField(
+            label: 'Confirm Password',
+            hint: 'Confirm password',
+            controller: _confirmPasswordController,
+            readOnly: _isEncrypting,
+            onSubmitted: (_) => _encrypt(),
+          ),
+        ],
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (widget.close case final close?) {
+      return _panel(close);
+    }
 
     return SailDialog(
       title: 'Encrypt Wallet',
@@ -109,11 +171,10 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SailText.primary13(
-                  'You will need to enter this password every time you start BitWindow.',
+                  encryptWalletHint,
                 ),
                 SailText.secondary12(
-                  'WARNING: If you lose your password, you will need to restore your wallet '
-                  'using your seed phrase. Make sure to keep your seed phrase safe!',
+                  encryptWalletWarning,
                 ),
               ],
             ),

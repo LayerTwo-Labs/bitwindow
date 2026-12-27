@@ -7,15 +7,15 @@ enum ConverterFormat { auto, hex, base64, base58, base58check, bech32, ascii, wi
 
 extension ConverterFormatLabel on ConverterFormat {
   String get label => switch (this) {
-    ConverterFormat.auto => 'Auto-detect',
+    ConverterFormat.auto => 'Auto-Detect',
     ConverterFormat.hex => 'Hex',
     ConverterFormat.base64 => 'Base64',
     ConverterFormat.base58 => 'Base58',
     ConverterFormat.base58check => 'Base58Check',
     ConverterFormat.bech32 => 'Bech32 / Bech32m',
     ConverterFormat.ascii => 'ASCII',
-    ConverterFormat.wif => 'WIF private key',
-    ConverterFormat.passphrase => 'Brainwallet passphrase',
+    ConverterFormat.wif => 'WIF Private Key',
+    ConverterFormat.passphrase => 'Brainwallet Passphrase',
   };
 }
 

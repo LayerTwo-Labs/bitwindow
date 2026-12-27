@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sidechain_core/utils/base58.dart';
 import 'package:crypto/crypto.dart';
+import 'package:sidechain_core/utils/base58.dart';
 
 /// One extended public key read out of a `crypto-hdkey` / `crypto-account` UR.
 class UrKey {

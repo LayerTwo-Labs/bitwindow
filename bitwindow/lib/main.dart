@@ -5,70 +5,67 @@ import 'dart:math';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:auto_updater/auto_updater.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-import 'package:sail_ui/shell/chain_events.dart';
-import 'package:bitwindow/sidechains/hosted_modules.dart';
-import 'package:bitwindow/sidechains/thunder_in_app.dart';
-import 'package:sidechain_core/providers/binaries/app_run_host.dart';
-import 'package:bitwindow/sidechains/truthcoin_links.dart';
-import 'package:bitwindow/sidechains/hosted_chains.dart';
-import 'package:bitwindow/pages/sidechains_page.dart';
-import 'package:bitwindow/pages/unparsable_chains_config_page.dart';
-import 'package:bitwindow/sidechains/sidechain_window.dart';
-import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/env.dart';
-import 'package:bitwindow/log_window.dart';
-import 'package:bitwindow/sub_window_host.dart';
-import 'package:sidechain_core/utils/hidden_window_timers.dart';
 import 'package:bitwindow/gen/version.dart';
-import 'package:desktop_multi_window/desktop_multi_window.dart';
+import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/pages/debug_window.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/message_signer.dart';
-import 'package:bitwindow/pages/wallet/denability_page.dart';
+import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/unparsable_chains_config_page.dart';
+import 'package:bitwindow/pages/wallet/bitdrive_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_hd.dart';
 import 'package:bitwindow/pages/wallet/wallet_multisig_lounge.dart';
-import 'package:bitwindow/pages/wallet/bitdrive_page.dart';
+import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
-import 'package:bitwindow/providers/bitdrive_provider.dart';
-import 'package:bitwindow/providers/chat_provider.dart';
-import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/providers/backend_swap_provider.dart';
-import 'package:bitwindow/providers/fork_provider.dart';
+import 'package:bitwindow/providers/bitdrive_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
-import 'package:bitwindow/providers/network_provider.dart';
-import 'package:bitwindow/providers/peers_provider.dart';
+import 'package:bitwindow/providers/chat_provider.dart';
 import 'package:bitwindow/providers/check_provider.dart';
-import 'package:bitwindow/providers/psbt_draft_provider.dart';
-import 'package:bitwindow/providers/timestamp_provider.dart';
+import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/content_provider.dart';
+import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
+import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/homepage_provider.dart';
 import 'package:bitwindow/providers/m4_provider.dart';
 import 'package:bitwindow/providers/mempool_provider.dart';
 import 'package:bitwindow/providers/mempool_watch_provider.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
+import 'package:bitwindow/providers/network_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/providers/notification_stream_provider.dart';
+import 'package:bitwindow/providers/peers_provider.dart';
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/providers/regtest_scripts_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/timestamp_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:bitwindow/providers/coin_selection_provider.dart';
-import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/routing/router.dart';
-import 'package:bitwindow/services/boot_snapshot.dart';
 import 'package:bitwindow/services/bitwindowd_start.dart';
+import 'package:bitwindow/services/boot_snapshot.dart';
 import 'package:bitwindow/services/daemon_warm_up.dart';
+import 'package:bitwindow/sidechains/chain_apps.dart';
+import 'package:bitwindow/sidechains/hosted_chains.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/sidechains/thunder_in_app.dart';
+import 'package:bitwindow/sidechains/truthcoin_links.dart';
+import 'package:bitwindow/sub_window_host.dart';
 import 'package:bitwindow/widgets/address_list.dart';
 import 'package:bitwindow/widgets/backend_swap.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
-import 'package:bitwindow/widgets/fee_coinnews.dart' show coinNewsWindowWidth;
-import 'package:bitwindow/widgets/datadir_network_notice.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/converter_window.dart';
+import 'package:bitwindow/widgets/datadir_network_notice.dart';
+import 'package:bitwindow/widgets/fee_coinnews.dart' show coinNewsWindowWidth;
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
+import 'package:bitwindow/widgets/modern_deniability.dart';
 import 'package:bitwindow/widgets/new_network_banner.dart';
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 // App shell needs MaterialApp + ThemeData; Colors/Scaffold serve the
 // ancestor-independent error boundary. Everything below uses sail_ui.
 import 'package:flutter/material.dart' show Colors, MaterialApp, Scaffold, ThemeData, VisualDensity;
@@ -80,9 +77,12 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl_standalone.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/config/fonts.dart';
-import 'package:sidechain_core/providers/price_provider.dart';
-import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/chain_events.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/providers/binaries/app_run_host.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
+import 'package:sidechain_core/utils/hidden_window_timers.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// The accent the app wears on a network. It is the colour that network
@@ -331,10 +331,13 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     windowProvider.openInApp = (window, arguments) async {
       final router = GetIt.I.get<AppRouter>();
       await router.pushWidget(
-        SailWindowScaffold(
-          title: window.name,
-          onBack: () => router.maybePop(),
-          child: inAppWindowPage(window.identifier, arguments, windowLogFile),
+        Builder(
+          builder: (context) {
+            final page = windowPage(window.identifier, arguments, windowLogFile);
+            return context.sailTheme.isClassic || window.identifier == sidechainWindowId
+                ? SailWindowScaffold(title: window.name, onBack: () => router.maybePop(), child: page)
+                : ModernPushedPage(child: page);
+          },
         ),
       );
     };
@@ -567,7 +570,7 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     () => StratumProvider(
       onBlockFound: (block) => GetIt.I.get<NotificationProvider>().add(
         id: 'stratum-block-${block.hash}',
-        title: 'Block ${block.height} found',
+        title: 'Block ${formatWithThousandSpacers(block.height)} Found',
         content: '${block.worker} found it. The reward is spendable after 100 blocks.',
         dialogType: DialogType.success,
       ),
@@ -593,7 +596,7 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
   GetIt.I.registerLazySingleton<HomepageProvider>(
     () => bitwindowHomepageProvider,
   );
-  GetIt.I.registerLazySingleton<MempoolProvider>(() => MempoolProvider());
+  putScoped<MempoolProvider>(MempoolProvider.new);
   put<NotificationStreamProvider>(() => NotificationStreamProvider());
   putScoped<ForkProvider>(() => ForkProvider()..init());
   put<BackendSwapProvider>(() => BackendSwapProvider());
@@ -873,72 +876,15 @@ Future<void> _showSidechainsTab() async {
   final windowType = arguments['window_type'] as String?;
   final windowTitle = arguments['window_title'] as String;
   Timer? work;
-  Widget child = SailCard(
-    title: 'Unknown window type: $windowType',
-    child: SailText.primary15(
-      'Programmers messed up, and supplied an unknown window type: $windowType',
-    ),
-  );
-
-  // Map string identifiers to window types
-  switch (windowType) {
-    case SubWindowTypes.debugId:
-      child = DebugWindow();
-      break;
-
-    case SubWindowTypes.logsId:
-      final logWindow = LogWindowArguments.fromWindowArguments(
-        arguments,
-        bitwindowLogPath: logFile.path,
-      );
-      work = ProcessLogRelay(
-        GetIt.I.get<WindowProvider>(),
-        GetIt.I.get<LogProvider>(),
-        only: logWindow.binaryType,
-        cursors: logCursors,
-      ).start();
-      child = LogPage(
-        logPath: logWindow.logPath,
-        title: logWindow.title,
-        binaryType: logWindow.binaryType,
-      );
-      break;
-
-    case SubWindowTypes.deniabilityId:
-      child = DeniabilityTab(newWindowButton: null);
-      break;
-
-    case SubWindowTypes.blockExplorerId:
-      child = BlockExplorerDialog(initialBlockHash: arguments['block_hash'] as String?);
-      break;
-
-    case SubWindowTypes.addressbookId:
-      child = AddressBookTable();
-      break;
-
-    case SubWindowTypes.messageSignerId:
-      child = const MessageSigner();
-      break;
-
-    case SubWindowTypes.hashCalculatorId:
-      child = const HashCalculator();
-      break;
-    case SubWindowTypes.converterId:
-      child = const ConverterWindow();
-      break;
-    case SubWindowTypes.hdWalletId:
-      child = const HDWalletTab();
-      break;
-    case SubWindowTypes.multisigLoungeId:
-      child = const MultisigLoungeTab();
-      break;
-    case SubWindowTypes.bitDriveId:
-      child = const BitDriveTab();
-      break;
-    case SubWindowTypes.coinNewsId:
-      child = CoinNewsWindow(story: arguments['story'] as String?);
-      break;
+  if (windowType == SubWindowTypes.logsId) {
+    work = ProcessLogRelay(
+      GetIt.I.get<WindowProvider>(),
+      GetIt.I.get<LogProvider>(),
+      only: LogWindowArguments.fromWindowArguments(arguments, bitwindowLogPath: logFile.path).binaryType,
+      cursors: logCursors,
+    ).start();
   }
+  final child = _WindowPage(child: windowPage(windowType, arguments, logFile));
 
   return (title: '$windowTitle | Bitwindow', child: child, work: work);
 }
@@ -1746,8 +1692,18 @@ Future<void> initAutoUpdater(Logger log) async {
   }
 }
 
-/// The page that [windowType] shows inside the app, where no sub-window exists.
-Widget inAppWindowPage(
+/// The page [child] of a window. Modern puts the space of the shell around it.
+class _WindowPage extends StatelessWidget {
+  final Widget child;
+
+  const _WindowPage({required this.child});
+
+  @override
+  Widget build(BuildContext context) => context.sailTheme.isClassic ? child : ModernPushedPage(child: child);
+}
+
+/// The page of the window [windowType], in a sub-window or inside the app.
+Widget windowPage(
   String? windowType,
   Map<String, dynamic> arguments,
   File logFile,
@@ -1766,7 +1722,7 @@ Widget inAppWindowPage(
         binaryType: logWindow.binaryType,
       );
     case SubWindowTypes.deniabilityId:
-      return DeniabilityTab(newWindowButton: null);
+      return const DeniabilityWindow();
     case SubWindowTypes.blockExplorerId:
       return BlockExplorerDialog(initialBlockHash: arguments['block_hash'] as String?);
     case SubWindowTypes.addressbookId:

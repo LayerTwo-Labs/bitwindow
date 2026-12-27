@@ -1,21 +1,23 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/dialogs/network_statistics_dialog.dart';
+import 'package:bitwindow/pages/chain_pages.dart';
 import 'package:bitwindow/pages/chat_page.dart';
 import 'package:bitwindow/pages/console_page.dart';
 import 'package:bitwindow/pages/explorer/m4_explorer_page.dart';
 import 'package:bitwindow/pages/learn_page.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
-import 'package:bitwindow/pages/transaction_censorship_page.dart';
+import 'package:bitwindow/pages/more_page.dart';
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/pages/regtest_scripts_page.dart';
 import 'package:bitwindow/pages/remove_encryption_page.dart';
 import 'package:bitwindow/pages/root_page.dart';
-import 'package:bitwindow/pages/success_page.dart';
 import 'package:bitwindow/pages/settings_page.dart';
-import 'package:bitwindow/pages/regtest_scripts_page.dart';
-import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
+import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/pages/sidechain_proposal_page.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/success_page.dart';
+import 'package:bitwindow/pages/transaction_censorship_page.dart';
 import 'package:bitwindow/pages/wallet/cash_check_page.dart';
 import 'package:bitwindow/pages/wallet/cash_check_success_page.dart';
 import 'package:bitwindow/pages/wallet/check_detail_page.dart';
@@ -26,8 +28,8 @@ import 'package:bitwindow/pages/wallet/verify_timestamp_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/welcome/create_another_wallet_page.dart';
 import 'package:flutter/widgets.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/pages/router.gr.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 part 'router.gr.dart';
 
@@ -95,6 +97,10 @@ class AppRouter extends RootStackRouter {
         AutoRoute(
           path: 'settings',
           page: SettingsRoute.page,
+        ),
+        AutoRoute(
+          path: 'more',
+          page: MoreRoute.page,
         ),
       ],
       guards: [

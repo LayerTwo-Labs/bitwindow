@@ -5,7 +5,7 @@ import 'package:sail_ui/sail_ui.dart';
 /// Confirmation targets, in blocks, a deposit can be paid for.
 const List<int> depositFeeTargets = [1, 3, 6, 24];
 
-String depositFeeTargetLabel(int confTarget) => confTarget == 1 ? 'Next block (1)' : '$confTarget blocks';
+String depositFeeTargetLabel(int confTarget) => confTarget == 1 ? 'Next Block (1)' : '$confTarget Blocks';
 
 /// The size of a deposit: a couple of inputs, the sidechain output and change.
 int get depositTxVBytes => estimateTxVBytes(numInputs: 2, numOutputs: 2);
@@ -21,6 +21,9 @@ class DepositFeeEstimate {
   double satPerVByte = minimumFeeRate;
   bool estimated = false;
 
+  /// True when the last read gave no rate, so the fee pays the minimum.
+  bool failed = false;
+
   DepositFeeEstimate(this.controller, {this.confTarget = 1});
 
   int get vBytes => depositTxVBytes;
@@ -29,10 +32,15 @@ class DepositFeeEstimate {
 
   String get hint {
     if (!estimated) {
-      return 'No fee estimate yet. Paying the ${_rate(minimumFeeRate)} sat/vB minimum.';
+      return 'No fee estimate yet. Paying the ${_rate(minimumFeeRate)} ${activeTicker.feeRate} minimum.';
     }
-    return '$feeSats sats at ${_rate(satPerVByte)} sat/vB, for a $vBytes vB deposit.';
+    return '$feeSats ${activeTicker.subunit} at ${_rate(satPerVByte)} ${activeTicker.feeRate}, for a $vBytes vB deposit.';
   }
+
+  bool _closed = false;
+
+  /// Stops writes to [controller]. Call it before the controller goes away.
+  void close() => _closed = true;
 
   /// The wallet the deposit spends from. Its backend estimates the rate.
   String? walletId;
@@ -50,10 +58,11 @@ class DepositFeeEstimate {
       rate = null;
     }
     // A later pick may have overtaken this read while it was in flight.
-    if (target != confTarget || walletId != this.walletId || (keepEdits && controller.text != before)) {
+    if (_closed || target != confTarget || walletId != this.walletId || (keepEdits && controller.text != before)) {
       return;
     }
     estimated = rate != null;
+    failed = rate == null;
     satPerVByte = rate ?? minimumFeeRate;
     controller.text = satoshiToBTC(feeSats).toStringAsFixed(8);
   }

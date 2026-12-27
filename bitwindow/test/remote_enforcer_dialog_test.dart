@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/settings/settings_soft_forks.dart';
 import 'package:bitwindow/soft_forks/remote_enforcer_dialog.dart';
 import 'package:connectrpc/connect.dart';
@@ -6,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+
+import '../../sail_ui/test/modern_harness.dart';
 
 const _published = 'https://enforcer.signet.example';
 const _user = 'http://127.0.0.1:50051';
@@ -57,6 +61,7 @@ class _NodeMode extends ChangeNotifier implements NodeModeProvider {
 class _Wallet implements OrchestratorWalletRPC {
   String userUrl = '';
   final List<String> sets = [];
+  Completer<void>? hold;
 
   @override
   Future<wmpb.GetRemoteEnforcerResponse> getRemoteEnforcer() async => wmpb.GetRemoteEnforcerResponse(
@@ -68,6 +73,7 @@ class _Wallet implements OrchestratorWalletRPC {
   @override
   Future<wmpb.SetRemoteEnforcerResponse> setRemoteEnforcer(String url) async {
     sets.add(url);
+    await hold?.future;
     if (url.isNotEmpty && !url.startsWith('http')) {
       throw ConnectException(Code.invalidArgument, 'invalid remote enforcer URL: start it with http:// or https://');
     }
@@ -104,6 +110,8 @@ void main() {
 
   tearDown(() => GetIt.I.reset());
 
+  setUpAll(loadModernFonts);
+
   Future<void> pumpSettings(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -114,7 +122,7 @@ void main() {
             SailColorScheme.orange,
             true,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            SailThemeStyle.classic,
           ),
           child: const Scaffold(body: SingleChildScrollView(child: SettingsSoftForks())),
         ),
@@ -136,7 +144,7 @@ void main() {
 
   testWidgets('the remote enforcer text opens a dialog that saves a URL and goes back to the default', (tester) async {
     await pumpSettings(tester);
-    expect(find.text('Remote enforcer'), findsOneWidget);
+    expect(find.text('Remote Enforcer'), findsOneWidget);
 
     await openDialog(tester);
     expect(find.byType(RemoteEnforcerDialog), findsOneWidget);
@@ -173,5 +181,74 @@ void main() {
     nodeMode.mode = wmpb.NodeMode.NODE_MODE_FULL;
     await pumpSettings(tester);
     expect(find.byKey(const ValueKey('sidechain_status_detail')), findsNothing);
+  });
+
+  group('Modern', () {
+    Future<void> openPanel(WidgetTester tester, {String window = 'desktop'}) async {
+      final (:size, :phone, :dark) = modernWindows[window]!;
+      await pumpModern(
+        tester,
+        ModernToolPage(
+          title: 'Soft Forks',
+          children: (context) => [
+            ModernButton('Remote Enforcer', onPressed: () => showRemoteEnforcerDialog(context)),
+          ],
+        ),
+        size: size,
+        phone: phone,
+        dark: dark,
+        shell: true,
+      );
+      await tester.tap(find.text('Remote Enforcer'));
+      await tester.pumpAndSettle();
+    }
+
+    for (final window in modernWindows.keys) {
+      testWidgets('the remote enforcer panel fits $window', (tester) async {
+        await openPanel(tester, window: window);
+        expect(find.text(_published), findsOneWidget);
+        expect(find.byType(SailDialog), findsNothing);
+        expect(tester.takeException(), isNull);
+        await modernShot('remote_enforcer_$window');
+      });
+    }
+
+    testWidgets('it saves a URL, closes, and goes back to the default', (tester) async {
+      await openPanel(tester);
+      await tester.enterText(find.byKey(const ValueKey('remote_enforcer_url')), _user);
+      await press(tester, 'remote_enforcer_save');
+      expect(wallet.sets, [_user]);
+      expect(nodeMode.loads, 1);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('remote_enforcer_panel')), findsNothing);
+
+      await tester.tap(find.text('Remote Enforcer'));
+      await tester.pumpAndSettle();
+      expect(find.text(_user), findsOneWidget);
+      await press(tester, 'remote_enforcer_default');
+      expect(wallet.sets, [_user, '']);
+    });
+
+    testWidgets('a save that runs blocks the default', (tester) async {
+      wallet.userUrl = _user;
+      await openPanel(tester);
+      wallet.hold = Completer<void>();
+      tester.widget<ModernButton>(find.byKey(const ValueKey('remote_enforcer_save'))).onPressed!();
+      await tester.pump();
+      final useDefault = find.byKey(const ValueKey('remote_enforcer_default'));
+      expect(tester.widget<ModernButton>(useDefault).onPressed, isNull);
+      wallet.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('remote_enforcer_panel')), findsNothing);
+    });
+
+    testWidgets('a refused URL shows its error and stays open', (tester) async {
+      await openPanel(tester);
+      await tester.enterText(find.byKey(const ValueKey('remote_enforcer_url')), 'enforcer.example:50051');
+      await press(tester, 'remote_enforcer_save');
+      expect(find.text('Invalid remote enforcer URL: start it with http:// or https://'), findsOneWidget);
+      expect(find.byKey(const ValueKey('remote_enforcer_panel')), findsOneWidget);
+      await modernShot('remote_enforcer_error');
+    });
   });
 }

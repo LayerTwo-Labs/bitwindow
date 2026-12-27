@@ -70,7 +70,7 @@ void main() {
         bitcoin: [l1Tx('dep', sent: 6000000, fee: 1000, depositSlot: 200)],
         sidechains: const [],
       );
-      expect(items.single.toAccountName, 'slot 200');
+      expect(items.single.toAccountName, 'Slot 200');
       expect(items.single.slot, 200);
     });
 
