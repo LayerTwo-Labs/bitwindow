@@ -6,25 +6,77 @@ import 'package:sail_ui/pages/sidechains/bmm_tab.dart';
 import 'package:sail_ui/pages/sidechains/explorer/explorer_parts.dart';
 import 'package:sail_ui/pages/sidechains/explorer/transaction_broadcast.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/widgets/modern/modern_chain_explorer.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/utils/explorer_url.dart';
 
 /// Below this width the side column goes above the page body.
 const double _wideExplorer = 860;
 
-/// ChainExplorerTab is the explorer: the search bar, the chain, and a side column with the treasury
-/// and the pending withdrawals, or the block, transaction or address a reader opened.
-class ChainExplorerTab extends StatefulWidget {
+/// A transaction to open. The explorer of a chain gives no amount for a deposit, so the caller names [sats] and
+/// [address].
+typedef ExplorerRequest = ({String txid, int sats, String address});
+
+/// The transaction another page asked the explorer to open. The explorer takes it and clears it.
+final explorerTransaction = ValueNotifier<ExplorerRequest?>(null);
+
+/// Takes the transaction that another page asked for, or null.
+ExplorerTarget? takeExplorerRequest() {
+  final request = explorerTransaction.value;
+  if (request == null) {
+    return null;
+  }
+  explorerTransaction.value = null;
+  return ExplorerTarget.transaction(request.txid, sats: request.sats, address: request.address);
+}
+
+/// What the text of the search field names, or null for no text.
+ExplorerTarget? explorerQuery(String query) {
+  final trimmed = query.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+  final height = int.tryParse(trimmed);
+  return height == null ? ExplorerTarget.search(trimmed) : ExplorerTarget.block(height: height);
+}
+
+const explorerSearchHint = 'Search a block height, a block hash, a transaction or an address';
+
+/// The explorer of the open sidechain.
+class ChainExplorerTab extends StatelessWidget {
   const ChainExplorerTab({super.key});
 
   @override
-  State<ChainExplorerTab> createState() => _ChainExplorerTabState();
+  Widget build(BuildContext context) =>
+      context.sailTheme.isClassic ? const _ClassicExplorer() : const ChainExplorerView();
 }
 
-class _ChainExplorerTabState extends State<ChainExplorerTab> {
+/// The search bar, the chain, and a side column with the treasury and the pending withdrawals, or the block,
+/// transaction or address a reader opened.
+class _ClassicExplorer extends StatefulWidget {
+  const _ClassicExplorer();
+
+  @override
+  State<_ClassicExplorer> createState() => _ClassicExplorerState();
+}
+
+class _ClassicExplorerState extends State<_ClassicExplorer> {
   final TextEditingController _search = TextEditingController();
   final ExplorerModel _model = ExplorerModel();
   ExplorerTarget? _target;
+
+  @override
+  void initState() {
+    super.initState();
+    _target = takeExplorerRequest();
+    explorerTransaction.addListener(_onRequest);
+  }
+
+  void _onRequest() {
+    if (takeExplorerRequest() case final target?) {
+      _open(target);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -34,6 +86,7 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
 
   @override
   void dispose() {
+    explorerTransaction.removeListener(_onRequest);
     _search.dispose();
     super.dispose();
   }
@@ -41,16 +94,9 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
   void _open(ExplorerTarget target) => setState(() => _target = target);
 
   void _submit(String query) {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      return;
+    if (explorerQuery(query) case final target?) {
+      _open(target);
     }
-    final height = int.tryParse(trimmed);
-    if (height != null) {
-      _open(ExplorerTarget.block(height: height));
-      return;
-    }
-    _open(ExplorerTarget.search(trimmed));
   }
 
   @override
@@ -64,7 +110,7 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
             Expanded(
               child: SailTextField(
                 controller: _search,
-                hintText: 'Search a block height, a block hash, a transaction or an address',
+                hintText: explorerSearchHint,
                 onSubmitted: _submit,
                 prefixIcon: Padding(
                   padding: const EdgeInsets.only(left: 12, right: 8),
@@ -80,8 +126,8 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
           ],
         );
 
-        final target = _target;
         final overview = model.overview;
+        final target = _target;
         final Widget? side = target != null
             ? ExplorerDetail(
                 model: model,
@@ -185,7 +231,7 @@ class _EscrowColumn extends StatelessWidget {
           if (overview.hasTreasury())
             _TreasuryCard(treasury: overview.treasury)
           else
-            const _EscrowCard(title: 'Treasury', subtitle: 'This install reads no mainchain escrow'),
+            const _EscrowCard(title: 'Treasury', subtitle: noTreasury),
           _PendingWithdrawalsCard(bundle: overview.pendingBundle),
         ],
       ),
@@ -389,7 +435,7 @@ class _RecentActivity extends StatelessWidget {
 
     bool isDeposit(String id) => rows.firstWhere((r) => r.id == id).kind == pb.Kind.KIND_DEPOSIT;
     return SailCard(
-      title: 'Recent transactions',
+      title: 'Recent Transactions',
       widgetHeaderEnd: SailText.secondary13('Latest ${rows.length} · $unconfirmed unconfirmed'),
       bottomPadding: false,
       child: SailTable(
@@ -410,9 +456,9 @@ class _RecentActivity extends StatelessWidget {
             SailTableCell(value: explorerAmount(context, row.valueSats.toInt()), alignment: Alignment.centerRight),
             SailTableCell(value: explorerAmount(context, row.feeSats.toInt()), alignment: Alignment.centerRight),
             SailTableCell(
-              value: _statusOf(row),
+              value: activityStatus(row),
               child: ExplorerStatus(
-                label: _statusOf(row),
+                label: activityStatus(row),
                 tone: row.confirmed ? SailStatusTone.success : SailStatusTone.warning,
               ),
             ),
@@ -446,7 +492,7 @@ class _TreasuryCard extends StatelessWidget {
     return _EscrowCard(
       title: 'Treasury',
       value: blockAmount(context, treasury.balanceSats.toInt()),
-      subtitle: 'Slot ${treasury.slot} · activated at mainchain ${treasury.activationHeight}',
+      subtitle: treasuryText(treasury),
       rows: [SailDetailLine(label: 'CTIP', value: '${_shorten(treasury.ctipTxid)} : ${treasury.ctipVout}')],
     );
   }
@@ -489,16 +535,16 @@ class _EscrowCard extends StatelessWidget {
   }
 }
 
-/// _statusOf names the block a row sits in, and how long ago that was.
-String _statusOf(pb.Activity row) {
+/// Names the block a row sits in, and how long ago that was.
+String activityStatus(pb.Activity row) {
   if (!row.confirmed) {
     return 'Unconfirmed';
   }
   final age = explorerAge(row.blockTime.toInt());
   if (age.isEmpty) {
-    return 'Block ${row.blockHeight}';
+    return 'Block ${formatWithThousandSpacers(row.blockHeight)}';
   }
-  return 'Block ${row.blockHeight} · $age';
+  return 'Block ${formatWithThousandSpacers(row.blockHeight)} · $age';
 }
 
 class _PendingWithdrawalsCard extends StatelessWidget {
@@ -509,19 +555,27 @@ class _PendingWithdrawalsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!bundle.present) {
-      return const _EscrowCard(title: 'Pending withdrawals', subtitle: 'No bundle');
+      return const _EscrowCard(title: 'Pending Withdrawals', subtitle: 'No bundle');
     }
     return _EscrowCard(
-      title: 'Pending withdrawals',
+      title: 'Pending Withdrawals',
       value: blockAmount(context, bundle.totalValueSats.toInt()),
-      subtitle: '${bundle.withdrawals.length} withdrawals · bundle ${bundle.totalWeight} / ${bundle.maxWeight}',
+      subtitle: pendingBundleText(bundle),
       rows: [
-        SailDetailLine(label: 'Total mainchain fees', value: explorerAmount(context, bundle.totalMainFeesSats.toInt())),
-        SailDetailLine(label: 'Height created', value: '${bundle.heightCreated}'),
+        SailDetailLine(label: 'Total Mainchain Fees', value: explorerAmount(context, bundle.totalMainFeesSats.toInt())),
+        SailDetailLine(label: 'Height Created', value: '${bundle.heightCreated}'),
       ],
     );
   }
 }
+
+const noTreasury = 'This install reads no mainchain escrow';
+
+String treasuryText(pb.Treasury treasury) =>
+    'Slot ${treasury.slot} · activated at mainchain ${formatWithThousandSpacers(treasury.activationHeight)}';
+
+String pendingBundleText(pb.WithdrawalBundle bundle) =>
+    '${bundle.withdrawals.length} withdrawal${bundle.withdrawals.length == 1 ? '' : 's'} · bundle ${formatWithThousandSpacers(bundle.totalWeight)} / ${formatWithThousandSpacers(bundle.maxWeight)}';
 
 /// explorerAmount reads an amount in the unit the user picked, and in the
 /// active network's own name for it.

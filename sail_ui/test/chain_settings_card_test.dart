@@ -18,7 +18,7 @@ void main() {
             SailColorScheme.orange,
             true,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            SailThemeStyle.classic,
           ),
           child: Scaffold(
             body: StatefulBuilder(
