@@ -1,21 +1,62 @@
 import 'package:bitwindow/utils/paper_pdf.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// Opens the paper wallet: a page on a phone, a dialog on the desktop.
-Future<void> showPaperWallet(BuildContext context) async {
-  if (SailStyleValues.phoneLayout(context)) {
-    await Navigator.of(context, rootNavigator: true).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => const SailPhonePage(title: 'Paper Wallet', child: PaperWalletDialog()),
-      ),
-    );
-    return;
+/// How to keep a paper wallet safe.
+const paperWalletWarning =
+    'Generate paper wallets on an offline computer. '
+    'Never share your private key. Store printed wallet securely.';
+
+/// Warns when a private key shows.
+const paperWalletKeyWarning = 'KEEP SECRET: Anyone with this private key can spend your Bitcoin';
+
+/// Generates the keys of a paper wallet and saves them as a PDF.
+class PaperWalletModel extends BaseViewModel {
+  BitwindowRPC get _bitwindow => GetIt.I.get<BitwindowRPC>();
+
+  GeneratePaperWalletResponse? keypair;
+  bool generating = false;
+
+  /// Makes new keys. Returns why it could not, or null.
+  Future<String?> generate() async {
+    generating = true;
+    keypair = null;
+    notifyListeners();
+    try {
+      keypair = await _bitwindow.utils.generatePaperWallet();
+      return null;
+    } catch (e) {
+      return 'Could not generate a key: ${extractConnectException(e)}';
+    } finally {
+      generating = false;
+      notifyListeners();
+    }
   }
-  await showThemedDialog(context: context, builder: (context) => const PaperWalletDialog());
+
+  /// Saves the keys as a PDF and opens it. Returns why it could not, or null.
+  Future<String?> savePdf() async {
+    final keypair = this.keypair;
+    if (keypair == null) {
+      return null;
+    }
+    try {
+      final pdf = await _bitwindow.utils.createPaperWalletPdf(
+        CreatePaperWalletPdfRequest(
+          publicAddress: keypair.publicAddress,
+          privateKeyWif: keypair.privateKeyWif,
+          addressQr: paperQrMatrix(keypair.publicAddress),
+          privateKeyQr: paperQrMatrix(keypair.privateKeyWif),
+        ),
+      );
+      await savePdfAndOpen(pdf, 'paper-wallet.pdf');
+      return null;
+    } catch (e) {
+      return 'Could not print the paper wallet: ${extractConnectException(e)}';
+    }
+  }
 }
 
 /// Paper Wallet Dialog - Generate offline Bitcoin addresses with QR codes
@@ -30,37 +71,33 @@ class PaperWalletDialog extends StatefulWidget {
 }
 
 class _PaperWalletDialogState extends State<PaperWalletDialog> {
-  GeneratePaperWalletResponse? _keypair;
-  bool _isGenerating = false;
+  final PaperWalletModel _model = PaperWalletModel();
   bool _showPrivateKey = false;
+
+  GeneratePaperWalletResponse? get _keypair => _model.keypair;
+  bool get _isGenerating => _model.generating;
 
   @override
   void initState() {
     super.initState();
+    _model.addListener(() => setState(() {}));
     _generateKeypair();
   }
 
-  Future<void> _generateKeypair() async {
-    setState(() {
-      _isGenerating = true;
-      _showPrivateKey = false;
-      _keypair = null;
-    });
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
 
-    try {
-      final keypair = await GetIt.I.get<BitwindowRPC>().utils.generatePaperWallet();
-      if (!mounted) {
-        return;
-      }
-      setState(() => _keypair = keypair);
-    } catch (e) {
-      if (mounted) {
-        showSailToast(context, 'Could not generate a key: ${extractConnectException(e)}');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isGenerating = false);
-      }
+  Future<void> _generateKeypair() async {
+    _showPrivateKey = false;
+    _toastFailure(await _model.generate());
+  }
+
+  void _toastFailure(String? failure) {
+    if (failure != null && mounted) {
+      showSailToast(context, failure);
     }
   }
 
@@ -73,28 +110,7 @@ class _PaperWalletDialogState extends State<PaperWalletDialog> {
     showSailToast(context, '$label copied to clipboard');
   }
 
-  Future<void> _printPaperWallet() async {
-    final keypair = _keypair;
-    if (keypair == null) {
-      return;
-    }
-
-    try {
-      final pdf = await GetIt.I.get<BitwindowRPC>().utils.createPaperWalletPdf(
-        CreatePaperWalletPdfRequest(
-          publicAddress: keypair.publicAddress,
-          privateKeyWif: keypair.privateKeyWif,
-          addressQr: paperQrMatrix(keypair.publicAddress),
-          privateKeyQr: paperQrMatrix(keypair.privateKeyWif),
-        ),
-      );
-      await savePdfAndOpen(pdf, 'paper-wallet.pdf');
-    } catch (e) {
-      if (mounted) {
-        showSailToast(context, 'Could not print the paper wallet: ${extractConnectException(e)}');
-      }
-    }
-  }
+  Future<void> _printPaperWallet() async => _toastFailure(await _model.savePdf());
 
   void _toggleKey() => setState(() => _showPrivateKey = !_showPrivateKey);
 
@@ -275,8 +291,7 @@ class _SecurityNote extends StatelessWidget {
         borderRadius: theme.chrome.radius,
       ),
       child: SailText.primary12(
-        'SECURITY: Generate paper wallets on an offline computer. '
-        'Never share your private key. Store printed wallet securely.',
+        'SECURITY: $paperWalletWarning',
       ),
     );
   }
@@ -433,7 +448,7 @@ class _PrivateKeyCard extends StatelessWidget {
       ),
       note: showPrivateKey
           ? SailText.primary12(
-              'KEEP SECRET: Anyone with this private key can spend your Bitcoin',
+              paperWalletKeyWarning,
               color: theme.colors.error,
             )
           : SailText.secondary12('Click the eye icon to reveal'),
