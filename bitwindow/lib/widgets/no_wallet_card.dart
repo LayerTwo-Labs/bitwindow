@@ -38,11 +38,41 @@ class NoWalletGate extends StatelessWidget {
   }
 }
 
+/// A panel that shows [builder] when a wallet exists, and offers to make one before that.
+class WalletPanelGate extends StatelessWidget {
+  final String title;
+  final Future<void> Function() close;
+  final WidgetBuilder builder;
+
+  const WalletPanelGate({super.key, required this.title, required this.close, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final reader = GetIt.I.get<WalletReaderProvider>();
+    return ListenableBuilder(
+      listenable: reader,
+      builder: (context, _) => reader.hasNoWallet
+          ? ModernPanel(title: title, close: close, children: const [_NoWalletRows()])
+          : builder(context),
+    );
+  }
+}
+
 class NoWalletCard extends StatelessWidget {
   const NoWalletCard({super.key});
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const SingleChildScrollView(
+        child: Center(
+          child: SizedBox(
+            width: ModernStep.cardWidth,
+            child: ModernCard(child: _NoWalletRows()),
+          ),
+        ),
+      );
+    }
     if (SailStyleValues.phoneLayout(context)) {
       return const _PhoneNoWalletCard();
     }
@@ -60,22 +90,22 @@ class NoWalletCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  SailText.primary20('You need a wallet to send and receive', bold: true, textAlign: TextAlign.center),
+                  SailText.primary20('You Need a Wallet to Send and Receive', bold: true, textAlign: TextAlign.center),
                   SailText.secondary13(
                     'Make a new wallet, or restore one from its seed phrase or a descriptor.',
                     textAlign: TextAlign.center,
                   ),
                   SetupActionButton(
-                    label: 'Generate wallet',
+                    label: 'Generate Wallet',
                     primary: true,
                     onPressed: () async => openGenerateWallet(context),
                   ),
                   SetupActionButton(
-                    label: 'Paste seed phrase',
+                    label: 'Paste Seed Phrase',
                     onPressed: () async => openPasteSeed(context),
                   ),
                   SetupActionButton(
-                    label: 'Import descriptor',
+                    label: 'Import Descriptor',
                     onPressed: () async => showImportDescriptorDialog(context),
                   ),
                 ],
@@ -86,6 +116,39 @@ class NoWalletCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The ways to make the first wallet, with no card.
+class _NoWalletRows extends StatelessWidget {
+  const _NoWalletRows();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const ModernText('You Need a Wallet to Send and Receive', size: 18, bold: true, maxLines: 3),
+      const SizedBox(height: 8),
+      ModernRow(
+        icon: SailSVGAsset.plus,
+        title: 'Generate Wallet',
+        subtitle: 'New seed phrase',
+        onTap: () => openGenerateWallet(context),
+      ),
+      ModernRow(
+        icon: SailSVGAsset.arrowDown,
+        title: 'Paste Seed Phrase',
+        subtitle: '12 or 24 words',
+        onTap: () => openPasteSeed(context),
+      ),
+      ModernRow(
+        icon: SailSVGAsset.fileText,
+        title: 'Import Descriptor',
+        subtitle: 'From another wallet',
+        onTap: () => showImportDescriptorDialog(context),
+      ),
+    ],
+  );
 }
 
 class _PhoneNoWalletCard extends StatelessWidget {
@@ -107,7 +170,7 @@ class _PhoneNoWalletCard extends StatelessWidget {
             spacing: SailStyleValues.padding04,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SailText.primary15('You need a wallet to send and receive', bold: true),
+              SailText.primary15('You Need a Wallet to Send and Receive', bold: true),
               SailText.secondary13('Make a new wallet, or restore one from its seed phrase or a descriptor.'),
               const SizedBox(height: SailStyleValues.padding04),
               SailStatList(
@@ -115,17 +178,17 @@ class _PhoneNoWalletCard extends StatelessWidget {
                 children: [
                   _ActionRow(
                     icon: SailSVGAsset.plus,
-                    label: 'Generate wallet',
+                    label: 'Generate Wallet',
                     onTap: () async => openGenerateWallet(context),
                   ),
                   _ActionRow(
                     icon: SailSVGAsset.clipboardPaste,
-                    label: 'Paste seed phrase',
+                    label: 'Paste Seed Phrase',
                     onTap: () async => openPasteSeed(context),
                   ),
                   _ActionRow(
                     icon: SailSVGAsset.upload,
-                    label: 'Import descriptor',
+                    label: 'Import Descriptor',
                     onTap: () async => showImportDescriptorDialog(context),
                   ),
                 ],

@@ -1,26 +1,25 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-
 import 'dart:async';
 
+import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
-import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/widgets/grouped_address.dart';
 import 'package:bitwindow/widgets/hardware_device_picker.dart';
 import 'package:bitwindow/widgets/send_panel_parts.dart';
 import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as walletpb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
-import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 /// The view of one saved transaction: the flow card, and the broadcast and
 /// discard actions. A multisig wallet also gets the keys table.
@@ -28,10 +27,14 @@ class DraftPanel extends StatefulWidget {
   final String walletId;
   final String draftId;
 
+  /// Closes the Modern panel, which stands in a [ModernPanelStack]. Null shows the Classic page.
+  final Future<void> Function()? close;
+
   const DraftPanel({
     super.key,
     required this.walletId,
     required this.draftId,
+    this.close,
   });
 
   @override
@@ -52,6 +55,12 @@ class _DraftPanelState extends State<DraftPanel> {
   bool _showDiagram = false;
   String _decodedForPsbt = '';
   final Map<int, DateTime> _signedAt = {};
+  final FocusNode _nameFocus = FocusNode();
+  late final TextEditingController _name = TextEditingController(text: _draft?.label ?? '');
+
+  /// The name of the draft that the field had last.
+  String _label = '';
+  bool _left = false;
 
   bool _isBusy(String key) => _busyKey == key;
   bool _blocked(String key) => _busyKey != null && _busyKey != key;
@@ -80,22 +89,55 @@ class _DraftPanelState extends State<DraftPanel> {
   @override
   void initState() {
     super.initState();
+    _label = _draft?.label ?? '';
     _drafts.addListener(_onDraftsChanged);
     _addressBook.addListener(_onDraftsChanged);
+    _nameFocus.addListener(_saveName);
     _loadChangeAddresses();
     _decode();
+  }
+
+  void _saveName() {
+    final draft = _draft;
+    final name = _name.text.trim();
+    if (!_nameFocus.hasFocus && draft != null && name != draft.label) {
+      unawaited(_saveLabel(draft.id, name));
+    }
+  }
+
+  Future<void> _saveLabel(String id, String label) async {
+    try {
+      await _drafts.saveLabel(id, label);
+    } catch (e) {
+      // Back removes the panel in the next frame, and only then a notification must show the error.
+      await WidgetsBinding.instance.endOfFrame;
+      _fail('Could not save the name', errorReason(e));
+    }
   }
 
   @override
   void dispose() {
     _drafts.removeListener(_onDraftsChanged);
     _addressBook.removeListener(_onDraftsChanged);
+    _nameFocus.dispose();
+    _name.dispose();
     super.dispose();
   }
 
   void _onDraftsChanged() {
-    if (!mounted) {
+    if (!mounted || _left) {
       return;
+    }
+    if (_draft == null && widget.close != null) {
+      _left = true;
+      unawaited(ModernPanelStack.of(context).pop());
+      return;
+    }
+    if (_draft?.label case final label? when label != _label) {
+      if (_name.text.trim() == _label) {
+        _name.text = label;
+      }
+      _label = label;
     }
     setState(() {});
     _decode();
@@ -148,13 +190,24 @@ class _DraftPanelState extends State<DraftPanel> {
     try {
       await action();
     } catch (e) {
-      if (mounted) {
-        setState(() => _error = _plainError(e));
-      }
+      _fail(switch (key) {
+        'broadcast' => 'Could not broadcast the transaction',
+        'import' => 'Could not import the PSBT',
+        _ => 'Could not sign the transaction',
+      }, _plainError(e));
     } finally {
       if (mounted) {
         setState(() => _busyKey = null);
       }
+    }
+  }
+
+  /// Shows [error] on the panel, or as a notification named [title] once the user closed the Modern panel.
+  void _fail(String title, String error) {
+    if (mounted) {
+      setState(() => _error = error);
+    } else if (widget.close != null) {
+      GetIt.I.get<NotificationProvider>().add(title: title, content: error, dialogType: DialogType.error);
     }
   }
 
@@ -228,10 +281,9 @@ class _DraftPanelState extends State<DraftPanel> {
   }
 
   Future<void> _importSignedPsbt() async {
-    final imported = await showThemedDialog<String>(
-      context: context,
-      builder: (context) => const _ImportPsbtDialog(),
-    );
+    final imported = context.sailTheme.isClassic
+        ? await showThemedDialog<String>(context: context, builder: (context) => const _ImportPsbtDialog())
+        : await askInPanel<String>(context, (context, done) => _ImportPsbtDialog(done: done));
     if (imported == null || imported.isEmpty) {
       return;
     }
@@ -254,9 +306,14 @@ class _DraftPanelState extends State<DraftPanel> {
   }
 
   Future<void> _broadcast() => _run('broadcast', () async {
-    final draft = _draft!;
-    _drafts.setBroadcastPending(draft.id, true);
+    final id = _draft!.id;
+    _drafts.setBroadcastPending(id, true);
     try {
+      // On a phone the name field keeps the focus when the user taps Broadcast.
+      if (_name.text.trim() case final name when widget.close != null && name != _label) {
+        await _drafts.saveLabel(id, name);
+      }
+      final draft = _draft!;
       final hex = await _wallet.finalizePsbt(psbtBase64: draft.psbtBase64);
       final txid = await _wallet.broadcastTransaction(walletId: widget.walletId, txHex: hex);
       final fork = GetIt.I.get<ForkProvider>();
@@ -274,10 +331,10 @@ class _DraftPanelState extends State<DraftPanel> {
       // bookkeeping only and must never read as a broadcast failure.
       final network = GetIt.I.get<BitcoinConfProvider>().network;
       GetIt.I.get<NotificationProvider>().add(
-        title: 'Transaction broadcast',
+        title: 'Transaction Broadcast',
         content: txid,
         dialogType: DialogType.success,
-        links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+        links: [NotificationLink(text: 'View Transaction', url: mempoolTxUrl(txid, network))],
       );
       try {
         await _drafts.setTxid(draft.id, txid);
@@ -286,12 +343,13 @@ class _DraftPanelState extends State<DraftPanel> {
         }
         await _transactions.fetch();
       } catch (e) {
-        if (mounted) {
-          setState(() => _error = 'The broadcast succeeded ($txid), but the draft update failed: ${errorReason(e)}');
-        }
+        _fail(
+          'Could not update the saved transaction',
+          'The broadcast succeeded ($txid), but the draft update failed: ${errorReason(e)}',
+        );
       }
     } finally {
-      _drafts.setBroadcastPending(draft.id, false);
+      _drafts.setBroadcastPending(id, false);
     }
   });
 
@@ -300,6 +358,9 @@ class _DraftPanelState extends State<DraftPanel> {
     final draft = _draft;
     if (draft == null) {
       return const SizedBox.shrink();
+    }
+    if (widget.close case final close?) {
+      return _modern(context, draft, close);
     }
     final main = SailColumn(
       spacing: SailStyleValues.padding12,
@@ -328,6 +389,7 @@ class _DraftPanelState extends State<DraftPanel> {
         : null;
 
     final total = decoded == null ? null : _paymentSats(decoded) + decoded.details.feeSats.toInt();
+    final action = _mainAction(draft);
     final panel = SailSidePanel(
       title: draftName(draft),
       menuItems: () => _menu(context, draft),
@@ -344,46 +406,12 @@ class _DraftPanelState extends State<DraftPanel> {
             ),
           if (pill != null) Align(alignment: Alignment.centerLeft, child: pill),
           if (broadcast) SailText.secondary12(draft.txid, monospace: true, overflow: TextOverflow.visible),
-          Builder(
-            builder: (_) {
-              final pending = _drafts.isBroadcastPending(draft.id);
-              if (draft.txid.isNotEmpty) {
-                final network = GetIt.I.get<BitcoinConfProvider>().network;
-                return SailButton(
-                  label: 'View transaction',
-                  onPressed: () async => openUrl(Uri.parse(mempoolTxUrl(draft.txid, network))),
-                );
-              }
-              final wallet = _walletReader.activeWallet;
-              if (_multisig == null && !_fullySigned && wallet != null && wallet.isHardware) {
-                return SailButton(
-                  label: 'Sign with ${wallet.hardwareDeviceType}',
-                  loading: _isBusy('device'),
-                  disabled: _blocked('device') || pending,
-                  onPressed: () async => _signOneKeyWithDevice(
-                    wmpb.HardwareDeviceSelector(
-                      type: wallet.hardwareDeviceType,
-                      fingerprint: wallet.hardwareFingerprint,
-                    ),
-                  ),
-                );
-              }
-              if (_importIsPrimary(draft)) {
-                return SailButton(
-                  label: 'Import a signature',
-                  loading: _isBusy('import'),
-                  disabled: _blocked('import') || pending,
-                  onPressed: () async => _importSignedPsbt(),
-                );
-              }
-              return SailButton(
-                label: 'Broadcast',
-                loadingLabel: 'Broadcasting',
-                disabled: !_signedForBroadcast || _blocked('broadcast') || pending,
-                loading: _isBusy('broadcast') || pending,
-                onPressed: () async => _broadcast(),
-              );
-            },
+          SailButton(
+            label: action.label,
+            loadingLabel: action.loadingLabel,
+            loading: action.loading,
+            disabled: action.run == null,
+            onPressed: () async => action.run?.call(),
           ),
           if (error != null) SailInlineError(error),
           if (decoded != null)
@@ -417,6 +445,47 @@ class _DraftPanelState extends State<DraftPanel> {
     );
   }
 
+  /// The main button: the next step of the draft. A null `run` disables it.
+  ({String label, String? loadingLabel, bool loading, Future<void> Function()? run}) _mainAction(PsbtDraft draft) {
+    final pending = _drafts.isBroadcastPending(draft.id);
+    if (draft.txid.isNotEmpty) {
+      final network = GetIt.I.get<BitcoinConfProvider>().network;
+      return (
+        label: 'View Transaction',
+        loadingLabel: null,
+        loading: false,
+        run: () => openUrl(Uri.parse(mempoolTxUrl(draft.txid, network))),
+      );
+    }
+    final wallet = _walletReader.activeWallet;
+    if (_multisig == null && !_fullySigned && wallet != null && wallet.isHardware) {
+      return (
+        label: 'Sign with ${wallet.hardwareDeviceType}',
+        loadingLabel: null,
+        loading: _isBusy('device'),
+        run: _blocked('device') || pending
+            ? null
+            : () => _signOneKeyWithDevice(
+                wmpb.HardwareDeviceSelector(type: wallet.hardwareDeviceType, fingerprint: wallet.hardwareFingerprint),
+              ),
+      );
+    }
+    if (_importIsPrimary(draft)) {
+      return (
+        label: 'Import a Signature',
+        loadingLabel: null,
+        loading: _isBusy('import'),
+        run: _blocked('import') || pending ? null : _importSignedPsbt,
+      );
+    }
+    return (
+      label: 'Broadcast',
+      loadingLabel: 'Broadcasting',
+      loading: _isBusy('broadcast') || pending,
+      run: !_signedForBroadcast || _blocked('broadcast') || pending ? null : _broadcast,
+    );
+  }
+
   int _paymentSats(DecodedTransaction decoded) =>
       decoded.details.outputs.where((o) => !_isChange(o)).fold<int>(0, (sum, o) => sum + o.valueSats.toInt());
 
@@ -445,12 +514,12 @@ class _DraftPanelState extends State<DraftPanel> {
       if (_canImport(draft))
         sendMenuItem(
           context,
-          'Import a signature',
+          'Import a Signature',
           _busyKey != null || pending ? null : () => unawaited(_importSignedPsbt()),
         ),
       sendMenuItem(
         context,
-        _showDiagram ? 'Hide diagram' : 'Show diagram',
+        _showDiagram ? 'Hide Diagram' : 'Show Diagram',
         () => setState(() => _showDiagram = !_showDiagram),
       ),
       const SailMenuItemDivider(),
@@ -460,6 +529,134 @@ class _DraftPanelState extends State<DraftPanel> {
         _busyKey != null || pending ? null : () => unawaited(confirmDeleteDraft(context, draft, _decoded)),
       ),
     ];
+  }
+
+  // ─── Modern panel ────────────────────────────────────────────────
+
+  Widget _modern(BuildContext context, PsbtDraft draft, Future<void> Function() close) {
+    final colors = SailTheme.of(context).colors;
+    final decoded = _decoded;
+    final multisig = _multisig;
+    final action = _mainAction(draft);
+    final total = decoded == null ? null : _paymentSats(decoded) + decoded.details.feeSats.toInt();
+    final unit = GetIt.I.get<SettingsProvider>().bitcoinUnit;
+    final otherUnit = unit == BitcoinUnit.btc ? BitcoinUnit.sats : BitcoinUnit.btc;
+    final status = _status;
+    final threshold = status?.threshold ?? multisig?.m ?? 0;
+    final state = draft.txid.isNotEmpty
+        ? 'Broadcast'
+        : multisig != null
+        ? '${status?.signatures ?? 0} of $threshold signatures'
+        : null;
+    return ModernPanel(
+      key: const ValueKey('draft_panel'),
+      title: draftName(draft),
+      close: close,
+      menuItems: () => _menu(context, draft),
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error ?? _drafts.modelError case final error?) ModernFormError(error),
+          ModernButton(action.label, loading: action.loading, onPressed: action.run),
+        ],
+      ),
+      children: [
+        const SizedBox(height: 12),
+        if (total == null)
+          const ModernEmpty('Decoding the transaction…')
+        else ...[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ModernText(formatBitcoinWithUnit(satoshiToBTC(total), unit), size: 40, bold: true),
+          ),
+          const SizedBox(height: 4),
+          Center(child: UnitSwitch(text: formatBitcoinWithUnit(satoshiToBTC(total), otherUnit))),
+        ],
+        if (state != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: ModernText(
+              state,
+              size: 14,
+              align: TextAlign.center,
+              color: draft.txid.isNotEmpty || (status?.finalizable ?? false) ? colors.success : colors.orange,
+            ),
+          ),
+        const SizedBox(height: 16),
+        if (decoded != null && decoded.details.warningMessage.trim().isNotEmpty)
+          ModernFormError(decoded.details.warningMessage),
+        ModernFieldRow(
+          key: const ValueKey('draft_name'),
+          icon: SailSVGAsset.iconPen,
+          label: 'Name',
+          hint: draftName(draft),
+          controller: _name,
+          focusNode: _nameFocus,
+          onSubmitted: (_) => _saveName(),
+          trailing: const SizedBox.shrink(),
+        ),
+        if (draft.txid.isNotEmpty)
+          ModernValueRow('TXID', shortId(draft.txid), onTap: () => copyValue(context, 'TXID', draft.txid)),
+        if (multisig != null) ...[
+          const ModernGroupTitle('Keys'),
+          ModernText(
+            '$_walletName needs ${multisig.m} of its ${multisig.n} keys.',
+            size: 14,
+            maxLines: 3,
+            color: colors.textSecondary,
+          ),
+          for (final (i, key) in multisig.cosigners.indexed) _modernKey(context, i, key),
+        ],
+        if (decoded != null) ...[
+          if (_showDiagram) Padding(padding: const EdgeInsets.only(top: 12), child: _diagram(decoded)),
+          const ModernGroupTitle('Pays'),
+          for (final output in decoded.details.outputs) _modernOutput(output),
+          ModernValueRow('Fee', _fmt(decoded.details.feeSats.toInt())),
+          ModernGroupTitle(draft.txid.isEmpty ? 'Spends, Locked' : 'Spends'),
+          for (final input in decoded.details.inputs)
+            ModernFactRow(
+              icon: SailSVGAsset.coins,
+              title: _fmt(input.valueSats.toInt()),
+              subtitle: _inputLabel(input),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _modernOutput(walletpb.TransactionOutput output) {
+    final change = _isChange(output);
+    final name = _addressBookName(output.address);
+    final address = displayAddress(output.address);
+    return ModernFactRow(
+      icon: change ? SailSVGAsset.arrowRightLeft : SailSVGAsset.arrowUp,
+      title: _fmt(output.valueSats.toInt()),
+      subtitle: change ? 'Change · ${shortId(address, keep: 8)}' : name,
+      detail: change || address.isEmpty ? null : ModernAddress(address, size: 14),
+    );
+  }
+
+  Widget _modernKey(BuildContext context, int i, wmpb.MultisigCosignerInfo key) {
+    final signed = _cosignerSigned(i);
+    final busyKey = key.held ? 'cosigner-$i' : 'device-$i';
+    return ModernFactRow(
+      icon: signed ? SailSVGAsset.check : SailSVGAsset.iconPen,
+      title: 'Key ${i + 1}',
+      subtitle: [_heldBy(key), _keyType(key), key.fingerprint].join(' · '),
+      trailing: _isBusy(busyKey)
+          ? const SizedBox.square(dimension: 16, child: LoadingIndicator())
+          : _canSign(i, key)
+          ? ModernLink(
+              'Sign',
+              key: ValueKey('draft_sign_$i'),
+              onTap: _blocked(busyKey) ? null : () => _sign(i, key),
+            )
+          : ModernText(
+              signed ? 'Signed' : 'Waits',
+              size: 14,
+              color: signed ? SailTheme.of(context).colors.success : SailTheme.of(context).colors.orange,
+            ),
+    );
   }
 
   // ─── Flow card ───────────────────────────────────────────────────
@@ -476,26 +673,23 @@ class _DraftPanelState extends State<DraftPanel> {
               children: [
                 if (decoded.details.warningMessage.trim().isNotEmpty)
                   SailAlert(variant: SailAlertVariant.warning, description: decoded.details.warningMessage),
-                if (_showDiagram)
-                  TxFlowDiagram(
-                    inputs: [
-                      for (final input in decoded.details.inputs)
-                        FlowSlot(sats: input.valueSats.toInt(), kind: FlowKind.input),
-                    ],
-                    outputs: [
-                      for (final output in decoded.details.outputs)
-                        FlowSlot(
-                          sats: output.valueSats.toInt(),
-                          kind: _isChange(output) ? FlowKind.change : FlowKind.payment,
-                        ),
-                      if (decoded.hasFee) FlowSlot(sats: decoded.details.feeSats.toInt(), kind: FlowKind.fee),
-                    ],
-                  ),
+                if (_showDiagram) _diagram(decoded),
                 _flowLabels(context, decoded, locked: draft.txid.isEmpty),
               ],
             ),
     );
   }
+
+  Widget _diagram(DecodedTransaction decoded) => TxFlowDiagram(
+    inputs: [
+      for (final input in decoded.details.inputs) FlowSlot(sats: input.valueSats.toInt(), kind: FlowKind.input),
+    ],
+    outputs: [
+      for (final output in decoded.details.outputs)
+        FlowSlot(sats: output.valueSats.toInt(), kind: _isChange(output) ? FlowKind.change : FlowKind.payment),
+      if (decoded.hasFee) FlowSlot(sats: decoded.details.feeSats.toInt(), kind: FlowKind.fee),
+    ],
+  );
 
   Widget _flowLabels(BuildContext context, DecodedTransaction decoded, {required bool locked}) {
     return LayoutBuilder(
@@ -528,7 +722,7 @@ class _DraftPanelState extends State<DraftPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SailText.secondary12(
-          'SPENDS · ${inputs.length} ${inputs.length == 1 ? 'coin' : 'coins'} · ${_fmt(total)}${locked ? ' · locked' : ''}',
+          'Spends · ${inputs.length} ${inputs.length == 1 ? 'coin' : 'coins'} · ${_fmt(total)}${locked ? ' · locked' : ''}',
           bold: true,
         ),
         for (final input in inputs)
@@ -564,7 +758,7 @@ class _DraftPanelState extends State<DraftPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SailText.secondary12(
-          'CREATES · ${outputs.length} ${outputs.length == 1 ? 'output' : 'outputs'}${decoded.hasFee ? ' + fee' : ''}',
+          'Creates · ${outputs.length} ${outputs.length == 1 ? 'output' : 'outputs'}${decoded.hasFee ? ' +\u00A0fee' : ''}',
           bold: true,
         ),
         for (final output in outputs) _outputRow(context, output),
@@ -859,7 +1053,7 @@ class _KeyRow extends StatelessWidget {
               children: [
                 SailStatusDot(tone: signed ? SailStatusTone.success : SailStatusTone.warning),
                 const SizedBox(width: 6),
-                Flexible(child: SailText.primary13(signed ? 'Signed' : 'Awaiting signature')),
+                Flexible(child: SailText.primary13(signed ? 'Signed' : 'Awaiting Signature')),
               ],
             ),
           ),
@@ -953,7 +1147,7 @@ class _PhoneKeyRow extends StatelessWidget {
                 Expanded(
                   child: signed
                       ? SailText.secondary12('Signed', color: theme.colors.success)
-                      : SailText.secondary12('Awaiting signature', color: theme.colors.orange),
+                      : SailText.secondary12('Awaiting Signature', color: theme.colors.orange),
                 ),
                 if (onSign != null)
                   SailButton(label: 'Sign', small: true, loading: busy, disabled: blocked, onPressed: onSign!),
@@ -986,20 +1180,24 @@ Future<bool> confirmDeleteDraft(BuildContext context, PsbtDraft draft, DecodedTr
       ? '$summary. The transaction is already broadcast — the delete only removes this tab. The coins moved.'
       : '$summary. Nothing was broadcast, so no coins move. New transactions can spend its coins again.';
 
-  final confirmed = await showThemedDialog<bool>(
-    context: context,
-    builder: (context) => SignDialog(
-      title: 'Are you sure you want to delete this transaction?',
-      subtitle: subtitle,
-      maxWidth: 560,
-      onClose: () async => Navigator.of(context).pop(false),
-      button: SailButton(
-        label: 'Delete transaction',
-        variant: ButtonVariant.destructive,
-        onPressed: () async => Navigator.of(context).pop(true),
-      ),
-    ),
-  );
+  const title = 'Are You Sure You Want to Delete This Transaction?';
+  const action = 'Delete Transaction';
+  final confirmed = context.sailTheme.isClassic
+      ? await showThemedDialog<bool>(
+          context: context,
+          builder: (context) => SignDialog(
+            title: title,
+            subtitle: subtitle,
+            maxWidth: 560,
+            onClose: () async => Navigator.of(context).pop(false),
+            button: SailButton(
+              label: action,
+              variant: ButtonVariant.destructive,
+              onPressed: () async => Navigator.of(context).pop(true),
+            ),
+          ),
+        )
+      : await confirmInPanel(context, title: title, text: subtitle, action: action, destructive: true);
 
   if (confirmed != true) {
     return false;
@@ -1014,9 +1212,12 @@ String draftReference(PsbtDraft draft) {
   return draft.id.length <= 4 ? draft.id : draft.id.substring(0, 4);
 }
 
-/// Small dialog to paste a base64 PSBT that another cosigner signed.
+/// Takes a base64 PSBT that another cosigner signed.
 class _ImportPsbtDialog extends StatefulWidget {
-  const _ImportPsbtDialog();
+  /// Closes the Modern panel with the PSBT. Null in the Classic dialog.
+  final ModernAnswer<String>? done;
+
+  const _ImportPsbtDialog({this.done});
 
   @override
   State<_ImportPsbtDialog> createState() => _ImportPsbtDialogState();
@@ -1033,9 +1234,35 @@ class _ImportPsbtDialogState extends State<_ImportPsbtDialog> {
 
   @override
   Widget build(BuildContext context) {
+    const title = 'Import a Signature';
+    const text = 'Paste the base64 PSBT a cosigner signed elsewhere';
+    const hint = 'cHNidP8B...';
+    if (widget.done case final done?) {
+      return ModernPanel(
+        key: const ValueKey('import_signature_panel'),
+        title: title,
+        close: done,
+        footer: ModernButton('Import', onPressed: () => done(_controller.text.trim())),
+        children: [
+          const ModernText(text, maxLines: 3),
+          const SizedBox(height: 12),
+          ModernField(
+            key: const ValueKey('import_signature_text'),
+            controller: _controller,
+            hint: hint,
+            lines: 5,
+          ),
+          ModernRow(
+            icon: SailSVGAsset.clipboardPaste,
+            title: 'Paste',
+            onTap: () => pasteInto(_controller),
+          ),
+        ],
+      );
+    }
     return SignDialog(
-      title: 'Import a signature',
-      subtitle: 'Paste the base64 PSBT a cosigner signed elsewhere',
+      title: title,
+      subtitle: text,
       maxWidth: 560,
       button: SailButton(
         label: 'Import',
@@ -1043,7 +1270,7 @@ class _ImportPsbtDialogState extends State<_ImportPsbtDialog> {
       ),
       child: SailTextField(
         controller: _controller,
-        hintText: 'cHNidP8B...',
+        hintText: hint,
         size: TextFieldSize.small,
         minLines: 3,
         maxLines: 6,
@@ -1085,7 +1312,7 @@ class DraftSummaryCard extends StatelessWidget {
       children: [
         SailDetailLine(label: 'Recipients', value: '${payments.length}'),
         SailDetailLine(
-          label: 'Pay from',
+          label: 'Pay From',
           value:
               '${inputs.length} ${inputs.length == 1 ? 'UTXO' : 'UTXOs'} · ${fmt(decoded.details.totalInputSats.toInt())}',
         ),

@@ -242,14 +242,14 @@ String datadirWatchKey(BitcoinConfProvider conf, [NodeModeProvider? nodeMode]) {
   final selected = networkLabel(answer.selectedName, answer.selectedId);
   if (!answer.mixed) {
     final fix = canSwitch ? 'Switch to $detected.' : 'Open this notice to read what to do.';
-    return (title: 'The blocks on disk are from $detected', content: 'But you are on $selected. $fix');
+    return (title: 'The Blocks on Disk Are from $detected', content: 'But you are on $selected. $fix');
   }
   // Either network reads one half of a mixed directory only, so no switch repairs
   // it. The text names both halves: two directories with the same repair are
   // still two states.
   final first = networkLabel(answer.firstName, answer.firstId);
   final halves = '$first and $detected records sit in one directory';
-  return (title: 'The block files hold two networks', content: '$halves, and you are on $selected.');
+  return (title: 'The Block Files Hold Two Networks', content: '$halves, and you are on $selected.');
 }
 
 /// Offers the switch for a datadir on another network, and runs it when the user
@@ -273,11 +273,7 @@ Future<bool> openDatadirNetworkSwitch(BuildContext context, NotificationItem not
     return _sayTheStateMoved(context);
   }
 
-  final switchNetwork = await showThemedDialog<bool>(
-    context: context,
-    builder: (context) => DatadirNetworkDialog(answer: answer),
-  );
-  if (switchNetwork != true || !context.mounted) {
+  if (!await askDatadirNetworkSwitch(context, answer) || !context.mounted) {
     return false;
   }
 

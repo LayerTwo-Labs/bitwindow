@@ -52,7 +52,7 @@ void main() {
       coin('tb1qk9d000000000000000003ptu', 10000000),
     ]);
 
-    expect(find.text('These coins exist on both chains'), findsOneWidget);
+    expect(find.text('These Coins Exist on Both Chains'), findsOneWidget);
     expect(find.text('tb1qm4…8xr2'), findsOneWidget);
     expect(find.text('tb1qk9…3ptu'), findsOneWidget);
   });
@@ -60,28 +60,28 @@ void main() {
   testWidgets('one coin reads in the singular', (tester) async {
     await openDialog(tester, [coin('tb1qm4v000000000000000008xr2', 30000000)]);
 
-    expect(find.text('This coin exists on both chains'), findsOneWidget);
+    expect(find.text('This Coin Exists on Both Chains'), findsOneWidget);
   });
 
-  testWidgets('the protected send is the one button; Send without protection is in "…"', (tester) async {
+  testWidgets('the protected send is the one button; Send Without Protection is in "…"', (tester) async {
     await openDialog(tester, [coin('tb1qm4v000000000000000008xr2', 30000000)]);
 
     expect(find.byType(SailButton), findsOneWidget);
-    expect(button('Enable replay protection'), findsOneWidget);
+    expect(button('Enable Replay Protection'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
-    expect(find.text('Send without protection'), findsNothing);
+    expect(find.text('Send Without Protection'), findsNothing);
 
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pumpAndSettle();
-    expect(find.text('Send without protection'), findsOneWidget);
+    expect(find.text('Send Without Protection'), findsOneWidget);
   });
 
   testWidgets('an unread wallet raises the prompt without a coin list', (tester) async {
     await openDialog(tester, [], coinsKnown: false);
 
-    expect(find.text('These coins exist on both chains'), findsOneWidget);
+    expect(find.text('These Coins Exist on Both Chains'), findsOneWidget);
     expect(find.text('Coins on both chains'), findsNothing);
-    expect(find.text('Enable replay protection'), findsWidgets);
+    expect(find.text('Enable Replay Protection'), findsWidgets);
   });
 
   testWidgets('the dialog hugs its content instead of filling the screen', (tester) async {
@@ -110,16 +110,16 @@ void main() {
     return choice;
   }
 
-  testWidgets('Enable replay protection sends protected', (tester) async {
-    final choice = await answer(tester, () => tester.tap(button('Enable replay protection')));
+  testWidgets('Enable Replay Protection sends protected', (tester) async {
+    final choice = await answer(tester, () => tester.tap(button('Enable Replay Protection')));
     expect(choice, ReplayChoice.sendProtected);
   });
 
-  testWidgets('Send without protection in "…" sends plain', (tester) async {
+  testWidgets('Send Without Protection in "…" sends plain', (tester) async {
     final choice = await answer(tester, () async {
       await tester.tap(find.byType(SailRowMenuButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Send without protection'));
+      await tester.tap(find.text('Send Without Protection'));
     });
     expect(choice, ReplayChoice.sendPlain);
   });

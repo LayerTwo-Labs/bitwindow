@@ -38,102 +38,90 @@ class ProofOfFundsModal extends StatelessWidget {
   }
 }
 
-class GenerateReportTab extends StatefulWidget {
-  const GenerateReportTab({super.key});
+/// What the reports show while they run and when they end.
+abstract class _ReportModel extends BaseViewModel {
+  final TextEditingController pathController = TextEditingController();
+  bool running = false;
+  String? failure;
+  double progress = 0.0;
+  String progressText = '';
 
   @override
-  State<GenerateReportTab> createState() => _GenerateReportTabState();
+  void dispose() {
+    pathController.dispose();
+    super.dispose();
+  }
+
+  void _fail(String message) {
+    failure = message;
+    notifyListeners();
+  }
+
+  void _progress(double value, String text) {
+    progress = value;
+    progressText = text;
+    notifyListeners();
+  }
 }
 
-class _GenerateReportTabState extends State<GenerateReportTab> {
-  final TextEditingController _messageController = TextEditingController();
-  final TextEditingController _filePathController = TextEditingController();
+/// Writes a report that signs one message with the key of each wallet coin.
+class GenerateReportModel extends _ReportModel {
+  final TextEditingController message = TextEditingController();
   bool _useRandomMessage = true;
-  bool _isGenerating = false;
-  String? _error;
-  String? _success;
-  double _progress = 0.0;
-  String _progressText = '';
+  String? success;
 
-  @override
-  void initState() {
-    super.initState();
-    _messageController.addListener(() {
-      setState(() {
-        // Update character count
-      });
-    });
+  GenerateReportModel() {
+    message.addListener(notifyListeners);
+  }
+
+  bool get useRandomMessage => _useRandomMessage;
+
+  set useRandomMessage(bool value) {
+    _useRandomMessage = value;
+    notifyListeners();
   }
 
   @override
   void dispose() {
-    _messageController.dispose();
-    _filePathController.dispose();
+    message.dispose();
     super.dispose();
   }
 
-  Future<void> _selectFile() async {
+  Future<void> selectFile() async {
     final directory = await pickDirectoryPath(dialogTitle: 'Save Proof of Funds Report');
-
-    if (directory != null) {
+    if (directory != null && !disposed) {
       final fileName = 'proof_of_funds_${DateTime.now().millisecondsSinceEpoch}.csv';
-      setState(() {
-        _filePathController.text = '$directory${Platform.pathSeparator}$fileName';
-      });
+      pathController.text = '$directory${Platform.pathSeparator}$fileName';
+      notifyListeners();
     }
   }
 
-  Future<void> _generateReport() async {
-    if (_filePathController.text.isEmpty) {
-      setState(() {
-        _error = 'Please select a file location';
-      });
+  Future<void> generate() async {
+    final path = pathController.text;
+    if (path.isEmpty) {
+      _fail('Please select a file location');
       return;
     }
 
-    // Validate message length
-    final message = _useRandomMessage ? _generateRandomHex() : _messageController.text;
+    final message = _useRandomMessage ? _generateRandomHex() : this.message.text;
     if (message.length > 1000) {
-      setState(() {
-        _error = 'Message must be less than 1000 characters';
-      });
+      _fail('Message must be 1000 characters or fewer');
       return;
     }
 
-    setState(() {
-      _isGenerating = true;
-      _error = null;
-      _success = null;
-      _progress = 0.0;
-      _progressText = 'Starting proof generation...';
-    });
+    running = true;
+    failure = null;
+    success = null;
+    _progress(0.0, 'Starting proof generation...');
 
     try {
-      final viewModel = ProofOfFundsViewModel();
-      await viewModel.generateProofOfFunds(
-        _filePathController.text,
-        message,
-        onProgress: (progress, text) {
-          setState(() {
-            _progress = progress;
-            _progressText = text;
-          });
-        },
-      );
-
-      setState(() {
-        _success = 'Proof of funds report generated successfully at ${_filePathController.text}';
-        _progress = 1.0;
-        _progressText = 'Complete!';
-      });
+      await ProofOfFundsViewModel().generateProofOfFunds(path, message, onProgress: _progress);
+      success = 'Proof of funds report generated successfully at $path';
     } catch (e) {
-      setState(() {
-        _error = 'Error generating report: $e';
-      });
+      failure = 'Error generating report: $e';
     } finally {
-      setState(() {
-        _isGenerating = false;
-      });
+      running = false;
+      notifyListeners();
     }
   }
 
@@ -142,9 +130,57 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
     const chars = '0123456789ABCDEF';
     return List.generate(16, (index) => chars[random.nextInt(16)]).join();
   }
+}
+
+/// Checks the signatures of a report file.
+class VerifyReportModel extends _ReportModel {
+  VerificationResult? result;
+
+  Future<void> selectFile() async {
+    final file = await FilePicker.pickFile(
+      dialogTitle: 'Select Proof of Funds Report',
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+    );
+    final path = file?.path;
+    if (path != null && !disposed) {
+      pathController.text = path;
+      notifyListeners();
+    }
+  }
+
+  Future<void> verify() async {
+    if (pathController.text.isEmpty) {
+      _fail('Please select a file to verify');
+      return;
+    }
+
+    running = true;
+    failure = null;
+    result = null;
+    _progress(0.0, 'Starting verification...');
+
+    try {
+      result = await ProofOfFundsViewModel().verifyProofOfFunds(pathController.text, onProgress: _progress);
+    } catch (e) {
+      failure = 'Error verifying report: $e';
+    } finally {
+      running = false;
+      notifyListeners();
+    }
+  }
+}
+
+class GenerateReportTab extends StatelessWidget {
+  const GenerateReportTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ViewModelBuilder<GenerateReportModel>.reactive(
+    viewModelBuilder: GenerateReportModel.new,
+    builder: (context, model, _) => _content(context, model),
+  );
+
+  Widget _content(BuildContext context, GenerateReportModel model) {
     final theme = context.sailTheme;
 
     return SingleChildScrollView(
@@ -167,9 +203,9 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SailCheckbox(
-                          value: _useRandomMessage,
-                          label: 'Use random message',
-                          onChanged: (value) => setState(() => _useRandomMessage = value),
+                          value: model.useRandomMessage,
+                          label: 'Use Random Message',
+                          onChanged: (value) => model.useRandomMessage = value,
                         ),
                         Padding(
                           padding: const EdgeInsets.only(left: 32, top: 2),
@@ -177,9 +213,9 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                         ),
                       ],
                     ),
-                    if (!_useRandomMessage) ...[
+                    if (!model.useRandomMessage) ...[
                       SailTextField(
-                        controller: _messageController,
+                        controller: model.message,
                         label: 'Custom Message',
                         hintText: 'Enter your message to sign with each UTXO (max 1000 chars)',
                         maxLines: 3,
@@ -188,7 +224,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           SailText.secondary12(
-                            '${_messageController.text.length}/1000',
+                            '${model.message.text.length}/1000',
                           ),
                         ],
                       ),
@@ -207,7 +243,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                   children: [
                     Expanded(
                       child: SailTextField(
-                        controller: _filePathController,
+                        controller: model.pathController,
                         label: 'Output File Location',
                         hintText: 'Choose where to save the proof of funds report',
                         readOnly: true,
@@ -217,7 +253,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: SailButton(
-                        onPressed: _selectFile,
+                        onPressed: model.selectFile,
                         label: 'Browse',
                         variant: ButtonVariant.secondary,
                       ),
@@ -226,7 +262,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                 ),
               ],
             ),
-            if (_isGenerating) ...[
+            if (model.running) ...[
               SailColumn(
                 spacing: SailStyleValues.padding12,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,12 +273,12 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                       spacing: SailStyleValues.padding12,
                       children: [
                         ProgressBar(
-                          current: _progress,
+                          current: model.progress,
                           goal: 1.0,
                           justPercent: true,
                         ),
-                        SailText.secondary12(_progressText),
-                        SailText.secondary12('${(_progress * 100).toStringAsFixed(1)}%'),
+                        SailText.secondary12(model.progressText),
+                        SailText.secondary12('${(model.progress * 100).toStringAsFixed(1)}%'),
                       ],
                     ),
                   ),
@@ -252,13 +288,13 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
             SizedBox(
               width: double.infinity,
               child: SailButton(
-                onPressed: _isGenerating ? null : _generateReport,
+                onPressed: model.running ? null : model.generate,
                 label: 'Generate Proof of Funds Report',
-                loadingLabel: 'Generating report',
-                loading: _isGenerating,
+                loadingLabel: 'Generating Report',
+                loading: model.running,
               ),
             ),
-            if (_error != null) ...[
+            if (model.failure != null) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -271,7 +307,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: SailText.primary13(
-                        _error!,
+                        model.failure!,
                         color: theme.colors.error,
                         overflow: TextOverflow.visible,
                       ),
@@ -280,7 +316,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                 ),
               ),
             ],
-            if (_success != null) ...[
+            if (model.success != null) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -293,7 +329,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: SailText.primary13(
-                        _success!,
+                        model.success!,
                         color: theme.colors.success,
                         overflow: TextOverflow.visible,
                       ),
@@ -309,88 +345,16 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
   }
 }
 
-class VerifyReportTab extends StatefulWidget {
+class VerifyReportTab extends StatelessWidget {
   const VerifyReportTab({super.key});
 
   @override
-  State<VerifyReportTab> createState() => _VerifyReportTabState();
-}
+  Widget build(BuildContext context) => ViewModelBuilder<VerifyReportModel>.reactive(
+    viewModelBuilder: VerifyReportModel.new,
+    builder: (context, model, _) => _content(context, model),
+  );
 
-class _VerifyReportTabState extends State<VerifyReportTab> {
-  final TextEditingController _filePathController = TextEditingController();
-  bool _isVerifying = false;
-  String? _error;
-  VerificationResult? _result;
-  double _progress = 0.0;
-  String _progressText = '';
-
-  @override
-  void dispose() {
-    _filePathController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _selectFile() async {
-    final result = await FilePicker.pickFile(
-      dialogTitle: 'Select Proof of Funds Report',
-      type: FileType.custom,
-      allowedExtensions: ['csv'],
-    );
-
-    final path = result?.path;
-    if (path != null) {
-      setState(() {
-        _filePathController.text = path;
-      });
-    }
-  }
-
-  Future<void> _verifyReport() async {
-    if (_filePathController.text.isEmpty) {
-      setState(() {
-        _error = 'Please select a file to verify';
-      });
-      return;
-    }
-
-    setState(() {
-      _isVerifying = true;
-      _error = null;
-      _result = null;
-      _progress = 0.0;
-      _progressText = 'Starting verification...';
-    });
-
-    try {
-      final viewModel = ProofOfFundsViewModel();
-      final result = await viewModel.verifyProofOfFunds(
-        _filePathController.text,
-        onProgress: (progress, text) {
-          setState(() {
-            _progress = progress;
-            _progressText = text;
-          });
-        },
-      );
-
-      setState(() {
-        _result = result;
-        _progress = 1.0;
-        _progressText = 'Verification complete!';
-      });
-    } catch (e) {
-      setState(() {
-        _error = 'Error verifying report: $e';
-      });
-    } finally {
-      setState(() {
-        _isVerifying = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _content(BuildContext context, VerifyReportModel model) {
     final theme = context.sailTheme;
     final formatter = GetIt.I<FormatterProvider>();
 
@@ -413,7 +377,7 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                     children: [
                       Expanded(
                         child: SailTextField(
-                          controller: _filePathController,
+                          controller: model.pathController,
                           label: 'Input File',
                           hintText: 'Select CSV file to verify signatures',
                           readOnly: true,
@@ -423,7 +387,7 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 2),
                         child: SailButton(
-                          onPressed: _selectFile,
+                          onPressed: model.selectFile,
                           label: 'Browse',
                           variant: ButtonVariant.secondary,
                         ),
@@ -432,7 +396,7 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                   ),
                 ],
               ),
-              if (_isVerifying) ...[
+              if (model.running) ...[
                 SailColumn(
                   spacing: SailStyleValues.padding12,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,12 +407,12 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                         spacing: SailStyleValues.padding12,
                         children: [
                           ProgressBar(
-                            current: _progress,
+                            current: model.progress,
                             goal: 1.0,
                             justPercent: true,
                           ),
-                          SailText.secondary12(_progressText),
-                          SailText.secondary12('${(_progress * 100).toStringAsFixed(1)}%'),
+                          SailText.secondary12(model.progressText),
+                          SailText.secondary12('${(model.progress * 100).toStringAsFixed(1)}%'),
                         ],
                       ),
                     ),
@@ -458,13 +422,13 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
               SizedBox(
                 width: double.infinity,
                 child: SailButton(
-                  onPressed: _isVerifying ? null : _verifyReport,
+                  onPressed: model.running ? null : model.verify,
                   label: 'Verify Proof of Funds Report',
                   loadingLabel: 'Verifying Signatures',
-                  loading: _isVerifying,
+                  loading: model.running,
                 ),
               ),
-              if (_error != null) ...[
+              if (model.failure != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -477,7 +441,7 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: SailText.primary13(
-                          _error!,
+                          model.failure!,
                           color: theme.colors.error,
                           overflow: TextOverflow.visible,
                         ),
@@ -486,10 +450,10 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                   ),
                 ),
               ],
-              if (_result != null) ...[
+              if (model.result != null) ...[
                 Builder(
                   builder: (context) {
-                    final result = _result!;
+                    final result = model.result!;
                     final isValid = result.validCount == result.totalCount;
                     final color = isValid ? theme.colors.success : theme.colors.error;
 

@@ -2,222 +2,98 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:bitwindow/utils/ripemd160.dart';
+import 'package:bitwindow/widgets/modern_hash_calculator.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-class HashCalculator extends StatefulWidget {
-  const HashCalculator({super.key});
+/// What each result of the hash calculator is.
+const hashCalculatorHelp = [
+  "SHA256D: 256 bit output from Bitcoin's SHA-256D [sha256(sha256())] hash function. Outputs in little-endian byte order.",
+  "Hash160: 160 bit output from Bitcoin's Hash160 [RIPEMD160(sha256())] hash function. Outputs in little-endian byte order.",
+  'RIPEMD160: 160 bit RIPE Message Digest.',
+  'SHA256: 256 bit output from the Secure Hash Algorithm 2 hash function.',
+  'SHA512: 512 bit output from the Secure Hash Algorithm 2 hash function.',
+  'Decode: Shows the input text or decoded hex bytes as text.',
+  'Hex: The hexadecimal (base 16) representation.',
+  'Bin: The binary (base 2) representation.',
+  'HMAC: Hash-based Message Authentication Code using SHA256 or SHA512 with a provided key.',
+];
 
-  @override
-  State<HashCalculator> createState() => _HashCalculatorState();
-}
-
-class _HashCalculatorState extends State<HashCalculator> {
-  final TextEditingController _inputController = TextEditingController();
-  final TextEditingController _hmacKeyController = TextEditingController();
-  bool _isHexMode = false;
-  bool _useHmac = false;
-  bool _reverse = false;
+/// The input of the hash calculator and its hashes.
+class HashCalculatorModel extends ChangeNotifier {
+  final TextEditingController input = TextEditingController();
+  final TextEditingController hmacKey = TextEditingController();
+  bool hexMode = false;
+  bool useHmac = false;
   String _output = '';
-  String _hexValidationError = '';
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    final hexBox = SailCheckbox(
-      value: _isHexMode,
-      onChanged: (value) {
-        setState(() {
-          _isHexMode = value;
-          _calculateHash();
-        });
-      },
-      label: 'Hex',
-    );
-    final hmacBox = SailCheckbox(
-      value: _useHmac,
-      onChanged: (value) {
-        setState(() {
-          _useHmac = value;
-          _calculateHash();
-        });
-      },
-      label: 'HMAC',
-    );
-    final menu = SailRowMenuButton(
-      items: () => [
-        SailMenuItem(
-          onSelected: () {
-            _inputController.clear();
-            _hmacKeyController.clear();
-          },
-          child: SailText.primary12('Clear'),
-        ),
-        SailMenuItem(
-          onSelected: () async {
-            final data = await Clipboard.getData(Clipboard.kTextPlain);
-            final text = data?.text;
-            if (text != null) {
-              _inputController.text = text;
-            }
-          },
-          child: SailText.primary12('Paste'),
-        ),
-        if (_isHexMode)
-          SailMenuItem(
-            onSelected: () {
-              if (_isValidHex(_inputController.text)) {
-                final bytes = _getInputBytes().toList().reversed.toList();
-                _inputController.text = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-              }
-            },
-            child: SailText.primary12('Flip Bytes'),
-          ),
-      ],
-    );
-    final help = SailIconBoxButton(
-      icon: SailSVGAsset.circleHelp,
-      tooltip: 'Help',
-      onPressed: () async => _showHelpDialog(context),
-    );
-    final results = _useHmac ? _hmacResults() : _hashResults();
-    final tables = theme.isClassic && !SailStyleValues.phoneLayout(context);
-    final reverseBox = SailCheckbox(
-      value: _reverse,
-      onChanged: (value) => setState(() => _reverse = value),
-      label: 'Reverse Endianness',
-    );
+  /// Why the input is not hex. Empty when there is no error.
+  String error = '';
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(SailStyleValues.padding12),
-      child: SailColumn(
-        spacing: SailStyleValues.padding12,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SailCard(
-            title: tables ? null : 'Input',
-            widgetHeaderEnd: tables
-                ? null
-                : SailRow(spacing: SailStyleValues.padding12, children: [hexBox, hmacBox, menu, help]),
-            child: SailColumn(
-              spacing: SailStyleValues.padding12,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Classic: the boxes right after the title, the "…" and help at the right.
-                if (tables)
-                  SailRow(
-                    spacing: SailStyleValues.padding12,
-                    children: [
-                      SailText.primary13('Input', bold: true),
-                      hexBox,
-                      hmacBox,
-                      reverseBox,
-                      const Spacer(),
-                      menu,
-                      help,
-                    ],
-                  ),
-                SailTextField(
-                  controller: _inputController,
-                  hintText: _isHexMode ? 'Enter hex without spaces or 0x prefix' : 'Enter text to hash',
-                  textFieldType: TextFieldType.text,
-                  maxLines: 1,
-                ),
-                if (_useHmac)
-                  SailTextField(
-                    controller: _hmacKeyController,
-                    hintText: _isHexMode ? 'Enter key hex' : 'Enter key text',
-                    textFieldType: TextFieldType.text,
-                    maxLines: 1,
-                  ),
-                if (_isHexMode && _hexValidationError.isNotEmpty)
-                  SailText.primary12(_hexValidationError, color: theme.colors.error),
-              ],
-            ),
-          ),
-          if (tables)
-            SailCard(child: _classicTables())
-          else
-            SailCard(
-              padding: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (index, result) in results.indexed)
-                      _ResultRow(result: result, last: index == results.length - 1),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+  HashCalculatorModel() {
+    input.addListener(_calculateHash);
+    hmacKey.addListener(_calculateHash);
   }
 
-  /// Classic: Decode, Hex and Bin in one table, then each hash with its binary in another.
-  Widget _classicTables() {
-    final bytes = _output.isEmpty ? null : _getInputBytes();
-    String hex(List<int> data) => data.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    final input = bytes == null ? '' : (_isHexMode ? _inputController.text : hex(bytes));
-    final hashes = _useHmac
-        ? [
-            for (final result in _hmacResults()) (result.label.replaceAll('SHA', 'Sha'), result.value ?? ''),
-          ]
-        : [
-            ('Ripemd-160', bytes == null ? '' : hex(ripemd160(bytes))),
-            ('Hash160', bytes == null ? '' : hex(ripemd160(sha256.convert(bytes).bytes))),
-            ('Sha256', bytes == null ? '' : sha256.convert(bytes).toString()),
-            ('Sha256d', bytes == null ? '' : sha256.convert(sha256.convert(bytes).bytes).toString()),
-            ('Sha512', bytes == null ? '' : sha512.convert(bytes).toString()),
-          ];
-    return _ClassicTables(
-      input: _useHmac
-          ? null
-          : (
-              decode: bytes == null ? '' : (_isHexMode ? String.fromCharCodes(bytes) : _inputController.text),
-              hex: input,
-              bin: _hexToBin(input),
-            ),
-      hashes: [for (final (name, hash) in hashes) _classicHash(name, _reverse ? reverseBytes(hash) : hash)],
-    );
+  /// True after an input that has hashes.
+  bool get hasOutput => _output.isNotEmpty;
+
+  void setHexMode(bool value) {
+    hexMode = value;
+    _calculateHash();
   }
 
-  _ClassicHash _classicHash(String name, String hex) =>
-      (name: name, hex: _hexLines(hex), bin: [for (final line in _hexLines(hex)) _hexToBin(line)]);
+  void setUseHmac(bool value) {
+    useHmac = value;
+    _calculateHash();
+  }
+
+  void clear() {
+    input.clear();
+    hmacKey.clear();
+  }
+
+  Future<void> paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text != null) {
+      input.text = text;
+    }
+  }
+
+  /// Reverses the bytes of the hex input.
+  void flipBytes() {
+    if (_isValidHex(input.text)) {
+      final bytes = inputBytes().toList().reversed.toList();
+      input.text = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    }
+  }
 
   void _calculateHash() {
-    if (_inputController.text.isEmpty) {
-      setState(() {
-        _output = '';
-        _hexValidationError = '';
-      });
+    if (input.text.isEmpty) {
+      _output = '';
+      error = '';
+      notifyListeners();
       return;
     }
 
-    if (_isHexMode) {
-      final inputError = _getHexValidationError(_inputController.text);
-      final keyError = _useHmac ? _getHexValidationError(_hmacKeyController.text) : '';
+    if (hexMode) {
+      final inputError = _getHexValidationError(input.text);
+      final keyError = useHmac ? _getHexValidationError(hmacKey.text) : '';
 
-      if (inputError.isNotEmpty || (_useHmac && keyError.isNotEmpty)) {
-        setState(() {
-          _output = '';
-          _hexValidationError = inputError.isNotEmpty ? 'Input: $inputError' : 'Key: $keyError';
-        });
+      if (inputError.isNotEmpty || (useHmac && keyError.isNotEmpty)) {
+        _output = '';
+        error = inputError.isNotEmpty ? 'Input: $inputError' : 'Key: $keyError';
+        notifyListeners();
         return;
       }
     }
 
-    setState(() {
-      _hexValidationError = '';
-      _output = _generateOutput();
-    });
+    error = '';
+    _output = _generateOutput();
+    notifyListeners();
   }
 
   String _getHexValidationError(String text) {
@@ -237,9 +113,10 @@ class _HashCalculatorState extends State<HashCalculator> {
     return _getHexValidationError(text).isEmpty;
   }
 
-  List<int> _getInputBytes() {
-    if (_isHexMode) {
-      final hexStr = _inputController.text.toLowerCase();
+  /// The input as bytes. Bad hex has none.
+  List<int> inputBytes() {
+    if (hexMode) {
+      final hexStr = input.text.toLowerCase();
       if (!_isValidHex(hexStr)) {
         return [];
       }
@@ -256,11 +133,12 @@ class _HashCalculatorState extends State<HashCalculator> {
         return [];
       }
     } else {
-      return utf8.encode(_inputController.text);
+      return utf8.encode(input.text);
     }
   }
 
-  String _hexToBin(String hex) {
+  /// [hex] in base 2.
+  String hexToBin(String hex) {
     final result = StringBuffer();
     for (var i = 0; i < hex.length; i++) {
       switch (hex[i].toLowerCase()) {
@@ -318,9 +196,9 @@ class _HashCalculatorState extends State<HashCalculator> {
   }
 
   String _generateOutput() {
-    final bytes = _getInputBytes();
+    final bytes = inputBytes();
 
-    if (_isHexMode && bytes.isEmpty) {
+    if (hexMode && bytes.isEmpty) {
       return '';
     }
 
@@ -329,64 +207,64 @@ class _HashCalculatorState extends State<HashCalculator> {
     // SHA256D (double SHA256)
     final sha256d = sha256.convert(sha256.convert(bytes).bytes);
     result.writeln('<b>SHA256D:</b> ${sha256d.toString()}');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(sha256d.toString())}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(sha256d.toString())}</font><br>');
 
     // Hash160 (SHA256 + RIPEMD160)
     final hash160 = ripemd160(sha256.convert(bytes).bytes);
     final hash160Hex = hash160.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     result.writeln('<b>Hash160 - RIPEMD160(SHA256):</b> $hash160Hex');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(hash160Hex)}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(hash160Hex)}</font><br>');
 
     // RIPEMD160
     final ripemd160Hex = ripemd160(bytes).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     result.writeln('<b>RIPEMD160:</b> $ripemd160Hex');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(ripemd160Hex)}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(ripemd160Hex)}</font><br>');
 
     // SHA256
     final sha256Result = sha256.convert(bytes);
     result.writeln('<b>SHA256:</b> ${sha256Result.toString()}');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(sha256Result.toString())}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(sha256Result.toString())}</font><br>');
 
     // SHA512
     final sha512Result = sha512.convert(bytes);
     result.writeln('<b>SHA512:</b> ${sha512Result.toString()}');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(sha512Result.toString())}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(sha512Result.toString())}</font><br>');
 
     // Decode
-    if (_isHexMode) {
+    if (hexMode) {
       result.writeln('<b>Decode:</b> ${String.fromCharCodes(bytes)}');
     } else {
-      result.writeln('<b>Decode:</b> ${_inputController.text}');
+      result.writeln('<b>Decode:</b> ${input.text}');
     }
     result.writeln('');
 
     // Hex
-    if (_isHexMode) {
-      result.writeln('<b>Hex:</b> ${_inputController.text}');
+    if (hexMode) {
+      result.writeln('<b>Hex:</b> ${input.text}');
     } else {
       result.writeln('<b>Hex:</b> ${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}');
     }
 
     // Binary
-    if (_isHexMode) {
-      result.writeln('<b>Bin:</b> ${_hexToBin(_inputController.text)}');
+    if (hexMode) {
+      result.writeln('<b>Bin:</b> ${hexToBin(input.text)}');
     } else {
-      result.writeln('<b>Bin:</b> ${_hexToBin(bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join())}');
+      result.writeln('<b>Bin:</b> ${hexToBin(bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join())}');
     }
 
     return result.toString();
   }
 
   String _generateHMACOutput() {
-    if (_hmacKeyController.text.isEmpty || _inputController.text.isEmpty) {
+    if (hmacKey.text.isEmpty || input.text.isEmpty) {
       return '';
     }
 
-    final key = _hmacKeyController.text;
-    final bytes = _getInputBytes();
-    final keyBytes = _isHexMode ? _hexToBytes(key) : utf8.encode(key);
+    final key = hmacKey.text;
+    final bytes = inputBytes();
+    final keyBytes = hexMode ? _hexToBytes(key) : utf8.encode(key);
 
-    if (_isHexMode && (bytes.isEmpty || keyBytes.isEmpty)) {
+    if (hexMode && (bytes.isEmpty || keyBytes.isEmpty)) {
       return '';
     }
 
@@ -396,13 +274,13 @@ class _HashCalculatorState extends State<HashCalculator> {
     final hmacSha256 = Hmac(sha256, keyBytes);
     final hmacSha256Result = hmacSha256.convert(bytes);
     result.writeln('<b>HMAC-SHA256:</b> ${hmacSha256Result.toString()}');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(hmacSha256Result.toString())}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(hmacSha256Result.toString())}</font><br>');
 
     // HMAC-SHA512
     final hmacSha512 = Hmac(sha512, keyBytes);
     final hmacSha512Result = hmacSha512.convert(bytes);
     result.writeln('<b>HMAC-SHA512:</b> ${hmacSha512Result.toString()}');
-    result.writeln('<font color="gray" size=2px>${_hexToBin(hmacSha512Result.toString())}</font><br>');
+    result.writeln('<font color="gray" size=2px>${hexToBin(hmacSha512Result.toString())}</font><br>');
 
     return result.toString();
   }
@@ -429,24 +307,26 @@ class _HashCalculatorState extends State<HashCalculator> {
   String? _field(String output, String pattern) =>
       output.isEmpty ? null : RegExp(pattern).firstMatch(output)?.group(1) ?? '';
 
-  _HashResult _withBinary(String label, String? value) =>
-      _HashResult(label: label, value: value, binary: value == null || value.isEmpty ? null : _hexToBin(value));
+  HashResult _withBinary(String label, String? value) =>
+      HashResult(label: label, value: value, binary: value == null || value.isEmpty ? null : hexToBin(value));
 
-  List<_HashResult> _hashResults() {
+  /// The hashes of the input, then the input itself.
+  List<HashResult> hashResults() {
     return [
       _withBinary('SHA256D', _field(_output, r'<b>SHA256D:</b> ([a-fA-F0-9]+)')),
       _withBinary('Hash160 - RIPEMD160(SHA256)', _field(_output, r'<b>Hash160.*?:</b> ([a-fA-F0-9]+)')),
       _withBinary('RIPEMD160', _field(_output, r'<b>RIPEMD160:</b> ([a-fA-F0-9]+)')),
       _withBinary('SHA256', _field(_output, r'<b>SHA256:</b> ([a-fA-F0-9]+)')),
       _withBinary('SHA512', _field(_output, r'<b>SHA512:</b> ([a-fA-F0-9]+)')),
-      _HashResult(label: 'Decode', value: _field(_output, r'<b>Decode:</b> (.+)')),
-      _HashResult(label: 'Hex', value: _field(_output, r'<b>Hex:</b> ([a-fA-F0-9]+)')),
-      _HashResult(label: 'Bin', value: _field(_output, r'<b>Bin:</b> ([01]+)')),
+      HashResult(label: 'Decode', value: _field(_output, r'<b>Decode:</b> (.+)')),
+      HashResult(label: 'Hex', value: _field(_output, r'<b>Hex:</b> ([a-fA-F0-9]+)')),
+      HashResult(label: 'Bin', value: _field(_output, r'<b>Bin:</b> ([01]+)')),
     ];
   }
 
-  List<_HashResult> _hmacResults() {
-    final ready = _hmacKeyController.text.isNotEmpty && _inputController.text.isNotEmpty;
+  /// The HMAC of the input with the key.
+  List<HashResult> hmacResults() {
+    final ready = hmacKey.text.isNotEmpty && input.text.isNotEmpty;
     final output = ready ? _generateHMACOutput() : '';
     String? field(String pattern) => ready ? RegExp(pattern).firstMatch(output)?.group(1) ?? '' : null;
     return [
@@ -454,6 +334,165 @@ class _HashCalculatorState extends State<HashCalculator> {
       _withBinary('HMAC-SHA512', field(r'<b>HMAC-SHA512:</b> ([a-fA-F0-9]+)')),
     ];
   }
+
+  @override
+  void dispose() {
+    input.dispose();
+    hmacKey.dispose();
+    super.dispose();
+  }
+}
+
+/// Hashes a text or hex.
+class HashCalculator extends StatefulWidget {
+  const HashCalculator({super.key});
+
+  @override
+  State<HashCalculator> createState() => _HashCalculatorState();
+}
+
+class _HashCalculatorState extends State<HashCalculator> {
+  final HashCalculatorModel _model = HashCalculatorModel();
+  bool _reverse = false;
+
+  @override
+  Widget build(BuildContext context) => context.sailTheme.isClassic
+      ? ListenableBuilder(listenable: _model, builder: (context, _) => _classic(context))
+      : ModernHashCalculator(model: _model);
+
+  Widget _classic(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final hexBox = SailCheckbox(
+      value: _model.hexMode,
+      onChanged: _model.setHexMode,
+      label: 'Hex',
+    );
+    final hmacBox = SailCheckbox(
+      value: _model.useHmac,
+      onChanged: _model.setUseHmac,
+      label: 'HMAC',
+    );
+    final menu = SailRowMenuButton(
+      items: () => [
+        SailMenuItem(onSelected: _model.clear, child: SailText.primary12('Clear')),
+        SailMenuItem(onSelected: _model.paste, child: SailText.primary12('Paste')),
+        if (_model.hexMode) SailMenuItem(onSelected: _model.flipBytes, child: SailText.primary12('Flip Bytes')),
+      ],
+    );
+    final help = SailIconBoxButton(
+      icon: SailSVGAsset.circleHelp,
+      tooltip: 'Help',
+      onPressed: () async => _showHelpDialog(context),
+    );
+    final results = _model.useHmac ? _model.hmacResults() : _model.hashResults();
+    final tables = !SailStyleValues.phoneLayout(context);
+    final reverseBox = SailCheckbox(
+      value: _reverse,
+      onChanged: (value) => setState(() => _reverse = value),
+      label: 'Reverse Endianness',
+    );
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(SailStyleValues.padding12),
+      child: SailColumn(
+        spacing: SailStyleValues.padding12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SailCard(
+            title: tables ? null : 'Input',
+            widgetHeaderEnd: tables
+                ? null
+                : SailRow(spacing: SailStyleValues.padding12, children: [hexBox, hmacBox, menu, help]),
+            child: SailColumn(
+              spacing: SailStyleValues.padding12,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Classic: the boxes right after the title, the "…" and help at the right.
+                if (tables)
+                  SailRow(
+                    spacing: SailStyleValues.padding12,
+                    children: [
+                      SailText.primary13('Input', bold: true),
+                      hexBox,
+                      hmacBox,
+                      reverseBox,
+                      const Spacer(),
+                      menu,
+                      help,
+                    ],
+                  ),
+                SailTextField(
+                  controller: _model.input,
+                  hintText: _model.hexMode ? 'Enter hex without spaces or 0x prefix' : 'Enter text to hash',
+                  textFieldType: TextFieldType.text,
+                  maxLines: 1,
+                ),
+                if (_model.useHmac)
+                  SailTextField(
+                    controller: _model.hmacKey,
+                    hintText: _model.hexMode ? 'Enter key hex' : 'Enter key text',
+                    textFieldType: TextFieldType.text,
+                    maxLines: 1,
+                  ),
+                if (_model.hexMode && _model.error.isNotEmpty)
+                  SailText.primary12(_model.error, color: theme.colors.error),
+              ],
+            ),
+          ),
+          if (tables)
+            SailCard(child: _classicTables())
+          else
+            SailCard(
+              padding: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (index, result) in results.indexed)
+                      _ResultRow(result: result, last: index == results.length - 1),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Classic: Decode, Hex and Bin in one table, then each hash with its binary in another.
+  Widget _classicTables() {
+    final bytes = !_model.hasOutput ? null : _model.inputBytes();
+    String hex(List<int> data) => data.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    final input = bytes == null ? '' : (_model.hexMode ? _model.input.text : hex(bytes));
+    final hashes = _model.useHmac
+        ? [
+            for (final result in _model.hmacResults()) (result.label.replaceAll('SHA', 'Sha'), result.value ?? ''),
+          ]
+        : [
+            ('Ripemd-160', bytes == null ? '' : hex(ripemd160(bytes))),
+            ('Hash160', bytes == null ? '' : hex(ripemd160(sha256.convert(bytes).bytes))),
+            ('Sha256', bytes == null ? '' : sha256.convert(bytes).toString()),
+            ('Sha256d', bytes == null ? '' : sha256.convert(sha256.convert(bytes).bytes).toString()),
+            ('Sha512', bytes == null ? '' : sha512.convert(bytes).toString()),
+          ];
+    return _ClassicTables(
+      input: _model.useHmac
+          ? null
+          : (
+              decode: bytes == null ? '' : (_model.hexMode ? String.fromCharCodes(bytes) : _model.input.text),
+              hex: input,
+              bin: _model.hexToBin(input),
+            ),
+      hashes: [for (final (name, hash) in hashes) _classicHash(name, _reverse ? reverseBytes(hash) : hash)],
+    );
+  }
+
+  _ClassicHash _classicHash(String name, String hex) =>
+      (name: name, hex: _hexLines(hex), bin: [for (final line in _hexLines(hex)) _model.hexToBin(line)]);
 
   void _showHelpDialog(BuildContext context) {
     widgetDialog(
@@ -464,52 +503,14 @@ class _HashCalculatorState extends State<HashCalculator> {
         spacing: SailStyleValues.padding08,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SailText.primary13(
-            "SHA256D: 256 bit output from Bitcoin's SHA-256D [sha256(sha256())] hash function. Outputs in Little-Endian byte order.",
-          ),
-          SailText.primary13(
-            "Hash160: 160 bit output from Bitcoin's Hash160 [RIPEMD160(sha256())] hash function. Outputs in Little-Endian byte order.",
-          ),
-          SailText.primary13(
-            'RIPEMD160: 160 bit RIPE Message Digest.',
-          ),
-          SailText.primary13(
-            'SHA256: 256 bit output from the Secure Hash Algorithm 2 hash function.',
-          ),
-          SailText.primary13(
-            'SHA512: 512 bit output from the Secure Hash Algorithm 2 hash function.',
-          ),
-          SailText.primary13(
-            'Decode: Shows the input text or decoded hex bytes as text.',
-          ),
-          SailText.primary13(
-            'Hex: The hexadecimal (base 16) representation.',
-          ),
-          SailText.primary13(
-            'Bin: The binary (base 2) representation.',
-          ),
-          SailText.primary13(
-            'HMAC: Hash-based Message Authentication Code using SHA256 or SHA512 with a provided key.',
-          ),
-        ],
+        children: [for (final line in hashCalculatorHelp) SailText.primary13(line)],
       ),
     );
   }
 
   @override
-  void initState() {
-    super.initState();
-    _inputController.addListener(_calculateHash);
-    _hmacKeyController.addListener(_calculateHash);
-  }
-
-  @override
   void dispose() {
-    _inputController.removeListener(_calculateHash);
-    _hmacKeyController.removeListener(_calculateHash);
-    _inputController.dispose();
-    _hmacKeyController.dispose();
+    _model.dispose();
     super.dispose();
   }
 }
@@ -711,7 +712,8 @@ class _ScrollBoxState extends State<_ScrollBox> {
   }
 }
 
-class _HashResult {
+/// One result of the hash calculator.
+class HashResult {
   final String label;
 
   /// Null before there is input.
@@ -720,12 +722,12 @@ class _HashResult {
   /// The value in base 2, under the value in grey.
   final String? binary;
 
-  const _HashResult({required this.label, required this.value, this.binary});
+  const HashResult({required this.label, required this.value, this.binary});
 }
 
 /// A result: grey label, value under it, a copy icon at the right and a hairline under it.
 class _ResultRow extends StatelessWidget {
-  final _HashResult result;
+  final HashResult result;
   final bool last;
 
   const _ResultRow({required this.result, required this.last});

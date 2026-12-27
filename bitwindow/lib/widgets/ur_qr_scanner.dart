@@ -100,24 +100,26 @@ class _URQrScannerState extends State<URQrScanner> {
     final received = _decoder.receivedCount;
     final expected = _decoder.expectedCount;
 
+    final camera = SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: MobileScanner(
+        controller: _controller,
+        onDetect: _onDetect,
+        errorBuilder: (context, error) => Center(
+          child: SailText.secondary13('Camera error: ${error.errorCode.name}'),
+        ),
+      ),
+    );
+
     return SailColumn(
       spacing: SailStyleValues.padding08,
       mainAxisSize: MainAxisSize.min,
       children: [
-        SailCard(
-          padding: true,
-          child: SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: MobileScanner(
-              controller: _controller,
-              onDetect: _onDetect,
-              errorBuilder: (context, error) => Center(
-                child: SailText.secondary13('Camera error: ${error.errorCode.name}'),
-              ),
-            ),
-          ),
-        ),
+        if (context.sailTheme.isClassic)
+          SailCard(padding: true, child: camera)
+        else
+          ClipRRect(borderRadius: BorderRadius.circular(20), child: camera),
         if (expected != null)
           SailText.secondary12('Scanned $received of $expected parts')
         else
