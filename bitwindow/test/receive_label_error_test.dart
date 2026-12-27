@@ -1,8 +1,8 @@
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
-import 'package:connectrpc/connect.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,7 +102,7 @@ void main() {
 
     final dialog = find.byType(SailCardEditValues);
     await tester.enterText(find.descendant(of: dialog, matching: find.byType(TextField)), 'savings');
-    await tester.tap(find.text('Save changes'));
+    await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
 
     expect(dialog, findsOneWidget);

@@ -1,9 +1,9 @@
-import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -11,8 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 import 'test_utils.dart';
 
@@ -190,7 +190,7 @@ void main() {
       find.descendant(of: strip, matching: find.text('Waiting for enforcer to start and wallet to sync..')),
       findsNothing,
     );
-    expect(find.text('Generate new address'), findsOneWidget);
+    expect(find.text('Generate New Address'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -203,7 +203,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Could not get a receive address: connection refused'), findsOneWidget);
-    expect(find.text('Generate new address'), findsNothing);
+    expect(find.text('Generate New Address'), findsNothing);
   });
 
   testWidgets('a refused new address names the refused step beside the shown address', (tester) async {
@@ -377,7 +377,7 @@ void main() {
     await tester.pump();
 
     final strip = find.byType(ReceiveAddressStrip);
-    expect(find.descendant(of: strip, matching: find.text('BIP47 payment code')), findsNothing);
+    expect(find.descendant(of: strip, matching: find.text('BIP47 Payment Code')), findsNothing);
     expect(find.descendant(of: strip, matching: find.text('Waiting for wallet to sync..')), findsNothing);
   });
 
@@ -396,7 +396,7 @@ void main() {
       ..notifyListeners();
     await tester.pump();
 
-    expect(find.descendant(of: strip, matching: find.text('BIP47 payment code')), findsOneWidget);
+    expect(find.descendant(of: strip, matching: find.text('BIP47 Payment Code')), findsOneWidget);
     expect(find.descendant(of: strip, matching: find.text('Waiting for wallet to sync..')), findsNothing);
   });
 
@@ -405,7 +405,7 @@ void main() {
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     await _pumpReceiveTab(tester, reader: _FakeWalletReader()..activeWallet = _wallet(code: _code));
 
-    expect(find.text('Your BIP47 payment code'), findsOneWidget);
+    expect(find.text('Your BIP47 Payment Code'), findsOneWidget);
     expect(find.textContaining('v3'), findsNothing);
   });
 
