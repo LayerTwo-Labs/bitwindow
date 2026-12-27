@@ -11,8 +11,11 @@ abstract class SailStyleValues {
   @visibleForTesting
   static bool? phoneLayoutOverride;
 
+  /// True on a phone, and false in a narrow window of a computer.
+  static bool get phoneDevice => phoneLayoutOverride ?? isMobile;
+
   /// True where the app shows its phone layout: a side nav in place of the top tabs.
-  static bool phoneLayout(BuildContext context) => phoneLayoutOverride ?? isMobile;
+  static bool phoneLayout(BuildContext context) => phoneLayoutOverride ?? PhoneLayoutScope.maybeOf(context) ?? isMobile;
 
   // ---------- PADDINGS AND SPACINGS ----------
   static BorderRadius borderRadiusLarge = BorderRadius.circular(12);
@@ -95,4 +98,16 @@ class CompactBarsWidth extends InheritedWidget {
 
   @override
   bool updateShouldNotify(CompactBarsWidth oldWidget) => width != oldWidget.width;
+}
+
+/// Sets the phone layout of the widgets below it.
+class PhoneLayoutScope extends InheritedWidget {
+  final bool phone;
+
+  const PhoneLayoutScope({super.key, required this.phone, required super.child});
+
+  static bool? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<PhoneLayoutScope>()?.phone;
+
+  @override
+  bool updateShouldNotify(PhoneLayoutScope oldWidget) => phone != oldWidget.phone;
 }
