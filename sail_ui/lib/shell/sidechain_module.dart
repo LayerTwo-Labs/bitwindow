@@ -38,13 +38,32 @@ class ShellTab {
   /// The icon in front of the label, null for none.
   final SailSVGAsset? icon;
 
+  /// The icon of the tab in the Modern nav, when [icon] is null.
+  final SailSVGAsset? modernIcon;
+
+  /// False for a tab that shows only public data of the chain.
+  final bool usesWallet;
+
   const ShellTab({
     required this.label,
     required this.route,
     this.commandLabel,
     this.sourceFiles = const [],
     this.icon,
+    this.modernIcon,
+    this.usesWallet = true,
   });
+}
+
+/// A main feature of a chain, as a round button on its homepage in BitWindow.
+class ChainAction {
+  final String label;
+  final SailSVGAsset icon;
+
+  /// The index in [SidechainModule.tabs] of the page it opens.
+  final int chainTab;
+
+  const ChainAction({required this.label, required this.icon, required this.chainTab});
 }
 
 /// Describes one sidechain app that runs on the shared shell.
@@ -99,8 +118,14 @@ abstract class SidechainModule {
   /// True puts the tables of the homepage at the left and the cards in a column at the right.
   bool get homepageCardsRight => false;
 
-  /// The homepage widgets that the parent chain header repeats, hidden under it.
-  Set<String> get headerCovers => const {'balance_card'};
+  /// The main features of the chain, two at most.
+  List<ChainAction> get homeActions => const [];
+
+  /// The cards of the chain under the balance on its Modern Home page. [openTab] opens chain tab n of [tabs].
+  List<Widget> homeSections(BuildContext context, {required void Function(int chainTab) openTab}) => const [];
+
+  /// What the history of the chain leaves out, or null.
+  String? get historyNote => null;
 
   String get homeTabLabel => 'Overview';
 

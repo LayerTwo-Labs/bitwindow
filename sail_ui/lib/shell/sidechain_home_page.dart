@@ -9,6 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/modern_sidechain_home.dart';
+import 'package:sail_ui/shell/modern_sidechain_shell.dart';
 import 'package:sail_ui/shell/run_sidechain_app.dart';
 import 'package:sail_ui/shell/sidechain_homepage_provider.dart';
 import 'package:sail_ui/shell/sidechain_module.dart';
@@ -71,9 +73,9 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
   }
 
   void _openCommandPalette() {
-    showThemedDialog(
-      context: context,
-      builder: (dialogContext) => SailCommandPalette(
+    SailCommandPalette.show(
+      context,
+      (dialogContext) => SailCommandPalette(
         commands: [
           for (final cmd in _getMenuCommands(dialogContext))
             SailCommandPaletteItem(label: cmd.label, category: cmd.category, onSelected: cmd.onSelected),
@@ -177,15 +179,16 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
           Navigator.of(dialogContext).pop();
         },
       ),
-      CommandItem(
-        label: 'Edit Homepage',
-        category: 'Navigation',
-        onSelected: () {
-          _tabsRouter?.setActiveIndex(tabIndex.homepage);
-          GetIt.I.get<SidechainHomepageProvider>().startEdit();
-          Navigator.of(dialogContext).pop();
-        },
-      ),
+      if (context.sailTheme.isClassic || modernChainEditable(module))
+        CommandItem(
+          label: 'Edit Homepage',
+          category: 'Navigation',
+          onSelected: () {
+            _tabsRouter?.setActiveIndex(tabIndex.homepage);
+            GetIt.I.get<SidechainHomepageProvider>().startEdit();
+            Navigator.of(dialogContext).pop();
+          },
+        ),
 
       CommandItem(
         label: 'Open Debug Window',
@@ -388,6 +391,75 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
                   viewModelBuilder: () => SidechainHomePageViewModel(),
                   fireOnViewModelReadyOnce: true,
                   builder: (context, model, child) {
+                    final networks = SailDropdownButton<String>(
+                      value: _confProvider.currentDrivechainOptionId,
+                      items: networkDropdownItems(_confProvider, _confProvider.drivechainNetworkOptions),
+                      onChanged: (String? id) async {
+                        if (id == null || _confProvider.hasPrivateBitcoinConf) {
+                          return;
+                        }
+                        await _confProvider.swapNetworkById(context, id);
+                      },
+                    );
+                    final page = ParentChainSection(
+                      index: tabIndex,
+                      activeIndex: tabsRouter.activeIndex,
+                      onSelect: tabsRouter.setActiveIndex,
+                      child: children[tabsRouter.activeIndex],
+                    );
+                    final nodeBar = BottomNav(
+                      mainchainInfo: false,
+                      additionalConnection: ConnectionMonitor(
+                        rpc: sidechainRPC,
+                        name: sidechainRPC.chain.name,
+                      ),
+                      navigateToLogs: (title, logPath, binaryType) {
+                        GetIt.I.get<RootStackRouter>().push(
+                          LogRoute(
+                            title: title,
+                            logPath: logPath,
+                            binaryType: binaryType,
+                          ),
+                        );
+                      },
+                      onOpenConfConfigurator: () {
+                        GetIt.I.get<RootStackRouter>().push(BitcoinConfEditorRoute());
+                      },
+                      onOpenEnforcerConfConfigurator: () {
+                        GetIt.I.get<RootStackRouter>().push(EnforcerConfEditorRoute());
+                      },
+                      onOpenAdditionalConfConfigurator: module.hasConfEditor
+                          ? () {
+                              GetIt.I.get<RootStackRouter>().push(SidechainConfEditorRoute());
+                            }
+                          : null,
+                      endWidgets: [
+                        ChainBundleStatus(
+                          onOpen: () => tabsRouter.setActiveIndex(tabIndex.withdrawalExplorer),
+                        ),
+                        ResetButton(
+                          onTap: () async {
+                            SidechainSettingsPage.setSection(1);
+                            tabsRouter.setActiveIndex(tabIndex.settings);
+                          },
+                        ),
+                      ],
+                      onlyShowAdditional: true,
+                    );
+                    if (!theme.isClassic) {
+                      return SailScaffold(
+                        backgroundColor: theme.colors.background,
+                        body: ModernSidechainShell(
+                          module: module,
+                          activeIndex: tabsRouter.activeIndex,
+                          onSelect: tabsRouter.setActiveIndex,
+                          onSearch: _openCommandPalette,
+                          locked: model.editingHomepage,
+                          status: [nodeBar.modernStatus(), ...nodeBar.endWidgets, networks],
+                          child: page,
+                        ),
+                      );
+                    }
                     return SailScaffold(
                       backgroundColor: theme.colors.background,
                       appBar: TopNav(
@@ -397,69 +469,16 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
                         endWidget: SailRow(
                           spacing: SailStyleValues.padding08,
                           children: [
-                            SailDropdownButton<String>(
-                              value: _confProvider.currentDrivechainOptionId,
-                              items: networkDropdownItems(_confProvider, _confProvider.drivechainNetworkOptions),
-                              onChanged: (String? id) async {
-                                if (id == null || _confProvider.hasPrivateBitcoinConf) {
-                                  return;
-                                }
-                                await _confProvider.swapNetworkById(context, id);
-                              },
-                            ),
+                            networks,
                           ],
                         ),
                       ),
                       body: Column(
                         children: [
                           Expanded(
-                            child: ParentChainSection(
-                              index: tabIndex,
-                              activeIndex: tabsRouter.activeIndex,
-                              onSelect: tabsRouter.setActiveIndex,
-                              child: children[tabsRouter.activeIndex],
-                            ),
+                            child: page,
                           ),
-                          if (!model.editingHomepage)
-                            BottomNav(
-                              mainchainInfo: false,
-                              additionalConnection: ConnectionMonitor(
-                                rpc: sidechainRPC,
-                                name: sidechainRPC.chain.name,
-                              ),
-                              navigateToLogs: (title, logPath, binaryType) {
-                                GetIt.I.get<RootStackRouter>().push(
-                                  LogRoute(
-                                    title: title,
-                                    logPath: logPath,
-                                    binaryType: binaryType,
-                                  ),
-                                );
-                              },
-                              onOpenConfConfigurator: () {
-                                GetIt.I.get<RootStackRouter>().push(BitcoinConfEditorRoute());
-                              },
-                              onOpenEnforcerConfConfigurator: () {
-                                GetIt.I.get<RootStackRouter>().push(EnforcerConfEditorRoute());
-                              },
-                              onOpenAdditionalConfConfigurator: module.hasConfEditor
-                                  ? () {
-                                      GetIt.I.get<RootStackRouter>().push(SidechainConfEditorRoute());
-                                    }
-                                  : null,
-                              endWidgets: [
-                                ChainBundleStatus(
-                                  onOpen: () => tabsRouter.setActiveIndex(tabIndex.withdrawalExplorer),
-                                ),
-                                ResetButton(
-                                  onTap: () async {
-                                    SidechainSettingsPage.setSection(1);
-                                    tabsRouter.setActiveIndex(tabIndex.settings);
-                                  },
-                                ),
-                              ],
-                              onlyShowAdditional: true,
-                            ),
+                          if (!model.editingHomepage) nodeBar,
                         ],
                       ),
                     );
@@ -605,7 +624,7 @@ List<TopNavRoute> shellTopNavRoutes(SidechainModule module, void Function(int in
   ];
 }
 
-/// Transfer, Withdrawal Explorer and BMM: the pages under Parent Chain.
+/// Transfer, Withdrawal Explorer and BMM on a phone: the pages under Parent Chain.
 class ParentChainSubTabs extends StatelessWidget {
   final ShellTabIndex index;
   final int activeIndex;
@@ -632,29 +651,14 @@ class ParentChainSubTabs extends StatelessWidget {
       activeIndex: tabs.indexOf(activeIndex),
       onSelect: (n) => onSelect(tabs[n]),
     );
-    final views = activeIndex == index.withdrawalExplorer;
-    if (SailStyleValues.phoneLayout(context)) {
-      return SailColumn(
-        spacing: SailStyleValues.padding08,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          subTabs,
-          if (views) const WithdrawalViewSegments(),
-          ?trailing,
-        ],
-      );
-    }
-    return Row(
+    return SailColumn(
+      spacing: SailStyleValues.padding08,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         subTabs,
-        if (views) ...[
-          const SizedBox(width: SailStyleValues.padding12),
-          const WithdrawalViewSegments(),
-        ],
-        Expanded(
-          child: Align(alignment: Alignment.centerRight, child: trailing),
-        ),
+        if (activeIndex == index.withdrawalExplorer) const WithdrawalViewSegments(),
+        ?trailing,
       ],
     );
   }
@@ -666,6 +670,9 @@ class ParentChainSection extends StatelessWidget {
   final int activeIndex;
   final void Function(int index) onSelect;
   final Widget? trailing;
+
+  /// False leaves out the tabs in Modern, for a shell with its own way to each page.
+  final bool tabs;
   final Widget child;
 
   const ParentChainSection({
@@ -674,6 +681,7 @@ class ParentChainSection extends StatelessWidget {
     required this.activeIndex,
     required this.onSelect,
     this.trailing,
+    this.tabs = true,
     required this.child,
   });
 
@@ -682,7 +690,10 @@ class ParentChainSection extends StatelessWidget {
     if (!index.parentChainTabs.contains(activeIndex)) {
       return child;
     }
-    if (SailTheme.of(context).chrome.folderTabs && !SailStyleValues.phoneLayout(context)) {
+    if (!context.sailTheme.isClassic) {
+      return tabs ? _modern(context) : child;
+    }
+    if (!SailStyleValues.phoneLayout(context)) {
       final tabs = index.parentChainTabs;
       final views = activeIndex == index.withdrawalExplorer;
       return Padding(
@@ -708,6 +719,35 @@ class ParentChainSection extends StatelessWidget {
             0,
           ),
           child: ParentChainSubTabs(index: index, activeIndex: activeIndex, onSelect: onSelect, trailing: trailing),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
+  Widget _modern(BuildContext context) {
+    final tabs = index.parentChainTabs;
+    final pad = SailStyleValues.phoneLayout(context) ? modernGap : modernPageMargin;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, modernGap, pad, 0),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: modernGap,
+            runSpacing: 8,
+            children: [
+              ModernPillTabs(
+                onCard: false,
+                labels: ParentChainSubTabs.labels,
+                selected: tabs.indexOf(activeIndex),
+                onChanged: (n) => onSelect(tabs[n]),
+              ),
+              ?trailing,
+            ],
+          ),
         ),
         Expanded(child: child),
       ],
