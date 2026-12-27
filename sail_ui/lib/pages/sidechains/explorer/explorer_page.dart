@@ -29,7 +29,7 @@ class WithdrawalExplorerPage extends StatelessWidget {
     final tabs = TabsRouterScope.of(context, watch: true)?.controller;
     return TickerMode(
       enabled: tabs == null || tabs.current.name == WithdrawalExplorerRoute.name,
-      child: QtPage(child: WithdrawalsTab(views: tabs == null)),
+      child: QtPage(child: WithdrawalsTab(views: tabs == null || !context.sailTheme.isClassic)),
     );
   }
 }
