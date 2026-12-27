@@ -1,7 +1,7 @@
 import 'package:bitassets/settings/favorites_settings.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 class FavoritesProvider extends ChangeNotifier {
   final ClientSettings _settings = GetIt.I.get<ClientSettings>();

@@ -102,14 +102,7 @@ class MockBitAssetsRPC extends BitAssetsRPC {
   }
 
   @override
-  Future<Map<String, dynamic>?> getAmmPrice({required String base, required String quote}) {
-    return Future.value(
-      {
-        'base': 1,
-        'quote': 2,
-      },
-    );
-  }
+  Future<double?> getAmmPrice({required String base, required String quote}) => Future.value(2);
 
   @override
   Future<String> getBMMInclusions(String blockHash) {

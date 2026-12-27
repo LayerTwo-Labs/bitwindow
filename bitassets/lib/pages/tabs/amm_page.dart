@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/providers/bitassets_provider.dart';
 import 'package:bitassets/settings/amm_settings.dart';
+import 'package:bitassets/widgets/modern_pools.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -15,6 +16,9 @@ class AmmTabPage extends StatelessWidget {
       child: ViewModelBuilder<AmmSwapViewModel>.reactive(
         viewModelBuilder: () => AmmSwapViewModel(),
         builder: (context, model, child) {
+          if (!context.sailTheme.isClassic) {
+            return ModernAmm(model: model);
+          }
           final theme = SailTheme.of(context);
           return SingleChildScrollView(
             child: Align(
@@ -30,7 +34,7 @@ class AmmTabPage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SailText.primary13('You pay'),
+                      SailText.primary13('You Pay'),
                       SailRow(
                         spacing: SailStyleValues.padding08,
                         children: [
@@ -55,11 +59,11 @@ class AmmTabPage extends StatelessWidget {
                       Center(
                         child: SailIconBoxButton(
                           icon: SailSVGAsset.arrowDownUp,
-                          tooltip: 'Swap direction',
+                          tooltip: 'Swap Direction',
                           onPressed: () async => model.swapAssets(),
                         ),
                       ),
-                      SailText.primary13('You receive (estimated)'),
+                      SailText.primary13('You Receive (Estimated)'),
                       SailRow(
                         spacing: SailStyleValues.padding08,
                         children: [
@@ -95,7 +99,7 @@ class AmmTabPage extends StatelessWidget {
                                 ),
                               if (model.minimumReceived != null)
                                 SailDetailLine(
-                                  label: 'Min. received (${model.slippageTolerance}% slippage)',
+                                  label: 'Min. Received (${model.slippageTolerance}% Slippage)',
                                   value: '~${model.minimumReceived}',
                                 ),
                             ],
@@ -144,6 +148,9 @@ class AmmTabPage extends StatelessWidget {
 /// The slippage tolerances the swap offers, in percent.
 const slippageChoices = [0.1, 0.5, 1.0, 2.0];
 
+/// The [AmmSwapViewModel.priceInfo] of a pair with no pool.
+const noPoolText = 'No liquidity pool exists for this pair';
+
 class AmmSwapViewModel extends BaseViewModel {
   final BitAssetsRPC rpc = GetIt.I.get<BitAssetsRPC>();
   final BitAssetsProvider bitAssetsProvider = GetIt.I.get<BitAssetsProvider>();
@@ -157,6 +164,12 @@ class AmmSwapViewModel extends BaseViewModel {
   String assetReceive = '';
   String? swapError;
   String? priceInfo;
+
+  /// The amount of the received asset for one unit of the paid asset. Null without a pool.
+  double? rate;
+
+  /// Why the last price read failed.
+  String? priceError;
   bool swapLoading = false;
   double slippageTolerance = 0.5;
 
@@ -243,6 +256,8 @@ class AmmSwapViewModel extends BaseViewModel {
   }
 
   Future<void> _updatePrice() async {
+    rate = null;
+    priceError = null;
     if (assetSpend == assetReceive) {
       priceInfo = null;
       amountReceiveController.text = '';
@@ -257,25 +272,20 @@ class AmmSwapViewModel extends BaseViewModel {
       );
 
       if (price != null) {
-        final base = price['base'];
-        final quote = price['quote'];
-        if (base != null && quote != null) {
-          priceInfo =
-              '1 ${_assetLabel(assetSpend)} = ${(quote / base).toStringAsFixed(6)} ${_assetLabel(assetReceive)}';
+        rate = price;
+        priceInfo = '1 ${_assetLabel(assetSpend)} = ${price.toStringAsFixed(6)} ${_assetLabel(assetReceive)}';
 
-          // Update estimated receive amount
-          final spendAmount = int.tryParse(amountSpendController.text);
-          if (spendAmount != null && spendAmount > 0) {
-            final estimated = (spendAmount * quote / base).round();
-            amountReceiveController.text = estimated.toString();
-          }
+        final spendAmount = int.tryParse(amountSpendController.text);
+        if (spendAmount != null && spendAmount > 0) {
+          amountReceiveController.text = (spendAmount * price).round().toString();
         }
       } else {
-        priceInfo = 'No liquidity pool exists for this pair';
+        priceInfo = noPoolText;
         amountReceiveController.text = '';
       }
     } catch (e) {
       priceInfo = null;
+      priceError = e.toString();
       amountReceiveController.text = '';
     }
     notifyListeners();

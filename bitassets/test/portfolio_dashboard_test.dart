@@ -55,7 +55,7 @@ void main() {
       ],
     );
 
-    expect(find.text('Estimated allocation'), findsOneWidget);
+    expect(find.text('Estimated Allocation'), findsOneWidget);
     expect(find.text('25.0%'), findsOneWidget);
     expect(find.text('75.0%'), findsOneWidget);
     expect(find.text('2.0000 BTC'), findsOneWidget);
@@ -197,6 +197,6 @@ Future<void> showPortfolio(
 }
 
 Finder allocationChart() => find.descendant(
-  of: find.byWidgetPredicate((widget) => widget is SailCard && widget.title == 'Estimated allocation'),
+  of: find.byWidgetPredicate((widget) => widget is SailCard && widget.title == 'Estimated Allocation'),
   matching: find.byType(CustomPaint),
 );

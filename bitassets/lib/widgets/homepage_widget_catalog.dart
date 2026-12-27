@@ -26,7 +26,7 @@ class BitAssetsWidgetCatalog {
                         pending: formatter.formatBTC(model.pendingBalance),
                         loading: LoadingDetails(
                           enabled: !model.balanceInitialized,
-                          description: 'Waiting for bitassets to boot...',
+                          description: 'Waiting for BitAssets to boot...',
                         ),
                       )
                     : SailColumn(
@@ -35,7 +35,7 @@ class BitAssetsWidgetCatalog {
                         children: [
                           SailSkeletonizer(
                             enabled: !model.balanceInitialized,
-                            description: 'Waiting for bitassets to boot...',
+                            description: 'Waiting for BitAssets to boot...',
                             child: SailText.primary24(
                               formatter.formatBTC(model.totalBalance),
                               bold: true,
@@ -84,7 +84,7 @@ class BitAssetsWidgetCatalog {
                       SailTextField(
                         loading: LoadingDetails(
                           enabled: model.receiveAddress == null,
-                          description: 'Waiting for bitassets to boot...',
+                          description: 'Waiting for BitAssets to boot...',
                         ),
                         controller: TextEditingController(text: model.receiveAddress),
                         hintText: 'Generating deposit address...',
@@ -116,7 +116,7 @@ class BitAssetsWidgetCatalog {
               child: SailColumn(
                 spacing: SailStyleValues.padding16,
                 children: [
-                  SailText.secondary15('Pay to'),
+                  SailText.secondary15('Pay To'),
                   SailTextField(
                     controller: model.bitcoinAddressController,
                     hintText: sendAddressHint(model.sidechainName),

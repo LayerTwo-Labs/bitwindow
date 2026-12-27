@@ -4,8 +4,8 @@ import 'package:bitassets/providers/asset_analytics_provider.dart';
 import 'package:bitassets/providers/bitassets_provider.dart';
 import 'package:bitassets/routing/router.dart';
 import 'package:bitassets/widgets/transaction_history.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/chain_navigator.dart';
@@ -73,7 +73,7 @@ class PortfolioDashboard extends StatelessWidget {
                 Expanded(
                   flex: 1,
                   child: SailCard(
-                    title: 'Estimated allocation',
+                    title: 'Estimated Allocation',
                     child: model.isLoading
                         ? const SizedBox(
                             height: 200,
@@ -422,7 +422,7 @@ class _HoldingRow extends StatelessWidget {
                 ),
                 if (!holding.isBtc)
                   SailTooltip(
-                    message: 'Copy asset ID',
+                    message: 'Copy Asset ID',
                     child: SailButton(
                       variant: ButtonVariant.icon,
                       icon: SailSVGAsset.iconCopy,

@@ -3,6 +3,7 @@ import 'package:bitassets/providers/asset_analytics_provider.dart';
 import 'package:bitassets/providers/bitassets_provider.dart';
 import 'package:bitassets/providers/favorites_provider.dart';
 import 'package:bitassets/routing/router.dart';
+import 'package:bitassets/widgets/modern_bitassets.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -19,6 +20,9 @@ class AssetExplorerTabPage extends StatelessWidget {
       child: ViewModelBuilder<AssetExplorerViewModel>.reactive(
         viewModelBuilder: () => AssetExplorerViewModel(),
         builder: (context, model, child) {
+          if (!context.sailTheme.isClassic) {
+            return ModernAssetExplorer(model: model);
+          }
           final selected = model.selectedAsset;
           final phone = SailStyleValues.phoneLayout(context);
           return SailColumn(
@@ -150,7 +154,7 @@ class _AssetsCard extends StatelessWidget {
                     value: '',
                     width: 40,
                     child: SailTooltip(
-                      message: favorite ? 'Remove from favorites' : 'Add to favorites',
+                      message: favorite ? 'Remove from Favorites' : 'Add to Favorites',
                       child: SailTappable(
                         onTap: () async => model.toggleFavorite(asset.hash),
                         borderRadius: theme.chrome.radiusSmall,
@@ -187,11 +191,11 @@ class _AssetsCard extends StatelessWidget {
                   ),
                   SailMenuItem(
                     onSelected: () async => model.toggleFavorite(asset.hash),
-                    child: SailText.primary12(favorite ? 'Remove from favorites' : 'Add to favorites'),
+                    child: SailText.primary12(favorite ? 'Remove from Favorites' : 'Add to Favorites'),
                   ),
                   SailMenuItem(
                     onSelected: () async => model.copyToClipboard(asset.hash, context),
-                    child: SailText.primary12('Copy hash'),
+                    child: SailText.primary12('Copy Hash'),
                   ),
                 ];
               },

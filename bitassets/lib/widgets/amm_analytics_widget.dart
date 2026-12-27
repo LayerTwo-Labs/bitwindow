@@ -364,7 +364,7 @@ class _PoolRow extends StatelessWidget {
                   ),
                 ),
                 SailTooltip(
-                  message: 'Copy pool pair',
+                  message: 'Copy Pool Pair',
                   child: SailButton(
                     variant: ButtonVariant.icon,
                     icon: SailSVGAsset.iconCopy,
