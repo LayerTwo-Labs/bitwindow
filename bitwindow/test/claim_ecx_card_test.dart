@@ -2,9 +2,9 @@ import 'package:bitwindow/widgets/claim_ecx_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pbenum.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-import 'package:sail_ui/sail_ui.dart';
 
 import 'test_utils.dart';
 
@@ -174,10 +174,10 @@ void main() {
     testWidgets('starts with nothing revealed and no claim available', (tester) async {
       await pumpCard(tester);
 
-      expect(find.text('Claim your ECX'), findsOneWidget);
+      expect(find.text('Claim Your ECX'), findsOneWidget);
       expect(find.text('The key stays on this computer.'), findsOneWidget);
       expect(find.text('SEND TO'), findsNothing);
-      expect(find.text('You receive'), findsNothing);
+      expect(find.text('You Receive'), findsNothing);
     });
 
     testWidgets('rejects a key that is not a private key', (tester) async {
@@ -204,7 +204,7 @@ void main() {
       await enterKey(tester, _validWif);
 
       expect(find.text('This key is empty — nothing to claim.'), findsOneWidget);
-      expect(find.text('Check again'), findsWidgets);
+      expect(find.text('Check Again'), findsWidgets);
       expect(find.text('SEND TO'), findsNothing);
     });
 
@@ -216,7 +216,7 @@ void main() {
       expect(find.text('This key has funds to claim.'), findsOneWidget);
       expect(find.text('1,250.00000000 ECX'), findsOneWidget);
       expect(find.text('SEND TO'), findsOneWidget);
-      expect(find.text('You receive'), findsOneWidget);
+      expect(find.text('You Receive'), findsOneWidget);
       expect(find.text('1,249.99999548 ECX'), findsWidgets);
     });
 
@@ -252,10 +252,10 @@ void main() {
 
       expect(walletApi.sweptTo, _walletAddress);
       expect(find.text('ECX claimed'), findsOneWidget);
-      expect(find.widgetWithText(SailButton, 'View on explorer'), findsOneWidget);
+      expect(find.widgetWithText(SailButton, 'View on Explorer'), findsOneWidget);
       await tester.tap(find.byType(SailRowMenuButton));
       await tester.pumpAndSettle();
-      expect(find.text('Claim another key'), findsOneWidget);
+      expect(find.text('Claim Another Key'), findsOneWidget);
     });
 
     testWidgets('keeps a failure on screen with its reason', (tester) async {
@@ -268,12 +268,12 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Claim failed'), findsOneWidget);
+      expect(find.text('Claim Failed'), findsOneWidget);
       expect(find.textContaining('fee below the minimum relay fee'), findsOneWidget);
-      expect(find.widgetWithText(SailButton, 'Try again'), findsOneWidget);
+      expect(find.widgetWithText(SailButton, 'Try Again'), findsOneWidget);
       await tester.tap(find.byType(SailRowMenuButton));
       await tester.pumpAndSettle();
-      expect(find.text('Use a different key'), findsOneWidget);
+      expect(find.text('Use a Different Key'), findsOneWidget);
     });
 
     testWidgets('claiming another key clears the form', (tester) async {
@@ -287,11 +287,11 @@ void main() {
 
       await tester.tap(find.byType(SailRowMenuButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Claim another key'));
+      await tester.tap(find.text('Claim Another Key'));
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Claim your ECX'), findsOneWidget);
+      expect(find.text('Claim Your ECX'), findsOneWidget);
       expect(find.text('The key stays on this computer.'), findsOneWidget);
       expect(find.text('ECX claimed'), findsNothing);
     });

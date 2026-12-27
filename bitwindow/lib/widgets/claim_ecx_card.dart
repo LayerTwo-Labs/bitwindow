@@ -207,7 +207,7 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
 
     final unlocked = await showUnlockWalletDialog(
       context,
-      title: 'Unlock your wallet',
+      title: 'Unlock Your Wallet',
       message: 'Your wallet must be open to receive the claim.',
       wrongPasswordText: 'That password is wrong',
     );
@@ -270,13 +270,13 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
         spacing: 0,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Head(title: 'Claim your $_ticker'),
+          const _Head(title: 'Claim Your $_ticker'),
           const SailSpacing(SailStyleValues.padding04),
           SailText.secondary13(
             'Paste the private key from your investor letter. Nothing moves until you see the amount.',
           ),
           const SailSpacing(SailStyleValues.padding16),
-          SailText.primary12('Private key', bold: true),
+          SailText.primary12('Private Key', bold: true),
           const SailSpacing(SailStyleValues.padding08),
           SailTextField(
             controller: _wifController,
@@ -308,9 +308,9 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
             const SailSpacing(SailStyleValues.padding08),
             _destinationField(theme),
             const SailSpacing(SailStyleValues.padding12),
-            _totalRow('Network fee', formatEcx(preview.feeSats), theme.colors.textSecondary),
+            _totalRow('Network Fee', formatEcx(preview.feeSats), theme.colors.textSecondary),
             const SailSpacing(SailStyleValues.padding04),
-            _totalRow('You receive', formatEcx(preview.receiveSats), theme.colors.text, bold: true),
+            _totalRow('You Receive', formatEcx(preview.receiveSats), theme.colors.text, bold: true),
           ],
           const SailSpacing(SailStyleValues.padding16),
           _actionButton(),
@@ -358,7 +358,7 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
             ),
           ),
           SailButton(
-            label: 'Use my wallet address',
+            label: 'Use My Wallet Address',
             variant: ButtonVariant.link,
             small: true,
             onPressed: () async => setState(() {
@@ -388,7 +388,7 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
               spacing: SailStyleValues.padding04,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SailText.primary13('Your wallet', bold: true),
+                SailText.primary13('Your Wallet', bold: true),
                 SailText.secondary12(_walletAddress ?? 'Loading an address…'),
               ],
             ),
@@ -419,7 +419,7 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
 
     return switch (_stage) {
       ClaimEcxStage.checking => const _WideButton(
-        label: 'Checking if the key has funds…',
+        label: 'Checking If the Key Has Funds…',
         loading: true,
       ),
       ClaimEcxStage.claiming => _WideButton(
@@ -427,7 +427,7 @@ class _ClaimEcxCardState extends State<ClaimEcxCard> {
         loading: true,
       ),
       ClaimEcxStage.empty => _WideButton(
-        label: 'Check again',
+        label: 'Check Again',
         icon: SailSVGAsset.refreshCw,
         onPressed: _check,
       ),
@@ -468,7 +468,7 @@ class _ClaimedCard extends StatelessWidget {
           _Head(
             title: '$_ticker claimed',
             menuItems: () => [
-              SailMenuItem(onSelected: onAnother, child: SailText.primary12('Claim another key')),
+              SailMenuItem(onSelected: onAnother, child: SailText.primary12('Claim Another Key')),
             ],
           ),
           const SailSpacing(SailStyleValues.padding04),
@@ -484,7 +484,7 @@ class _ClaimedCard extends StatelessWidget {
           ),
           const SailSpacing(SailStyleValues.padding16),
           _WideButton(
-            label: 'View on explorer',
+            label: 'View on Explorer',
             icon: SailSVGAsset.externalLink,
             onPressed: () async => openUrl(Uri.parse(url)),
           ),
@@ -511,9 +511,9 @@ class _FailedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _Head(
-            title: 'Claim failed',
+            title: 'Claim Failed',
             menuItems: () => [
-              SailMenuItem(onSelected: onDifferentKey, child: SailText.primary12('Use a different key')),
+              SailMenuItem(onSelected: onDifferentKey, child: SailText.primary12('Use a Different Key')),
             ],
           ),
           const SailSpacing(SailStyleValues.padding04),
@@ -521,7 +521,7 @@ class _FailedCard extends StatelessWidget {
           const SailSpacing(SailStyleValues.padding12),
           SailText.primary12(reason, color: theme.colors.error, overflow: TextOverflow.visible),
           const SailSpacing(SailStyleValues.padding16),
-          _WideButton(label: 'Try again', icon: SailSVGAsset.refreshCw, onPressed: onRetry),
+          _WideButton(label: 'Try Again', icon: SailSVGAsset.refreshCw, onPressed: onRetry),
         ],
       ),
     );
