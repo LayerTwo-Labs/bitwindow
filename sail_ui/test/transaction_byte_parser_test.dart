@@ -54,18 +54,18 @@ void main() {
     });
 
     test('output value decoded', () {
-      final f = tx.fields.firstWhere((f) => f.label == 'Output #0 value (sats)');
+      final f = tx.fields.firstWhere((f) => f.label == 'Output #0 Value (sats)');
       expect(f.value, '5000000000');
     });
 
     test('prevout vout decoded', () {
-      final f = tx.fields.firstWhere((f) => f.label == 'Input #0 prevout vout');
+      final f = tx.fields.firstWhere((f) => f.label == 'Input #0 Prevout Vout');
       expect(f.value, '2');
     });
 
     test('locktime field is the last field', () {
       final f = tx.fields.last;
-      expect(f.label, 'Lock time');
+      expect(f.label, 'Lock Time');
       expect(f.value, '0');
     });
   });
@@ -81,27 +81,27 @@ void main() {
 
     test('marker+flag field present after version', () {
       final f = tx.fields[1];
-      expect(f.label, 'SegWit marker + flag');
+      expect(f.label, 'SegWit Marker + Flag');
       expect(f.offset, 4);
       expect(f.hex, '0001');
     });
 
     test('output values decoded', () {
-      final v0 = tx.fields.firstWhere((f) => f.label == 'Output #0 value (sats)');
-      final v1 = tx.fields.firstWhere((f) => f.label == 'Output #1 value (sats)');
+      final v0 = tx.fields.firstWhere((f) => f.label == 'Output #0 Value (sats)');
+      final v1 = tx.fields.firstWhere((f) => f.label == 'Output #1 Value (sats)');
       expect(v0.value, '112340000');
       expect(v1.value, '223450000');
     });
 
     test('witness items parsed', () {
-      final count = tx.fields.firstWhere((f) => f.label == 'Input #0 witness item count');
+      final count = tx.fields.firstWhere((f) => f.label == 'Input #0 Witness Item Count');
       expect(count.value, '2');
-      expect(tx.fields.any((f) => f.label == 'Input #0 witness[0]'), true);
-      expect(tx.fields.any((f) => f.label == 'Input #0 witness[1]'), true);
+      expect(tx.fields.any((f) => f.label == 'Input #0 Witness[0]'), true);
+      expect(tx.fields.any((f) => f.label == 'Input #0 Witness[1]'), true);
     });
 
     test('prevout txid is byte-reversed for display', () {
-      final f = tx.fields.firstWhere((f) => f.label == 'Input #0 prevout txid');
+      final f = tx.fields.firstWhere((f) => f.label == 'Input #0 Prevout TXID');
       expect(f.value, '9f96ade4b41d5433f4eda31e1738ec2b36f6e7d1420d94a6af99801a88f7f7ff');
     });
 

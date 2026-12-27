@@ -80,7 +80,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
     final marker = reader.read(2);
     isSegwit = true;
     fields.add(
-      TxByteField(offset: marker.offset, hex: marker.hex, label: 'SegWit marker + flag', value: '0001'),
+      TxByteField(offset: marker.offset, hex: marker.hex, label: 'SegWit Marker + Flag', value: '0001'),
     );
   }
 
@@ -89,7 +89,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
     TxByteField(
       offset: inputCount.offset,
       hex: inputCount.hex,
-      label: 'Input count',
+      label: 'Input Count',
       value: '${inputCount.value}',
     ),
   );
@@ -100,13 +100,13 @@ ParsedTransaction parseTransactionHex(String rawHex) {
       TxByteField(
         offset: txid.offset,
         hex: txid.hex,
-        label: 'Input #$i prevout txid',
+        label: 'Input #$i Prevout TXID',
         value: _reverseHex(txid.hex),
       ),
     );
     final vout = reader.readUint32LE();
     fields.add(
-      TxByteField(offset: vout.offset, hex: vout.hex, label: 'Input #$i prevout vout', value: '${vout.value}'),
+      TxByteField(offset: vout.offset, hex: vout.hex, label: 'Input #$i Prevout Vout', value: '${vout.value}'),
     );
 
     final scriptLen = reader.readVarint();
@@ -114,7 +114,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
       TxByteField(
         offset: scriptLen.offset,
         hex: scriptLen.hex,
-        label: 'Input #$i scriptSig length',
+        label: 'Input #$i scriptSig Length',
         value: '${scriptLen.value}',
       ),
     );
@@ -125,7 +125,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
 
     final sequence = reader.readUint32LE();
     fields.add(
-      TxByteField(offset: sequence.offset, hex: sequence.hex, label: 'Input #$i sequence', value: '${sequence.value}'),
+      TxByteField(offset: sequence.offset, hex: sequence.hex, label: 'Input #$i Sequence', value: '${sequence.value}'),
     );
   }
 
@@ -134,7 +134,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
     TxByteField(
       offset: outputCount.offset,
       hex: outputCount.hex,
-      label: 'Output count',
+      label: 'Output Count',
       value: '${outputCount.value}',
     ),
   );
@@ -142,7 +142,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
   for (var i = 0; i < outputCount.value; i++) {
     final value = reader.readUint64LE();
     fields.add(
-      TxByteField(offset: value.offset, hex: value.hex, label: 'Output #$i value (sats)', value: '${value.value}'),
+      TxByteField(offset: value.offset, hex: value.hex, label: 'Output #$i Value (sats)', value: '${value.value}'),
     );
 
     final scriptLen = reader.readVarint();
@@ -150,7 +150,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
       TxByteField(
         offset: scriptLen.offset,
         hex: scriptLen.hex,
-        label: 'Output #$i scriptPubKey length',
+        label: 'Output #$i scriptPubKey Length',
         value: '${scriptLen.value}',
       ),
     );
@@ -167,7 +167,7 @@ ParsedTransaction parseTransactionHex(String rawHex) {
         TxByteField(
           offset: stackItems.offset,
           hex: stackItems.hex,
-          label: 'Input #$i witness item count',
+          label: 'Input #$i Witness Item Count',
           value: '${stackItems.value}',
         ),
       );
@@ -177,20 +177,20 @@ ParsedTransaction parseTransactionHex(String rawHex) {
           TxByteField(
             offset: itemLen.offset,
             hex: itemLen.hex,
-            label: 'Input #$i witness[$j] length',
+            label: 'Input #$i Witness[$j] Length',
             value: '${itemLen.value}',
           ),
         );
         if (itemLen.value > 0) {
           final item = reader.read(itemLen.value);
-          fields.add(TxByteField(offset: item.offset, hex: item.hex, label: 'Input #$i witness[$j]'));
+          fields.add(TxByteField(offset: item.offset, hex: item.hex, label: 'Input #$i Witness[$j]'));
         }
       }
     }
   }
 
   final locktime = reader.readUint32LE();
-  fields.add(TxByteField(offset: locktime.offset, hex: locktime.hex, label: 'Lock time', value: '${locktime.value}'));
+  fields.add(TxByteField(offset: locktime.offset, hex: locktime.hex, label: 'Lock Time', value: '${locktime.value}'));
 
   if (reader.remaining != 0) {
     throw TxParseException('${reader.remaining} trailing byte(s) after lock time');
