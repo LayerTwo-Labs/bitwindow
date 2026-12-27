@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/pages/explorer/widgets/transaction_flow_diagram.dart';
+import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

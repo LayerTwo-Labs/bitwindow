@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
 import 'package:bitwindow/providers/mempool_watch_provider.dart';
+import 'package:bitwindow/widgets/modern_censorship.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -14,9 +15,12 @@ class TransactionCensorshipPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return const ModernPushedPage(child: ModernCensorship());
+    }
     return SailScaffold(
       backgroundColor: theme.colors.background,
-      appBar: SailAppBar.build(context, title: SailText.primary20('Transaction Censorship')),
+      appBar: SailAppBar.build(context, title: SailText.primary20(censorshipTitle)),
       body: Padding(
         padding: const EdgeInsets.all(SailStyleValues.padding12),
         child: ViewModelBuilder<TransactionCensorshipViewModel>.reactive(
@@ -25,19 +29,19 @@ class TransactionCensorshipPage extends StatelessWidget {
             final provider = model.provider;
             if (SailStyleValues.phoneLayout(context)) {
               return SailCard(
-                title: 'Transaction Censorship',
-                subtitle: 'Every transaction in the mempool and how long it has waited to be mined.',
+                title: censorshipTitle,
+                subtitle: censorshipSubtitle,
                 error: provider.error,
                 bottomPadding: false,
                 child: model.isLight
-                    ? SailText.secondary13('Transaction Censorship needs a full node.')
+                    ? SailText.secondary13(censorshipNeedsNode)
                     : SailColumn(
                         spacing: SailStyleValues.padding16,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _Header(model: model),
                           if (provider.alarm) _AlarmBanner(count: provider.alarmCount),
-                          if (provider.truncated)
-                            SailText.secondary13('Showing the first $maxPendingRows of ${provider.total} candidates'),
+                          if (provider.truncated) SailText.secondary13(truncatedText(provider)),
                           Expanded(child: _Table(model: model)),
                         ],
                       ),
@@ -51,6 +55,43 @@ class TransactionCensorshipPage extends StatelessWidget {
   }
 }
 
+const censorshipTitle = 'Transaction Censorship';
+const censorshipNeedsNode = 'Transaction Censorship needs a full node.';
+const censorshipSubtitle = 'Every transaction in the mempool and how long it has waited to be mined.';
+
+const scoreFormula = 'Score = (fee rate − F*) / F* × blocks waited';
+final scoreHelp =
+    'F* is the mean fees of the last $referenceBlocks blocks spread over a full block, in ${activeTicker.feeRate}. '
+    'A well-paying transaction that keeps waiting scores higher; above ${alarmScore.toInt()} counts as censored.';
+
+String truncatedText(MempoolWatchProvider provider) =>
+    'Showing the first $maxPendingRows of ${provider.total} candidates';
+
+String alarmText(int count) =>
+    'Censorship alarm: $count pending ${count == 1 ? 'transaction scores' : 'transactions score'} '
+    'above ${alarmScore.toInt()}';
+
+/// What the page shows, with the last read error.
+class _Lead extends StatelessWidget {
+  final String? error;
+
+  const _Lead({required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return SailColumn(
+      spacing: 2,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SailText.primary20(censorshipTitle, bold: true),
+        SailText.secondary13(censorshipSubtitle),
+        if (error != null) SailText.primary12(error!, color: theme.colors.error),
+      ],
+    );
+  }
+}
+
 class _DesktopBody extends StatelessWidget {
   final TransactionCensorshipViewModel model;
 
@@ -58,24 +99,15 @@ class _DesktopBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final provider = model.provider;
     final status = provider.status;
     return SailColumn(
       spacing: SailStyleValues.padding12,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SailColumn(
-          spacing: 2,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SailText.primary20('Transaction Censorship', bold: true),
-            SailText.secondary13('Every transaction in the mempool and how long it has waited to be mined.'),
-            if (provider.error != null) SailText.primary12(provider.error!, color: theme.colors.error),
-          ],
-        ),
+        _Lead(error: provider.error),
         if (model.isLight)
-          Expanded(child: SailCard(child: SailText.secondary13('Transaction Censorship needs a full node.')))
+          Expanded(child: SailCard(child: SailText.secondary13(censorshipNeedsNode)))
         else ...[
           SailSkeletonizer(
             enabled: model.loading,
@@ -90,7 +122,7 @@ class _DesktopBody extends StatelessWidget {
               ),
               actions: [
                 SailButton(
-                  label: status.enabled ? 'Stop watching' : 'Start watching',
+                  label: status.enabled ? 'Stop Watching' : 'Start Watching',
                   disabled: model.loading,
                   onPressed: model.toggle,
                 ),
@@ -99,7 +131,7 @@ class _DesktopBody extends StatelessWidget {
                     if (!model.loading)
                       SailMenuItem(
                         onSelected: () => unawaited(provider.reset()),
-                        child: SailText.primary12('Reset tracker'),
+                        child: SailText.primary12('Reset Tracker'),
                       ),
                   ],
                 ),
@@ -125,8 +157,7 @@ class _DesktopBody extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      if (provider.truncated)
-                        SailText.secondary12('Showing the first $maxPendingRows of ${provider.total} candidates'),
+                      if (provider.truncated) SailText.secondary12(truncatedText(provider)),
                     ],
                   ),
                   Expanded(child: _Table(model: model)),
@@ -161,14 +192,14 @@ class _Header extends StatelessWidget {
             spacing: SailStyleValues.padding08,
             children: [
               SailButton(
-                label: status.enabled ? 'Stop watching' : 'Start watching',
+                label: status.enabled ? 'Stop Watching' : 'Start Watching',
                 variant: status.enabled ? ButtonVariant.outline : ButtonVariant.primary,
                 small: true,
                 disabled: model.loading,
                 onPressed: model.toggle,
               ),
               SailButton(
-                label: 'Reset tracker',
+                label: 'Reset Tracker',
                 variant: ButtonVariant.outline,
                 small: true,
                 disabled: model.loading,
@@ -211,7 +242,7 @@ class _AlarmBanner extends StatelessWidget {
           const SizedBox(width: SailStyleValues.padding08),
           Expanded(
             child: SailText.primary13(
-              'Censorship alarm: $count pending ${count == 1 ? 'transaction scores' : 'transactions score'} above ${alarmScore.toInt()}',
+              alarmText(count),
               color: textColor,
               bold: true,
             ),
@@ -235,16 +266,21 @@ const _columns = <MempoolWatchSort?>[
 ];
 
 const _columnNames = [
-  'Txid',
-  'Fee rate',
+  'TXID',
+  'Fee Rate',
   'Fee',
   'vSize',
-  'First seen',
-  'Blocks waited',
-  'Blocks eligible',
+  'First Seen',
+  'Blocks Waited',
+  'Blocks Eligible',
   'Score',
-  'Time waited',
+  'Time Waited',
 ];
+
+/// The columns that sort the list, with their names.
+final censorshipSorts = {
+  for (final (i, column) in _columns.indexed) ?column: _columnNames[i],
+};
 
 // Fits the header with its sort arrow and info icon, which the table does not measure.
 const _scoreColumnWidth = 110.0;
@@ -275,10 +311,8 @@ class _Table extends StatelessWidget {
                   ? Padding(
                       padding: const EdgeInsets.only(left: SailStyleValues.padding04),
                       child: SailInfoIcon(
-                        title: 'Score = (fee rate − F*) / F* × blocks waited',
-                        message:
-                            'F* is the mean fees of the last $referenceBlocks blocks spread over a full block, in sat/vB. '
-                            'A well-paying transaction that keeps waiting scores higher; above ${alarmScore.toInt()} counts as censored.',
+                        title: scoreFormula,
+                        message: scoreHelp,
                       ),
                     )
                   : null,
@@ -359,7 +393,19 @@ class TransactionCensorshipViewModel extends BaseViewModel {
     if (!s.running) {
       return 'Starting…';
     }
-    return 'Watching at height ${s.tipHeight} · ${s.pendingCount} in the mempool';
+    return 'Watching at Height ${s.tipHeight} · ${s.pendingCount} in the Mempool';
+  }
+
+  /// The error of the watcher.
+  String? get watchError => provider.status.enabled && provider.status.error.isNotEmpty ? provider.status.error : null;
+
+  /// The [statusText] with no count and no error text.
+  String get shortStatus {
+    final s = provider.status;
+    if (loading || !s.enabled || (!s.running && watchError == null)) {
+      return statusText;
+    }
+    return watchError != null ? 'Error' : 'Watching at Height ${formatWithThousandSpacers(s.tipHeight)}';
   }
 
   Future<void> toggle() async {
@@ -380,9 +426,13 @@ class TransactionCensorshipViewModel extends BaseViewModel {
 
   void onSort(int columnIndex) {
     final field = _columns[columnIndex];
-    if (field == null) {
-      return;
+    if (field != null) {
+      sortBy(field);
     }
+  }
+
+  /// Sorts by [field], or turns the order when the list has that order.
+  void sortBy(MempoolWatchSort field) {
     final descending = field == provider.sortBy ? !provider.sortDescending : true;
     provider.setSort(field, descending);
   }

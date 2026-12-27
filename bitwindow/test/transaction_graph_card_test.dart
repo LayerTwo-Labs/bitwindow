@@ -40,11 +40,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Transaction graph'), findsOneWidget);
-    expect(find.textContaining('SPENDS · 1 coin'), findsOneWidget);
-    expect(find.textContaining('CREATES · 2 outputs + fee'), findsOneWidget);
-    expect(find.text('payment'), findsOneWidget);
-    expect(find.text('change'), findsOneWidget);
+    expect(find.text('Transaction Graph'), findsOneWidget);
+    expect(find.textContaining('Spends · 1 coin'), findsOneWidget);
+    expect(find.textContaining('Creates · 2 outputs +\u00A0fee'), findsOneWidget);
+    expect(find.text('Payment'), findsOneWidget);
+    expect(find.text('Change'), findsOneWidget);
     expect(find.text('back to wallet1'), findsOneWidget);
     expect(find.text('fee, paid to the miner'), findsOneWidget);
     expect(find.byType(TxFlowPlot), findsOneWidget);
@@ -171,7 +171,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('SPENDS · 1 coin · ${formatSatoshis(100_000_000)}'), findsOneWidget);
+    expect(find.text('Spends · 1 coin · ${formatSatoshis(100_000_000)}'), findsOneWidget);
     for (final sats in [100_000_000, 25_000_000, 74_999_774, 226]) {
       expect(find.text(formatSatoshis(sats)), findsOneWidget);
     }
