@@ -29,7 +29,10 @@ String shownBundleStatus(WithdrawalsModel model) {
 String noBundledText(WithdrawalsModel model) {
   final id = model.shownId;
   if (id == null) {
-    return model.history.own == null ? 'Reading the bundle from the node' : 'None yet. Waiting for withdrawals.';
+    final history = model.history;
+    return history.own == null || history.unjudged
+        ? history.nodeError ?? 'Reading the bundle from the node'
+        : 'None yet. Waiting for withdrawals.';
   }
   return model.contentsOf(id) == null && model.contentsErrorOf(id) == null
       ? 'Reading the withdrawals'
@@ -70,6 +73,25 @@ String noCandidatesText(WithdrawalsModel model, {required bool mineOnly}) =>
     : mineOnly && (model.next?.bundle.present ?? false)
     ? 'None of your withdrawals is in the next bundle'
     : 'Waiting for withdrawals.';
+
+/// Bundles that nobody must ACK, with the reason.
+typedef BundleWarning = ({String key, String title, String text, List<String> ids});
+
+/// The warnings on the bundles the mainchain votes on: those the chain did not build, then those it gave up.
+List<BundleWarning> bundleWarnings(WithdrawalHistoryProvider history) {
+  final attacks = history.attacks;
+  final abandoned = history.abandoned;
+  return [
+    if (attacks.isNotEmpty)
+      (key: 'bundle_attack_card', title: attackTitle(attacks.length), text: attackWarning, ids: attacks),
+    if (abandoned.isNotEmpty)
+      (key: 'bundle_abandoned_card', title: abandonedTitle(abandoned.length), text: abandonedWarning, ids: abandoned),
+  ];
+}
+
+String abandonedTitle(int count) => count == 1
+    ? 'Dropped: A Withdrawal Bundle This Chain Gave Up'
+    : 'Dropped: $count Withdrawal Bundles This Chain Gave Up';
 
 String attackTitle(int count) => count == 1
     ? 'Attack: A Withdrawal Bundle This Chain Did Not Build'
@@ -201,7 +223,7 @@ class _BundleExplorerState extends State<_BundleExplorer> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (history.attacks.isNotEmpty) ...[
+        if (history.hasWarning) ...[
           BundleAttackCard(history: history, onSelect: model.select),
           const SizedBox(height: SailStyleValues.padding12),
         ],
@@ -266,7 +288,7 @@ class BundleHistoryModel extends ChangeNotifier {
       bundles = await _source();
       error = null;
     } catch (e) {
-      error = e.toString();
+      error = extractConnectException(e);
     }
     if (!_disposed) {
       notifyListeners();
@@ -346,7 +368,7 @@ class _BundleHistoryDialogState extends State<BundleHistoryDialog> {
   }
 }
 
-/// The bundles the mainchain votes on that this chain's own node did not build, in bright red.
+/// The bundles the mainchain votes on that this chain did not build, and those it gave up, in bright red.
 class BundleAttackCard extends StatelessWidget {
   final WithdrawalHistoryProvider history;
 
@@ -356,11 +378,16 @@ class BundleAttackCard extends StatelessWidget {
   const BundleAttackCard({super.key, required this.history, required this.onSelect});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: SailStyleValues.padding12,
+    children: [for (final warning in bundleWarnings(history)) _warning(context, warning)],
+  );
+
+  Widget _warning(BuildContext context, BundleWarning warning) {
     final red = SailTheme.of(context).colors.error;
-    final attacks = history.attacks;
     return Container(
-      key: const ValueKey('bundle_attack_card'),
+      key: ValueKey(warning.key),
       padding: const EdgeInsets.all(SailStyleValues.padding12),
       decoration: BoxDecoration(
         color: red,
@@ -371,15 +398,11 @@ class BundleAttackCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SailText.primary15(
-            attackTitle(attacks.length),
-            bold: true,
-            color: Colors.white,
-          ),
+          SailText.primary15(warning.title, bold: true, color: Colors.white),
           const SizedBox(height: SailStyleValues.padding08),
-          SailText.primary13(attackWarning, color: Colors.white),
+          SailText.primary13(warning.text, color: Colors.white),
           const SizedBox(height: SailStyleValues.padding08),
-          for (final id in attacks)
+          for (final id in warning.ids)
             InkWell(
               onTap: () => onSelect(id),
               child: Padding(
@@ -618,7 +641,12 @@ class ChainBundleStatus extends StatelessWidget {
       listenable: history,
       builder: (context, _) {
         final current = history.current;
-        final text = bundleBanner(own: history.own, current: current, blockCount: null);
+        final text = bundleBanner(
+          own: history.own,
+          current: current,
+          blockCount: null,
+          unjudged: history.unjudged,
+        );
         final votes = current == null ? null : history.votesOf(current);
         return Row(
           mainAxisSize: MainAxisSize.min,
@@ -637,6 +665,7 @@ class ChainBundleStatus extends StatelessWidget {
                   child: Tooltip(
                     message: [
                       if (votes != null) '${bundleVotes(votes, history.voteThreshold)} votes',
+                      if (history.unjudged) history.nodeError!,
                       'Open Withdrawal Explorer',
                     ].join('\n'),
                     child: SailText.secondary12(current == null ? text : 'Bundle: ${shortenId(current)}'),
@@ -650,7 +679,7 @@ class ChainBundleStatus extends StatelessWidget {
   }
 }
 
-/// A bright red alert while the mainchain votes on a bundle the chain's own node did not build.
+/// A bright red alert while the mainchain votes on a bundle the chain did not build, or gave up.
 class BundleAttackAlert extends StatelessWidget {
   final WithdrawalHistoryProvider history;
 
@@ -664,8 +693,7 @@ class BundleAttackAlert extends StatelessWidget {
     return ListenableBuilder(
       listenable: history,
       builder: (context, _) {
-        final attacks = history.attacks;
-        final text = attackBanner(attacks);
+        final text = attackBanner(history.attacks) ?? abandonedBanner(history.abandoned);
         if (text == null) {
           return const SizedBox.shrink();
         }
@@ -675,8 +703,10 @@ class BundleAttackAlert extends StatelessWidget {
           onTap: onOpen,
           child: Tooltip(
             message: [
-              for (final id in attacks) '$id: ${bundleVotes(history.votesOf(id), history.voteThreshold)} ACKs',
-              attackWarning,
+              for (final warning in bundleWarnings(history)) ...[
+                for (final id in warning.ids) '$id: ${bundleVotes(history.votesOf(id), history.voteThreshold)} ACKs',
+                warning.text,
+              ],
               'Open Withdrawal Explorer',
             ].join('\n'),
             child: Container(
@@ -698,3 +728,7 @@ class BundleAttackAlert extends StatelessWidget {
 /// What a reader must know of a bundle the chain did not build.
 const attackWarning =
     "This chain's own node did not build this bundle. It is an attack on the sidechain's coins. Do not ACK it.";
+
+/// What a reader must know of a bundle the chain built and then gave up.
+const abandonedWarning =
+    'This chain built this bundle, then dropped it and gave the coins back. A payout pays them twice. Do not ACK it.';

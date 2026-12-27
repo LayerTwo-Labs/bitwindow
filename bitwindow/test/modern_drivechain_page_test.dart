@@ -331,7 +331,10 @@ class _History extends WithdrawalHistoryProvider {
   @override
   final List<String> attacks;
 
-  _History(this.votes, {this.attacks = const [], String? failure}) {
+  @override
+  final List<String> abandoned;
+
+  _History(this.votes, {this.attacks = const [], this.abandoned = const [], String? failure}) {
     error = failure;
   }
 
@@ -1056,6 +1059,19 @@ void main() {
     await modernShot('drivechain-attack');
     await tap(tester, find.descendant(of: key('bundle_attack_card'), matching: find.byType(ModernLink)));
     expect(key('bundle_panel'), findsOneWidget);
+  });
+
+  testWidgets('a bundle that the chain gave up shows as dropped', (tester) async {
+    withdrawalHistoryFor = (slot) => _History({_hash('a1'): 1506}, abandoned: [txidOrder(_hash('a1'))]);
+    drivechainFilter.value = 9;
+    await pumpPage(tester);
+    await tap(tester, key('tool_Withdrawal Explorer'));
+
+    expect(key('bundle_attack_card'), findsNothing);
+    expect(find.text('Dropped'), findsOneWidget);
+    await tap(tester, find.descendant(of: key('bundle_abandoned_card'), matching: find.byType(ModernLink)));
+    expect(find.text(abandonedWarning), findsWidgets);
+    expect(find.text(attackWarning), findsNothing);
   });
 
   testWidgets('the receipt of a deposit and of a payout shows the amount in both units', (tester) async {

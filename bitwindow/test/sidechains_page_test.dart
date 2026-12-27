@@ -192,7 +192,10 @@ class _History extends WithdrawalHistoryProvider {
   @override
   final List<String> attacks;
 
-  _History(this.votes, this.threshold, {String? failure, this.attacks = const []}) {
+  @override
+  final List<String> abandoned;
+
+  _History(this.votes, this.threshold, {String? failure, this.attacks = const [], this.abandoned = const []}) {
     error = failure;
   }
 
@@ -957,6 +960,15 @@ void main() {
       );
       expect(hashCell.textColor, red);
       expect(cells(tester, paid)[1], 'Paid out', reason: 'a decided bundle is history, not an attack');
+    });
+
+    testWidgets('a pending bundle the chain gave up shows in red as dropped', (tester) async {
+      withdrawalHistoryFor = (slot) => _History({_hash('a1'): 7000}, 13150, abandoned: [txidOrder(_hash('a1'))]);
+      await pumpWithdrawals(tester);
+
+      expect(find.byKey(const ValueKey('bundle_abandoned_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bundle_attack_card')), findsNothing);
+      expect(cells(tester, pending)[1], 'DROPPED by Thunder');
     });
 
     testWidgets('ACK Withdrawals opens the withdrawal admin at the slot', (tester) async {

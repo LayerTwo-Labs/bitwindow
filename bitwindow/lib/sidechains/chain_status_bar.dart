@@ -64,7 +64,12 @@ class ChainStatusViewModel extends BaseViewModel {
     return history?.current ?? (pending != null && pending.present && pending.m6id.isNotEmpty ? pending.m6id : null);
   }
 
-  String? get bundle => bundleBanner(own: history?.own ?? next, current: current, blockCount: blocks);
+  String? get bundle => bundleBanner(
+    own: history?.own ?? next,
+    current: current,
+    blockCount: blocks,
+    unjudged: history?.unjudged ?? false,
+  );
 
   /// The tooltip of the bundle text: the votes of the chain's bundle, then what a click does.
   String get bundleTooltip {
@@ -72,6 +77,7 @@ class ChainStatusViewModel extends BaseViewModel {
     final votes = id == null ? null : history?.votesOf(id);
     return [
       if (votes != null) '${bundleVotes(votes, history!.voteThreshold)} votes',
+      if (history?.unjudged ?? false) history!.nodeError!,
       'Open Withdrawal Explorer',
     ].join('\n');
   }
@@ -212,7 +218,7 @@ class ChainStatusBar extends StatelessWidget {
         final segments = [
           ...leading,
           // The alert stands above every page of an embedded chain.
-          if (!inCard && history != null && history.attacks.isNotEmpty)
+          if (!inCard && history != null && history.hasWarning)
             BundleAttackAlert(history: history, onOpen: onOpenBundles),
           if (bundle != null) inCard ? bundleLink(bundle) : Flexible(child: bundleLink(bundle)),
           if (blocks != null) SailText.secondary12(formatTimeDifference(blocks, 'block')),

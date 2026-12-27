@@ -453,8 +453,15 @@ void main() {
       }
     });
 
-    test('a bundle the chain did not build, or gave up, is an attack', () {
-      expect(bundleVerdict(null), BundleVerdict.attack, reason: 'the node never heard of it');
+    test('a bundle the node has no record of gets no verdict', () {
+      expect(bundleVerdict(null), isNull, reason: 'the node can be behind the submit');
+    });
+
+    test('an answer of another shape is an error', () {
+      expect(() => bundleVerdict('Unknown'), throwsFormatException);
+    });
+
+    test('a bundle the chain saw but did not build is an attack', () {
       expect(bundleVerdict({'info': 'Unknown', 'status': 'Submitted'}), BundleVerdict.attack);
       expect(
         bundleVerdict({
@@ -465,8 +472,11 @@ void main() {
         }),
         BundleVerdict.attack,
       );
+    });
+
+    test('a bundle the chain built and gave up is abandoned', () {
       for (final status in ['Dropped', 'Failed', 'SubmittedUnexpected']) {
-        expect(bundleVerdict(known(status)), BundleVerdict.attack, reason: status);
+        expect(bundleVerdict(known(status)), BundleVerdict.abandoned, reason: status);
       }
     });
   });
@@ -498,6 +508,13 @@ void main() {
     expect(attackBanner(const []), isNull);
     expect(attackBanner(['ab' * 32]), "ATTACK: bundle ${'ab' * 8}… is not this chain's");
     expect(attackBanner(['ab' * 32, 'cd' * 32]), "ATTACK: 2 bundles are not this chain's");
+    expect(abandonedBanner(const []), isNull);
+    expect(abandonedBanner(['ab' * 32]), "DROPPED: bundle ${'ab' * 8}… is no longer this chain's");
+    expect(abandonedBanner(['ab' * 32, 'cd' * 32]), "DROPPED: 2 bundles are no longer this chain's");
+    expect(
+      bundleBanner(own: pb.GetWithdrawalsResponse(), current: null, blockCount: 1, unjudged: true),
+      'Bundle: Unknown',
+    );
   });
 
   group('the node judges each bundle the mainchain votes on', () {
@@ -539,6 +556,7 @@ void main() {
           },
           'status': 'Submitted',
         },
+        otherOrder(attack): {'info': 'Unknown', 'status': 'Submitted'},
       };
     });
 
@@ -554,14 +572,76 @@ void main() {
       expect(history.votesOf(otherOrder(attack)), 900);
     });
 
-    test('a node with no blocks holds no bundle, so every bundle the mainchain votes on is an attack', () async {
+    test('a node behind the submit calls no bundle an attack, until it has a record', () async {
+      final synced = answers;
       answers = {};
       final history = provider();
       await history.fetch();
 
       expect(history.current, isNull);
-      expect(history.attacks, [otherOrder(attack), otherOrder(real)], reason: 'most votes first');
+      expect(history.attacks, isEmpty);
+      expect(history.abandoned, isEmpty);
+      expect(history.unjudged, isFalse, reason: 'the node answered');
       expect(bundleBanner(own: history.own, current: history.current, blockCount: 0), contains('None yet'));
+
+      answers = synced;
+      await history.fetch();
+      expect(history.current, otherOrder(real));
+      expect(history.attacks, [otherOrder(attack)]);
+
+      answers = {};
+      await history.fetch();
+      expect(history.attacks, isEmpty, reason: 'a reorg can remove the record');
+    });
+
+    test('a bundle the chain dropped before its submit is abandoned, not an attack', () async {
+      (answers[otherOrder(real)]! as Map<String, dynamic>)['status'] = 'SubmittedUnexpected';
+      final history = provider();
+      await history.fetch();
+
+      expect(history.abandoned, [otherOrder(real)]);
+      expect(history.isAbandoned(real), isTrue, reason: 'either byte order');
+      expect(history.attacks, [otherOrder(attack)]);
+      expect(history.current, isNull);
+    });
+
+    test('a node with no bundle lookup says why it gives no verdict', () async {
+      final history = WithdrawalHistoryProvider(
+        validator: () => ValidatorServiceClient(chain),
+        slot: () => _slot,
+        node: BundleNode(
+          own: () async => own,
+          lookup: (m6id) async => throw StateError('rpc error -32601: Method not found'),
+        ),
+      );
+      await history.fetch();
+
+      expect(history.unjudged, isTrue);
+      expect(history.nodeError, contains('-32601'));
+      expect(history.attacks, isEmpty);
+    });
+
+    test('a failed read of the own bundle shows its reason, and a good one clears it', () async {
+      var down = true;
+      final history = WithdrawalHistoryProvider(
+        validator: () => ValidatorServiceClient(chain),
+        slot: () => _slot,
+        node: BundleNode(
+          own: () async => down ? throw StateError('node down') : own,
+          lookup: (m6id) async => answers[m6id],
+        ),
+      );
+      var told = 0;
+      history.addListener(() => told++);
+      addTearDown(history.dispose);
+      await pumpEventQueue();
+      expect(history.nodeError, contains('node down'));
+      expect(told, 1);
+
+      down = false;
+      await history.fetch();
+      expect(history.nodeError, isNull);
+      expect(told, 2);
     });
 
     test('the bundle the node builds is the current one before the mainchain sees it', () async {
@@ -582,15 +662,17 @@ void main() {
     });
 
     test('an attack the mainchain stops voting on leaves the alert', () async {
-      answers = {};
+      final other = 'cc' * 32;
+      answers[otherOrder(other)] = {'info': 'Unknown', 'status': 'Submitted'};
+      chain.votes = {attack: 900, other: 1000};
       final history = provider();
       await history.fetch();
-      expect(history.attacks, hasLength(2));
+      expect(history.attacks, [otherOrder(other), otherOrder(attack)], reason: 'most votes first');
 
       chain.tip = 111;
-      chain.votes = {real: 31};
+      chain.votes = {attack: 901};
       await history.fetch();
-      expect(history.attacks, [otherOrder(real)]);
+      expect(history.attacks, [otherOrder(attack)]);
     });
 
     test('a node that stops answering keeps its last verdict', () async {
