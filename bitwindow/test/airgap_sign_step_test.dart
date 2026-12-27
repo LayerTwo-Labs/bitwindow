@@ -30,30 +30,30 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SailButton), findsOneWidget);
-    expect(find.text('Next: import signed').hitTestable(), findsOneWidget);
+    expect(find.text('Next: Import Signed').hitTestable(), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
 
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Copy base64'), findsOneWidget);
+    expect(find.text('Copy Base64'), findsOneWidget);
     expect(find.text('Save .psbt'), findsOneWidget);
     await tester.tapAt(Offset.zero);
     await tester.pump(const Duration(seconds: 1));
 
-    await tester.tap(find.text('Next: import signed').hitTestable());
+    await tester.tap(find.text('Next: Import Signed').hitTestable());
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Or paste signed PSBT (base64)'), findsOneWidget);
-    expect(find.text('Confirm signed'), findsOneWidget);
+    expect(find.text('Or Paste Signed PSBT (Base64)'), findsOneWidget);
+    expect(find.text('Confirm Signed'), findsOneWidget);
 
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Load from file'), findsOneWidget);
+    expect(find.text('Load from File'), findsOneWidget);
     await tester.tapAt(Offset.zero);
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.arrowLeft));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Next: import signed'), findsOneWidget);
+    expect(find.text('Next: Import Signed'), findsOneWidget);
 
     await tester.tap(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.x));
     await tester.pump();
@@ -76,12 +76,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Next: import signed').hitTestable());
+    await tester.tap(find.text('Next: Import Signed').hitTestable());
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Scan signed QR'));
+    await tester.tap(find.text('Scan Signed QR'));
     await tester.pump(const Duration(seconds: 1));
     tester.takeException();
     expect(tester.widget<SailButton>(find.byType(SailButton)).disabled, isTrue);
@@ -91,7 +91,7 @@ void main() {
     tester.takeException();
     expect(tester.widget<SailButton>(find.byType(SailButton)).disabled, isFalse);
 
-    await tester.tap(find.text('Confirm signed').hitTestable());
+    await tester.tap(find.text('Confirm Signed').hitTestable());
     await tester.pump();
     expect(signed, _unsignedPsbt);
   }, skip: !urCameraScanSupported);

@@ -11,6 +11,93 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// Exports an unsigned PSBT, and reads the signed PSBT back.
+class AirgapSignModel extends BaseViewModel {
+  final String unsignedPsbtBase64;
+  final TextEditingController signed = TextEditingController();
+  bool scanning = false;
+  String? failure;
+
+  AirgapSignModel(this.unsignedPsbtBase64);
+
+  late final Uint8List unsignedBytes = base64.decode(unsignedPsbtBase64);
+
+  @override
+  void dispose() {
+    signed.dispose();
+    super.dispose();
+  }
+
+  void setScanning(bool value) {
+    if (scanning != value) {
+      scanning = value;
+      notifyListeners();
+    }
+  }
+
+  /// Saves the unsigned PSBT to a file. False when the user picks no file.
+  Future<bool> saveUnsigned() async {
+    final path = await FilePicker.saveFile(
+      dialogTitle: 'Save Unsigned PSBT',
+      fileName: 'unsigned_${DateTime.now().millisecondsSinceEpoch}.psbt',
+      bytes: unsignedBytes,
+    );
+    return path != null;
+  }
+
+  Future<void> loadSignedFile() async {
+    failure = null;
+    notifyListeners();
+    try {
+      final result = await FilePicker.pickFile(
+        dialogTitle: 'Select Signed PSBT',
+        type: FileType.any,
+      );
+      if (result?.path == null) {
+        return;
+      }
+      final file = File(result!.path!);
+      final bytes = await file.readAsBytes();
+      // A .psbt is raw binary (magic 0x70736274ff); text exports are base64.
+      final isBinary =
+          bytes.length >= 5 &&
+          bytes[0] == 0x70 &&
+          bytes[1] == 0x73 &&
+          bytes[2] == 0x62 &&
+          bytes[3] == 0x74 &&
+          bytes[4] == 0xff;
+      final text = isBinary ? base64.encode(bytes) : utf8.decode(bytes).trim();
+      if (disposed) {
+        return;
+      }
+      signed.text = text;
+      scanning = false;
+    } catch (e) {
+      failure = 'Could not read file: $e';
+    }
+    notifyListeners();
+  }
+
+  void scanned(String psbtBase64) {
+    signed.text = psbtBase64;
+    scanning = false;
+    failure = null;
+    notifyListeners();
+  }
+
+  /// The signed PSBT, or null with [failure] when it is not one.
+  String? confirm() {
+    final text = signed.text.replaceAll(RegExp(r'\s'), '');
+    failure = text.isEmpty
+        ? 'Provide the signed PSBT first'
+        : isBase64Psbt(text)
+        ? null
+        : 'Not a valid base64 PSBT';
+    notifyListeners();
+    return failure == null ? text : null;
+  }
+}
+
 enum _Stage { export, import }
 
 /// Airgap round-trip: export an unsigned PSBT, then ingest the signed PSBT and
@@ -41,17 +128,6 @@ class AirgapSignStep extends StatefulWidget {
 
 class _AirgapSignStepState extends State<AirgapSignStep> {
   _Stage _stage = _Stage.export;
-  final TextEditingController _signedController = TextEditingController();
-  bool _scanning = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _signedController.dispose();
-    super.dispose();
-  }
-
-  Uint8List get _unsignedBytes => base64.decode(widget.unsignedPsbtBase64);
 
   Future<void> _copyUnsigned() async {
     await Clipboard.setData(ClipboardData(text: widget.unsignedPsbtBase64));
@@ -60,129 +136,80 @@ class _AirgapSignStepState extends State<AirgapSignStep> {
     }
   }
 
-  Future<void> _saveUnsigned() async {
-    final path = await FilePicker.saveFile(
-      dialogTitle: 'Save Unsigned PSBT',
-      fileName: 'unsigned_${DateTime.now().millisecondsSinceEpoch}.psbt',
-      bytes: _unsignedBytes,
-    );
-    if (path == null) {
-      return;
-    }
-    if (mounted) {
+  Future<void> _saveUnsigned(AirgapSignModel model) async {
+    if (await model.saveUnsigned() && mounted) {
       showSailToast(context, 'Saved unsigned PSBT', variant: SailToastVariant.success);
     }
   }
 
-  Future<void> _loadSignedFile() async {
-    setState(() => _error = null);
-    try {
-      final result = await FilePicker.pickFile(
-        dialogTitle: 'Select Signed PSBT',
-        type: FileType.any,
-      );
-      if (result?.path == null) {
-        return;
-      }
-      final file = File(result!.path!);
-      final bytes = await file.readAsBytes();
-      // A .psbt is raw binary (magic 0x70736274ff); text exports are base64.
-      final isBinary =
-          bytes.length >= 5 &&
-          bytes[0] == 0x70 &&
-          bytes[1] == 0x73 &&
-          bytes[2] == 0x62 &&
-          bytes[3] == 0x74 &&
-          bytes[4] == 0xff;
-      final text = isBinary ? base64.encode(bytes) : utf8.decode(bytes).trim();
-      setState(() {
-        _signedController.text = text;
-        _scanning = false;
-      });
-    } catch (e) {
-      setState(() => _error = 'Could not read file: $e');
-    }
-  }
-
-  void _onScanned(String psbtBase64) {
-    setState(() {
-      _signedController.text = psbtBase64;
-      _scanning = false;
-      _error = null;
-    });
-    widget.onSigned(psbtBase64);
-  }
-
-  void _confirmSigned() {
-    final signed = _signedController.text.replaceAll(RegExp(r'\s'), '');
-    if (signed.isEmpty) {
-      setState(() => _error = 'Provide the signed PSBT first');
-      return;
-    }
-    if (!isBase64Psbt(signed)) {
-      setState(() => _error = 'Not a valid base64 PSBT');
-      return;
-    }
-    setState(() => _error = null);
-    widget.onSigned(signed);
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ViewModelBuilder<AirgapSignModel>.reactive(
+    viewModelBuilder: () => AirgapSignModel(widget.unsignedPsbtBase64),
+    builder: (context, model, _) => _dialog(context, model),
+  );
+
+  Widget _dialog(BuildContext context, AirgapSignModel model) {
     final export = _stage == _Stage.export;
     return SignDialog(
-      title: 'External signer (airgap)',
+      title: 'External Signer (Airgap)',
       subtitle: export ? 'Show this unsigned PSBT to your signer' : 'Import the signed PSBT',
-      error: _error ?? (export ? null : widget.error),
+      error: model.failure ?? (export ? null : widget.error),
       maxWidth: 560,
       onClose: () async => widget.onCancel(),
       onBack: export
           ? null
-          : () async => setState(() {
-              _stage = _Stage.export;
-              _scanning = false;
-            }),
+          : () async {
+              model.setScanning(false);
+              setState(() => _stage = _Stage.export);
+            },
       busy: widget.busy,
       menuItems: () => export
           ? [
-              sendMenuItem(context, 'Copy base64', () => unawaited(_copyUnsigned())),
-              sendMenuItem(context, 'Save .psbt', () => unawaited(_saveUnsigned())),
+              sendMenuItem(context, 'Copy Base64', () => unawaited(_copyUnsigned())),
+              sendMenuItem(context, 'Save .psbt', () => unawaited(_saveUnsigned(model))),
             ]
           : [
-              if (urCameraScanSupported)
-                sendMenuItem(context, 'Scan signed QR', () => setState(() => _scanning = true)),
-              sendMenuItem(context, 'Load from file', () => unawaited(_loadSignedFile())),
+              if (urCameraScanSupported) sendMenuItem(context, 'Scan Signed QR', () => model.setScanning(true)),
+              sendMenuItem(context, 'Load from File', () => unawaited(model.loadSignedFile())),
             ],
       button: export
           ? SailButton(
-              label: 'Next: import signed',
+              label: 'Next: Import Signed',
               onPressed: () async => setState(() => _stage = _Stage.import),
             )
           : SailButton(
-              label: 'Confirm signed',
+              label: 'Confirm Signed',
               loading: widget.busy,
-              disabled: _scanning,
-              onPressed: () async => _confirmSigned(),
+              disabled: model.scanning,
+              onPressed: () async {
+                if (model.confirm() case final signed?) {
+                  widget.onSigned(signed);
+                }
+              },
             ),
       child: export
-          ? Center(child: AnimatedURQR(psbt: _unsignedBytes))
+          ? Center(child: AnimatedURQR(psbt: model.unsignedBytes))
           : SailColumn(
               spacing: SailStyleValues.padding16,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_scanning) Center(child: URQrScanner(onComplete: _onScanned)),
+                if (model.scanning)
+                  Center(
+                    child: URQrScanner(
+                      onComplete: (psbt) {
+                        model.scanned(psbt);
+                        widget.onSigned(psbt);
+                      },
+                    ),
+                  ),
                 SailTextField(
-                  controller: _signedController,
-                  label: 'Or paste signed PSBT (base64)',
+                  controller: model.signed,
+                  label: 'Or Paste Signed PSBT (Base64)',
                   hintText: 'cHNidP8B...',
                   minLines: 3,
                   maxLines: 6,
                   monospace: true,
-                  onChanged: (_) {
-                    if (_scanning) {
-                      setState(() => _scanning = false);
-                    }
-                  },
+                  onChanged: (_) => model.setScanning(false),
                 ),
               ],
             ),

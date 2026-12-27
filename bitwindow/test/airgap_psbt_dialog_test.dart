@@ -96,10 +96,10 @@ void main() {
   Future<void> confirmSigned(WidgetTester tester, {String signed = _signed}) async {
     await tester.pumpSailPage(const AirgapPsbtDialog(walletId: 'w1', unsignedPsbtBase64: _unsigned));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Next: import signed'));
+    await tester.tap(find.text('Next: Import Signed'));
     await tester.pump(const Duration(seconds: 1));
     await tester.enterText(find.byType(EditableText), signed);
-    await tester.tap(find.text('Confirm signed'));
+    await tester.tap(find.text('Confirm Signed'));
     await tester.pump(const Duration(seconds: 1));
   }
 
@@ -107,7 +107,7 @@ void main() {
     await confirmSigned(tester);
 
     expect(wallet.broadcasts, [('w1', 'raw(combined:$_unsigned+$_signed)')]);
-    expect(notifications.titles, ['Transaction broadcast']);
+    expect(notifications.titles, ['Transaction Broadcast']);
     await tester.pump(const Duration(seconds: 10));
   });
 
@@ -123,7 +123,7 @@ void main() {
 
   void expectImportStepWith(WidgetTester tester, String error, {String signed = _signed}) {
     expect(find.text(error), findsOneWidget);
-    expect(find.text('Confirm signed'), findsOneWidget);
+    expect(find.text('Confirm Signed'), findsOneWidget);
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, signed);
     expect(wallet.broadcasts, isEmpty);
     expect(notifications.titles, isEmpty);
