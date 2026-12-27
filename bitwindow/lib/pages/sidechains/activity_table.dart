@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:bitwindow/models/account_activity.dart';
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/sidechains/account_parts.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
-import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:flutter/services.dart';
@@ -77,7 +77,7 @@ class ActivityTable extends StatelessWidget {
           chainTitleCell(
             icon: accountIconByKey(item.account),
             name: item.title,
-            detail: walletShortId(item.txid),
+            detail: shortId(item.txid),
             copyValue: item.txid,
           ),
           statusTableCell(
@@ -132,7 +132,8 @@ String shortAddress(String value, {int keep = 10}) =>
     value.length <= keep * 2 + 1 ? value : '${value.substring(0, keep)}…${value.substring(value.length - 4)}';
 
 /// The actions of the "…" menu of an activity row.
-List<SailMenuEntity> activityMenuItems(BuildContext context, ActivityItem item) {
+/// [address] replaces the address of [item] in the copy item.
+List<SailMenuEntity> activityMenuItems(BuildContext context, ActivityItem item, {String? address}) {
   Future<void> copy(String text, String what) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (context.mounted) {
@@ -140,16 +141,16 @@ List<SailMenuEntity> activityMenuItems(BuildContext context, ActivityItem item) 
     }
   }
 
-  final address = item.address;
+  final copied = address ?? item.address;
   return [
     SailMenuItem(
       onSelected: () => unawaited(copy(item.txid, 'TXID')),
       child: SailText.primary12('Copy TXID'),
     ),
-    if (address != null)
+    if (copied != null)
       SailMenuItem(
-        onSelected: () => unawaited(copy(address, 'Address')),
-        child: SailText.primary12('Copy address'),
+        onSelected: () => unawaited(copy(copied, 'Address')),
+        child: SailText.primary12('Copy Address'),
       ),
     if (item.account == bitcoinAccountKey) ...[
       SailMenuItem(
@@ -188,10 +189,10 @@ List<MoveStep> moveSteps(ActivityItem item) {
         item.confirmations > 0 ? MoveStepState.done : MoveStepState.current,
       ),
       if (bundle == null)
-        MoveStep('In a bundle', 'Waits for the next bundle', MoveStepState.current)
+        MoveStep('In a Bundle', 'Waits for the next bundle', MoveStepState.current)
       else
         MoveStep(
-          'In bundle ${walletShortId(bundle)}',
+          'In Bundle ${shortId(bundle)}',
           w.bundleHeight == null ? '' : 'At mainchain block ${formatWithThousandSpacers(w.bundleHeight!)}',
           MoveStepState.done,
         ),
@@ -205,7 +206,7 @@ List<MoveStep> moveSteps(ActivityItem item) {
         paid ? MoveStepState.done : (bundle == null ? MoveStepState.next : MoveStepState.current),
       ),
       MoveStep(
-        item.leavesWallet ? 'Paid out to ${shortAddress(item.address ?? '')}' : 'Paid out to your Bitcoin wallet',
+        item.leavesWallet ? 'Paid Out to ${shortAddress(item.address ?? '')}' : 'Paid Out to Your Bitcoin Wallet',
         paid || threshold <= 0 ? '' : 'After the bundle gets ${formatWithThousandSpacers(threshold)} votes',
         paid ? MoveStepState.done : MoveStepState.next,
       ),
@@ -225,7 +226,7 @@ List<MoveStep> moveSteps(ActivityItem item) {
       confirmed ? MoveStepState.done : MoveStepState.current,
     ),
     MoveStep(
-      item.toAccount == bitcoinAccountKey ? 'In your Bitcoin wallet' : 'On ${item.toAccountName}',
+      item.toAccount == bitcoinAccountKey ? 'In Your Bitcoin Wallet' : 'On ${item.toAccountName}',
       credit != null && credit > 0 ? blocksText(credit) : 'After the next ${item.toAccountName} block',
       credit != null && credit > 0 ? MoveStepState.done : (confirmed ? MoveStepState.current : MoveStepState.next),
     ),
@@ -282,7 +283,7 @@ class ActivityReceiptPanel extends StatelessWidget {
             children: [
               SailDetailLine(
                 label: 'From',
-                value: fromSlot == null ? item.accountName : '${item.accountName} · slot $fromSlot',
+                value: fromSlot == null ? item.accountName : '${item.accountName} · Slot $fromSlot',
               ),
               SailDetailLine(
                 label: 'To',
@@ -293,13 +294,13 @@ class ActivityReceiptPanel extends StatelessWidget {
               if (item.time != null) SailDetailLine(label: 'Date', value: formatTime(item.time!)),
               if (item.feeSats > 0)
                 SailDetailLine(
-                  label: item.kind == ActivityKind.withdrawal ? 'Sidechain fee' : 'Deposit fee',
+                  label: item.kind == ActivityKind.withdrawal ? 'Sidechain Fee' : 'Deposit Fee',
                   value: fee(item.feeSats),
                 ),
-              if (item.mainchainFeeSats > 0) SailDetailLine(label: 'Mainchain fee', value: fee(item.mainchainFeeSats)),
+              if (item.mainchainFeeSats > 0) SailDetailLine(label: 'Mainchain Fee', value: fee(item.mainchainFeeSats)),
               SailDetailLine(
                 label: 'TXID',
-                value: walletShortId(item.txid),
+                value: shortId(item.txid),
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: item.txid));
                   if (context.mounted) {
@@ -310,7 +311,7 @@ class ActivityReceiptPanel extends StatelessWidget {
               if ((w?.bundleId, item.slot) case (final bundle?, final slot?))
                 SailDetailLine(
                   label: 'Bundle',
-                  value: walletShortId(bundle),
+                  value: shortId(bundle),
                   onTap: () => showSidechainWithdrawals(slot, bundle),
                 ),
               if (item.note.isNotEmpty) SailDetailLine(label: 'Note', value: item.note, wrap: true),
