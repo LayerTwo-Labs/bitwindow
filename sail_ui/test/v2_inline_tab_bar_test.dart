@@ -76,13 +76,13 @@ void main() {
       expect(trackDecoration.color, theme.colors.formField);
       expect(
         trackDecoration.borderRadius,
-        const BorderRadius.all(Radius.circular(6)),
+        const BorderRadius.all(Radius.circular(12)),
       );
       expect(track.padding, const EdgeInsets.all(3));
 
       final active = _segment(tester, 'Overview')!;
       expect(active.color, theme.colors.backgroundSecondary);
-      expect(active.borderRadius, const BorderRadius.all(Radius.circular(4)));
+      expect(active.borderRadius, const BorderRadius.all(Radius.circular(6)));
       expect(_label(tester, 'Overview').style!.fontWeight, FontWeight.w600);
       expect(_label(tester, 'Overview').style!.color, theme.colors.text);
 
