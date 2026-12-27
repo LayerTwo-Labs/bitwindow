@@ -9,7 +9,7 @@ import 'package:sail_ui/sail_ui.dart';
 import 'phone_regtest/ui.dart';
 
 const _menuItems = [
-  'About bitwindow',
+  'About BitWindow',
   'Change Theme',
   'Edit Home Page',
   'Backup',
@@ -61,12 +61,12 @@ void main() {
       ui.watchLayoutErrors();
       if (find.text('No wallet').evaluate().isNotEmpty) {
         await ui.tap(ui.topmost(find.text('No wallet')));
-        await ui.tapText('Generate wallet');
+        await ui.tapText('Generate Wallet');
         await ui.waitFor(find.text('Continue'));
         await ui.settle(const Duration(seconds: 3));
         await ui.tapText('Continue');
-        await ui.tapText('Skip and create wallet');
-        await ui.tapText('Create without backup');
+        await ui.tapText('Skip and Create Wallet');
+        await ui.tapText('Create Without Backup');
         await ui.waitFor(find.text('wallet1'), timeout: const Duration(minutes: 2));
       }
 

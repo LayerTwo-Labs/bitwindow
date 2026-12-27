@@ -1,19 +1,19 @@
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/providers/mempool_provider.dart';
+import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:bitwindow/widgets/homepage_widget_catalog.dart';
 import 'package:bitwindow/widgets/mempool_widget.dart';
-import 'package:bitwindow/widgets/peers_table_widget.dart';
-import 'package:bitwindow/providers/mempool_provider.dart';
-import 'package:bitwindow/providers/news_provider.dart';
-import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart' show Peer;
 import 'package:bitwindow/widgets/network_stats_widget.dart';
+import 'package:bitwindow/widgets/peers_table_widget.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart' show Peer;
 
 import 'test_utils.dart';
 
@@ -137,11 +137,11 @@ void main() {
       expect(find.byType(SailStatList), findsOneWidget);
       expect(find.byType(SailStatRow), findsNWidgets(4));
       expect(find.byType(SailCardStats), findsNothing);
-      final title = tester.getRect(find.text('New transactions'));
+      final title = tester.getRect(find.text('New Transactions'));
       final value = tester.getRect(find.text('18402'));
-      expect(tester.getRect(find.text('Last 24 hours').first).top, greaterThanOrEqualTo(title.bottom));
+      expect(tester.getRect(find.text('Last 24 Hours').first).top, greaterThanOrEqualTo(title.bottom));
       expect(value.left, greaterThan(title.right));
-      expect(tester.getRect(find.text('Number of blocks')).top, greaterThan(title.bottom));
+      expect(tester.getRect(find.text('Number of Blocks')).top, greaterThan(title.bottom));
       expect(tester.takeException(), isNull);
     });
 

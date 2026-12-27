@@ -19,7 +19,7 @@ void main() {
       Topic(topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true),
       Topic(topic: 'd3d3d3d3', name: 'Drivechain Dev', confirmed: false, txid: 'ab' * 32),
     ];
-    await tester.pumpSailPage(SizedBox(width: width, child: const ManageNewsSubscriptionsView()));
+    await tester.pumpClassicPage(SizedBox(width: width, child: const ManageNewsSubscriptionsView()));
     await tester.tap(find.text(tab));
     await tester.pumpAndSettle();
   }
