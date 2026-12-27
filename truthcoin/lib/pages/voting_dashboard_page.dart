@@ -6,9 +6,10 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/voting.dart';
-import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade;
 import 'package:truthcoin/providers/voting_provider.dart';
+import 'package:truthcoin/widgets/confirm_trade.dart';
 import 'package:truthcoin/widgets/market_stat_tile.dart';
+import 'package:truthcoin/widgets/modern/modern_voting.dart';
 import 'package:truthcoin/widgets/send_votecoin_card.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 import 'package:truthcoin/widgets/voting_simulator_dialog.dart';
@@ -27,6 +28,18 @@ const double _tableHeight = 320;
 /// A category with more options than this answers from a dropdown.
 const int _maxOptionSegments = 3;
 
+const String votingHelp =
+    'Votecoin holders answer the decisions of each period. Answers that match the consensus earn Votecoin.';
+const String answerHelp = 'Answer what really happened. Pick Inconclusive when a question has no clear answer.';
+const String noVoteWeight = 'This address holds no Votecoin, so its ballot has no weight.';
+
+/// How a voter answers [decision].
+String answerKind(DecisionSummary decision) => decision.isScaled
+    ? 'number'
+    : decision.isCategory
+    ? 'choice'
+    : 'yes or no';
+
 /// What the main column shows.
 enum VotingTab { vote, votes, decisions }
 
@@ -40,6 +53,8 @@ class VotingDashboardPage extends StatelessWidget {
       viewModelBuilder: () => VotingDashboardViewModel(),
       onViewModelReady: (model) => model.init(),
       builder: (context, model, child) {
+        if (!context.sailTheme.isClassic) return VotingView(model: model);
+
         if (model.isLoading && model.currentPeriod == null) {
           return QtPage(
             child: Center(
@@ -73,8 +88,8 @@ class VotingDashboardPage extends StatelessWidget {
                         Segments<VotingTab>(
                           items: [
                             (VotingTab.vote, model.decisionCount > 0 ? 'Vote · ${model.decisionCount}' : 'Vote'),
-                            (VotingTab.votes, 'Your votes'),
-                            (VotingTab.decisions, 'Your decisions'),
+                            (VotingTab.votes, 'Your Votes'),
+                            (VotingTab.decisions, 'Your Decisions'),
                           ],
                           value: model.tab,
                           onChanged: model.setTab,
@@ -156,8 +171,8 @@ class _HeadCard extends StatelessWidget {
     final period = model.currentPeriod;
 
     return PageHeadCard(
-      title: 'Oracle voting',
-      subtitle: 'Votecoin holders answer the decisions of each period. Answers that match the consensus earn Votecoin.',
+      title: 'Oracle Voting',
+      subtitle: votingHelp,
       extra: [
         if (period != null)
           Wrap(
@@ -170,7 +185,7 @@ class _HeadCard extends StatelessWidget {
                 tone: period.isActive ? SailStatusTone.success : SailStatusTone.neutral,
               ),
               if (model.closesIn case final closes?)
-                SailText.secondary12(model.slotStatus?.isTestingMode == true ? '$closes · test node' : closes),
+                SailText.secondary12(model.slotStatus?.isTestingMode == true ? '$closes · Test node' : closes),
             ],
           ),
       ],
@@ -186,12 +201,12 @@ class _HeadCard extends StatelessWidget {
           caption: 'your share of all vote weight',
         ),
         HeadStat(
-          label: 'Answers counted',
+          label: 'Answers Counted',
           value: '${voter?.totalVotes ?? 0}',
           caption: 'in ${voter?.periodsActive ?? 0} period${voter?.periodsActive == 1 ? '' : 's'}',
         ),
         HeadStat(
-          label: 'Period turnout',
+          label: 'Period Turnout',
           value: period?.stats.participationPercent ?? '0%',
           caption: period == null
               ? 'no period data'
@@ -212,8 +227,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final period = model.currentPeriod;
 
-    const subtitle =
-        'Votecoin holders answer the decisions of each period. Answers that match the consensus earn Votecoin.';
+    const subtitle = votingHelp;
     final badge = period == null
         ? null
         : SailBadge(
@@ -237,7 +251,7 @@ class _Header extends StatelessWidget {
         children: [
           SailColumn(
             spacing: SailStyleValues.padding04,
-            children: [SailText.primary20('Oracle voting', bold: true), SailText.secondary13(subtitle)],
+            children: [SailText.primary20('Oracle Voting', bold: true), SailText.secondary13(subtitle)],
           ),
           SailRow(
             spacing: SailStyleValues.padding08,
@@ -259,7 +273,7 @@ class _Header extends StatelessWidget {
         SailColumn(
           spacing: SailStyleValues.padding04,
           children: [
-            SailText.primary24('Oracle voting', bold: true),
+            SailText.primary24('Oracle Voting', bold: true),
             SailText.secondary13(subtitle),
           ],
         ),
@@ -294,12 +308,12 @@ class _StatTiles extends StatelessWidget {
           caption: 'your share of all vote weight',
         ),
         MarketStatTile(
-          label: 'Answers counted',
+          label: 'Answers Counted',
           value: '${voter?.totalVotes ?? 0}',
           caption: 'in ${voter?.periodsActive ?? 0} period${voter?.periodsActive == 1 ? '' : 's'}',
         ),
         MarketStatTile(
-          label: 'Period turnout',
+          label: 'Period Turnout',
           value: period?.stats.participationPercent ?? '0%',
           caption: period == null
               ? 'no period data'
@@ -323,8 +337,7 @@ class _DecisionsCard extends StatelessWidget {
     final theme = SailTheme.of(context);
     final period = model.currentPeriod;
     final decisions = period?.decisions ?? [];
-    final next = model.nextPeriod;
-    final upcoming = decisions.isEmpty ? next?.decisions ?? const <DecisionSummary>[] : const <DecisionSummary>[];
+    final upcoming = model.upcoming;
 
     Widget row(DecisionSummary decision) => _DecisionRow(
       decision: decision,
@@ -336,14 +349,8 @@ class _DecisionsCard extends StatelessWidget {
     final divider = Container(height: 1, color: theme.colors.divider);
 
     return SailCard(
-      title: period == null ? 'Decisions' : 'Decisions in period ${period.periodId}',
-      subtitle: decisions.isNotEmpty
-          ? 'Answer what really happened. Pick Inconclusive when a question has no clear answer.'
-          : upcoming.isEmpty
-          ? 'Nothing to answer in this period.'
-          : 'Nothing to answer in this period. Voting on the ${upcoming.length} '
-                'decision${upcoming.length == 1 ? '' : 's'} of period ${next!.periodId} '
-                '${model.opensIn ?? 'opens when this period ends'}.',
+      title: period == null ? 'Decisions' : 'Decisions in Period ${period.periodId}',
+      subtitle: decisions.isNotEmpty ? answerHelp : model.nothingToAnswer,
       widgetHeaderEnd: decisions.isEmpty
           ? null
           : SailText.secondary13('${model.pendingVotesCount} of ${decisions.length} answered'),
@@ -355,11 +362,7 @@ class _DecisionsCard extends StatelessWidget {
                   SailDetailLine(
                     wrap: true,
                     label: decision.question,
-                    value: decision.isScaled
-                        ? 'number'
-                        : decision.isCategory
-                        ? 'choice'
-                        : 'yes or no',
+                    value: answerKind(decision),
                   ),
               ],
             )
@@ -485,19 +488,12 @@ class _RevealCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final period = model.revealPeriod!;
     final revealed = model.revealed;
     final canReveal = model.canReveal;
 
     return SailCard(
-      title: revealed ? 'Ballot revealed' : 'Reveal your ballot',
-      subtitle: revealed
-          ? 'Your answers for period ${period.periodId} now count.'
-          : canReveal && model.autoReveal == true
-          ? 'Period ${period.periodId} has closed. Your ballot is revealed for you shortly, or reveal it now.'
-          : canReveal
-          ? 'Period ${period.periodId} has closed. A sealed ballot counts only after you reveal it.'
-          : 'Period ${period.periodId} has closed. This wallet sealed no ballot in it, so there is nothing to reveal.',
+      title: model.revealTitle,
+      subtitle: model.revealText,
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -506,7 +502,7 @@ class _RevealCard extends StatelessWidget {
           if (!revealed)
             SailButton(
               plainLabel: true,
-              label: 'Reveal ballot',
+              label: 'Reveal Ballot',
               loading: model.isRevealing,
               disabled: !canReveal,
               onPressed: () async => model.reveal(context),
@@ -534,13 +530,13 @@ class _BallotCard extends StatelessWidget {
     final left = total - model.pendingVotesCount;
 
     return SailCard(
-      title: 'Your ballot',
+      title: 'Your Ballot',
       error: model.voterAddressError,
       widgetHeaderEnd: address == null
           ? null
           : SailRowMenuButton(
               items: () => [
-                menuItem('Copy voter address', () => unawaited(Clipboard.setData(ClipboardData(text: address)))),
+                menuItem('Copy Voter Address', () => unawaited(Clipboard.setData(ClipboardData(text: address)))),
               ],
             ),
       child: SailColumn(
@@ -548,7 +544,7 @@ class _BallotCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (model.voters.length > 1) ...[
-            SailText.secondary12('Vote as'),
+            SailText.secondary12('Vote As'),
             SailDropdownButton<String>(
               value: model.voterAddress,
               items: [
@@ -587,13 +583,13 @@ class _BallotCard extends StatelessWidget {
               SailDetailLine(wrap: true, label: 'Answered', value: '${model.pendingVotesCount} of $total'),
               SailDetailLine(
                 wrap: true,
-                label: 'Vote weight',
+                label: 'Vote Weight',
                 value: '${formatVotecoin(voter?.votecoinBalance ?? 0)} Votecoin',
               ),
               if (model.voters.length <= 1)
                 SailDetailLine(
                   wrap: true,
-                  label: 'Voter address',
+                  label: 'Voter Address',
                   value: address == null ? 'none yet' : model.short(address),
                 ),
             ],
@@ -601,55 +597,38 @@ class _BallotCard extends StatelessWidget {
           if (voter != null && !voter.isRegistered)
             const SailAlert(
               variant: SailAlertVariant.warning,
-              description: 'This address holds no Votecoin, so its ballot has no weight.',
+              description: noVoteWeight,
             ),
           if (model.sealed)
             SailAlert(
               variant: SailAlertVariant.success,
-              title: 'Ballot sealed',
-              description: model.autoReveal == true
-                  ? 'This period has your ballot. It is revealed for you when the period ends.'
-                  : 'This period has your ballot. Come back when the period ends to reveal it, or it does not count.',
+              title: 'Ballot Sealed',
+              description: model.sealedText,
             ),
           if (!model.sealed && left > 0 && model.pendingVotesCount > 0)
             SailButton(
               plainLabel: true,
-              label: 'Rest inconclusive',
+              label: 'Rest Inconclusive',
               variant: ButtonVariant.secondary,
               onPressed: () async => model.fillInconclusive(),
             ),
           if (!model.sealed)
             SailButton(
               plainLabel: true,
-              label: 'Submit ballot',
+              label: 'Submit Ballot',
               loading: model.isSubmitting,
               disabled: !model.canSubmit,
-              onPressed: () async {
-                final confirmed = await confirmTrade(
-                  context,
-                  title: 'Submit ballot',
-                  action: 'Submit',
-                  rows: model.ballotSummary,
-                );
-                if (confirmed && context.mounted) await model.submitVotes(context);
-              },
+              onPressed: () async => model.submitBallot(context),
             ),
           SailCheckbox(
-            label: 'Auto reveal',
+            label: 'Auto Reveal',
             value: model.autoReveal ?? false,
             onChanged: (value) => unawaited(model.setAutoReveal(value)),
           ),
           if (model.autoRevealReadError case final error?) SailInlineError(error),
           if (model.autoRevealError != null) SailInlineError(model.autoRevealError!),
           SailText.secondary12('Reveals each sealed ballot of this wallet once its period closes.'),
-          if (!model.sealed)
-            SailText.secondary12(
-              total == 0
-                  ? 'Nothing to answer in this period.'
-                  : left > 0
-                  ? 'A ballot answers every decision of the period. $left to go.'
-                  : 'The ballot stays sealed until the period ends. It counts once it is revealed.',
-            ),
+          if (!model.sealed) SailText.secondary12(model.ballotNote),
         ],
       ),
     );
@@ -677,7 +656,7 @@ class _YourDecisionsCard extends StatelessWidget {
           getRowId: (index) => decisions[index].slotIdHex,
           headerBuilder: (context) => const [
             SailTableHeaderCell(name: 'Question'),
-            SailTableHeaderCell(name: 'Voted in'),
+            SailTableHeaderCell(name: 'Voted In'),
             SailTableHeaderCell(name: 'State'),
           ],
           rowBuilder: (context, row, selected) {
@@ -723,7 +702,7 @@ class _YourVotesCard extends StatelessWidget {
           getRowId: (index) => '${votes[index].decisionId}-${votes[index].periodId}',
           headerBuilder: (context) => const [
             SailTableHeaderCell(name: 'Question'),
-            SailTableHeaderCell(name: 'Your vote'),
+            SailTableHeaderCell(name: 'Your Vote'),
             SailTableHeaderCell(name: 'Consensus'),
             SailTableHeaderCell(name: 'Period'),
           ],
@@ -873,6 +852,44 @@ class VotingDashboardViewModel extends BaseViewModel {
   bool get revealed => _votingProvider.revealedBallots.contains(_revealBallot);
   bool get isRevealing => revealPeriod != null && _votingProvider.isRevealing(revealPeriod!.periodId, voterAddress);
 
+  String get revealTitle => revealed ? 'Ballot Revealed' : 'Reveal Your Ballot';
+
+  /// What the closed period waits for.
+  String get revealText {
+    final id = revealPeriod?.periodId;
+    if (revealed) return 'Your answers for period $id now count.';
+    if (!canReveal) {
+      return 'Period $id has closed. This wallet sealed no ballot in it, so there is nothing to reveal.';
+    }
+    return autoReveal == true
+        ? 'Period $id has closed. Your ballot is revealed for you shortly, or reveal it now.'
+        : 'Period $id has closed. A sealed ballot counts only after you reveal it.';
+  }
+
+  /// The decisions of the next period, while the current one has none.
+  List<DecisionSummary> get upcoming => decisionCount > 0 ? const [] : nextPeriod?.decisions ?? const [];
+
+  String get nothingToAnswer {
+    final count = upcoming.length;
+    if (count == 0) return 'Nothing to answer in this period.';
+    return 'Nothing to answer in this period. Voting on the $count '
+        'decision${count == 1 ? '' : 's'} of period ${nextPeriod!.periodId} '
+        '${opensIn ?? 'opens when this period ends'}.';
+  }
+
+  String get sealedText => autoReveal == true
+      ? 'This period has your ballot. It is revealed for you when the period ends.'
+      : 'This period has your ballot. Come back when the period ends to reveal it, or it does not count.';
+
+  /// What the ballot still waits for.
+  String get ballotNote {
+    final left = decisionCount - pendingVotesCount;
+    if (decisionCount == 0) return 'Nothing to answer in this period.';
+    return left > 0
+        ? 'A ballot answers every decision of the period. $left to go.'
+        : 'The ballot stays sealed until the period ends. It counts once it is revealed.';
+  }
+
   bool? get autoReveal => _votingProvider.autoReveal;
   String? get autoRevealReadError => _votingProvider.autoRevealReadError;
   String? get saveError => _votingProvider.saveError;
@@ -892,9 +909,9 @@ class VotingDashboardViewModel extends BaseViewModel {
   VotingPeriodFull? nextPeriod;
 
   /// When voting on [nextPeriod] opens: "opens in 6 blocks".
-  String? get opensIn => closesIn?.replaceFirst('closes', 'opens');
+  String? get opensIn => closesIn?.replaceFirst('Closes', 'opens');
 
-  /// How long the current period stays open: "closes in 2d 4h". A test node counts periods in blocks.
+  /// How long the current period stays open: "Closes in 2d 4h". A test node counts periods in blocks.
   String? get closesIn {
     final period = currentPeriod;
     if (period == null || period.endTime <= 0) return null;
@@ -902,14 +919,14 @@ class VotingDashboardViewModel extends BaseViewModel {
       final tip = tipHeight;
       if (tip == null) return null;
       final blocks = period.endTime - tip;
-      if (blocks <= 0) return 'voting has closed';
-      return 'closes in $blocks block${blocks == 1 ? '' : 's'}';
+      if (blocks <= 0) return 'Voting has closed';
+      return 'Closes in $blocks block${blocks == 1 ? '' : 's'}';
     }
     final left = DateTime.fromMillisecondsSinceEpoch(period.endTime * 1000).difference(DateTime.now());
-    if (left.isNegative) return 'voting has closed';
-    if (left.inDays > 0) return 'closes in ${left.inDays}d ${left.inHours % 24}h';
-    if (left.inHours > 0) return 'closes in ${left.inHours}h ${left.inMinutes % 60}m';
-    return 'closes in ${left.inMinutes + 1}m';
+    if (left.isNegative) return 'Voting has closed';
+    if (left.inDays > 0) return 'Closes in ${left.inDays}d ${left.inHours % 24}h';
+    if (left.inHours > 0) return 'Closes in ${left.inHours}h ${left.inMinutes % 60}m';
+    return 'Closes in ${left.inMinutes + 1}m';
   }
 
   /// One line per decision for the confirm step.
@@ -920,7 +937,7 @@ class VotingDashboardViewModel extends BaseViewModel {
           decision.question,
           switch (getPendingVote(decision.slotIdHex)) {
             null => 'Inconclusive',
-            final value => _voteLabel(decision, value),
+            final value => voteLabel(decision, value),
           },
         ),
   ];
@@ -1132,6 +1149,18 @@ class VotingDashboardViewModel extends BaseViewModel {
     return _votingProvider.getPendingVote(decisionId);
   }
 
+  /// Shows the answers for a last check, then sends the ballot.
+  Future<void> submitBallot(BuildContext context) async {
+    final confirmed = await confirmTrade(
+      context,
+      title: 'Submit Ballot',
+      action: 'Submit',
+      rows: ballotSummary,
+      note: 'Check your answers before you send the ballot to the chain.',
+    );
+    if (confirmed && context.mounted) await submitVotes(context);
+  }
+
   Future<void> submitVotes(BuildContext context) async {
     if (!canSubmit) return;
 
@@ -1179,12 +1208,16 @@ class YourVote {
   final String consensus;
   final int periodId;
 
+  /// The consensus of the decision is known.
+  final bool isResolved;
+
   YourVote({
     required this.decisionId,
     required this.question,
     required this.yourVote,
     required this.consensus,
     required this.periodId,
+    this.isResolved = false,
   });
 
   factory YourVote.from(VoteInfo vote, VotingPeriodFull? period) {
@@ -1195,14 +1228,16 @@ class YourVote {
     return YourVote(
       decisionId: vote.decisionId,
       question: decision?.question ?? '',
-      yourVote: _voteLabel(decision, vote.voteValue),
-      consensus: outcome == null ? 'not resolved yet' : _voteLabel(decision, outcome),
+      yourVote: voteLabel(decision, vote.voteValue),
+      consensus: outcome == null ? 'not resolved yet' : voteLabel(decision, outcome),
       periodId: vote.periodId,
+      isResolved: outcome != null,
     );
   }
 }
 
-String _voteLabel(DecisionSummary? decision, double value) {
+/// The words for a vote of [value] on [decision].
+String voteLabel(DecisionSummary? decision, double value) {
   if (decision != null && decision.isCategory) {
     final index = value.round();
     if (index == value && index >= 0 && index < decision.categoryOptions.length) {

@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/simulation.dart';
+import 'package:truthcoin/providers/simulator_provider.dart';
 import 'package:truthcoin/widgets/option_label_fields.dart';
 import 'package:truthcoin/widgets/voting_simulator_dialog.dart';
-import 'package:truthcoin/providers/simulator_provider.dart';
 
 import '../mocks/mock_truthcoin_rpc.dart';
 import '../providers/simulator_provider_test.dart' show answer;
@@ -65,7 +65,7 @@ void main() {
 
   testWidgets('a categorical decision keeps a comma in an option', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Add decision'));
+    await tester.tap(find.text('Add Decision'));
     // The button spins while the dialog is open, so the page never settles.
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Categorical'));
@@ -84,7 +84,7 @@ void main() {
     await open(tester);
     final voters = sim.scenario.voters.length;
 
-    await tester.tap(find.text('Add voter'));
+    await tester.tap(find.text('Add Voter'));
     await tester.pumpAndSettle();
 
     expect(sim.scenario.voters.length, voters + 1);
@@ -94,28 +94,28 @@ void main() {
 
   testWidgets('Next period draws the reputation of each round', (tester) async {
     await open(tester);
-    expect(find.text('Reputation at the start of each period'), findsNothing);
+    expect(find.text('Reputation at the Start of Each Period'), findsNothing);
 
-    await tester.tap(find.text('Submit period 1'));
+    await tester.tap(find.text('Submit Period 1'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Reputation at the start of each period'), findsOneWidget);
+    expect(find.text('Reputation at the Start of Each Period'), findsOneWidget);
     expect(sim.rounds, hasLength(2));
-    expect(find.text('Submit period 2'), findsOneWidget);
+    expect(find.text('Submit Period 2'), findsOneWidget);
 
     await tester.tap(find.text('Fill'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Same as last period'));
+    await tester.tap(find.text('Same as Last Period'));
     await tester.pumpAndSettle();
     expect(sim.scenario.votes, sim.lastVotes);
 
     // Kept reputation shows as a percentage, not in units.
     expect(find.text('${sim.scenario.units.first}'), findsNothing);
 
-    await tester.tap(find.text('Back to period 1'));
+    await tester.tap(find.text('Back to Period 1'));
     await tester.pumpAndSettle();
-    expect(find.text('Submit period 1'), findsOneWidget);
-    expect(find.text('Back to period 1'), findsNothing);
+    expect(find.text('Submit Period 1'), findsOneWidget);
+    expect(find.text('Back to Period 1'), findsNothing);
     expect(sim.rounds, isEmpty);
   });
 
@@ -129,14 +129,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await fill('Last voter disagrees');
+    await fill('Last Voter Disagrees');
     expect(sim.scenario.votes.first, isNot(sim.scenario.votes.last));
     expect(sim.scenario.votes[0], sim.scenario.votes[1]);
 
-    await fill('Clear votes');
+    await fill('Clear Votes');
     expect(sim.hasVotes, isFalse);
     final before = sim.rounds.length;
-    await tester.tap(find.text('Submit period 1'));
+    await tester.tap(find.text('Submit Period 1'));
     await tester.pumpAndSettle();
     expect(sim.rounds.length, before);
   });
@@ -156,12 +156,12 @@ void main() {
 
   testWidgets('Presets fits a preset to the voters present', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Add voter'));
+    await tester.tap(find.text('Add Voter'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Presets'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('51% liars'));
+    await tester.tap(find.text('51% Liars'));
     await tester.pumpAndSettle();
 
     expect(sim.scenario.voters.length, 5);
@@ -170,18 +170,18 @@ void main() {
 
   testWidgets('Set reveal blocks shows the column and edits a height', (tester) async {
     await open(tester);
-    expect(find.text('Reveal block'), findsNothing);
+    expect(find.text('Reveal Block'), findsNothing);
 
     await tester.tap(find.byType(SailRowMenuButton).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Set reveal blocks'));
+    await tester.tap(find.text('Set Reveal Blocks'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Reveal block'), findsOneWidget);
+    expect(find.text('Reveal Block'), findsOneWidget);
     await tester.enterText(find.widgetWithText(SailTextField, '1').first, '7');
     await tester.pumpAndSettle();
     expect(sim.scenario.voters.first.revealHeight, 7);
-    expect(find.text('Reveal block'), findsOneWidget);
+    expect(find.text('Reveal Block'), findsOneWidget);
   });
 
   testWidgets('a node without vote_simulate shows one card', (tester) async {
