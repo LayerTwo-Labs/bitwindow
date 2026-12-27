@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+/// The style and the mode of [theme], such as "BitWindow · Light".
+String appearanceText(SailThemeData theme) =>
+    '${sailBundleFor(theme.style).displayName} · ${theme.isLightMode() ? 'Light' : 'Dark'}';
 
 /// Appearance section shared by every app.
 class SettingsAppearance extends StatefulWidget {
@@ -36,58 +42,45 @@ class _SettingsAppearanceState extends State<SettingsAppearance> {
         SailSettingsGroup(
           title: 'Theme',
           children: [
-            SailSettingsRow(
-              label: 'Mode',
-              description: 'Switch between light and dark',
-              trailing: ToggleThemeButton(),
-            ),
-            SailSettingsRow(
+            if (context.sailTheme.isClassic)
+              SailSettingsRow(label: _modeLabel, description: _modeDescription, trailing: ToggleThemeButton())
+            else
+              const _ModeSelect(),
+            SailSettingsSelect<SailThemeStyle>(
               label: 'Style',
               description: 'Applies to all clients',
-              trailing: SailDropdownButton<SailThemeStyle>(
-                value: sailBundleForId(_settingsProvider.bitwindowSettings.themeStyle).style,
-                items: sailThemeBundles.values
-                    .map((b) => SailDropdownItem<SailThemeStyle>(value: b.style, label: b.displayName))
-                    .toList(),
-                onChanged: (SailThemeStyle? newValue) async {
-                  if (newValue != null) {
-                    await _settingsProvider.updateThemeStyle(newValue);
-                    if (context.mounted) {
-                      await SailApp.of(context).loadStyle(newValue);
-                    }
-                  }
-                },
-              ),
+              value: sailBundleForId(_settingsProvider.bitwindowSettings.themeStyle).style,
+              options: {for (final bundle in sailThemeBundles.values) bundle.style: bundle.displayName},
+              onChanged: (style) async {
+                await _settingsProvider.updateThemeStyle(style);
+                if (context.mounted) {
+                  await SailApp.of(context).loadStyle(style);
+                }
+              },
             ),
           ],
         ),
         SailSettingsGroup(
           title: 'Text',
           children: [
-            SailSettingsRow(
+            SailSettingsSelect<SailFontValues>(
               label: 'Font',
-              trailing: SailDropdownButton<SailFontValues>(
-                value: _settingsProvider.font,
-                items: [
-                  SailDropdownItem<SailFontValues>(
-                    value: SailFontValues.inter,
-                    label: SailTheme.of(context).chrome.sansName,
-                  ),
-                  SailDropdownItem<SailFontValues>(value: SailFontValues.ibmMono, label: 'IBM Plex Mono'),
-                ],
-                onChanged: (SailFontValues? newValue) async {
-                  if (newValue != null) {
-                    await _settingsProvider.updateFont(newValue);
-                    if (context.mounted) {
-                      await SailApp.of(context).loadFont(newValue);
-                    }
-                  }
-                },
-              ),
+              value: _settingsProvider.font,
+              options: {
+                SailFontValues.inter: SailTheme.of(context).chrome.sansName,
+                SailFontValues.ibmMono: 'IBM Plex Mono',
+              },
+              onChanged: (font) async {
+                await _settingsProvider.updateFont(font);
+                if (context.mounted) {
+                  await SailApp.of(context).loadFont(font);
+                }
+              },
             ),
             SailSettingsRow(
               label: 'Size',
               description: 'Scales text across the whole app',
+              wideTrailing: true,
               trailing: FontSizeSlider(settingsProvider: _settingsProvider),
             ),
           ],
@@ -95,25 +88,70 @@ class _SettingsAppearanceState extends State<SettingsAppearance> {
         SailSettingsGroup(
           title: 'Amounts',
           children: [
-            SailSettingsRow(
-              label: 'Bitcoin unit',
-              description: 'How the app displays bitcoin amounts',
-              trailing: SailDropdownButton<BitcoinUnit>(
-                value: _settingsProvider.bitcoinUnit,
-                items: [
-                  SailDropdownItem<BitcoinUnit>(value: BitcoinUnit.btc, label: activeTicker.symbol),
-                  SailDropdownItem<BitcoinUnit>(value: BitcoinUnit.sats, label: activeTicker.subunitLabel),
-                ],
-                onChanged: (BitcoinUnit? newValue) async {
-                  if (newValue != null) {
-                    await _settingsProvider.updateBitcoinUnit(newValue);
-                  }
-                },
-              ),
+            SailSettingsSelect<BitcoinUnit>(
+              label: 'Unit',
+              description: 'How the app shows amounts',
+              value: _settingsProvider.bitcoinUnit,
+              options: {BitcoinUnit.btc: activeTicker.symbol, BitcoinUnit.sats: activeTicker.subunitLabel},
+              onChanged: _settingsProvider.updateBitcoinUnit,
             ),
           ],
         ),
       ],
     );
   }
+}
+
+const _modeLabel = 'Mode';
+const _modeDescription = 'Switch between light and dark';
+
+/// Selects the light mode, the dark mode, or the mode of the system.
+class _ModeSelect extends StatefulWidget {
+  const _ModeSelect();
+
+  @override
+  State<_ModeSelect> createState() => _ModeSelectState();
+}
+
+class _ModeSelectState extends State<_ModeSelect> {
+  final _settings = GetIt.I.get<ClientSettings>();
+  SailThemeValues? _mode;
+  SailThemeValues? _shown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = context.sailTheme.type;
+    if (shown != _shown) {
+      _shown = shown;
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final stored = await _settings.getValue(ThemeSetting());
+    if (mounted) {
+      setState(() => _mode = stored.value);
+    }
+  }
+
+  Future<void> _select(SailThemeValues mode) async {
+    final app = SailApp.of(context);
+    setState(() => _mode = mode);
+    await _settings.setValue(ThemeSetting().withValue(mode));
+    await app.loadTheme(mode);
+  }
+
+  @override
+  Widget build(BuildContext context) => SailSettingsSelect<SailThemeValues>(
+    label: _modeLabel,
+    description: _modeDescription,
+    value: _mode,
+    options: const {
+      SailThemeValues.light: 'Light',
+      SailThemeValues.dark: 'Dark',
+      SailThemeValues.system: 'System',
+    },
+    onChanged: _select,
+  );
 }
