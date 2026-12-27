@@ -68,11 +68,11 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Open configurator'), findsNothing);
+    expect(find.text('Open Configurator'), findsNothing);
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pumpAndSettle();
-    expect(find.text('Open configurator'), findsOneWidget);
-    expect(find.text('Wipe and reinstall'), findsOneWidget);
+    expect(find.text('Open Configurator'), findsOneWidget);
+    expect(find.text('Wipe and Reinstall'), findsOneWidget);
     expect(find.text('Open conf configurator'), findsNothing);
   });
 
@@ -102,8 +102,8 @@ void main() {
     expect(find.text('Remote validator'), findsOneWidget);
     expect(find.text('Repository'), findsOneWidget);
     expect(find.text('Version'), findsNothing);
-    expect(find.text('Installed at'), findsNothing);
-    expect(find.text('Download file'), findsNothing);
+    expect(find.text('Installed At'), findsNothing);
+    expect(find.text('Download File'), findsNothing);
     expect(find.text('Paths'), findsNothing);
     expect(find.byType(SailRowMenuButton), findsNothing, reason: 'a remote daemon offers no actions');
   });
@@ -113,11 +113,11 @@ void main() {
 
     expect(find.text('Remote validator'), findsNothing);
     expect(find.text('Version'), findsOneWidget);
-    expect(find.text('Installed at'), findsOneWidget);
+    expect(find.text('Installed At'), findsOneWidget);
     expect(find.text('Paths'), findsOneWidget);
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pumpAndSettle();
-    expect(find.text('Wipe and reinstall'), findsOneWidget);
+    expect(find.text('Wipe and Reinstall'), findsOneWidget);
   });
 
   for (final (phone, titleSize, labelWidth) in [(true, 16.0, 112.0), (false, 16.0, 150.0)]) {
