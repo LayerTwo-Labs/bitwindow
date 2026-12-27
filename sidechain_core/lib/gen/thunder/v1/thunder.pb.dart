@@ -2557,6 +2557,8 @@ class SidechainWalletTransaction extends $pb.GeneratedMessage {
     $fixnum.Int64? blockTime,
     $core.bool? confirmed,
     $core.int? vout,
+    $core.bool? isDeposit,
+    $core.bool? isWithdrawal,
   }) {
     final result = SidechainWalletTransaction._();
     if (txid != null) result.txid = txid;
@@ -2566,6 +2568,8 @@ class SidechainWalletTransaction extends $pb.GeneratedMessage {
     if (blockTime != null) result.blockTime = blockTime;
     if (confirmed != null) result.confirmed = confirmed;
     if (vout != null) result.vout = vout;
+    if (isDeposit != null) result.isDeposit = isDeposit;
+    if (isWithdrawal != null) result.isWithdrawal = isWithdrawal;
     return result;
   }
 
@@ -2588,6 +2592,8 @@ class SidechainWalletTransaction extends $pb.GeneratedMessage {
     ..aInt64(5, _omitFieldNames ? '' : 'blockTime')
     ..aOB(6, _omitFieldNames ? '' : 'confirmed')
     ..aI(7, _omitFieldNames ? '' : 'vout', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(8, _omitFieldNames ? '' : 'isDeposit')
+    ..aOB(9, _omitFieldNames ? '' : 'isWithdrawal')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2675,6 +2681,26 @@ class SidechainWalletTransaction extends $pb.GeneratedMessage {
   $core.bool hasVout() => $_has(6);
   @$pb.TagNumber(7)
   void clearVout() => $_clearField(7);
+
+  /// True for a mainchain deposit, whose txid is a mainchain txid.
+  @$pb.TagNumber(8)
+  $core.bool get isDeposit => $_getBF(7);
+  @$pb.TagNumber(8)
+  set isDeposit($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasIsDeposit() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearIsDeposit() => $_clearField(8);
+
+  /// True when the wallet sends coins to the mainchain.
+  @$pb.TagNumber(9)
+  $core.bool get isWithdrawal => $_getBF(8);
+  @$pb.TagNumber(9)
+  set isWithdrawal($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasIsWithdrawal() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearIsWithdrawal() => $_clearField(9);
 }
 
 class ThunderServiceApi {

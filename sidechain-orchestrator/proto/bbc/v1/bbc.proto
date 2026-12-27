@@ -132,6 +132,8 @@ message Transaction {
   int64 time = 4;
   string address = 5;
   string category = 6;
+  // The fee of the transaction when this wallet sent it, else 0.
+  int64 fee_sats = 7;
 }
 
 message ListTransactionsResponse {

@@ -1826,6 +1826,7 @@ class WalletMetadata extends $pb.GeneratedMessage {
     $core.int? accountIndex,
     $core.String? derivationPath,
     $core.bool? seedHasPassphrase,
+    $core.bool? seedless,
   }) {
     final result = WalletMetadata._();
     if (id != null) result.id = id;
@@ -1847,6 +1848,7 @@ class WalletMetadata extends $pb.GeneratedMessage {
     if (accountIndex != null) result.accountIndex = accountIndex;
     if (derivationPath != null) result.derivationPath = derivationPath;
     if (seedHasPassphrase != null) result.seedHasPassphrase = seedHasPassphrase;
+    if (seedless != null) result.seedless = seedless;
     return result;
   }
 
@@ -1883,6 +1885,7 @@ class WalletMetadata extends $pb.GeneratedMessage {
     ..aI(17, _omitFieldNames ? '' : 'accountIndex', fieldType: $pb.PbFieldType.OU3)
     ..aOS(18, _omitFieldNames ? '' : 'derivationPath')
     ..aOB(19, _omitFieldNames ? '' : 'seedHasPassphrase')
+    ..aOB(20, _omitFieldNames ? '' : 'seedless')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2084,6 +2087,17 @@ class WalletMetadata extends $pb.GeneratedMessage {
   $core.bool hasSeedHasPassphrase() => $_has(18);
   @$pb.TagNumber(19)
   void clearSeedHasPassphrase() => $_clearField(19);
+
+  /// True when the wallet holds no seed. While it is active, the sidechains use
+  /// the starter wallet.
+  @$pb.TagNumber(20)
+  $core.bool get seedless => $_getBF(19);
+  @$pb.TagNumber(20)
+  set seedless($core.bool value) => $_setBool(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasSeedless() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearSeedless() => $_clearField(20);
 }
 
 class MultisigInfo extends $pb.GeneratedMessage {
