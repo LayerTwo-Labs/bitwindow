@@ -75,7 +75,7 @@ void main() {
     expect(balance.dy, greaterThan(quotes.bottom));
     expect(send.dx, balance.dx);
     expect(send.dy, greaterThan(balance.dy));
-    expect(history.dx, closeTo(balance.dx + HomepageView.sideColumnWidth + SailStyleValues.padding12, 0.5));
+    expect(history.dx, closeTo(balance.dx + HomepageView.sideColumnWidth + SailStyleValues.padding16, 0.5));
     expect(history.dy, balance.dy);
     expect(utxos.dx, history.dx);
     expect(utxos.dy, greaterThan(history.dy));
@@ -112,7 +112,7 @@ void main() {
     expect(find.byKey(const Key('HomepageFilled')), findsOneWidget);
     expect(history.height, greaterThan(300));
     expect(utxos.height, closeTo(history.height, 0.5));
-    expect(utxos.top, closeTo(history.bottom + SailStyleValues.padding12, 0.5));
+    expect(utxos.top, closeTo(history.bottom + SailStyleValues.padding16, 0.5));
     expect(utxos.bottom, closeTo(1000, 0.5));
     expect(find.byKey(const Key('HomepageEdit')), findsOneWidget);
   });
@@ -140,7 +140,7 @@ void main() {
     expect(history.left, quotes.left);
     expect(history.top, balance.top);
     expect(history.bottom, closeTo(1000, 0.5));
-    expect(balance.left, closeTo(history.right + SailStyleValues.padding12, 0.5));
+    expect(balance.left, closeTo(history.right + SailStyleValues.padding16, 0.5));
     expect(balance.width, HomepageView.rightColumnWidth);
     expect(swap.left, balance.left);
     expect(swap.top, greaterThan(balance.top));

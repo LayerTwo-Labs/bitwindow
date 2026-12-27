@@ -125,7 +125,7 @@ Rect _visibleRect(WidgetTester tester, Finder finder) {
 }
 
 void main() {
-  for (final (style, gap) in [(SailThemeStyle.classic, 4.0), (SailThemeStyle.bitwindowV2, 12.0)]) {
+  for (final (style, gap) in [(SailThemeStyle.classic, 4.0), (SailThemeStyle.bitwindowV2, 16.0)]) {
     testWidgets('widgets of the ${style.name} homepage are $gap apart', (tester) async {
       await _pump(tester, style: style);
 
@@ -306,4 +306,20 @@ void main() {
     expect(provider.editing, isTrue);
     expect(_ids(provider.widgets), ['peers']);
   });
+
+  for (final (style, shown) in [(SailThemeStyle.classic, true), (SailThemeStyle.bitwindowV2, false)]) {
+    testWidgets('the ${style.name} widget list ${shown ? 'shows' : 'leaves out'} a hidden widget', (tester) async {
+      await _pump(
+        tester,
+        style: style,
+        wrap: (view) => HomepageHidden(ids: const {'peers'}, child: view),
+      );
+      await _startEdit(tester);
+      await tester.tap(find.byKey(const Key('HomepageAddWidget')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('WidgetLibrary-peers')), shown ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('WidgetLibrary-traffic')), findsOneWidget);
+    });
+  }
 }
