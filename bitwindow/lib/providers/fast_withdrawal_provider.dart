@@ -1,13 +1,13 @@
-import 'package:sidechain_core/providers/network_scoped.dart';
-
 import 'dart:convert';
 
 import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/bitcoin.dart';
+import 'package:sidechain_core/providers/network_scoped.dart';
+import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/thunder_rpc.dart';
@@ -70,19 +70,56 @@ class FastWithdrawalProvider extends ChangeNotifier implements NetworkScoped {
   String? l2Address;
   String? l2Amount;
   String? l2Txid;
+
+  /// The L2 TXID that the user typed.
+  String? reportedTxid;
+
+  /// The field for the L2 TXID of the open withdrawal, which each page of Modern shares.
+  final TextEditingController typedTxid = TextEditingController();
+
+  /// True while the field holds a TXID. The user paid from another wallet, so this app must not pay again.
+  bool get userPaid => typedTxid.text.trim().isNotEmpty;
   String? l1Txid;
   int? serverFeeSats;
+
+  /// The payment of the user, or null while there is none.
+  String? get paidTxid => l2Txid ?? reportedTxid;
+
+  /// True when this app can send the coins, or sent them. Coins that the user sent do not go out again.
+  bool get paysHere => l2Txid != null || (canAutoSend && reportedTxid == null);
+
+  /// The wallet that the withdrawal pays.
+  String? walletId;
+
+  /// Names the wallet that the withdrawal pays while another wallet is active, or null.
+  String? get otherOwner {
+    final wallets = GetIt.I.get<WalletReaderProvider>();
+    if (walletId == null || walletId == wallets.activeWalletId) {
+      return null;
+    }
+    final name = wallets.availableWallets.where((w) => w.id == walletId).firstOrNull?.name ?? 'another wallet';
+    return 'This withdrawal pays $name. Select that wallet to send the coins.';
+  }
 
   // Form state
   String selectedServer = defaultServer;
   String layer2Chain = 'Thunder';
 
+  /// True from the request to the end of a withdrawal, which keeps its server and its chain.
+  bool get _open => stage == FastWithdrawalStage.requesting || withdrawalHash != null;
+
   void setSelectedServer(String server) {
+    if (_open) {
+      return;
+    }
     selectedServer = server;
     notifyListeners();
   }
 
   void setLayer2Chain(String chain) {
+    if (_open) {
+      return;
+    }
     layer2Chain = chain;
     notifyListeners();
   }
@@ -122,6 +159,7 @@ class FastWithdrawalProvider extends ChangeNotifier implements NetworkScoped {
     }
 
     stage = FastWithdrawalStage.requesting;
+    walletId = GetIt.I.get<WalletReaderProvider>().activeWalletId;
     errorMessage = null;
     notifyListeners();
 
@@ -188,6 +226,8 @@ class FastWithdrawalProvider extends ChangeNotifier implements NetworkScoped {
         return;
       }
       txid = manualTxid.trim();
+      reportedTxid = txid;
+      typedTxid.text = txid;
     } else if (l2Txid != null) {
       txid = l2Txid!;
     } else {
@@ -265,8 +305,11 @@ class FastWithdrawalProvider extends ChangeNotifier implements NetworkScoped {
     l2Address = null;
     l2Amount = null;
     l2Txid = null;
+    reportedTxid = null;
+    typedTxid.clear();
     l1Txid = null;
     serverFeeSats = null;
+    walletId = null;
     notifyListeners();
   }
 }
