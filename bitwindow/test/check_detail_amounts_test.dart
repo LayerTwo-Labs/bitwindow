@@ -125,21 +125,21 @@ void main() {
   testWidgets('a partly funded check shows what it holds and funds only the rest', (tester) async {
     final checks = await pumpCheck(tester, _check(onCheck: 50000));
 
-    expect(rowValue(tester, 'On the check'), '0.00050000 BTC');
-    expect(rowValue(tester, 'Still to fund'), '0.00150000 BTC');
+    expect(rowValue(tester, 'On the Check'), '0.00050000 BTC');
+    expect(rowValue(tester, 'Still to Fund'), '0.00150000 BTC');
 
     await tester.tap(find.text('Fund the Rest with Wallet'));
     await tester.pump();
 
-    expect(rowValue(tester, 'From your wallet'), '0.00150282 BTC');
+    expect(rowValue(tester, 'From Your Wallet'), '0.00150282 BTC');
     expect(checks.funds.map((q) => (q.address, q.amountSats)), [(_address, 150000)]);
   });
 
   testWidgets('an over-funded check shows the full amount it holds', (tester) async {
     await pumpCheck(tester, _check(onCheck: 210000));
 
-    expect(rowValue(tester, 'On the check'), '0.00210000 BTC');
-    expect(find.text('Still to fund'), findsNothing);
+    expect(rowValue(tester, 'On the Check'), '0.00210000 BTC');
+    expect(find.text('Still to Fund'), findsNothing);
     expect(find.text('Fund the Rest with Wallet'), findsNothing);
     expect(find.text('Sweep Check to Wallet'), findsOneWidget);
   });
@@ -148,15 +148,15 @@ void main() {
     await pumpCheck(tester, _check(onCheck: 120000, cashed: 80000));
 
     expect(rowValue(tester, 'Cashed'), '0.00080000 BTC');
-    expect(rowValue(tester, 'On the check'), '0.00120000 BTC');
-    expect(find.text('Still to fund'), findsNothing);
+    expect(rowValue(tester, 'On the Check'), '0.00120000 BTC');
+    expect(find.text('Still to Fund'), findsNothing);
     expect(find.text('Fund the Rest with Wallet'), findsNothing);
     expect(find.text('Sweep Check to Wallet'), findsOneWidget);
   });
 
   testWidgets('an empty check funds the check amount at the rate of the fee shown', (tester) async {
     final checks = await pumpCheck(tester, _check());
-    expect(rowValue(tester, 'Network fee'), '0.00000282 BTC');
+    expect(rowValue(tester, 'Network Fee'), '0.00000282 BTC');
 
     await tester.tap(find.text('Fund with Wallet'));
     await tester.pump();
@@ -167,7 +167,7 @@ void main() {
   testWidgets('a swept check shows the sweep and no private key', (tester) async {
     await pumpCheck(tester, _check(onCheck: 210000, sweptTxid: _sweepTxid));
 
-    expect(rowValue(tester, 'Amount swept'), '0.00210000 BTC');
+    expect(rowValue(tester, 'Amount Swept'), '0.00210000 BTC');
     expect(find.text('c9aea9a2c6…685b132'), findsOneWidget);
     expect(find.text('Private Key (WIF)'), findsNothing);
     expect(find.textContaining(_wif), findsNothing);
@@ -177,6 +177,6 @@ void main() {
   testWidgets('a check cashed outside this wallet says so', (tester) async {
     await pumpCheck(tester, _check(onCheck: 200000, sweptTxid: sweptOutsideTxid));
 
-    expect(rowValue(tester, 'Sweep transaction'), 'Cashed outside this wallet');
+    expect(rowValue(tester, 'Sweep Transaction'), 'Cashed outside this wallet');
   });
 }

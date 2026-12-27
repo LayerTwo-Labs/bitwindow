@@ -1,4 +1,3 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:auto_route/auto_route.dart' hide AutoRouterX;
 import 'package:bitwindow/pages/wallet/wallet_checks.dart';
 import 'package:bitwindow/providers/check_provider.dart';
@@ -13,6 +12,7 @@ import 'package:logger/logger.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 class CheckDetailViewModel extends BaseViewModel {
   Logger get log => GetIt.I.get<Logger>();
@@ -191,10 +191,10 @@ class CheckDetailViewModel extends BaseViewModel {
 
       final network = GetIt.I.get<BitcoinConfProvider>().network;
       GetIt.I.get<NotificationProvider>().add(
-        title: 'Transaction sent',
+        title: 'Transaction Sent',
         content: txid,
         dialogType: DialogType.info,
-        links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+        links: [NotificationLink(text: 'View Transaction', url: mempoolTxUrl(txid, network))],
       );
 
       if (!context.mounted) {
@@ -570,21 +570,21 @@ class CheckAmounts extends StatelessWidget {
     return SailColumn(
       spacing: SailStyleValues.padding08,
       children: [
-        _AmountRow(label: 'Check amount', value: formatCheckSats(check.expectedAmountSats.toInt())),
+        _AmountRow(label: 'Check Amount', value: formatCheckSats(check.expectedAmountSats.toInt())),
         if (swept) ...[
-          _AmountRow(label: 'Amount swept', value: formatCheckSats(cashed)),
+          _AmountRow(label: 'Amount Swept', value: formatCheckSats(cashed)),
           if (check.sweptTxid == sweptOutsideTxid)
-            const _AmountRow(label: 'Sweep transaction', value: 'Cashed outside this wallet')
+            const _AmountRow(label: 'Sweep Transaction', value: 'Cashed outside this wallet')
           else
             _AmountRow(
-              label: 'Sweep transaction',
+              label: 'Sweep Transaction',
               value: '${check.sweptTxid.substring(0, 10)}…${check.sweptTxid.substring(check.sweptTxid.length - 7)}',
               copyValue: check.sweptTxid,
             ),
         ] else ...[
           if (cashed > 0) _AmountRow(label: 'Cashed', value: formatCheckSats(cashed)),
-          _AmountRow(label: 'On the check', value: formatCheckSats(check.onCheckSats.toInt())),
-          if (missing > 0) _AmountRow(label: 'Still to fund', value: formatCheckSats(missing)),
+          _AmountRow(label: 'On the Check', value: formatCheckSats(check.onCheckSats.toInt())),
+          if (missing > 0) _AmountRow(label: 'Still to Fund', value: formatCheckSats(missing)),
         ],
       ],
     );
@@ -617,7 +617,7 @@ String _statusLabel(Cheque check) => check.funded
     ? 'Funded'
     : check.fundedTxids.isNotEmpty
     ? 'Partially Funded'
-    : 'Awaiting funding';
+    : 'Awaiting Funding';
 
 /// The phone form puts the page content in one panel.
 class _PhonePanel extends StatelessWidget {
@@ -814,16 +814,16 @@ class _CheckPanelBody extends StatelessWidget {
             ),
             if (!swept && cashed > 0) ...[
               SailDetailLine(wrap: true, label: 'Cashed', value: formatCheckSats(cashed)),
-              SailDetailLine(wrap: true, label: 'On the check', value: formatCheckSats(check.onCheckSats.toInt())),
+              SailDetailLine(wrap: true, label: 'On the Check', value: formatCheckSats(check.onCheckSats.toInt())),
             ],
             if (!swept && check.fundedTxids.isNotEmpty && missing > 0)
-              SailDetailLine(wrap: true, label: 'Still to fund', value: formatCheckSats(missing)),
+              SailDetailLine(wrap: true, label: 'Still to Fund', value: formatCheckSats(missing)),
             if (swept && check.sweptTxid == sweptOutsideTxid)
-              const SailDetailLine(wrap: true, label: 'Sweep transaction', value: 'Cashed outside this wallet'),
+              const SailDetailLine(wrap: true, label: 'Sweep Transaction', value: 'Cashed outside this wallet'),
             if (swept && check.sweptTxid != sweptOutsideTxid)
               SailDetailLine(
                 wrap: true,
-                label: 'Sweep transaction',
+                label: 'Sweep Transaction',
                 value: shortHash(check.sweptTxid),
                 trailing: CopyButton(text: check.sweptTxid),
               ),
@@ -845,9 +845,9 @@ class CheckSweepPreview extends StatelessWidget {
     return SailDetailGroup(
       fill: SailDetailFill.canvas,
       children: [
-        SailDetailLine(wrap: true, label: 'On the check', value: formatCheckSats(preview.amountSats)),
-        SailDetailLine(wrap: true, label: 'Network fee', value: formatCheckSats(preview.feeSats)),
-        SailDetailLine(wrap: true, label: 'You receive', value: formatCheckSats(preview.receiveSats)),
+        SailDetailLine(wrap: true, label: 'On the Check', value: formatCheckSats(preview.amountSats)),
+        SailDetailLine(wrap: true, label: 'Network Fee', value: formatCheckSats(preview.feeSats)),
+        SailDetailLine(wrap: true, label: 'You Receive', value: formatCheckSats(preview.receiveSats)),
       ],
     );
   }
@@ -864,9 +864,9 @@ class CheckFundPreview extends StatelessWidget {
     return SailDetailGroup(
       fill: SailDetailFill.canvas,
       children: [
-        SailDetailLine(wrap: true, label: 'To the check', value: formatCheckSats(quote.amountSats)),
-        SailDetailLine(wrap: true, label: 'Network fee', value: formatCheckSats(quote.feeSats)),
-        SailDetailLine(wrap: true, label: 'From your wallet', value: formatCheckSats(quote.totalSats)),
+        SailDetailLine(wrap: true, label: 'To the Check', value: formatCheckSats(quote.amountSats)),
+        SailDetailLine(wrap: true, label: 'Network Fee', value: formatCheckSats(quote.feeSats)),
+        SailDetailLine(wrap: true, label: 'From Your Wallet', value: formatCheckSats(quote.totalSats)),
       ],
     );
   }
@@ -910,39 +910,15 @@ Future<void> confirmDeleteCheck(BuildContext context, Cheque check, {Future<void
     return;
   }
 
-  final confirmed = await showThemedDialog<bool>(
-    context: context,
-    builder: (context) => SailDialog(
-      title: 'Delete Check',
-      withCloseButton: true,
-      action: SailDialogAction(
-        label: 'Delete',
-        variant: ButtonVariant.destructive,
-        onPressed: () async => Navigator.of(context).pop(true),
-      ),
-      child: SailColumn(
-        spacing: SailStyleValues.padding12,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SailText.secondary13('Are you sure you want to delete this check?'),
-          if (check.fundedTxids.isEmpty || check.hasSweptTxid())
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(SailStyleValues.padding12),
-              decoration: BoxDecoration(
-                color: context.sailTheme.colors.background,
-                borderRadius: context.sailTheme.chrome.radius,
-              ),
-              child: SailText.primary13(
-                'Make sure you have backed up the private key if funds were sent to this address.',
-                overflow: null,
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+  final confirmed = context.sailTheme.isClassic
+      ? await _askDeleteCheck(context, check)
+      : await confirmInPanel(
+          context,
+          title: 'Delete Check',
+          text: [_deleteCheckText, if (_mayHoldCoins(check)) _keepKeyText].join('\n\n'),
+          action: 'Delete',
+          destructive: true,
+        );
 
   if (confirmed != true || !context.mounted) {
     return;
@@ -961,3 +937,40 @@ Future<void> confirmDeleteCheck(BuildContext context, Cheque check, {Future<void
   showSailToast(context, 'Check deleted successfully');
   await onDeleted?.call();
 }
+
+const _deleteCheckText = 'Are you sure you want to delete this check?';
+const _keepKeyText = 'Make sure you have backed up the private key if funds were sent to this address.';
+
+/// True for a check that shows no coins, but whose address can hold some.
+bool _mayHoldCoins(Cheque check) => check.fundedTxids.isEmpty || check.hasSweptTxid();
+
+Future<bool?> _askDeleteCheck(BuildContext context, Cheque check) => showThemedDialog<bool>(
+  context: context,
+  builder: (context) => SailDialog(
+    title: 'Delete Check',
+    withCloseButton: true,
+    action: SailDialogAction(
+      label: 'Delete',
+      variant: ButtonVariant.destructive,
+      onPressed: () async => Navigator.of(context).pop(true),
+    ),
+    child: SailColumn(
+      spacing: SailStyleValues.padding12,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SailText.secondary13(_deleteCheckText),
+        if (_mayHoldCoins(check))
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(SailStyleValues.padding12),
+            decoration: BoxDecoration(
+              color: context.sailTheme.colors.background,
+              borderRadius: context.sailTheme.chrome.radius,
+            ),
+            child: SailText.primary13(_keepKeyText, overflow: null),
+          ),
+      ],
+    ),
+  ),
+);

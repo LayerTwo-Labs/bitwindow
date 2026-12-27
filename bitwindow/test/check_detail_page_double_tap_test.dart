@@ -130,7 +130,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('To the check'), findsOneWidget);
+    expect(find.text('To the Check'), findsOneWidget);
     expect(find.text('2.10000000 ${activeTicker.symbol}'), findsWidgets);
     expect(find.text('0.00000141 ${activeTicker.symbol}'), findsOneWidget);
     expect(find.text('2.10000141 ${activeTicker.symbol}'), findsOneWidget);
