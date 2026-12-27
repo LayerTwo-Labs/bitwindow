@@ -12,6 +12,64 @@ bool explorerSupportsBroadcast(String chain) => chain == 'bitnames' || chain == 
 bool explorerTransactionHasActions(String chain, pb.Transaction transaction) =>
     explorerSupportsBroadcast(chain) && !transaction.confirmed && transaction.kind != pb.Kind.KIND_DEPOSIT;
 
+const broadcastAccepted = 'The node accepted the transaction.';
+const broadcastPending = 'The transaction remains pending until a block includes it.';
+
+/// What the node does with a transaction that it accepted.
+String broadcastRelay(int peerCount) =>
+    peerCount == 0 ? 'No peers are connected. The node will retry.' : 'The node will relay the transaction to peers.';
+
+/// Sends a pending transaction to the peers again, or copies it.
+class RebroadcastModel extends ChangeNotifier {
+  final ExplorerModel _explorer;
+  final String _txid;
+  bool _disposed = false;
+
+  bool busy = false;
+  String? error;
+  String? notice;
+  pb.RebroadcastTransactionResponse? response;
+
+  RebroadcastModel(this._explorer, this._txid);
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (busy) {
+      return;
+    }
+    busy = true;
+    error = null;
+    notice = null;
+    notifyListeners();
+    try {
+      await action();
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> rebroadcast() => _run(() async {
+    response = null;
+    response = await _explorer.rebroadcastTransaction(_txid);
+  });
+
+  /// Puts the signed transaction on the clipboard.
+  Future<void> copy() => _run(() async {
+    await Clipboard.setData(ClipboardData(text: await _explorer.signedTransaction(_txid)));
+    notice = 'The signed transaction is on the clipboard.';
+  });
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
 class ExplorerTransactionActions extends StatefulWidget {
   final ExplorerModel model;
   final pb.Transaction transaction;
@@ -24,62 +82,16 @@ class ExplorerTransactionActions extends StatefulWidget {
 }
 
 class ExplorerTransactionActionsState extends State<ExplorerTransactionActions> {
-  bool _busy = false;
-  String? _error;
-  String? _notice;
-  pb.RebroadcastTransactionResponse? _response;
-
-  Future<void> _rebroadcast() async {
-    if (_busy) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-      _notice = null;
-      _response = null;
-    });
-    try {
-      final response = await widget.model.rebroadcastTransaction(widget.transaction.txid);
-      if (mounted) {
-        setState(() => _response = response);
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
+  late final RebroadcastModel _actions = RebroadcastModel(widget.model, widget.transaction.txid)
+    ..addListener(() => setState(() {}));
 
   /// Puts the signed transaction on the clipboard.
-  Future<void> copy() async {
-    if (_busy) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-      _notice = null;
-    });
-    try {
-      final transaction = await widget.model.signedTransaction(widget.transaction.txid);
-      await Clipboard.setData(ClipboardData(text: transaction));
-      if (mounted) {
-        setState(() => _notice = 'The signed transaction is on the clipboard.');
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
+  Future<void> copy() => _actions.copy();
+
+  @override
+  void dispose() {
+    _actions.dispose();
+    super.dispose();
   }
 
   @override
@@ -87,18 +99,18 @@ class ExplorerTransactionActionsState extends State<ExplorerTransactionActions> 
     if (!explorerTransactionHasActions(widget.model.chain, widget.transaction)) {
       return const SizedBox.shrink();
     }
-    final response = _response;
+    final response = _actions.response;
     return SailColumn(
       spacing: SailStyleValues.padding08,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
           width: double.infinity,
-          child: SailButton(label: 'Rebroadcast', disabled: _busy, onPressed: _rebroadcast),
+          child: SailButton(label: 'Rebroadcast', disabled: _actions.busy, onPressed: _actions.rebroadcast),
         ),
-        if (_error != null)
-          SailText.primary13(_error!, color: SailTheme.of(context).colors.error, overflow: TextOverflow.visible),
-        if (_notice != null) SailText.secondary13(_notice!),
+        if (_actions.error case final error?)
+          SailText.primary13(error, color: SailTheme.of(context).colors.error, overflow: TextOverflow.visible),
+        if (_actions.notice case final notice?) SailText.secondary13(notice),
         if (response != null)
           _BroadcastResult(txid: response.txid, peerCount: response.peerCount, onOpen: widget.onOpen),
       ],
@@ -153,6 +165,65 @@ class _ExplorerBroadcastButtonState extends State<ExplorerBroadcastButton> {
   }
 }
 
+/// Sends a signed transaction that the user pastes.
+class BroadcastModel extends ChangeNotifier {
+  final ExplorerModel _explorer;
+  final TextEditingController transaction = TextEditingController();
+
+  /// True until the node answers.
+  bool busy = false;
+  String? error;
+  pb.BroadcastTransactionResponse? response;
+
+  BroadcastModel(this._explorer);
+
+  String get subtitle => 'Paste the full signed transaction JSON for ${_explorer.chain}.';
+
+  String? _invalid(String text) {
+    if (text.trim().isEmpty) {
+      return 'Paste a signed transaction.';
+    }
+    try {
+      return jsonDecode(text) is Map<String, dynamic> ? null : 'The signed transaction must be a JSON object.';
+    } on FormatException {
+      return 'The signed transaction contains invalid JSON.';
+    }
+  }
+
+  Future<void> broadcast() async {
+    if (busy || response != null) {
+      return;
+    }
+    final text = transaction.text;
+    error = _invalid(text);
+    if (error != null) {
+      notifyListeners();
+      return;
+    }
+    busy = true;
+    notifyListeners();
+    try {
+      response = await _explorer.broadcastTransaction(text);
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    transaction.dispose();
+    super.dispose();
+  }
+}
+
 class _BroadcastDialog extends StatefulWidget {
   final ExplorerModel model;
 
@@ -163,60 +234,20 @@ class _BroadcastDialog extends StatefulWidget {
 }
 
 class _BroadcastDialogState extends State<_BroadcastDialog> {
-  final TextEditingController _transaction = TextEditingController();
-  bool _busy = false;
-  String? _error;
-  pb.BroadcastTransactionResponse? _response;
+  late final BroadcastModel _model = BroadcastModel(widget.model)..addListener(() => setState(() {}));
 
   @override
   void dispose() {
-    _transaction.dispose();
+    _model.dispose();
     super.dispose();
-  }
-
-  Future<void> _broadcast() async {
-    if (_busy || _response != null) {
-      return;
-    }
-    final transaction = _transaction.text;
-    if (transaction.trim().isEmpty) {
-      setState(() => _error = 'Paste a signed transaction.');
-      return;
-    }
-    try {
-      if (jsonDecode(transaction) is! Map<String, dynamic>) {
-        setState(() => _error = 'The signed transaction must be a JSON object.');
-        return;
-      }
-    } on FormatException {
-      setState(() => _error = 'The signed transaction contains invalid JSON.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final response = await widget.model.broadcastTransaction(transaction);
-      if (mounted) {
-        setState(() => _response = response);
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final response = _response;
+    final response = _model.response;
+    final busy = _model.busy;
     return PopScope(
-      canPop: !_busy,
+      canPop: !busy,
       child: Dialog(
         backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: SailTheme.of(context).chrome.radiusLarge),
@@ -225,11 +256,11 @@ class _BroadcastDialogState extends State<_BroadcastDialog> {
           child: SingleChildScrollView(
             child: SailCard(
               title: 'Broadcast Transaction',
-              subtitle: 'Paste the full signed transaction JSON for ${widget.model.chain}.',
-              error: _error,
+              subtitle: _model.subtitle,
+              error: _model.error,
               withCloseButton: true,
               onClose: () async {
-                if (_busy) {
+                if (busy) {
                   return;
                 }
                 Navigator.of(context).pop();
@@ -242,13 +273,13 @@ class _BroadcastDialogState extends State<_BroadcastDialog> {
                     _BroadcastResult(txid: response.txid, peerCount: response.peerCount)
                   else
                     SailTextarea(
-                      controller: _transaction,
-                      label: 'Signed transaction JSON',
+                      controller: _model.transaction,
+                      label: 'Signed Transaction JSON',
                       placeholder: 'Paste the signed transaction JSON',
                       minLines: 5,
                       maxLines: 8,
                       autofocus: true,
-                      enabled: !_busy,
+                      enabled: !busy,
                       monospace: true,
                     ),
                   SizedBox(
@@ -258,7 +289,7 @@ class _BroadcastDialogState extends State<_BroadcastDialog> {
                             label: 'Open Transaction',
                             onPressed: () async => Navigator.of(context).pop(response.txid),
                           )
-                        : SailButton(label: 'Broadcast', disabled: _busy, onPressed: _broadcast),
+                        : SailButton(label: 'Broadcast', disabled: busy, onPressed: _model.broadcast),
                   ),
                 ],
               ),
@@ -285,13 +316,9 @@ class _BroadcastResult extends StatelessWidget {
       spacing: SailStyleValues.padding08,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SailText.primary13('The node accepted the transaction.'),
-        SailText.secondary13(
-          peerCount == 0
-              ? 'No peers are connected. The node will retry.'
-              : 'The node will relay the transaction to peers.',
-        ),
-        SailText.secondary13('The transaction remains pending until a block includes it.'),
+        SailText.primary13(broadcastAccepted),
+        SailText.secondary13(broadcastRelay(peerCount)),
+        SailText.secondary13(broadcastPending),
         SailText.primary13(txid, monospace: true, overflow: TextOverflow.visible),
         if (onOpen != null)
           SailButton(

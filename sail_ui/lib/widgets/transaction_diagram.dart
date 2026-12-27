@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 /// A read-only inputs -> fee -> outputs flow for a decoded transaction.
 /// Inputs are listed on the left, outputs on the right, with the fee shown
@@ -191,7 +191,7 @@ class _InputNode extends StatelessWidget {
         ? 'Coinbase'
         : (input.hasKnownValue ? formatter.formatSats(input.valueSats.toInt()) : 'Unknown');
     final label = input.isCoinbase
-        ? 'Newly minted'
+        ? 'Newly Minted'
         : (input.address.isNotEmpty ? input.address : '${_short(input.prevTxid)}:${input.prevVout}');
 
     return _Node(
@@ -218,7 +218,7 @@ class _OutputNode extends StatelessWidget {
 
     final isData = output.scriptType == 'nulldata';
     final accent = isData ? theme.colors.textSecondary : (isChange ? theme.colors.success : theme.colors.primary);
-    final label = isData ? 'OP_RETURN (data)' : (output.address.isNotEmpty ? output.address : 'Unknown');
+    final label = isData ? 'OP_RETURN (Data)' : (output.address.isNotEmpty ? output.address : 'Unknown');
 
     return _Node(
       alignEnd: true,
