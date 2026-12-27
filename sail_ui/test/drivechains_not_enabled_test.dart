@@ -35,7 +35,7 @@ void main() {
             SailColorScheme.orange,
             false,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            SailThemeStyle.classic,
           ),
           child: child ?? const SizedBox(),
         ),
@@ -47,7 +47,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final card = find.byKey(const Key('drivechains-not-enabled-card'));
     expect(tester.getSize(card).width, 560);
-    for (final text in ['Drivechains Not Enabled', 'Select a network with drivechain support:']) {
+    for (final text in ['Drivechains Not Enabled', 'Select a Network with Drivechain Support:']) {
       expect(find.descendant(of: card, matching: find.text(text)), findsOneWidget);
     }
     final button = tester.getRect(find.widgetWithText(SailButton, 'Switch Network'));

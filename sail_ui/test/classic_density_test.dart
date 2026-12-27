@@ -21,7 +21,7 @@ void main() {
       final d = sailBundleFor(style).chrome.density;
       expect(d.spacingScale, 1, reason: style.name);
       expect(d.tableRowHeight, 40, reason: style.name);
-      expect(d.cardPadding, 16, reason: style.name);
+      expect(d.cardPadding, 20, reason: style.name);
     }
   });
 

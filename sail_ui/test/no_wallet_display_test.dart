@@ -113,21 +113,21 @@ void main() {
 
       await tester.tap(find.byType(WalletDropdown));
       await tester.pumpAndSettle();
-      expect(find.text('Create new wallet'), findsNothing);
-      final labels = ['Generate wallet', 'Paste seed phrase', 'Import descriptor'];
+      expect(find.text('Create New Wallet'), findsNothing);
+      final labels = ['Generate Wallet', 'Paste Seed Phrase', 'Import Descriptor'];
       final tops = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       expect(tops, [...tops]..sort());
       expect(findSailSVG(SailSVGAsset.clipboardPaste), findsOneWidget);
 
-      await tester.tap(find.text('Paste seed phrase'));
+      await tester.tap(find.text('Paste Seed Phrase'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(WalletDropdown));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Import descriptor'));
+      await tester.tap(find.text('Import Descriptor'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(WalletDropdown));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Generate wallet'));
+      await tester.tap(find.text('Generate Wallet'));
       await tester.pumpAndSettle();
 
       expect(calls, ['paste', 'import', 'generate']);
@@ -140,8 +140,8 @@ void main() {
       expect(find.text('No wallet'), findsNothing);
       await tester.tap(find.byType(WalletDropdown));
       await tester.pumpAndSettle();
-      expect(find.text('Create new wallet'), findsOneWidget);
-      expect(find.text('Generate wallet'), findsNothing);
+      expect(find.text('Create New Wallet'), findsOneWidget);
+      expect(find.text('Generate Wallet'), findsNothing);
     });
   });
 }
