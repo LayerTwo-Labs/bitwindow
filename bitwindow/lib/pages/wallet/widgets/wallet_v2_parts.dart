@@ -1,26 +1,12 @@
 import 'package:flutter/widgets.dart';
-import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// The space between the cards of a v2 wallet tab.
 const double walletGap = 12;
 
-/// [sats] in the display unit, with no unit.
-String walletAmountText(int sats) {
-  final formatter = GetIt.I<FormatterProvider>();
-  return formatter.formatSats(sats).replaceAll(' ${formatter.currentUnit.symbol}', '');
-}
-
-/// The unit line under an amount in a table row.
-String walletUnitText() => GetIt.I<FormatterProvider>().currentUnit.symbol;
-
 /// "1 204 confirmations", in the singular for one.
 String confirmationsText(int confirmations) =>
     '${formatWithThousandSpacers(confirmations)} confirmation${confirmations == 1 ? '' : 's'}';
-
-/// The start and the end of a long id, such as "7c1e…9f03".
-String walletShortId(String id, {int keep = 4}) =>
-    id.length <= keep * 2 + 1 ? id : '${id.substring(0, keep)}…${id.substring(id.length - keep)}';
 
 /// [base] in the theme text font. The SailText sizes above 13 px leave the family to the app default.
 TextStyle walletTextStyle(
@@ -234,7 +220,7 @@ class WalletDateRangeButton extends StatelessWidget {
 
   static String label(({DateTime start, DateTime end})? range) {
     if (range == null) {
-      return 'All time';
+      return 'All Time';
     }
     return '${formatDay(range.start)} – ${formatDay(range.end)}';
   }

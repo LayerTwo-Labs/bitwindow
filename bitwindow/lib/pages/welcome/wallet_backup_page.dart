@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+
+part 'wallet_backup_modern.dart';
 
 /// A seed the user has seen and typed back, with an optional BIP39 passphrase.
 class SeedBackup {
@@ -17,6 +19,8 @@ class SeedBackup {
 enum SeedEntryMode { generate, importExisting }
 
 enum _Stage { entropy, reenter, import }
+
+enum _SubStep { ownEntropy, passphrase }
 
 /// Derives a seed from the entropy field, which starts with OS entropy and
 /// grows with every key the mouse types, then asks the user to type the words
@@ -54,6 +58,9 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
   int _wordCount = 12;
   bool _wantPassphrase = false;
   bool _busy = false;
+
+  /// The step that Modern shows over the words.
+  _SubStep? _subStep;
   String? _checkedPhrase;
   wmpb.MnemonicKind? _phraseKind;
   // A failed check is retried after the next edit, not on every rebuild.
@@ -371,12 +378,12 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
   Future<void> _addPassphrase(BuildContext context) async {
     final ok = await _confirm(
       context,
-      title: 'Add a passphrase?',
+      title: 'Add a Passphrase?',
       body:
           'A passphrase is not a password. Any variation you enter later still loads a valid wallet, '
           'just with different addresses — and there is no way to tell which one was yours. Optional '
           'added security for advanced users. Are you sure?',
-      confirmLabel: 'Yes, add one',
+      confirmLabel: 'Yes, Add One',
     );
     if (ok) {
       setState(() => _wantPassphrase = true);
@@ -416,7 +423,28 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
 
   Future<void> _finish() => _complete(SeedBackup(_words.join(' '), ''));
 
+  /// Null closes the step.
+  void _showSubStep(_SubStep? step) => setState(() => _subStep = step);
+
+  void _setPassphrase(String passphrase) => setState(() {
+    _passphrase.text = passphrase;
+    _wantPassphrase = passphrase.isNotEmpty;
+    _subStep = null;
+  });
+
+  void _onEntropyChanged(String text) {
+    setState(() {
+      _osPending = false;
+      _earlySamples.clear();
+    });
+    unawaited(_derive(text));
+  }
+
   void _back() {
+    if (_subStep != null) {
+      _showSubStep(null);
+      return;
+    }
     if (_stage == _Stage.reenter) {
       setState(() => _stage = _Stage.entropy);
       return;
@@ -426,24 +454,53 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
 
   /// Asks before a wallet is made with no word typed back.
   Future<void> _skipBackup(BuildContext context) async {
+    const title = 'Create Wallet Without a Backup?';
+    final text = 'If you lose the ${_words.length} words, you lose the coins in this wallet.';
+    const createLabel = 'Create Without Backup';
+    const reenterLabel = 'Re-enter Words';
+    if (!context.sailTheme.isClassic) {
+      final create = await askInPanel<bool>(
+        context,
+        (context, done) => ModernPanel(
+          key: const ValueKey('skip_backup_panel'),
+          title: title,
+          close: done,
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              ModernButton(reenterLabel, onPressed: () => done(false)),
+              ModernButton(createLabel, destructive: true, onPressed: () => done(true)),
+            ],
+          ),
+          children: [ModernText(text, maxLines: 4)],
+        ),
+      );
+      if (create == true) {
+        await _finish();
+      } else if (create == false && mounted) {
+        _startReenter();
+      }
+      return;
+    }
     final create = await showThemedDialog<bool>(
       context: context,
       builder: (context) => SailModal(
         constraints: const BoxConstraints(maxWidth: 520),
         child: SailCard(
-          title: 'Create wallet without a backup?',
-          subtitle: 'If you lose the ${_words.length} words, you lose the coins in this wallet.',
+          title: title,
+          subtitle: text,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               SailButton(
-                label: 'Create without backup',
+                label: createLabel,
                 variant: ButtonVariant.destructive,
                 onPressed: () async => Navigator.of(context).pop(true),
               ),
               const SizedBox(width: 8),
               SailButton(
-                label: 'Re-enter words',
+                label: reenterLabel,
                 onPressed: () async => Navigator.of(context).pop(false),
               ),
             ],
@@ -511,7 +568,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
   }
 
   @override
-  Widget build(BuildContext context) => _scaffold(context);
+  Widget build(BuildContext context) => context.sailTheme.isClassic ? _scaffold(context) : _ModernBackup(state: this);
 
   Widget _scaffold(BuildContext context) {
     final theme = SailTheme.of(context);
@@ -592,7 +649,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _heading(
-          'Add mouse entropy',
+          'Add Mouse Entropy',
           'Move your mouse in a random pattern inside the box below. We mix your movements into the '
               'randomness your computer supplies. When you are ready, press Continue to get your words.',
         ),
@@ -629,13 +686,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
                       hintText: 'Type anything: a sentence, dice rolls, hex, whatever you like',
                       size: TextFieldSize.small,
                       monospace: true,
-                      onChanged: (v) {
-                        setState(() {
-                          _osPending = false;
-                          _earlySamples.clear();
-                        });
-                        unawaited(_derive(v));
-                      },
+                      onChanged: _onEntropyChanged,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -654,9 +705,9 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
               if (phone) ...[
                 Row(
                   children: [
-                    _EntropyLegendEntry(label: 'OS entropy', color: theme.colors.text),
+                    _EntropyLegendEntry(label: 'OS Entropy', color: theme.colors.text),
                     const SizedBox(width: 16),
-                    _EntropyLegendEntry(label: 'Your entropy', color: theme.colors.primary),
+                    _EntropyLegendEntry(label: 'Your Entropy', color: theme.colors.primary),
                     const Spacer(),
                     SailButton(
                       label: 'Shuffle',
@@ -672,9 +723,9 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
               ] else
                 Row(
                   children: [
-                    _EntropyLegendEntry(label: 'OS entropy', color: theme.colors.text),
+                    _EntropyLegendEntry(label: 'OS Entropy', color: theme.colors.text),
                     const SizedBox(width: 16),
-                    _EntropyLegendEntry(label: 'Your entropy', color: theme.colors.primary),
+                    _EntropyLegendEntry(label: 'Your Entropy', color: theme.colors.primary),
                     const SizedBox(width: 16),
                     Expanded(
                       child: SailText.secondary12(
@@ -729,7 +780,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
                   ),
                   const SizedBox(width: 8),
                   SailButton(
-                    label: 'Copy Mnemonic for backup',
+                    label: 'Copy Mnemonic for Backup',
                     variant: ButtonVariant.secondary,
                     disabled: !_wordsCurrent,
                     onPressed: () async => copySecretToClipboard(_words.join(' ')),
@@ -766,7 +817,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
     return Row(
       children: [
         SailButton(
-          label: 'Add passphrase',
+          label: 'Add Passphrase',
           variant: ButtonVariant.ghost,
           small: true,
           disabled: _wantPassphrase,
@@ -818,6 +869,14 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
     );
   }
 
+  /// How far the phrase is, or why it makes no wallet.
+  String get _importStatus => switch (_importKind) {
+    null => '$_importedCount of ${_imported.length} words entered',
+    wmpb.MnemonicKind.MNEMONIC_KIND_ELECTRUM =>
+      'These words are an Electrum seed, not a BIP39 phrase — restore them in Electrum',
+    _ => 'These words are not a valid BIP39 phrase — check for a typo',
+  };
+
   Widget _importBody(BuildContext context) {
     final theme = SailTheme.of(context);
     final complete = _importedCount == _imported.length;
@@ -825,7 +884,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _heading(
-          'Enter your seed phrase',
+          'Enter Your Seed Phrase',
           'Paste the words from your backup, or type them into the numbered boxes. '
               'They rebuild the same keys, so any coins on them come back with the wallet.',
         ),
@@ -872,19 +931,13 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
                             ],
                           )
                         : SailText.secondary13(
-                            switch (_importKind) {
-                              _ when !complete => '$_importedCount of ${_imported.length} words entered',
-                              null => '$_importedCount of ${_imported.length} words entered',
-                              wmpb.MnemonicKind.MNEMONIC_KIND_ELECTRUM =>
-                                'These words are an Electrum seed, not a BIP39 phrase — restore them in Electrum',
-                              _ => 'These words are not a valid BIP39 phrase — check for a typo',
-                            },
+                            _importStatus,
                             color: complete && _importKind != null ? theme.colors.error : theme.colors.textSecondary,
                           ),
                   ),
                   const SizedBox(width: 12),
                   SailButton(
-                    label: 'Paste from clipboard',
+                    label: 'Paste from Clipboard',
                     variant: ButtonVariant.secondary,
                     onPressed: _pasteFromClipboard,
                   ),
@@ -907,7 +960,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _heading(
-          'Re-enter your words',
+          'Re-enter Your Words',
           'Type the ${_words.length} words back in, in the same order, to confirm your backup is correct.',
         ),
         SailCard(
@@ -955,7 +1008,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
     };
     final label = switch (_stage) {
       _Stage.entropy => 'Continue',
-      _Stage.reenter when _enteredCount == 0 => 'Skip and create wallet',
+      _Stage.reenter when _enteredCount == 0 => 'Skip and Create Wallet',
       _ => 'Create Wallet',
     };
     return Container(
@@ -1033,6 +1086,12 @@ class _EntropyLegendEntry extends StatelessWidget {
 class _EntropyController extends TextEditingController {
   String osEntropy = '';
 
+  /// Modern keeps orange for an item that waits.
+  Color ownColor(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return theme.isClassic ? theme.colors.primary : theme.colors.info;
+  }
+
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -1050,7 +1109,7 @@ class _EntropyController extends TextEditingController {
         ),
         TextSpan(
           text: text.substring(os.length),
-          style: TextStyle(color: colors.primary),
+          style: TextStyle(color: ownColor(context)),
         ),
       ],
     );

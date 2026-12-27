@@ -1,4 +1,3 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
@@ -14,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 /// Why consolidation cannot run on [wallet], or null when it can.
 ///
@@ -71,63 +71,103 @@ String _skipNote(ConsolidationSkipReason reason, int count) {
 }
 
 /// What the table selects before the user ticks a single coin.
-enum _SelectionBase { limit, all, none }
+enum ConsolidationSelection { limit, all, none }
 
-/// Merges many small coins into one, in transactions the standard size limit
-/// caps.
-class ConsolidateTab extends StatefulWidget {
-  const ConsolidateTab({super.key});
-
-  @override
-  State<ConsolidateTab> createState() => _ConsolidateTabState();
-}
-
-class _ConsolidateTabState extends State<ConsolidateTab> {
+/// The coins that the user selects to merge, their plan, and its start.
+class ConsolidateViewModel extends BaseViewModel {
   TransactionProvider get _txProvider => GetIt.I<TransactionProvider>();
   CoinSelectionProvider get _coinSelection => GetIt.I<CoinSelectionProvider>();
-  ConsolidationProvider get _consolidation => GetIt.I<ConsolidationProvider>();
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
-  FormatterProvider get _formatter => GetIt.I<FormatterProvider>();
   PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
-  AddressBookProvider get _addressBook => GetIt.I<AddressBookProvider>();
+  ConsolidationProvider get consolidation => GetIt.I<ConsolidationProvider>();
 
   /// The values the size slider steps through, in satoshis.
   static const List<int> limitSteps = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 100000000];
 
-  int _limitIndex = 4;
-  int _feeRate = 1;
+  static const List<int> feeRates = [1, 2, 5, 10, 20, 50];
+
+  int limitIndex = 4;
+  int _feeRate = feeRates.first;
   bool _hideFrozen = false;
-  _SelectionBase _base = _SelectionBase.limit;
+  ConsolidationSelection _base = ConsolidationSelection.limit;
   final Map<String, bool> _overrides = {};
-  String? _error;
 
-  int get _limitSats => limitSteps[_limitIndex];
+  /// Why the last start failed, or null.
+  String? failure;
 
-  List<UnspentOutput> get _coins => _txProvider.utxos;
+  /// The holds as of the last change.
+  late CoinHolds _holds;
 
-  /// Why the coins or their freeze marks did not read. The rows then show the last good read, and the plan button is off.
-  String? get _readError => _txProvider.error ?? _coinSelection.error;
+  late final Listenable _sources = Listenable.merge([
+    _txProvider,
+    _coinSelection,
+    consolidation,
+    _drafts,
+    GetIt.I<AddressBookProvider>(),
+  ]);
 
-  /// True until the coins of the active wallet read, so an empty list does not show as a wallet with no coins.
-  bool get _coinsLoading => !_txProvider.coinsRead && _txProvider.error == null;
-
-  /// The holds as of the last build.
-  CoinHolds _holds = CoinHolds(frozen: {}, locked: {});
-
-  bool _isLocked(String outpoint) => _holds.of(outpoint) == CoinHold.locked;
-
-  /// A frozen coin, or a coin a saved transaction spends. No consolidation takes one.
-  bool _isFrozen(String outpoint) => _holds.isHeld(outpoint);
-
-  List<UnspentOutput> get _visibleCoins {
-    final coins = _coins.where((c) => !_hideFrozen || !_isFrozen(c.output)).toList();
-    coins.sort((a, b) => a.valueSats.compareTo(b.valueSats));
-    return coins;
+  ConsolidateViewModel() {
+    _readHolds();
+    _sources.addListener(_onChange);
   }
 
+  @override
+  void dispose() {
+    _sources.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    _readHolds();
+    notifyListeners();
+  }
+
+  void _readHolds() => _holds = CoinHolds(frozen: _coinSelection.frozenOutpoints, locked: _drafts.lockedOutpoints);
+
+  int get limitSats => limitSteps[limitIndex];
+
+  int get feeRate => _feeRate;
+  set feeRate(int value) {
+    _feeRate = value;
+    notifyListeners();
+  }
+
+  bool get hideFrozen => _hideFrozen;
+  set hideFrozen(bool value) {
+    _hideFrozen = value;
+    notifyListeners();
+  }
+
+  List<UnspentOutput> get coins => _txProvider.utxos;
+
+  /// Why consolidation cannot run on the active wallet, or null when it can.
+  String? get blockReason => consolidationBlockReason(_walletReader.activeWallet);
+
+  /// Why the coins or their freeze marks did not read. The rows then show the last good read, and the plan button is off.
+  String? get readError => _txProvider.error ?? _coinSelection.error;
+
+  /// True until the coins of the active wallet read, so an empty list does not show as a wallet with no coins.
+  bool get coinsLoading => !_txProvider.coinsRead && _txProvider.error == null;
+
+  bool isLocked(String outpoint) => _holds.of(outpoint) == CoinHold.locked;
+
+  /// A frozen coin, or a coin a saved transaction spends. No consolidation takes one.
+  bool isFrozen(String outpoint) => _holds.isHeld(outpoint);
+
+  int get frozenCount => coins.where((c) => isFrozen(c.output)).length;
+
+  List<UnspentOutput> get visibleCoins {
+    final shown = coins.where((c) => !_hideFrozen || !isFrozen(c.output)).toList();
+    shown.sort((a, b) => a.valueSats.compareTo(b.valueSats));
+    return shown;
+  }
+
+  List<UnspentOutput> get coinsBelowLimit =>
+      coins.where((c) => !isFrozen(c.output) && c.valueSats.toInt() <= limitSats).toList();
+
   /// The limit picks the coins. A tick or an untick beats the limit.
-  bool _isSelected(UnspentOutput coin) {
-    if (_isFrozen(coin.output)) {
+  bool isSelected(UnspentOutput coin) {
+    if (isFrozen(coin.output)) {
       return false;
     }
     final override = _overrides[coin.output];
@@ -135,16 +175,16 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
       return override;
     }
     switch (_base) {
-      case _SelectionBase.limit:
-        return coin.valueSats.toInt() <= _limitSats;
-      case _SelectionBase.all:
+      case ConsolidationSelection.limit:
+        return coin.valueSats.toInt() <= limitSats;
+      case ConsolidationSelection.all:
         return true;
-      case _SelectionBase.none:
+      case ConsolidationSelection.none:
         return false;
     }
   }
 
-  List<UnspentOutput> get _selectedCoins => _coins.where(_isSelected).toList();
+  List<UnspentOutput> get selectedCoins => coins.where(isSelected).toList();
 
   /// The output the consolidation pays to. It must match the address the send
   /// asks for, or the size and the fee read wrong.
@@ -156,52 +196,111 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
     return destinationKindFor(wallet.defaultAddressType);
   }
 
-  ConsolidationPlan get _plan => planConsolidation(
-    coins: _selectedCoins,
+  ConsolidationPlan get plan => planConsolidation(
+    coins: selectedCoins,
     feeRateSatPerVbyte: _feeRate,
     frozenOutpoints: _holds.all,
     destinationKind: _destinationKind,
   );
 
-  void _setBase(_SelectionBase base) {
-    setState(() {
-      _base = base;
-      _overrides.clear();
-    });
+  /// Selects by [base], and drops each tick of the user.
+  void select(ConsolidationSelection base) {
+    _base = base;
+    _overrides.clear();
+    notifyListeners();
   }
 
-  void _toggle(String outpoint, bool value) {
-    setState(() => _overrides[outpoint] = value);
+  void setLimit(int index) {
+    limitIndex = index;
+    select(ConsolidationSelection.limit);
   }
 
-  Future<void> _start() async {
-    final blocked = consolidationBlockReason(_walletReader.activeWallet);
-    if (blocked != null) {
-      setState(() => _error = blocked);
-      return;
-    }
+  void toggle(String outpoint, bool value) {
+    _overrides[outpoint] = value;
+    notifyListeners();
+  }
+
+  /// Why [start] waits for the last consolidation, or null.
+  String? get waitReason => consolidation.running ? null : consolidation.startBlockReason;
+
+  bool canStart(ConsolidationPlan plan) =>
+      !plan.isEmpty && !consolidation.running && waitReason == null && !coinsLoading && readError == null;
+
+  /// What a plan does with addresses, sizes and freeze marks.
+  List<String> aboutNotes(ConsolidationPlan plan) => [
+    'A new address for each transaction. Every address belongs to this wallet.',
+    'A transaction stops at $consolidationTargetVbytes vB, below the $maxStandardTxVbytes vB standard limit. '
+        'A legacy coin takes more space than a taproot coin, so the size caps a transaction, not the coin count.',
+    'BitWindow freezes each coin until its transaction confirms. '
+        'The wallet holds ${coinCountText(_coinsAfter(plan))} after this run. '
+        'Run the flow again to merge them further.',
+  ];
+
+  /// The coins the wallet holds after every transaction confirms. Each merged
+  /// coin becomes one output, and every coin outside the plan stays.
+  int _coinsAfter(ConsolidationPlan plan) => coins.length - plan.coinCount + plan.transactionCount;
+
+  Future<void> start() async {
     final walletId = _walletReader.activeWalletId;
-    if (walletId == null) {
-      setState(() => _error = 'No wallet is active.');
+    failure = blockReason ?? (walletId == null ? 'No wallet is active.' : null);
+    notifyListeners();
+    if (failure != null || walletId == null) {
       return;
     }
-
-    setState(() => _error = null);
     try {
-      await _consolidation.start(walletId: walletId, plan: _plan);
+      await consolidation.start(walletId: walletId, plan: plan);
     } catch (e) {
-      if (mounted) {
-        setState(() => _error = errorText(e));
-      }
+      failure = errorText(e);
+      notifyListeners();
     }
+  }
+
+  // Clear refuses while a run holds frozen coins, because those runs are the only record of them.
+  bool get canClear => !consolidation.running && !consolidation.runs.any((r) => r.coinsFrozen);
+
+  String get progressText =>
+      'BitWindow sent ${consolidation.sentCount} of ${transactionCountText(consolidation.runs.length)}. '
+      '${transactionCountText(consolidation.confirmedCount)} confirmed.';
+
+  String statusLabel(ConsolidationRun run) => consolidation.isDropped(run)
+      ? 'Not in mempool'
+      : switch (run.status) {
+          ConsolidationRunStatus.queued => 'Waits',
+          ConsolidationRunStatus.sending => 'Sends',
+          ConsolidationRunStatus.pending => 'In the mempool',
+          ConsolidationRunStatus.confirmed => 'Confirmed',
+          ConsolidationRunStatus.failed => 'Failed',
+          ConsolidationRunStatus.stopped => 'Stopped',
+        };
+}
+
+/// Merges many small coins into one, in transactions the standard size limit
+/// caps.
+class ConsolidateTab extends StatefulWidget {
+  const ConsolidateTab({super.key});
+
+  @override
+  State<ConsolidateTab> createState() => _ConsolidateTabState();
+}
+
+class _ConsolidateTabState extends State<ConsolidateTab> {
+  final ConsolidateViewModel _model = ConsolidateViewModel();
+
+  ConsolidationProvider get _consolidation => _model.consolidation;
+  FormatterProvider get _formatter => GetIt.I<FormatterProvider>();
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _txProvider,
+    listenable: _model,
     builder: (context, child) => SailSkeletonizer(
       description: 'Waiting for enforcer to start and wallet to sync..',
-      enabled: _coinsLoading,
+      enabled: _model.coinsLoading,
       child: child!,
     ),
     child: Builder(builder: _tab),
@@ -209,10 +308,9 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
   Widget _tab(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts, _addressBook]),
+      listenable: Listenable.merge([_model, _formatter]),
       builder: (context, child) {
-        _holds = CoinHolds(frozen: _coinSelection.frozenOutpoints, locked: _drafts.lockedOutpoints);
-        final blocked = consolidationBlockReason(_walletReader.activeWallet);
+        final blocked = _model.blockReason;
         if (blocked != null) {
           return SailCard(
             title: 'Consolidate',
@@ -222,9 +320,9 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
         }
 
         if (!SailStyleValues.phoneLayout(context)) {
-          final plan = _plan;
+          final plan = _model.plan;
           final running = _consolidation.running;
-          final waits = running ? null : _consolidation.startBlockReason;
+          final waits = _model.waitReason;
 
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,7 +338,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                       const SizedBox(height: SailStyleValues.padding12),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 280),
-                        child: _ProgressCard(consolidation: _consolidation),
+                        child: _ProgressCard(model: _model),
                       ),
                     ],
                   ],
@@ -253,16 +351,16 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                   spacing: SailStyleValues.padding12,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_error != null) SailInlineError(_error!),
+                    if (_model.failure case final error?) SailInlineError(error),
                     SailRow(
                       spacing: SailStyleValues.padding12,
                       children: [
-                        Expanded(child: SailText.secondary13('Fee rate')),
+                        Expanded(child: SailText.secondary13('Fee Rate')),
                         SizedBox(
                           width: 130,
                           child: _FeeRateDropdown(
-                            value: _feeRate,
-                            onChanged: (value) => setState(() => _feeRate = value ?? 1),
+                            value: _model.feeRate,
+                            onChanged: (value) => _model.feeRate = value ?? 1,
                           ),
                         ),
                       ],
@@ -272,20 +370,20 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                       children: [
                         SailDetailLine(wrap: true, label: 'Coins', value: '${plan.coinCount}'),
                         SailDetailLine(wrap: true, label: 'Transactions', value: '${plan.transactionCount}'),
-                        SailDetailLine(wrap: true, label: 'Largest transaction', value: '${plan.largestVbytes} vB'),
-                        SailDetailLine(wrap: true, label: 'Total fee', value: _formatter.formatSats(plan.totalFeeSats)),
+                        SailDetailLine(wrap: true, label: 'Largest Transaction', value: '${plan.largestVbytes} vB'),
+                        SailDetailLine(wrap: true, label: 'Total Fee', value: _formatter.formatSats(plan.totalFeeSats)),
                         SailDetailLine(
                           wrap: true,
-                          label: 'You get',
+                          label: 'You Get',
                           value: _formatter.formatSats(plan.totalOutputSats),
                         ),
                       ],
                     ),
                     SailButton(
-                      label: 'Consolidate ${plan.coinCount} coins',
-                      disabled: plan.isEmpty || running || waits != null || _coinsLoading || _readError != null,
+                      label: 'Consolidate ${plan.coinCount} Coins',
+                      disabled: !_model.canStart(plan),
                       loading: running,
-                      onPressed: _start,
+                      onPressed: _model.start,
                     ),
                     if (waits != null) SailText.secondary12(waits),
                     for (final note in _planNotes(plan)) SailText.secondary12(note),
@@ -303,7 +401,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
             children: [
               _limitCard(),
               _coinsCard(),
-              if (_consolidation.runs.isNotEmpty) _ProgressCard(consolidation: _consolidation),
+              if (_consolidation.runs.isNotEmpty) _ProgressCard(model: _model),
               _planCard(),
             ],
           ),
@@ -313,14 +411,14 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   }
 
   Widget _limitCard() {
-    final belowLimit = _coins.where((c) => !_isFrozen(c.output) && c.valueSats.toInt() <= _limitSats).toList();
+    final belowLimit = _model.coinsBelowLimit;
     final belowSats = belowLimit.fold<int>(0, (sum, c) => sum + c.valueSats.toInt());
     final phone = SailStyleValues.phoneLayout(context);
 
     return SailCard(
-      title: 'Coin size limit',
+      title: 'Coin Size Limit',
       subtitle: 'Select every coin below this value.',
-      widgetHeaderEnd: phone ? null : SailText.primary15(_formatter.formatSats(_limitSats), bold: true),
+      widgetHeaderEnd: phone ? null : SailText.primary15(_formatter.formatSats(_model.limitSats), bold: true),
       child: SailColumn(
         spacing: SailStyleValues.padding08,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,17 +426,14 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
           SailSlider(
             showSteps: !phone,
             trackColor: phone ? SailTheme.of(context).colors.divider : null,
-            value: _limitIndex.toDouble(),
+            value: _model.limitIndex.toDouble(),
             min: 0,
-            max: (limitSteps.length - 1).toDouble(),
-            divisions: limitSteps.length - 1,
-            onChanged: (value) {
-              _limitIndex = value.round();
-              _setBase(_SelectionBase.limit);
-            },
+            max: (ConsolidateViewModel.limitSteps.length - 1).toDouble(),
+            divisions: ConsolidateViewModel.limitSteps.length - 1,
+            onChanged: (value) => _model.setLimit(value.round()),
           ),
           if (phone) ...[
-            SailText.primary15(_formatter.formatSats(_limitSats), bold: true),
+            SailText.primary15(_formatter.formatSats(_model.limitSats), bold: true),
             SailText.secondary12(
               '${coinCountText(belowLimit.length)} ${belowLimit.length == 1 ? 'is' : 'are'} below the limit',
             ),
@@ -361,8 +456,8 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   }
 
   Widget _coinsCard() {
-    final coins = _visibleCoins;
-    final frozenCount = _coins.where((c) => _isFrozen(c.output)).length;
+    final coins = _model.visibleCoins;
+    final frozenCount = _model.frozenCount;
     final phone = SailStyleValues.phoneLayout(context);
 
     final table = SailTable(
@@ -370,7 +465,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
       shrinkWrap: phone,
       getRowId: (index) => coins[index].output,
       rowCount: coins.length,
-      emptyPlaceholder: _coinsLoading ? null : 'This wallet holds no coins',
+      emptyPlaceholder: _model.coinsLoading ? null : 'This wallet holds no coins',
       headerBuilder: (context) => const [
         SailTableHeaderCell(name: ''),
         SailTableHeaderCell(name: 'Date'),
@@ -381,16 +476,16 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
       ],
       rowBuilder: (context, row, selected) {
         final coin = coins[row];
-        final frozen = _isFrozen(coin.output);
+        final frozen = _model.isFrozen(coin.output);
         final (amount, unit) = splitAmountUnit(_formatter.formatSats(coin.valueSats.toInt()));
 
         return [
           SailTableCell(
             value: '',
             child: SailCheckbox(
-              value: _isSelected(coin),
+              value: _model.isSelected(coin),
               enabled: !frozen,
-              onChanged: frozen ? null : (value) => _toggle(coin.output, value),
+              onChanged: frozen ? null : (value) => _model.toggle(coin.output, value),
             ),
           ),
           SailTableCell(value: coin.hasReceivedAt() ? formatTime(coin.receivedAt.toDateTime().toLocal()) : '—'),
@@ -399,7 +494,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
           else
             SailTableCell(value: amount, secondaryValue: unit, monospace: true, alignment: Alignment.centerRight),
           coinLabelCell(
-            _isLocked(coin.output)
+            _model.isLocked(coin.output)
                 ? 'Locked'
                 : frozen
                 ? 'Frozen'
@@ -422,8 +517,8 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
     if (phone) {
       return SailCard(
         title: 'Coins',
-        subtitle: '${_selectedCoins.length} of ${coinCountText(_coins.length)} selected',
-        error: _readError,
+        subtitle: '${_model.selectedCoins.length} of ${coinCountText(_model.coins.length)} selected',
+        error: _model.readError,
         child: SailColumn(
           spacing: SailStyleValues.padding08,
           children: [
@@ -432,19 +527,19 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 SailButton(
-                  label: _hideFrozen ? 'Show frozen ($frozenCount)' : 'Hide frozen ($frozenCount)',
+                  label: _model.hideFrozen ? 'Show Frozen ($frozenCount)' : 'Hide Frozen ($frozenCount)',
                   variant: ButtonVariant.ghost,
-                  onPressed: () async => setState(() => _hideFrozen = !_hideFrozen),
+                  onPressed: () async => _model.hideFrozen = !_model.hideFrozen,
                 ),
                 SailButton(
-                  label: 'Select all',
+                  label: 'Select All',
                   variant: ButtonVariant.ghost,
-                  onPressed: () async => _setBase(_SelectionBase.all),
+                  onPressed: () async => _model.select(ConsolidationSelection.all),
                 ),
                 SailButton(
                   label: 'Clear',
                   variant: ButtonVariant.ghost,
-                  onPressed: () async => _setBase(_SelectionBase.none),
+                  onPressed: () async => _model.select(ConsolidationSelection.none),
                 ),
               ],
             ),
@@ -456,21 +551,27 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
     return SailCard(
       title: 'Coins',
-      subtitle: '${_selectedCoins.length} of ${coinCountText(_coins.length)} selected',
-      error: _readError,
+      subtitle: '${_model.selectedCoins.length} of ${coinCountText(_model.coins.length)} selected',
+      error: _model.readError,
       bottomPadding: false,
       widgetHeaderEnd: SailRow(
         spacing: SailStyleValues.padding08,
         children: [
           SailCheckbox(
-            value: _hideFrozen,
-            label: 'Hide frozen ($frozenCount)',
-            onChanged: (value) => setState(() => _hideFrozen = value),
+            value: _model.hideFrozen,
+            label: 'Hide Frozen ($frozenCount)',
+            onChanged: (value) => _model.hideFrozen = value,
           ),
           SailRowMenuButton(
             items: () => [
-              SailMenuItem(onSelected: () => _setBase(_SelectionBase.all), child: SailText.primary12('Select all')),
-              SailMenuItem(onSelected: () => _setBase(_SelectionBase.none), child: SailText.primary12('Clear')),
+              SailMenuItem(
+                onSelected: () => _model.select(ConsolidationSelection.all),
+                child: SailText.primary12('Select All'),
+              ),
+              SailMenuItem(
+                onSelected: () => _model.select(ConsolidationSelection.none),
+                child: SailText.primary12('Clear'),
+              ),
             ],
           ),
         ],
@@ -480,23 +581,18 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   }
 
   List<String> _planNotes(ConsolidationPlan plan) => [
-    'A new address for each transaction. Every address belongs to this wallet.',
-    'A transaction stops at $consolidationTargetVbytes vB, below the $maxStandardTxVbytes vB standard limit. '
-        'A legacy coin takes more space than a taproot coin, so the size caps a transaction, not the coin count.',
-    'BitWindow freezes each coin until its transaction confirms. '
-        'The wallet holds ${coinCountText(_coinsAfter(plan))} after this run. '
-        'Run the flow again to merge them further.',
+    ..._model.aboutNotes(plan),
     ...consolidationSkipNotes(plan),
   ];
 
   Widget _planCard() {
-    final plan = _plan;
+    final plan = _model.plan;
     final running = _consolidation.running;
-    final waits = running ? null : _consolidation.startBlockReason;
+    final waits = _model.waitReason;
 
     return SailCard(
       title: 'Plan',
-      error: _error,
+      error: _model.failure,
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,37 +600,33 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
           SailRow(
             spacing: SailStyleValues.padding12,
             children: [
-              Expanded(child: SailText.secondary13('Fee rate')),
+              Expanded(child: SailText.secondary13('Fee Rate')),
               SizedBox(
                 width: 130,
-                child: _FeeRateDropdown(value: _feeRate, onChanged: (value) => setState(() => _feeRate = value ?? 1)),
+                child: _FeeRateDropdown(value: _model.feeRate, onChanged: (value) => _model.feeRate = value ?? 1),
               ),
             ],
           ),
           _planRow('Coins', '${plan.coinCount}'),
           _planRow('Transactions', '${plan.transactionCount}'),
-          _planRow('Largest transaction', '${plan.largestVbytes} vB'),
-          _planRow('Total fee', _formatter.formatSats(plan.totalFeeSats)),
-          _planRow('You get', _formatter.formatSats(plan.totalOutputSats)),
+          _planRow('Largest Transaction', '${plan.largestVbytes} vB'),
+          _planRow('Total Fee', _formatter.formatSats(plan.totalFeeSats)),
+          _planRow('You Get', _formatter.formatSats(plan.totalOutputSats)),
           for (final note in _planNotes(plan)) _note(note),
           if (waits != null) _note(waits),
           SizedBox(
             width: double.infinity,
             child: SailButton(
-              label: 'Consolidate ${plan.coinCount} coins',
-              disabled: plan.isEmpty || running || waits != null || _coinsLoading || _readError != null,
+              label: 'Consolidate ${plan.coinCount} Coins',
+              disabled: !_model.canStart(plan),
               loading: running,
-              onPressed: _start,
+              onPressed: _model.start,
             ),
           ),
         ],
       ),
     );
   }
-
-  /// The coins the wallet holds after every transaction confirms. Each merged
-  /// coin becomes one output, and every coin outside the plan stays.
-  int _coinsAfter(ConsolidationPlan plan) => _coins.length - plan.coinCount + plan.transactionCount;
 
   Widget _planRow(String label, String value) => SailRow(
     spacing: SailStyleValues.padding12,
@@ -562,13 +654,14 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 }
 
 class _ProgressCard extends StatelessWidget {
-  final ConsolidationProvider consolidation;
+  final ConsolidateViewModel model;
 
-  const _ProgressCard({required this.consolidation});
+  const _ProgressCard({required this.model});
 
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
+    final consolidation = model.consolidation;
     final runs = consolidation.runs;
     final phone = SailStyleValues.phoneLayout(context);
 
@@ -581,7 +674,7 @@ class _ProgressCard extends StatelessWidget {
           for (final run in runs)
             SailListRow(
               title: '${run.index + 1} of ${runs.length} · ${run.coinCount} coins',
-              subtitle: '${formatter.formatSats(run.outputSats)} · ${_statusLabel(run)}',
+              subtitle: '${formatter.formatSats(run.outputSats)} · ${model.statusLabel(run)}',
               trailing: SailRow(
                 children: [
                   if (run.txid != null)
@@ -592,7 +685,7 @@ class _ProgressCard extends StatelessWidget {
                     ),
                   if (consolidation.isDropped(run))
                     SailButton(
-                      label: 'Send again',
+                      label: 'Send Again',
                       variant: ButtonVariant.ghost,
                       onPressed: () async => consolidation.sendAgain(run),
                     ),
@@ -622,7 +715,7 @@ class _ProgressCard extends StatelessWidget {
                 ),
                 SizedBox(width: 110, child: SailText.secondary13('${run.vbytes} vB')),
                 Expanded(child: SailText.primary13(formatter.formatSats(run.outputSats))),
-                StatusDotLabel(label: _statusLabel(run), tone: _statusTone(run.status)),
+                StatusDotLabel(label: model.statusLabel(run), tone: _statusTone(run.status)),
                 SizedBox(
                   width: 28,
                   child: run.txid != null || run.canUnfreeze
@@ -637,7 +730,7 @@ class _ProgressCard extends StatelessWidget {
                             if (consolidation.isDropped(run))
                               SailMenuItem(
                                 onSelected: () async => consolidation.sendAgain(run),
-                                child: SailText.primary12('Send again'),
+                                child: SailText.primary12('Send Again'),
                               ),
                             if (run.canUnfreeze)
                               SailMenuItem(
@@ -656,10 +749,8 @@ class _ProgressCard extends StatelessWidget {
     );
 
     return SailCard(
-      title: 'Consolidation runs',
-      subtitle:
-          'BitWindow sent ${consolidation.sentCount} of ${transactionCountText(runs.length)}. '
-          '${transactionCountText(consolidation.confirmedCount)} confirmed.',
+      title: 'Consolidation Runs',
+      subtitle: model.progressText,
       widgetHeaderEnd: phone
           ? SailRow(
               spacing: SailStyleValues.padding08,
@@ -670,7 +761,7 @@ class _ProgressCard extends StatelessWidget {
                     variant: ButtonVariant.outline,
                     onPressed: () async => consolidation.requestStop(),
                   ),
-                if (_canClear)
+                if (model.canClear)
                   SailButton(
                     label: 'Clear',
                     variant: ButtonVariant.ghost,
@@ -678,12 +769,12 @@ class _ProgressCard extends StatelessWidget {
                   ),
               ],
             )
-          : consolidation.running || _canClear
+          : consolidation.running || model.canClear
           ? SailRowMenuButton(
               items: () => [
                 if (consolidation.running)
                   SailMenuItem(onSelected: () async => consolidation.requestStop(), child: SailText.primary12('Stop')),
-                if (_canClear)
+                if (model.canClear)
                   SailMenuItem(onSelected: () async => consolidation.clear(), child: SailText.primary12('Clear')),
               ],
             )
@@ -692,9 +783,6 @@ class _ProgressCard extends StatelessWidget {
     );
   }
 
-  // Clear refuses while a run holds frozen coins, because those runs are the only record of them.
-  bool get _canClear => !consolidation.running && !consolidation.runs.any((r) => r.coinsFrozen);
-
   SailStatusTone _statusTone(ConsolidationRunStatus status) => switch (status) {
     ConsolidationRunStatus.queued => SailStatusTone.neutral,
     ConsolidationRunStatus.sending || ConsolidationRunStatus.pending => SailStatusTone.warning,
@@ -702,26 +790,6 @@ class _ProgressCard extends StatelessWidget {
     ConsolidationRunStatus.failed => SailStatusTone.error,
     ConsolidationRunStatus.stopped => SailStatusTone.neutral,
   };
-
-  String _statusLabel(ConsolidationRun run) {
-    if (consolidation.isDropped(run)) {
-      return 'Not in mempool';
-    }
-    switch (run.status) {
-      case ConsolidationRunStatus.queued:
-        return 'Waits';
-      case ConsolidationRunStatus.sending:
-        return 'Sends';
-      case ConsolidationRunStatus.pending:
-        return 'In the mempool';
-      case ConsolidationRunStatus.confirmed:
-        return 'Confirmed';
-      case ConsolidationRunStatus.failed:
-        return 'Failed';
-      case ConsolidationRunStatus.stopped:
-        return 'Stopped';
-    }
-  }
 }
 
 class _FeeRateDropdown extends StatelessWidget {
@@ -733,14 +801,9 @@ class _FeeRateDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SailDropdownButton<int>(
     value: value,
-    items: const [
-      1,
-      2,
-      5,
-      10,
-      20,
-      50,
-    ].map((rate) => SailDropdownItem<int>(value: rate, label: '$rate ${activeTicker.feeRate}')).toList(),
+    items: ConsolidateViewModel.feeRates
+        .map((rate) => SailDropdownItem<int>(value: rate, label: '$rate ${activeTicker.feeRate}'))
+        .toList(),
     onChanged: onChanged,
   );
 }

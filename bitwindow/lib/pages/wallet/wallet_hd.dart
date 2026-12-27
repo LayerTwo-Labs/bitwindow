@@ -1,14 +1,22 @@
 import 'dart:async';
 
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/widgets/modern_hd_explorer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 class HDWalletTab extends StatelessWidget {
   const HDWalletTab({super.key});
+
+  @override
+  Widget build(BuildContext context) => context.sailTheme.isClassic ? const _HDWalletView() : const ModernHDExplorer();
+}
+
+class _HDWalletView extends StatelessWidget {
+  const _HDWalletView();
 
   @override
   Widget build(BuildContext context) {
@@ -92,11 +100,11 @@ class _ControlsPanel extends StatelessWidget {
           SailDetailGroup(
             fill: SailDetailFill.canvas,
             children: [
-              for (final (label, value, secret) in model._keyRows)
+              for (final (label, value, secret) in model.keyRows)
                 SailStackedDetail(
                   monospace: false,
                   label: '$label:',
-                  value: model._displayKey(value, secret),
+                  value: model.displayKey(value, secret),
                   onCopy: value.isEmpty ? null : () => model.copyToClipboard(context, value, label, secret: secret),
                 ),
             ],
@@ -209,10 +217,10 @@ class _PhoneControlsCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final (label, value, secret) in model._keyRows)
+              for (final (label, value, secret) in model.keyRows)
                 SailStackedValueRow(
                   label: label,
-                  value: model._displayKey(value, secret),
+                  value: model.displayKey(value, secret),
                   strongLabel: true,
                   action: SailButton(
                     label: 'Copy',
@@ -345,7 +353,8 @@ class HDWalletViewModel extends BaseViewModel {
   bool get canDeriveAddresses => hasMnemonic && derivationPathController.text.trim().isNotEmpty;
   bool get _exploresWallet => _walletId != null && mnemonicController.text.trim() == _walletMnemonic;
 
-  List<(String, String, bool)> get _keyRows => [
+  /// Each key of the seed: its name, its value, and if it is a secret.
+  List<(String, String, bool)> get keyRows => [
     ('BIP47 Payment Code', bip47PaymentCode, false),
     ('Master Seed', masterSeed, true),
     ('XPRIV', xpriv, true),
@@ -353,7 +362,8 @@ class HDWalletViewModel extends BaseViewModel {
     ('Watch Descriptor', watchDescriptor, false),
   ];
 
-  String _displayKey(String value, bool secret) => secret && hideSecrets && value.isNotEmpty ? _hiddenKey * 2 : value;
+  /// [value], or dots while the secrets are hidden.
+  String displayKey(String value, bool secret) => secret && hideSecrets && value.isNotEmpty ? _hiddenKey * 2 : value;
 
   OrchestratorWalletRPC get _orchestratorWallet => GetIt.I.get<OrchestratorRPC>().wallet;
 

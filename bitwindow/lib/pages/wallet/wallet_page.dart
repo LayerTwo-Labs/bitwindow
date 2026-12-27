@@ -2,29 +2,38 @@ import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/main.dart';
-import 'package:bitwindow/pages/wallet/bitdrive_page.dart';
-import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
+import 'package:bitwindow/pages/wallet/bitdrive_page.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
-import 'package:bitwindow/pages/wallet/wallet_hd.dart';
 import 'package:bitwindow/pages/wallet/psbt_signer_tab.dart';
+import 'package:bitwindow/pages/wallet/wallet_checks.dart';
 import 'package:bitwindow/pages/wallet/wallet_consolidate.dart';
 import 'package:bitwindow/pages/wallet/wallet_multisig_lounge.dart';
-import 'package:bitwindow/providers/address_book_provider.dart';
-import 'package:bitwindow/providers/hd_wallet_provider.dart';
-import 'package:bitwindow/pages/wallet/wallet_checks.dart';
-import 'package:bitwindow/pages/wallet/wallet_timestamps.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
+import 'package:bitwindow/pages/wallet/wallet_timestamps.dart';
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
+import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:bitwindow/widgets/fork_mode_banner.dart';
-import 'package:bitwindow/widgets/no_wallet_card.dart';
+import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
-import 'package:flutter/widgets.dart';
+import 'package:bitwindow/widgets/fork_mode_banner.dart';
+import 'package:bitwindow/widgets/modern_activity.dart';
+import 'package:bitwindow/widgets/modern_addresses.dart';
+import 'package:bitwindow/widgets/modern_checks.dart';
+import 'package:bitwindow/widgets/modern_consolidate.dart';
+import 'package:bitwindow/widgets/modern_deniability.dart';
+import 'package:bitwindow/widgets/modern_graffiti.dart';
+import 'package:bitwindow/widgets/modern_news.dart';
+import 'package:bitwindow/widgets/modern_utxos.dart';
+import 'package:bitwindow/widgets/modern_wallet_panels.dart';
+import 'package:bitwindow/widgets/no_wallet_card.dart';
+import 'package:bitwindow/widgets/starters_tab.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
@@ -139,11 +148,64 @@ class WalletPage extends StatelessWidget {
     _sendViewModel?.selectDraftById(draftId);
   }
 
-  static const String consolidateSubtabLabel = 'Consolidate';
+  /// The coins and the saved transaction that the next Send panel opens with.
+  static List<String>? _pendingCoins;
+  static String? _pendingDraft;
 
-  static void setSubtab(int index) {
-    tabKey.currentState?.setIndex(index, null);
+  static bool get hasSendForm => _sendViewModel != null;
+
+  /// Shows the send form again in place of the receipt of the last payment.
+  static void leaveReceipt() => _sendViewModel?.leaveReceipt();
+
+  /// Opens the Send panel with [outpoints] as its coins, or with the saved transaction [draftId].
+  static void openSendPanel({List<String>? outpoints, String? draftId}) {
+    _pendingCoins = outpoints;
+    _pendingDraft = draftId;
+    openWalletPanel(WalletPanel.send);
+    if (_sendViewModel case final model?) {
+      _applyPending(model);
+    }
   }
+
+  /// Starts [model] as the send form of the app, then fills in what waits for it.
+  static Future<void> attachSendForm(SendPageViewModel model) async {
+    _sendViewModel = model;
+    final ready = model.init();
+    _applyPending(model);
+    await ready;
+  }
+
+  static void detachSendForm(SendPageViewModel model) {
+    if (_sendViewModel == model) {
+      _sendViewModel = null;
+    }
+  }
+
+  static void _applyPending(SendPageViewModel model) {
+    if (_pendingBitcoinURI case final uri?) {
+      model.handleBitcoinURI(uri);
+    }
+    if (_pendingCoins case final outpoints?) {
+      model.selectOutpoints(outpoints);
+    }
+    if (_pendingDraft case final id?) {
+      model.selectDraftById(id);
+    }
+    dropPending();
+  }
+
+  /// Forgets what waits for a send form.
+  static void dropPending() {
+    _pendingBitcoinURI = null;
+    _pendingCoins = null;
+    _pendingDraft = null;
+  }
+
+  static const String consolidateSubtabLabel = 'Consolidate';
+  static const String addressesSubtabLabel = 'Addresses';
+  static const String coinNewsSubtabLabel = 'Coin News';
+  static const String graffitiSubtabLabel = 'Graffiti';
+  static const String startersSubtabLabel = 'Starters';
 
   /// The tab a caller asked for before the page mounted. The next build opens
   /// it.
@@ -155,6 +217,10 @@ class WalletPage extends StatelessWidget {
   /// Opens a tab by label, including an item inside a multi-select tab. A page
   /// that is not on screen yet opens the tab as it arrives.
   static void openSubtab(String label) {
+    if (WalletPanel.ofLabel(label) case final panel? when SailApp.activeStyle != SailThemeStyle.classic) {
+      openWalletPanel(panel);
+      return;
+    }
     final state = tabKey.currentState;
     if (state == null) {
       _pendingSubtab = label;
@@ -167,6 +233,34 @@ class WalletPage extends StatelessWidget {
     state.setIndex(found.index, found.subLabel);
   }
 
+  static Widget _tabs(BuildContext context) {
+    final allTabs = walletTabs(classic: context.sailTheme.isClassic);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The claim card grows with the coin count, so it takes what
+        // the tabs do not need and scrolls the rest.
+        final bannerMaxHeight = claimCardMaxHeight(constraints.maxHeight);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: bannerMaxHeight),
+              child: const ForkModeBanner(),
+            ),
+            Expanded(
+              child: InlineTabBar(
+                key: tabKey,
+                tabs: allTabs,
+                initialIndex: 0,
+                hideStrip: true,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_pendingSubtab case final label?) {
@@ -177,47 +271,14 @@ class WalletPage extends StatelessWidget {
       child: ViewModelBuilder<WalletPageViewModel>.reactive(
         viewModelBuilder: () => WalletPageViewModel(),
         builder: (context, walletPageModel, child) {
+          if (!context.sailTheme.isClassic) {
+            return _tabs(context);
+          }
           return ViewModelBuilder<SendPageViewModel>.reactive(
-            viewModelBuilder: () {
-              _sendViewModel = SendPageViewModel();
-              // Store reference to be able to set it's values from outside this particular file
-              return _sendViewModel!;
-            },
-            onViewModelReady: (model) async {
-              await model.init();
-              if (_pendingBitcoinURI case final uri?) {
-                _pendingBitcoinURI = null;
-                model.handleBitcoinURI(uri);
-              }
-            },
-            onDispose: (model) => _sendViewModel = null,
-            builder: (context, model, child) {
-              final allTabs = walletTabs(classic: context.sailTheme.isClassic);
-
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  // The claim card grows with the coin count, so it takes what
-                  // the tabs do not need and scrolls the rest.
-                  final bannerMaxHeight = claimCardMaxHeight(constraints.maxHeight);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: bannerMaxHeight),
-                        child: const ForkModeBanner(),
-                      ),
-                      Expanded(
-                        child: InlineTabBar(
-                          key: tabKey,
-                          tabs: allTabs,
-                          initialIndex: 0,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              );
-            },
+            viewModelBuilder: SendPageViewModel.new,
+            onViewModelReady: attachSendForm,
+            onDispose: detachSendForm,
+            builder: (context, model, child) => _tabs(context),
           );
         },
       ),
@@ -226,7 +287,15 @@ class WalletPage extends StatelessWidget {
 }
 
 class GetCoinsButton extends StatefulWidget {
-  const GetCoinsButton({super.key});
+  /// Draws the button in place of the small one. A null [onTap] means that a claim runs.
+  final Widget Function(BuildContext context, Future<void> Function()? onTap, String? error)? builder;
+
+  const GetCoinsButton({super.key, this.builder});
+
+  /// Only signet has a faucet. On eCash, coins come from the miner.
+  static bool get visible =>
+      GetIt.I.get<TransactionProvider>().address.isNotEmpty &&
+      GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
 
   @override
   State<GetCoinsButton> createState() => _GetCoinsButtonState();
@@ -322,11 +391,11 @@ class _GetCoinsButtonState extends State<GetCoinsButton> {
 
   @override
   Widget build(BuildContext context) {
-    final network = GetIt.I.get<BitcoinConfProvider>().network;
-    // Only show on signet. eCash runs no faucet — its difficulty
-    // is reset low enough that coins come from mining instead.
-    if (_transactionProvider.address.isEmpty || network != BitcoinNetwork.BITCOIN_NETWORK_SIGNET) {
+    if (!GetCoinsButton.visible) {
       return const SizedBox.shrink();
+    }
+    if (widget.builder case final builder?) {
+      return builder(context, _isClaiming ? null : _claimFaucet, _claimError);
     }
 
     final button = SailButton(
@@ -360,28 +429,41 @@ List<TabItem> walletTabs({required bool classic}) {
   void fetchTransactions() => GetIt.I.get<TransactionProvider>().fetch();
   final deniability = (
     label: 'Deniability',
-    child: NoWalletGate(child: DeniabilityTab(newWindowButton: SubWindowTypes.deniability)),
+    child: NoWalletGate(
+      child: classic
+          ? DeniabilityTab(newWindowButton: SubWindowTypes.deniability)
+          : DeniabilityView(newWindow: SubWindowTypes.deniability),
+    ),
   );
-  const consolidate = (label: WalletPage.consolidateSubtabLabel, child: NoWalletGate(child: ConsolidateTab()));
+  final consolidate = (
+    label: WalletPage.consolidateSubtabLabel,
+    child: NoWalletGate(child: classic ? const ConsolidateTab() : const ConsolidateView()),
+  );
   final multisig = (label: 'Multisig Lounge', child: NoWalletGate(child: MultisigLoungeTab()));
   final bitDrive = (label: 'BitDrive', child: NoWalletGate(child: BitDriveTab()));
   const psbtSigner = (label: 'PSBT Signer', child: NoWalletGate(child: PsbtSignerTab()));
   return [
-    const SingleTabItem(
+    SingleTabItem(
       label: 'Overview',
-      child: NoWalletGate(child: OverviewTab()),
+      child: NoWalletGate(child: classic ? const OverviewTab() : const L1ActivityView()),
     ),
-    const SingleTabItem(
-      label: 'Send',
-      child: NoWalletGate(child: SendTab()),
-    ),
-    const SingleTabItem(
-      label: 'Receive',
-      child: NoWalletGate(child: ReceiveTab()),
-    ),
-    const SingleTabItem(
+    if (classic) ...[
+      const SingleTabItem(
+        label: 'Send',
+        child: NoWalletGate(child: SendTab()),
+      ),
+      const SingleTabItem(
+        label: 'Receive',
+        child: NoWalletGate(child: ReceiveTab()),
+      ),
+    ] else
+      const SingleTabItem(
+        label: WalletPage.addressesSubtabLabel,
+        child: NoWalletGate(child: AddressesView()),
+      ),
+    SingleTabItem(
       label: 'UTXOs',
-      child: NoWalletGate(child: UTXOsTab()),
+      child: NoWalletGate(child: classic ? const UTXOsTab() : const UtxosView()),
     ),
     if (classic) ...[
       SingleTabItem(label: deniability.label, child: deniability.child, onTap: fetchTransactions),
@@ -400,7 +482,7 @@ List<TabItem> walletTabs({required bool classic}) {
     ] else ...[
       const SingleTabItem(
         label: 'Checks',
-        child: NoWalletGate(child: ChecksTab()),
+        child: NoWalletGate(child: ChecksView()),
       ),
       const SingleTabItem(
         label: 'Timestamps',
@@ -411,20 +493,14 @@ List<TabItem> walletTabs({required bool classic}) {
         items: [
           TabItem(label: deniability.label, child: deniability.child, onTap: fetchTransactions),
           TabItem(label: consolidate.label, child: consolidate.child, onTap: fetchTransactions),
-          TabItem(
-            label: 'HD Wallet Explorer',
-            child: NoWalletGate(child: HDWalletTab()),
-          ),
           TabItem(label: bitDrive.label, child: bitDrive.child),
           TabItem(label: multisig.label, child: multisig.child),
-          const TabItem(
-            label: 'Decode Transaction',
-            child: NoWalletGate(child: LoadTransactionDialog()),
-          ),
-          TabItem(label: psbtSigner.label, child: psbtSigner.child),
-          const TabItem(
-            label: 'Block Explorer',
-            child: NoWalletGate(child: BlockExplorerDialog()),
+          const TabItem(label: 'Decode Transaction', child: LoadTransactionDialog()),
+          const TabItem(label: WalletPage.startersSubtabLabel, child: StartersTab()),
+          const TabItem(label: WalletPage.graffitiSubtabLabel, child: GraffitiPage()),
+          TabItem(
+            label: WalletPage.coinNewsSubtabLabel,
+            child: CoinNewsPage(onBack: () async => GetIt.I.get<AppRouter>().navigate(const OverviewRoute())),
           ),
         ],
       ),
