@@ -38,6 +38,22 @@ class SailIconBoxButton extends StatelessWidget {
   }
 }
 
+/// Opens [entries] as a menu under the right edge of the widget of [context].
+Future<void> openRowMenu(BuildContext context, List<SailMenuEntity> entries) async {
+  if (entries.isEmpty) {
+    return;
+  }
+  final box = context.findRenderObject()! as RenderBox;
+  final overlay = Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  final anchor = box.localToGlobal(box.size.bottomRight(const Offset(0, 4)), ancestor: overlay);
+  await showSailMenu(
+    context: context,
+    preferredAnchorPoint: anchor,
+    alignment: Alignment.topRight,
+    menu: SailMenu(items: entries),
+  );
+}
+
 /// The "…" button that opens a [SailMenu] of [items] under it. An empty list opens nothing.
 class SailRowMenuButton extends StatelessWidget {
   final List<SailMenuEntity> Function() items;
@@ -57,22 +73,6 @@ class SailRowMenuButton extends StatelessWidget {
     this.size = 28,
   });
 
-  Future<void> _open(BuildContext context) async {
-    final entries = items();
-    if (entries.isEmpty) {
-      return;
-    }
-    final box = context.findRenderObject()! as RenderBox;
-    final overlay = Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final anchor = box.localToGlobal(box.size.bottomRight(const Offset(0, 4)), ancestor: overlay);
-    await showSailMenu(
-      context: context,
-      preferredAnchorPoint: anchor,
-      alignment: Alignment.topRight,
-      menu: SailMenu(items: entries),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (filled) {
@@ -80,14 +80,14 @@ class SailRowMenuButton extends StatelessWidget {
         icon: SailSVGAsset.ellipsis,
         tooltip: tooltip,
         size: size,
-        onPressed: () => _open(context),
+        onPressed: () => openRowMenu(context, items()),
       );
     }
     final theme = SailTheme.of(context);
     return SailTooltip(
       message: tooltip,
       child: SailTappable(
-        onTap: () => _open(context),
+        onTap: () => openRowMenu(context, items()),
         borderRadius: theme.chrome.radius,
         child: SizedBox(
           width: 28,

@@ -42,7 +42,7 @@ void main() {
       expect(tester.getSize(find.byType(SailIconBoxButton)), const Size(28, 28));
       final box = _boxOf(tester, find.byType(SailIconBoxButton));
       expect(box.color, theme.colors.formField);
-      expect(box.borderRadius, const BorderRadius.all(Radius.circular(6)));
+      expect(box.borderRadius, const BorderRadius.all(Radius.circular(12)));
 
       await tester.tap(find.byType(SailIconBoxButton));
       expect(taps, 1);
@@ -120,7 +120,7 @@ void main() {
 
         final pill = _boxOf(tester, find.byType(SailStatusPill));
         expect(pill.color, theme.colors.formField);
-        expect(pill.borderRadius, const BorderRadius.all(Radius.circular(6)));
+        expect(pill.borderRadius, const BorderRadius.all(Radius.circular(12)));
         expect(find.text('Unconfirmed'), findsOneWidget);
       });
     }
@@ -181,7 +181,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final card = _boxOf(tester, find.byType(SailStrip));
       expect(card.color, theme.colors.backgroundSecondary);
-      expect(card.borderRadius, const BorderRadius.all(Radius.circular(8)));
+      expect(card.borderRadius, const BorderRadius.all(Radius.circular(20)));
 
       final lead = tester.getRect(find.text('1.5000,0000 ECX'));
       final stat = tester.getRect(find.text('UTXOs'));
@@ -238,7 +238,7 @@ void main() {
       expect(tester.getSize(find.byType(SailSidePanel)).width, SailSidePanel.width);
       final card = _boxOf(tester, find.byType(SailSidePanel));
       expect(card.color, theme.colors.backgroundSecondary);
-      expect(card.borderRadius, const BorderRadius.all(Radius.circular(8)));
+      expect(card.borderRadius, const BorderRadius.all(Radius.circular(20)));
       expect(tester.widget<Text>(find.text('Rent')).style!.fontWeight, FontWeight.w600);
 
       await tester.tap(find.byType(SailRowMenuButton));

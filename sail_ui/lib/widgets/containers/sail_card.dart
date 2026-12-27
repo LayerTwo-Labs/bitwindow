@@ -103,7 +103,7 @@ class SailCard extends StatelessWidget {
           borderRadius: radius,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: theme.colors.border, width: 1.0),
+              border: theme.chrome.cardBorder ? Border.all(color: theme.colors.border, width: 1.0) : null,
               borderRadius: radius,
               color: color ?? theme.chrome.panel(theme.colors).color,
             ),
@@ -430,7 +430,7 @@ class SailCardStats extends StatelessWidget {
           borderRadius: theme.chrome.radiusLarge,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: theme.colors.border, width: 1.0),
+              border: theme.chrome.cardBorder ? Border.all(color: theme.colors.border, width: 1.0) : null,
               borderRadius: theme.chrome.radiusLarge,
               color: theme.chrome.panel(theme.colors).color,
             ),
@@ -534,7 +534,7 @@ class SailCardEditValues extends StatefulWidget {
     required this.subtitle,
     required this.fields,
     required this.onSave,
-    this.saveLabel = 'Save changes',
+    this.saveLabel = 'Save Changes',
   });
 
   @override

@@ -25,22 +25,40 @@ class SailStrip extends StatelessWidget {
       decoration: theme.chrome.panel(theme.colors),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            if (lead != null) ...[lead!, const SizedBox(width: 40)],
-            Expanded(
-              child: Wrap(
-                spacing: 40,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: stats,
+        child: !theme.isClassic && SailStyleValues.phoneLayout(context)
+            ? _stacked()
+            : Row(
+                children: [
+                  if (lead != null) ...[lead!, const SizedBox(width: 40)],
+                  Expanded(
+                    child: Wrap(
+                      spacing: 40,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: stats,
+                    ),
+                  ),
+                  if (status != null) ...[const SizedBox(width: 12), status!],
+                  for (final action in actions) ...[const SizedBox(width: 8), action],
+                ],
               ),
-            ),
-            if (status != null) ...[const SizedBox(width: 12), status!],
-            for (final action in actions) ...[const SizedBox(width: 8), action],
-          ],
-        ),
       ),
     );
   }
+
+  Widget _stacked() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      ?lead,
+      if (stats.isNotEmpty) Wrap(spacing: 24, runSpacing: 8, children: stats),
+      if (status != null || actions.isNotEmpty)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [?status, ...actions],
+        ),
+    ],
+  );
 }

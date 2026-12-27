@@ -34,6 +34,12 @@ class SailCommandPalette extends StatefulWidget {
     this.matches,
   });
 
+  /// Opens the palette of [builder]: a dialog in Classic, else a side panel.
+  static Future<void> show(BuildContext context, SailCommandPalette Function(BuildContext context) builder) =>
+      context.sailTheme.isClassic
+      ? showThemedDialog<void>(context: context, builder: builder)
+      : showSailSidePanel(context, (context, _) => builder(context));
+
   @override
   State<SailCommandPalette> createState() => _SailCommandPaletteState();
 }
@@ -41,6 +47,7 @@ class SailCommandPalette extends StatefulWidget {
 class _SailCommandPaletteState extends State<SailCommandPalette> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _keyFocusNode = FocusNode();
   int _selectedIndex = 0;
 
   List<SailCommandPaletteItem> get _allResults {
@@ -74,6 +81,7 @@ class _SailCommandPaletteState extends State<SailCommandPalette> {
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _keyFocusNode.dispose();
     super.dispose();
   }
 
@@ -105,10 +113,56 @@ class _SailCommandPaletteState extends State<SailCommandPalette> {
     }
   }
 
+  Widget _modernPanel(SailThemeData theme, List<SailCommandPaletteItem> results) => ModernPanel(
+    title: 'Search',
+    close: () async => Navigator.of(context).pop(),
+    itemCount: results.length,
+    itemBuilder: (context, index) {
+      final result = results[index];
+      return MouseRegion(
+        onEnter: (_) => setState(() => _selectedIndex = index),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: index == _selectedIndex ? theme.colors.background : null,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ModernRow(
+              title: result.label,
+              subtitle: [result.category, ?result.subtitle].join(' · '),
+              trailing: const SizedBox.shrink(),
+              onTap: () async => _selectResult(result),
+            ),
+          ),
+        ),
+      );
+    },
+    children: [
+      ModernField(
+        controller: _searchController,
+        focusNode: _searchFocusNode,
+        hint: 'Search commands and code...',
+      ),
+      const SizedBox(height: 8),
+      if (results.isEmpty) const ModernEmpty('No matching results'),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final results = _allResults;
+    if (!theme.isClassic) {
+      return KeyboardListener(
+        focusNode: _keyFocusNode,
+        onKeyEvent: _handleKeyEvent,
+        // At the top, so that the field stays in place while the list changes its height.
+        child: SailStyleValues.phoneLayout(context)
+            ? _modernPanel(theme, results)
+            : Align(alignment: Alignment.topRight, widthFactor: 1, child: _modernPanel(theme, results)),
+      );
+    }
 
     return KeyboardListener(
       focusNode: FocusNode(),

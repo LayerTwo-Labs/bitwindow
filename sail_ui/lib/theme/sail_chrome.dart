@@ -75,6 +75,12 @@ class SailChrome {
   final BorderRadius radiusSmall;
   final BorderRadius radiusLarge;
 
+  /// The corners of a text button. null is [radius].
+  final BorderRadius? buttonRadius;
+
+  /// Cards draw a 1px border.
+  final bool cardBorder;
+
   /// null = defer to the active [SailFontValues] font; non-null forces a family
   /// regardless of the user's font setting.
   final String? fontFamily;
@@ -115,6 +121,8 @@ class SailChrome {
     required this.radius,
     required this.radiusSmall,
     required this.radiusLarge,
+    this.buttonRadius,
+    this.cardBorder = true,
     required this.fontFamily,
     required this.panel,
     this.tooltipBackground,
