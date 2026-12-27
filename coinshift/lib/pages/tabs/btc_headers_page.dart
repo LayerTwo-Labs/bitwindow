@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:coinshift/widgets/swap/modern_headers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -14,10 +15,14 @@ class BtcHeadersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final classic = SailTheme.of(context).isClassic;
     return QtPage(
       child: ViewModelBuilder<BtcHeadersViewModel>.reactive(
         viewModelBuilder: () => BtcHeadersViewModel(),
         builder: (context, model, _) {
+          if (!classic) {
+            return BtcHeadersView(model: model);
+          }
           final tip = model.tip;
           final rows = model.headers;
           return SailCard(

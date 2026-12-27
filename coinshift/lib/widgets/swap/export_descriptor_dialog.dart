@@ -6,11 +6,19 @@ String swapCoreSequence(SwapDescriptorExport export) {
   final wallet = 'coinshift-offer-${export.accountIndex}';
   return [
     'bitcoin-cli createwallet $wallet false true',
-    "bitcoin-cli -rpcwallet=$wallet importdescriptors '<Core import>'",
+    "bitcoin-cli -rpcwallet=$wallet importdescriptors '<Core Import>'",
     'bitcoin-cli -rpcwallet=$wallet getbalances',
     "bitcoin-cli -rpcwallet=$wallet sendall '[\"<your address>\"]'",
   ].join('\n');
 }
+
+/// How to import [export] into Sparrow.
+String swapSparrowText(SwapDescriptorExport export) =>
+    'Sparrow: import the descriptor as an output descriptor, then set the gap limit to at least '
+    '${export.rangeEnd + 1}, or later payments may be missed.';
+
+/// The payment state of a child address of an export.
+String swapPaidText(int? paidSats) => paidSats == null ? 'Unpaid' : 'Paid ${formatWithThousandSpacers(paidSats)} sats';
 
 /// Shows the descriptor of one offer account; [onSweep] (regtest) sweeps it into the BTC guest wallet.
 Future<void> showExportDescriptorDialog(
@@ -19,7 +27,7 @@ Future<void> showExportDescriptorDialog(
   Future<String> Function()? onSweep,
 }) => widgetDialog<void>(
   context: context,
-  title: 'Export descriptor',
+  title: 'Export Descriptor',
   subtitle: 'Offer account ${export.accountIndex} (${export.network})',
   maxWidth: 760,
   child: ExportDescriptorBody(export: export, onSweep: onSweep),
@@ -73,18 +81,13 @@ class _ExportDescriptorBodyState extends State<ExportDescriptorBody> {
                 onPressed: () async => setState(() => _shown = !_shown),
               ),
             ),
-            SailDetailLine(
-              label: 'Core import',
-              value: _shown ? e.coreImport : '•' * 24,
-              monospace: true,
-              wrap: true,
-            ),
+            SailDetailLine(label: 'Core Import', value: _shown ? e.coreImport : '•' * 24, monospace: true, wrap: true),
             SailDetailLine(label: 'Range', value: '[${e.rangeStart}, ${e.rangeEnd}]', monospace: true),
             SailDetailLine(label: 'Timestamp', value: '${e.timestamp}', monospace: true),
             for (final a in e.addresses)
               SailDetailLine(
                 label: 'Child ${a.child}',
-                value: '${a.address}  ${a.paidSats == null ? 'unpaid' : 'paid ${a.paidSats} sats'}',
+                value: '${a.address}  ${swapPaidText(a.paidSats)}',
                 monospace: true,
                 copyable: true,
               ),
@@ -92,14 +95,11 @@ class _ExportDescriptorBodyState extends State<ExportDescriptorBody> {
         ),
         SailText.primary13('Bitcoin Core', bold: true),
         SailText.secondary13(sequence, monospace: true),
-        SailText.secondary13(
-          'Sparrow: import the descriptor as an output descriptor, then set the gap limit to at least '
-          '${e.rangeEnd + 1}, or later payments may be missed.',
-        ),
+        SailText.secondary13(swapSparrowText(e)),
         if (widget.onSweep != null)
           Align(
             alignment: Alignment.centerLeft,
-            child: SailButton(label: 'Sweep into BTC guest wallet', onPressed: _runSweep),
+            child: SailButton(label: 'Sweep Into BTC Guest Wallet', onPressed: _runSweep),
           ),
         if (_sweep != null) SailText.secondary13(_sweep!),
       ],

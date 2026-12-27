@@ -1,4 +1,5 @@
 import 'package:coinshift/pages/tabs/sell_ecx_page.dart';
+import 'package:coinshift/widgets/swap/export_descriptor_dialog.dart';
 import 'package:coinshift/widgets/swap/swap_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,9 +108,9 @@ void main() {
       'Window',
       'Confs',
       'Lifetime',
-      'L2 burials',
-      'Watch address',
-      'Pay by',
+      'L2 Burials',
+      'Watch Address',
+      'Pay By',
       'Timeout',
       'Received',
       'Pending',
@@ -170,13 +171,13 @@ void main() {
     await _openConfirm(tester, 'Create Offer');
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_create_offer'), isEmpty, reason: 'the confirm dialog comes first');
     for (final (label, value) in [
-      ('You sell', '${swapAmount(100000)} ECX'),
-      ('You get', '${swapAmount(50000)} BTC'),
+      ('You Sell', '${swapAmount(100000)} ECX'),
+      ('You Get', '${swapAmount(50000)} BTC'),
       ('Bond', '${swapAmount(1000)} ECX'),
       ('Lifetime', 'BTC block 210'),
       ('Window', '10 BTC blocks'),
-      ('Min confs', '3'),
-      ('BTC tip', '110'),
+      ('Min Confs', '3'),
+      ('BTC Tip', '110'),
     ]) {
       expect(find.widgetWithText(SailDetailLine, label), findsOneWidget, reason: label);
       expect(find.widgetWithText(SailDetailLine, value), findsWidgets, reason: value);
@@ -207,10 +208,10 @@ void main() {
     _model.btcController.text = '50000';
     await tester.pump();
     await _openConfirm(tester, 'Create Offer');
-    expect(find.widgetWithText(SailDetailLine, 'You sell'), findsOneWidget);
+    expect(find.widgetWithText(SailDetailLine, 'You Sell'), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(SailDetailLine, 'You sell'), findsNothing);
+    expect(find.widgetWithText(SailDetailLine, 'You Sell'), findsNothing);
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_create_offer'), isEmpty);
   });
 
@@ -274,10 +275,10 @@ void main() {
     expect(find.text(swapAmount(41000)), findsOneWidget);
     expect(find.text(swapAmount(23000)), findsOneWidget);
     expect(find.text('BTC received ${swapAmount(41000)} BTC'), findsOneWidget);
-    expect(find.text('pending ${swapAmount(23000)} BTC'), findsOneWidget);
+    expect(find.text('Pending ${swapAmount(23000)} BTC'), findsOneWidget);
     expect(find.text('1 received, 1 pending, 1 reclaimed'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(SailButton, 'Export descriptor'));
+    await tester.tap(find.widgetWithText(SailButton, 'Export Descriptor'));
     await tester.pumpAndSettle();
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_export_offer_descriptor').single.$2, [swapId(1)]);
     final descriptor = mockSwapDescriptorExport.descriptor;
@@ -306,7 +307,7 @@ void main() {
     expect(tester.widget<Text>(core).data, isNot(contains(mockSwapDescriptorExport.coreImport)));
     expect(tester.widget<Text>(core).data, isNot(contains('tprv')));
 
-    await tester.tap(find.text('Sweep into BTC guest wallet'));
+    await tester.tap(find.text('Sweep Into BTC Guest Wallet'));
     await tester.pumpAndSettle();
     expect(rpc.swapCalls.where((c) => c.$1 == 'swap_regtest_sweep_to_guest').single.$2, [swapId(1)]);
     expect(find.textContaining('mock_btc_txid_sweep_to_guest'), findsOneWidget);
@@ -325,8 +326,29 @@ void main() {
       ],
     );
     expect(btcBalanceLabel(row([swapId(1)], [swapId(2)])), '01010101…:0');
-    expect(btcBalanceLabel(row([], [swapId(2), swapId(3)])), 'reserved: 02020202…:0, 03030303…:0');
-    expect(btcBalanceLabel(row([], [])), 'account 4');
+    expect(btcBalanceLabel(row([], [swapId(2), swapId(3)])), 'Reserved: 02020202…:0, 03030303…:0');
+    expect(btcBalanceLabel(row([], [])), 'Account 4');
+  });
+
+  test('a child address reads Unpaid, or Paid with grouped sats', () {
+    expect(swapPaidText(null), 'Unpaid');
+    expect(swapPaidText(50000), 'Paid 50 000 sats');
+  });
+
+  test('the texts of the app start with a capital letter', () {
+    for (final text in [
+      swapZeroBondWarning,
+      swapDustText,
+      swapRelayReserveWarning,
+      swapAddressInUseText,
+      swapLatePayText,
+      swapPayEarlyText,
+      swapPayByLine(120),
+      swapErrorText(Exception('payout locked: 1 of 3')),
+      swapErrorText(Exception('AlreadyFinal')),
+    ]) {
+      expect(text[0], text[0].toUpperCase(), reason: text);
+    }
   });
 
   test('the Payments cell counts each state; a reclaimed payment never reads not proven', () {

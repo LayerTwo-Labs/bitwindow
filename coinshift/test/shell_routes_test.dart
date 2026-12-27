@@ -1,6 +1,6 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:coinshift/routing/router.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 String _describe(List<AutoRoute> routes, [String indent = '']) {
   final out = StringBuffer();
