@@ -35,13 +35,13 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    for (final label in ['Stop watching', 'Reset tracker']) {
+    for (final label in ['Stop Watching', 'Reset Tracker']) {
       final widget = tester.widget<SailButton>(button(label));
       expect(widget.variant, ButtonVariant.outline);
       expect(widget.small, isTrue);
     }
-    final stop = tester.getRect(button('Stop watching'));
-    final reset = tester.getRect(button('Reset tracker'));
+    final stop = tester.getRect(button('Stop Watching'));
+    final reset = tester.getRect(button('Reset Tracker'));
     expect(reset.center.dy, closeTo(stop.center.dy, 1));
     expect(tester.getRect(find.byType(SailTextField)).top, greaterThan(stop.bottom));
   });
@@ -54,14 +54,14 @@ void main() {
     final stripButtons = find.descendant(of: strip, matching: find.byType(SailButton));
     expect(stripButtons, findsOneWidget);
     final stop = tester.widget<SailButton>(stripButtons);
-    expect(stop.label, 'Stop watching');
+    expect(stop.label, 'Stop Watching');
     expect(stop.variant, ButtonVariant.primary);
-    expect(button('Reset tracker'), findsNothing);
+    expect(button('Reset Tracker'), findsNothing);
     expect(find.byType(SailTextField), findsOneWidget);
 
     await tester.tap(find.descendant(of: strip, matching: find.byType(SailRowMenuButton)));
     await tester.pumpAndSettle();
-    expect(find.text('Reset tracker'), findsOneWidget);
+    expect(find.text('Reset Tracker'), findsOneWidget);
   });
 
   testWidgets('an alarm is a red row over the table with a white dot and text', (tester) async {

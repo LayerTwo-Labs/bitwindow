@@ -1,5 +1,3 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-
 import 'dart:math' as math;
 
 import 'package:bitwindow/pages/explorer/widgets/output_owner.dart';
@@ -7,8 +5,9 @@ import 'package:bitwindow/utils/op_return.dart';
 import 'package:bitwindow/utils/transaction_facts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 class TransactionFlowDiagram extends StatefulWidget {
   final DecodedTransaction transaction;
@@ -73,11 +72,13 @@ class _TransactionFlowDiagramState extends State<TransactionFlowDiagram> {
 
     return Container(
       height: 300,
-      decoration: BoxDecoration(
-        color: theme.colors.backgroundSecondary,
-        borderRadius: context.sailTheme.chrome.radius,
-        border: Border.all(color: theme.colors.divider),
-      ),
+      decoration: theme.isClassic
+          ? BoxDecoration(
+              color: theme.colors.backgroundSecondary,
+              borderRadius: context.sailTheme.chrome.radius,
+              border: Border.all(color: theme.colors.divider),
+            )
+          : null,
       child: LayoutBuilder(
         builder: (context, constraints) {
           return MouseRegion(
