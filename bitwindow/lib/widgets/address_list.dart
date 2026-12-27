@@ -1,5 +1,3 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -7,12 +5,29 @@ import 'dart:typed_data';
 
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/utils/error_text.dart';
+import 'package:bitwindow/widgets/modern_address_book.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
+
+String addressBookLabel(AddressBookEntry entry) => entry.label.isEmpty ? '(no label)' : entry.label;
+
+String deleteAddressText(AddressBookEntry entry) =>
+    'Are you sure you want to delete "${entry.label.isEmpty ? entry.address : entry.label}"?';
+
+/// [entries] by the 'label' or 'address' [column].
+List<AddressBookEntry> sortAddressBook(
+  List<AddressBookEntry> entries, {
+  required String column,
+  required bool ascending,
+}) {
+  String key(AddressBookEntry e) => column == 'address' ? e.address : e.label;
+  return [...entries]..sort((a, b) => ascending ? key(a).compareTo(key(b)) : key(b).compareTo(key(a)));
+}
 
 class AddressBookViewModel extends BaseViewModel {
   final AddressBookProvider _provider = GetIt.I.get<AddressBookProvider>();
@@ -32,6 +47,9 @@ class AddressBookViewModel extends BaseViewModel {
   List<AddressBookEntry> get entries =>
       direction == Direction.DIRECTION_SEND ? _provider.sendEntries : _provider.receiveEntries;
 
+  /// Why the last read of the book failed.
+  String? get readError => _provider.error;
+
   void prepareEdit(AddressBookEntry entry) {
     editLabelController.text = entry.label;
   }
@@ -46,7 +64,8 @@ class AddressBookViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> createEntry() async {
+  /// Saves the typed address in the book of [to], or in the shown book when [to] is null.
+  Future<void> createEntry({Direction? to}) async {
     if (labelController.text.isEmpty || addressController.text.isEmpty) {
       return;
     }
@@ -59,7 +78,7 @@ class AddressBookViewModel extends BaseViewModel {
       await _provider.createEntry(
         labelController.text,
         addressController.text,
-        direction,
+        to ?? direction,
       );
       labelController.clear();
       addressController.clear();
@@ -199,6 +218,9 @@ class _AddressBookTableState extends State<AddressBookTable> {
     return ViewModelBuilder<AddressBookViewModel>.reactive(
       viewModelBuilder: () => AddressBookViewModel(),
       builder: (context, model, child) {
+        if (!context.sailTheme.isClassic) {
+          return AddressBookView(model: model);
+        }
         final content = AddressBookContent(viewModel: model);
 
         return SailPadding(
@@ -269,19 +291,10 @@ class _AddressBookContentState extends State<AddressBookContent> {
     }
   }
 
-  List<AddressBookEntry> get _sortedEntries {
-    final entries = [...widget.viewModel.entries];
-    String key(AddressBookEntry e) => sortColumn == 'address' ? e.address : e.label;
-    entries.sort(
-      (a, b) => sortAscending ? key(a).compareTo(key(b)) : key(b).compareTo(key(a)),
-    );
-    return entries;
-  }
-
   @override
   Widget build(BuildContext context) {
     final direction = widget.viewModel.direction;
-    final entries = _sortedEntries;
+    final entries = sortAddressBook(widget.viewModel.entries, column: sortColumn, ascending: sortAscending);
     final phone = SailStyleValues.phoneLayout(context);
     final buttons = SailRow(
       spacing: SailStyleValues.padding08,
@@ -339,7 +352,7 @@ class _AddressBookContentState extends State<AddressBookContent> {
 
                 return [
                   SailTableCell(
-                    value: entry.label == '' ? '(no label)' : entry.label,
+                    value: addressBookLabel(entry),
                     italic: entry.label == '',
                   ),
                   SailTableCell(
@@ -424,7 +437,7 @@ class _AddressBookContentState extends State<AddressBookContent> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SailText.secondary13(
-                  'Are you sure you want to delete "${entry.label.isEmpty ? entry.address : entry.label}"?',
+                  deleteAddressText(entry),
                 ),
                 SailDialogActionButton(
                   action: SailDialogAction(
@@ -487,7 +500,7 @@ class _PhoneAddressList extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SailText.primary13(
-                      entry.label == '' ? '(no label)' : entry.label,
+                      addressBookLabel(entry),
                       bold: true,
                       italic: entry.label == '',
                     ),

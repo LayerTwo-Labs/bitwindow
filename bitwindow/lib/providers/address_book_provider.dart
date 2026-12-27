@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:logger/logger.dart';
-import 'package:sidechain_core/env.dart';
-import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
+import 'package:sidechain_core/env.dart';
 import 'package:sidechain_core/gen/bitwindowd/v1/bitwindowd.pb.dart';
+import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 import 'package:sidechain_core/rpcs/stream_supervisor.dart';
