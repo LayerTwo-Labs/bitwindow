@@ -129,7 +129,7 @@ void main() {
       await pumpPanelAndMenu(tester, model);
       await tester.pump();
 
-      expect(find.text('Bump fee'), findsNothing);
+      expect(find.text('Bump Fee'), findsNothing);
       expect(find.text('Accelerate (CPFP)'), findsNothing);
       expect(find.text('Show Details'), findsOneWidget);
       model.dispose();
@@ -143,7 +143,7 @@ void main() {
     await pumpPanelAndMenu(tester, model);
     await tester.pump();
 
-    expect(find.text('Bump fee'), findsNWidgets(2), reason: 'the panel button and the row menu');
+    expect(find.text('Bump Fee'), findsNWidgets(2), reason: 'the panel button and the row menu');
     expect(find.text('Accelerate (CPFP)'), findsOneWidget);
     model.dispose();
     await tester.pump(const Duration(seconds: 10));

@@ -121,7 +121,7 @@ void main() {
     expect(find.text('Could not read the mempool. Check Daemon Status, then try again.'), findsOneWidget);
     expect(find.byType(LoadingIndicator), findsNothing);
     final replace = tester.widget<SailButton>(
-      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Replace transaction'),
+      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Replace Transaction'),
     );
     expect(replace.disabled, isTrue);
   });
@@ -255,7 +255,7 @@ void main() {
 
     testWidgets('the replacement', (tester) async {
       final consolidation = await open(tester);
-      await tester.tap(button('Replace transaction'));
+      await tester.tap(button('Replace Transaction'));
       await tester.pump();
 
       expect(consolidation.followed, [('wallet-1', 'aa', 'bumped')]);
@@ -284,17 +284,17 @@ void main() {
 
     await tester.tap(find.byType(SailRowMenuButton).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel transaction').last);
+    await tester.tap(find.text('Cancel Transaction').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Cancel the transaction'), findsOneWidget);
+    expect(find.text('Cancel the Transaction'), findsOneWidget);
     expect(
       find.text('The inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust.'),
       findsOneWidget,
     );
     expect(find.text('Returns to this wallet'), findsNothing);
     final button = tester.widget<SailButton>(
-      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel transaction'),
+      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel Transaction'),
     );
     expect(button.disabled, isTrue);
   });
@@ -347,7 +347,7 @@ void main() {
     await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
     wallet.replies.single.complete(_preview()..plan = wmpb.BumpFeePlan(feeFromVout: 0, newFeeRateSatVb: 5));
     await tester.pump();
-    Finder replace() => find.byWidgetPredicate((w) => w is SailButton && w.label == 'Replace transaction');
+    Finder replace() => find.byWidgetPredicate((w) => w is SailButton && w.label == 'Replace Transaction');
     expect(tester.widget<SailButton>(replace()).disabled, isFalse);
 
     await tester.enterText(find.byType(TextField), '0');
@@ -355,7 +355,7 @@ void main() {
 
     expect(wallet.rates, [null]);
     expect(find.text('Type a fee rate of 1 ${activeTicker.feeRate} or more.'), findsOneWidget);
-    expect(find.text('You pay more'), findsNothing);
+    expect(find.text('You Pay More'), findsNothing);
     expect(tester.widget<SailButton>(replace()).disabled, isTrue);
 
     await tester.enterText(find.byType(TextField), '');
