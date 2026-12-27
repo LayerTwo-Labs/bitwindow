@@ -248,6 +248,7 @@ class WalletReaderProvider extends ChangeNotifier implements NetworkScoped {
         },
         isElectrum: protoWallet.walletType == wmpb.WalletType.WALLET_TYPE_ELECTRUM,
         isWatchOnly: protoWallet.watchOnly,
+        isSeedless: protoWallet.seedless,
         isStarter: protoWallet.isStarter,
         bip47PaymentCode: protoWallet.bip47PaymentCode,
         multisig: protoWallet.hasMultisig() ? protoWallet.multisig : null,

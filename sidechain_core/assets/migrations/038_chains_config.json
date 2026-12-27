@@ -1,0 +1,9 @@
+{
+  "version": 38,
+  "migration": "patch",
+  "binaries": {
+    "thunder": {
+      "repo_url": "https://github.com/LayerTwo-Labs/thunder-rust"
+    }
+  }
+}

@@ -62,6 +62,9 @@ class WalletData {
 
   bool get isHardware => hardwareDeviceType.isNotEmpty;
 
+  /// True when the wallet holds no seed. While it is active, the sidechains use the starter wallet.
+  final bool isSeedless;
+
   WalletData({
     required this.version,
     required this.master,
@@ -74,6 +77,7 @@ class WalletData {
     required this.walletType,
     this.isElectrum = false,
     this.isWatchOnly = false,
+    this.isSeedless = false,
     this.isStarter = false,
     this.bip47PaymentCode = '',
     this.multisig,

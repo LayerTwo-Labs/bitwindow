@@ -183,6 +183,7 @@ void main() {
         ('aa', 102, BundleStatus.failed),
         ('bb', 102, BundleStatus.paidOut),
       ]);
+      expect(records.map((r) => r.paidHeight), [null, null, 102]);
       expect(records.last.sequenceNumber, 3);
       expect(records.last.transactionHex, _m6tx);
     });
@@ -213,12 +214,14 @@ void main() {
             m6id: 'aa',
             height: 140,
             status: BundleStatus.paidOut,
+            paidHeight: 140,
             transactionHex: _m6tx,
             time: DateTime(2026),
           ),
         ],
       );
       expect(merged.single.height, 101);
+      expect(merged.single.paidHeight, 140);
       expect(merged.single.status, BundleStatus.paidOut);
       expect(merged.single.time, isNull);
       expect(merged.single.transactionHex, _m6tx);
@@ -269,7 +272,7 @@ void main() {
     test('a pending bundle shows its height', () {
       expect(
         nextWithdrawalBundle(pending: true, heightCreated: 812, lastFailedHeight: 0, blockCount: 900),
-        'Pending since height 812',
+        'Pending since height\u00A0812',
       );
       expect(nextWithdrawalBundle(pending: true, heightCreated: 0, lastFailedHeight: 0, blockCount: 900), 'Pending');
     });
@@ -343,7 +346,7 @@ void main() {
 
   group('bundleVotes', () {
     test('shows the votes against the threshold', () {
-      expect(bundleVotes(1506, 6048), '1506 / 6048');
+      expect(bundleVotes(1506, 6048), '1 506 of 6 048');
     });
 
     test('shows the votes alone when the enforcer gives no threshold', () {

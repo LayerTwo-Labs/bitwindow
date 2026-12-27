@@ -6,6 +6,7 @@ import 'package:protobuf/well_known_types/google/protobuf/wrappers.pb.dart';
 import 'package:sidechain_core/gen/cusf/common/v1/common.pb.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.connect.client.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.pb.dart';
+import 'package:sidechain_core/extensions/formatting.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/rpcs/enforcer_rpc.dart';
 import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
@@ -29,6 +30,9 @@ class BundleRecord {
   final BundleStatus status;
   final int? sequenceNumber;
 
+  /// The mainchain height of the payout, or null when the mainchain did not pay the bundle.
+  final int? paidHeight;
+
   /// The M6 transaction. Only a paid-out bundle has one.
   final String transactionHex;
 
@@ -40,6 +44,7 @@ class BundleRecord {
     required this.height,
     required this.status,
     this.sequenceNumber,
+    this.paidHeight,
     this.transactionHex = '',
     this.time,
   });
@@ -54,11 +59,12 @@ class BundleRecord {
       other.height == height &&
       other.status == status &&
       other.sequenceNumber == sequenceNumber &&
+      other.paidHeight == paidHeight &&
       other.transactionHex == transactionHex &&
       other.time == time;
 
   @override
-  int get hashCode => Object.hash(m6id, height, status, sequenceNumber, transactionHex, time);
+  int get hashCode => Object.hash(m6id, height, status, sequenceNumber, paidHeight, transactionHex, time);
 }
 
 /// The withdrawals an M6 transaction paid out.
@@ -118,6 +124,7 @@ List<BundleRecord> bundleEvents(Iterable<GetTwoWayPegDataResponse_ResponseItem> 
               height: height,
               status: BundleStatus.paidOut,
               sequenceNumber: succeeded.hasSequenceNumber() ? succeeded.sequenceNumber.value.toInt() : null,
+              paidHeight: height,
               transactionHex: succeeded.hasTransaction() ? succeeded.transaction.hex.value : '',
               time: time,
             ),
@@ -148,6 +155,7 @@ List<BundleRecord> mergeBundles(List<BundleRecord> existing, List<BundleRecord> 
         height: known.height,
         status: bundle.status,
         sequenceNumber: bundle.sequenceNumber,
+        paidHeight: bundle.paidHeight,
         transactionHex: bundle.transactionHex,
         time: known.time,
       ),
@@ -338,7 +346,9 @@ String bundleVotes(int? votes, int threshold) {
   if (votes == null) {
     return '—';
   }
-  return threshold > 0 ? '$votes / $threshold' : '$votes';
+  return threshold > 0
+      ? '${formatWithThousandSpacers(votes)} of ${formatWithThousandSpacers(threshold)}'
+      : formatWithThousandSpacers(votes);
 }
 
 /// awaitingVotes returns the newest bundle the mainchain holds and still votes on, or null.
@@ -384,7 +394,8 @@ String nextWithdrawalBundle({
   required int blockCount,
 }) {
   if (pending) {
-    return heightCreated > 0 ? 'Pending since height $heightCreated' : 'Pending';
+    // A no-break space keeps the height with its number when the line wraps.
+    return heightCreated > 0 ? 'Pending since height\u00A0$heightCreated' : 'Pending';
   }
   if (lastFailedHeight > 0) {
     final earliest = lastFailedHeight + withdrawalBundleFailureGap;
@@ -506,7 +517,7 @@ OwnBundleRecord _ownBundle(Map<String, dynamic> item) {
 String ownBundleStatusLabel(String status) => switch (status) {
   'Pending' => 'Created',
   'Confirmed' => 'Spent',
-  'SubmittedUnexpected' => 'Submitted unexpectedly',
+  'SubmittedUnexpected' => 'Submitted Unexpectedly',
   _ => status,
 };
 
@@ -592,6 +603,18 @@ List<MyWithdrawal> unpaidWithdrawals(Object? utxosJson) {
   }
   return out;
 }
+
+/// withdrawalsOf returns the withdrawals in [transaction], from a node's get_transaction JSON.
+List<MyWithdrawal> withdrawalsOf(String txid, Map<String, dynamic> transaction) => [
+  for (final (vout, output) in (transaction['outputs'] as List<dynamic>).indexed)
+    if (_payoutOf(output as Map<String, dynamic>) case final payout?)
+      MyWithdrawal(
+        outpoint: '$txid:$vout',
+        mainAddress: payout.mainAddress,
+        valueSats: payout.valueSats,
+        mainFeeSats: payout.mainFeeSats,
+      ),
+];
 
 /// paidWithdrawals returns the withdrawals a bundle paid out, from a node's get_stxos JSON.
 List<MyWithdrawal> paidWithdrawals(Object? stxosJson) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -33,6 +34,9 @@ class BMMProvider extends ChangeNotifier {
     final sats = (nextBlockFeeRateSatVb * 188).ceil();
     return sats > relayMinimumBidSats ? sats : relayMinimumBidSats;
   }
+
+  /// The first automatic bid of a round: one sat/vB over the next block rate, and no more than the max bid.
+  int get openingBidSats => math.min(((math.max(nextBlockFeeRateSatVb, 1) + 1) * 188).ceil(), maxBidSats);
 
   double maxBidAmount = 0.0002;
 
@@ -269,7 +273,7 @@ class BMMProvider extends ChangeNotifier {
   }
 
   /// One bid outside the automated loop, for the manual dialog.
-  Future<void> bidManually(int bidSats) async {
+  Future<void> bidManually(int bidSats, {int? maxBidSats}) async {
     final walletId = fundingWalletId;
     if (walletId == null) {
       error = noFundingWallet;
@@ -277,7 +281,12 @@ class BMMProvider extends ChangeNotifier {
       return;
     }
     try {
-      await _bmm.createBid(sidechain: sidechainRPC.binaryType, walletId: walletId, bidSats: bidSats);
+      await _bmm.createBid(
+        sidechain: sidechainRPC.binaryType,
+        walletId: walletId,
+        bidSats: bidSats,
+        maxBidSats: maxBidSats,
+      );
       error = null;
       unawaited(refreshFundingBalance());
     } catch (e) {

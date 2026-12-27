@@ -44,7 +44,7 @@ class WalletGradient {
 
   factory WalletGradient.fromJson(Map<String, dynamic> json) {
     return WalletGradient(
-      backgroundSvg: json['background_svg'] as String?,
+      backgroundSvg: _shippedBackground(json['background_svg'] as String?, json['seed'] as int),
       picturePath: json['picture_path'] as String?,
       colors: (json['colors'] as List<dynamic>).map((c) => c as String).toList(),
       stops: (json['stops'] as List<dynamic>).map((s) => (s as num).toDouble()).toList(),
@@ -54,6 +54,12 @@ class WalletGradient {
       seed: json['seed'] as int,
     );
   }
+
+  /// A wallet that an older version saved can name a background that is gone. Its seed selects one of today.
+  static String? _shippedBackground(String? name, int seed) =>
+      name == null || name.isEmpty || allBackgrounds.contains(name)
+      ? name
+      : allBackgrounds[seed % allBackgrounds.length];
 
   String toJsonString() {
     return jsonEncode(toJson());
@@ -140,25 +146,25 @@ class WalletGradient {
   }
 
   /// All available background SVG filenames for user selection
-  static List<String> get allBackgrounds => [
-    'background_blue.svg',
-    'background_contact.svg',
-    'background_fog.svg',
-    'background_forest.svg',
-    'background_hooked.svg',
-    'background_ice.svg',
-    'background_northern.svg',
-    'background_northern_blue.svg',
-    'background_northern_green.svg',
-    'background_northern_dark_green.svg',
-    'background_ocean.svg',
-    'background_orange.svg',
-    'background_purple.svg',
-    'background_sphere.svg',
-    'background_sunrise.svg',
-    'background_swirl_green.svg',
-    'background_swirl_orange.svg',
-    'background_swirl_purple.svg',
+  static const List<String> allBackgrounds = [
+    'background_ember.svg',
+    'background_dawn.svg',
+    'background_gold.svg',
+    'background_citrus.svg',
+    'background_meadow.svg',
+    'background_pine.svg',
+    'background_lagoon.svg',
+    'background_glacier.svg',
+    'background_sky.svg',
+    'background_cobalt.svg',
+    'background_midnight.svg',
+    'background_iris.svg',
+    'background_orchid.svg',
+    'background_rose.svg',
+    'background_cherry.svg',
+    'background_sand.svg',
+    'background_graphite.svg',
+    'background_aurora.svg',
   ];
 
   /// All available color schemes for user selection

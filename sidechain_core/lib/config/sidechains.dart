@@ -453,7 +453,7 @@ class Thunder extends Sidechain {
     super.name = 'Thunder',
     super.version = 'latest',
     super.description = 'Large & growing blocksize, plus fraud proofs',
-    super.repoUrl = 'https://github.com/layerTwo-Labs/thunder-rust',
+    super.repoUrl = 'https://github.com/LayerTwo-Labs/thunder-rust',
     DirectoryConfig? directories,
     MetadataConfig? metadata,
     super.port = 6009,
