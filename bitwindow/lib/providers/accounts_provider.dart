@@ -9,6 +9,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/shell.dart';
 
 /// One chain of the active wallet: Bitcoin, or one sidechain.
 class AccountInfo {
@@ -115,12 +116,23 @@ class WalletTotal {
 /// The accounts of the active wallet, their merged activity, and the last known total of every wallet.
 const Duration _readInterval = Duration(seconds: 10);
 
+/// Why the active wallet does not use [chain], or null. A sidechain takes its keys from a seed on this computer.
+String? seedlessNote(String? chain) {
+  final wallet = GetIt.I.get<WalletReaderProvider>().activeWallet;
+  return wallet == null || !wallet.isSeedless
+      ? null
+      : '${wallet.name} has no seed on this computer. Select a wallet with a seed to use ${chain ?? 'a sidechain'}.';
+}
+
 class AccountsProvider extends ChangeNotifier {
   List<AccountInfo> accounts;
   List<ActivityItem> activity;
 
   /// The total of each wallet, by wallet id.
   Map<String, WalletTotal> walletTotals;
+
+  /// The last balance of each sidechain of the active wallet that does not run, by chain key.
+  Map<String, int> stoppedBalances;
 
   /// Why a read failed, or null.
   String? readError;
@@ -134,6 +146,10 @@ class AccountsProvider extends ChangeNotifier {
     required this.accounts,
     this.activity = const [],
     this.walletTotals = const {},
+    this.stoppedBalances = const {},
+    this.stoppedActivity = const {},
+    this.unconfirmedWithdrawals = const [],
+    this.stoppedTransactions = const {},
     this.readError,
     this.activityLoaded = true,
   }) : _live = false;
@@ -142,6 +158,10 @@ class AccountsProvider extends ChangeNotifier {
     : accounts = const [],
       activity = const [],
       walletTotals = const {},
+      stoppedBalances = const {},
+      stoppedActivity = const {},
+      unconfirmedWithdrawals = const [],
+      stoppedTransactions = const {},
       activityLoaded = false,
       _live = true {
     _settings = GetIt.I.get<ClientSettings>();
@@ -153,7 +173,67 @@ class AccountsProvider extends ChangeNotifier {
     unawaited(_loadStored());
   }
 
+  bool get _seedless => _walletReader.activeWallet?.isSeedless ?? false;
+
+  /// The accounts that the active wallet holds the keys of. A wallet with no seed has only Bitcoin.
+  List<AccountInfo> get ownAccounts => _seedless ? accounts.where((a) => a.isBitcoin).toList() : accounts;
+
+  /// The [activity] of [ownAccounts].
+  List<ActivityItem> get ownActivity =>
+      _seedless ? activity.where((a) => a.kind == ActivityKind.deposit).toList() : activity;
+
+  /// The deposits and withdrawals of each stopped sidechain, by slot, as its node gave them last.
+  Map<int, List<ActivityItem>> stoppedActivity;
+
+  /// The wallet transactions of each stopped sidechain, by slot, as its node gave them last.
+  Map<int, List<CoreTransaction>> stoppedTransactions;
+
+  /// The withdrawals from the running sidechains that no sidechain block holds. [activity] leaves them out.
+  List<ActivityItem> unconfirmedWithdrawals;
+
+  /// [ownActivity] with [unconfirmedWithdrawals] and the last known deposits and withdrawals of the stopped sidechains,
+  /// newest first.
+  List<ActivityItem> get history => _seedless || (stoppedActivity.isEmpty && unconfirmedWithdrawals.isEmpty)
+      ? ownActivity
+      : ([
+          ...unconfirmedWithdrawals,
+          for (final move in activity)
+            if (!stoppedActivity.containsKey(move.slot)) move,
+          ...stoppedActivity.values.flattened,
+        ]..sort(newestActivityFirst));
+
+  /// Reads the withdrawals of the running sidechain [key] again.
+  Future<void> readWithdrawals(String key) async => _readers[key]?.read();
+
   int get totalSats => accounts.fold(0, (sum, a) => sum + a.balanceSats);
+
+  /// The total of the active wallet, with the last balance of each chain that does not run. The sum is null until
+  /// every balance is known.
+  WalletTotal get allChains {
+    if (_seedless) {
+      final bitcoin = account(bitcoinAccountKey);
+      return WalletTotal(
+        sidechains: 0,
+        totalSats: bitcoin != null && bitcoin.balanceKnown ? bitcoin.balanceSats : null,
+      );
+    }
+    return WalletTotal(
+      sidechains: sidechainCount + stoppedBalances.length,
+      totalSats: balancesKnown ? totalSats + stoppedBalances.values.sum : null,
+    );
+  }
+
+  /// The totals of the wallet menu. A wallet with no seed counts only Bitcoin.
+  Map<String, WalletTotal> get ownTotals => {
+    for (final MapEntry(key: id, value: total) in walletTotals.entries)
+      id: total.watchOnly
+          ? total
+          : id == _walletReader.activeWalletId
+          ? allChains
+          : _walletReader.wallets.any((w) => w.id == id && w.isSeedless)
+          ? WalletTotal(sidechains: 0, totalSats: _otherWallets.satsFor(id))
+          : total,
+  };
 
   /// True when every balance comes from a read that worked.
   bool get balancesKnown => accounts.isNotEmpty && accounts.every((a) => a.balanceKnown);
@@ -169,6 +249,9 @@ class AccountsProvider extends ChangeNotifier {
   final FundingWalletBalances _otherWallets = FundingWalletBalances();
   Map<String, Map<String, int>> _stored = {};
   final Map<String, _WithdrawalReader> _readers = {};
+
+  /// The last history of each sidechain, by "network:walletId:chain key".
+  final Map<String, SidechainHistory> _lastHistories = {};
   final Map<String, Listenable> _sessionSources = {};
   bool _scheduled = false;
   bool _disposed = false;
@@ -252,6 +335,8 @@ class AccountsProvider extends ChangeNotifier {
     _otherWallets.follow(_walletReader.wallets.map((w) => w.id).where((id) => id != _walletReader.activeWalletId));
     final watchOnly = wallet?.isWatchOnly ?? false;
     final histories = <SidechainHistory>[];
+    final stopped = <SidechainHistory>[];
+    final unconfirmed = <SidechainHistory>[];
     final next = <AccountInfo>[
       AccountInfo(
         key: bitcoinAccountKey,
@@ -267,36 +352,46 @@ class AccountsProvider extends ChangeNotifier {
       final binary = _binaries.binaries.firstWhere((b) => b.type == chain.type, orElse: () => chain);
       final up = _binaries.isConnected(binary);
       final starting = !up && _binaries.isInitializing(binary);
-      if (watchOnly || (!up && !starting)) {
-        continue;
-      }
       final session = _hosted?.session(module);
       final reader = _readers[chain.registryKey];
       final withdrawals = reader?.facts ?? const <WithdrawalFacts>[];
+      final historyKey = '$_networkKey:${wallet?.id}:${chain.registryKey}';
+      if (up && session != null && session.transactions.ofActiveWallet && (reader?.ofActiveWallet ?? false)) {
+        _lastHistories[historyKey] = _history(module, session, [...reader!.unconfirmed, ...withdrawals], live: false);
+      }
+      if (watchOnly || (!up && !starting)) {
+        if (_lastHistories[historyKey] case final last? when !watchOnly) {
+          stopped.add(last);
+        }
+        continue;
+      }
       if (reader?.error case final error?) {
         errors.add('${module.appName} withdrawals: $error');
       }
+      if (session?.transactions.historyError case final error? when up) {
+        errors.add('${module.appName}: $error');
+      }
+      final balance = _chainBalance(chain, session);
       next.add(
         AccountInfo(
           key: chain.registryKey,
           name: module.appName,
           slot: chain.slot,
-          balanceSats: session == null ? 0 : btcToSatoshi(session.balance.balance),
-          loaded: session?.balance.initialized ?? false,
-          balanceError: session?.balance.error,
+          balanceSats: btcToSatoshi(balance.btc),
+          loaded: balance.loaded,
+          balanceError: balance.error,
         ),
       );
       if (session != null) {
         histories.add(
-          SidechainHistory(
-            key: chain.registryKey,
-            name: module.appName,
-            slot: chain.slot,
-            transactions: session.transactions.sidechainTransactions,
-            withdrawals: withdrawals,
-            live: up && session.transactions.initialized && session.transactions.rpc.listsTransactions,
+          _history(
+            module,
+            session,
+            withdrawals,
+            live: up && session.transactions.ofActiveWallet && session.transactions.rpc.listsTransactions,
           ),
         );
+        unconfirmed.add(_history(module, session, reader?.unconfirmed ?? const [], live: false));
       }
     }
 
@@ -306,7 +401,7 @@ class AccountsProvider extends ChangeNotifier {
       }
     }
     _readOwnAddresses(wallet?.id, {
-      for (final history in histories)
+      for (final history in [...histories, ...stopped, ...unconfirmed])
         for (final w in history.withdrawals) w.mainAddress,
     });
     if (_addressError case final error?) {
@@ -319,12 +414,60 @@ class AccountsProvider extends ChangeNotifier {
       sidechains: histories,
       ownAddresses: _ownAddresses,
     );
+    unconfirmedWithdrawals = mergeActivity(
+      bitcoin: const [],
+      sidechains: unconfirmed,
+      ownAddresses: _ownAddresses,
+    );
+    stoppedActivity = {
+      for (final history in stopped)
+        history.slot: [
+          for (final move in mergeActivity(
+            bitcoin: _transactions.walletTransactions,
+            sidechains: [history],
+            ownAddresses: _ownAddresses,
+          ))
+            if (move.slot == history.slot) move,
+        ],
+    };
+    stoppedTransactions = {for (final history in stopped) history.slot: history.transactions};
     activityLoaded = _transactions.historyRead;
     readError = errors.isEmpty ? null : errors.join('\n');
     _storeActive(wallet);
     walletTotals = _totals(wallet);
+    final shown = {for (final account in accounts) account.key};
+    stoppedBalances = {
+      if (wallet != null && !watchOnly)
+        for (final MapEntry(:key, :value) in (_stored['$_networkKey:${wallet.id}'] ?? const {}).entries)
+          if (!shown.contains(key)) key: value,
+    };
     notifyListeners();
   }
+
+  /// The balance of [chain]. The window of one chain has no session of the others.
+  ({double btc, bool loaded, String? error}) _chainBalance(Sidechain chain, SidechainSession? session) {
+    if (session != null) {
+      return (btc: session.balance.balance, loaded: session.balance.initialized, error: session.balance.error);
+    }
+    final rpc = _balance.connections.firstWhereOrNull((c) => c.binary.type == chain.type);
+    return rpc == null
+        ? (btc: 0, loaded: false, error: null)
+        : (btc: _balance.balanceFor(rpc).$1, loaded: _balance.reportedFor(rpc), error: _balance.errorFor(rpc));
+  }
+
+  static SidechainHistory _history(
+    SidechainModule module,
+    SidechainSession session,
+    List<WithdrawalFacts> withdrawals, {
+    required bool live,
+  }) => SidechainHistory(
+    key: module.chain.registryKey,
+    name: module.appName,
+    slot: module.chain.slot,
+    transactions: session.transactions.sidechainTransactions,
+    withdrawals: withdrawals,
+    live: live,
+  );
 
   /// Reads the addresses of [walletId] again when a withdrawal pays to an address it did not check yet.
   void _readOwnAddresses(String? walletId, Set<String> wanted) {
@@ -366,16 +509,20 @@ class AccountsProvider extends ChangeNotifier {
     }
   }
 
+  /// The balances to keep: [old] with each balance of [sidechains] that is known.
+  static Map<String, int> storedBalances(Map<String, int> old, Iterable<AccountInfo> sidechains) => {
+    ...old,
+    for (final a in sidechains)
+      if (a.balanceKnown) a.key: a.balanceSats,
+  };
+
   void _storeActive(WalletData? wallet) {
     if (wallet == null || wallet.isWatchOnly) {
       return;
     }
     final sidechains = accounts.where((a) => !a.isBitcoin);
-    if (sidechains.any((a) => !a.balanceKnown)) {
-      return;
-    }
     final key = '$_networkKey:${wallet.id}';
-    final record = {...?_stored[key], for (final a in sidechains) a.key: a.balanceSats};
+    final record = storedBalances(_stored[key] ?? const {}, sidechains);
     if (const MapEquality<String, int>().equals(_stored[key], record)) {
       return;
     }
@@ -440,7 +587,10 @@ class _WithdrawalReader {
   bool _reading = false;
   bool _disposed = false;
 
+  /// The wallet of the last good read.
+  String? _walletId;
   List<MyWithdrawal> _mine = const [];
+  List<MyWithdrawal> _unconfirmed = const [];
   Set<String> _proposed = const {};
   String? _proposedM6id;
   String? error;
@@ -451,7 +601,28 @@ class _WithdrawalReader {
     _timer = Timer.periodic(_readInterval, (_) => unawaited(read()));
   }
 
+  static String? get _activeWalletId => GetIt.I.get<WalletReaderProvider>().activeWalletId;
+
+  /// True when the facts come from a good read of the active wallet.
+  bool get ofActiveWallet => _walletId == _activeWalletId;
+
+  /// The withdrawals that no sidechain block holds, from a good read of the active wallet.
+  List<WithdrawalFacts> get unconfirmed => [
+    if (ofActiveWallet)
+      for (final w in _unconfirmed)
+        WithdrawalFacts(
+          outpoint: w.outpoint,
+          mainAddress: w.mainAddress,
+          valueSats: w.valueSats,
+          mainFeeSats: w.mainFeeSats,
+          confirmed: false,
+        ),
+  ];
+
   List<WithdrawalFacts> get facts {
+    if (!ofActiveWallet) {
+      return const [];
+    }
     final history = session.withdrawals;
     return [
       for (final w in _mine)
@@ -466,6 +637,7 @@ class _WithdrawalReader {
             bundleId: record == null ? bundle : txidOrder(record.m6id),
             bundleStatus: record?.status ?? (bundle == null ? null : BundleStatus.pending),
             bundleHeight: record?.height,
+            paidHeight: record?.paidHeight,
             votes: record == null ? null : history.votesOf(record.m6id),
             voteThreshold: history.voteThreshold,
           );
@@ -479,12 +651,17 @@ class _WithdrawalReader {
     }
     _reading = true;
     final rpc = session.rpc;
+    final walletId = _activeWalletId;
     try {
+      // This order leaves no gap: a block that comes between the two reads puts the withdrawal in the second one.
+      final waiting = walletId == null ? const <MyWithdrawal>[] : await SentWithdrawals(rpc, walletId).waiting();
       final mine = await rpc.myWithdrawals();
       final proposed = bundleOutpoints(await rpc.callRAW('pending_withdrawal_bundle'));
       final explorer = GetIt.I.get<OrchestratorRPC>().explorer;
       final assembling = await explorer.getWithdrawals(rpc.chain.registryKey);
+      _walletId = walletId;
       _mine = mine;
+      _unconfirmed = withoutListed(waiting, mine);
       _proposed = proposed;
       _proposedM6id = assembling.bundle.present ? assembling.bundle.m6id : null;
       error = null;
