@@ -15,7 +15,7 @@ class SoftForksWidget extends StatelessWidget {
   const SoftForksWidget({super.key});
 
   Future<void> _manage(BuildContext context) async {
-    SettingsPage.setSection(SettingsPage.sectionIndex('Soft forks'));
+    SettingsPage.setSection(SettingsPage.sectionIndex('Soft Forks'));
     await AutoTabsRouter.of(context).navigate(SettingsRoute());
   }
 
@@ -28,7 +28,7 @@ class SoftForksWidget extends StatelessWidget {
         if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
       ]),
       builder: (context, _) => SailCard(
-        title: 'Soft forks',
+        title: 'Soft Forks',
         widgetHeaderEnd: SailButton(
           label: 'Manage',
           variant: ButtonVariant.outline,
@@ -39,7 +39,7 @@ class SoftForksWidget extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SoftForkLine(
-              name: SailText.secondary12('Soft fork'),
+              name: SailText.secondary12('Soft Fork'),
               status: SailText.secondary12('Status'),
               enforcer: SailText.secondary12('Enforcer'),
             ),
