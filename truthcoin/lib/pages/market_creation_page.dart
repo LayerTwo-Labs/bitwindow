@@ -7,12 +7,28 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/market_creation.dart';
 import 'package:truthcoin/models/voting.dart';
-import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade;
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
+import 'package:truthcoin/widgets/confirm_trade.dart';
 import 'package:truthcoin/widgets/market_card.dart';
+import 'package:truthcoin/widgets/modern/modern_creation.dart';
 import 'package:truthcoin/widgets/option_label_fields.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
+
+/// The hint of the title of a market.
+const String questionHint = 'Will the coin price close above 200,000 dollars on 31 December 2027?';
+
+/// The hint of the resolution text of a market.
+const String resolutionHint = 'State the source and the exact condition a voter reads.';
+
+/// Stands for the title of a market while it is empty.
+const String noQuestion = 'Your question shows here';
+
+/// Tells how to learn the cost of a market with its own β.
+const String calculateFirst = 'Press Calculate Cost to read the subsidy.';
+
+/// The trading fees that the form offers, in percent.
+const List<double> feePresets = [0.5, 1.0, 2.0];
 
 const double _panelWidth = 380;
 
@@ -32,6 +48,8 @@ class MarketCreationPage extends StatelessWidget {
       viewModelBuilder: () => MarketCreationViewModel(),
       onViewModelReady: (model) => model.init(),
       builder: (context, model, child) {
+        if (!context.sailTheme.isClassic) return CreationView(model: model);
+
         final panel = _PreviewCard(model: model);
 
         return QtPage(
@@ -98,7 +116,7 @@ class _FormColumn extends StatelessWidget {
         SailColumn(
           spacing: SailStyleValues.padding04,
           children: [
-            SailText.primary20('Create a market', bold: true),
+            SailText.primary20('Create a Market', bold: true),
             SailText.secondary12(
               'A market needs a question, one or more decisions, and a liquidity subsidy.',
             ),
@@ -157,14 +175,14 @@ class _QuestionCard extends StatelessWidget {
           SailTextField(
             controller: model.titleController,
             label: 'Title',
-            hintText: 'Will the coin price close above 200,000 dollars on 31 December 2027?',
+            hintText: questionHint,
             maxLines: 1,
             onChanged: (_) => model.onFormChanged(),
           ),
           SailTextField(
             controller: model.descriptionController,
-            label: 'Resolution text',
-            hintText: 'State the source and the exact condition a voter reads.',
+            label: 'Resolution Text',
+            hintText: resolutionHint,
             maxLines: 4,
             onChanged: (_) => model.onFormChanged(),
           ),
@@ -264,7 +282,7 @@ class _ExistingDecisionRow extends StatelessWidget {
         spacing: SailStyleValues.padding12,
         mainAxisSize: MainAxisSize.max,
         children: [
-          SailText.secondary13('Existing decision'),
+          SailText.secondary13('Existing Decision'),
           SailText.primary13(slot.slotIdHex, monospace: true),
           Expanded(child: SailText.primary13(model.slotLabel(slot))),
           SailRowMenuButton(
@@ -355,7 +373,7 @@ class _NewDecisionCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.max,
             children: [
               Expanded(
-                child: SailText.primary13('New decision #$number', bold: true),
+                child: SailText.primary13('New Decision #$number', bold: true),
               ),
               if (model.decisionCount > 1)
                 SailRowMenuButton(
@@ -408,13 +426,13 @@ class _NewDecisionCard extends StatelessWidget {
           ...switch (draft.type) {
             NewDecisionType.binary => [
               _DecisionField(
-                label: 'Option 0 label',
+                label: 'Option 0 Label',
                 controller: draft.option0Label,
                 hint: 'No / False',
                 onChanged: model.onDecisionChanged,
               ),
               _DecisionField(
-                label: 'Option 1 label',
+                label: 'Option 1 Label',
                 controller: draft.option1Label,
                 hint: 'Yes / True',
                 onChanged: model.onDecisionChanged,
@@ -442,7 +460,7 @@ class _NewDecisionCard extends StatelessWidget {
             ],
             NewDecisionType.category => [
               _LabeledControl(
-                'Option labels',
+                'Option Labels',
                 OptionLabelFields(
                   controllers: draft.optionLabels,
                   onAdd: () => model.addOptionLabel(draft),
@@ -467,17 +485,14 @@ class _LiquidityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SailCard(
-      title: 'Liquidity and fee',
+      title: 'Liquidity and Fee',
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         children: [
           Align(
             alignment: Alignment.centerLeft,
             child: Segments<LiquidityMethod>(
-              items: const [
-                (LiquidityMethod.initialLiquidity, 'Initial liquidity'),
-                (LiquidityMethod.beta, 'Advanced (β)'),
-              ],
+              items: [for (final method in LiquidityMethod.values) (method, method.label)],
               value: model.liquidityMethod,
               onChanged: model.setLiquidityMethod,
             ),
@@ -489,7 +504,7 @@ class _LiquidityCard extends StatelessWidget {
               model.liquidityMethod == LiquidityMethod.initialLiquidity
                   ? SailTextField(
                       controller: model.liquidityController,
-                      label: 'Initial liquidity (${activeTicker.subunit})',
+                      label: 'Initial Liquidity (${activeTicker.subunit})',
                       hintText: '100000',
                       textFieldType: TextFieldType.number,
                       onChanged: (_) => model.onLiquidityInputChanged(),
@@ -503,7 +518,7 @@ class _LiquidityCard extends StatelessWidget {
                     ),
               SailTextField(
                 controller: model.tradingFeeController,
-                label: 'Trading fee (%)',
+                label: 'Trading Fee (%)',
                 hintText: '0.5',
                 textFieldType: TextFieldType.bitcoin,
                 onChanged: (_) => model.onFormChanged(),
@@ -511,7 +526,7 @@ class _LiquidityCard extends StatelessWidget {
               if (model.liquidityMethod == LiquidityMethod.beta)
                 SailButton(
                   plainLabel: true,
-                  label: 'Calculate cost',
+                  label: 'Calculate Cost',
                   variant: ButtonVariant.secondary,
                   disabled: !model.hasDimensions,
                   onPressed: () async => model.calculateLiquidityPreview(),
@@ -519,19 +534,17 @@ class _LiquidityCard extends StatelessWidget {
             ],
           ),
           SailText.secondary12(
-            model.liquidityMethod == LiquidityMethod.initialLiquidity
-                ? 'You fund the market with this amount. More liquidity moves the price less per trade.'
-                : 'β sets how fast the price moves. A higher β is steadier and costs more.',
+            model.liquidityMethod.help,
           ),
           Wrap(
             spacing: SailStyleValues.padding12,
             runSpacing: SailStyleValues.padding04,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SailText.secondary12('Fee presets'),
+              SailText.secondary12('Fee Presets'),
               Segments<double>(
                 items: [
-                  for (final preset in const [0.5, 1.0, 2.0]) (preset, '$preset%'),
+                  for (final preset in feePresets) (preset, '$preset%'),
                 ],
                 value: model.tradingFeePercent,
                 onChanged: model.setTradingFee,
@@ -544,7 +557,8 @@ class _LiquidityCard extends StatelessWidget {
   }
 }
 
-const List<String> _nextSteps = [
+/// What happens to a market after its creation.
+const List<String> marketNextSteps = [
   'The market opens as soon as the block confirms.',
   'A trade moves the price of every outcome.',
   'Votecoin holders answer the decision in its voting period.',
@@ -613,7 +627,7 @@ class _PreviewCard extends StatelessWidget {
                             spacing: SailStyleValues.padding04,
                             children: [
                               SailText.primary15(
-                                title.isEmpty ? 'Your question shows here' : title,
+                                title.isEmpty ? noQuestion : title,
                                 bold: true,
                               ),
                               SailText.secondary12(model.previewMeta),
@@ -635,19 +649,19 @@ class _PreviewCard extends StatelessWidget {
               ),
             ),
             const SailDetailHeading('Cost'),
-            if (preview == null) SailText.secondary12('Press calculate cost to read the subsidy.'),
+            if (preview == null) SailText.secondary12(calculateFirst),
             SailDetailGroup(
               fill: SailDetailFill.canvas,
               children: [
                 SailDetailLine(
                   wrap: true,
-                  label: 'Liquidity subsidy',
+                  label: 'Liquidity Subsidy',
                   value: model.subsidySats == null ? 'calculate first' : formatter.formatSats(model.subsidySats!),
                 ),
                 if (preview != null && model.liquidityMethod == LiquidityMethod.beta) ...[
                   SailDetailLine(
                     wrap: true,
-                    label: 'Locked in the market',
+                    label: 'Locked in the Market',
                     value: formatter.formatSats(preview.minTreasurySats),
                   ),
                   SailDetailLine(
@@ -664,17 +678,17 @@ class _PreviewCard extends StatelessWidget {
                 if (model.listingFeeSats > 0)
                   SailDetailLine(
                     wrap: true,
-                    label: 'Decision listing',
+                    label: 'Decision Listing',
                     value: formatter.formatSats(model.listingFeeSats),
                   ),
                 SailDetailLine(
                   wrap: true,
-                  label: 'Network fee',
+                  label: 'Network Fee',
                   value: model.networkFeeRate,
                 ),
                 SailDetailLine(
                   wrap: true,
-                  label: 'Total before network fee',
+                  label: 'Total Before Network Fee',
                   value: model.totalCostSats == null ? '—' : formatter.formatSats(model.totalCostSats!),
                 ),
               ],
@@ -701,29 +715,16 @@ class _PreviewCard extends StatelessWidget {
             if (model.createError != null) SailInlineError(model.createError!),
             SailButton(
               plainLabel: true,
-              label: 'Create market',
+              label: 'Create Market',
               loading: model.isCreating,
               disabled: !model.canCreate,
-              onPressed: () async {
-                final confirmed = await confirmTrade(
-                  context,
-                  title: 'Create market',
-                  action: 'Create',
-                  rows: [
-                    ('Question', model.titleController.text.trim()),
-                    ('Outcomes', '${model.outcomeCount}'),
-                    ('Trading fee', '${model.tradingFeePercent}%'),
-                    if (model.totalCostSats case final total?) ('You pay', formatter.formatSats(total)),
-                  ],
-                );
-                if (confirmed && context.mounted) await model.createMarket(context);
-              },
+              onPressed: () => model.create(context),
             ),
-            const SailDetailHeading('What happens next'),
+            const SailDetailHeading('What Happens Next'),
             SailDetailGroup(
               fill: SailDetailFill.canvas,
               children: [
-                for (final (index, step) in _nextSteps.indexed)
+                for (final (index, step) in marketNextSteps.indexed)
                   SailRow(
                     spacing: SailStyleValues.padding08,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -876,6 +877,12 @@ class MarketCreationViewModel extends BaseViewModel {
     notifyListeners();
   }
 
+  /// A new decision with no input: the one of the form, or one more.
+  NewDecisionDraft blankDecision() {
+    if (!newDecisions.any((draft) => draft.isBlank)) addNewDecision();
+    return newDecisions.firstWhere((draft) => draft.isBlank);
+  }
+
   void addOptionLabel(NewDecisionDraft draft) {
     draft.optionLabels.add(TextEditingController());
     notifyListeners();
@@ -905,7 +912,7 @@ class MarketCreationViewModel extends BaseViewModel {
     final count = existingDecisionIds.length + usedNewDecisions.length;
     final parts = <String>[
       switch (count) {
-        0 => 'no decision yet',
+        0 => 'No decision yet',
         1 => '1 decision',
         _ => '$count decisions',
       },
@@ -914,7 +921,7 @@ class MarketCreationViewModel extends BaseViewModel {
       parts.add('β ${betaController.text}');
     }
     parts.add('fee ${tradingFeeController.text}%');
-    return parts.join('  ·  ');
+    return parts.join(' · ');
   }
 
   double get tradingFeePercent => double.tryParse(tradingFeeController.text) ?? 0;
@@ -1012,7 +1019,43 @@ class MarketCreationViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> createMarket(BuildContext context) async {
+  /// Each value that the market goes out with.
+  Object get _createInputs => (
+    titleController.text.trim(),
+    descriptionController.text.trim(),
+    dimensionInputs,
+    liquidityMethod,
+    betaController.text,
+    liquidityController.text,
+    tradingFeePercent,
+    listingFeeSats,
+    totalCostSats,
+  );
+
+  /// Asks, then creates the market. [page] stays on screen when the panel of [context] closes with [closePanel].
+  Future<void> create(BuildContext context, {BuildContext? page, Future<void> Function()? closePanel}) async {
+    final asked = _createInputs;
+    final confirmed = await confirmTrade(
+      context,
+      title: 'Create Market',
+      action: 'Create',
+      rows: [
+        ('Question', titleController.text.trim()),
+        ('Outcomes', '$outcomeCount'),
+        ('Trading Fee', '$tradingFeePercent%'),
+        if (totalCostSats case final total?) ('You Pay', GetIt.I.get<FormatterProvider>().formatSats(total)),
+      ],
+    );
+    final target = page ?? context;
+    if (!confirmed || !target.mounted) return;
+    if (!canCreate || asked != _createInputs) {
+      showSailToast(target, 'The market changed. Check it again.', variant: SailToastVariant.destructive);
+      return;
+    }
+    await createMarket(target, closePanel: closePanel);
+  }
+
+  Future<void> createMarket(BuildContext context, {Future<void> Function()? closePanel}) async {
     isCreating = true;
     createError = null;
     notifyListeners();
@@ -1038,7 +1081,8 @@ class MarketCreationViewModel extends BaseViewModel {
           'Market created: ${txid.length > 16 ? txid.substring(0, 16) : txid}',
           variant: SailToastVariant.success,
         );
-        await AutoRouter.of(context).maybePop();
+        await closePanel?.call();
+        if (context.mounted) await AutoRouter.of(context).maybePop();
       }
     } else {
       createError = _marketProvider.error ?? 'The market creation failed';
@@ -1062,4 +1106,15 @@ class MarketCreationViewModel extends BaseViewModel {
   }
 }
 
-enum LiquidityMethod { initialLiquidity, beta }
+enum LiquidityMethod {
+  initialLiquidity(
+    'Initial Liquidity',
+    'You fund the market with this amount. More liquidity moves the price less per trade.',
+  ),
+  beta('Advanced (β)', 'β sets how fast the price moves. A higher β is steadier and costs more.');
+
+  const LiquidityMethod(this.label, this.help);
+
+  final String label;
+  final String help;
+}
