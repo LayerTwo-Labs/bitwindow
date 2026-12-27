@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
-import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
@@ -51,7 +49,7 @@ void main() {
     await loadBundledFonts();
     await tester.pumpSailPage(
       SizedBox(width: 1300, child: DrivechainActivityView(events: _events)),
-      style: SailThemeStyle.bitwindowV2,
+      style: SailThemeStyle.classic,
     );
     await tester.pumpAndSettle();
   }
@@ -62,7 +60,7 @@ void main() {
     for (final tab in DrivechainActivityTab.values) {
       expect(find.text(tab.label), findsOneWidget);
     }
-    for (final title in ['Deposit', 'BMM block', 'Withdrawal vote', 'Withdrawal paid', 'Sidechain proposal']) {
+    for (final title in ['Deposit', 'BMM Block', 'Withdrawal Vote', 'Withdrawal Paid', 'Sidechain Proposal']) {
       expect(find.text(title), findsOneWidget);
     }
     expect(find.byKey(const Key('drivechain_event_icon')), findsNWidgets(_events.length));
@@ -89,7 +87,7 @@ void main() {
         height: 440,
         child: DrivechainActivityView(events: _events, error: 'Could not read the drivechain events'),
       ),
-      style: SailThemeStyle.bitwindowV2,
+      style: SailThemeStyle.classic,
     );
     await tester.pumpAndSettle();
 
@@ -105,24 +103,24 @@ void main() {
     await tester.tap(find.text('Withdrawals'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Withdrawal vote'), findsOneWidget);
-    expect(find.text('Withdrawal paid'), findsOneWidget);
+    expect(find.text('Withdrawal Vote'), findsOneWidget);
+    expect(find.text('Withdrawal Paid'), findsOneWidget);
     expect(find.text('Deposit'), findsNothing);
-    expect(find.text('BMM block'), findsNothing);
+    expect(find.text('BMM Block'), findsNothing);
     expect(find.byKey(const Key('drivechain_event_icon')), findsNWidgets(2));
   });
 
   testWidgets('a click on a row opens the event in the side panel', (tester) async {
     await pumpCard(tester);
 
-    await tester.tap(find.text('Withdrawal paid'));
+    await tester.tap(find.text('Withdrawal Paid'));
     await tester.pumpAndSettle();
 
     final panel = find.byKey(const Key('drivechain_event_panel'));
     expect(panel, findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.text('Paid · block 974507')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Paid · Block 974 507')), findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text('Payouts')), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.text('Thunder · slot 9')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Thunder · Slot 9')), findsOneWidget);
   });
 
   testWidgets('a failed bundle with no known acks shows no ack count', (tester) async {
@@ -132,7 +130,7 @@ void main() {
       ..ackThreshold = 0;
     await tester.pumpSailPage(
       SizedBox(width: 1300, child: DrivechainActivityView(events: [failed])),
-      style: SailThemeStyle.bitwindowV2,
+      style: SailThemeStyle.classic,
     );
     await tester.pumpAndSettle();
 
@@ -140,10 +138,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('acks'), findsNothing);
 
-    await tester.tap(find.text('Withdrawal failed'));
+    await tester.tap(find.text('Withdrawal Failed'));
     await tester.pumpAndSettle();
     final panel = find.byKey(const Key('drivechain_event_panel'));
-    expect(find.descendant(of: panel, matching: find.text('Failed · block 974505')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Failed · Block 974 505')), findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text('Acks')), findsNothing);
   });
 
@@ -181,37 +179,6 @@ void main() {
     final formatter = GetIt.I.get<FormatterProvider>();
     expect(drivechainEventDetail(_events[2], formatter), 'Bundle 2f9c…a41e · 1 412 / 13 150 acks');
     expect(drivechainEventDetail(_events[3], formatter), endsWith('· 6 payouts'));
-  });
-
-  test('a two-line row puts the main figure of each event first', () {
-    final formatter = GetIt.I<FormatterProvider>();
-    (String, String?) lines(DrivechainEvent e) => drivechainEventLines(e, formatter);
-
-    final deposit = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT, amount: 50_000_000)
-      ..address = 'vGWxcVMyfJ3uL9yEgbMLeEkifZh';
-    expect(lines(deposit), (drivechainAmount(deposit, formatter), walletShortId('vGWxcVMyfJ3uL9yEgbMLeEkifZh')));
-
-    final vote = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE)..blocksLeft = 1;
-    expect(lines(vote), ('1 412 / 13 150 acks', '1 block left · Bundle ${walletShortId(vote.m6id)}'));
-
-    final paid = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID, amount: 210_000_000);
-    expect(lines(paid), (drivechainAmount(paid, formatter), '6 payouts · Bundle ${walletShortId(paid.m6id)}'));
-    final paidNoAmount = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID);
-    expect(lines(paidNoAmount), ('Bundle ${walletShortId(paid.m6id)}', '6 payouts'));
-
-    final bmm = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK, bmmFee: 2012);
-    expect(lines(bmm), (drivechainBmmFee(bmm, formatter), 'fee · h* ${walletShortId(bmm.bmmCommitment)}'));
-    expect(lines(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK)), (
-      'h* ${walletShortId(bmm.bmmCommitment)}',
-      null,
-    ));
-
-    final proposal = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL, slot: 14)..age = 3;
-    expect(lines(proposal), ('Photon · slot 14', '1 412 / 13 150 acks · 3 blocks old'));
-    expect(lines(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED, slot: 14)), (
-      'Photon · slot 14',
-      null,
-    ));
   });
 
   test('a deposit and a paid bundle show the amount with no sign', () {

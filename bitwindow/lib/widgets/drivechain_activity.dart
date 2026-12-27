@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/modern_drivechain.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -47,13 +49,13 @@ List<DrivechainEvent> drivechainEventsOf(
 /// The name of the event of [kind].
 String drivechainEventTitle(DrivechainEventKind kind) => switch (kind) {
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => 'Deposit',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED => 'Withdrawal proposed',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE => 'Withdrawal vote',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => 'Withdrawal paid',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => 'Withdrawal failed',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => 'BMM block',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL => 'Sidechain proposal',
-  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => 'Sidechain activated',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED => 'Withdrawal Proposed',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE => 'Withdrawal Vote',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => 'Withdrawal Paid',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => 'Withdrawal Failed',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => 'BMM Block',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL => 'Sidechain Proposal',
+  DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => 'Sidechain Activated',
   _ => 'Event',
 };
 
@@ -71,7 +73,7 @@ String? drivechainBmmFee(DrivechainEvent e, FormatterProvider formatter) =>
 
 /// The one-line detail of [e] in the Overview.
 String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
-  final bundle = 'Bundle ${walletShortId(e.m6id)}';
+  final bundle = 'Bundle ${shortId(e.m6id)}';
   return switch (e.kind) {
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => drivechainAmount(e, formatter) ?? '',
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED => bundle,
@@ -82,59 +84,26 @@ String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
     ].join(' · '),
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => bundle,
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => [
-      'h* ${walletShortId(e.bmmCommitment)}',
+      'h* ${shortId(e.bmmCommitment)}',
       if (drivechainBmmFee(e, formatter) case final fee?) 'fee $fee',
     ].join(' · '),
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL =>
-      '${e.title} · slot ${e.slot} · ${drivechainAcks(e)}',
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => '${e.title} · slot ${e.slot}',
+      '${e.title} · Slot ${e.slot} · ${drivechainAcks(e)}',
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => '${e.title} · Slot ${e.slot}',
     _ => '',
   };
 }
-
-/// The main figure of [e] and the rest of its detail, for a row of two lines.
-(String, String?) drivechainEventLines(DrivechainEvent e, FormatterProvider formatter) {
-  final bundle = 'Bundle ${walletShortId(e.m6id)}';
-  return switch (e.kind) {
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => (
-      drivechainAmount(e, formatter) ?? '—',
-      e.address.isEmpty ? null : walletShortId(e.address),
-    ),
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED ||
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => (bundle, null),
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE => (
-      drivechainAcks(e),
-      '${_blocks(e.blocksLeft)} left · $bundle',
-    ),
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => switch (drivechainAmount(e, formatter)) {
-      final amount? => (amount, '${_payouts(e)} · $bundle'),
-      null => (bundle, _payouts(e)),
-    },
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => switch (drivechainBmmFee(e, formatter)) {
-      final fee? => (fee, 'fee · h* ${walletShortId(e.bmmCommitment)}'),
-      null => ('h* ${walletShortId(e.bmmCommitment)}', null),
-    },
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL => (
-      '${e.title} · slot ${e.slot}',
-      '${drivechainAcks(e)} · ${_blocks(e.age)} old',
-    ),
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => ('${e.title} · slot ${e.slot}', null),
-    _ => ('', null),
-  };
-}
-
-String _blocks(int n) => '${formatWithThousandSpacers(n)} ${n == 1 ? 'block' : 'blocks'}';
 
 String _payouts(DrivechainEvent e) => '${e.payoutCount} ${e.payoutCount == 1 ? 'payout' : 'payouts'}';
 
 /// The status of [e] in its side panel.
 (String, SailStatusTone) drivechainEventStatus(DrivechainEvent e) => switch (e.kind) {
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => (
-    'Deposited · block ${e.blockHeight}',
+    'Deposited · Block ${formatWithThousandSpacers(e.blockHeight)}',
     SailStatusTone.success,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED => (
-    'Proposed · block ${e.blockHeight}',
+    'Proposed · Block ${formatWithThousandSpacers(e.blockHeight)}',
     SailStatusTone.info,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE => (
@@ -142,15 +111,15 @@ String _payouts(DrivechainEvent e) => '${e.payoutCount} ${e.payoutCount == 1 ? '
     SailStatusTone.warning,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => (
-    'Paid · block ${e.blockHeight}',
+    'Paid · Block ${formatWithThousandSpacers(e.blockHeight)}',
     SailStatusTone.success,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => (
-    'Failed · block ${e.blockHeight}',
+    'Failed · Block ${formatWithThousandSpacers(e.blockHeight)}',
     SailStatusTone.error,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => (
-    'BMM · block ${e.blockHeight}',
+    'BMM · Block ${formatWithThousandSpacers(e.blockHeight)}',
     SailStatusTone.info,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL => (
@@ -158,7 +127,7 @@ String _payouts(DrivechainEvent e) => '${e.payoutCount} ${e.payoutCount == 1 ? '
     SailStatusTone.warning,
   ),
   DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => (
-    'Active · block ${e.blockHeight}',
+    'Active · Block ${formatWithThousandSpacers(e.blockHeight)}',
     SailStatusTone.success,
   ),
   _ => ('', SailStatusTone.neutral),
@@ -276,6 +245,14 @@ class DrivechainActivityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!SailTheme.of(context).isClassic) {
+      final conf = GetIt.I.get<BitcoinConfProvider>();
+      return ListenableBuilder(
+        listenable: conf,
+        builder: (context, _) =>
+            DrivechainActivitySection(onSeeAll: conf.drivechainFeaturesAvailable ? showDrivechain : null),
+      );
+    }
     return ViewModelBuilder<DrivechainActivityViewModel>.reactive(
       viewModelBuilder: () => DrivechainActivityViewModel(),
       builder: (context, model, child) => DrivechainActivityView(
@@ -362,97 +339,52 @@ class DrivechainEventTable extends StatelessWidget {
     required this.events,
   });
 
-  /// The narrowest table that shows the columns of each tab; a narrower one with two-line rows shows Event, Detail and Block.
-  static const double wideMinWidth = 1080;
-
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact =
-            constraints.maxWidth < wideMinWidth && SailTheme.of(context).chrome.density.tableRowHeight >= 36;
-        final columns = compact ? const ['Event', 'Detail', 'Block'] : _columns(tab);
-        return ListenableBuilder(
-          listenable: formatter,
-          builder: (context, _) => SailTable(
-            getRowId: (index) => drivechainEventId(events[index]),
-            headerBuilder: (context) => [
-              if (!compact) const SailTableHeaderCell(name: ''),
-              for (final column in columns) SailTableHeaderCell(name: column),
-            ],
-            rowBuilder: (context, row, selected) {
-              final e = events[row];
-              if (compact) {
-                return _compactCells(e, formatter);
-              }
-              return [
-                SailTableCell(
-                  value: e.sidechainName,
-                  width: DrivechainEventIcon.size + SailStyleValues.padding12,
-                  padding: const EdgeInsets.only(left: SailStyleValues.padding12),
-                  child: DrivechainEventIcon(
-                    key: const Key('drivechain_event_icon'),
-                    event: e,
-                  ),
-                ),
-                for (final (i, value) in _values(tab, e, formatter).indexed)
-                  i == columns.length - 1 || tab == DrivechainActivityTab.overview && i == 2
-                      ? SailTableCell(
-                          value: value,
-                          fill: i != columns.length - 1,
-                          hugContent: i == columns.length - 1,
-                        )
-                      : SailTableCell(value: value, hugContent: true),
-              ];
-            },
-            onRowTap: (id) {
-              final event = events.where((e) => drivechainEventId(e) == id).firstOrNull;
-              if (event != null) {
-                unawaited(showDrivechainEvent(context, event));
-              }
-            },
-            rowMenuButton: false,
-            rowCount: events.length,
-            emptyPlaceholder:
-                'No ${tab == DrivechainActivityTab.overview ? 'drivechain events' : tab.label} in the last blocks',
-          ),
-        );
-      },
-    );
-  }
-
-  static List<SailTableCell> _compactCells(DrivechainEvent e, FormatterProvider formatter) {
-    final (main, rest) = drivechainEventLines(e, formatter);
-    final title = drivechainEventTitle(e.kind);
-    final time = _time(e);
-    return [
-      SailTableCell(
-        value: title.length >= time.length ? title : time,
-        copyValue: title,
-        leadingWidth: DrivechainEventIcon.size + SailStyleValues.padding08,
-        hugContent: true,
-        child: Row(
-          spacing: SailStyleValues.padding08,
-          children: [
-            DrivechainEventIcon(key: const Key('drivechain_event_icon'), event: e),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SailText.primary13(title, maxLines: 1),
-                  const SizedBox(height: 1),
-                  SailText.secondary12(time, maxLines: 1),
-                ],
+    final columns = _columns(tab);
+    return ListenableBuilder(
+      listenable: formatter,
+      builder: (context, _) => SailTable(
+        getRowId: (index) => drivechainEventId(events[index]),
+        headerBuilder: (context) => [
+          const SailTableHeaderCell(name: ''),
+          for (final column in columns) SailTableHeaderCell(name: column),
+        ],
+        rowBuilder: (context, row, selected) {
+          final e = events[row];
+          return [
+            SailTableCell(
+              value: e.sidechainName,
+              width: DrivechainEventIcon.size + SailStyleValues.padding12,
+              padding: const EdgeInsets.only(left: SailStyleValues.padding12),
+              child: DrivechainEventIcon(
+                key: const Key('drivechain_event_icon'),
+                event: e,
               ),
             ),
-          ],
-        ),
+            for (final (i, value) in _values(tab, e, formatter).indexed)
+              i == columns.length - 1 || tab == DrivechainActivityTab.overview && i == 2
+                  ? SailTableCell(
+                      value: value,
+                      fill: i != columns.length - 1,
+                      hugContent: i == columns.length - 1,
+                    )
+                  : SailTableCell(value: value, hugContent: true),
+          ];
+        },
+        onRowTap: (id) {
+          final event = events.where((e) => drivechainEventId(e) == id).firstOrNull;
+          if (event != null) {
+            unawaited(showDrivechainEvent(context, event));
+          }
+        },
+        rowMenuButton: false,
+        rowCount: events.length,
+        emptyPlaceholder:
+            'No ${tab == DrivechainActivityTab.overview ? 'drivechain events' : tab.label} in the last blocks',
       ),
-      SailTableCell(value: main, secondaryValue: rest, fill: true),
-      SailTableCell(value: formatWithThousandSpacers(e.blockHeight), hugContent: true),
-    ];
+    );
   }
 
   static List<String> _columns(DrivechainActivityTab tab) => switch (tab) {
@@ -475,7 +407,7 @@ class DrivechainEventTable extends StatelessWidget {
       'Acks',
       'Amount',
       'Payouts',
-      'Blocks left',
+      'Blocks Left',
       'Block',
     ],
     DrivechainActivityTab.bmm => const [
@@ -518,7 +450,7 @@ class DrivechainEventTable extends StatelessWidget {
       DrivechainActivityTab.withdrawals => [
         _time(e),
         drivechainEventTitle(e.kind),
-        walletShortId(e.m6id),
+        shortId(e.m6id),
         e.ackThreshold == 0 ? '—' : drivechainAcks(e),
         drivechainAmount(e, formatter) ?? '—',
         e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID ? '${e.payoutCount}' : '—',
@@ -528,7 +460,7 @@ class DrivechainEventTable extends StatelessWidget {
       DrivechainActivityTab.bmm => [
         _time(e),
         e.sidechainName,
-        walletShortId(e.bmmCommitment),
+        shortId(e.bmmCommitment),
         drivechainBmmFee(e, formatter) ?? '—',
         block,
       ],
@@ -572,7 +504,7 @@ class DrivechainEventPanel extends StatelessWidget {
 
     SailDetailLine copyLine(String label, String value) => SailDetailLine(
       label: label,
-      value: walletShortId(value),
+      value: shortId(value),
       onTap: () async {
         await Clipboard.setData(ClipboardData(text: value));
         if (context.mounted) {
@@ -615,7 +547,7 @@ class DrivechainEventPanel extends StatelessWidget {
                 ),
               SailDetailLine(
                 label: 'Sidechain',
-                value: '${e.sidechainName} · slot ${e.slot}',
+                value: '${e.sidechainName} · Slot ${e.slot}',
               ),
               if (e.m6id.isNotEmpty) copyLine('Bundle', e.m6id),
               if (e.ackThreshold != 0) SailDetailLine(label: 'Acks', value: drivechainAcks(e)),
@@ -623,7 +555,7 @@ class DrivechainEventPanel extends StatelessWidget {
                 SailDetailLine(label: 'Payouts', value: '${e.payoutCount}'),
               if (e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE)
                 SailDetailLine(
-                  label: 'Blocks left',
+                  label: 'Blocks Left',
                   value: formatWithThousandSpacers(e.blocksLeft),
                 ),
               if (e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL)
