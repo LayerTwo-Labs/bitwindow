@@ -7,11 +7,37 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/channel.dart';
-import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade, shortAddress;
+import 'package:truthcoin/pages/market_detail_page.dart' show shortAddress;
 import 'package:truthcoin/providers/market_provider.dart';
+import 'package:truthcoin/widgets/confirm_trade.dart';
 import 'package:truthcoin/widgets/market_card.dart' show formatChance;
+import 'package:truthcoin/widgets/modern/modern_channels.dart';
 import 'package:truthcoin/widgets/open_channel_dialog.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
+
+const String channelsHelp =
+    'Trade the shares of one market with one other party. Only the open and the close go on chain.';
+const String messagesHelp = 'The two of you pass each step as text, over any chat you trust.';
+const String backUpTitle = 'Keep the App Running and Back Up After Each Trade';
+const String backUpText =
+    'Nothing answers a stale close while the node is stopped, and the seed phrase does not hold channel records.';
+const String openingText = 'The other party puts shares in, so they sign the opening. Send them the message.';
+const String restoredText =
+    'This wallet no longer knows what it signed, so it cannot trade here. '
+    'Ask the other party for a signed close, or accept their close.';
+const String evidenceTitle = 'The Other Party Broke the Rules';
+const String evidenceText = 'The wallet holds the proof. The node claims the channel by itself while it runs.';
+const String reserveHelp = 'The least each party keeps. A party that cheats loses everything above it.';
+const String windowHelp = 'How long a close by one party waits, so the other can answer it.';
+const String overpricedText = 'This pays more than the shares can ever be worth.';
+
+/// Who posted the close that waits out its window.
+String closingTitle(OwnChannel channel) => channel.postedByMe ? 'You Closed Alone' : 'The Other Party Closed Alone';
+
+/// When the posted close pays out.
+String closingText(OwnChannel channel) => channel.windowEnd == null
+    ? 'The close waits out its window.'
+    : 'It pays out from block ${channel.windowEnd}. Keep the app running until then.';
 
 const double _panelWidth = 400;
 
@@ -27,40 +53,42 @@ class ChannelsPage extends StatelessWidget {
     return ViewModelBuilder<ChannelsViewModel>.reactive(
       viewModelBuilder: () => ChannelsViewModel(),
       onViewModelReady: (model) => model.init(),
-      builder: (context, model, child) => QtPage(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final list = [_Head(model: model), _ChannelList(model: model)];
-            final side = [
-              _MessagesCard(model: model),
-              if (model.selected case final channel?) _ChannelPanel(model: model, channel: channel),
-            ];
+      builder: (context, model, child) => !context.sailTheme.isClassic
+          ? ChannelsView(model: model)
+          : QtPage(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final list = [_Head(model: model), _ChannelList(model: model)];
+                  final side = [
+                    _MessagesCard(model: model),
+                    if (model.selected case final channel?) _ChannelPanel(model: model, channel: channel),
+                  ];
 
-            if (constraints.maxWidth < _twoColumnWidth) {
-              return SingleChildScrollView(
-                child: SailColumn(spacing: SailStyleValues.padding12, children: [...list, ...side]),
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: SailColumn(spacing: SailStyleValues.padding12, children: list),
-                  ),
-                ),
-                const SizedBox(width: SailStyleValues.padding12),
-                SizedBox(
-                  width: _panelWidth,
-                  child: SingleChildScrollView(
-                    child: SailColumn(spacing: SailStyleValues.padding12, children: side),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+                  if (constraints.maxWidth < _twoColumnWidth) {
+                    return SingleChildScrollView(
+                      child: SailColumn(spacing: SailStyleValues.padding12, children: [...list, ...side]),
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: SailColumn(spacing: SailStyleValues.padding12, children: list),
+                        ),
+                      ),
+                      const SizedBox(width: SailStyleValues.padding12),
+                      SizedBox(
+                        width: _panelWidth,
+                        child: SingleChildScrollView(
+                          child: SailColumn(spacing: SailStyleValues.padding12, children: side),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
     );
   }
 }
@@ -78,11 +106,11 @@ class _Head extends StatelessWidget {
       listenable: formatter,
       builder: (context, _) => PageHeadCard(
         title: 'Channels',
-        subtitle: 'Trade the shares of one market with one other party. Only the open and the close go on chain.',
+        subtitle: channelsHelp,
         extra: [
           SailButton(
             plainLabel: true,
-            label: 'Open channel',
+            label: 'Open Channel',
             small: true,
             onPressed: () async => model.openChannel(context),
           ),
@@ -90,7 +118,7 @@ class _Head extends StatelessWidget {
         stats: [
           HeadStat(label: 'Open', value: '${model.openCount}', caption: 'channels'),
           HeadStat(
-            label: 'Your side',
+            label: 'Your Side',
             value: formatter.formatSats(model.mySats),
             caption: 'sats you hold in channels',
           ),
@@ -98,8 +126,8 @@ class _Head extends StatelessWidget {
         ],
         menuItems: () => [
           menuItem('Refresh', () => unawaited(model.load())),
-          menuItem('Back up records', () => unawaited(model.backUp(context))),
-          menuItem('Restore records', () => unawaited(model.restore(context))),
+          menuItem('Back Up Records', () => unawaited(model.backUp(context))),
+          menuItem('Restore Records', () => unawaited(model.restore(context))),
         ],
       ),
     );
@@ -119,7 +147,7 @@ class _ChannelList extends StatelessWidget {
           spacing: SailStyleValues.padding12,
           children: [
             SailInlineError(model.loadError!),
-            SailButton(plainLabel: true, label: 'Try again', small: true, onPressed: () async => model.load()),
+            SailButton(plainLabel: true, label: 'Try Again', small: true, onPressed: () async => model.load()),
           ],
         ),
       );
@@ -140,7 +168,7 @@ class _ChannelList extends StatelessWidget {
                   SailText.secondary13('Open one with a trading partner, or paste the message they sent you.'),
                   SailButton(
                     plainLabel: true,
-                    label: 'Open channel',
+                    label: 'Open Channel',
                     onPressed: () async => model.openChannel(context),
                   ),
                 ],
@@ -157,8 +185,8 @@ class _ChannelList extends StatelessWidget {
       children: [
         const SailAlert(
           variant: SailAlertVariant.warning,
-          title: 'Keep the app running and back up after each trade',
-          description: 'Nothing answers a stale close while the node is stopped, and the seed phrase does not hold channel records.',
+          title: backUpTitle,
+          description: backUpText,
         ),
         for (final channel in model.channels)
           _ChannelCard(
@@ -269,7 +297,7 @@ class _MessagesCard extends StatelessWidget {
 
     return SailCard(
       title: 'Messages',
-      subtitle: 'The two of you pass each step as text, over any chat you trust.',
+      subtitle: messagesHelp,
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -291,7 +319,7 @@ class _MessagesCard extends StatelessWidget {
                       children: [
                         SailButton(
                           plainLabel: true,
-                          label: 'Copy message',
+                          label: 'Copy Message',
                           small: true,
                           onPressed: () async {
                             await Clipboard.setData(ClipboardData(text: outbox));
@@ -377,25 +405,25 @@ class _ChannelPanel extends StatelessWidget {
               if (channel.mine case final mine?)
                 SailDetailLine(wrap: true, label: 'You hold', value: model.describe(channel, mine)),
               if (channel.theirs case final theirs?)
-                SailDetailLine(wrap: true, label: 'They hold', value: model.describe(channel, theirs)),
+                SailDetailLine(wrap: true, label: 'They Hold', value: model.describe(channel, theirs)),
               if (channel.channel != null) ...[
-                SailDetailLine(wrap: true, label: 'Trades so far', value: '${(channel.stateNumber - 1) ~/ 2}'),
+                SailDetailLine(wrap: true, label: 'Trades So Far', value: '${channel.trades}'),
                 SailDetailLine(
                   wrap: true,
-                  label: 'Reserve each',
+                  label: 'Reserve Each',
                   value: formatter.formatSats(channel.reserveSats),
-                  info: 'The least each party keeps. A party that cheats loses everything above it.',
+                  info: reserveHelp,
                 ),
                 SailDetailLine(
                   wrap: true,
-                  label: 'Fee per trade',
+                  label: 'Fee per Trade',
                   value: formatter.formatSats(channel.stepFeeSats * 2),
                 ),
                 SailDetailLine(
                   wrap: true,
-                  label: 'Close window',
+                  label: 'Close Window',
                   value: '${channel.window} blocks',
-                  info: 'How long a close by one party waits, so the other can answer it.',
+                  info: windowHelp,
                 ),
               ],
             ],
@@ -403,11 +431,11 @@ class _ChannelPanel extends StatelessWidget {
           if (status == ChannelStatus.opening) ...[
             const SailAlert(
               variant: SailAlertVariant.info,
-              description: 'The other party puts shares in, so they sign the opening. Send them the message.',
+              description: openingText,
             ),
             SailButton(
               plainLabel: true,
-              label: 'Forget this opening',
+              label: 'Forget This Opening',
               variant: ButtonVariant.secondary,
               loading: model.working,
               onPressed: () async => model.forget(context, channel),
@@ -421,29 +449,25 @@ class _ChannelPanel extends StatelessWidget {
           if (channel.restored)
             const SailAlert(
               variant: SailAlertVariant.info,
-              title: 'Restored record',
-              description:
-                  'This wallet no longer knows what it signed, so it cannot trade here. '
-                  'Ask the other party for a signed close, or accept their close.',
+              title: 'Restored Record',
+              description: restoredText,
             ),
           if (channel.hasEvidence)
             const SailAlert(
               variant: SailAlertVariant.warning,
-              title: 'The other party broke the rules',
-              description: 'The wallet holds the proof. The node claims the channel by itself while it runs.',
+              title: evidenceTitle,
+              description: evidenceText,
             ),
           if (status == ChannelStatus.closing) ...[
             SailAlert(
               variant: SailAlertVariant.info,
-              title: channel.postedByMe ? 'You closed alone' : 'The other party closed alone',
-              description: channel.windowEnd == null
-                  ? 'The close waits out its window.'
-                  : 'It pays out from block ${channel.windowEnd}. Keep the app running until then.',
+              title: closingTitle(channel),
+              description: closingText(channel),
             ),
             if (!channel.postedByMe && !channel.hasEvidence)
               SailButton(
                 plainLabel: true,
-                label: 'Accept and pay out now',
+                label: 'Accept and Pay Out Now',
                 loading: model.working,
                 onPressed: () async => model.acceptPost(context, channel),
               ),
@@ -453,14 +477,14 @@ class _ChannelPanel extends StatelessWidget {
             const SailDetailHeading('Close'),
             SailButton(
               plainLabel: true,
-              label: 'Close together',
+              label: 'Close Together',
               variant: ButtonVariant.secondary,
               loading: model.working,
               onPressed: () async => model.closeTogether(channel),
             ),
             SailButton(
               plainLabel: true,
-              label: 'Close alone',
+              label: 'Close Alone',
               variant: ButtonVariant.ghost,
               loading: model.working,
               onPressed: () async => model.closeAlone(context, channel),
@@ -493,7 +517,7 @@ class _TradeForm extends StatelessWidget {
         const SailDetailHeading('Trade'),
         Segments<bool>(
           expand: true,
-          items: const [(true, 'Buy shares'), (false, 'Sell shares')],
+          items: const [(true, 'Buy Shares'), (false, 'Sell Shares')],
           value: model.buying,
           onChanged: model.setBuying,
         ),
@@ -522,7 +546,7 @@ class _TradeForm extends StatelessWidget {
             Expanded(
               child: SailTextField(
                 controller: model.satsController,
-                label: model.buying ? 'You pay (sats)' : 'You receive (sats)',
+                label: model.buying ? 'You Pay (sats)' : 'You Receive (sats)',
                 hintText: '62',
                 textFieldType: TextFieldType.number,
                 onChanged: (_) => model.onTradeChanged(),
@@ -532,7 +556,7 @@ class _TradeForm extends StatelessWidget {
         ),
         Segments<bool>(
           expand: true,
-          items: const [(true, 'I pay the fee'), (false, 'They pay the fee')],
+          items: const [(true, 'I Pay the Fee'), (false, 'They Pay the Fee')],
           value: model.feeOnMe,
           onChanged: model.setFeeOnMe,
         ),
@@ -541,11 +565,11 @@ class _TradeForm extends StatelessWidget {
         if (model.overpriced)
           const SailAlert(
             variant: SailAlertVariant.warning,
-            description: 'This pays more than the shares can ever be worth.',
+            description: overpricedText,
           ),
         SailButton(
           plainLabel: true,
-          label: 'Propose trade',
+          label: 'Propose Trade',
           loading: model.working,
           disabled: !model.canPropose,
           onPressed: () async => model.propose(context, channel),
@@ -585,6 +609,7 @@ class ChannelsViewModel extends BaseViewModel {
   /// The message to send to the other party, with one line on what it is.
   String? outbox;
   String? outboxHint;
+  String? outboxChannelId;
 
   final TextEditingController inboxController = TextEditingController();
   ChannelMessage? incoming;
@@ -695,12 +720,14 @@ class ChannelsViewModel extends BaseViewModel {
   void clearOutbox() {
     outbox = null;
     outboxHint = null;
+    outboxChannelId = null;
     notifyListeners();
   }
 
   void _send(ChannelMessage message, String hint) {
     outbox = message.encode();
     outboxHint = hint;
+    outboxChannelId = message.channelId;
   }
 
   /// Runs [action] with the busy flag set. An error lands in [actionError].
@@ -721,15 +748,16 @@ class ChannelsViewModel extends BaseViewModel {
   }
 
   /// Builds a trade, asks the user, signs its update, and writes the message that offers it.
-  Future<void> propose(BuildContext context, OwnChannel channel) async {
-    if (!canPropose) return;
+  /// Answers true once the offer is ready to send.
+  Future<bool> propose(BuildContext context, OwnChannel channel) async {
+    if (!canPropose) return false;
     final other = channel.otherParty;
-    if (other == null) return;
+    if (other == null) return false;
     final shares = _shares;
     final sats = _sats;
     final buy = buying;
     final fee = '${formatCount(channel.stepFeeSats * 2)} sats, paid by ${feeOnMe ? 'you' : 'them'}';
-    final warning = overpriced ? 'This pays more than the shares can ever be worth.' : null;
+    final warning = overpriced ? overpricedText : null;
     final labels = outcomeLabels(channel);
     final outcome = outcomeIndex < labels.length ? labels[outcomeIndex] : 'shares';
 
@@ -749,23 +777,23 @@ class ChannelsViewModel extends BaseViewModel {
       update = ChannelStateData.parse(proposal['update']);
       lockIn = proposal['lock_in'];
     });
-    if (!built || !context.mounted) return;
+    if (!built || !context.mounted) return false;
 
     final confirmed = await _confirmStep(
       context,
-      title: 'Propose trade',
+      title: 'Propose Trade',
       action: 'Propose',
       rows: [
         ('Trade', '${buy ? 'Buy' : 'Sell'} ${formatCount(shares)} $outcome'),
-        (buy ? 'You pay' : 'You receive', '${formatCount(sats)} sats'),
+        (buy ? 'You Pay' : 'You Receive', '${formatCount(sats)} sats'),
         ('Price', formatChance(sats / shares)),
         ('Fee', fee),
-        ('You then hold', describe(channel, update.balances[channel.myIndex])),
-        ('They then hold', describe(channel, update.balances[1 - channel.myIndex])),
+        ('You Then Hold', describe(channel, update.balances[channel.myIndex])),
+        ('They Then Hold', describe(channel, update.balances[1 - channel.myIndex])),
       ],
       warning: warning,
     );
-    if (!confirmed) return;
+    if (!confirmed || !_unchanged(channel)) return false;
 
     final ok = await _run(() async {
       final signed = await _rpc.channelSign(state: update.raw, signer: channel.party);
@@ -779,6 +807,16 @@ class ChannelsViewModel extends BaseViewModel {
       satsController.clear();
       await load();
     }
+    return ok;
+  }
+
+  /// False with [actionError] when [channel] took a new state or status while its confirm panel was open.
+  bool _unchanged(OwnChannel channel) {
+    final now = channels.where((c) => c.channelId == channel.channelId).firstOrNull;
+    if (now != null && now.stateNumber == channel.stateNumber && now.status == channel.status) return true;
+    actionError = 'The channel changed. Check it again.';
+    notifyListeners();
+    return false;
   }
 
   /// Signs a close of the latest state. The other party puts it on chain.
@@ -803,15 +841,15 @@ class ChannelsViewModel extends BaseViewModel {
     }
     final confirmed = await confirmTrade(
       context,
-      title: 'Close alone',
+      title: 'Close Alone',
       action: 'Close',
       rows: [
-        ('You get', describe(channel, channel.mine!)),
-        ('They get', describe(channel, channel.theirs!)),
-        ('Pays out after', '${channel.window + 6} blocks'),
+        ('You Get', describe(channel, channel.mine!)),
+        ('They Get', describe(channel, channel.theirs!)),
+        ('Pays Out After', '${channel.window + 6} blocks'),
       ],
     );
-    if (!confirmed) return;
+    if (!confirmed || !_unchanged(channel)) return;
 
     final ok = await _run(
       () async => _rpc.channelClose(channelId: channel.channelId, closer: channel.party, state: state),
@@ -831,13 +869,13 @@ class ChannelsViewModel extends BaseViewModel {
     }
     final confirmed = await _confirmStep(
       context,
-      title: 'Accept their close',
+      title: 'Accept Their Close',
       action: 'Accept',
       rows: [
-        ('You get', describe(channel, posted[channel.myIndex])),
-        ('They get', describe(channel, posted[1 - channel.myIndex])),
-        ('Posted state', '$number'),
-        ('Your last state', '${channel.stateNumber}'),
+        ('You Get', describe(channel, posted[channel.myIndex])),
+        ('They Get', describe(channel, posted[1 - channel.myIndex])),
+        ('Posted State', '$number'),
+        ('Your Last State', '${channel.stateNumber}'),
       ],
       warning: number < channel.stateNumber
           ? 'They posted an old state. Do not accept it. The node answers with your later state while it runs.'
@@ -858,7 +896,11 @@ class ChannelsViewModel extends BaseViewModel {
   }
 
   Future<void> openChannel(BuildContext context) async {
-    final opened = await showOpenChannelDialog(context, addresses: addresses, addressError: addressError);
+    await takeOpening(await showOpenChannelDialog(context, addresses: addresses, addressError: addressError));
+  }
+
+  /// Writes the message of [opened] for the other party, and reads the channels again.
+  Future<void> takeOpening(OpenedChannel? opened) async {
     if (opened != null) {
       _openings[opened.message.channelId] = opened;
       _send(opened.message, 'The other party puts shares in. Send this for their signature.');
@@ -958,7 +1000,7 @@ class ChannelsViewModel extends BaseViewModel {
         if (index < now.shares.length && shares != now.shares[index])
           (index < labels.length ? labels[index] : 'Shares', signed(shares - now.shares[index], 'shares')),
       if (then.sats != now.sats) ('Sats', signed(then.sats - now.sats, 'sats')),
-      ('You then hold', describe(channel, then)),
+      ('You Then Hold', describe(channel, then)),
     ];
   }
 
@@ -975,12 +1017,12 @@ class ChannelsViewModel extends BaseViewModel {
         }
         final put = ChannelBalance.fromJson(balance);
         return MessageReview(
-          title: 'They ask you to join a channel',
+          title: 'They Ask You to Join a Channel',
           rows: [
-            ('Your address', shortAddress(party)),
-            ('You put in', '${formatCount(put.sats)} sats · shares ${put.shares.join(' / ')}'),
+            ('Your Address', shortAddress(party)),
+            ('You Put In', '${formatCount(put.sats)} sats · shares ${put.shares.join(' / ')}'),
           ],
-          action: 'Sign the opening',
+          action: 'Sign the Opening',
           warning: 'Your shares move into the channel when it opens.',
         );
       case ChannelMessageKind.openSigned:
@@ -990,12 +1032,12 @@ class ChannelsViewModel extends BaseViewModel {
           throw const _Refused('The app does not know the amounts of this opening. Forget it and open it again.');
         }
         return MessageReview(
-          title: 'They signed the opening',
+          title: 'They Signed the Opening',
           rows: [
             ('Market', _markets.marketDetails[opened.marketId]?.title ?? shortAddress(opened.marketId)),
             ...openingRows(opened.opening, _marketLabels(opened.marketId)),
           ],
-          action: 'Open the channel',
+          action: 'Open the Channel',
         );
       case ChannelMessageKind.propose:
         final channel = _channelOf(message);
@@ -1009,9 +1051,9 @@ class ChannelsViewModel extends BaseViewModel {
           throw const _Refused('The two halves of the offer do not match.');
         }
         return MessageReview(
-          title: 'They offer a trade',
+          title: 'They Offer a Trade',
           rows: [('Market', marketTitle(channel)), ..._tradeRows(channel, update)],
-          action: 'Accept the trade',
+          action: 'Accept the Trade',
         );
       case ChannelMessageKind.accept:
         final channel = _channelOf(message);
@@ -1025,17 +1067,17 @@ class ChannelsViewModel extends BaseViewModel {
           throw const _Refused('The answer changes the trade you offered. Do not sign it.');
         }
         return MessageReview(
-          title: 'They accepted your trade',
-          rows: [('You then hold', describe(channel, _split(channel, update)[channel.myIndex]))],
-          action: 'Finish the trade',
+          title: 'They Accepted Your Trade',
+          rows: [('You Then Hold', describe(channel, _split(channel, update)[channel.myIndex]))],
+          action: 'Finish the Trade',
         );
       case ChannelMessageKind.finish:
         final channel = _channelOf(message);
         final lockIn = _state(message, 'lock_in');
         return MessageReview(
-          title: 'They finished the trade',
-          rows: [('You now hold', describe(channel, _split(channel, lockIn)[channel.myIndex]))],
-          action: 'Save it',
+          title: 'They Finished the Trade',
+          rows: [('You Now Hold', describe(channel, _split(channel, lockIn)[channel.myIndex]))],
+          action: 'Save It',
         );
       case ChannelMessageKind.close:
         final channel = _channelOf(message);
@@ -1043,12 +1085,12 @@ class ChannelsViewModel extends BaseViewModel {
         if (!close.isClose) throw const _Refused('The message holds no close.');
         final split = _split(channel, close);
         return MessageReview(
-          title: 'They ask to close the channel',
+          title: 'They Ask to Close the Channel',
           rows: [
-            ('You get', describe(channel, split[channel.myIndex])),
-            ('They get', describe(channel, split[1 - channel.myIndex])),
+            ('You Get', describe(channel, split[channel.myIndex])),
+            ('They Get', describe(channel, split[1 - channel.myIndex])),
           ],
-          action: 'Close and pay out',
+          action: 'Close and Pay Out',
           warning: close.number < channel.stateNumber ? 'This close is older than your last trade.' : null,
         );
     }
@@ -1060,7 +1102,7 @@ class ChannelsViewModel extends BaseViewModel {
     final reviewed = review;
     if (message == null || reviewed == null) return;
     if (message.kind == ChannelMessageKind.openSigned) {
-      final confirmed = await _confirmStep(context, title: 'Open channel', action: 'Open', rows: reviewed.rows);
+      final confirmed = await _confirmStep(context, title: 'Open Channel', action: 'Open', rows: reviewed.rows);
       if (!confirmed) return;
     }
     String? done;
@@ -1145,6 +1187,9 @@ Future<bool> _confirmStep(
   required List<(String, String)> rows,
   String? warning,
 }) async {
+  if (!context.sailTheme.isClassic) {
+    return confirmStepInPanel(context, title: title, action: action, rows: rows, note: null, warning: warning);
+  }
   final confirmed = await showThemedDialog<bool>(
     context: context,
     builder: (dialogContext) => SailDialog(
