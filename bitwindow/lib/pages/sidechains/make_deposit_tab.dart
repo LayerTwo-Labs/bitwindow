@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:bitwindow/models/move_model.dart' show moveChainOf;
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/deposit_address.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
+import 'package:bitwindow/widgets/modern_move.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -12,7 +14,11 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
+/// Opens the deposit form of [slot]: a dialog in Classic, the Move panel in Modern.
 Future<void> showDepositModal(BuildContext context, int slot, String sidechainName) {
+  if (!context.sailTheme.isClassic) {
+    return showMove(context, chain: moveChainOf(slot, sidechainName), deposit: true);
+  }
   return showThemedDialog<void>(
     barrierDismissible: true,
     context: context,
@@ -98,9 +104,33 @@ String? depositFieldsError({
 /// The text of the "Visible on sidechain?" column for [deposit].
 String depositVisibleText(ListSidechainDepositsResponse_SidechainDeposit deposit) {
   if (deposit.dropped) {
-    return 'Dropped — deposit again';
+    return 'Dropped — Deposit Again';
   }
   return deposit.confirmations < 2 ? 'Not yet. Waiting for confirmations.' : 'Ready for sidechain processing';
+}
+
+/// The RPC of the chain in [slot], or null while it does not run.
+SidechainRPC? connectedSidechainRPC(int slot) {
+  final rpc = sidechainRPC(slot);
+  return rpc != null && rpc.connected ? rpc : null;
+}
+
+/// The RPC of the chain in [slot], also while it does not run. Null for a chain that the app does not know.
+SidechainRPC? sidechainRPC(int slot) {
+  final sidechain = GetIt.I<BinaryProvider>().binaries.firstWhereOrNull(
+    (b) => b is Sidechain && b.slot == slot,
+  );
+  return switch (sidechain) {
+    Truthcoin() => GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null,
+    Photon() => GetIt.I.isRegistered<PhotonRPC>() ? GetIt.I.get<PhotonRPC>() : null,
+    BitNames() => GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null,
+    BitAssets() => GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null,
+    ZSide() => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
+    CoinShift() => GetIt.I.isRegistered<CoinShiftRPC>() ? GetIt.I.get<CoinShiftRPC>() : null,
+    Sidepot() => GetIt.I.isRegistered<SidepotRPC>() ? GetIt.I.get<SidepotRPC>() : null,
+    Thunder() => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
+    _ => null,
+  };
 }
 
 /// A deposit to one sidechain slot: address, amount, fee, and the recent deposits to the slot.
@@ -233,25 +263,6 @@ class _DepositFormState extends State<DepositForm> {
     super.dispose();
   }
 
-  /// The RPC of the chain in the slot, or null while it does not run.
-  SidechainRPC? _sidechainRPC() {
-    final sidechain = GetIt.I<BinaryProvider>().binaries.firstWhereOrNull(
-      (b) => b is Sidechain && b.slot == widget.slot,
-    );
-    final SidechainRPC? rpc = switch (sidechain) {
-      Truthcoin() => GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null,
-      Photon() => GetIt.I.isRegistered<PhotonRPC>() ? GetIt.I.get<PhotonRPC>() : null,
-      BitNames() => GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null,
-      BitAssets() => GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null,
-      ZSide() => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
-      CoinShift() => GetIt.I.isRegistered<CoinShiftRPC>() ? GetIt.I.get<CoinShiftRPC>() : null,
-      Sidepot() => GetIt.I.isRegistered<SidepotRPC>() ? GetIt.I.get<SidepotRPC>() : null,
-      Thunder() => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
-      _ => null,
-    };
-    return rpc != null && rpc.connected ? rpc : null;
-  }
-
   /// Reads an address from the sidechain. An address the user pastes while the
   /// read is in flight wins: the paste is the later action.
   Future<void> _fetchDepositAddress() async {
@@ -261,7 +272,7 @@ class _DepositFormState extends State<DepositForm> {
       fetchError = null;
     });
 
-    final sidechainRPC = _sidechainRPC();
+    final sidechainRPC = connectedSidechainRPC(widget.slot);
     if (sidechainRPC == null) {
       setState(() {
         fetchError = '${widget.name} is not running. Paste a deposit address.';
@@ -375,7 +386,7 @@ class _DepositFormState extends State<DepositForm> {
     final formatter = GetIt.I<FormatterProvider>();
     final available = availableSats;
     final phone = SailStyleValues.phoneLayout(context);
-    final connected = _sidechainRPC() != null;
+    final connected = connectedSidechainRPC(widget.slot) != null;
     Future<void> submit(String _) async {
       if (_ready && !isLoading) {
         await _deposit();
@@ -383,7 +394,7 @@ class _DepositFormState extends State<DepositForm> {
     }
 
     final maxButton = SailButton(
-      label: 'MAX',
+      label: 'Max',
       variant: ButtonVariant.link,
       disabled: maxAmountSats == null,
       onPressed: () async => _useMaxAmount(),
@@ -540,7 +551,7 @@ class _DepositFormState extends State<DepositForm> {
 
 Future<void> _showDepositHelp(BuildContext context) => widgetDialog(
   context: context,
-  title: 'When does a deposit show up?',
+  title: 'When Does a Deposit Show Up?',
   maxWidth: 480,
   child: SailColumn(
     spacing: SailStyleValues.padding08,
@@ -575,11 +586,11 @@ class RecentDepositsTable extends StatelessWidget {
       resizableColumns: false,
       phoneColumns: const [0, 1, 4],
       headerBuilder: (context) => const [
-        SailTableHeaderCell(name: 'Txid', sortable: false),
+        SailTableHeaderCell(name: 'TXID', sortable: false),
         SailTableHeaderCell(name: 'Amount', sortable: false),
         SailTableHeaderCell(name: 'Fee', sortable: false),
         SailTableHeaderCell(name: 'Conf', sortable: false),
-        SailTableHeaderCell(name: 'Visible on sidechain?', sortable: false),
+        SailTableHeaderCell(name: 'Visible on Sidechain?', sortable: false),
       ],
       rowBuilder: (context, row, selected) {
         final deposit = rows[row];
@@ -646,7 +657,7 @@ class DepositFeeFields extends StatelessWidget {
           NumericField(label: 'Fee', controller: estimate.controller, hintText: '0.00000000'),
           UnitDropdown(value: Unit.BTC, onChanged: (_) => {}, enabled: false),
           const SailSpacing(SailStyleValues.padding08),
-          SailText.primary13('Fee target', bold: true),
+          SailText.primary13('Fee Target', bold: true),
           _targetDropdown(),
           hint,
         ],
@@ -671,7 +682,7 @@ class DepositFeeFields extends StatelessWidget {
                 spacing: SailStyleValues.padding08,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SailText.primary13('Fee target', bold: true),
+                  SailText.primary13('Fee Target', bold: true),
                   SizedBox(width: double.infinity, child: _targetDropdown()),
                 ],
               ),
@@ -709,7 +720,7 @@ class _LeavesWalletRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          SailText.primary13('Leaves your wallet'),
+          SailText.primary13('Leaves Your Wallet'),
           SailText.primary13(GetIt.I<FormatterProvider>().formatSats(totalSats), bold: true),
         ],
       ),

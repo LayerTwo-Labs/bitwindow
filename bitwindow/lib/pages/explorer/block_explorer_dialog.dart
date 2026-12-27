@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/dialogs/merkle_tree_dialog.dart';
 import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
 import 'package:bitwindow/pages/explorer/widgets/output_owner.dart';
@@ -10,15 +9,18 @@ import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/op_return.dart';
 import 'package:bitwindow/utils/transaction_facts.dart';
+import 'package:bitwindow/widgets/modern_explorer.dart';
+import 'package:bitwindow/widgets/modern_transaction.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart' show GetBlockRequest;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
-import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 /// Thrown when a transaction details lookup runs with no wallet selected.
 /// Lets [humanizeTransactionLoadError] distinguish "no wallet" from RPC
@@ -78,6 +80,9 @@ class BlockExplorerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ExplorerView(initialBlockHash: initialBlockHash);
+    }
     return ViewModelBuilder<BlockExplorerViewModel>.reactive(
       viewModelBuilder: () => BlockExplorerViewModel(
         blockViewBuilder: (model) => _showBlockDetails(context, model),
@@ -96,7 +101,7 @@ class BlockExplorerDialog extends StatelessWidget {
         model.usePanel = false;
         return SailCard(
           title: '# Blocks: ${model.blockchainProvider.syncProvider.mainchainSyncInfo?.progressCurrent.toInt()}',
-          subtitle: 'Last block time: ${_lastBlockTime(model.blockchainProvider.syncProvider.mainchainSyncInfo)}',
+          subtitle: 'Last Block Time: ${_lastBlockTime(model.blockchainProvider.syncProvider.mainchainSyncInfo)}',
           bottomPadding: false,
           child: Column(
             children: [
@@ -118,7 +123,7 @@ class BlockExplorerDialog extends StatelessWidget {
                   ),
                   SailButton(
                     onPressed: () => showLoadTransactionDialog(context),
-                    label: 'Load transaction',
+                    label: 'Load Transaction',
                   ),
                 ],
               ),
@@ -249,13 +254,7 @@ class BlockExplorerDialog extends StatelessWidget {
             SailButton(
               label: 'View Merkle Tree',
               onPressed: () async {
-                await showThemedDialog(
-                  context: context,
-                  builder: (context) => MerkleTreeDialog(
-                    initialTxids: block.txids,
-                    expectedRoot: block.merkleRoot,
-                  ),
-                );
+                await _showBlockTree(context, block);
               },
             ),
           ],
@@ -461,11 +460,17 @@ class BlockExplorerViewModel extends BaseViewModel {
     }
     // The first layout sets usePanel.
     await WidgetsBinding.instance.endOfFrame;
-    final loaded = blocks.firstWhereOrNull((b) => b.hash == initialBlockHash);
+    await openHash(initialBlockHash);
+  }
+
+  /// Opens the block [hash] from the loaded list, or reads it from the node.
+  Future<void> openHash(String hash) async {
+    final loaded = blocks.firstWhereOrNull((b) => b.hash == hash);
     if (loaded != null) {
+      searchError = null;
       await openBlock(loaded);
     } else {
-      await searchBlock(initialBlockHash);
+      await searchBlock(hash);
     }
   }
 
@@ -498,6 +503,13 @@ class BlockTransaction {
 String txidTableEmptyText(int count) => count > 0
     ? 'The hosted index lists $count ${count == 1 ? 'transaction' : 'transactions'} in this block, but not their IDs'
     : 'No transactions in block';
+
+/// The indexes of [txids] in the order of the block, or by id.
+List<int> blockTransactionOrder(List<String> txids, {required bool byId, required bool ascending}) =>
+    List.generate(txids.length, (i) => i)..sort((a, b) {
+      final order = byId ? txids[a].compareTo(txids[b]) : a.compareTo(b);
+      return ascending ? order : -order;
+    });
 
 class TXIDTransactionTable extends StatefulWidget {
   final List<String> transactions;
@@ -539,12 +551,7 @@ class _TXIDTransactionTableState extends State<TXIDTransactionTable> {
   static const columns = ['n', 'txid'];
 
   void sortTransactions() {
-    final txids = widget.transactions;
-    sortedIndexes = List.generate(txids.length, (i) => i);
-    sortedIndexes.sort((a, b) {
-      final cmp = sortColumn == 'txid' ? txids[a].compareTo(txids[b]) : a.compareTo(b);
-      return sortAscending ? cmp : -cmp;
-    });
+    sortedIndexes = blockTransactionOrder(widget.transactions, byId: sortColumn == 'txid', ascending: sortAscending);
   }
 
   @override
@@ -582,6 +589,88 @@ class _TXIDTransactionTableState extends State<TXIDTransactionTable> {
   }
 }
 
+/// A transaction that a panel or a dialog reads and shows.
+abstract class TransactionReader extends ChangeNotifier {
+  DecodedTransaction? transaction;
+  String? error;
+  bool loading = false;
+
+  Future<void> read();
+}
+
+/// Reads one transaction of the active wallet, and reads it again when its history row changes.
+class WalletTransactionReader extends TransactionReader {
+  final String txid;
+
+  final TransactionProvider _transactions = GetIt.I.get<TransactionProvider>();
+  bool _disposed = false;
+
+  /// Counts the reads, so a slow answer to an older read does not replace a newer one.
+  int _reads = 0;
+
+  /// The confirmations of the history row at the last read, or null with no row.
+  int? _readAt;
+
+  WalletTransactionReader(this.txid) {
+    loading = true;
+    _transactions.addListener(_onTransactions);
+  }
+
+  /// The history row of the transaction in the active wallet.
+  WalletTransaction? get walletTx => _transactions.walletTransactions.firstWhereOrNull((tx) => tx.txid == txid);
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _transactions.removeListener(_onTransactions);
+    super.dispose();
+  }
+
+  /// Reads the transaction again after a block or a replacement changed its history row.
+  void _onTransactions() {
+    if (walletTx?.confirmations != _readAt) {
+      unawaited(_load(keepShown: true));
+    }
+  }
+
+  @override
+  Future<void> read() => _load();
+
+  /// [keepShown] keeps the last read on screen until the new one comes.
+  Future<void> _load({bool keepShown = false}) async {
+    if (_disposed) {
+      return;
+    }
+
+    final read = ++_reads;
+    _readAt = walletTx?.confirmations;
+    loading = !keepShown || transaction == null;
+    error = null;
+    notifyListeners();
+
+    try {
+      final walletId = GetIt.I.get<WalletReaderProvider>().activeWalletId;
+      if (walletId == null) {
+        throw const NoActiveWalletException();
+      }
+      final details = await GetIt.I.get<OrchestratorRPC>().wallet.getTransactionDetails(walletId: walletId, txid: txid);
+      if (_disposed || read != _reads) {
+        return;
+      }
+      transaction = details;
+    } catch (e) {
+      GetIt.I.get<Logger>().e('failed to load transaction details for txid=$txid: $e');
+      if (_disposed || read != _reads) {
+        return;
+      }
+      transaction = null;
+      error = humanizeTransactionLoadError(e);
+    }
+    loading = false;
+    notifyListeners();
+  }
+}
+
 class TransactionDetailsDialog extends StatefulWidget {
   final String txid;
 
@@ -595,92 +684,27 @@ class TransactionDetailsDialog extends StatefulWidget {
 }
 
 class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
-  OrchestratorWalletRPC get orchestratorWallet => GetIt.I.get<OrchestratorRPC>().wallet;
-  WalletReaderProvider get walletReader => GetIt.I.get<WalletReaderProvider>();
+  late final WalletTransactionReader _reader = WalletTransactionReader(widget.txid);
+
   TransactionProvider get _transactions => GetIt.I.get<TransactionProvider>();
-  Logger get log => GetIt.I.get<Logger>();
-
-  DecodedTransaction? _transaction;
-
-  /// Counts the reads, so a slow answer to an older read does not replace a newer one.
-  int _reads = 0;
-
-  /// The confirmations of the history row at the last read, or null with no row.
-  int? _readAt;
-
+  DecodedTransaction? get _transaction => _reader.transaction;
   GetTransactionDetailsResponse? get _details => _transaction?.details;
-
-  WalletTransaction? get _walletTx => _transactions.walletTransactions.firstWhereOrNull(
-    (tx) => tx.txid == widget.txid,
-  );
-
-  String? error;
-  bool _isLoading = true;
+  String? get error => _reader.error;
 
   @override
   void initState() {
     super.initState();
-    _transactions.addListener(_onTransactions);
-    _loadTransaction();
+    _reader.addListener(_onRead);
+    unawaited(_reader.read());
   }
 
   @override
   void dispose() {
-    _transactions.removeListener(_onTransactions);
+    _reader.dispose();
     super.dispose();
   }
 
-  /// Reads the transaction again after a block or a replacement changed its history row.
-  void _onTransactions() {
-    if (_walletTx?.confirmations != _readAt) {
-      unawaited(_loadTransaction(keepShown: true));
-    }
-  }
-
-  /// [keepShown] keeps the last read on screen until the new one comes.
-  Future<void> _loadTransaction({bool keepShown = false}) async {
-    if (!mounted) {
-      return;
-    }
-
-    final read = ++_reads;
-    _readAt = _walletTx?.confirmations;
-    setState(() {
-      _isLoading = !keepShown || _transaction == null;
-      error = null;
-    });
-
-    try {
-      final walletId = walletReader.activeWalletId;
-      if (walletId == null) {
-        throw const NoActiveWalletException();
-      }
-
-      final transaction = await orchestratorWallet.getTransactionDetails(
-        walletId: walletId,
-        txid: widget.txid,
-      );
-
-      if (!mounted || read != _reads) {
-        return;
-      }
-      setState(() {
-        _transaction = transaction;
-        error = null;
-        _isLoading = false;
-      });
-    } catch (e) {
-      log.e('failed to load transaction details for txid=${widget.txid}: $e');
-      if (!mounted || read != _reads) {
-        return;
-      }
-      setState(() {
-        _transaction = null;
-        error = humanizeTransactionLoadError(e);
-        _isLoading = false;
-      });
-    }
-  }
+  void _onRead() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -691,7 +715,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
         subtitle: widget.txid,
         error: error,
         withCloseButton: true,
-        child: _isLoading
+        child: _reader.loading
             ? const Center(
                 child: Padding(
                   padding: EdgeInsets.all(SailStyleValues.padding16),
@@ -709,7 +733,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                       if (error != null) SailText.secondary13(error!),
                       const SailSpacing(SailStyleValues.padding08),
                       SailButton(
-                        onPressed: _loadTransaction,
+                        onPressed: _reader.read,
                         label: 'Retry',
                         variant: ButtonVariant.primary,
                       ),
@@ -732,7 +756,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                           child: ListenableBuilder(
                             listenable: _transactions,
                             builder: (context, _) {
-                              return TxOverviewGroups(transaction: _transaction!, walletTx: _walletTx);
+                              return TxOverviewGroups(transaction: _transaction!, walletTx: _reader.walletTx);
                             },
                           ),
                         ),
@@ -1003,7 +1027,11 @@ class BorderedSection extends StatelessWidget {
   }
 }
 
+/// Shows the transaction [txid] of the active wallet.
 Future<void> showTransactionDetails(BuildContext context, String txid) async {
+  if (!context.sailTheme.isClassic) {
+    return openTransactionPanel(context, () => WalletTransactionReader(txid), id: 'tx_$txid');
+  }
   // Ensure we're running on a new frame
   await Future.microtask(() async {
     if (!context.mounted) {
@@ -1146,7 +1174,7 @@ class _DesktopExplorer extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SailText.primary13('# Blocks: ${sync?.progressCurrent.toInt()}', bold: true),
-              SailText.secondary12('Last block time: ${_lastBlockTime(sync)}'),
+              SailText.secondary12('Last Block Time: ${_lastBlockTime(sync)}'),
             ],
           ),
           stats: [
@@ -1166,7 +1194,7 @@ class _DesktopExplorer extends StatelessWidget {
               items: () => [
                 SailMenuItem(
                   onSelected: () => showLoadTransactionDialog(context),
-                  child: SailText.primary12('Load transaction'),
+                  child: SailText.primary12('Load Transaction'),
                 ),
               ],
             ),
@@ -1219,7 +1247,7 @@ class _DesktopExplorer extends StatelessWidget {
                   return [
                     SailMenuItem(onSelected: () => model.openBlock(block), child: SailText.primary12('Show Details')),
                     SailMenuItem(
-                      onSelected: () => showMerkleTree(context, block),
+                      onSelected: () => _showBlockTree(context, block),
                       child: SailText.primary12('View Merkle Tree'),
                     ),
                   ];
@@ -1236,10 +1264,8 @@ class _DesktopExplorer extends StatelessWidget {
   Block _byHash(String hash) => model.blocks.firstWhere((b) => b.hash == hash);
 }
 
-Future<void> showMerkleTree(BuildContext context, Block block) => showThemedDialog(
-  context: context,
-  builder: (context) => MerkleTreeDialog(initialTxids: block.txids, expectedRoot: block.merkleRoot),
-);
+Future<void> _showBlockTree(BuildContext context, Block block) =>
+    showMerkleTree(context, txids: block.txids, expectedRoot: block.merkleRoot);
 
 /// The side panel of one block.
 class _BlockDetailsPanel extends StatelessWidget {
@@ -1258,7 +1284,7 @@ class _BlockDetailsPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PanelHeadline(value: '${block.height}', caption: formatTime(block.blockTime.toDateTime())),
-          SailButton(label: 'View Merkle Tree', onPressed: () => showMerkleTree(context, block)),
+          SailButton(label: 'View Merkle Tree', onPressed: () => _showBlockTree(context, block)),
           SailDetailGroup(
             fill: SailDetailFill.canvas,
             children: [

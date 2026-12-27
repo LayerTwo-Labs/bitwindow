@@ -20,14 +20,20 @@ class SignetMiningTab extends StatelessWidget {
         final server = conf.currentConfig?.getEffectiveSetting('addnode', 'signet') ?? 'an unknown server';
         final key = signetKey(conf.currentConfig?.getEffectiveSetting('signetchallenge', 'signet') ?? '');
         final shortKey = key.length > 12 ? '${key.substring(0, 8)}…${key.substring(key.length - 4)}' : key;
+        final reason =
+            'On Signet, you cannot mine. Mining is done by a server located at $server, which signs blocks using key $shortKey.';
+        if (!context.sailTheme.isClassic) {
+          return ModernToolPage(
+            title: 'Mining',
+            children: (context) => [
+              ModernCard(title: 'Signet', child: ModernText(reason, maxLines: 6)),
+            ],
+          );
+        }
         return Align(
           alignment: Alignment.topLeft,
           child: SailStrip(
-            lead: MiningStripLead(
-              title: 'Signet',
-              subtitle:
-                  'On Signet, you cannot mine. Mining is done by a server located at $server, which signs blocks using key $shortKey.',
-            ),
+            lead: MiningStripLead(title: 'Signet', subtitle: reason),
           ),
         );
       },

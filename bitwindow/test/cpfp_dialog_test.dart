@@ -217,7 +217,7 @@ void main() {
     await open(tester);
 
     expect(find.text('With its unconfirmed parents, it pays 25.0 sat/vB already.'), findsOneWidget);
-    expect(find.text('Child fee'), findsNothing);
+    expect(find.text('Child Fee'), findsNothing);
     expect(tester.widget<SailButton>(_button('Accelerate')).disabled, isTrue);
     await tester.tap(_button('Accelerate'));
     await tester.pump();
@@ -244,7 +244,7 @@ void main() {
 
     expect(orchestrator.wallet.previewRates, [null]);
     expect(find.text('Type a fee rate of 1 ${activeTicker.feeRate} or more.'), findsOneWidget);
-    expect(find.text('Child fee'), findsNothing);
+    expect(find.text('Child Fee'), findsNothing);
     expect(tester.widget<SailButton>(_button('Accelerate')).disabled, isTrue);
 
     await tester.enterText(find.byType(EditableText), '');

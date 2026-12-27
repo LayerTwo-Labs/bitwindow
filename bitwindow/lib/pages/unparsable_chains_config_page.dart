@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:sidechain_core/config/chains_config_provider.dart';
+import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 /// Asks what to do about a chains_config.json that won't parse. Returns once it parses.
 Future<void> resolveUnparsableChainsConfig(ChainsConfigProvider config) async {
@@ -10,19 +12,37 @@ Future<void> resolveUnparsableChainsConfig(ChainsConfigProvider config) async {
     return;
   }
   final resolved = Completer<void>();
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
-      home: UnparsableChainsConfigPage(
-        config: config,
-        onResolved: () {
-          if (!resolved.isCompleted) {
-            resolved.complete();
-          }
-        },
-      ),
+  final look = await SailAppLook.load();
+  final classic = look.style == SailThemeStyle.classic;
+  final app = MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark(),
+    builder: classic
+        ? null
+        : (context, child) => PhoneLayoutScope(
+            phone: isMobile || MediaQuery.sizeOf(context).width < modernPhoneMaxWidth,
+            child: child!,
+          ),
+    home: UnparsableChainsConfigPage(
+      config: config,
+      modern: !classic,
+      onResolved: () {
+        if (!resolved.isCompleted) {
+          resolved.complete();
+        }
+      },
     ),
+  );
+  runApp(
+    classic
+        ? app
+        : SailApp(
+            look: look,
+            dense: true,
+            accentColor: SailColorScheme.orange,
+            log: GetIt.I.get<Logger>(),
+            builder: (_) => app,
+          ),
   );
   await resolved.future;
 }
@@ -37,16 +57,24 @@ Future<void> openInTextEditor(File file) async {
   await Process.start(command, args, mode: ProcessStartMode.detached);
 }
 
+const String _title = 'Unparsable chains_config.json';
+const String _cannotRead = 'BitWindow cannot read this file:';
+const String _editingText = 'Fix and save the file. BitWindow continues once it parses.';
+
 class UnparsableChainsConfigPage extends StatefulWidget {
   final ChainsConfigProvider config;
   final VoidCallback onResolved;
   final Future<void> Function(File file) openEditor;
+
+  /// The page runs before the app, so Classic has no theme here.
+  final bool modern;
 
   const UnparsableChainsConfigPage({
     super.key,
     required this.config,
     required this.onResolved,
     this.openEditor = openInTextEditor,
+    this.modern = false,
   });
 
   @override
@@ -103,6 +131,22 @@ class _UnparsableChainsConfigPageState extends State<UnparsableChainsConfigPage>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.modern) {
+      return ModernStep(
+        title: _title,
+        text: _cannotRead,
+        error: _actionError,
+        buttons: [
+          ModernButton('Restore Defaults', loading: _busy, onPressed: _restoreDefaults),
+          ModernButton('Manually Edit', secondary: true, onPressed: _busy ? null : _manuallyEdit),
+        ],
+        children: [
+          SelectionArea(child: ModernText(widget.config.configFile.path, size: 14, maxLines: 6)),
+          _ParseError(widget.config.loadError ?? ''),
+          if (_editing) const ModernNote(_editingText),
+        ],
+      );
+    }
     const mono = TextStyle(fontFamily: 'monospace', fontSize: 12);
     return Scaffold(
       body: Center(
@@ -114,9 +158,9 @@ class _UnparsableChainsConfigPageState extends State<UnparsableChainsConfigPage>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Unparsable chains_config.json', style: Theme.of(context).textTheme.headlineSmall),
+                Text(_title, style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 16),
-                const Text('BitWindow cannot read this file:'),
+                const Text(_cannotRead),
                 const SizedBox(height: 4),
                 SelectableText(widget.config.configFile.path, style: mono),
                 const SizedBox(height: 16),
@@ -130,7 +174,7 @@ class _UnparsableChainsConfigPageState extends State<UnparsableChainsConfigPage>
                 ),
                 if (_editing) ...[
                   const SizedBox(height: 16),
-                  const Text('Fix and save the file. BitWindow continues once it parses.'),
+                  const Text(_editingText),
                 ],
                 if (_actionError != null) ...[
                   const SizedBox(height: 16),
@@ -155,6 +199,35 @@ class _UnparsableChainsConfigPageState extends State<UnparsableChainsConfigPage>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A parse error: its message, then the source line and the caret under the bad character in the mono font.
+class _ParseError extends StatelessWidget {
+  final String error;
+
+  const _ParseError(this.error);
+
+  @override
+  Widget build(BuildContext context) {
+    final [message, ...source] = error.trimRight().split('\n');
+    final theme = SailTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ModernCardError(message),
+        if (source.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Text(
+              source.join('\n'),
+              key: const ValueKey('parse_error_source'),
+              softWrap: false,
+              style: TextStyle(fontFamily: SailFonts.mono, fontSize: 13, height: 1.4, color: theme.colors.error),
+            ),
+          ),
+      ],
     );
   }
 }

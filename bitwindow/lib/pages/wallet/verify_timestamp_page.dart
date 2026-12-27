@@ -8,6 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+const verifyTimestampText = 'Select a file to check if it has been timestamped on the Bitcoin blockchain.';
+
 class VerifyTimestampViewModel extends BaseViewModel {
   final TimestampProvider _timestampProvider = GetIt.I.get<TimestampProvider>();
 
@@ -79,9 +81,7 @@ class VerifyTimestampPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: SailStyleValues.padding20,
                     children: [
-                      SailText.secondary13(
-                        'Select a file to check if it has been timestamped on the Bitcoin blockchain.',
-                      ),
+                      SailText.secondary13(verifyTimestampText),
                       SailButton(
                         label: 'Choose File',
                         loading: model.isVerifying,
@@ -213,7 +213,7 @@ class VerifyTimestampDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SailText.secondary13('Select a file to check if it has been timestamped on the Bitcoin blockchain.'),
+              SailText.secondary13(verifyTimestampText),
               if (found != null)
                 SailDetailGroup(
                   fill: SailDetailFill.canvas,

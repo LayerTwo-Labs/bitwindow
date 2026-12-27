@@ -37,7 +37,7 @@ class CashCheckSuccessPage extends StatelessWidget {
                       mainAxisSize: MainAxisSize.max,
                       children: [
                         SailText.primary40(
-                          'Your Check was Cashed',
+                          'Your Check Was Cashed',
                           bold: true,
                           textAlign: TextAlign.center,
                         ),
@@ -134,7 +134,7 @@ class _PhoneCashedBody extends StatelessWidget {
                     decoration: BoxDecoration(shape: BoxShape.circle, color: theme.colors.success),
                   ),
                   const SizedBox(width: SailStyleValues.padding08),
-                  Expanded(child: SailText.primary15('Your Check was Cashed', bold: true)),
+                  Expanded(child: SailText.primary15('Your Check Was Cashed', bold: true)),
                 ],
               ),
               const SizedBox(height: SailStyleValues.padding08),

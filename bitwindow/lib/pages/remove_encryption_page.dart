@@ -66,6 +66,28 @@ class _RemoveEncryptionPageState extends State<RemoveEncryptionPage> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: 'Remove Encryption',
+        onBack: () async => GetIt.I.get<AppRouter>().maybePop(),
+        locked: _isRemoving,
+        buttons: [
+          ModernButton('Remove Encryption', destructive: true, loading: _isRemoving, onPressed: _removeEncryption),
+        ],
+        children: [
+          ModernPasswordField(
+            controller: _passwordController,
+            label: 'Current Password',
+            hint: 'Enter your current password',
+            focusNode: _passwordFocus,
+            readOnly: _isRemoving,
+            autofocus: true,
+            error: _errorMessage,
+            onSubmitted: (_) => _removeEncryption(),
+          ),
+        ],
+      );
+    }
     final fields = <Widget>[
       if (_errorMessage != null) ...[
         Container(

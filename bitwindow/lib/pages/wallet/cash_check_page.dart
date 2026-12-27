@@ -2,13 +2,110 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/check_provider.dart';
-import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 const _checkDebounce = Duration(milliseconds: 400);
+
+/// Reads what a private key holds, then sweeps it to the active wallet.
+class CashCheckModel extends BaseViewModel {
+  final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
+  final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
+  final TextEditingController wif = TextEditingController();
+  bool cashing = false;
+
+  /// The read of the key in [wif] waits or runs.
+  bool checking = false;
+
+  /// What the key holds and what its sweep costs. Null until the read.
+  SweepQuote? quote;
+  String? failure;
+  String _text = '';
+  Timer? _debounce;
+
+  CashCheckModel() {
+    wif.addListener(_onKeyChanged);
+  }
+
+  String get _key => wif.text.trim();
+
+  bool get canCash => quote?.canSweep ?? false;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    wif.dispose();
+    super.dispose();
+  }
+
+  void _onKeyChanged() {
+    if (wif.text == _text) {
+      return;
+    }
+    _text = wif.text;
+    _debounce?.cancel();
+    failure = null;
+    quote = null;
+    checking = _key.isNotEmpty;
+    notifyListeners();
+    if (checking) {
+      _debounce = Timer(_checkDebounce, _check);
+    }
+  }
+
+  Future<void> _check() async {
+    final key = _key;
+    SweepQuote? read;
+    String? problem;
+    try {
+      read = await _checkProvider.quoteSweep(key);
+    } catch (e) {
+      problem = 'Failed to cash check: ${errorReason(e)}';
+    }
+    if (disposed || _key != key) {
+      return;
+    }
+    checking = false;
+    quote = read;
+    failure = problem ?? read?.problem;
+    notifyListeners();
+  }
+
+  /// Sweeps the key as [quote] shows it. Returns null after [failure] or a cancelled password.
+  Future<SweepChequeResult?> cash(BuildContext context) async {
+    final quote = this.quote;
+    if (quote == null || !quote.canSweep) {
+      return null;
+    }
+
+    cashing = true;
+    failure = null;
+    notifyListeners();
+    try {
+      return await _checkProvider.sweepCheck(quote);
+    } catch (e) {
+      if (!e.toString().toLowerCase().contains('wallet is locked')) {
+        failure = 'Failed to cash check: ${errorReason(e)}';
+        return null;
+      }
+      if (!await _walletReader.isWalletEncrypted()) {
+        failure = 'Backend wallet not initialized. Please restart the app.';
+        return null;
+      }
+      if (!context.mounted) {
+        return null;
+      }
+      await showUnlockWalletDialog(context, message: 'Enter your wallet password to cash checks');
+      return context.mounted && _walletReader.isWalletUnlocked ? await cash(context) : null;
+    } finally {
+      cashing = false;
+      notifyListeners();
+    }
+  }
+}
 
 @RoutePage()
 class CashCheckPage extends StatelessWidget {
@@ -53,7 +150,7 @@ Future<void> showCashCheckDialog(BuildContext context) async {
   await showThemedDialog<void>(
     context: context,
     builder: (context) => SailDialog(
-      title: 'Your Check was Cashed',
+      title: 'Your Check Was Cashed',
       maxWidth: 480,
       action: SailDialogAction(label: 'Done', onPressed: () async => Navigator.of(context).pop()),
       child: SailColumn(
@@ -91,70 +188,25 @@ class _CashCheckForm extends StatefulWidget {
 }
 
 class _CashCheckFormState extends State<_CashCheckForm> {
-  final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
-  final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
-  final TextEditingController _wifController = TextEditingController();
-  bool _isCashing = false;
-  bool _isChecking = false;
-  SweepQuote? _quote;
-  String? _error;
-  Timer? _debounce;
-
-  String get _wif => _wifController.text.trim();
+  final CashCheckModel _model = CashCheckModel();
 
   @override
   void dispose() {
-    _debounce?.cancel();
-    _wifController.dispose();
+    _model.dispose();
     super.dispose();
   }
 
-  void _onKeyChanged(String value) {
-    _debounce?.cancel();
-    final hasKey = value.trim().isNotEmpty;
-    setState(() {
-      _error = null;
-      _quote = null;
-      _isChecking = hasKey;
-    });
-    if (hasKey) {
-      _debounce = Timer(_checkDebounce, _check);
-    }
-  }
-
-  /// Reads what the key holds and what the sweep to this wallet costs.
-  Future<void> _check() async {
-    final wif = _wif;
-    try {
-      final quote = await _checkProvider.quoteSweep(wif);
-      if (!mounted || _wif != wif) {
-        return;
-      }
-      setState(() {
-        _isChecking = false;
-        _quote = quote;
-        _error = quote.problem;
-      });
-    } catch (e) {
-      if (!mounted || _wif != wif) {
-        return;
-      }
-      setState(() {
-        _isChecking = false;
-        _error = 'Failed to cash check: ${errorReason(e)}';
-      });
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: _model, builder: (context, _) => _form(context));
+
+  Widget _form(BuildContext context) {
+    final error = _model.failure;
     final phone = SailStyleValues.phoneLayout(context);
     final field = SailTextField(
-      controller: _wifController,
+      controller: _model.wif,
       hintText: 'Private key (WIF format)',
       textFieldType: TextFieldType.text,
       maxLines: 3,
-      onChanged: _onKeyChanged,
     );
     if (widget.onCashed != null) {
       return SailColumn(
@@ -162,18 +214,18 @@ class _CashCheckFormState extends State<_CashCheckForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SailText.primary13('Enter the private key (WIF)', bold: true),
+          SailText.primary13('Enter the Private Key (WIF)', bold: true),
           SailText.secondary13(
             'Paste the private key from the check you received. The funds will be swept to your wallet.',
           ),
           field,
-          if (_quote case final quote? when quote.preview.hasFunds)
+          if (_model.quote case final quote? when quote.preview.hasFunds)
             _SweepPreviewRows(preview: quote.preview, phone: false),
-          if (_error != null) SailInlineError(_error!),
+          if (error != null) SailInlineError(error),
           SailButton(
             label: 'Cash Check',
-            loading: _isCashing || _isChecking,
-            disabled: !_canCash,
+            loading: _model.cashing || _model.checking,
+            disabled: !_model.canCash,
             onPressed: () async => _cashCheck(),
           ),
         ],
@@ -184,14 +236,14 @@ class _CashCheckFormState extends State<_CashCheckForm> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         phone
-            ? SailText.primary15('Enter the private key (WIF)', bold: true)
-            : SailText.primary24('Enter the private key (WIF)'),
+            ? SailText.primary15('Enter the Private Key (WIF)', bold: true)
+            : SailText.primary24('Enter the Private Key (WIF)'),
         SailText.secondary13(
           'Paste the private key from the check you received. The funds will be swept to your wallet.',
           textAlign: phone ? TextAlign.start : TextAlign.center,
         ),
         field,
-        if (_quote case final quote? when quote.preview.hasFunds)
+        if (_model.quote case final quote? when quote.preview.hasFunds)
           _SweepPreviewRows(preview: quote.preview, phone: phone),
         SailRow(
           spacing: SailStyleValues.padding08,
@@ -204,79 +256,28 @@ class _CashCheckFormState extends State<_CashCheckForm> {
             ),
             SailButton(
               label: 'Cash Check',
-              loading: _isCashing || _isChecking,
-              disabled: !_canCash,
+              loading: _model.cashing || _model.checking,
+              disabled: !_model.canCash,
               onPressed: () async => _cashCheck(),
             ),
           ],
         ),
-        if (_error != null) SailInlineError(_error!),
+        if (error != null) SailInlineError(error),
       ],
     );
   }
 
-  bool get _canCash => _quote?.canSweep ?? false;
-
   Future<void> _cashCheck() async {
-    final quote = _quote;
-    if (quote == null || !quote.canSweep) {
+    final result = await _model.cash(context);
+    if (result == null || !mounted) {
       return;
     }
-
-    setState(() {
-      _isCashing = true;
-      _error = null;
-    });
-
-    try {
-      final result = await _checkProvider.sweepCheck(quote);
-
-      if (!mounted) {
-        return;
-      }
-
-      final onCashed = widget.onCashed;
-      if (onCashed != null) {
-        onCashed(result.txid, result.receiveSats);
-        return;
-      }
-      await context.router.replace(
-        CashCheckSuccessRoute(
-          txid: result.txid,
-          amountSats: result.receiveSats,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) {
-        return;
-      }
-
-      if (e.toString().toLowerCase().contains('wallet is locked')) {
-        final isEncrypted = await _walletReader.isWalletEncrypted();
-        if (!mounted) {
-          return;
-        }
-        if (isEncrypted) {
-          await showUnlockWalletDialog(context, message: 'Enter your wallet password to cash checks');
-          if (!mounted) {
-            return;
-          }
-          if (_walletReader.isWalletUnlocked) {
-            await _cashCheck();
-          }
-        } else {
-          setState(() => _error = 'Backend wallet not initialized. Please restart the app.');
-        }
-      } else {
-        setState(() => _error = 'Failed to cash check: ${errorReason(e)}');
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isCashing = false;
-        });
-      }
+    final onCashed = widget.onCashed;
+    if (onCashed != null) {
+      onCashed(result.txid, result.receiveSats);
+      return;
     }
+    await context.router.replace(CashCheckSuccessRoute(txid: result.txid, amountSats: result.receiveSats));
   }
 }
 
@@ -292,9 +293,9 @@ class _SweepPreviewRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = [
-      ('Check amount', _formatSats(preview.amountSats)),
-      ('Network fee', _formatSats(preview.feeSats)),
-      ('You receive', _formatSats(preview.receiveSats)),
+      ('Check Amount', _formatSats(preview.amountSats)),
+      ('Network Fee', _formatSats(preview.feeSats)),
+      ('You Receive', _formatSats(preview.receiveSats)),
     ];
     if (phone) {
       final divider = Container(height: 1, color: SailTheme.of(context).colors.divider);
