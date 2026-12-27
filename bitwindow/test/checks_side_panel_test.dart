@@ -199,7 +199,7 @@ void main() {
 
     final panel = find.byType(SailSidePanel);
     expect(
-      find.descendant(of: panel, matching: find.widgetWithText(SailStatusPill, 'Awaiting funding')),
+      find.descendant(of: panel, matching: find.widgetWithText(SailStatusPill, 'Awaiting Funding')),
       findsOneWidget,
     );
     expect(find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Fund with Wallet')), findsOneWidget);
@@ -218,10 +218,10 @@ void main() {
     await tester.pump();
 
     final panel = find.byType(SailSidePanel);
-    expect(find.descendant(of: panel, matching: find.text('To the check')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('To the Check')), findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text('0.00000141 ${activeTicker.symbol}')), findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text('0.01000141 ${activeTicker.symbol}')), findsOneWidget);
-    final rows = tester.getRect(find.descendant(of: panel, matching: find.text('From your wallet')));
+    final rows = tester.getRect(find.descendant(of: panel, matching: find.text('From Your Wallet')));
     final button = tester.getRect(
       find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Fund with Wallet')),
     );
@@ -309,7 +309,7 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, 'Create New Check'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.widgetWithText(SailDialog, 'Create Check'), findsOneWidget);
-    expect(find.text('How much should the check be for?'), findsOneWidget);
+    expect(find.text('How Much Should the Check Be For?'), findsOneWidget);
     expect(find.widgetWithText(SailButton, 'Cancel'), findsNothing);
     await tester.tap(find.descendant(of: find.byType(SailDialog), matching: find.byType(SailIconBoxButton)));
     await tester.pump(const Duration(milliseconds: 500));
@@ -318,7 +318,7 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, 'Cash Check'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(SailDialog), findsOneWidget);
-    expect(find.text('Enter the private key (WIF)'), findsOneWidget);
+    expect(find.text('Enter the Private Key (WIF)'), findsOneWidget);
   });
 
   testWidgets('at 1024 px with the panel open, Funded Amount stays in the table and Address goes', (tester) async {
