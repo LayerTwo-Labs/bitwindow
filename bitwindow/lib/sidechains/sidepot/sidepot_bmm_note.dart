@@ -111,21 +111,55 @@ class _SidepotBmmNoteState extends State<SidepotBmmNote> {
     final profit = worth - opening;
     final account = _account;
 
-    String sats(int value) => pool == null ? '—' : '${_grouped(value)} sats';
+    final unit = context.sailTheme.isClassic ? Ticker.bitcoin.subunit : activeTicker.subunit;
+    final bidUnit = context.sailTheme.isClassic ? 'sat' : activeTicker.subunitSingular;
+    String sats(int value) => pool == null ? '—' : '${_grouped(value)} $unit';
 
     final String advice;
     if (pool == null) {
       advice = 'Waiting for the Sidepot node to report the game.';
     } else if (profit > 0) {
       advice =
-          'Auto-bidding opens at ${_grouped(opening)} sats, the smallest bid that earns the whole bonus, and raises '
-          'against other bidders up to your max bid. Above ${_grouped(worth)} sats a won block costs more than it '
+          'Auto-bidding opens at ${_grouped(opening)} $unit, the smallest bid that earns the whole bonus, and raises '
+          'against other bidders up to your max bid. Above ${_grouped(worth)} $unit a won block costs more than it '
           'pays.';
     } else {
       advice =
-          'Auto-bidding is waiting and places no bid: the next block is worth ${_grouped(worth)} sats, under the '
-          '${_grouped(opening)} sat bid it takes. Current slot stays empty until that changes. The bonus pool grows '
+          'Auto-bidding is waiting and places no bid: the next block is worth ${_grouped(worth)} $unit, under the '
+          '${_grouped(opening)} $bidUnit bid it takes. Current slot stays empty until that changes. The bonus pool grows '
           'as keys are bought.';
+    }
+
+    final figures = [
+      ('Bonus Pool', sats(pool ?? 0)),
+      ('Bonus for the Next Block', sats(cap)),
+      ('Fees in the Next Block', sats(_feesSats)),
+      ('Bid That Earns It', sats(opening)),
+      ('Profit at That Bid', pool == null || profit <= 0 ? '—' : sats(profit)),
+    ];
+    final notes = [
+      'The eCash block that takes your bid pays the producer of the Sidepot block twice the bid, up to 5% of '
+          'the bonus pool. A bid under ${_grouped(bonusMinBidSats)} $unit earns nothing.',
+      advice,
+      account == null
+          ? 'The bonus goes to the game account of this wallet.'
+          : 'The bonus goes to your game account, spot:${account.substring(0, 8)}…, a few blocks after the '
+                'one you win. Cash it out from the Game tab.',
+    ];
+
+    if (!context.sailTheme.isClassic) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const ModernGroupTitle('Block Bonus'),
+          for (final (label, value) in figures) ModernSumRow(label, value),
+          for (final note in notes)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ModernText(note, size: 14, maxLines: 8, color: colors.textSecondary),
+            ),
+        ],
+      );
     }
 
     return Container(
@@ -139,25 +173,9 @@ class _SidepotBmmNoteState extends State<SidepotBmmNote> {
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SailText.primary13('Block bonus', bold: true),
-          SidepotBonusFigures([
-            ('Bonus pool', sats(pool ?? 0)),
-            ('Bonus for the next block', sats(cap)),
-            ('Fees in the next block', sats(_feesSats)),
-            ('Bid that earns it', sats(opening)),
-            ('Profit if won', pool == null || profit <= 0 ? '—' : sats(profit)),
-          ]),
-          SailText.secondary13(
-            'The eCash block that takes your bid pays the producer of the Sidepot block twice the bid, up to 5% of '
-            'the bonus pool. A bid under ${_grouped(bonusMinBidSats)} sats earns nothing.',
-          ),
-          SailText.secondary13(advice),
-          SailText.secondary13(
-            account == null
-                ? 'The bonus goes to the game account of this wallet.'
-                : 'The bonus goes to your game account, spot:${account.substring(0, 8)}…, a few blocks after the '
-                      'one you win. Cash it out from the Game tab.',
-          ),
+          SailText.primary13('Block Bonus', bold: true),
+          SidepotBonusFigures(figures),
+          for (final note in notes) SailText.secondary13(note),
         ],
       ),
     );
