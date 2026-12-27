@@ -100,6 +100,38 @@ class CashCheckSuccessRouteArgs {
 }
 
 /// generated route for
+/// [ChainActivityPage]
+class ChainActivityRoute extends PageRouteInfo<void> {
+  const ChainActivityRoute({List<PageRouteInfo>? children})
+    : super(ChainActivityRoute.name, initialChildren: children);
+
+  static const String name = 'ChainActivityRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const ChainActivityPage();
+    },
+  );
+}
+
+/// generated route for
+/// [ChainMorePage]
+class ChainMoreRoute extends PageRouteInfo<void> {
+  const ChainMoreRoute({List<PageRouteInfo>? children})
+    : super(ChainMoreRoute.name, initialChildren: children);
+
+  static const String name = 'ChainMoreRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const ChainMorePage();
+    },
+  );
+}
+
+/// generated route for
 /// [ChatPage]
 class ChatRoute extends PageRouteInfo<void> {
   const ChatRoute({List<PageRouteInfo>? children})
@@ -309,19 +341,68 @@ class MiningRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [MorePage]
+class MoreRoute extends PageRouteInfo<void> {
+  const MoreRoute({List<PageRouteInfo>? children})
+    : super(MoreRoute.name, initialChildren: children);
+
+  static const String name = 'MoreRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const MorePage();
+    },
+  );
+}
+
+/// generated route for
 /// [NetworkStatisticsPage]
-class NetworkStatisticsRoute extends PageRouteInfo<void> {
-  const NetworkStatisticsRoute({List<PageRouteInfo>? children})
-    : super(NetworkStatisticsRoute.name, initialChildren: children);
+class NetworkStatisticsRoute extends PageRouteInfo<NetworkStatisticsRouteArgs> {
+  NetworkStatisticsRoute({
+    Key? key,
+    bool embedded = false,
+    List<PageRouteInfo>? children,
+  }) : super(
+         NetworkStatisticsRoute.name,
+         args: NetworkStatisticsRouteArgs(key: key, embedded: embedded),
+         initialChildren: children,
+       );
 
   static const String name = 'NetworkStatisticsRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const NetworkStatisticsPage();
+      final args = data.argsAs<NetworkStatisticsRouteArgs>(
+        orElse: () => const NetworkStatisticsRouteArgs(),
+      );
+      return NetworkStatisticsPage(key: args.key, embedded: args.embedded);
     },
   );
+}
+
+class NetworkStatisticsRouteArgs {
+  const NetworkStatisticsRouteArgs({this.key, this.embedded = false});
+
+  final Key? key;
+
+  final bool embedded;
+
+  @override
+  String toString() {
+    return 'NetworkStatisticsRouteArgs{key: $key, embedded: $embedded}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! NetworkStatisticsRouteArgs) return false;
+    return key == other.key && embedded == other.embedded;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ embedded.hashCode;
 }
 
 /// generated route for
@@ -341,22 +422,6 @@ class OverviewRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [RemoveEncryptionPage]
-class RemoveEncryptionRoute extends PageRouteInfo<void> {
-  const RemoveEncryptionRoute({List<PageRouteInfo>? children})
-    : super(RemoveEncryptionRoute.name, initialChildren: children);
-
-  static const String name = 'RemoveEncryptionRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const RemoveEncryptionPage();
-    },
-  );
-}
-
-/// generated route for
 /// [RegtestScriptsPage]
 class RegtestScriptsRoute extends PageRouteInfo<void> {
   const RegtestScriptsRoute({List<PageRouteInfo>? children})
@@ -368,6 +433,22 @@ class RegtestScriptsRoute extends PageRouteInfo<void> {
     name,
     builder: (data) {
       return const RegtestScriptsPage();
+    },
+  );
+}
+
+/// generated route for
+/// [RemoveEncryptionPage]
+class RemoveEncryptionRoute extends PageRouteInfo<void> {
+  const RemoveEncryptionRoute({List<PageRouteInfo>? children})
+    : super(RemoveEncryptionRoute.name, initialChildren: children);
+
+  static const String name = 'RemoveEncryptionRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const RemoveEncryptionPage();
     },
   );
 }

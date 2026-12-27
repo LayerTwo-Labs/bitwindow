@@ -1,9 +1,73 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:bitwindow/widgets/modern_merkle_tree.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+/// The help of the Merkle tree: a title and a text for each part.
+const merkleTreeHelp = [
+  (
+    'How to Use the Merkle Tree Visualizer',
+    'This window allows you to audit the "hashMerkleRoot" field. '
+        'You can see each step of the process yourself.\n\n'
+        '         MerkleRoot = hashZ\n\n'
+        '                hashZ\n'
+        '               /    \\\n'
+        '              /      \\\n'
+        '           hashX       hashY |\n'
+        '           /   \\         \\\n'
+        '          /     \\         \\\n'
+        '         /       \\         \\\n'
+        '     hashF       hashG  |   hashH\n'
+        '    /   \\       /     \\      \\\n'
+        'hashA  hashB | hashC  hashD | hashE\n\n'
+        'Notes:\n'
+        '1. hashF = Sha256D ( hashA, hashB )\n'
+        '   Each node in the tree is the hash of the two nodes beneath it.\n\n'
+        '2. hashY = Sha256D ( hashH, hashH )\n'
+        '   If there is an odd number of nodes at that level, the final node is hashed with itself.\n\n'
+        '3. Hashes A through E are TxIDs -- the hashes of each transaction.\n\n'
+        'Use the Hash Calculator to check that the Sha256D hash of the first two TxIDs '
+        'is the value one level above it. And so on ad infinitum.',
+  ),
+  (
+    'What Is RCB?',
+    'Computers sometimes have a crazy way of reading from their computer memory, '
+        'related to something called "endianness".\n\n'
+        'For whatever reason, Bitcoin merkle root hash calculations run like this:\n\n'
+        'Hashes:          ... | hash01 hash02 | ...\n'
+        'Reversed Bytes:  ... | 01shha 02shha | ...\n'
+        'Next Level:      ... | Sha256D("01shha02shha") | ...\n\n'
+        'For convenience, we provide both the "original bytes" and the "Reversed Concatenated" bytes (RCB).\n'
+        'You can just paste the latter into our Sha256D Hash Calculator.\n\n'
+        'If you want to do everything yourself, copy one TxID, reverse the hex using our hash calculator '
+        '"flip hex" button and do the same to the second TxID. Concatenate the reversed hashes and then '
+        'paste that into the Sha256D section of the hash calculator to calculate one hash for the next level of the tree.',
+  ),
+  (
+    'Further Reading',
+    '• https://en.bitcoinwiki.org/wiki/Merkle_tree\n'
+        '• https://www.investopedia.com/terms/m/merkle-tree.asp\n'
+        '• https://www.geeksforgeeks.org/introduction-to-merkle-tree/',
+  ),
+];
+
+/// Two transaction ids, one per line.
+const merkleTreeHint =
+    'bd3a498beaca2b118b90f372c03ddf926cf167c3d97db260f4be32e3973a4ac1\n'
+    '7c1a4b6f9a2e3d8c5b4a3f2e1d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c';
+
+/// Opens the Merkle tree of [txids], and compares its root with [expectedRoot].
+Future<void> showMerkleTree(BuildContext context, {List<String>? txids, String? expectedRoot}) {
+  Widget tool({bool embedded = false}) =>
+      MerkleTreeDialog(initialTxids: txids, expectedRoot: expectedRoot, embedded: embedded);
+  return context.sailTheme.isClassic
+      ? showThemedDialog(context: context, builder: (_) => tool())
+      : pushModernTool(context, tool(embedded: true));
+}
 
 /// Merkle Tree Visualizer Dialog - Calculate and visualize Bitcoin Merkle trees
 ///
@@ -104,9 +168,39 @@ class _MerkleTreeDialogState extends State<MerkleTreeDialog> {
     showSailToast(context, '$label copied to clipboard');
   }
 
+  void _clearResult() {
+    if (_tree != null || _error != null) {
+      setState(() {
+        _tree = null;
+        _rcbTree = null;
+        _error = null;
+      });
+    }
+  }
+
+  void _setShowRCB(bool value) {
+    setState(() => _showRCB = value);
+    if (_tree != null) {
+      unawaited(_calculateTree());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return ModernMerkleTree(
+        txids: _txidsController,
+        levels: _tree,
+        treeText: _formattedText ?? '',
+        error: _error,
+        expectedRoot: widget.expectedRoot,
+        showRcb: _showRCB,
+        onCalculate: _calculateTree,
+        onEdit: _clearResult,
+        onShowRcb: _setShowRCB,
+      );
+    }
 
     final content = Column(
       mainAxisSize: widget.embedded ? MainAxisSize.max : MainAxisSize.min,
@@ -140,15 +234,7 @@ class _MerkleTreeDialogState extends State<MerkleTreeDialog> {
                   expectedRoot: widget.expectedRoot,
                   onCalculate: _calculateTree,
                   onCopy: _copyToClipboard,
-                  onInputChanged: () {
-                    if (_tree != null || _error != null) {
-                      setState(() {
-                        _tree = null;
-                        _rcbTree = null;
-                        _error = null;
-                      });
-                    }
-                  },
+                  onInputChanged: _clearResult,
                 ),
               ),
               const TabItem(label: 'Help', child: _HelpTab()),
@@ -161,12 +247,7 @@ class _MerkleTreeDialogState extends State<MerkleTreeDialog> {
             SailCheckbox(
               value: _showRCB,
               label: 'Display RCB',
-              onChanged: (value) {
-                setState(() => _showRCB = value);
-                if (_tree != null) {
-                  unawaited(_calculateTree());
-                }
-              },
+              onChanged: _setShowRCB,
             ),
             const SizedBox(width: 8),
             SailTooltip(
@@ -258,9 +339,7 @@ class _TreeTab extends StatelessWidget {
           const SizedBox(height: SailStyleValues.padding12),
           SailTextField(
             controller: txidsController,
-            hintText:
-                'bd3a498beaca2b118b90f372c03ddf926cf167c3d97db260f4be32e3973a4ac1\n'
-                '7c1a4b6f9a2e3d8c5b4a3f2e1d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c',
+            hintText: merkleTreeHint,
             monospace: true,
             minLines: 4,
             maxLines: 8,
@@ -304,7 +383,7 @@ class _TreeTab extends StatelessWidget {
             if (expectedRoot != null) ...[
               const SizedBox(height: SailStyleValues.padding12),
               SailText.primary13(
-                rootMatches ? 'Merkle root matches block header ✓' : 'Merkle root MISMATCH ✗',
+                rootMatches ? 'Merkle root matches block header ✓' : 'Merkle root mismatch ✗',
                 color: rootMatches ? theme.colors.success : theme.colors.error,
               ),
               const SizedBox(height: SailStyleValues.padding08),
@@ -342,76 +421,15 @@ class _HelpTab extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SailText.primary13('How to Use the Merkle Tree Visualizer', bold: true),
-            const SizedBox(height: SailStyleValues.padding12),
-
-            SailSelectableText(
-              'This window allows you to audit the "hashMerkleRoot" field. '
-              'You can see each step of the process yourself.\n\n'
-              '         MerkleRoot = hashZ\n\n'
-              '                hashZ\n'
-              '               /    \\\n'
-              '              /      \\\n'
-              '           hashX       hashY |\n'
-              '           /   \\         \\\n'
-              '          /     \\         \\\n'
-              '         /       \\         \\\n'
-              '     hashF       hashG  |   hashH\n'
-              '    /   \\       /     \\      \\\n'
-              'hashA  hashB | hashC  hashD | hashE\n\n'
-              'Notes:\n'
-              '1. hashF = Sha256D ( hashA, hashB )\n'
-              '   Each node in the tree is the hash of the two nodes beneath it.\n\n'
-              '2. hashY = Sha256D ( hashH, hashH )\n'
-              '   If there is an odd number of nodes at that level, the final node is hashed with itself.\n\n'
-              '3. Hashes A through E are TxIDs -- the hashes of each transaction.\n\n'
-              'Use the Hash Calculator to check that the Sha256D hash of the first two TxIDs '
-              'is the value one level above it. And so on ad infinitum.',
-              style: TextStyle(
-                fontFamily: SailFonts.mono,
-                fontSize: 13,
-                color: theme.colors.text,
-                height: 1.5,
+            for (final (i, (title, text)) in merkleTreeHelp.indexed) ...[
+              if (i > 0) const SizedBox(height: 24),
+              SailText.primary13(title, bold: true),
+              const SizedBox(height: SailStyleValues.padding12),
+              SailSelectableText(
+                text,
+                style: TextStyle(fontFamily: SailFonts.mono, fontSize: 13, color: theme.colors.text, height: 1.5),
               ),
-            ),
-            const SizedBox(height: 24),
-
-            SailText.primary13('What is RCB?', bold: true),
-            const SizedBox(height: 12),
-            SailSelectableText(
-              'Computers sometimes have a crazy way of reading from their computer memory, '
-              'related to something called "endianness".\n\n'
-              'For whatever reason, Bitcoin merkle root hash calculations run like this:\n\n'
-              'Hashes:          ... | hash01 hash02 | ...\n'
-              'Reversed Bytes:  ... | 01shha 02shha | ...\n'
-              'Next Level:      ... | Sha256D("01shha02shha") | ...\n\n'
-              'For convenience, we provide both the "original bytes" and the "Reversed Concatenated" bytes (RCB).\n'
-              'You can just paste the latter into our Sha256D Hash Calculator.\n\n'
-              'If you want to do everything yourself, copy one TxID, reverse the hex using our hash calculator '
-              '"flip hex" button and do the same to the second TxID. Concatenate the reversed hashes and then '
-              'paste that into the Sha256D section of the hash calculator to calculate one hash for the next level of the tree.',
-              style: TextStyle(
-                fontFamily: SailFonts.mono,
-                fontSize: 13,
-                color: theme.colors.text,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            SailText.primary13('Further Reading', bold: true),
-            const SizedBox(height: 12),
-            SailSelectableText(
-              '• https://en.bitcoinwiki.org/wiki/Merkle_tree\n'
-              '• https://www.investopedia.com/terms/m/merkle-tree.asp\n'
-              '• https://www.geeksforgeeks.org/introduction-to-merkle-tree/',
-              style: TextStyle(
-                fontFamily: SailFonts.mono,
-                fontSize: 13,
-                color: theme.colors.text,
-                height: 1.5,
-              ),
-            ),
+            ],
           ],
         ),
       ),

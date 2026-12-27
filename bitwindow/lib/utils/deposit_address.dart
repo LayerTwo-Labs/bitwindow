@@ -30,7 +30,7 @@ class SendDeposit {
 }
 
 /// The sats of a deposit of [amountSats] at [feeSats]. [subtractFee] takes the fee out of the amount.
-({int deposited, int chainGets, int total}) depositSats({
+({int deposited, int total}) depositSats({
   required int amountSats,
   required int feeSats,
   required bool subtractFee,
@@ -38,7 +38,6 @@ class SendDeposit {
   final deposited = subtractFee ? amountSats - feeSats : amountSats;
   return (
     deposited: deposited,
-    chainGets: deposited - sidechainDepositFeeSats,
     total: subtractFee ? amountSats : amountSats + feeSats,
   );
 }

@@ -66,10 +66,10 @@ Future<String> broadcastSignedPsbt({
 
   final network = GetIt.I.get<BitcoinConfProvider>().network;
   GetIt.I.get<NotificationProvider>().add(
-    title: 'Transaction broadcast',
+    title: 'Transaction Broadcast',
     content: txid,
     dialogType: DialogType.info,
-    links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+    links: [NotificationLink(text: 'View Transaction', url: mempoolTxUrl(txid, network))],
   );
   return txid;
 }
