@@ -6,6 +6,9 @@ import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as path;
 import 'package:sail_ui/sail_ui.dart';
 
+/// The disk space of a mainnet node, for help texts.
+const mainnetDiskSpace = 'about 1 TB';
+
 @RoutePage()
 class DataDirSetupPage extends StatefulWidget {
   /// The network we're configuring the datadir for.
@@ -117,13 +120,29 @@ class _DataDirSetupPageState extends State<DataDirSetupPage> {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final networkName = _targetNetwork.toDisplayName();
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: 'Configure Data Directory',
+        text:
+            '$networkName requires a data directory to store blockchain data. '
+            'This will require significant disk space ($mainnetDiskSpace for mainnet).',
+        onBack: Navigator.of(context).canPop() ? ModernStep.closer(context) : null,
+        error: _selection.error,
+        buttons: [ModernTaskButton('Continue', onPressed: _selection.selectedPath == null ? null : _handleContinue)],
+        children: [
+          ModernRow(
+            icon: SailSVGAsset.folderOpen,
+            title: 'Data Directory',
+            subtitle: _selection.selectedPath ?? 'No directory selected',
+            onTap: _selection.selecting ? null : _selection.browse,
+          ),
+        ],
+      );
+    }
 
     return Scaffold(
       backgroundColor: theme.colors.background,
-      appBar: AppBar(
-        backgroundColor: theme.colors.background,
-        foregroundColor: theme.colors.text,
-      ),
+      appBar: AppBar(backgroundColor: theme.colors.background, foregroundColor: theme.colors.text),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -138,14 +157,10 @@ class _DataDirSetupPageState extends State<DataDirSetupPage> {
                   Column(
                     children: [
                       const SizedBox(height: 30),
-                      SailText.primary40(
-                        'Configure Data Directory',
-                        bold: true,
-                        textAlign: TextAlign.center,
-                      ),
+                      SailText.primary40('Configure Data Directory', bold: true, textAlign: TextAlign.center),
                       const SizedBox(height: 24),
                       SailText.primary15(
-                        '$networkName requires a data directory to store blockchain data.\nThis will require significant disk space (700GB+ for mainnet).',
+                        '$networkName requires a data directory to store blockchain data.\nThis will require significant disk space ($mainnetDiskSpace for mainnet).',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 30),
@@ -166,26 +181,15 @@ class _DataDirSetupPageState extends State<DataDirSetupPage> {
                           ),
                           child: Row(
                             children: [
-                              Expanded(
-                                child: SailText.secondary13(
-                                  _selection.selectedPath ?? 'No directory selected',
-                                ),
-                              ),
+                              Expanded(child: SailText.secondary13(_selection.selectedPath ?? 'No directory selected')),
                               const SizedBox(width: 16),
-                              SailButton(
-                                label: 'Browse',
-                                loading: _selection.selecting,
-                                onPressed: _selection.browse,
-                              ),
+                              SailButton(label: 'Browse', loading: _selection.selecting, onPressed: _selection.browse),
                             ],
                           ),
                         ),
                         if (_selection.error != null) ...[
                           const SizedBox(height: 8),
-                          SailText.secondary12(
-                            _selection.error!,
-                            color: theme.colors.error,
-                          ),
+                          SailText.secondary12(_selection.error!, color: theme.colors.error),
                         ],
                       ],
                     ),

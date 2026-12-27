@@ -11,9 +11,78 @@ class BitcoinConfEditorPage extends StatelessWidget {
     return ViewModelBuilder<BitcoinConfigEditorViewModel>.reactive(
       viewModelBuilder: () => BitcoinConfigEditorViewModel(),
       onViewModelReady: (viewModel) => viewModel.loadConfig(),
-      builder: (context, viewModel, child) => _BitcoinConfEditorPageContent(viewModel: viewModel),
+      builder: (context, viewModel, child) => context.sailTheme.isClassic
+          ? _BitcoinConfEditorPageContent(viewModel: viewModel)
+          : _ModernBitcoinConf(viewModel: viewModel),
     );
   }
+}
+
+class _ModernBitcoinConf extends StatelessWidget {
+  final BitcoinConfigEditorViewModel viewModel;
+
+  const _ModernBitcoinConf({required this.viewModel});
+
+  ModernConfOption _option(BitcoinConfigOption option) {
+    void set(String? value) => viewModel.updateSetting(option.key, value, section: confSection(viewModel, option));
+    ModernConfOption make(ModernConfInput input, {String hint = ''}) => ModernConfOption(
+      name: option.key,
+      category: option.category,
+      label: option.description,
+      help: option.tooltip,
+      useful: option.isUseful,
+      input: input,
+      hint: hint,
+      unit: option.unit,
+      options: option.dropdownValues ?? const [],
+      value: confValue(viewModel, option),
+      onChanged: set,
+      onBrowse: input == ModernConfInput.path ? (current, onError) => pickConfPath(option, current, onError) : null,
+    );
+    final name = option.description.toLowerCase();
+    final hint = option.defaultValue != null ? 'Default: ${option.defaultValue}' : 'Enter $name';
+    return switch (option.inputType) {
+      ConfigInputType.dropdown => make(ModernConfInput.select, hint: 'Select ${option.description}'),
+      ConfigInputType.boolean => make(ModernConfInput.toggle),
+      ConfigInputType.number ||
+      ConfigInputType.bitcoinAmount => make(ModernConfInput.number, hint: confNumberHint(option, showUnit: false)),
+      ConfigInputType.text ||
+      ConfigInputType.command ||
+      ConfigInputType.ipAddress ||
+      ConfigInputType.network => make(ModernConfInput.text, hint: hint),
+      ConfigInputType.file || ConfigInputType.directory => make(
+        ModernConfInput.path,
+        hint: option.defaultValue != null ? hint : 'Enter $name path',
+      ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => ModernConfEditor(
+    title: 'Conf File Configurator',
+    editorHint: 'Edit your Bitcoin configuration here...',
+    options: viewModel.workingConfig == null
+        ? null
+        : [for (final option in BitcoinConfigOptions.allOptions) _option(option)],
+    loading: viewModel.isLoading,
+    error: viewModel.errorMessage,
+    onRetry: viewModel.loadConfig,
+    original: viewModel.originalConfig == null ? null : viewModel.originalConfigText,
+    working: viewModel.workingConfigText,
+    changed: viewModel.hasUnsavedChanges,
+    onEdit: viewModel.updateFromRawText,
+    presets: {
+      for (final preset in ConfigPreset.values)
+        if (preset != ConfigPreset.custom) ConfigPresets.getPresetName(preset): () => viewModel.applyPreset(preset),
+    },
+    preset: viewModel.currentPreset == ConfigPreset.custom
+        ? null
+        : ConfigPresets.getPresetName(viewModel.currentPreset),
+    onReset: viewModel.resetChanges,
+    onSave: viewModel.saveConfig,
+    onApply: () => viewModel.applyAndRestart(context),
+    canApply: viewModel.hasUnsavedChanges || viewModel.canRestart,
+  );
 }
 
 class _BitcoinConfEditorPageContent extends StatelessWidget {
@@ -26,7 +95,7 @@ class _BitcoinConfEditorPageContent extends StatelessWidget {
     final theme = SailTheme.of(context);
 
     return SailPage(
-      widgetTitle: SailText.secondary12('Back to settings'),
+      widgetTitle: SailText.secondary12('Back to Settings'),
       body: QtPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

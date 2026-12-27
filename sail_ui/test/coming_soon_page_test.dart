@@ -6,8 +6,8 @@ import 'package:sail_ui/sail_ui.dart';
 const _message = 'The M4 Explorer is where you would see the status of sidechain withdrawals.';
 
 SailThemeData _theme({required bool light}) => light
-    ? SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2)
-    : SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2);
+    ? SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic)
+    : SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic);
 
 void main() {
   for (final light in [true, false]) {
@@ -31,7 +31,7 @@ void main() {
 
       final card = tester.widget<Container>(find.byKey(const Key('coming-soon-card')));
       expect((card.decoration! as BoxDecoration).color, theme.colors.backgroundSecondary);
-      for (final text in ['THIS COULD BE BITCOIN', _message]) {
+      for (final text in ['This Could Be Bitcoin', _message]) {
         expect(
           find.descendant(of: find.byKey(const Key('coming-soon-card')), matching: find.text(text)),
           findsOneWidget,

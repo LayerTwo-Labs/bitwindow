@@ -72,9 +72,7 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
       }
 
       if (!success) {
-        _logger.d(
-          '_tryAutoDecrypt: Wrong password (length ${password.length})',
-        );
+        _logger.d('_tryAutoDecrypt: Wrong password (length ${password.length})');
       }
     } catch (e, stack) {
       // Silently fail - user can still manually submit
@@ -84,6 +82,23 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Unlock Your Wallet',
+        buttons: [ModernButton('Unlock', loading: _isUnlocking, onPressed: _handleUnlock)],
+        children: [
+          ModernPasswordField(
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            hint: 'Enter your password',
+            autofocus: true,
+            readOnly: _isUnlocking,
+            error: _errorMessage,
+            onSubmitted: (_) => _handleUnlock(),
+          ),
+        ],
+      );
+    }
     return Scaffold(
       backgroundColor: SailTheme.of(context).colors.background,
       appBar: AppBar(
@@ -196,10 +211,7 @@ class _UnlockScreen extends StatelessWidget {
                     ),
                     if (errorMessage != null) ...[
                       const SizedBox(height: 8),
-                      SailText.secondary12(
-                        errorMessage!,
-                        color: theme.colors.error,
-                      ),
+                      SailText.secondary12(errorMessage!, color: theme.colors.error),
                     ],
                   ],
                 ),
