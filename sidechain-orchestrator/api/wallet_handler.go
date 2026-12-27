@@ -263,6 +263,7 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 			ScriptType:          w.ScriptType,
 			AccountIndex:        w.AccountIndex,
 			DerivationPath:      w.DerivationPath,
+			Seedless:            w.Master.Mnemonic == "",
 		}
 	}
 	return &pb.ListWalletsResponse{
@@ -2588,6 +2589,7 @@ func buildWatchWalletDataResponse(wallets []wallet.WalletData, legacyTwins map[s
 			ScriptType:          w.ScriptType,
 			AccountIndex:        w.AccountIndex,
 			DerivationPath:      w.DerivationPath,
+			Seedless:            w.Master.Mnemonic == "",
 		}
 		// The starter wallet's seed derives the L1 and sidechain starters, so
 		// only it carries them — whichever wallet happens to be active.
