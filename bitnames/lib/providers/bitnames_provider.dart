@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
-import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch, SidechainType;
 import 'package:sidechain_core/settings/client_settings.dart';
 import 'package:sidechain_core/settings/hash_plaintext_settings.dart';
+import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch, SidechainType;
 import 'package:sidechain_core/utils/lock.dart';
 import 'package:thirds/blake3.dart';
 
@@ -69,7 +69,7 @@ class BitnamesProvider extends ChangeNotifier {
       ownedHashes = ownedBitNames(utxos);
       initialized = true;
     } catch (err) {
-      error = 'Could not load Bitnames: $err';
+      error = 'Could not load BitNames: $err';
     } finally {
       _isFetching = false;
       notifyListeners();

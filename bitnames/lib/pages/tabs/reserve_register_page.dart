@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
+import 'package:bitnames/widgets/modern_bitnames.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -21,6 +22,9 @@ class BitnamesTabPage extends StatelessWidget {
       child: ViewModelBuilder<BitnamesViewModel>.reactive(
         viewModelBuilder: () => BitnamesViewModel(),
         builder: (context, model, child) {
+          if (!context.sailTheme.isClassic) {
+            return ModernBitnames(model: model);
+          }
           if (SailStyleValues.phoneLayout(context)) {
             return _PhoneLayout(model: model);
           }
@@ -70,7 +74,7 @@ class _PhoneLayout extends StatelessWidget {
           SizedBox(height: 320, child: _YourBitnamesCard(model: model)),
           SailCard(
             title: 'Reserve',
-            subtitle: _reserveSubtitle,
+            subtitle: reserveSubtitle,
             child: _ReserveForm(model: model),
           ),
           SailCard(
@@ -85,9 +89,25 @@ class _PhoneLayout extends StatelessWidget {
   }
 }
 
-const _reserveSubtitle =
-    'Reserve a bitname you want without needing a ipv4/v6-address. Can be registered later, but only by you.';
-const _registerSubtitle = 'Register a reserved bitname';
+/// What a reservation does.
+const reserveSubtitle = 'Reserve a BitName without an IPv4/v6 address. Can be registered later, but only by you.';
+const _registerSubtitle = 'Register a reserved BitName';
+
+/// The help texts of the Register form.
+const domainHelp =
+    'Your server answers the JSON-RPC method bitname_commit with your '
+    'email, your keys, anything you publish. The chain holds only a hash '
+    'of that record.';
+const domainReadHelp =
+    'Reads the addresses behind the domain, and fills them in below. '
+    'The chain never holds the domain.';
+const addressHelp =
+    'The chain holds the IPv4 and IPv6 addresses above. You can update '
+    'them at any time after registering.';
+const postageHelp =
+    'The smallest payment you accept with a message. Somebody sends you a '
+    'coin with a memo, and your wallet hides a message that pays less. '
+    'Nobody pays this to a miner.';
 
 class _YourBitnamesCard extends StatelessWidget {
   final BitnamesViewModel model;
@@ -98,7 +118,7 @@ class _YourBitnamesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = SailStyleValues.phoneLayout(context);
     return SailCard(
-      title: 'Your Bitnames',
+      title: 'Your BitNames',
       subtitle: 'View your registered bitnames',
       error: model.loadError,
       widgetHeaderEnd: SailRow(
@@ -112,7 +132,7 @@ class _YourBitnamesCard extends StatelessWidget {
           if (model.loadError != null) SailButton(label: 'Retry', onPressed: model.provider.fetch),
           if (!phone)
             SailButton(
-              label: 'Register New Bitname',
+              label: 'Register New BitName',
               variant: ButtonVariant.outline,
               onPressed: () async => model.openForm(BitnamesForm.register),
             ),
@@ -131,7 +151,7 @@ class _AllBitnamesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SailCard(
-      title: 'All Bitnames',
+      title: 'All BitNames',
       subtitle: 'View and manage all registered bitnames',
       error: model.loadError,
       widgetHeaderEnd: SailRow(
@@ -188,10 +208,7 @@ class _BitnamesTable extends StatelessWidget {
             _shortCell(entry.details.commitment, 21),
             _shortCell(entry.details.encryptionPubkey, 16),
             _shortCell(entry.details.signingPubkey, 16),
-            SailTableCell(
-              value: entry.details.paymailFeeSats?.toString() ?? '-',
-              alignment: Alignment.centerRight,
-            ),
+            SailTableCell(value: entry.details.paymailFeeSats?.toString() ?? '-', alignment: Alignment.centerRight),
           ];
         },
         contextMenuItems: (rowId) {
@@ -215,10 +232,7 @@ SailTableCell _shortCell(String? value, int length) {
   if (value == null) {
     return const SailTableCell(value: '-');
   }
-  return SailTableCell(
-    value: value.length <= length ? value : '${value.substring(0, length)}...',
-    copyValue: value,
-  );
+  return SailTableCell(value: value.length <= length ? value : '${value.substring(0, length)}...', copyValue: value);
 }
 
 /// The side panel with the Reserve and the Register forms.
@@ -245,7 +259,7 @@ class _FormPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: SailStyleValues.padding12),
-          SailText.secondary12(register ? _registerSubtitle : _reserveSubtitle),
+          SailText.secondary12(register ? _registerSubtitle : reserveSubtitle),
           const SizedBox(height: SailStyleValues.padding12),
           if (register) _RegisterForm(model: model) else _ReserveForm(model: model),
         ],
@@ -272,11 +286,7 @@ class _ReserveForm extends StatelessWidget {
           enabled: !model.reserveLoading,
           errorText: model.reserveError,
         ),
-        SailButton(
-          label: 'Reserve',
-          onPressed: () => model.reserveBitname(context),
-          loading: model.reserveLoading,
-        ),
+        SailButton(label: 'Reserve', onPressed: () => model.reserveBitname(context), loading: model.reserveLoading),
       ],
     );
   }
@@ -294,22 +304,12 @@ class _RegisterForm extends StatelessWidget {
       spacing: SailStyleValues.padding12,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SailTextField(
-          label: 'Name',
-          hintText: 'Enter name to register',
-          controller: model.registerNameController,
-        ),
+        SailTextField(label: 'Name', hintText: 'Enter name to register', controller: model.registerNameController),
         const _FormHeading(
-          title: 'Where your record lives',
+          title: 'Where Your Record Lives',
           subtitle: 'Your server answers with your record. The chain holds the addresses below.',
         ),
-        const _LabelWithHelp(
-          label: 'Quick Lookup With Domain',
-          message:
-              'Your server answers the JSON-RPC method bitname_commit with your '
-              'email, your keys, anything you publish. The chain holds only a hash '
-              'of that record.',
-        ),
+        const _LabelWithHelp(label: 'Quick Lookup with Domain', message: domainHelp),
         SailRow(
           spacing: SailStyleValues.padding08,
           children: [
@@ -324,31 +324,28 @@ class _RegisterForm extends StatelessWidget {
               ),
             ),
             SailButton(
-              label: 'Get IP addresses',
+              label: 'Get IP Addresses',
               variant: ButtonVariant.outline,
               loading: model.readLoading,
               onPressed: () => model.readCommitmentFromServer(),
             ),
           ],
         ),
-        SailText.secondary12(
-          'Reads the addresses behind the domain, and fills them in below. '
-          'The chain never holds the domain.',
-        ),
+        SailText.secondary12(domainReadHelp),
         SailRow(
           spacing: SailStyleValues.padding08,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: SailTextField(
-                label: 'IPv4 address',
+                label: 'IPv4 Address',
                 hintText: '203.0.113.7:6002',
                 controller: model.ipv4Controller,
               ),
             ),
             Expanded(
               child: SailTextField(
-                label: 'IPv6 address',
+                label: 'IPv6 Address',
                 hintText: '[2606:4700:4700::1111]:6002',
                 controller: model.ipv6Controller,
               ),
@@ -360,17 +357,12 @@ class _RegisterForm extends StatelessWidget {
           children: [
             SailSVG.fromAsset(SailSVGAsset.info, color: theme.colors.info, width: 14),
             const SizedBox(width: SailStyleValues.padding08),
-            Expanded(
-              child: SailText.secondary12(
-                'The chain holds the IPv4 and IPv6 addresses above. You can update '
-                'them at any time after registering.',
-              ),
-            ),
+            Expanded(child: SailText.secondary12(addressHelp)),
           ],
         ),
         if (model.readError != null) SailText.primary13(model.readError!, color: theme.colors.error),
         if (model.commitmentData != null) ...[
-          SailText.primary13('Your server answered with the following commitment', bold: true),
+          SailText.primary13('Your Server Answered with the Following Commitment', bold: true),
           SailTextField(
             hintText: '',
             controller: TextEditingController(text: model.commitmentData),
@@ -386,30 +378,18 @@ class _RegisterForm extends StatelessWidget {
             monospace: true,
           ),
         ],
-        const _FormHeading(
-          title: 'Messages',
-          subtitle: 'What a stranger pays to reach you, and the keys they use.',
-        ),
-        const _LabelWithHelp(
-          label: 'Message postage in sats',
-          message:
-              'The smallest payment you accept with a message. Somebody sends you a '
-              'coin with a memo, and your wallet hides a message that pays less. '
-              'Nobody pays this to a miner.',
-        ),
+        const _FormHeading(title: 'Messages', subtitle: 'What a stranger pays to reach you, and the keys they use.'),
+        const _LabelWithHelp(label: 'Message Postage in sats', message: postageHelp),
         SailTextField(
           hintText: 'Minimum you accept per message',
           controller: model.paymailFeeController,
           errorText: model.postageError,
         ),
         _CheckboxWithHelp(
-          label: 'Private messages',
+          label: 'Private Messages',
           message: 'People can send you a message only you can read.',
           value: model.useEncryptionKey,
-          onChanged: (value) {
-            model.useEncryptionKey = value;
-            model.notifyListeners();
-          },
+          onChanged: model.setUseEncryptionKey,
         ),
         if (model.useEncryptionKey && model.encryptionKey != null)
           SailTextField(
@@ -419,13 +399,10 @@ class _RegisterForm extends StatelessWidget {
             readOnly: true,
           ),
         _CheckboxWithHelp(
-          label: 'Signed messages',
+          label: 'Signed Messages',
           message: 'People can check that a message really comes from you.',
           value: model.useSigningKey,
-          onChanged: (value) {
-            model.useSigningKey = value;
-            model.notifyListeners();
-          },
+          onChanged: model.setUseSigningKey,
         ),
         if (model.useSigningKey && model.signingKey != null)
           SailTextField(
@@ -435,11 +412,7 @@ class _RegisterForm extends StatelessWidget {
             readOnly: true,
           ),
         if (model.registerError != null) SailText.primary13(model.registerError!, color: theme.colors.error),
-        SailButton(
-          label: 'Register',
-          onPressed: () => model.registerBitname(context),
-          loading: model.registerLoading,
-        ),
+        SailButton(label: 'Register', onPressed: () => model.registerBitname(context), loading: model.registerLoading),
       ],
     );
   }
@@ -457,11 +430,7 @@ class _FormHeading extends StatelessWidget {
       padding: const EdgeInsets.only(top: SailStyleValues.padding04),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SailText.primary13(title, bold: true),
-          const SizedBox(height: 2),
-          SailText.secondary12(subtitle),
-        ],
+        children: [SailText.primary13(title, bold: true), const SizedBox(height: 2), SailText.secondary12(subtitle)],
       ),
     );
   }
@@ -505,7 +474,7 @@ class BitnameDetailsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return SailSidePanel(
       key: ValueKey('bitname_details_${entry.hash}'),
-      title: 'Bitname Details',
+      title: 'BitName Details',
       onClose: onClose,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -515,7 +484,7 @@ class BitnameDetailsPanel extends StatelessWidget {
           SailDetailGroup(children: _detailLines(entry)),
           if (entry.details.commitment != null) ...[
             const SizedBox(height: SailStyleValues.padding16),
-            _ResolvedCommitment(key: ValueKey('resolved_${entry.hash}'), bitname: entry.hash),
+            ResolvedCommitment(key: ValueKey('resolved_${entry.hash}'), bitname: entry.hash),
           ],
         ],
       ),
@@ -524,20 +493,21 @@ class BitnameDetailsPanel extends StatelessWidget {
 }
 
 List<Widget> _detailLines(BitnameEntry entry) => [
-  SailStackedDetail(label: 'Hash', value: entry.hash),
-  SailStackedDetail(label: 'Sequence ID', value: entry.details.seqId),
-  if (entry.details.commitment != null) SailStackedDetail(label: 'Commitment', value: entry.details.commitment!),
-  if (entry.details.socketAddrV4 != null)
-    SailStackedDetail(label: 'Socket Address (IPv4)', value: entry.details.socketAddrV4!),
-  if (entry.details.socketAddrV6 != null)
-    SailStackedDetail(label: 'Socket Address (IPv6)', value: entry.details.socketAddrV6!),
-  if (entry.details.socketAddrHost != null) SailStackedDetail(label: 'Host', value: entry.details.socketAddrHost!),
-  if (entry.details.encryptionPubkey != null)
-    SailStackedDetail(label: 'Encryption Public Key', value: entry.details.encryptionPubkey!),
-  if (entry.details.signingPubkey != null)
-    SailStackedDetail(label: 'Signing Public Key', value: entry.details.signingPubkey!),
-  if (entry.details.paymailFeeSats != null)
-    SailStackedDetail(label: 'Paymail Fee (sats)', value: entry.details.paymailFeeSats!.toString()),
+  for (final (label, value) in bitnameFields(entry)) SailStackedDetail(label: label, value: value),
+];
+
+/// The label and the value of each field that [entry] has. [grouped] puts spaces between the thousands of a number.
+List<(String, String)> bitnameFields(BitnameEntry entry, {bool grouped = false}) => [
+  ('Hash', entry.hash),
+  ('Sequence ID', entry.details.seqId),
+  if (entry.details.commitment case final value?) ('Commitment', value),
+  if (entry.details.socketAddrV4 case final value?) ('Socket Address (IPv4)', value),
+  if (entry.details.socketAddrV6 case final value?) ('Socket Address (IPv6)', value),
+  if (entry.details.socketAddrHost case final value?) ('Host', value),
+  if (entry.details.encryptionPubkey case final value?) ('Encryption Public Key', value),
+  if (entry.details.signingPubkey case final value?) ('Signing Public Key', value),
+  if (entry.details.paymailFeeSats case final value?)
+    ('Paymail Fee (sats)', grouped ? formatWithThousandSpacers(value) : '$value'),
 ];
 
 Future<void> showBitnameDetails(BuildContext context, BitnameEntry entry) async {
@@ -551,7 +521,7 @@ Future<void> showBitnameDetails(BuildContext context, BitnameEntry entry) async 
           child: SailModal(
             constraints: const BoxConstraints(maxWidth: 800),
             child: SailCard(
-              title: 'Bitname Details',
+              title: 'BitName Details',
               subtitle: entry.hash,
               withCloseButton: true,
               child: SingleChildScrollView(
@@ -562,7 +532,7 @@ Future<void> showBitnameDetails(BuildContext context, BitnameEntry entry) async 
                     SailDetailGroup(children: _detailLines(entry)),
                     if (entry.details.commitment != null) ...[
                       const SizedBox(height: SailStyleValues.padding16),
-                      _ResolvedCommitment(bitname: entry.hash),
+                      ResolvedCommitment(bitname: entry.hash),
                     ],
                   ],
                 ),
@@ -601,16 +571,17 @@ class _LabelWithHelp extends StatelessWidget {
   }
 }
 
-class _ResolvedCommitment extends StatefulWidget {
+/// The data that the address of a BitName serves, checked against the commitment on the chain.
+class ResolvedCommitment extends StatefulWidget {
   final String bitname;
 
-  const _ResolvedCommitment({super.key, required this.bitname});
+  const ResolvedCommitment({super.key, required this.bitname});
 
   @override
-  State<_ResolvedCommitment> createState() => _ResolvedCommitmentState();
+  State<ResolvedCommitment> createState() => _ResolvedCommitmentState();
 }
 
-class _ResolvedCommitmentState extends State<_ResolvedCommitment> {
+class _ResolvedCommitmentState extends State<ResolvedCommitment> {
   late final Future<ResolveCommitResult> _result = GetIt.I.get<BitnamesRPC>().resolveCommit(widget.bitname);
 
   @override
@@ -629,28 +600,38 @@ class _ResolvedCommitmentState extends State<_ResolvedCommitment> {
         }
 
         final result = snapshot.data!;
+        if (!theme.isClassic) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              const ModernGroupTitle('Data from Address'),
+              ModernText(result.dataJson, size: 14, maxLines: 100),
+              _CheckLine(ok: result.matches, text: _matchText(result)),
+            ],
+          );
+        }
         return SailColumn(
           spacing: SailStyleValues.padding08,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SailText.primary13('Data from address', bold: true),
+            SailText.primary13('Data from Address', bold: true),
             Container(
               padding: const EdgeInsets.all(SailStyleValues.padding12),
               decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
               child: SailText.primary12(result.dataJson, monospace: true, overflow: TextOverflow.visible),
             ),
-            _CheckLine(
-              ok: result.matches,
-              text: result.matches
-                  ? 'This data hashes to the commitment on the chain.'
-                  : 'This data does not match the commitment on the chain.',
-            ),
+            _CheckLine(ok: result.matches, text: _matchText(result)),
           ],
         );
       },
     );
   }
 }
+
+String _matchText(ResolveCommitResult result) => result.matches
+    ? 'This data hashes to the commitment on the chain.'
+    : 'This data does not match the commitment on the chain.';
 
 class _CheckLine extends StatelessWidget {
   final bool ok;
@@ -668,7 +649,9 @@ class _CheckLine extends StatelessWidget {
         SailSVG.fromAsset(ok ? SailSVGAsset.check : SailSVGAsset.x, color: color, width: 14),
         const SizedBox(width: SailStyleValues.padding08),
         Expanded(
-          child: SailText.primary12(text, color: color, overflow: TextOverflow.visible),
+          child: theme.isClassic
+              ? SailText.primary12(text, color: color, overflow: TextOverflow.visible)
+              : ModernText(text, size: 14, color: color, maxLines: 10),
         ),
       ],
     );
@@ -820,10 +803,30 @@ class BitnamesViewModel extends BaseViewModel {
     }).toList();
   }
 
-  List<BitnameEntry> get myEntries => _search(
-    provider.entries.where((entry) => provider.ownedHashes.contains(entry.hash)).toList(),
-    mySearchController.text,
-  );
+  List<BitnameEntry> get myEntries => ownedEntries(mySearchController.text);
+
+  /// The BitNames of the wallet that match [query].
+  List<BitnameEntry> ownedEntries(String query) =>
+      _search(provider.entries.where((entry) => provider.ownedHashes.contains(entry.hash)).toList(), query);
+
+  /// Tells if the chain has [name]. Null while there is no name or no list.
+  String? stateOf(String name) {
+    if (name.trim().isEmpty || !provider.initialized) {
+      return null;
+    }
+    final hash = bitnameHash(name.trim());
+    return provider.entries.any((entry) => entry.hash == hash) ? 'Registered' : 'Not registered';
+  }
+
+  void setUseEncryptionKey(bool value) {
+    useEncryptionKey = value;
+    notifyListeners();
+  }
+
+  void setUseSigningKey(bool value) {
+    useSigningKey = value;
+    notifyListeners();
+  }
 
   /// Opens [form] in the side panel.
   void openForm(BitnamesForm next) {
