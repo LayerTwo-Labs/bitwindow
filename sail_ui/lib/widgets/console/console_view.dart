@@ -36,6 +36,12 @@ class ConsoleEntry {
 
 enum EntryType { command, response, error }
 
+final consoleTime = DateFormat('HH:mm:ss');
+
+extension ConsoleEntries on List<ConsoleEntry> {
+  bool hasResponse(String requestId) => any((e) => e.requestId == requestId && e.type != EntryType.command);
+}
+
 /// Splits console input into arguments. A quote groups words and keeps the other quote character.
 /// An unquoted `{` or `[` starts a JSON span that runs to its matching closer, or to the end if it has none.
 @visibleForTesting
@@ -127,7 +133,7 @@ class ConsoleView extends StatefulWidget {
 class _ConsoleViewState extends State<ConsoleView> {
   static const _maxSuggestions = 40;
 
-  late final List<_Completion> _allCommands;
+  late final List<ConsoleCommand> _allCommands;
 
   /// The service the next command goes to. It sticks after a command runs, so
   /// a name no CLI claims still reaches the CLI the user last used.
@@ -142,7 +148,7 @@ class _ConsoleViewState extends State<ConsoleView> {
   int _historyIndex = -1;
   String _historySeed = '';
 
-  List<_Completion> _suggestions = const [];
+  List<ConsoleCommand> _suggestions = const [];
 
   List<ConsoleEntry> entries = [];
 
@@ -153,7 +159,7 @@ class _ConsoleViewState extends State<ConsoleView> {
 
     _allCommands = [
       for (final service in widget.services)
-        for (final command in service.commands) _Completion(command, service),
+        for (final command in service.commands) ConsoleCommand(command, service),
     ];
   }
 
@@ -381,8 +387,8 @@ class _ConsoleViewState extends State<ConsoleView> {
     return true;
   }
 
-  void _accept(_Completion completion) {
-    _setText('${completion.command} ');
+  void _accept(ConsoleCommand completion) {
+    _setText('${completion.name} ');
     setState(() {
       _suggestions = const [];
       // The user picked this row, so its service answers the command even when
@@ -394,7 +400,7 @@ class _ConsoleViewState extends State<ConsoleView> {
 
   /// Commands that match what the user typed, whole-prefix matches first. Only
   /// the first word completes — the rest of the line is arguments.
-  List<_Completion> _matches(String text) {
+  List<ConsoleCommand> _matches(String text) {
     if (text.contains(' ')) {
       return const [];
     }
@@ -403,10 +409,10 @@ class _ConsoleViewState extends State<ConsoleView> {
       return const [];
     }
 
-    final starts = <_Completion>[];
-    final holds = <_Completion>[];
+    final starts = <ConsoleCommand>[];
+    final holds = <ConsoleCommand>[];
     for (final completion in _allCommands) {
-      final lower = completion.command.toLowerCase();
+      final lower = completion.name.toLowerCase();
       if (lower == term) {
         continue;
       }
@@ -446,6 +452,22 @@ class _ConsoleViewState extends State<ConsoleView> {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
+    if (!theme.isClassic) {
+      return ModernConsole(
+        entries: entries,
+        scroll: _scrollController,
+        commands: _allCommands,
+        suggestions: _suggestions,
+        onCommand: _accept,
+        showServices: widget.services.length > 1,
+        service: _determineService(_firstWord(_controller.text)).name,
+        input: _controller,
+        focusNode: _inputFocus,
+        onKeyEvent: _handleKeyPress,
+        onChanged: _onChanged,
+        onSubmitted: _handleSubmitted,
+      );
+    }
 
     return Column(
       children: [
@@ -554,7 +576,7 @@ class _ConsoleViewState extends State<ConsoleView> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 children: [
-                  SailText.primary12(completion.command, monospace: true),
+                  SailText.primary12(completion.name, monospace: true),
                   if (widget.services.length > 1) ...[
                     const SizedBox(width: 8),
                     Container(
@@ -582,13 +604,8 @@ class _ConsoleViewState extends State<ConsoleView> {
 class ConsoleEntryWidget extends StatelessWidget {
   final ConsoleEntry entry;
   final List<ConsoleEntry> entries;
-  final _timeFormat = DateFormat('HH:mm:ss');
 
-  ConsoleEntryWidget({super.key, required this.entry, required this.entries});
-
-  bool _hasResponse(String requestId) => entries.any(
-    (e) => e.requestId == requestId && (e.type == EntryType.response || e.type == EntryType.error),
-  );
+  const ConsoleEntryWidget({super.key, required this.entry, required this.entries});
 
   @override
   Widget build(BuildContext context) {
@@ -642,13 +659,13 @@ class ConsoleEntryWidget extends StatelessWidget {
               children: [
                 const SailSpacing(SailStyleValues.padding08),
                 SailText.secondary13(
-                  _timeFormat.format(entry.timestamp),
+                  consoleTime.format(entry.timestamp),
                   color: theme.colors.textSecondary,
                   monospace: true,
                 ),
                 const SizedBox(width: 8),
                 if (entry.type == EntryType.command) ...[
-                  if (!_hasResponse(entry.requestId))
+                  if (!entries.hasResponse(entry.requestId))
                     SizedBox(
                       width: 12,
                       height: 12,
@@ -676,9 +693,9 @@ class ConsoleEntryWidget extends StatelessWidget {
 
 /// One command a console can complete, with the service that publishes it.
 /// Two CLIs can publish the same name, so the name alone names no service.
-class _Completion {
-  const _Completion(this.command, this.service);
+class ConsoleCommand {
+  const ConsoleCommand(this.name, this.service);
 
-  final String command;
+  final String name;
   final ConsoleService service;
 }
