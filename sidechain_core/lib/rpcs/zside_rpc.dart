@@ -209,7 +209,13 @@ class ZSideLive extends ZSideRPC {
     final unknownTime = DateTime.fromMillisecondsSinceEpoch(0);
     return CoreTransaction(
       address: '',
-      category: sats < 0 ? 'send' : 'receive',
+      category: tx.isDeposit
+          ? 'deposit'
+          : tx.isWithdrawal
+          ? 'withdrawal'
+          : sats < 0
+          ? 'send'
+          : 'receive',
       // The table converts satoshis to BTC.
       amount: sats.toDouble(),
       label: '',
