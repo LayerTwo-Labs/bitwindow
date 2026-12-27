@@ -108,7 +108,7 @@ void main() {
       matching: find.text(BitcoinUnit.btc.symbol),
     );
     expect(unit, findsOneWidget);
-    expect(tester.getRect(unit).right, lessThan(tester.getRect(_button('MAX')).left));
+    expect(tester.getRect(unit).right, lessThan(tester.getRect(_button('Max')).left));
   });
 
   testWidgets('on a desktop the address, the amount and the remove button share one row', (tester) async {

@@ -4,8 +4,8 @@ import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sidechain_core/bitcoin.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show PreviewSendOutput, PreviewSendResponse;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show PreviewSendOutput, PreviewSendResponse;
 
 void main() {
   group('summarySats', () {
@@ -34,7 +34,7 @@ void main() {
 
   group('feeTargetLabel', () {
     test('names each menu target', () {
-      expect(sendFeeTargets.map(feeTargetLabel), ['Next block', '3 blocks', '6 blocks']);
+      expect(sendFeeTargets.map(feeTargetLabel), ['Next Block', '3 Blocks', '6 Blocks']);
     });
 
     test('a typed fee reads Custom', () {
