@@ -3,18 +3,19 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
-import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/models/address_position.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/market_provider.dart';
-import 'package:truthcoin/truthcoin_module.dart';
+import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/routing/router.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:truthcoin/truthcoin_module.dart';
 import 'package:truthcoin/widgets/import_key_dialog.dart';
 import 'package:truthcoin/widgets/market_card.dart';
 import 'package:truthcoin/widgets/market_stat_tile.dart';
+import 'package:truthcoin/widgets/modern/modern_portfolio.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
 /// From this width the two tables sit side by side.
@@ -30,6 +31,8 @@ class PortfolioPage extends StatelessWidget {
       viewModelBuilder: () => PortfolioViewModel(),
       onViewModelReady: (model) => model.init(),
       builder: (context, model, child) {
+        if (!context.sailTheme.isClassic) return PortfolioView(model: model);
+
         final phone = SailStyleValues.phoneLayout(context);
         return QtPage(
           child: LayoutBuilder(
@@ -91,22 +94,22 @@ class _Header extends StatelessWidget {
             : '${model.headlineAddress} · ${model.addresses.length} addresses',
         stats: [
           HeadStat(
-            label: 'Portfolio value',
+            label: 'Portfolio Value',
             value: formatter.formatSats(model.totalValueSats),
             caption: 'value of every open share',
           ),
           HeadStat(
-            label: 'Open positions',
+            label: 'Open Positions',
             value: '${model.positions.length}',
             caption: 'across ${model.activeMarkets} markets',
           ),
           HeadStat(
-            label: 'Pays at most',
+            label: 'Pays at Most',
             value: formatter.formatSats(model.maxPayoutSats),
             caption: 'if your best outcome wins in each market',
           ),
           HeadStat(
-            label: 'Your markets',
+            label: 'Your Markets',
             value: '${model.yourMarkets.length}',
             caption: 'markets that you created',
           ),
@@ -114,7 +117,7 @@ class _Header extends StatelessWidget {
         menuItems: () => [
           menuItem('Refresh', () => unawaited(model.load())),
           menuItem('Markets', () => model.openMarkets(context)),
-          menuItem('Import private key', () => unawaited(model.importKey(context))),
+          menuItem('Import Private Key', () => unawaited(model.importKey(context))),
         ],
       ),
     );
@@ -181,22 +184,22 @@ class _StatTiles extends StatelessWidget {
       builder: (context, _) => MarketStatTileRow(
         tiles: [
           MarketStatTile(
-            label: 'Portfolio value',
+            label: 'Portfolio Value',
             value: formatter.formatSats(model.totalValueSats),
             caption: 'value of every open share',
           ),
           MarketStatTile(
-            label: 'Open positions',
+            label: 'Open Positions',
             value: '${model.positions.length}',
             caption: 'across ${model.activeMarkets} markets',
           ),
           MarketStatTile(
-            label: 'Pays at most',
+            label: 'Pays at Most',
             value: formatter.formatSats(model.maxPayoutSats),
             caption: 'if your best outcome wins in each market',
           ),
           MarketStatTile(
-            label: 'Your markets',
+            label: 'Your Markets',
             value: '${model.yourMarkets.length}',
             caption: 'markets that you created',
           ),
@@ -233,7 +236,7 @@ class _PositionsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             SailText.primary15(model.loadError!),
-            SailButton(plainLabel: true, label: 'Try again', small: true, onPressed: () async => model.load()),
+            SailButton(plainLabel: true, label: 'Try Again', small: true, onPressed: () async => model.load()),
           ],
         ),
       );
@@ -249,7 +252,7 @@ class _PositionsCard extends StatelessWidget {
             SailText.secondary15('You hold no share yet'),
             SailButton(
               plainLabel: true,
-              label: 'Open the markets',
+              label: 'Open the Markets',
               small: true,
               onPressed: () async => model.openMarkets(context),
             ),
@@ -259,32 +262,30 @@ class _PositionsCard extends StatelessWidget {
     }
 
     return SailCard(
-      title: 'Open positions',
+      title: 'Open Positions',
       bottomPadding: false,
       child: ListenableBuilder(
         listenable: formatter,
         builder: (context, _) => SailTable(
-          getRowId: (index) =>
-              '${model.positions[index].address}-${model.positions[index].position.marketId}-'
-              '${model.positions[index].position.outcomeIndex}',
+          getRowId: (index) => model.positions[index].id,
           headerBuilder: (context) => const [
             SailTableHeaderCell(name: 'Market'),
             SailTableHeaderCell(name: 'Outcome'),
             SailTableHeaderCell(name: 'Shares'),
             SailTableHeaderCell(name: 'Price'),
             SailTableHeaderCell(name: 'Value'),
-            SailTableHeaderCell(name: 'Pays if it wins'),
+            SailTableHeaderCell(name: 'Pays If It Wins'),
             SailTableHeaderCell(name: 'Address'),
           ],
           onDoubleTap: (rowId) {
             final holder = model.positions.firstWhere(
-              (h) => '${h.address}-${h.position.marketId}-${h.position.outcomeIndex}' == rowId,
+              (h) => h.id == rowId,
             );
             unawaited(model.openMarket(holder.position.marketId, holder.position.outcomeIndex));
           },
           contextMenuItems: (rowId) {
             final holder = model.positions.firstWhere(
-              (h) => '${h.address}-${h.position.marketId}-${h.position.outcomeIndex}' == rowId,
+              (h) => h.id == rowId,
             );
             return [
               menuItem(
@@ -325,7 +326,7 @@ class _YourMarketsCard extends StatelessWidget {
     final markets = model.yourMarkets;
 
     return SailCard(
-      title: 'Your markets',
+      title: 'Your Markets',
       subtitle: 'Markets that you created.',
       error: model.marketsError,
       bottomPadding: false,
@@ -458,28 +459,15 @@ class PortfolioViewModel extends BaseViewModel {
     await _marketProvider.loadMarketPrices(refresh: true);
     marketsError = _marketProvider.error ?? _marketProvider.priceError;
 
-    final collected = <AddressPosition>[];
-    final marketIds = <String>{};
-    var value = 0;
-
-    for (final address in addresses) {
-      try {
-        final response = await _rpc.marketPositions(address: address);
-        final holdings = UserHoldings.fromJson(response);
-        for (final position in holdings.positions) {
-          collected.add(AddressPosition(address, position));
-          marketIds.add(position.marketId);
-        }
-        value += holdings.totalValueSats;
-      } catch (e) {
-        _fail('Failed to load the positions of $address: $e');
-        return;
-      }
+    try {
+      final read = await readPositions(_rpc, addresses);
+      positions = read.positions;
+      totalValueSats = read.valueSats;
+      activeMarkets = positions.map((holder) => holder.position.marketId).toSet().length;
+    } on PositionsUnread catch (e) {
+      _fail(e.message);
+      return;
     }
-
-    positions = collected..sort((a, b) => b.position.currentValueSats.compareTo(a.position.currentValueSats));
-    activeMarkets = marketIds.length;
-    totalValueSats = value;
 
     isLoading = false;
     notifyListeners();
