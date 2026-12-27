@@ -21,7 +21,7 @@ import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as 
 enum RegtestTab {
   basic('Basic'),
   thunder('Thunder'),
-  zside('zSide'),
+  zside('ZSide'),
   bitnames('BitNames'),
   truthcoin('Truthcoin'),
   coinshift('CoinShift');
@@ -65,13 +65,13 @@ enum RegtestScript {
     RegtestTab.thunder,
   ),
   activateZSide(
-    'Activate zSide',
-    'Propose and activate zSide (slot 98), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
+    'Activate ZSide',
+    'Propose and activate ZSide (slot 98), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.zside,
   ),
   zSideRoundTrip(
-    'zSide: Deposit, Shield, Deshield',
-    'Deposit 0.21 ECX to zSide, shield 0.10, send 0.01 to a new shielded address, deshield 0.02, '
+    'ZSide: Deposit, Shield, Deshield',
+    'Deposit 0.21 ECX to ZSide, shield 0.10, send 0.01 to a new shielded address, deshield 0.02, '
         'then withdraw 0.05 ECX back.',
     RegtestTab.zside,
   ),
@@ -161,7 +161,7 @@ class RegtestChain {
   );
   static const zside = RegtestChain(
     name: 'zside',
-    title: 'zSide',
+    title: 'ZSide',
     slot: 98,
     binary: BinaryType.BINARY_TYPE_ZSIDE,
   );
@@ -278,6 +278,11 @@ abstract class RegtestScriptsBackend {
 
 class _Cancelled implements Exception {}
 
+bool get _classic => SailApp.activeStyle == SailThemeStyle.classic;
+
+/// Where the user finds [page], as the menu of the style shows it.
+String _place(String menu, String page) => '${_classic ? menu : 'More'} > $page';
+
 /// Runs the regtest scripts, one at a time, holding the regtest miner meanwhile.
 class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   static const chunkBlocks = 100;
@@ -377,7 +382,10 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _mine5000();
         case RegtestScript.continuousBlocks:
           _miner.pointAtAutoMine(continuousBlockSeconds);
-          _log('Network > Mining is set to find a block every $continuousBlockSeconds seconds; tick the box to start');
+          _log(
+            '${_place('Network', 'Mining')} is set to find a block every $continuousBlockSeconds seconds; '
+            '${_classic ? 'tick the box' : 'turn on the switch'} to start',
+          );
         case RegtestScript.deniability:
           await _deniability();
         case RegtestScript.multisigLounge:
@@ -585,7 +593,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
       hops = done;
       _log('Hop $hops of $denialHops done');
       if (hops >= denialHops) {
-        _log('The coin went through $denialHops hops; see Send/Receive > Deniability');
+        _log('The coin went through $denialHops hops; see ${_place('Send/Receive', 'Deniability')}');
         return;
       }
     }
@@ -613,7 +621,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     final spend = await _api.spendMultisig(walletId, group.id, main, multisigSpendSats);
     _log('Spent ${_btc(multisigSpendSats)} ECX from the group to $main with 2 of 3 signatures ($spend)');
     await _mine(1);
-    _log('Mined the spend; see Send/Receive > Multisig Lounge');
+    _log('Mined the spend; see ${_place('Send/Receive', 'Multisig Lounge')}');
   }
 
   /// Stores [bitdriveNote] on chain, mines it, then reads it back.
@@ -625,7 +633,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     if (read != bitdriveNote) {
       throw Exception('read back "$read" instead of the note');
     }
-    _log('Read the note back from the chain; see Send/Receive > BitDrive');
+    _log('Read the note back from the chain; see ${_place('Send/Receive', 'BitDrive')}');
   }
 
   /// Withdraws [sats] to the mainchain wallet and mines until the bundle pays.
@@ -686,7 +694,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     await _withdraw(chain, zsideWithdrawSats);
 
     final end = await _api.zsidePools();
-    _log('zSide holds ${_btc(end.shieldedSats)} ECX shielded and ${_btc(end.transparentSats)} ECX transparent');
+    _log('ZSide holds ${_btc(end.shieldedSats)} ECX shielded and ${_btc(end.transparentSats)} ECX transparent');
   }
 
   /// BMMs one block at a time, at most 3, until [done] holds for the zSide pools.
@@ -698,7 +706,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
         return;
       }
     }
-    throw Exception('zSide did not $what');
+    throw Exception('ZSide did not $what');
   }
 
   /// BMMs until the newest zSide note can be spent.

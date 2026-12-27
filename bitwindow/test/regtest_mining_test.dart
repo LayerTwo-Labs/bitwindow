@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
+import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -229,9 +229,9 @@ void main() {
     await tester.pumpSailPage(const RegtestMiningTab());
 
     expect(find.text('You are in regtest mode, so you are the only miner.'), findsOneWidget);
-    expect(find.text('Automatically find a new block every'), findsOneWidget);
+    expect(find.text('Automatically Find a New Block Every'), findsOneWidget);
 
-    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Find next block'));
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Find Next Block'));
     await tester.pump();
     expect(mines.calls, [('bcrt1qme', 1)]);
 
