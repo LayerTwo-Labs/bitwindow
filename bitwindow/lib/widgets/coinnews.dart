@@ -8,6 +8,7 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
+import 'package:bitwindow/widgets/modern_story.dart';
 import 'package:bitwindow/widgets/pagination.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
@@ -46,14 +47,14 @@ List<SailDropdownItem<String>> topicDropdownItems(List<Topic> topics) {
       child: SailText.primary13(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     ),
   );
-  return [
-    for (final topic in topics)
-      item(
-        topic.topic,
-        topic.confirmed ? topicLabel(topic, topics) : '${topicLabel(topic, topics)} (pending)',
-      ),
-  ];
+  return [for (final MapEntry(:key, :value) in topicNames(topics).entries) item(key, value)];
 }
+
+/// The name of each of [topics] in a list of topics, by its identifier.
+Map<String, String> topicNames(List<Topic> topics) => {
+  for (final topic in topics)
+    topic.topic: topic.confirmed ? topicLabel(topic, topics) : '${topicLabel(topic, topics)} (pending)',
+};
 
 /// Selects one of [topics]. A long topic name ends in "…" at the width that the parent gives.
 class TopicDropdown extends StatelessWidget {
@@ -109,6 +110,25 @@ class CoinNewsView extends ViewModelWidget<CoinNewsViewModel> {
   @override
   Widget build(BuildContext context, CoinNewsViewModel viewModel) {
     final selectedTopicCount = viewModel.selectedTopicIds.length;
+    final search = SailTextField(hintText: 'Search coin news...', controller: viewModel.searchController);
+    // A Modern page is too narrow for the three controls on one line.
+    final stacked = !context.sailTheme.isClassic;
+    final controls = [
+      if (viewModel.topics.isNotEmpty)
+        SailMultiSelectDropdown(
+          selectedCountText: selectedTopicCount == 1 ? '1 topic' : '$selectedTopicCount topics',
+          items: topicDropdownItems(viewModel.topics),
+          selectedValues: viewModel.selectedTopicIds,
+          onSelected: viewModel.toggleTopic,
+          searchPlaceholder: 'Select topics..',
+        ),
+      SailButton(
+        label: 'Broadcast',
+        onPressed: viewModel.topics.isNotEmpty && viewModel.selectedTopicIds.isNotEmpty
+            ? () => displayBroadcastNewsDialog(context, topic: viewModel.broadcastTopic)
+            : null,
+      ),
+    ];
     return SailCard(
       title: 'Coin News',
       titleTooltip: 'Stay up-to-date on the latest world developments',
@@ -125,30 +145,19 @@ class CoinNewsView extends ViewModelWidget<CoinNewsViewModel> {
               spacing: 0,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SailRow(
-                  spacing: SailStyleValues.padding16,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    Expanded(
-                      child: SailTextField(hintText: 'Search coin news...', controller: viewModel.searchController),
-                    ),
-                    if (viewModel.topics.isNotEmpty)
-                      SailMultiSelectDropdown(
-                        selectedCountText: selectedTopicCount == 1 ? '1 topic' : '$selectedTopicCount topics',
-                        items: topicDropdownItems(viewModel.topics),
-                        selectedValues: viewModel.selectedTopicIds,
-                        onSelected: viewModel.toggleTopic,
-                        searchPlaceholder: 'Select topics..',
-                      ),
-                    SailButton(
-                      label: 'Broadcast',
-                      onPressed: viewModel.topics.isNotEmpty && viewModel.selectedTopicIds.isNotEmpty
-                          ? () => displayBroadcastNewsDialog(context, topic: viewModel.broadcastTopic)
-                          : null,
-                    ),
-                  ],
-                ),
+                if (stacked) ...[search, const SailSpacing(SailStyleValues.padding08)],
+                if (stacked)
+                  Wrap(spacing: SailStyleValues.padding16, runSpacing: SailStyleValues.padding08, children: controls)
+                else
+                  SailRow(
+                    spacing: SailStyleValues.padding16,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      Expanded(child: search),
+                      ...controls,
+                    ],
+                  ),
                 const SailSpacing(16),
                 if (viewModel.noTopics)
                   const NoNewsTopics()
@@ -353,7 +362,7 @@ class _LargeColumn extends StatelessWidget {
           spacing: SailStyleValues.padding04,
           mainAxisSize: MainAxisSize.min,
           children: [
-            SailText.primary15('Nothing here yet', bold: true),
+            SailText.primary15('Nothing Here Yet', bold: true),
             SailText.secondary12('Broadcast a story to start the feed.'),
           ],
         ),
@@ -1031,7 +1040,7 @@ class CoinNewsTable extends StatelessWidget {
                   const SailTableHeaderCell(name: 'Date'),
                   const SailTableHeaderCell(name: 'Topic'),
                   const SailTableHeaderCell(name: 'Title'),
-                  const SailTableHeaderCell(name: 'Read time'),
+                  const SailTableHeaderCell(name: 'Read Time'),
                 ],
               ],
               rowBuilder: (context, row, selected) {
@@ -1092,7 +1101,7 @@ class CoinNewsTable extends StatelessWidget {
                         final network = GetIt.I.get<BitcoinConfProvider>().network;
                         await openUrl(Uri.parse(mempoolTxUrl(news.txid, network)));
                       },
-                      child: SailText.primary12('View on chain'),
+                      child: SailText.primary12('View on Chain'),
                     ),
                 ];
               },
@@ -1104,27 +1113,10 @@ class CoinNewsTable extends StatelessWidget {
   }
 }
 
-/// Opens [news] in a Coin News dialog in the modern look, and in the Coin News window in the classic look.
+/// Opens [news] beside the page in the Modern look, and in the Coin News window in the Classic look.
 void showCoinNewsArticle(BuildContext context, CoinNews news) {
-  if (SailTheme.of(context).style == SailThemeStyle.bitwindowV2) {
-    unawaited(
-      showSailDialog<void>(
-        context: context,
-        builder: (context) => SailModal(
-          key: const Key('coin_news_dialog'),
-          constraints: const BoxConstraints(maxWidth: 960),
-          // A SailDialog scrolls its body, so a short window put the composer below the edge.
-          child: SailCard(
-            title: 'Coin News',
-            withCloseButton: true,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 640),
-              child: CoinNewsWindow(story: storyKey(news)),
-            ),
-          ),
-        ),
-      ),
-    );
+  if (!SailTheme.of(context).isClassic) {
+    unawaited(showStoryPanel(context, news));
     return;
   }
   unawaited(GetIt.I.get<WindowProvider>().open(SubWindowTypes.coinNews, arguments: {'story': storyKey(news)}));
@@ -1139,6 +1131,14 @@ class NoNewsTopics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!SailTheme.of(context).isClassic) {
+      return Column(
+        children: [
+          const ModernEmpty('No news topics'),
+          if (withAction) ModernLink('Manage Topics', onTap: () => displayCreateTopicDialog(context)),
+        ],
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding16),
       child: Center(
@@ -1147,7 +1147,7 @@ class NoNewsTopics extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SailText.secondary13('No news topics'),
+            SailText.secondary13('No News Topics'),
             if (withAction) const ManageTopicsButton(),
           ],
         ),

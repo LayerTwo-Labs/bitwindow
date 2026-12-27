@@ -47,7 +47,7 @@ void main() {
   testWidgets('the Coin News card shows the identifier of the selected topic', (tester) async {
     await loadBundledFonts();
     final model = FeeCoinNewsLargeViewModel();
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       ViewModelBuilder<FeeCoinNewsLargeViewModel>.reactive(
         viewModelBuilder: () => model,
         builder: (context, model, child) => const FeeCoinNewsLargeView(),
@@ -70,7 +70,7 @@ void main() {
     await loadBundledFonts();
     final model = CoinNewsViewModel();
     await model.setSelectedTopics([firstId, secondId]);
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       ViewModelBuilder<CoinNewsViewModel>.reactive(
         viewModelBuilder: () => model,
         builder: (context, model, child) => const CoinNewsView(),
@@ -87,6 +87,49 @@ void main() {
 
     expect(model.selectedTopicIds, [secondId]);
     expect(find.text('1 topic'), findsOneWidget);
+  });
+
+  testWidgets('the half card has room for the search in Modern', (tester) async {
+    await loadBundledFonts();
+    final model = CoinNewsViewModel();
+    await model.setSelectedTopics([firstId, secondId]);
+    await tester.pumpSailPage(
+      style: SailThemeStyle.bitwindowV2,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 340,
+          child: ViewModelBuilder<CoinNewsViewModel>.reactive(
+            viewModelBuilder: () => model,
+            builder: (context, model, child) => const CoinNewsView(),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final search = find.byWidgetPredicate((w) => w is SailTextField && w.hintText == 'Search coin news...');
+    expect(tester.getSize(search).width, greaterThan(200));
+  });
+
+  testWidgets('the topics and Broadcast fit a card of 210 px in Modern', (tester) async {
+    await loadBundledFonts();
+    final model = CoinNewsViewModel();
+    await model.setSelectedTopics([firstId, secondId]);
+    await tester.pumpSailPage(
+      style: SailThemeStyle.bitwindowV2,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 210,
+          child: ViewModelBuilder<CoinNewsViewModel>.reactive(
+            viewModelBuilder: () => model,
+            builder: (context, model, child) => const CoinNewsView(),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Broadcast'), findsOneWidget);
   });
 
   group('a topic with the name of another topic', () {
@@ -112,7 +155,7 @@ void main() {
     testWidgets('the window picker and title tell the two topics apart', (tester) async {
       await loadBundledFonts();
       await GetIt.I<ClientSettings>().setValue(FeeTopicSetting('coin_news_window_topic').withValue(copyId));
-      await tester.pumpSailPage(const SizedBox(width: 900, height: 660, child: CoinNewsWindow()));
+      await tester.pumpClassicPage(const SizedBox(width: 900, height: 660, child: CoinNewsWindow()));
       await tester.pumpAndSettle();
 
       expect(find.text('$copyId · US Weekly'), findsNWidgets(2));
@@ -127,7 +170,7 @@ void main() {
 
     testWidgets('the window story names the identifier of its topic', (tester) async {
       await loadBundledFonts();
-      await tester.pumpSailPage(
+      await tester.pumpClassicPage(
         SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: storyKey(_story(copyId, 'Copy story')))),
       );
       await tester.pumpAndSettle();
@@ -138,7 +181,7 @@ void main() {
     testWidgets('the topic column of the news table tells the two topics apart', (tester) async {
       await loadBundledFonts();
       final provider = GetIt.I<NewsProvider>();
-      await tester.pumpSailPage(
+      await tester.pumpClassicPage(
         SizedBox(
           width: 900,
           height: 400,

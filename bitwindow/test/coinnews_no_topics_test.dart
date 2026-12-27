@@ -60,7 +60,7 @@ void main() {
     await loadBundledFonts();
     final provider = GetIt.I.get<NewsProvider>();
     await tester.runAsync(provider.fetch);
-    await tester.pumpSailPage(child);
+    await tester.pumpClassicPage(child);
     await tester.pumpAndSettle();
     return provider;
   }
@@ -108,14 +108,14 @@ void main() {
   testWidgets('with no topics the large card shows no picker, no table and one Manage Topics', (tester) async {
     final provider = await pumpRead(tester, feeLarge());
 
-    expect(find.text('No news topics'), findsNWidgets(2));
+    expect(find.text('No News Topics'), findsNWidgets(2));
     expect(find.text('Manage Topics'), findsOneWidget);
     expect(find.byType(SailDropdownButton<String>), findsNothing);
     expect(find.byType(FeeCoinNewsTable), findsNothing);
     expect(button(tester, 'Broadcast News').onPressed, isNull);
 
     await serve(tester, provider, [usWeekly, japanWeekly]);
-    expect(find.text('No news topics'), findsNothing);
+    expect(find.text('No News Topics'), findsNothing);
     expect(find.byType(SailDropdownButton<String>), findsNWidgets(2));
     expect(find.byType(FeeCoinNewsTable), findsNWidgets(2));
     expect(button(tester, 'Broadcast News').onPressed, isNotNull);
@@ -146,16 +146,16 @@ void main() {
     expect(find.byType(SailMultiSelectDropdown), findsNothing);
     expect(button(tester, 'Broadcast').onPressed, isNull);
 
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       ViewModelBuilder<CoinNewsLargeViewModel>.reactive(
         viewModelBuilder: () => CoinNewsLargeViewModel(),
         builder: (context, model, child) => const CoinNewsLargeView(),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No news topics'), findsNWidgets(2));
+    expect(find.text('No News Topics'), findsNWidgets(2));
     expect(find.text('Manage Topics'), findsOneWidget);
-    expect(find.text('Nothing here yet'), findsNothing);
+    expect(find.text('Nothing Here Yet'), findsNothing);
   });
 
   testWidgets('Manage Topics opens the subscriptions', (tester) async {
@@ -169,12 +169,12 @@ void main() {
   testWidgets('the broadcast dialog with no topics selects the topic of a later read', (tester) async {
     final provider = await pumpRead(tester, const BroadcastNewsView());
 
-    expect(find.text('No news topics'), findsOneWidget);
+    expect(find.text('No News Topics'), findsOneWidget);
     expect(find.text('Manage Topics'), findsOneWidget);
-    expect(find.text('Select a topic'), findsNothing);
+    expect(find.text('Select a Topic'), findsNothing);
 
     await serve(tester, provider, [usWeekly]);
-    expect(find.text('No news topics'), findsNothing);
+    expect(find.text('No News Topics'), findsNothing);
     expect(find.text('US Weekly'), findsOneWidget);
   });
 
