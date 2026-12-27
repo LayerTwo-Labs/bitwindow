@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show CoinOrder, PreviewSendResponse;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show CoinOrder, PreviewSendResponse;
 
 /// Fee rate in ${activeTicker.feeRate} for a confirmation target in blocks, from the backend of [walletId]: its
 /// Bitcoin Core node, or the chain source of an electrum wallet. Null when that backend has no estimate.
