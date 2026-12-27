@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/log_window.dart';
+import 'package:bitwindow/models/move_model.dart' show moveChainOf;
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/sidechains/activity_tab.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
@@ -11,15 +13,20 @@ import 'package:bitwindow/pages/sidechains/withdrawals_tab.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
+import 'package:bitwindow/widgets/modern_drivechain_page.dart';
+import 'package:bitwindow/widgets/modern_l1_gate.dart';
+import 'package:bitwindow/widgets/modern_move.dart' show showMove;
 import 'package:bitwindow/widgets/network_unavailable_body.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:bitwindow/widgets/starters_tab.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 import 'package:sail_ui/pages/router.gr.dart' show BitcoinConfEditorRoute;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 
 /// The slot the Sidechains tab shows. Falls back to the first active slot.
 final ValueNotifier<int?> selectedSidechainSlot = ValueNotifier<int?>(null);
@@ -30,8 +37,54 @@ final ValueNotifier<int> sidechainSubtab = ValueNotifier<int>(0);
 /// The subtabs of the Sidechains tab, in order.
 const List<String> sidechainSubtabs = ['Make Deposits', 'See Withdrawals', 'Activity', 'Fast Withdrawal', 'Starters'];
 
-/// Shows the Sidechains tab of the main window.
-Future<void> showSidechainsTab() => GetIt.I.get<AppRouter>().navigate(const SidechainsRoute());
+/// Shows the Sidechains tab of the main window, at the chain and the bundle of [request].
+Future<void> showSidechainsTab([DrivechainRequest? request]) async {
+  final windows = GetIt.I.isRegistered<SidechainWindows>() ? GetIt.I.get<SidechainWindows>() : null;
+  if (windows != null && !windows.isMain) {
+    return windows.showSidechains(request);
+  }
+  request?.apply();
+  if (GetIt.I.isRegistered<ChainRail>()) {
+    GetIt.I.get<ChainRail>().showL1();
+  }
+  await GetIt.I.get<AppRouter>().navigate(const SidechainsRoute());
+}
+
+/// The slot that the Drivechain page shows alone. Null shows every chain.
+final drivechainFilter = ValueNotifier<int?>(null);
+
+/// Shows the Drivechain page with the events of every chain, or of the chain in [slot].
+Future<void> showDrivechain({int? slot}) => showSidechainsTab(DrivechainRequest(slot: slot));
+
+/// What the Drivechain page shows: the events of the chain in [slot] or of every chain, and beside them the bundles of
+/// [bundleSlot], or only its bundle [m6id].
+class DrivechainRequest {
+  final int? slot;
+  final int? bundleSlot;
+  final String? m6id;
+
+  const DrivechainRequest({this.slot, this.bundleSlot, this.m6id});
+
+  factory DrivechainRequest.fromJson(Map<String, dynamic> json) => DrivechainRequest(
+    slot: json['slot'] as int?,
+    bundleSlot: json['bundleSlot'] as int?,
+    m6id: json['m6id'] as String?,
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (slot != null) 'slot': slot,
+    if (bundleSlot != null) 'bundleSlot': bundleSlot,
+    if (m6id != null) 'm6id': m6id,
+  };
+
+  /// Sets what the Drivechain page of this window shows.
+  void apply() {
+    drivechainFilter.value = slot;
+    if (bundleSlot case final slot?) {
+      bundleRequest.value = (slot: slot, m6id: m6id);
+    }
+  }
+}
 
 /// Shows [subtab] of the Sidechains tab with [slot] selected when it is active.
 Future<void> showSidechainSubtab(String subtab, int slot, {String? highlight}) async {
@@ -43,9 +96,22 @@ Future<void> showSidechainSubtab(String subtab, int slot, {String? highlight}) a
   await showSidechainsTab();
 }
 
-/// Shows the bundle [m6id] of [slot] in See Withdrawals.
-Future<void> showSidechainWithdrawals(int slot, String m6id) =>
-    showSidechainSubtab('See Withdrawals', slot, highlight: m6id);
+/// The withdrawal bundles that the Drivechain page opens beside it: those of a slot, or one of them.
+final bundleRequest = ValueNotifier<({int slot, String? m6id})?>(null);
+
+/// Shows the withdrawal bundles of [slot], or the bundle [m6id] of the slot.
+Future<void> showSidechainWithdrawals(int slot, [String? m6id]) {
+  if (SailApp.activeStyle == SailThemeStyle.classic) {
+    return showSidechainSubtab('See Withdrawals', slot, highlight: m6id);
+  }
+  final windows = GetIt.I.isRegistered<SidechainWindows>() ? GetIt.I.get<SidechainWindows>() : null;
+  final fromChain =
+      (windows != null && !windows.isMain) ||
+      (GetIt.I.isRegistered<ChainRail>() && GetIt.I.get<ChainRail>().chain != null);
+  return showSidechainsTab(
+    DrivechainRequest(slot: fromChain ? slot : drivechainFilter.value, bundleSlot: slot, m6id: m6id),
+  );
+}
 
 /// The Sidechains tab: the slot list and the subtabs of the selected slot.
 @RoutePage()
@@ -69,10 +135,41 @@ class SidechainsTab extends ViewModelWidget<SidechainsViewModel> {
 
   @override
   Widget build(BuildContext context, SidechainsViewModel viewModel) {
+    final hashWarning = viewModel.hashMismatchWarning;
+    if (!context.sailTheme.isClassic) {
+      final error = viewModel.loading ? null : viewModel.error('sidechain');
+      final gate = !viewModel.networkSupportsSidechains
+          ? SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: modernGap,
+                children: networkNoticeCards(context, sidechainsNotice),
+              ),
+            )
+          : viewModel.l1Gate != L1Gate.ready
+          ? ModernL1Gate(model: viewModel)
+          : null;
+      return ModernDrivechainPage(
+        gate: gate,
+        notices: [
+          if (hashWarning != null)
+            ModernCard(child: ModernCardError('${hashMismatchLine(hashWarning)}. $hashMismatchHelp')),
+          if (gate == null && error != null) ...[
+            ModernCardError('$error'),
+            ModernConnectionActions(onRetry: viewModel.refetchSidechains),
+          ],
+          if (gate == null && (viewModel.loading || !viewModel.canStartSidechains))
+            ModernText(
+              viewModel.loading ? 'Enforcer is initializing...' : 'This platform has no sidechain build.',
+              size: 14,
+              color: context.sailTheme.colors.textSecondary,
+            ),
+        ],
+      );
+    }
     if (!viewModel.networkSupportsSidechains) {
       return const _NetworkUnavailableCard();
     }
-    final hashWarning = viewModel.hashMismatchWarning;
     final Widget content = viewModel.l1Gate != L1Gate.ready ? const _L1RequiredCard() : const SidechainsBody();
     if (hashWarning == null) {
       return content;
@@ -88,6 +185,33 @@ class SidechainsTab extends ViewModelWidget<SidechainsViewModel> {
   }
 }
 
+const NetworkNotice sidechainsNotice = (
+  heading: 'Unlock Sidechains with BIP300',
+  intro:
+      'Sidechains are only available on Drivechain-enabled networks (eCash and Signet). '
+      'These networks implement BIP300, which enables trustless two-way pegged sidechains.',
+  sections: [
+    (
+      'What Are Sidechains?',
+      'Sidechains allow you to move your Bitcoin to separate blockchains with different features, '
+          'while maintaining the security and scarcity of Bitcoin. Think of them as Bitcoin-backed '
+          'altcoins that you can freely move between.',
+    ),
+    (
+      'How to Enable Sidechains',
+      '1. Go to Settings\n'
+          '2. Switch to "eCash" or "Signet" network\n'
+          '3. Restart BitWindow\n'
+          '4. Return to this tab to activate sidechains',
+    ),
+    (
+      'Learn More',
+      'BIP300 (Hashrate Escrows) and BIP301 (Blind Merged Mining) enable true sidechain functionality. '
+          'Visit drivechain.info to learn more about how Drivechain works and why it matters for Bitcoin.',
+    ),
+  ],
+);
+
 class _NetworkUnavailableCard extends StatelessWidget {
   const _NetworkUnavailableCard();
 
@@ -96,31 +220,10 @@ class _NetworkUnavailableCard extends StatelessWidget {
     return SailCard(
       title: 'Sidechains',
       subtitle: 'Not available on this network',
-      child: const NetworkUnavailableBody(
-        heading: 'Unlock Sidechains with BIP300',
-        intro:
-            'Sidechains are only available on Drivechain-enabled networks (eCash and Signet). '
-            'These networks implement BIP300, which enables trustless two-way pegged sidechains.',
-        sections: [
-          (
-            'What are Sidechains?',
-            'Sidechains allow you to move your Bitcoin to separate blockchains with different features, '
-                'while maintaining the security and scarcity of Bitcoin. Think of them as Bitcoin-backed '
-                'altcoins that you can freely move between.',
-          ),
-          (
-            'How to Enable Sidechains',
-            '1. Go to Settings\n'
-                '2. Switch to "eCash" or "Signet" network\n'
-                '3. Restart BitWindow\n'
-                '4. Return to this tab to activate sidechains',
-          ),
-          (
-            'Learn More',
-            'BIP300 (Hashrate Escrows) and BIP301 (Blind Merged Mining) enable true sidechain functionality. '
-                'Visit drivechain.info to learn more about how Drivechain works and why it matters for Bitcoin.',
-          ),
-        ],
+      child: NetworkUnavailableBody(
+        heading: sidechainsNotice.heading,
+        intro: sidechainsNotice.intro,
+        sections: sidechainsNotice.sections,
       ),
     );
   }
@@ -139,7 +242,7 @@ class SidechainsBody extends ViewModelWidget<SidechainsViewModel> {
     final list = SailSkeletonizer(
       description: 'Waiting for enforcer to become available..',
       enabled: viewModel.loading,
-      child: SidechainSlotList(showInactive: !phone, nodeButtons: context.sailTheme.isClassic),
+      child: SidechainSlotList(showInactive: !phone, nodeButtons: true),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -242,7 +345,7 @@ class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
   }
 }
 
-/// One line about the selected slot: its name, node state, balance and node buttons.
+/// One line about the selected slot: its name, node state and balance.
 class SidechainHeader extends ViewModelWidget<SidechainsViewModel> {
   final int slot;
 
@@ -259,13 +362,8 @@ class SidechainHeader extends ViewModelWidget<SidechainsViewModel> {
     final progress = binary == null ? null : viewModel._downloadProgressFor(binary);
     final status = viewModel.statusFor(slot);
     final balance = viewModel.yourBalance(slot);
-    // Classic shows the node buttons in the slot list.
-    final classic = context.sailTheme.isClassic;
-    final action = classic ? null : viewModel.sidechainWidget(context, slot);
-    final appRun = classic || action != null ? null : viewModel.appRunButton(slot);
-    final running = !classic && binary != null && viewModel._binaryProvider.isSidechainUp(binary);
 
-    final details = SailRow(
+    return SailRow(
       spacing: SailStyleValues.padding12,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
@@ -289,7 +387,7 @@ class SidechainHeader extends ViewModelWidget<SidechainsViewModel> {
         if (binary != null && binary.updateAvailable && progress == null)
           SailButton(
             key: ValueKey('update_slot_${binary.slot}_${binary.name}'),
-            label: 'Update available',
+            label: 'Update Available',
             variant: ButtonVariant.link,
             textColor: context.sailTheme.colors.textSecondary,
             padding: EdgeInsets.zero,
@@ -300,30 +398,6 @@ class SidechainHeader extends ViewModelWidget<SidechainsViewModel> {
             listenable: formatter,
             builder: (context, _) =>
                 SailText.secondary12('Your balance ${formatter.formatBTC(balance.confirmed)}', maxLines: 1),
-          ),
-      ],
-    );
-
-    return SailRow(
-      spacing: SailStyleValues.padding12,
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        Expanded(child: details),
-        ?action,
-        if (appRun != null)
-          SailButton(
-            label: appRun.label,
-            variant: ButtonVariant.outline,
-            small: true,
-            loading: appRun.run == null,
-            onPressed: appRun.run,
-          )
-        else if (running)
-          SailButton(
-            key: ValueKey('open_slot_${binary.slot}_${binary.name}'),
-            label: 'Open',
-            variant: ButtonVariant.outline,
-            onPressed: () => openSidechain(binary),
           ),
       ],
     );
@@ -361,13 +435,28 @@ L1Gate resolveL1Gate({
 }
 
 /// Names the networks that serve sidechains in light mode.
-@visibleForTesting
 String lightSidechainNetworksLine(List<String> networks) {
   if (networks.isEmpty) {
     return 'No network hosts an enforcer yet, so light mode serves sidechains nowhere.';
   }
   return 'Light mode serves sidechains on ${networks.join(', ')}.';
 }
+
+/// Why the sidechains wait for the L1.
+String l1GateTitle(L1Gate gate) => switch (gate) {
+  L1Gate.unavailable => 'Sidechains Are Unavailable in Light Mode',
+  L1Gate.stopped => 'The Enforcer Connection Is Not Ready',
+  L1Gate.starting => 'The Enforcer Connection Starts',
+  _ => 'The Enforcer Sync Is Not Complete',
+};
+
+String l1GateText(L1Gate gate) => switch (gate) {
+  L1Gate.unavailable => 'This network hosts no enforcer. Select full mode in Settings to use sidechains here.',
+  L1Gate.stopped => 'The enforcer must connect and complete its sync before this tab can show sidechain data.',
+  // One string for both: the enforcer drops in and out while it
+  // catches up, and a per-state string reflows the page each time.
+  _ => 'The slot list and balances stay empty until the enforcer reaches the chain tip.',
+};
 
 /// Stands in for the whole tab while the L1 stack is missing, and in full mode
 /// doubles as the place to start it — the same daemons the bottom nav reports on.
@@ -380,16 +469,14 @@ class _L1RequiredCard extends ViewModelWidget<SidechainsViewModel> {
 
     if (gate == L1Gate.unavailable) {
       return SailCard(
-        title: 'Sidechains are unavailable in light mode',
+        title: l1GateTitle(gate),
         child: Padding(
           padding: const EdgeInsets.all(SailStyleValues.padding12),
           child: SailColumn(
             spacing: SailStyleValues.padding08,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SailText.secondary13(
-                'This network hosts no enforcer. Select full mode in Settings to use sidechains here.',
-              ),
+              SailText.secondary13(l1GateText(gate)),
               SailText.secondary13(lightSidechainNetworksLine(viewModel.remoteEnforcerNetworks)),
               SailText.secondary13('Your Bitcoin wallet still uses Electrum.'),
             ],
@@ -399,11 +486,7 @@ class _L1RequiredCard extends ViewModelWidget<SidechainsViewModel> {
     }
 
     return SailCard(
-      title: switch (gate) {
-        L1Gate.stopped => 'The enforcer connection is not ready',
-        L1Gate.starting => 'The enforcer connection starts',
-        _ => 'The enforcer sync is not complete',
-      },
+      title: l1GateTitle(gate),
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding12),
         child: Column(
@@ -412,13 +495,7 @@ class _L1RequiredCard extends ViewModelWidget<SidechainsViewModel> {
             SizedBox(
               width: 820,
               child: SailText.secondary13(
-                switch (gate) {
-                  L1Gate.stopped =>
-                    'The enforcer must connect and complete its sync before this tab can show sidechain data.',
-                  // One string for both: the enforcer drops in and out while it
-                  // catches up, and a per-state string reflows the page each time.
-                  _ => 'The slot list and balances stay empty until the enforcer reaches the chain tip.',
-                },
+                l1GateText(gate),
               ),
             ),
             const SailSpacing(SailStyleValues.padding16),
@@ -489,7 +566,7 @@ class _ConnectionActions extends StatelessWidget {
       children: [
         SailButton(
           key: const ValueKey('retry_connection'),
-          label: 'Retry connection',
+          label: 'Retry Connection',
           variant: ButtonVariant.outline,
           onPressed: () async {
             try {
@@ -503,7 +580,7 @@ class _ConnectionActions extends StatelessWidget {
         ),
         SailButton(
           key: const ValueKey('reconfigure_mainchain'),
-          label: 'Reconfigure mainchain connection',
+          label: 'Reconfigure Mainchain Connection',
           variant: ButtonVariant.outline,
           onPressed: () async => GetIt.I.get<AppRouter>().push(BitcoinConfEditorRoute()),
         ),
@@ -511,6 +588,13 @@ class _ConnectionActions extends StatelessWidget {
     );
   }
 }
+
+String hashMismatchLine(String names) => 'Hash mismatch detected for $names';
+
+const String hashMismatchHelp =
+    'The downloaded binaries do not match the expected hashes from the release server.\n'
+    'This could indicate the binaries were tampered with or the download was corrupted.\n'
+    'Re-download these sidechains to resolve.';
 
 class _HashMismatchBanner extends StatelessWidget {
   final String names;
@@ -522,10 +606,7 @@ class _HashMismatchBanner extends StatelessWidget {
     final theme = SailTheme.of(context);
 
     return SailTooltip(
-      message:
-          'The downloaded binaries do not match the expected hashes from the release server.\n'
-          'This could indicate the binaries were tampered with or the download was corrupted.\n'
-          'Re-download these sidechains to resolve.',
+      message: hashMismatchHelp,
       child: Container(
         padding: const EdgeInsets.all(SailStyleValues.padding12),
         margin: const EdgeInsets.only(bottom: SailStyleValues.padding08),
@@ -540,7 +621,7 @@ class _HashMismatchBanner extends StatelessWidget {
             const SizedBox(width: SailStyleValues.padding08),
             Expanded(
               child: SailText.primary13(
-                'Hash mismatch detected for $names',
+                hashMismatchLine(names),
                 color: theme.colors.error,
               ),
             ),
@@ -652,11 +733,6 @@ class SidechainStatusCell extends StatelessWidget {
     );
     return detail != null && status.tone == SailStatusTone.error ? SailTooltip(message: detail, child: cell) : cell;
   }
-}
-
-/// Opens the withdrawal admin with [slot] selected.
-Future<void> openWithdrawalAdmin(int slot) async {
-  await GetIt.I.get<AppRouter>().push(M4ExplorerRoute(initialSlot: slot));
 }
 
 Future<void> showSidechainDetails(BuildContext context, ListSidechainsResponse_Sidechain info) {
@@ -779,14 +855,20 @@ Future<void> downloadSidechain(BuildContext context, BinaryProvider binaries, Si
 // Third-party sidechains aren't vetted by Layer Two Labs, so make the user
 // accept the risk before the download starts.
 Future<bool> _confirmUntrustedDownload(BuildContext context, Sidechain sidechain) async {
+  final title = 'Download ${sidechain.name}?';
+  const text =
+      'This sidechain was not developed by Layer Two Labs, has not been audited for security '
+      'issues, and can introduce dangerous code at any time. Run this sidechain at your own risk.';
+  const action = 'Download Anyway';
+  if (!context.sailTheme.isClassic) {
+    return confirmInPanel(context, title: title, text: text, action: action, destructive: true);
+  }
   final confirmed = await showThemedDialog<bool>(
     context: context,
     builder: (dialogContext) => SailAlertCard(
-      title: 'Download ${sidechain.name}?',
-      subtitle:
-          'This sidechain was not developed by Layer Two Labs, has not been audited for security '
-          'issues, and can introduce dangerous code at any time. Run this sidechain at your own risk.',
-      confirmText: 'Download anyway',
+      title: title,
+      subtitle: text,
+      confirmText: action,
       confirmButtonVariant: ButtonVariant.destructive,
       onConfirm: () async => Navigator.of(dialogContext).pop(true),
       onCancel: () async => Navigator.of(dialogContext).pop(false),
@@ -830,6 +912,55 @@ String? sidechainUnavailable(Sidechain sidechain) {
 /// True when the build of [sidechain] can run on the network the node runs.
 bool sidechainStartable(Sidechain sidechain) => sidechainUnavailable(sidechain) == null;
 
+/// True when the app runs the node of [sidechain] in its own process.
+bool sidechainRunsInApp(Sidechain sidechain) {
+  if (!GetIt.I.isRegistered<AppRunHost>()) {
+    return false;
+  }
+  final name = GetIt.I.get<BinaryProvider>().orchestratorName(sidechain);
+  return name != null && GetIt.I.get<AppRunHost>().hosts(name);
+}
+
+/// The next step of the node of [sidechain], or the work it does. No run means that the user must wait. Null while the
+/// node runs, and for a chain with no build.
+({String label, Future<void> Function()? run})? sidechainNodeStep(BuildContext context, Sidechain sidechain) {
+  final binaries = GetIt.I.get<BinaryProvider>();
+  final status = sidechainNodeStatus(sidechain);
+  if (GetIt.I.isRegistered<DownloadProvider>() && GetIt.I.get<DownloadProvider>().statusFor(sidechain.type) != null) {
+    return (label: [status.label, ?status.detail].join(' '), run: null);
+  }
+  final up = binaries.isSidechainUp(sidechain);
+  if (binaries.isStopping(sidechain) || (binaries.isInitializing(sidechain) && !up)) {
+    return (label: status.label, run: null);
+  }
+  final inApp = sidechainRunsInApp(sidechain);
+  final localBuilds = !GetIt.I.isRegistered<NodeModeProvider>() || GetIt.I.get<NodeModeProvider>().localBuildsAvailable;
+  if (up || (!localBuilds && !inApp)) {
+    return null;
+  }
+  final name = chainName(sidechain.slot);
+  if (!sidechain.isDownloaded && !inApp) {
+    return (
+      label: 'Download $name',
+      run: () => tryOrToast(
+        context,
+        'Could not download $name',
+        () => downloadSidechain(context, binaries, sidechain),
+      ),
+    );
+  }
+  return sidechainStartable(sidechain)
+      ? (
+          label: 'Start $name',
+          run: () => tryOrToast(
+            context,
+            'Could not start $name',
+            () => binaries.start(sidechain, background: true),
+          ),
+        )
+      : null;
+}
+
 /// The state of the node of [sidechain]: download, sync, run or stop.
 SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
   final binaries = GetIt.I.get<BinaryProvider>();
@@ -868,7 +999,9 @@ SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
     }
     return SidechainStatus(
       'Running',
-      detail: sync != null && sync.progressCurrent > 0 ? 'block ${formatProgress(sync.progressCurrent, false)}' : null,
+      detail: sync != null && sync.progressCurrent > 0
+          ? 'block ${formatWithThousandSpacers(sync.progressCurrent.toInt())}'
+          : null,
       tone: SailStatusTone.success,
     );
   }
@@ -881,6 +1014,9 @@ SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
   final error = binaries.connectionError(sidechain) ?? binaries.startupError(sidechain);
   if (error != null) {
     return SidechainStatus('Not running', detail: error, tone: SailStatusTone.error);
+  }
+  if (SailApp.activeStyle != SailThemeStyle.classic && sidechainRunsInApp(sidechain)) {
+    return const SidechainStatus('Not running');
   }
   if (!sidechain.isDownloaded) {
     return const SidechainStatus('Not downloaded');
@@ -966,7 +1102,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   /// True when this device can start a sidechain, from a local build or in the app process.
   bool get canStartSidechains =>
-      localBuildsAvailable || _binaryProvider.binaries.whereType<Sidechain>().any(_runsInApp);
+      localBuildsAvailable || _binaryProvider.binaries.whereType<Sidechain>().any(sidechainRunsInApp);
 
   /// Networks that serve sidechains in light mode.
   List<String> get remoteEnforcerNetworks => _nodeMode?.remoteEnforcerNetworks ?? const [];
@@ -1072,7 +1208,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     final mismatched = <String>[];
     for (final binary in _binaryProvider.binaries) {
       if (binary.downloadInfo.hashMatch == false) {
-        mismatched.add(binary.name);
+        mismatched.add(binaryTitle(binary));
       }
     }
     if (mismatched.isEmpty) {
@@ -1087,7 +1223,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   /// The user's wallet balance in BTC on the chain in [slot], or null while the chain does not run.
   ({double confirmed, double pending})? yourBalance(int slot) {
-    final rpc = _sidechainRPC(slot);
+    final rpc = sidechainRPC(slot);
     if (rpc == null || !rpc.connected || !_balanceProvider.connections.contains(rpc)) {
       return null;
     }
@@ -1095,88 +1231,10 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     return (confirmed: confirmed, pending: pending);
   }
 
-  /// The RPC connection for a slot, or null when this build has none.
-  RPCConnection? _sidechainRPC(int slot) {
-    final sidechain = sidechainForSlot(slot);
-    if (sidechain == null) {
-      return null;
-    }
-
-    return switch (sidechain) {
-      var b when b is Thunder => (GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null),
-      var b when b is BitNames => (GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null),
-      var b when b is BitAssets => (GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null),
-      var b when b is ZSide => (GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null),
-      var b when b is Truthcoin => (GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null),
-      var b when b is Photon => (GetIt.I.isRegistered<PhotonRPC>() ? GetIt.I.get<PhotonRPC>() : null),
-      var b when b is CoinShift => (GetIt.I.isRegistered<CoinShiftRPC>() ? GetIt.I.get<CoinShiftRPC>() : null),
-      var b when b is Sidepot => (GetIt.I.isRegistered<SidepotRPC>() ? GetIt.I.get<SidepotRPC>() : null),
-      _ => null,
-    };
-  }
-
   /// The state of the node in [slot], or null when this build has no binary for it.
   SidechainStatus? statusFor(int slot) {
     final sidechain = sidechainForSlot(slot);
     return sidechain == null ? null : sidechainNodeStatus(sidechain);
-  }
-
-  /// The node button of the row of [slot], or null while a download runs or this build has no binary.
-  Widget? sidechainWidget(BuildContext context, int slot) {
-    final sidechain = sidechainForSlot(slot);
-
-    if (sidechain == null || !localBuildsAvailable || _downloadProgressFor(sidechain) != null) {
-      return null;
-    }
-
-    if (_binaryProvider.isStopping(sidechain)) {
-      return SailButton(
-        key: ValueKey('stopping_slot_${sidechain.slot}_${sidechain.name}'),
-        label: 'Stopping...',
-        variant: ButtonVariant.outline,
-        onPressed: null,
-        loading: true,
-      );
-    }
-
-    if (_binaryProvider.isSidechainUp(sidechain)) {
-      return SailButton(
-        key: ValueKey('stop_slot_${sidechain.slot}_${sidechain.name}'),
-        label: 'Stop',
-        variant: ButtonVariant.outline,
-        onPressed: () async => _binaryProvider.stop(sidechain),
-      );
-    }
-
-    if (_binaryProvider.isInitializing(sidechain)) {
-      return SailButton(
-        key: ValueKey('launching_slot_${sidechain.slot}_${sidechain.name}'),
-        label: 'Launching...',
-        variant: ButtonVariant.outline,
-        onPressed: null,
-        loading: true,
-      );
-    }
-
-    if (!sidechain.isDownloaded) {
-      return SailButton(
-        key: ValueKey('download_slot_${sidechain.slot}_${sidechain.name}'),
-        label: 'Download',
-        variant: ButtonVariant.outline,
-        onPressed: () => downloadSidechain(context, _binaryProvider, sidechain),
-      );
-    }
-
-    if (!sidechainStartable(sidechain)) {
-      return null;
-    }
-
-    return SailButton(
-      key: ValueKey('start_slot_${sidechain.slot}_${sidechain.name}'),
-      label: 'Start',
-      variant: ButtonVariant.outline,
-      onPressed: () => startSidechain(sidechain),
-    );
   }
 
   /// The Classic node button of [slot]: Download, Open or Exit. Null while a download runs or this build has no binary.
@@ -1215,22 +1273,19 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     return button('open', 'Open', () => startSidechain(sidechain));
   }
 
-  /// True when the app runs the node in its own process, which a phone does with no local build.
-  bool _runsInApp(Sidechain sidechain) {
-    final name = _binaryProvider.orchestratorName(sidechain);
-    return name != null && GetIt.I.isRegistered<AppRunHost>() && GetIt.I.get<AppRunHost>().hosts(name);
-  }
-
   /// The start, open and stop items of a node that the app runs in its own process.
-  List<SailMenuItem> appRunMenuItems(int slot) {
+  List<SailMenuItem> appRunMenuItems(int slot, {Future<void> Function()? beforeOpen}) {
     final sidechain = sidechainForSlot(slot);
-    if (sidechain == null || !_runsInApp(sidechain) || _binaryProvider.isStopping(sidechain)) {
+    if (sidechain == null || !sidechainRunsInApp(sidechain) || _binaryProvider.isStopping(sidechain)) {
       return const [];
     }
     if (_binaryProvider.isConnected(sidechain)) {
       return [
         SailMenuItem(
-          onSelected: () => unawaited(openSidechain(sidechain)),
+          onSelected: () async {
+            await beforeOpen?.call();
+            await openSidechain(sidechain);
+          },
           child: SailText.primary12('Open ${sidechain.name}'),
         ),
         SailMenuItem(
@@ -1244,7 +1299,10 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     }
     return [
       SailMenuItem(
-        onSelected: () => unawaited(startSidechain(sidechain)),
+        onSelected: () async {
+          await beforeOpen?.call();
+          await startSidechain(sidechain);
+        },
         child: SailText.primary12('Start ${sidechain.name}'),
       ),
     ];
@@ -1254,7 +1312,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   /// A null run means the node starts or stops, so the button waits.
   ({String label, Future<void> Function()? run})? appRunButton(int slot) {
     final sidechain = sidechainForSlot(slot);
-    if (sidechain == null || !_runsInApp(sidechain)) {
+    if (sidechain == null || !sidechainRunsInApp(sidechain)) {
       return null;
     }
     if (_binaryProvider.isConnected(sidechain)) {
@@ -1294,7 +1352,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
       return;
     }
     if (!sidechain.isDownloaded &&
-        !_runsInApp(sidechain) &&
+        !sidechainRunsInApp(sidechain) &&
         localBuildsAvailable &&
         _downloadProgressFor(sidechain) == null) {
       await downloadSidechain(context, _binaryProvider, sidechain);
@@ -1303,19 +1361,29 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     await openSidechain(sidechain);
   }
 
+  /// The [sidechainNodeStep] of the chain in [slot].
+  ({String label, Future<void> Function()? run})? nodeStep(BuildContext context, int slot) =>
+      switch (sidechainForSlot(slot)) {
+        final sidechain? => sidechainNodeStep(context, sidechain),
+        null => null,
+      };
+
   /// The open, start, download and stop items of the node in [slot], whichever apply.
-  List<SailMenuItem> nodeMenuItems(BuildContext context, int slot) {
+  List<SailMenuItem> nodeMenuItems(BuildContext context, int slot, {Future<void> Function()? beforeOpen}) {
     final sidechain = sidechainForSlot(slot);
     if (sidechain == null) {
       return const [];
     }
-    if (_runsInApp(sidechain)) {
-      return appRunMenuItems(slot);
+    if (sidechainRunsInApp(sidechain)) {
+      return appRunMenuItems(slot, beforeOpen: beforeOpen);
     }
     final name = sidechain.name;
     SailMenuItem item(String label, Future<void> Function() run) =>
         SailMenuItem(onSelected: () => unawaited(run()), child: SailText.primary12(label));
-    final open = item('Open $name', () => openSidechain(sidechain));
+    final open = item('Open $name', () async {
+      await beforeOpen?.call();
+      await openSidechain(sidechain);
+    });
     if (!localBuildsAvailable ||
         _downloadProgressFor(sidechain) != null ||
         _binaryProvider.isStopping(sidechain) ||
@@ -1331,11 +1399,23 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     if (!sidechainStartable(sidechain)) {
       return [open];
     }
-    return [open, item('Start $name', () => startSidechain(sidechain))];
+    return [
+      open,
+      item('Start $name', () async {
+        await beforeOpen?.call();
+        await startSidechain(sidechain);
+      }),
+    ];
   }
 
-  /// The right-click menu of the slot list row of [slot].
-  List<SailMenuEntity> menuItems(BuildContext context, int slot) {
+  /// The right-click menu of the slot list row of [slot]. No [details] is for a panel that shows them.
+  /// [beforeOpen] runs before the app of the sidechain opens.
+  List<SailMenuEntity> menuItems(
+    BuildContext context,
+    int slot, {
+    bool details = true,
+    Future<void> Function()? beforeOpen,
+  }) {
     final overview = sidechains[slot];
     if (overview == null) {
       return [];
@@ -1346,28 +1426,29 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     SailMenuItem item(String label, Future<void> Function() run) =>
         SailMenuItem(onSelected: () => unawaited(run()), child: SailText.primary12(label));
     return [
-      ...nodeMenuItems(context, slot),
+      ...nodeMenuItems(context, slot, beforeOpen: beforeOpen),
       if (binary != null && binary.updateAvailable) item('Update ${binary.name}', () => update(context, binary)),
       const SailMenuItemDivider(),
       item(
-        'Make deposit',
-        () => phone ? showDepositModal(context, slot, overview.info.title) : showSidechainSubtab('Make Deposits', slot),
+        'Make Deposit',
+        () => !context.sailTheme.isClassic
+            ? showMove(context, chain: moveChainOf(slot, overview.info.title), deposit: true)
+            : phone
+            ? showDepositModal(context, slot, overview.info.title)
+            : showSidechainSubtab('Make Deposits', slot),
       ),
-      if (!phone) item('See withdrawals', () => showSidechainSubtab('See Withdrawals', slot)),
-      item('ACK withdrawals…', () => openWithdrawals(slot)),
+      if (!context.sailTheme.isClassic)
+        item('See Withdrawals', () => showSidechainWithdrawals(slot))
+      else if (!phone)
+        item('See Withdrawals', () => showSidechainSubtab('See Withdrawals', slot)),
+      item('ACK Withdrawals…', () => openWithdrawals(slot)),
       const SailMenuItemDivider(),
-      item('Details', () => showSidechainDetails(context, overview.info)),
+      if (details) item('Details', () => showSidechainDetails(context, overview.info)),
       if (overview.info.chaintipTxid != '')
-        item('Show chaintip transaction', () async => showTransactionDetails(context, overview.info.chaintipTxid)),
-      if (binary != null) item('View logs', () => openLogWindow('${binary.name} Logs', binary.logPath(), binary.type)),
+        item('Show Chaintip Transaction', () async => showTransactionDetails(context, overview.info.chaintipTxid)),
+      if (binary != null) item('View Logs', () => openLogWindow('${binary.name} Logs', binary.logPath(), binary.type)),
       if (settingsConnection != null)
-        item(
-          'Node settings',
-          () => showThemedDialog(
-            context: context,
-            builder: (context) => ChainSettingsModal(connection: settingsConnection),
-          ),
-        ),
+        item('Node Settings', () => showChainSettings(context, connection: settingsConnection)),
     ];
   }
 
@@ -1423,7 +1504,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
       unawaited(_sidechainProvider.fetch());
     }
 
-    // Binary states that affect sidechainWidget() rendering - notify immediately
+    // Binary states that affect the node buttons - notify immediately
     // so sidechain list buttons update instantly when binaries connect/disconnect.
     final binaryChanged = track('binaryStates', _getBinaryStates());
 
