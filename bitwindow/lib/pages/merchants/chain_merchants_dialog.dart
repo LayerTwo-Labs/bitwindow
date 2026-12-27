@@ -13,6 +13,34 @@ class ChainMerchant {
   });
 }
 
+/// Shows the merchants: a dialog in Classic, a panel in Modern.
+Future<void> showChainMerchants(BuildContext context) => context.sailTheme.isClassic
+    ? showThemedDialog<void>(context: context, builder: (_) => const ChainMerchantsDialog())
+    : ModernColumns.show(context, id: 'chain_merchants', (_, close) => ChainMerchantsPanel(close: close));
+
+/// The merchants, which open in the browser.
+class ChainMerchantsPanel extends StatelessWidget {
+  final Future<void> Function() close;
+
+  const ChainMerchantsPanel({super.key, required this.close});
+
+  @override
+  Widget build(BuildContext context) => ModernPanel(
+    title: 'Chain Merchants',
+    close: close,
+    children: [
+      for (final merchant in ChainMerchantsDialog.merchants)
+        ModernRow(
+          icon: SailSVGAsset.externalLink,
+          title: merchant.name,
+          subtitle: merchant.description,
+          subtitleLines: 2,
+          onTap: () => openUrl(Uri.parse(merchant.url)),
+        ),
+    ],
+  );
+}
+
 class ChainMerchantsDialog extends StatelessWidget {
   static const merchants = [
     ChainMerchant(

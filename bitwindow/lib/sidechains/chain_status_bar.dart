@@ -49,8 +49,10 @@ class ChainStatusViewModel extends BaseViewModel {
 
   /// The block height, live from the sync poll when it has one.
   int? get blocks {
-    final synced = _sync?.sidechainSyncInfo(chain())?.progressCurrent.toInt();
-    return synced != null && synced > 0 ? synced : tip?.height;
+    final sync = _sync?.sidechainSyncInfo(chain());
+    // The progress counts mainchain headers while the node reads the mainchain.
+    final synced = sync == null || sync.mainchainSyncing ? 0 : sync.progressCurrent.toInt();
+    return synced > 0 ? synced : tip?.height;
   }
 
   /// The time of the tip block, or null while unknown.
@@ -172,7 +174,16 @@ class ChainStatusBar extends StatelessWidget {
   /// Segments of the chain itself, shown first.
   final List<Widget> leading;
 
-  const ChainStatusBar({super.key, required this.chain, required this.onOpenBundles, this.leading = const []});
+  /// Shows the segments in a card, on as many lines as they take.
+  final bool inCard;
+
+  const ChainStatusBar({
+    super.key,
+    required this.chain,
+    required this.onOpenBundles,
+    this.leading = const [],
+    this.inCard = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -185,25 +196,25 @@ class ChainStatusBar extends StatelessWidget {
         final blocks = model.blocks;
         final peers = model.peers;
         final history = model.history;
+        Widget bundleLink(String bundle) => InkWell(
+          onTap: () {
+            final current = model.current;
+            if (current != null) {
+              history?.reveal(current);
+            }
+            onOpenBundles();
+          },
+          child: Tooltip(
+            message: model.bundleTooltip,
+            child: SailText.secondary12(bundle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        );
         final segments = [
           ...leading,
-          if (history != null && history.attacks.isNotEmpty) BundleAttackAlert(history: history, onOpen: onOpenBundles),
-          if (bundle != null)
-            Flexible(
-              child: InkWell(
-                onTap: () {
-                  final current = model.current;
-                  if (current != null) {
-                    history?.reveal(current);
-                  }
-                  onOpenBundles();
-                },
-                child: Tooltip(
-                  message: model.bundleTooltip,
-                  child: SailText.secondary12(bundle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ),
-            ),
+          // The alert stands above every page of an embedded chain.
+          if (!inCard && history != null && history.attacks.isNotEmpty)
+            BundleAttackAlert(history: history, onOpen: onOpenBundles),
+          if (bundle != null) inCard ? bundleLink(bundle) : Flexible(child: bundleLink(bundle)),
           if (blocks != null) SailText.secondary12(formatTimeDifference(blocks, 'block')),
           if (peers != null) SailText.secondary12(formatTimeDifference(peers, 'peer')),
           if (model.lastBlockAt != null)
@@ -216,10 +227,12 @@ class ChainStatusBar extends StatelessWidget {
         ];
         return Container(
           key: const ValueKey('chain_status_bar'),
-          height: theme.chrome.density.statusBarHeight,
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: theme.colors.border)),
-          ),
+          height: inCard ? null : theme.chrome.density.statusBarHeight,
+          decoration: !inCard
+              ? BoxDecoration(
+                  border: Border(top: BorderSide(color: theme.colors.border)),
+                )
+              : null,
           padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12),
           child: Row(
             children: [
@@ -235,7 +248,11 @@ class ChainStatusBar extends StatelessWidget {
                 Expanded(
                   child: SailText.secondary12(state, overflow: TextOverflow.ellipsis, maxLines: 1),
                 ),
-              ] else ...[
+              ] else if (inCard)
+                Expanded(
+                  child: Wrap(spacing: SailStyleValues.padding16, runSpacing: 4, children: segments),
+                )
+              else ...[
                 const Spacer(),
                 for (final (n, segment) in segments.indexed) ...[if (n > 0) const DividerDot(), segment],
               ],
