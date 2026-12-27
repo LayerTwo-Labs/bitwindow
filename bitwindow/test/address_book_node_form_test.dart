@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final save = tester.widget<SailMenuItem>(
-      find.ancestor(of: find.text('Save to address book'), matching: find.byType(SailMenuItem)),
+      find.ancestor(of: find.text('Save to Address Book'), matching: find.byType(SailMenuItem)),
     );
     expect(save.onSelected, isNull);
   });
