@@ -96,6 +96,34 @@ func TestHistoryMergesOneTransactionAcrossAddresses(t *testing.T) {
 	}
 }
 
+// The wallet that receives from a withdrawal of another wallet withdraws nothing.
+func TestHistoryMarksAWithdrawal(t *testing.T) {
+	withdrawal := sidechainesplora.Tx{
+		Txid: "wd",
+		Vin: []sidechainesplora.Vin{{
+			Txid:    "ff",
+			Prevout: &sidechainesplora.Vout{ScriptPubKeyAddress: "alice", Value: 10000},
+		}},
+		Vout: []sidechainesplora.Vout{
+			{ScriptPubKeyAddress: "alice", Value: 4000, ContentType: "withdrawal"},
+			{ScriptPubKeyAddress: "bob", Value: 5000, ContentType: "value"},
+		},
+	}
+	client := fakeIndex(t, map[string]any{
+		"/address/alice/txs": []sidechainesplora.Tx{withdrawal},
+		"/address/bob/txs":   []sidechainesplora.Tx{withdrawal},
+	})
+	for address, want := range map[string]bool{"alice": true, "bob": false} {
+		entries, err := sidechainesplora.NewWallet(client).History(context.Background(), []string{address})
+		if err != nil {
+			t.Fatalf("history: %v", err)
+		}
+		if len(entries) != 1 || entries[0].IsWithdrawal != want {
+			t.Errorf("%s: entries = %+v, want withdrawal %v", address, entries, want)
+		}
+	}
+}
+
 func TestHistorySortsNewestFirst(t *testing.T) {
 	client := fakeIndex(t, map[string]any{
 		"/address/alice/txs": []sidechainesplora.Tx{

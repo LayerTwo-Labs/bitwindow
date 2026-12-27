@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/bbc/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain"
 )
 
@@ -163,4 +164,20 @@ func TestTemplateOnTipRefusesABlockWithoutAHeader(t *testing.T) {
 
 	_, err := clientFor(t, srv).TemplateOnTip(context.Background(), json.RawMessage(`{"hex":"20000000"}`))
 	require.Error(t, err)
+}
+
+func TestListTransactionsGivesTheFeeOfASend(t *testing.T) {
+	srv := fakeNode(t, map[string]json.RawMessage{"listtransactions": json.RawMessage(`[
+		{"txid":"aa","amount":-0.5,"fee":-0.00001,"confirmations":2,"time":1700000000,"address":"x","category":"send"},
+		{"txid":"bb","amount":2.7,"confirmations":0,"time":1700000100,"address":"y","category":"receive"}
+	]`)})
+	defer srv.Close()
+
+	resp, err := NewHandler(clientFor(t, srv)).ListTransactions(context.Background(), &pb.ListTransactionsRequest{})
+	require.NoError(t, err)
+	require.Len(t, resp.Transactions, 2)
+	assert.Equal(t, int64(-50_000_000), resp.Transactions[0].AmountSats)
+	assert.Equal(t, int64(1_000), resp.Transactions[0].FeeSats)
+	assert.Equal(t, int64(270_000_000), resp.Transactions[1].AmountSats)
+	assert.Zero(t, resp.Transactions[1].FeeSats)
 }

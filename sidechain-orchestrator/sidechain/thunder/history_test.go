@@ -303,6 +303,30 @@ func TestLocalHistoryShowsAPendingSend(t *testing.T) {
 	}
 }
 
+func TestLocalHistoryMarksAWithdrawal(t *testing.T) {
+	const output = `{"address":"alice","content":{"Withdrawal":{"value_sats":3000,"main_fee_sats":500,"main_address":"tb1q"}}}`
+	mined := `[{"outpoint":{"Regular":{"txid":"pay","vout":0}},"output":` + output + `}]`
+	pending := `[{"txid":"pay","size":240,"tx":{
+		"inputs":[[{"Regular":{"txid":"aa","vout":0}},"00"]],
+		"outputs":[` + output + `,{"address":"alice","content":{"Value":6000}}]}}]`
+	for name, tc := range map[string]struct{ utxos, stxos, mempool string }{
+		"in the mempool": {fundedCoin, `[]`, pending},
+		"mined":          {mined, minedSpend, `[]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := historyOf(t, map[string]string{
+				"get_wallet_addresses": `["alice"]`,
+				"get_utxos":            tc.utxos,
+				"get_stxos":            tc.stxos,
+				"list_mempool":         tc.mempool,
+			})
+			if !got["pay"].GetIsWithdrawal() || got["aa"].GetIsWithdrawal() {
+				t.Errorf("withdrawals = %v", got)
+			}
+		})
+	}
+}
+
 func TestLocalHistoryChainsPendingSends(t *testing.T) {
 	got := historyOf(t, map[string]string{
 		"get_wallet_addresses": `["alice"]`,

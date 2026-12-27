@@ -100,6 +100,8 @@ type walletHistory struct {
 	entries map[string]*historyEntry
 	made    map[coinKey]bool
 	spent   map[coinKey]bool
+	// withdrawals holds each transaction with an output that leaves the chain.
+	withdrawals map[string]bool
 }
 
 func (h *walletHistory) entry(txid string, confirmed bool) *historyEntry {
@@ -117,6 +119,11 @@ func (h *walletHistory) addCoin(coin walletOutput, confirmed bool) error {
 	// A withdrawal output is money on its way to the mainchain. The inputs and
 	// the change of the withdrawal already record what left the wallet.
 	if coin.Output.Content.Withdrawal != nil {
+		txid, _, err := coin.OutPoint.id()
+		if err != nil {
+			return err
+		}
+		h.withdrawals[txid] = true
 		return nil
 	}
 	if coin.Output.Content.Value == nil {
@@ -132,6 +139,7 @@ func (h *walletHistory) addCoin(coin walletOutput, confirmed bool) error {
 		return nil
 	}
 	h.made[key] = true
+	entry.tx.IsDeposit = coin.OutPoint.Deposit != nil
 	entry.tx.ValueSats += *coin.Output.Content.Value
 	if !entry.ownsOutput || vout < entry.tx.Vout {
 		entry.tx.Vout = vout
@@ -184,9 +192,10 @@ func (h *Handler) listWalletTransactions(ctx context.Context) ([]*pb.WalletTrans
 	}
 
 	history := &walletHistory{
-		entries: map[string]*historyEntry{},
-		made:    map[coinKey]bool{},
-		spent:   map[coinKey]bool{},
+		entries:     map[string]*historyEntry{},
+		made:        map[coinKey]bool{},
+		spent:       map[coinKey]bool{},
+		withdrawals: map[string]bool{},
 	}
 	for _, group := range []struct {
 		coins     []walletOutput
@@ -209,7 +218,8 @@ func (h *Handler) listWalletTransactions(ctx context.Context) ([]*pb.WalletTrans
 	}
 
 	out := make([]*pb.WalletTransaction, 0, len(history.entries))
-	for _, entry := range history.entries {
+	for txid, entry := range history.entries {
+		entry.tx.IsWithdrawal = history.withdrawals[txid] && entry.tx.ValueSats < 0
 		out = append(out, entry.tx)
 	}
 	sort.Slice(out, func(i, j int) bool {

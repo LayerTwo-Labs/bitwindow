@@ -20,12 +20,12 @@ func testPNG(t *testing.T) []byte {
 }
 
 func TestWithPicturePathKeepsADrawableGradient(t *testing.T) {
-	gradient := json.RawMessage(`{"background_svg":"background_ice.svg","colors":["#000"],"stops":[0],"center_x":0.1,"center_y":0.2,"radius":1,"seed":7}`)
+	gradient := json.RawMessage(`{"background_svg":"background_glacier.svg","colors":["#000"],"stops":[0],"center_x":0.1,"center_y":0.2,"radius":1,"seed":7}`)
 	out, err := WithPicturePath("w1", gradient, "/pics/w1-1.png")
 	require.NoError(t, err)
 	var fields map[string]any
 	require.NoError(t, json.Unmarshal(out, &fields))
-	require.Equal(t, "background_ice.svg", fields["background_svg"])
+	require.Equal(t, "background_glacier.svg", fields["background_svg"])
 	require.Equal(t, 0.1, fields["center_x"])
 	require.Equal(t, "/pics/w1-1.png", PicturePath(out))
 
@@ -33,7 +33,7 @@ func TestWithPicturePathKeepsADrawableGradient(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, PicturePath(out))
 	require.NoError(t, json.Unmarshal(out, &fields))
-	require.Equal(t, "background_ice.svg", fields["background_svg"])
+	require.Equal(t, "background_glacier.svg", fields["background_svg"])
 }
 
 func TestWithPicturePathFillsAGradientTheAppCannotDraw(t *testing.T) {

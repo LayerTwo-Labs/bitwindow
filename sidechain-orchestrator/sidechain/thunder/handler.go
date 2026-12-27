@@ -306,13 +306,15 @@ func (h *Handler) ListWalletTransactions(
 	out := make([]*pb.SidechainWalletTransaction, 0, len(entries))
 	for _, entry := range entries {
 		out = append(out, &pb.SidechainWalletTransaction{
-			Txid:        entry.Txid,
-			ValueSats:   entry.ValueSats,
-			FeeSats:     entry.FeeSats,
-			BlockHeight: entry.BlockHeight,
-			BlockTime:   entry.BlockTime,
-			Confirmed:   entry.Confirmed,
-			Vout:        entry.Vout,
+			Txid:         entry.Txid,
+			ValueSats:    entry.ValueSats,
+			FeeSats:      entry.FeeSats,
+			BlockHeight:  entry.BlockHeight,
+			BlockTime:    entry.BlockTime,
+			Confirmed:    entry.Confirmed,
+			Vout:         entry.Vout,
+			IsDeposit:    entry.IsDeposit,
+			IsWithdrawal: entry.IsWithdrawal,
 		})
 	}
 	return &pb.ListWalletTransactionsResponse{

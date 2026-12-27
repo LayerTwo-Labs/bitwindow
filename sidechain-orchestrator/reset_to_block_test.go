@@ -85,7 +85,7 @@ func TestResolveResetTargetRefusesAHeightAboveTheTip(t *testing.T) {
 	if err == nil {
 		t.Fatal("resolveResetTarget accepted a height above the tip")
 	}
-	if !strings.Contains(err.Error(), "979472") {
+	if !strings.Contains(err.Error(), "979 472") {
 		t.Errorf("error = %v, want the tip height in it", err)
 	}
 	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
@@ -284,4 +284,12 @@ func hasPhase(list []ResetPhase, want ResetPhase) bool {
 		}
 	}
 	return false
+}
+
+func TestGroupDigitsSpacesEachThousand(t *testing.T) {
+	for n, want := range map[uint64]string{0: "0", 812: "812", 1000: "1 000", 979500: "979 500", 1234567: "1 234 567"} {
+		if got := groupDigits(n); got != want {
+			t.Errorf("groupDigits(%d) = %q, want %q", n, got, want)
+		}
+	}
 }

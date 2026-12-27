@@ -26,11 +26,11 @@ const picturePathKey = "picture_path"
 // The avatar choices of the app, in its order.
 var (
 	avatarBackgrounds = []string{
-		"background_blue.svg", "background_contact.svg", "background_fog.svg", "background_forest.svg",
-		"background_hooked.svg", "background_ice.svg", "background_northern.svg", "background_northern_blue.svg",
-		"background_northern_green.svg", "background_northern_dark_green.svg", "background_ocean.svg",
-		"background_orange.svg", "background_purple.svg", "background_sphere.svg", "background_sunrise.svg",
-		"background_swirl_green.svg", "background_swirl_orange.svg", "background_swirl_purple.svg",
+		"background_ember.svg", "background_dawn.svg", "background_gold.svg", "background_citrus.svg",
+		"background_meadow.svg", "background_pine.svg", "background_lagoon.svg", "background_glacier.svg",
+		"background_sky.svg", "background_cobalt.svg", "background_midnight.svg", "background_iris.svg",
+		"background_orchid.svg", "background_rose.svg", "background_cherry.svg", "background_sand.svg",
+		"background_graphite.svg", "background_aurora.svg",
 	}
 	avatarColors = [][]string{
 		{"#FF6B35", "#FF8C42", "#1A1A1A"},

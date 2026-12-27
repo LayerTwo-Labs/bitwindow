@@ -63,6 +63,8 @@ type Entry struct {
 	// IsDeposit marks a mainchain deposit. Its Txid is a mainchain txid, so it
 	// names no sidechain transaction.
 	IsDeposit bool
+	// IsWithdrawal marks a transaction that sends coins to the mainchain.
+	IsWithdrawal bool
 	// Vout names the first output this wallet owns. A row the wallet only
 	// spends from carries zero, because it owns no output there.
 	Vout uint32
@@ -110,12 +112,13 @@ func (w *Wallet) History(ctx context.Context, addresses []string) ([]Entry, erro
 		for _, tx := range txs {
 			vout, owned := tx.FirstOutputFor(address)
 			add(tx.Txid, Entry{
-				Txid:        tx.Txid,
-				FeeSats:     tx.Fee,
-				BlockHeight: tx.Status.BlockHeight,
-				BlockTime:   tx.Status.BlockTime,
-				Confirmed:   tx.Status.Confirmed,
-				Vout:        vout,
+				Txid:         tx.Txid,
+				FeeSats:      tx.Fee,
+				BlockHeight:  tx.Status.BlockHeight,
+				BlockTime:    tx.Status.BlockTime,
+				Confirmed:    tx.Status.Confirmed,
+				Vout:         vout,
+				IsWithdrawal: tx.isWithdrawal(),
 			}, tx.NetValueFor(address), owned)
 		}
 
@@ -137,7 +140,9 @@ func (w *Wallet) History(ctx context.Context, addresses []string) ([]Entry, erro
 
 	out := make([]Entry, 0, len(order))
 	for _, id := range order {
-		out = append(out, *byID[id])
+		entry := *byID[id]
+		entry.IsWithdrawal = entry.IsWithdrawal && entry.ValueSats < 0
+		out = append(out, entry)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].BlockHeight > out[j].BlockHeight

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -117,6 +118,11 @@ type Tx struct {
 	Vin    []Vin  `json:"vin"`
 	Vout   []Vout `json:"vout"`
 	Status Status `json:"status"`
+}
+
+// isWithdrawal says whether an output sends coins to the mainchain.
+func (t Tx) isWithdrawal() bool {
+	return slices.ContainsFunc(t.Vout, func(out Vout) bool { return out.ContentType == KindWithdrawal })
 }
 
 // FirstOutputFor names the index of the first output that pays an address, and

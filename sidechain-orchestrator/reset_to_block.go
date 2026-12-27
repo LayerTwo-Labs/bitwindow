@@ -75,7 +75,7 @@ func resolveResetTarget(ctx context.Context, client *CoreStatusClient, target st
 			return resetTarget{}, err
 		}
 		if uint32(height) > tipHeight {
-			return resetTarget{}, connect.Errorf(connect.CodeInvalidArgument, "no block at height %d: this node holds a chain that ends at %d", height, tipHeight)
+			return resetTarget{}, connect.Errorf(connect.CodeInvalidArgument, "no block at height %s: this node holds a chain that ends at %s", groupDigits(height), groupDigits(uint64(tipHeight)))
 		}
 		raw, err := client.call(ctx, "getblockhash", height)
 		if err != nil {
@@ -200,7 +200,7 @@ func (o *Orchestrator) runResetToBlock(
 	step.EnforcerRebuilt = rec.Rebuilt
 	step.EnforcerError = rec.Err
 	step.Done = true
-	step.Message = fmt.Sprintf("The chain is back at %d.", final)
+	step.Message = fmt.Sprintf("The chain is back at %s.", groupDigits(uint64(final)))
 	emit(step)
 }
 
@@ -268,7 +268,7 @@ func resetCoreToBlock(
 	step := base
 	step.Phase = ResetPhaseResolve
 	step.CoreHeight = base.TipHeight
-	step.Message = fmt.Sprintf("Block %d is on the chain this node follows.", base.TargetHeight)
+	step.Message = fmt.Sprintf("Block %s is on the chain this node follows.", groupDigits(uint64(base.TargetHeight)))
 	emit(step)
 
 	if _, err := client.call(ctx, "invalidateblock", base.TargetHash); err != nil {
@@ -291,7 +291,7 @@ func resetCoreToBlock(
 	step = base
 	step.Phase = ResetPhaseMoveBack
 	step.CoreHeight = parked
-	step.Message = fmt.Sprintf("Core dropped %d blocks and sits at %d.", base.BlocksTotal, parked)
+	step.Message = fmt.Sprintf("Core dropped %s blocks and sits at %s.", groupDigits(uint64(base.BlocksTotal)), groupDigits(uint64(parked)))
 	emit(step)
 
 	// Core clears the mark and re-validates every dropped block before
@@ -307,7 +307,7 @@ func resetCoreToBlock(
 	step = base
 	step.Phase = ResetPhaseSyncForward
 	step.CoreHeight = parked
-	step.Message = fmt.Sprintf("Core replays %d blocks from disk.", base.BlocksTotal)
+	step.Message = fmt.Sprintf("Core replays %s blocks from disk.", groupDigits(uint64(base.BlocksTotal)))
 	emit(step)
 
 	if err := awaitResetReplay(ctx, client, base, parked, replay, emit); err != nil {
@@ -356,7 +356,7 @@ func awaitResetReplay(
 		step.Phase = ResetPhaseSyncForward
 		step.CoreHeight = height
 		step.BlocksDone = height - base.TargetHeight + 1
-		step.Message = fmt.Sprintf("Core is at %d of %d.", height, base.TipHeight)
+		step.Message = fmt.Sprintf("Core is at %s of %s.", groupDigits(uint64(height)), groupDigits(uint64(base.TipHeight)))
 		emit(step)
 	}
 }
@@ -365,4 +365,16 @@ func awaitResetReplay(
 // block.
 func isBlockNotFound(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "RPC error -5")
+}
+
+func groupDigits(n uint64) string {
+	s := strconv.FormatUint(n, 10)
+	var b strings.Builder
+	for i, c := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
 }
