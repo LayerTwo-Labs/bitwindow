@@ -3,12 +3,10 @@ import 'dart:convert';
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/main.dart';
 import 'package:bitwindow/pages/overview_page.dart';
-import 'package:bitwindow/utils/compact_number.dart';
 import 'package:bitwindow/providers/news_provider.dart';
-import 'package:bitwindow/widgets/soft_forks_widget.dart';
-import 'package:bitwindow/widgets/chain_activity.dart';
+import 'package:bitwindow/utils/compact_number.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
-import 'package:bitwindow/widgets/drivechain_activity.dart';
+import 'package:bitwindow/widgets/modern_home.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -226,9 +224,6 @@ class _TopicCard extends StatelessWidget {
   final String emptyText;
   final bool loading;
 
-  /// Gives the topic label of a story. Null shows no topic column.
-  final String Function(String topic)? topicLabel;
-
   const _TopicCard({
     required this.head,
     required this.empty,
@@ -236,7 +231,6 @@ class _TopicCard extends StatelessWidget {
     required this.entries,
     required this.emptyText,
     required this.loading,
-    this.topicLabel,
   });
 
   @override
@@ -249,13 +243,11 @@ class _TopicCard extends StatelessWidget {
           emptyText: emptyText,
           loading: loading,
           shrinkWrap: phone,
-          topicLabel: topicLabel,
-          stacked: !context.sailTheme.isClassic,
           onArticleSelected: (news) => showCoinNewsArticle(context, news),
         );
     return SailCard(
       child: SailColumn(
-        spacing: modernCardHeadGap,
+        spacing: SailStyleValues.padding04,
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: phone ? MainAxisSize.min : MainAxisSize.max,
         children: [
@@ -333,8 +325,8 @@ class FeeCoinNewsLargeViewModel extends BaseViewModel {
   }
 }
 
-/// The full Coin News widget: two topic cards in the classic look. In the modern look: the stories of
-/// Your Topics next to Drivechain Activity, and Latest Chain Activity next to Soft forks.
+/// The full Coin News widget: two topic cards in the classic look. In the modern look: the stories,
+/// Drivechain Activity and the state of the chain.
 class FeeCoinNewsFull extends StatelessWidget {
   const FeeCoinNewsFull({super.key});
 
@@ -346,35 +338,7 @@ class FeeCoinNewsFull extends StatelessWidget {
         builder: (context, model, child) => const FeeCoinNewsLargeView(),
       );
     }
-    final column = SailColumn(
-      spacing: SailStyleValues.padding12,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ViewModelBuilder<FeeCoinNewsTopicsViewModel>.reactive(
-          viewModelBuilder: () => FeeCoinNewsTopicsViewModel(),
-          builder: (context, model, child) => const FeeCoinNewsTopicsView(),
-        ),
-        if (SailStyleValues.phoneLayout(context)) ...[
-          const ChainActivityCard(),
-          const SoftForksWidget(),
-        ] else
-          SizedBox(
-            height: _topicsCardHeight,
-            child: SailRow(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: SailStyleValues.padding12,
-              children: const [
-                Expanded(child: ChainActivityCard()),
-                Expanded(child: SoftForksWidget()),
-              ],
-            ),
-          ),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => constraints.hasBoundedHeight ? SingleChildScrollView(child: column) : column,
-    );
+    return const HomeOverview();
   }
 }
 
@@ -384,90 +348,13 @@ List<String> coinNewsCovers(BuildContext context, WidgetSize size) =>
     ? const ['latest_transactions', 'latest_blocks', 'drivechain_activity', 'soft_forks']
     : const [];
 
-/// The modern full Coin News widget: the stories of the selected topics, with a topic in each row,
-/// next to Drivechain Activity.
-class FeeCoinNewsTopicsView extends ViewModelWidget<FeeCoinNewsTopicsViewModel> {
-  const FeeCoinNewsTopicsView({super.key});
-
-  @override
-  Widget build(BuildContext context, FeeCoinNewsTopicsViewModel viewModel) {
-    final phone = SailStyleValues.phoneLayout(context);
-    final selectedCount = viewModel.selectedTopics.length;
-    final news = _TopicCard(
-      head: [
-        SailText.primary15('Coin News', bold: true),
-        const Spacer(),
-        if (viewModel.topics.isNotEmpty) ...[
-          SailMultiSelectDropdown(
-            key: const Key('coin_news_topics'),
-            items: topicDropdownItems(viewModel.topics),
-            selectedValues: viewModel.selectedTopics,
-            onSelected: viewModel.toggleTopic,
-            searchPlaceholder: 'Your Topics',
-            selectedCountText: selectedCount == 1 ? '1 topic' : '$selectedCount topics',
-            footer: [
-              SailMenuItem(
-                onSelected: () => displayCreateTopicDialog(context),
-                child: SailText.primary12('Manage Topics'),
-              ),
-            ],
-          ),
-          const SizedBox(width: SailStyleValues.padding08),
-        ],
-        SailButton(
-          label: 'Broadcast News',
-          variant: ButtonVariant.secondary,
-          onPressed: viewModel.topics.isEmpty
-              ? null
-              : () => displayBroadcastNewsDialog(context, topic: viewModel.broadcastTopic),
-          skipLoading: true,
-        ),
-        const SizedBox(width: SailStyleValues.padding08),
-        SailRowMenuButton(items: () => coinNewsMenuItems(context)),
-      ],
-      empty: viewModel.noTopics ? const NoNewsTopics() : null,
-      readError: viewModel.readError,
-      entries: viewModel.entries,
-      emptyText: viewModel.emptyText,
-      loading: viewModel.loading,
-      topicLabel: viewModel.topicLabel,
-    );
-    const activity = DrivechainActivityCard();
-    if (phone) {
-      return SailColumn(
-        spacing: SailStyleValues.padding16,
-        mainAxisSize: MainAxisSize.min,
-        children: [news, activity],
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        height: constraints.hasBoundedHeight ? constraints.maxHeight : _topicsCardHeight,
-        child: SailRow(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: SailStyleValues.padding12,
-          children: [
-            Expanded(child: news),
-            const Expanded(child: activity),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The height of the modern cards when the page does not give one.
-const double _topicsCardHeight = 440;
-
 class FeeCoinNewsTopicsViewModel extends BaseViewModel {
   final NewsProvider _newsProvider = GetIt.I.get<NewsProvider>();
   final ClientSettings _settings = GetIt.I.get<ClientSettings>();
 
-  /// The topics that the card does not show. A new topic shows.
-  List<String> _hiddenTopics = [];
-
   FeeCoinNewsTopicsViewModel() {
     _newsProvider.addListener(notifyListeners);
+    _newsProvider.hiddenTopics.addListener(notifyListeners);
     _loadTopics();
   }
 
@@ -476,7 +363,7 @@ class FeeCoinNewsTopicsViewModel extends BaseViewModel {
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
 
-  List<String> get selectedTopics => _newsProvider.shownTopics(_hiddenTopics);
+  List<String> get selectedTopics => _newsProvider.shownTopics(_newsProvider.hiddenTopics.value);
 
   /// The topic for a new story: the one selected topic, or null when more topics are selected.
   String? get broadcastTopic => selectedTopics.length == 1 ? selectedTopics.single : null;
@@ -498,18 +385,17 @@ class FeeCoinNewsTopicsViewModel extends BaseViewModel {
       return;
     }
     final saved = (await _settings.getValue(FeeTopicSetting(_topicsKey))).value;
-    _hiddenTopics = decodeFeeTopics(saved);
-    notifyListeners();
+    _newsProvider.hiddenTopics.value = decodeFeeTopics(saved);
   }
 
   Future<void> toggleTopic(String topic) async {
-    _hiddenTopics = toggleHidden(_hiddenTopics, topic);
-    notifyListeners();
-    await _settings.setValue(FeeTopicSetting(_topicsKey, newValue: jsonEncode(_hiddenTopics)));
+    final hidden = _newsProvider.hiddenTopics.value = toggleHidden(_newsProvider.hiddenTopics.value, topic);
+    await _settings.setValue(FeeTopicSetting(_topicsKey, newValue: jsonEncode(hidden)));
   }
 
   @override
   void dispose() {
+    _newsProvider.hiddenTopics.removeListener(notifyListeners);
     _newsProvider.removeListener(notifyListeners);
     super.dispose();
   }
@@ -533,12 +419,6 @@ class FeeCoinNewsTable extends StatelessWidget {
   final bool shrinkWrap;
   final void Function(CoinNews news)? onArticleSelected;
 
-  /// Gives the topic label of a story. Null shows no topic column.
-  final String Function(String topic)? topicLabel;
-
-  /// Shows each story as a full-width headline over its topic and time, as on a phone.
-  final bool stacked;
-
   const FeeCoinNewsTable({
     super.key,
     required this.entries,
@@ -546,8 +426,6 @@ class FeeCoinNewsTable extends StatelessWidget {
     required this.loading,
     this.shrinkWrap = true,
     this.onArticleSelected,
-    this.topicLabel,
-    this.stacked = false,
   });
 
   @override
@@ -558,7 +436,7 @@ class FeeCoinNewsTable extends StatelessWidget {
     final entries = classic ? this.entries.where((story) => !story.pending).toList() : this.entries;
     final faint = classic ? coinNewsFaint(context.sailTheme.colors) : null;
 
-    if (stacked || SailStyleValues.phoneLayout(context)) {
+    if (SailStyleValues.phoneLayout(context)) {
       return SailSkeletonizer(
         description: 'Waiting for backend to boot and for it to load coin news..',
         enabled: loading,
@@ -570,7 +448,6 @@ class FeeCoinNewsTable extends StatelessWidget {
             emptyText: emptyText,
             shrinkWrap: shrinkWrap,
             onArticleSelected: onArticleSelected,
-            topicLabel: topicLabel,
           ),
         ),
       );
@@ -589,7 +466,6 @@ class FeeCoinNewsTable extends StatelessWidget {
           headerBuilder: (context) => [
             SailTableHeaderCell(name: classic ? 'Fee' : 'Fees'),
             const SailTableHeaderCell(name: 'Time'),
-            if (topicLabel != null) const SailTableHeaderCell(name: 'Topic'),
             SailTableHeaderCell(name: classic ? 'News' : 'Headline'),
           ],
           rowBuilder: (context, row, selected) {
@@ -601,13 +477,6 @@ class FeeCoinNewsTable extends StatelessWidget {
                 textColor: faint,
               ),
               SailTableCell(value: storyTime(entry, (time) => formatTime(time)), hugContent: true, textColor: faint),
-              if (topicLabel case final label?)
-                SailTableCell(
-                  value: label(entry.topic),
-                  hugContent: true,
-                  leadingWidth: SailStyleValues.padding10 * 2,
-                  child: SailBadge(label(entry.topic)),
-                ),
               _headlineCell(_truncateHeadline(entry.headline)),
             ];
           },
@@ -654,14 +523,12 @@ class _FeeStoryList extends StatelessWidget {
   final String emptyText;
   final bool shrinkWrap;
   final void Function(CoinNews news)? onArticleSelected;
-  final String Function(String topic)? topicLabel;
 
   const _FeeStoryList({
     required this.entries,
     required this.emptyText,
     required this.shrinkWrap,
     required this.onArticleSelected,
-    required this.topicLabel,
   });
 
   @override
@@ -679,7 +546,6 @@ class _FeeStoryList extends StatelessWidget {
       itemCount: entries.length,
       itemBuilder: (context, i) => _FeeStoryRow(
         entry: entries[i],
-        topicLabel: topicLabel,
         onTap: onArticleSelected == null ? null : () => onArticleSelected!(entries[i]),
       ),
     );
@@ -689,9 +555,8 @@ class _FeeStoryList extends StatelessWidget {
 class _FeeStoryRow extends StatelessWidget {
   final CoinNews entry;
   final VoidCallback? onTap;
-  final String Function(String topic)? topicLabel;
 
-  const _FeeStoryRow({required this.entry, required this.onTap, required this.topicLabel});
+  const _FeeStoryRow({required this.entry, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -720,20 +585,12 @@ class _FeeStoryRow extends StatelessWidget {
                     children: [
                       SailText.primary13(_truncateHeadline(entry.headline), bold: true),
                       SailText.secondary12(
-                        [
-                          storyTime(entry, (time) => formatTime(time)),
-                          ?topicLabel?.call(entry.topic),
-                        ].join(' · '),
+                        storyTime(entry, (time) => formatTime(time)),
                       ),
                     ],
                   ),
                 ),
                 SailText.primary13(GetIt.I<FormatterProvider>().formatSats(entry.feeSats.toInt()), bold: true),
-                if (onTap case final open? when !SailStyleValues.phoneLayout(context))
-                  SailRowMenuButton(
-                    filled: false,
-                    items: () => [SailMenuItem(onSelected: open, child: SailText.primary12('Show Details'))],
-                  ),
               ],
             ),
           ),

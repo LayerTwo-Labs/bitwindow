@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart';
-import 'package:flutter_test/flutter_test.dart';
 
 import 'test_utils.dart';
 
