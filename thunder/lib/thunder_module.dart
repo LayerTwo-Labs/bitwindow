@@ -82,6 +82,7 @@ class ThunderModule extends SidechainModule {
       route: ThroughputRoute(),
       icon: SailSVGAsset.activity,
       sourceFiles: ['throughput_page.dart'],
+      usesWallet: false,
     ),
   ];
 

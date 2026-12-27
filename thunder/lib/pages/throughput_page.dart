@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:thunder/widgets/modern_throughput.dart';
 
 /// The Throughput sub-tab shown, kept across visits.
 final throughputView = ValueNotifier<int>(0);
@@ -23,25 +24,23 @@ class ThroughputPage extends StatelessWidget {
         viewModelBuilder: () => ThroughputViewModel(),
         builder: (context, model, _) => ValueListenableBuilder<int>(
           valueListenable: throughputView,
-          builder: (context, view, _) => InlineTabBar(
-            selectedIndex: view,
-            onTabChanged: (index) => throughputView.value = index,
-            tabs: [
-              SingleTabItem(
-                label: labels[0],
-                child: _BlockSizeTab(height: model.height),
-              ),
-              SingleTabItem(
-                label: labels[1],
-                child: _ValidationTab(height: model.height),
-              ),
-              SingleTabItem(
-                label: labels[2],
-                child: _UtreexoTab(height: model.height, roots: model.roots, failure: model.failure),
-              ),
-              SingleTabItem(label: labels[3], child: const _FraudProofTab()),
-            ],
-          ),
+          builder: (context, view, _) {
+            final topics = throughputTopics(model);
+            if (!SailTheme.of(context).isClassic) {
+              return ThroughputView(topic: topics[view]);
+            }
+            return InlineTabBar(
+              selectedIndex: view,
+              onTabChanged: (index) => throughputView.value = index,
+              tabs: [
+                for (final (i, topic) in topics.indexed)
+                  SingleTabItem(
+                    label: labels[i],
+                    child: _Tab(topic, stacked: i == labels.length - 1),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -103,232 +102,234 @@ String _seconds(double s) => s < 10 ? '${s.toStringAsFixed(2)} s' : '${s.toStrin
 /// The years the schedule tables show.
 const _years = [0, 1, 2, 3, 5, 7, 10];
 
-class _BlockSizeTab extends StatelessWidget {
-  final int? height;
+/// One row of a schedule in the Modern look: a title over a detail, and a value over its detail.
+typedef ThroughputStep = ({String title, String detail, String value, String valueDetail});
 
-  const _BlockSizeTab({required this.height});
-
-  @override
-  Widget build(BuildContext context) {
-    final h = height;
-    final next = h == null ? null : nextLimitStep(h);
-    return _Tab(
-      facts: SailCard(
-        title: 'Now',
-        child: SailColumn(
-          spacing: SailStyleValues.padding08,
-          children: [
-            _Row('Limit now', h == null ? '—' : '${formatMiB(thunderBodySizeLimit(h))} at block ${_count(h)}'),
-            _Row(
-              'Next step',
-              h == null
-                  ? '—'
-                  : next == null
-                  ? 'None, the limit is final'
-                  : '${formatMiB(thunderBodySizeLimit(next))} at block ${_count(next)} (in ${_count(next - h)} blocks)',
-            ),
-            _Row(
-              'Capacity now',
-              h == null ? '—' : '${_count(txPerSecond(thunderBodySizeLimit(h)))} tx/s',
-            ),
-            const _Row('Bitcoin layer 1', 'about 1 to 4 MB, fixed'),
-          ],
-        ),
-      ),
-      table: _Schedule(
-        title: 'Schedule',
-        columns: const ['Year', 'From block', 'Limit', 'Capacity'],
-        rows: [
-          for (final y in _years)
-            [
-              '$y',
-              _count(yearHeight(y)),
-              formatMiB(thunderBodySizeLimit(yearHeight(y))),
-              '${_count(txPerSecond(thunderBodySizeLimit(yearHeight(y))))} tx/s',
-            ],
-        ],
-      ),
-      how:
-          'The limit starts at 8 MiB and grows 4% every ${_count(thunderBlocksPerStep)} blocks (about a month) for '
-          'ten years, then stays at 888 MiB. Capacity assumes $minimalTxBytes-byte transactions and one block every '
-          '10 minutes.',
-      helps:
-          'Layer 1 keeps small blocks, so anyone can check it on a laptop. Thunder carries the bulk of payments beside '
-          'it, pegged to the same BTC, and its limit grows as hardware gets cheaper instead of in one jump. When fees '
-          'rise, another Thunder chain can be added; with 13 chains of 960 MB blocks the 2025 benchmark projects about '
-          '150,000 tx/s.',
-      sources: const [_Link('Sidechains for Scaling: Thunder Network', 'https://www.truthcoin.info/blog/thunder/')],
-    );
-  }
-}
-
-class _ValidationTab extends StatelessWidget {
-  final int? height;
-
-  const _ValidationTab({required this.height});
-
-  @override
-  Widget build(BuildContext context) {
-    final h = height;
-    return _Tab(
-      facts: SailCard(
-        title: 'Measured',
-        child: SailColumn(
-          spacing: SailStyleValues.padding08,
-          children: [
-            const _Row('Benchmark', '10 blocks of 960 MB in 303.5 s, about 30 s a block'),
-            const _Row('Machine', '16 cores, 64 GB RAM'),
-            const _Row('Contest start', '5 blocks of 160 MB in 60.3 s'),
-            _Row(
-              'Full block now',
-              h == null
-                  ? '—'
-                  : '${_seconds(projectedSeconds(thunderBodySizeLimit(h)))} (${formatMiB(thunderBodySizeLimit(h))})',
-            ),
-          ],
-        ),
-      ),
-      table: _Schedule(
-        title: 'Projected for a full block',
-        columns: const ['Year', 'Limit', 'Validation', 'Share of 600 s', 'Download'],
-        rows: [
-          for (final y in _years)
-            () {
-              final bytes = thunderBodySizeLimit(yearHeight(y));
-              final s = projectedSeconds(bytes);
-              return [
-                '$y',
-                formatMiB(bytes),
-                _seconds(s),
-                '${(s / blockIntervalSeconds * 100).toStringAsFixed(1)}%',
-                '${megabitsPerSecond(bytes).toStringAsFixed(1)} Mbit/s',
-              ];
-            }(),
-        ],
-      ),
-      how:
-          'The numbers come from the 2025 thunder-rust performance contest. Entrants cut allocations and moved work '
-          'onto parallel cores, and the last winner ran on a GPU. Projections scale the measured time to the block '
-          'size.',
-      helps:
-          'A node has 600 seconds to check each block. Even at the final 888 MiB limit, the measured speed uses about a '
-          'twentieth of that, so blocks can grow without nodes falling behind. Faster validation means bigger blocks '
-          'on the same hardware.',
-      sources: const [_Link('The Thunder performance contest', 'https://drivechain.info/blog/perf-contest/')],
-    );
-  }
-}
-
-class _UtreexoTab extends StatelessWidget {
-  final int? height;
-  final int? roots;
+/// What one sub-tab says: its facts, a table, how it works, how it helps scaling, and a source.
+class ThroughputTopic {
+  final String factsTitle;
+  final List<(String label, String value)> facts;
   final String? failure;
+  final String tableTitle;
+  final List<String> columns;
+  final List<List<String>> table;
 
-  const _UtreexoTab({required this.height, required this.roots, required this.failure});
-
-  @override
-  Widget build(BuildContext context) {
-    return _Tab(
-      facts: SailCard(
-        title: 'Now',
-        error: failure,
-        child: SailColumn(
-          spacing: SailStyleValues.padding08,
-          children: [
-            const _Row('Status', 'In every Thunder block'),
-            _Row(
-              'Roots in the tip header',
-              roots == 0
-                  ? '0, no coins on the chain yet'
-                  : roots != null
-                  ? '$roots (${_count(roots! * 32)} bytes)'
-                  : height == 0
-                  ? 'No blocks yet'
-                  : '—',
-            ),
-            const _Row('Each transaction carries', 'a proof that its inputs are unspent'),
-          ],
-        ),
-      ),
-      how:
-          'Each block header commits to the roots of a UTreeXO accumulator: a forest of Merkle trees over every unspent '
-          'coin. A transaction carries a proof that its inputs are leaves of that forest, and a node checks the proof '
-          'against a few 32-byte roots instead of looking the coins up in a database.',
-      helps:
-          'The roots stay tiny however many coins exist, so the state a node needs does not grow with every user. '
-          'Checks need no disk lookups, so they run in parallel across cores. And a block that spends a coin that does '
-          'not exist can be shown with one short proof against the roots, which is what fraud proofs need.',
-      sources: const [_Link('Sidechains for Scaling: Thunder Network', 'https://www.truthcoin.info/blog/thunder/')],
-    );
-  }
-}
-
-class _FraudProofTab extends StatelessWidget {
-  const _FraudProofTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return _Tab(
-      facts: const SailCard(
-        title: 'In every Thunder block',
-        child: SailColumn(
-          spacing: SailStyleValues.padding08,
-          children: [
-            _Row('Block Merkle root', 'each node commits to the total fees and total size below it'),
-            _Row('Transaction leaf', 'its fee, its size, and its own tree of inputs and outputs'),
-            _Row('Output tree', 'each node commits to the total value and size below it'),
-            _Row('Header', 'the UTreeXO roots of the coins after the block'),
-            _Row('Not built yet', 'proof messages, and light nodes that act on them'),
-          ],
-        ),
-      ),
-      table: const _Schedule(
-        title: 'What one short proof can show',
-        columns: ['Flaw', 'The proof'],
-        rows: [
-          ['A block over the size limit', 'the size total in the Merkle root'],
-          ['A coinbase that pays more than the fees', 'the fee total in the Merkle root'],
-          ['A total that lies', 'one node, its two children and the branch to the root'],
-          ['A transaction that pays out more than it spends', 'its leaf, output total and input proofs'],
-          ['A spend of a coin that does not exist', 'its input proof against the UTreeXO roots'],
-        ],
-      ),
-      how:
-          'Bitcoin\'s Merkle root commits to transactions only, so proving a block too big or a coinbase too greedy '
-          'takes the whole block. Thunder\'s Merkle tree is a sum tree: every node also adds up the fees and sizes '
-          'beneath it. Any full node that finds a bad block can prove it in a few kilobytes.',
-      helps:
-          'With big blocks, most users run light nodes that download headers only. A light node that hears no proof '
-          'is safe as long as one honest full node is watching, so it gets close to full-node security without '
-          'downloading 888 MiB every 10 minutes.',
-      sources: const [_Link('Meditations on Fraud Proofs', 'https://www.truthcoin.info/blog/fraud-proofs/')],
-      stacked: true,
-    );
-  }
-}
-
-/// One sub-tab: the facts, an optional table, how it works, how it helps scaling, and the sources.
-class _Tab extends StatelessWidget {
-  final Widget facts;
-  final Widget? table;
+  /// The rows of [table] in the Modern look.
+  final List<ThroughputStep> steps;
   final String how;
   final String helps;
-  final List<Widget> sources;
+  final (String label, String url) source;
 
-  /// True puts [table] under [facts] instead of beside it.
-  final bool stacked;
-
-  const _Tab({
+  const ThroughputTopic({
+    required this.factsTitle,
     required this.facts,
-    this.table,
+    this.failure,
+    this.tableTitle = '',
+    this.columns = const [],
+    this.table = const [],
+    this.steps = const [],
     required this.how,
     required this.helps,
-    required this.sources,
-    this.stacked = false,
+    required this.source,
   });
+}
+
+const _thunderSource = ('Sidechains for Scaling: Thunder Network', 'https://www.truthcoin.info/blog/thunder/');
+
+ThroughputTopic _blockSizeTopic(int? h) {
+  final next = h == null ? null : nextLimitStep(h);
+  final years = [
+    for (final y in _years)
+      (
+        year: y,
+        from: _count(yearHeight(y)),
+        limit: formatMiB(thunderBodySizeLimit(yearHeight(y))),
+        capacity: '${_count(txPerSecond(thunderBodySizeLimit(yearHeight(y))))} tx/s',
+      ),
+  ];
+  return ThroughputTopic(
+    factsTitle: 'Now',
+    facts: [
+      ('Limit Now', h == null ? '—' : '${formatMiB(thunderBodySizeLimit(h))} at block ${_count(h)}'),
+      (
+        'Next Step',
+        h == null
+            ? '—'
+            : next == null
+            ? 'None, the limit is final'
+            : '${formatMiB(thunderBodySizeLimit(next))} at block ${_count(next)} (in ${_count(next - h)} blocks)',
+      ),
+      ('Capacity Now', h == null ? '—' : '${_count(txPerSecond(thunderBodySizeLimit(h)))} tx/s'),
+      const ('Bitcoin Layer 1', 'About 1 to 4 MB, fixed'),
+    ],
+    tableTitle: 'Schedule',
+    columns: const ['Year', 'From Block', 'Limit', 'Capacity'],
+    table: [
+      for (final y in years) ['${y.year}', y.from, y.limit, y.capacity],
+    ],
+    steps: [
+      for (final y in years)
+        (title: 'Year ${y.year}', detail: 'From block ${y.from}', value: y.limit, valueDetail: y.capacity),
+    ],
+    how:
+        'The limit starts at 8 MiB and grows 4% every ${_count(thunderBlocksPerStep)} blocks (about a month) for '
+        'ten years, then stays at 888 MiB. Capacity assumes $minimalTxBytes-byte transactions and one block every '
+        '10 minutes.',
+    helps:
+        'Layer 1 keeps small blocks, so anyone can check it on a laptop. Thunder carries the bulk of payments beside '
+        'it, pegged to the same BTC, and its limit grows as hardware gets cheaper instead of in one jump. When fees '
+        'rise, another Thunder chain can be added; with 13 chains of 960 MB blocks the 2025 benchmark projects about '
+        '150,000 tx/s.',
+    source: _thunderSource,
+  );
+}
+
+ThroughputTopic _validationTopic(int? h) {
+  final years = [
+    for (final y in _years)
+      () {
+        final bytes = thunderBodySizeLimit(yearHeight(y));
+        final s = projectedSeconds(bytes);
+        return (
+          year: y,
+          limit: formatMiB(bytes),
+          time: _seconds(s),
+          share: '${(s / blockIntervalSeconds * 100).toStringAsFixed(1)}%',
+          download: '${megabitsPerSecond(bytes).toStringAsFixed(1)} Mbit/s',
+        );
+      }(),
+  ];
+  return ThroughputTopic(
+    factsTitle: 'Measured',
+    facts: [
+      const ('Benchmark', '10 blocks of 960 MB in 303.5 s, about 30 s a block'),
+      const ('Machine', '16 cores, 64 GB RAM'),
+      const ('Contest Start', '5 blocks of 160 MB in 60.3 s'),
+      (
+        'Full Block Now',
+        h == null
+            ? '—'
+            : '${_seconds(projectedSeconds(thunderBodySizeLimit(h)))} (${formatMiB(thunderBodySizeLimit(h))})',
+      ),
+    ],
+    tableTitle: 'Projected for a Full Block',
+    columns: const ['Year', 'Limit', 'Validation', 'Share of 600 s', 'Download'],
+    table: [
+      for (final y in years) ['${y.year}', y.limit, y.time, y.share, y.download],
+    ],
+    steps: [
+      for (final y in years)
+        (
+          title: 'Year ${y.year}',
+          detail: '${y.limit} · ${y.download}',
+          value: y.time,
+          valueDetail: '${y.share} of 600 s',
+        ),
+    ],
+    how:
+        'The numbers come from the 2025 thunder-rust performance contest. Entrants cut allocations and moved work '
+        'onto parallel cores, and the last winner ran on a GPU. Projections scale the measured time to the block '
+        'size.',
+    helps:
+        'A node has 600 seconds to check each block. Even at the final 888 MiB limit, the measured speed uses about a '
+        'twentieth of that, so blocks can grow without nodes falling behind. Faster validation means bigger blocks '
+        'on the same hardware.',
+    source: const ('The Thunder Performance Contest', 'https://drivechain.info/blog/perf-contest/'),
+  );
+}
+
+ThroughputTopic _utreexoTopic(int? height, int? roots, String? failure) => ThroughputTopic(
+  factsTitle: 'Now',
+  failure: failure,
+  facts: [
+    const ('Status', 'In every Thunder block'),
+    (
+      'Roots in the Tip Header',
+      roots == 0
+          ? '0, no coins on the chain yet'
+          : roots != null
+          ? '$roots (${_count(roots * 32)} bytes)'
+          : height == 0
+          ? 'No blocks yet'
+          : '—',
+    ),
+    const ('Each Transaction Carries', 'A proof that its inputs are unspent'),
+  ],
+  how:
+      'Each block header commits to the roots of a UTreeXO accumulator: a forest of Merkle trees over every unspent '
+      'coin. A transaction carries a proof that its inputs are leaves of that forest, and a node checks the proof '
+      'against a few 32-byte roots instead of looking the coins up in a database.',
+  helps:
+      'The roots stay tiny however many coins exist, so the state a node needs does not grow with every user. '
+      'Checks need no disk lookups, so they run in parallel across cores. And a block that spends a coin that does '
+      'not exist can be shown with one short proof against the roots, which is what fraud proofs need.',
+  source: _thunderSource,
+);
+
+const _flaws = [
+  ('A Block Over the Size Limit', 'The size total in the Merkle root'),
+  ('A Coinbase That Pays More Than the Fees', 'The fee total in the Merkle root'),
+  ('A Total That Lies', 'One node, its two children and the branch to the root'),
+  ('A Transaction That Pays Out More Than It Spends', 'Its leaf, output total and input proofs'),
+  ('A Spend of a Coin That Does Not Exist', 'Its input proof against the UTreeXO roots'),
+];
+
+final _fraudProofTopic = ThroughputTopic(
+  factsTitle: 'In Every Thunder Block',
+  facts: const [
+    ('Block Merkle Root', 'Each node commits to the total fees and total size below it'),
+    ('Transaction Leaf', 'Its fee, its size, and its own tree of inputs and outputs'),
+    ('Output Tree', 'Each node commits to the total value and size below it'),
+    ('Header', 'The UTreeXO roots of the coins after the block'),
+    ('Not Built Yet', 'Proof messages, and light nodes that act on them'),
+  ],
+  tableTitle: 'What One Short Proof Can Show',
+  columns: const ['Flaw', 'The Proof'],
+  table: [
+    for (final (flaw, proof) in _flaws) [flaw, proof],
+  ],
+  steps: [for (final (flaw, proof) in _flaws) (title: flaw, detail: proof, value: '', valueDetail: '')],
+  how:
+      'Bitcoin\'s Merkle root commits to transactions only, so proving a block too big or a coinbase too greedy '
+      'takes the whole block. Thunder\'s Merkle tree is a sum tree: every node also adds up the fees and sizes '
+      'beneath it. Any full node that finds a bad block can prove it in a few kilobytes.',
+  helps:
+      'With big blocks, most users run light nodes that download headers only. A light node that hears no proof '
+      'is safe as long as one honest full node is watching, so it gets close to full-node security without '
+      'downloading 888 MiB every 10 minutes.',
+  source: const ('Meditations on Fraud Proofs', 'https://www.truthcoin.info/blog/fraud-proofs/'),
+);
+
+/// The topic of each sub-tab of [ThroughputPage.labels].
+List<ThroughputTopic> throughputTopics(ThroughputViewModel model) => [
+  _blockSizeTopic(model.height),
+  _validationTopic(model.height),
+  _utreexoTopic(model.height, model.roots, model.failure),
+  _fraudProofTopic,
+];
+
+/// One sub-tab of the Classic look.
+class _Tab extends StatelessWidget {
+  final ThroughputTopic topic;
+
+  /// True puts the table under the facts instead of beside them.
+  final bool stacked;
+
+  const _Tab(this.topic, {this.stacked = false});
 
   @override
   Widget build(BuildContext context) {
+    final facts = SailCard(
+      title: topic.factsTitle,
+      error: topic.failure,
+      child: SailColumn(
+        spacing: SailStyleValues.padding08,
+        children: [for (final (label, value) in topic.facts) _Row(label, value)],
+      ),
+    );
+    final table = topic.table.isEmpty
+        ? null
+        : _Schedule(title: topic.tableTitle, columns: topic.columns, rows: topic.table);
     return SingleChildScrollView(
       child: SailColumn(
         spacing: SailStyleValues.padding12,
@@ -343,15 +344,18 @@ class _Tab extends StatelessWidget {
                 Expanded(child: facts),
                 if (table != null) ...[
                   const SizedBox(width: SailStyleValues.padding12),
-                  Expanded(child: table!),
+                  Expanded(child: table),
                 ],
               ],
             ),
-          SailCard(title: 'How it works', child: SailText.secondary13(how)),
-          SailCard(title: 'How this helps scaling', child: SailText.secondary13(helps)),
+          SailCard(title: 'How It Works', child: SailText.secondary13(topic.how)),
+          SailCard(title: 'How This Helps Scaling', child: SailText.secondary13(topic.helps)),
           SailCard(
-            title: 'Read more',
-            child: SailColumn(spacing: SailStyleValues.padding08, children: sources),
+            title: 'Read More',
+            child: SailColumn(
+              spacing: SailStyleValues.padding08,
+              children: [_Link(topic.source.$1, topic.source.$2)],
+            ),
           ),
         ],
       ),
