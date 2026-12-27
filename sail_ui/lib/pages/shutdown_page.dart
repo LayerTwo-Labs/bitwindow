@@ -150,10 +150,13 @@ class _ShutDownPageState extends State<ShutDownPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    SailText.primary10(
-                      _currentMessage,
-                      color: _isForceKill ? theme.colors.error : theme.colors.inactiveNavText,
-                    ),
+                    if (theme.isClassic)
+                      SailText.primary10(
+                        _currentMessage,
+                        color: _isForceKill ? theme.colors.error : theme.colors.inactiveNavText,
+                      )
+                    else
+                      ModernSplashText(_currentMessage, error: _isForceKill),
                     SizedBox(
                       width: 200,
                       child: ProgressBar(

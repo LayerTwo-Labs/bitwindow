@@ -39,7 +39,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(SailButton, 'Load snapshot').first);
+    await tester.tap(find.widgetWithText(SailButton, 'Load Snapshot').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Snapshot Failed'), findsOneWidget);

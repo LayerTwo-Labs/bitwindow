@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+String _notEnabledText(String network) =>
+    'Drivechains are not enabled on $network yet.\n'
+    'You must switch to eCash, Signet, or Regtest to use sidechains.';
+
 /// Page shown when a sidechain app is launched on an unsupported network.
 /// Drivechain is not enabled on mainnet/testnet yet, so sidechains can only
 /// run on eCash, signet, or regtest.
@@ -71,12 +75,36 @@ class _NetworkSwitchPageState extends State<NetworkSwitchPage> {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final currentNetwork = _confProvider.network.toDisplayName();
+    String label(NetworkOption option) =>
+        option.id == 'signet' ? '${option.displayName} (Recommended)' : option.displayName;
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: 'Drivechains Not Enabled',
+        text: _notEnabledText(currentNetwork),
+        onBack: Navigator.of(context).canPop() ? ModernStep.closer(context) : null,
+        locked: _isSwitching,
+        error: _errorMessage,
+        buttons: [ModernButton('Switch Network', loading: _isSwitching, onPressed: _handleSwitch)],
+        children: [
+          const ModernGroupTitle('Select a Network with Drivechain Support:'),
+          for (final option in _confProvider.drivechainNetworkOptions)
+            ModernChoiceRow(
+              key: ValueKey('network_${option.id}'),
+              icon: SailSVGAsset.iconNetwork,
+              iconColor: _confProvider.networkFromOption(option).toColor(),
+              title: label(option),
+              selected: option.id == _effectiveNetworkId,
+              onTap: () async => setState(() => _selectedNetworkId = option.id),
+            ),
+        ],
+      );
+    }
     final dropdown = SailDropdownButton<String>(
       value: _effectiveNetworkId,
       items: networkDropdownItems(
         _confProvider,
         _confProvider.drivechainNetworkOptions,
-        label: (option) => option.id == 'signet' ? '${option.displayName} (Recommended)' : option.displayName,
+        label: label,
       ),
       onChanged: (String? id) async {
         if (id != null) {
@@ -124,10 +152,9 @@ class _NetworkSwitchPageState extends State<NetworkSwitchPage> {
                 children: [
                   SailText.primary20('Drivechains Not Enabled', bold: true),
                   SailText.secondary13(
-                    'Drivechains are not enabled on $currentNetwork yet.\n'
-                    'You must switch to eCash, Signet, or Regtest to use sidechains.',
+                    _notEnabledText(currentNetwork),
                   ),
-                  SailText.primary13('Select a network with drivechain support:'),
+                  SailText.primary13('Select a Network with Drivechain Support:'),
                   dropdown,
                   if (_errorMessage != null) SailText.secondary12(_errorMessage!, color: theme.colors.error),
                   SizedBox(
@@ -171,9 +198,7 @@ class DrivechainsNotEnabledPanel extends StatelessWidget {
     final theme = SailTheme.of(context);
     return SailPanelPage(
       title: 'Drivechains Not Enabled',
-      subtitle:
-          'Drivechains are not enabled on $currentNetwork yet.\n'
-          'You must switch to eCash, Signet, or Regtest to use sidechains.',
+      subtitle: _notEnabledText(currentNetwork),
       actions: Align(
         alignment: Alignment.centerLeft,
         child: SailButton(
@@ -184,7 +209,7 @@ class DrivechainsNotEnabledPanel extends StatelessWidget {
         ),
       ),
       children: [
-        SailText.secondary13('Select a network with drivechain support:'),
+        SailText.secondary13('Select a Network with Drivechain Support:'),
         const SizedBox(height: 8),
         networkSelector,
         if (error != null) ...[

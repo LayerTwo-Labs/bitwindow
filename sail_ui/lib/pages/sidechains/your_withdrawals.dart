@@ -35,6 +35,20 @@ String withdrawalStatus({
   return 'In bundle $id · ${bundleVotes(votes, threshold)} votes';
 }
 
+/// Records the withdrawal [txid] in [sent]. Its coins are already out, so a failure shows as a notification and not as
+/// a failed send.
+Future<void> followWithdrawal(SentWithdrawals sent, String txid) async {
+  try {
+    await sent.add(txid);
+  } catch (e) {
+    GetIt.I.get<NotificationProvider>().add(
+      title: 'Could not save the pending withdrawal',
+      content: '$e',
+      dialogType: DialogType.error,
+    );
+  }
+}
+
 /// One row of Your withdrawals.
 class YourWithdrawalRow {
   final MyWithdrawal withdrawal;
@@ -43,7 +57,15 @@ class YourWithdrawalRow {
   final String? bundle;
   final String status;
 
-  const YourWithdrawalRow({required this.withdrawal, required this.bundle, required this.status});
+  /// True while no sidechain block holds the withdrawal.
+  final bool unconfirmed;
+
+  const YourWithdrawalRow({
+    required this.withdrawal,
+    required this.bundle,
+    required this.status,
+    this.unconfirmed = false,
+  });
 }
 
 /// YourWithdrawalsModel reads the withdrawals of this wallet and the bundle each one is in.
@@ -58,19 +80,29 @@ class YourWithdrawalsModel extends BaseViewModel {
   List<MyWithdrawal>? _mine;
   Set<String> _proposed = const {};
   String? _proposedM6id;
+  List<MyWithdrawal> _unconfirmed = const [];
   String? readError;
 
   Timer? _timer;
   bool _reading = false;
   bool _disposed = false;
 
-  YourWithdrawalsModel() {
+  /// Reads [unconfirmedRows] too.
+  final bool unconfirmed;
+
+  YourWithdrawalsModel({this.unconfirmed = false}) {
     history.addListener(notifyListeners);
     unawaited(refresh());
     _timer = Timer.periodic(explorerRefreshInterval, (_) => refresh());
   }
 
   bool get loaded => _mine != null;
+
+  /// The withdrawals that no sidechain block holds. [rows] leaves them out.
+  List<YourWithdrawalRow> get unconfirmedRows => [
+    for (final withdrawal in _unconfirmed)
+      YourWithdrawalRow(withdrawal: withdrawal, bundle: null, status: 'Unconfirmed', unconfirmed: true),
+  ];
 
   /// The withdrawals that wait or sit in a bundle, then the paid ones, newest bundle first.
   List<YourWithdrawalRow> get rows {
@@ -81,10 +113,18 @@ class YourWithdrawalsModel extends BaseViewModel {
     final out = [
       for (final withdrawal in mine) _row(withdrawal),
     ];
-    int height(YourWithdrawalRow row) =>
-        row.withdrawal.paidIn == null ? 1 << 62 : history.find(row.withdrawal.paidIn!)?.height ?? 0;
-    return out..sort((a, b) => height(b).compareTo(height(a)));
+    return out..sort((a, b) => _height(b).compareTo(_height(a)));
   }
+
+  /// The [rows], where the rows of one bundle stand in the order of their outpoints. The node lists them in a random
+  /// order.
+  List<YourWithdrawalRow> get orderedRows => rows.sorted((a, b) {
+    final byHeight = _height(b).compareTo(_height(a));
+    return byHeight == 0 ? a.withdrawal.outpoint.compareTo(b.withdrawal.outpoint) : byHeight;
+  });
+
+  int _height(YourWithdrawalRow row) =>
+      row.withdrawal.paidIn == null ? 1 << 62 : history.find(row.withdrawal.paidIn!)?.height ?? 0;
 
   YourWithdrawalRow _row(MyWithdrawal withdrawal) {
     final bundle = withdrawalBundle(withdrawal, proposed: _proposed, proposedM6id: _proposedM6id);
@@ -123,12 +163,15 @@ class YourWithdrawalsModel extends BaseViewModel {
       return;
     }
     _reading = true;
-    final before = (_mine, _proposed, _proposedM6id, readError);
+    final before = (_mine, _proposed, _proposedM6id, readError, _unconfirmed);
     try {
+      final walletId = unconfirmed ? GetIt.I.get<WalletReaderProvider>().activeWalletId : null;
+      final waiting = walletId == null ? const <MyWithdrawal>[] : await SentWithdrawals(_rpc, walletId).waiting();
       final mine = await _rpc.myWithdrawals();
       final proposed = bundleOutpoints(await _rpc.callRAW('pending_withdrawal_bundle'));
       final next = await _orchestrator.explorer.getWithdrawals(_rpc.chain.registryKey);
       _mine = mine;
+      _unconfirmed = withoutListed(waiting, mine);
       _proposed = proposed;
       _proposedM6id = next.bundle.present ? next.bundle.m6id : null;
       readError = null;
@@ -143,7 +186,8 @@ class YourWithdrawalsModel extends BaseViewModel {
     if (!const ListEquality<MyWithdrawal>().equals(before.$1, _mine) ||
         !const SetEquality<String>().equals(before.$2, _proposed) ||
         before.$3 != _proposedM6id ||
-        before.$4 != readError) {
+        before.$4 != readError ||
+        !const ListEquality<MyWithdrawal>().equals(before.$5, _unconfirmed)) {
       notifyListeners();
     }
   }
@@ -171,7 +215,7 @@ class YourWithdrawals extends StatelessWidget {
       builder: (context, model, child) {
         final rows = model.rows;
         return SailCard(
-          title: 'Your withdrawals',
+          title: 'Your Withdrawals',
           subtitle: SailStyleValues.phoneLayout(context) ? null : 'Newest first. A click on a row shows its bundle.',
           error: model.readError,
           bottomPadding: false,
@@ -180,7 +224,7 @@ class YourWithdrawals extends StatelessWidget {
             getRowId: (index) => rows[index].withdrawal.outpoint,
             headerBuilder: (context) => const [
               SailTableHeaderCell(name: 'Amount'),
-              SailTableHeaderCell(name: 'Mainchain fee'),
+              SailTableHeaderCell(name: 'Mainchain Fee'),
               SailTableHeaderCell(name: 'Destination'),
               SailTableHeaderCell(name: 'Status', alignment: Alignment.centerRight),
             ],

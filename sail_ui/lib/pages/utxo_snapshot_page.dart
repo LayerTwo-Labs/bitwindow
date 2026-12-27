@@ -190,7 +190,7 @@ class _UTXOSnapshotPageState extends State<UTXOSnapshotPage> {
                       const SizedBox(height: 24),
                       if (!_running && !_done && _error == null)
                         SailButton(
-                          label: 'Load snapshot',
+                          label: 'Load Snapshot',
                           onPressed: () async => _start(),
                         )
                       else if (_done || _error != null)
