@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/pages/mining/mining_parts.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
+import 'package:bitwindow/widgets/modern_pools.dart';
 import 'package:collection/collection.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
@@ -10,7 +11,8 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/stratum/v1/stratum.pb.dart';
 
-const _windows = [
+/// The windows of recent blocks that the user can select.
+const poolWindows = [
   MiningPoolWindow.MINING_POOL_WINDOW_24H,
   MiningPoolWindow.MINING_POOL_WINDOW_3D,
   MiningPoolWindow.MINING_POOL_WINDOW_1W,
@@ -24,7 +26,8 @@ class PoolsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ViewModelBuilder<PoolsViewModel>.reactive(
       viewModelBuilder: () => PoolsViewModel(),
-      builder: (context, model, child) => _PoolsCard(model: model),
+      builder: (context, model, child) =>
+          context.sailTheme.isClassic ? _PoolsCard(model: model) : PoolsView(model: model),
     );
   }
 }
@@ -58,23 +61,23 @@ class _PoolsCardState extends State<_PoolsCard> {
       children: [
         SailStrip(
           lead: MiningStripLead(
-            title: 'Pools on the network',
+            title: 'Pools on the Network',
             subtitle: model.isLight ? null : model.subtitle,
             error: model.actionError ?? provider.error,
           ),
           stats: [
             if (!model.isLight && provider.blockCount > 0)
               MiningStat(
-                label: 'Network hashrate',
+                label: 'Network Hashrate',
                 value: formatHashrate(provider.networkHashrate),
-                subtitle: '${_blocks(provider.blockCount)} · ${provider.fromHeight} to ${provider.toHeight}',
+                subtitle: '${poolBlocksText(provider.blockCount)} · ${provider.fromHeight} to ${provider.toHeight}',
               ),
           ],
           actions: [
             if (!model.isLight)
               SailToggleGroup<MiningPoolWindow>(
                 items: [
-                  for (final window in _windows)
+                  for (final window in poolWindows)
                     SailToggleGroupItem(value: window, label: miningPoolWindowLabel(window)),
                 ],
                 values: [provider.window],
@@ -199,7 +202,7 @@ class _ShareChart extends StatelessWidget {
                         ),
                         SizedBox(
                           width: 90,
-                          child: SailText.secondary13(_blocks(mined[i].blockCount), textAlign: TextAlign.right),
+                          child: SailText.secondary13(poolBlocksText(mined[i].blockCount), textAlign: TextAlign.right),
                         ),
                       ],
                     ),
@@ -213,9 +216,10 @@ class _ShareChart extends StatelessWidget {
   }
 }
 
-String _blocks(int count) => '$count ${count == 1 ? 'block' : 'blocks'}';
+/// "1 block", or the count of more blocks.
+String poolBlocksText(int count) => '$count ${count == 1 ? 'block' : 'blocks'}';
 
-const _columnNames = ['Pool', 'Share', 'Blocks', 'Empty blocks', 'Est. hashrate', 'Fee', 'Mode', 'Stratum'];
+const _columnNames = ['Pool', 'Share', 'Blocks', 'Empty Blocks', 'Est. Hashrate', 'Fee', 'Mode', 'Stratum'];
 
 class _PoolsTable extends StatelessWidget {
   final PoolsViewModel model;
@@ -247,7 +251,7 @@ class _PoolsTable extends StatelessWidget {
               return [
                 SailMenuItem(
                   onSelected: () => unawaited(model.mineHere(pool)),
-                  child: SailText.primary12('Mine here'),
+                  child: SailText.primary12('Mine Here'),
                 ),
               ];
             }
@@ -330,7 +334,7 @@ class PoolPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SailText.primary24(formatShare(share.share), bold: true),
-              SailText.secondary15(_blocks(share.blockCount)),
+              SailText.secondary15(poolBlocksText(share.blockCount)),
             ],
           ),
           if (target)
@@ -342,14 +346,14 @@ class PoolPanel extends StatelessWidget {
               ),
             )
           else if (canMine)
-            SailButton(label: 'Mine here', onPressed: () async => model.mineHere(pool)),
+            SailButton(label: 'Mine Here', onPressed: () async => model.mineHere(pool)),
           SailText.primary13('Details', bold: true),
           SailDetailGroup(
             children: [
               SailDetailLine(label: 'Share', value: formatShare(share.share)),
               SailDetailLine(label: 'Blocks', value: share.blockCount.toString()),
-              SailDetailLine(label: 'Empty blocks', value: share.emptyBlocks.toString()),
-              SailDetailLine(label: 'Est. hashrate', value: formatHashrate(share.estimatedHashrate)),
+              SailDetailLine(label: 'Empty Blocks', value: share.emptyBlocks.toString()),
+              SailDetailLine(label: 'Est. Hashrate', value: formatHashrate(share.estimatedHashrate)),
               SailDetailLine(label: 'Fee', value: pool.mode.isEmpty ? '—' : formatPoolFee(pool.feeBps)),
               SailDetailLine(label: 'Mode', value: pool.mode.isEmpty ? '—' : pool.mode),
               SailDetailLine(label: 'Stratum', value: pool.stratumUrl.isEmpty ? '—' : pool.stratumUrl),
@@ -398,7 +402,7 @@ class PoolsViewModel extends BaseViewModel {
     if (provider.blockCount == 0) {
       return 'No blocks recorded in this window yet.$source';
     }
-    return 'Who mined the last ${_blocks(provider.blockCount)}, read from each coinbase.$source';
+    return 'Who mined the last ${poolBlocksText(provider.blockCount)}, read from each coinbase.$source';
   }
 
   /// The stratum URL the server sends its work to, or null for solo.
@@ -413,10 +417,16 @@ class PoolsViewModel extends BaseViewModel {
 
   bool isTarget(MiningPool pool) => samePoolUrl(pool.stratumUrl, targetUrl ?? '');
 
+  CatalogPool? _catalogPool(MiningPool pool) =>
+      stratum.pools.firstWhereOrNull((catalog) => samePoolUrl(catalog.url, pool.stratumUrl));
+
+  /// True for a pool that needs no worker name from the user.
+  bool inCatalog(MiningPool pool) => _catalogPool(pool) != null;
+
   /// A pool the catalog knows becomes the target. Any other pool opens the
   /// custom pool form, because the worker name is the miner's choice.
   Future<void> mineHere(MiningPool pool) async {
-    final known = stratum.pools.firstWhereOrNull((catalog) => samePoolUrl(catalog.url, pool.stratumUrl));
+    final known = _catalogPool(pool);
     if (known == null) {
       MiningPage.mineAt(pool.stratumUrl);
       return;

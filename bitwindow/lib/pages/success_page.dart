@@ -83,6 +83,15 @@ class SuccessPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
 
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: title,
+        text: subtitle,
+        done: true,
+        buttons: [ModernButton('Continue', onPressed: () async => GetIt.I.get<AppRouter>().maybePop())],
+      );
+    }
+
     return SailScaffold(
       backgroundColor: theme.colors.background,
       body: SafeArea(

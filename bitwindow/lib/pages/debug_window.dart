@@ -1,12 +1,13 @@
 import 'package:bitwindow/pages/bitwindow_console_tab.dart';
+import 'package:bitwindow/widgets/modern_debug.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart'
     show GetNetworkInfoResponse, GetNetworkInfoRequest, GetPeerInfoRequest;
-import 'package:sail_ui/sail_ui.dart';
 
 class DebugWindow extends StatefulWidget {
   const DebugWindow({
@@ -25,6 +26,9 @@ class _DebugWindowState extends State<DebugWindow> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const DebugView();
+    }
     return const Padding(
       padding: EdgeInsets.all(SailStyleValues.padding12),
       child: InlineTabBar(
@@ -42,6 +46,74 @@ class _DebugWindowState extends State<DebugWindow> {
   }
 }
 
+/// What the node says about itself, its chain and its mempool.
+typedef NodeInfo = ({
+  GetMainchainBlockchainInfoResponse chain,
+  GetNetworkInfoResponse network,
+  GetCoreMempoolInfoResponse mempool,
+});
+
+Future<NodeInfo> readNodeInfo() async {
+  final orchestrator = GetIt.I.get<OrchestratorRPC>();
+  return (
+    chain: await orchestrator.getMainchainBlockchainInfo(),
+    network: await orchestrator.bitcoind.getNetworkInfo(GetNetworkInfoRequest()),
+    mempool: await orchestrator.getCoreMempoolInfo(),
+  );
+}
+
+/// The sections of the Information tab. Null [info] shows that the values load.
+List<DebugSection> nodeSections(NodeInfo? info) {
+  const loading = 'Loading...';
+  final chain = info?.chain;
+  final network = info?.network;
+  final mempool = info?.mempool;
+  return [
+    (
+      'General Info',
+      {
+        'Client Version': network?.version.toString() ?? loading,
+        'User Agent': network?.subversion ?? loading,
+        'Protocol Version': network?.protocolVersion.toString() ?? loading,
+        'Datadir': GetIt.I.get<BitcoinConfProvider>().detectedDataDir ?? 'default',
+      },
+    ),
+    (
+      'Network Info',
+      {
+        'Chain': chain?.chain ?? loading,
+        'Network Activity': switch (network?.networkActive) {
+          null => loading,
+          true => 'Enabled',
+          false => 'Disabled',
+        },
+      },
+    ),
+    (
+      'Blockchain Info',
+      {
+        'Current Number of Blocks': chain?.blocks.toString() ?? loading,
+        'Headers': chain?.headers.toString() ?? loading,
+        'Verification Progress': '${((chain?.verificationProgress ?? 0) * 100).toStringAsFixed(0)}%',
+        'Difficulty': chain?.difficulty.toString() ?? loading,
+        'Size on Disk': '${chain?.sizeOnDisk.toInt() ?? 0} bytes',
+        'Last Block Time': (chain?.time ?? Int64.ZERO) != Int64.ZERO
+            ? DateTime.fromMillisecondsSinceEpoch(chain!.time.toInt() * 1000).toString()
+            : loading,
+      },
+    ),
+    (
+      'Mempool Info',
+      {
+        'Transaction Count': mempool?.size.toString() ?? loading,
+        'Memory Usage': '${mempool?.usage ?? 0} bytes',
+        'Total Fee': '${mempool?.totalFee ?? 0} ${activeTicker.symbol}',
+        'Min Relay Fee': '${mempool?.minRelayTxFee ?? 0} ${activeTicker.symbol}',
+      },
+    ),
+  ];
+}
+
 class InformationTab extends StatefulWidget {
   const InformationTab({super.key});
 
@@ -50,12 +122,7 @@ class InformationTab extends StatefulWidget {
 }
 
 class _InformationTabState extends State<InformationTab> {
-  OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
-  BitcoinConfProvider get _confProvider => GetIt.I.get<BitcoinConfProvider>();
-
-  GetMainchainBlockchainInfoResponse? _blockchainInfo;
-  GetNetworkInfoResponse? _networkInfo;
-  GetCoreMempoolInfoResponse? _mempoolInfo;
+  NodeInfo? _info;
 
   @override
   void initState() {
@@ -65,15 +132,8 @@ class _InformationTabState extends State<InformationTab> {
 
   Future<void> _loadInfo() async {
     try {
-      final blockchainInfo = await _orchestrator.getMainchainBlockchainInfo();
-      final networkInfo = await _orchestrator.bitcoind.getNetworkInfo(GetNetworkInfoRequest());
-      final mempoolInfo = await _orchestrator.getCoreMempoolInfo();
-
-      setState(() {
-        _blockchainInfo = blockchainInfo;
-        _networkInfo = networkInfo;
-        _mempoolInfo = mempoolInfo;
-      });
+      final info = await readNodeInfo();
+      setState(() => _info = info);
     } catch (e) {
       // do nothing
     }
@@ -89,48 +149,7 @@ class _InformationTabState extends State<InformationTab> {
           spacing: SailStyleValues.padding12,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InfoSection(
-              title: 'General Info',
-              details: {
-                'Client version': _networkInfo?.version.toString() ?? 'Loading...',
-                'User Agent': _networkInfo?.subversion ?? 'Loading...',
-                'Protocol Version': _networkInfo?.protocolVersion.toString() ?? 'Loading...',
-                'Datadir': _confProvider.detectedDataDir ?? 'default',
-              },
-            ),
-            InfoSection(
-              title: 'Network Info',
-              details: {
-                'Chain': _blockchainInfo?.chain ?? 'Loading...',
-                'Network Activity': switch (_networkInfo?.networkActive) {
-                  null => 'Loading...',
-                  true => 'Enabled',
-                  false => 'Disabled',
-                },
-              },
-            ),
-            InfoSection(
-              title: 'Blockchain Info',
-              details: {
-                'Current number of blocks': _blockchainInfo?.blocks.toString() ?? 'Loading...',
-                'Headers': _blockchainInfo?.headers.toString() ?? 'Loading...',
-                'Verification Progress': '${((_blockchainInfo?.verificationProgress ?? 0) * 100).toStringAsFixed(0)}%',
-                'Difficulty': _blockchainInfo?.difficulty.toString() ?? 'Loading...',
-                'Size on Disk': '${_blockchainInfo?.sizeOnDisk.toInt() ?? 0} bytes',
-                'Last block time': (_blockchainInfo?.time ?? Int64.ZERO) != Int64.ZERO
-                    ? DateTime.fromMillisecondsSinceEpoch(_blockchainInfo!.time.toInt() * 1000).toString()
-                    : 'Loading...',
-              },
-            ),
-            InfoSection(
-              title: 'Mempool Info',
-              details: {
-                'Transaction Count': _mempoolInfo?.size.toString() ?? 'Loading...',
-                'Memory Usage': '${_mempoolInfo?.usage ?? 0} bytes',
-                'Total Fee': '${_mempoolInfo?.totalFee ?? 0} ${activeTicker.symbol}',
-                'Min Relay Fee': '${_mempoolInfo?.minRelayTxFee ?? 0} ${activeTicker.symbol}',
-              },
-            ),
+            for (final (title, details) in nodeSections(_info)) InfoSection(title: title, details: details),
           ],
         ),
       ),
@@ -161,6 +180,44 @@ class InfoSection extends StatelessWidget {
     );
   }
 }
+
+/// The sections of the Network tab.
+List<DebugSection> networkSections(GetNetworkStatsResponse stats) => [
+  (
+    'Connection Status',
+    {
+      'Connected Peers': stats.peerCount.toString(),
+      'Inbound Connections': stats.connectionsIn.toString(),
+      'Outbound Connections': stats.connectionsOut.toString(),
+    },
+  ),
+  (
+    'Block Information',
+    {
+      'Current Height': stats.blockHeight.toString(),
+      'Average Block Time': compactDuration(Duration(milliseconds: (stats.avgBlockTime * 1000).round())),
+      'Difficulty': stats.difficulty.toStringAsFixed(2),
+    },
+  ),
+  (
+    'Network Activity',
+    {
+      'Total Bytes Received': '${stats.totalBytesReceived} bytes',
+      'Total Bytes Sent': '${stats.totalBytesSent} bytes',
+      'Network Version': stats.networkVersion.toString(),
+    },
+  ),
+  if (stats.hasBitcoindBandwidth())
+    (
+      'Bitcoind Process (PID ${stats.bitcoindBandwidth.pid})',
+      {'Connections': stats.bitcoindBandwidth.connectionCount.toString()},
+    ),
+  if (stats.hasEnforcerBandwidth())
+    (
+      'Enforcer Process (PID ${stats.enforcerBandwidth.pid})',
+      {'Connections': stats.enforcerBandwidth.connectionCount.toString()},
+    ),
+];
 
 class NetworkTab extends StatefulWidget {
   const NetworkTab({super.key});
@@ -236,51 +293,70 @@ class _NetworkTabState extends State<NetworkTab> {
           spacing: SailStyleValues.padding12,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InfoSection(
-              title: 'Connection Status',
-              details: {
-                'Connected Peers': _networkStats!.peerCount.toString(),
-                'Inbound Connections': _networkStats!.connectionsIn.toString(),
-                'Outbound Connections': _networkStats!.connectionsOut.toString(),
-              },
-            ),
-            InfoSection(
-              title: 'Block Information',
-              details: {
-                'Current Height': _networkStats!.blockHeight.toString(),
-                'Average Block Time': compactDuration(
-                  Duration(milliseconds: (_networkStats!.avgBlockTime * 1000).round()),
-                ),
-                'Difficulty': _networkStats!.difficulty.toStringAsFixed(2),
-              },
-            ),
-            InfoSection(
-              title: 'Network Activity',
-              details: {
-                'Total Bytes Received': '${_networkStats!.totalBytesReceived} bytes',
-                'Total Bytes Sent': '${_networkStats!.totalBytesSent} bytes',
-                'Network Version': _networkStats!.networkVersion.toString(),
-              },
-            ),
-            if (_networkStats!.hasBitcoindBandwidth())
-              InfoSection(
-                title: 'Bitcoind Process (PID ${_networkStats!.bitcoindBandwidth.pid})',
-                details: {
-                  'Connections': _networkStats!.bitcoindBandwidth.connectionCount.toString(),
-                },
-              ),
-            if (_networkStats!.hasEnforcerBandwidth())
-              InfoSection(
-                title: 'Enforcer Process (PID ${_networkStats!.enforcerBandwidth.pid})',
-                details: {
-                  'Connections': _networkStats!.enforcerBandwidth.connectionCount.toString(),
-                },
-              ),
+            for (final (title, details) in networkSections(_networkStats!)) InfoSection(title: title, details: details),
           ],
         ),
       ),
     );
   }
+}
+
+Future<List<PeerInfo>> readPeers() async {
+  final resp = await GetIt.I.get<OrchestratorRPC>().bitcoind.getPeerInfo(GetPeerInfoRequest());
+  return resp.peers.map(PeerInfo.fromProto).toList();
+}
+
+/// Every field of [peer].
+List<DebugSection> peerSections(PeerInfo peer) {
+  String time(int seconds) => seconds == 0 ? 'Never' : DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toString();
+  return [
+    (
+      'Connection',
+      {
+        'ID': peer.id.toString(),
+        'Address': peer.addr,
+        'Bind Address': peer.addrBind,
+        'Local Address': peer.addrLocal,
+        'Network': peer.network,
+        'Connection Type': peer.connectionType,
+        'Transport Protocol': peer.transportProtocolType,
+        'Session ID': peer.sessionId,
+      },
+    ),
+    (
+      'Status',
+      {
+        'Version': peer.version.toString(),
+        'Subversion': peer.subVer,
+        'Services': peer.services,
+        'Service Names': peer.serviceNames.join(', '),
+        'Inbound': peer.inbound.toString(),
+        'Relay Transactions': peer.relayTxes.toString(),
+        'Time Offset': '${peer.timeOffset}s',
+        'Ping Time': '${peer.pingTime}s',
+        'Min Ping': '${peer.minPing}s',
+      },
+    ),
+    (
+      'Sync Status',
+      {
+        'Starting Height': peer.startingHeight.toString(),
+        'Synced Headers': peer.syncedHeaders.toString(),
+        'Synced Blocks': peer.syncedBlocks.toString(),
+        'Last Transaction': time(peer.lastTransaction),
+        'Last Block': time(peer.lastBlock),
+      },
+    ),
+    (
+      'Traffic',
+      {
+        'Bytes Sent': '${peer.bytesSent} bytes',
+        'Bytes Received': '${peer.bytesRecv} bytes',
+        'Last Send': time(peer.lastSend),
+        'Last Receive': time(peer.lastRecv),
+      },
+    ),
+  ];
 }
 
 class PeersTab extends StatefulWidget {
@@ -291,7 +367,6 @@ class PeersTab extends StatefulWidget {
 }
 
 class _PeersTabState extends State<PeersTab> {
-  OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
   List<PeerInfo> peers = [];
 
   /// The peer in the side panel.
@@ -304,9 +379,9 @@ class _PeersTabState extends State<PeersTab> {
   }
 
   Future<void> _loadPeers() async {
-    final resp = await _orchestrator.bitcoind.getPeerInfo(GetPeerInfoRequest());
+    final read = await readPeers();
     setState(() {
-      peers = resp.peers.map(PeerInfo.fromProto).toList();
+      peers = read;
       if (_selected != null && _selected! >= peers.length) {
         _selected = null;
       }
@@ -383,62 +458,37 @@ class PeerDetailsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String time(int seconds) => seconds == 0 ? 'Never' : DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toString();
     return SailColumn(
       spacing: SailStyleValues.padding12,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         SailText.secondary12('Full details about the peer'),
-        InfoSection(
-          title: 'Connection',
-          details: {
-            'ID': peer.id.toString(),
-            'Address': peer.addr,
-            'Bind Address': peer.addrBind,
-            'Local Address': peer.addrLocal,
-            'Network': peer.network,
-            'Connection Type': peer.connectionType,
-            'Transport Protocol': peer.transportProtocolType,
-            'Session ID': peer.sessionId,
-          },
-        ),
-        InfoSection(
-          title: 'Status',
-          details: {
-            'Version': peer.version.toString(),
-            'Subversion': peer.subVer,
-            'Services': peer.services,
-            'Service Names': peer.serviceNames.join(', '),
-            'Inbound': peer.inbound.toString(),
-            'Relay Transactions': peer.relayTxes.toString(),
-            'Time Offset': '${peer.timeOffset}s',
-            'Ping Time': '${peer.pingTime}s',
-            'Min Ping': '${peer.minPing}s',
-          },
-        ),
-        InfoSection(
-          title: 'Sync Status',
-          details: {
-            'Starting Height': peer.startingHeight.toString(),
-            'Synced Headers': peer.syncedHeaders.toString(),
-            'Synced Blocks': peer.syncedBlocks.toString(),
-            'Last Transaction': time(peer.lastTransaction),
-            'Last Block': time(peer.lastBlock),
-          },
-        ),
-        InfoSection(
-          title: 'Traffic',
-          details: {
-            'Bytes Sent': '${peer.bytesSent} bytes',
-            'Bytes Received': '${peer.bytesRecv} bytes',
-            'Last Send': time(peer.lastSend),
-            'Last Receive': time(peer.lastRecv),
-          },
-        ),
+        for (final (title, details) in peerSections(peer)) InfoSection(title: title, details: details),
       ],
     );
   }
+}
+
+typedef ProcessState = ({String label, SailStatusTone tone, int port});
+
+/// The state and the port of [binary].
+ProcessState processState(Binary binary, DrivechaindState drivechaind) {
+  final binaries = GetIt.I.get<BinaryProvider>();
+  // bitwindowd spawns drivechaind, so only the orchestrator poll knows its state.
+  final DaemonState? daemon = binary is Drivechaind ? drivechaind : null;
+  final connected = daemon?.connected ?? binaries.isConnected(binary);
+  final initializing = daemon?.initializingBinary ?? binaries.isInitializing(binary);
+  final (label, tone) = connected
+      ? ('Connected', SailStatusTone.success)
+      : initializing
+      ? ('Initializing', SailStatusTone.warning)
+      : ('Disconnected', SailStatusTone.error);
+  return (
+    label: label,
+    tone: tone,
+    port: binary is BitcoinCore ? GetIt.I.get<BitcoinConfProvider>().rpcPort : binary.port,
+  );
 }
 
 class ProcessesTab extends StatefulWidget {
@@ -480,32 +530,15 @@ class _ProcessesTabState extends State<ProcessesTab> {
             ],
             rowBuilder: (context, row, selected) {
               final binary = allBinaries[row];
-              // bitwindowd spawns drivechaind, so only the orchestrator poll knows its state.
-              final DaemonState? daemon = binary is Drivechaind ? _drivechaind : null;
-              final connected = daemon?.connected ?? binaryProvider.isConnected(binary);
-              final initializing = daemon?.initializingBinary ?? binaryProvider.isInitializing(binary);
-
-              final status = connected
-                  ? 'Connected'
-                  : initializing
-                  ? 'Initializing'
-                  : 'Disconnected';
-
+              final state = processState(binary, _drivechaind);
               return [
                 SailTableCell(value: binary.name),
                 SailTableCell(value: binary.type.name),
-                SailTableCell(value: (binary is BitcoinCore ? confProvider.rpcPort : binary.port).toString()),
+                SailTableCell(value: state.port.toString()),
                 SailTableCell(
-                  value: status,
+                  value: state.label,
                   leadingWidth: StatusDotLabel.leadingWidth,
-                  child: StatusDotLabel(
-                    label: status,
-                    tone: connected
-                        ? SailStatusTone.success
-                        : initializing
-                        ? SailStatusTone.warning
-                        : SailStatusTone.error,
-                  ),
+                  child: StatusDotLabel(label: state.label, tone: state.tone),
                 ),
               ];
             },
@@ -517,6 +550,13 @@ class _ProcessesTabState extends State<ProcessesTab> {
     );
   }
 }
+
+/// The result of the check of a downloaded binary against its published hash.
+String hashVerdict(bool? match) => switch (match) {
+  true => 'OK',
+  false => 'Mismatch',
+  null => '-',
+};
 
 class BinariesTab extends StatelessWidget {
   const BinariesTab({super.key});
@@ -549,11 +589,7 @@ class BinariesTab extends StatelessWidget {
               final hashMatch = downloadInfo.hashMatch;
               final status = binary.isDownloaded ? 'Downloaded' : 'Not downloaded';
 
-              final verifiedText = switch (hashMatch) {
-                true => 'OK',
-                false => 'MISMATCH',
-                null => '-',
-              };
+              final verifiedText = hashVerdict(hashMatch);
 
               return [
                 SailTableCell(value: binary.name),
@@ -575,7 +611,7 @@ class BinariesTab extends StatelessWidget {
                 if (binary.downloadInfo.hash != null)
                   SailMenuItem(
                     onSelected: () => _copyHash(context, binary),
-                    child: SailText.primary12('Copy hash'),
+                    child: SailText.primary12('Copy Hash'),
                   ),
               ];
             },
@@ -604,7 +640,7 @@ class _HashVerificationIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (hashMatch) {
       true => const StatusDotLabel(label: 'OK', tone: SailStatusTone.success),
-      false => const StatusDotLabel(label: 'MISMATCH', tone: SailStatusTone.error),
+      false => const StatusDotLabel(label: 'Mismatch', tone: SailStatusTone.error),
       null => SailText.secondary13('-'),
     };
   }

@@ -13,7 +13,6 @@ final ValueNotifier<String?> highlightedWithdrawal = ValueNotifier<String?>(null
 final Map<int, WithdrawalHistoryProvider> _histories = {};
 
 /// The bundle reader of a slot: the one of its running chain node, else one of the mainchain alone.
-@visibleForTesting
 WithdrawalHistoryProvider Function(int slot) withdrawalHistoryFor = (slot) {
   final hosted = GetIt.I.isRegistered<HostedChains>() ? GetIt.I.get<HostedChains>() : null;
   final module = hosted?.modules.where((m) => m.chain.slot == slot).firstOrNull;
@@ -39,9 +38,6 @@ class SidechainWithdrawalsTab extends StatefulWidget {
 class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
   WithdrawalHistoryProvider get history => withdrawalHistoryFor(widget.slot);
 
-  int? _votes(String m6id) =>
-      history.error != null ? null : history.votesOf(m6id) ?? history.votesOf(txidOrder(m6id.toLowerCase()));
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -58,7 +54,7 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
         );
         final rows = [
           for (final bundle in bundles)
-            withdrawalRow(bundle, votes: _votes(bundle.m6id), threshold: history.voteThreshold),
+            withdrawalRow(bundle, votes: knownVotes(history, bundle.m6id), threshold: history.voteThreshold),
         ];
         final highlight = highlightedWithdrawal.value;
         final selected = highlight == null
@@ -108,13 +104,13 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
                 emptyPlaceholder: 'No withdrawal bundles for ${widget.name} yet.',
                 resizableColumns: false,
                 headerBuilder: (context) => const [
-                  SailTableHeaderCell(name: 'Withdrawal hash', sortable: false),
+                  SailTableHeaderCell(name: 'Withdrawal Hash', sortable: false),
                   SailTableHeaderCell(name: 'Status', sortable: false),
                   SailTableHeaderCell(name: 'Age', sortable: false),
-                  SailTableHeaderCell(name: 'Max age', sortable: false),
+                  SailTableHeaderCell(name: 'Max Age', sortable: false),
                   SailTableHeaderCell(name: 'ACKs', sortable: false),
                   SailTableHeaderCell(name: 'Approved', sortable: false),
-                  SailTableHeaderCell(name: 'Paid out', sortable: false),
+                  SailTableHeaderCell(name: 'Paid Out', sortable: false),
                   SailTableHeaderCell(name: 'Block', sortable: false),
                 ],
                 rowBuilder: (context, index, selected) {
@@ -146,11 +142,11 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
                 contextMenuItems: (id) => [
                   SailMenuItem(
                     onSelected: () => unawaited(Clipboard.setData(ClipboardData(text: txidOrder(id)))),
-                    child: SailText.primary12('Copy withdrawal hash'),
+                    child: SailText.primary12('Copy Withdrawal Hash'),
                   ),
                   SailMenuItem(
                     onSelected: () => unawaited(widget.onAck()),
-                    child: SailText.primary12('ACK withdrawals…'),
+                    child: SailText.primary12('ACK Withdrawals…'),
                   ),
                 ],
               ),
@@ -161,6 +157,14 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
     );
   }
 }
+
+/// The votes of the bundle [m6id], or null when [history] does not know them.
+int? knownVotes(WithdrawalHistoryProvider history, String m6id) =>
+    history.error != null ? null : history.votesOf(m6id) ?? history.votesOf(txidOrder(m6id.toLowerCase()));
+
+const String withdrawalsHelp =
+    'Without a node of the sidechain, the mainchain cannot see the amounts, destinations or validity of a '
+    'withdrawal. Until a bundle gathers enough ACKs, it is not even known to be valid on the mainchain.';
 
 /// Pending bundles first, then the newest.
 List<WithdrawalBundle> sortWithdrawals(List<WithdrawalBundle> bundles) {
@@ -196,7 +200,7 @@ class WithdrawalRow {
 WithdrawalRow withdrawalRow(WithdrawalBundle bundle, {required int? votes, required int threshold}) {
   final pending = bundle.status == 'pending';
   final known = votes != null && threshold > 0;
-  final payout = bundle.transactionHex.isEmpty ? null : _payout(bundle.transactionHex);
+  final payout = bundle.transactionHex.isEmpty ? null : payoutOf(bundle.transactionHex);
   return WithdrawalRow(
     bundle: bundle,
     status: switch (bundle.status) {
@@ -216,7 +220,8 @@ WithdrawalRow withdrawalRow(WithdrawalBundle bundle, {required int? votes, requi
   );
 }
 
-BundlePayout? _payout(String transactionHex) {
+/// The payouts of a bundle transaction. Null when the node did not give a transaction that parses.
+BundlePayout? payoutOf(String transactionHex) {
   try {
     return bundlePayout(transactionHex);
   } catch (_) {
@@ -228,23 +233,20 @@ Future<void> _showWithdrawalsHelp(BuildContext context) => widgetDialog(
   context: context,
   title: 'Withdrawals',
   maxWidth: 480,
-  child: SailText.secondary13(
-    'Without a node of the sidechain, the mainchain cannot see the amounts, destinations or validity of a '
-    'withdrawal. Until a bundle gathers enough ACKs, it is not even known to be valid on the mainchain.',
-  ),
+  child: SailText.secondary13(withdrawalsHelp),
 );
 
 Future<void> _showWithdrawalDetails(BuildContext context, String name, WithdrawalRow row) {
   final hash = txidOrder(row.bundle.m6id);
   return widgetDialog(
     context: context,
-    title: 'Withdrawal bundle',
+    title: 'Withdrawal Bundle',
     subtitle: name,
     maxWidth: 640,
     child: SailDetailGroup(
       children: [
         SailDetailLine.child(
-          label: 'Withdrawal hash',
+          label: 'Withdrawal Hash',
           trailing: CopyButton(text: hash),
           child: SelectionArea(
             child: SailText.primary13(hash, monospace: true, textAlign: TextAlign.end, maxLines: 1),
@@ -253,10 +255,10 @@ Future<void> _showWithdrawalDetails(BuildContext context, String name, Withdrawa
         SailDetailLine(label: 'Status', value: row.status),
         SailDetailLine(label: 'Block', value: '${row.bundle.blockHeight}'),
         SailDetailLine(label: 'Age', value: row.age),
-        SailDetailLine(label: 'Max age', value: row.maxAge),
+        SailDetailLine(label: 'Max Age', value: row.maxAge),
         SailDetailLine(label: 'ACKs', value: row.acks),
         SailDetailLine(label: 'Approved', value: row.approved),
-        SailDetailLine(label: 'Paid out', value: row.paidOut),
+        SailDetailLine(label: 'Paid Out', value: row.paidOut),
       ],
     ),
   );

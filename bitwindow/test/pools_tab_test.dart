@@ -1,8 +1,8 @@
 import 'package:bitwindow/models/bandwidth_data.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
+import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
-import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
 import 'package:bitwindow/providers/network_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
@@ -178,21 +178,21 @@ void main() {
     await tester.pumpSailPage(const PoolsTab());
     await tester.pump();
 
-    expect(find.text('Pools on the network'), findsOneWidget);
+    expect(find.text('Pools on the Network'), findsOneWidget);
     expect(
       find.text('Who mined the last 117 blocks, read from each coinbase. Pool list from pool.drivechain.info.'),
       findsOneWidget,
     );
-    expect(find.text('Network hashrate'), findsOneWidget);
+    expect(find.text('Network Hashrate'), findsOneWidget);
     expect(find.text('42.4%'), findsNWidgets(2));
     expect(find.text('Mining here'), findsOneWidget);
-    expect(_button('Mine here'), findsNothing);
+    expect(_button('Mine Here'), findsNothing);
     expect(find.text('0.5%'), findsOneWidget);
 
     await _openRowMenu(tester, 'bip300.xyz');
-    expect(find.text('Mine here'), findsNothing);
+    expect(find.text('Mine Here'), findsNothing);
     await _openRowMenu(tester, 'eCPool.tech');
-    expect(find.text('Mine here'), findsOneWidget);
+    expect(find.text('Mine Here'), findsOneWidget);
   });
 
   testWidgets('a stopped server shows its pool as selected', (tester) async {
@@ -214,7 +214,7 @@ void main() {
     await tester.pump();
 
     await _openRowMenu(tester, 'bip300.xyz');
-    await tester.tap(find.text('Mine here'));
+    await tester.tap(find.text('Mine Here'));
     await tester.pumpAndSettle();
 
     expect(stratum.targets, [Target(kind: TargetKind.TARGET_KIND_POOL, poolId: 'bip300')]);
@@ -228,7 +228,7 @@ void main() {
     await tester.pump();
 
     await _openRowMenu(tester, 'eCPool.tech');
-    await tester.tap(find.text('Mine here'));
+    await tester.tap(find.text('Mine Here'));
     await tester.pump();
 
     expect(stratum.targets, isEmpty);
@@ -247,7 +247,7 @@ void main() {
     await tester.tap(find.text('bip300.xyz').last);
     await tester.pumpAndSettle();
     expect(find.byType(PoolPanel), findsOneWidget);
-    expect(_button('Mine here'), findsNothing);
+    expect(_button('Mine Here'), findsNothing);
   });
 
   testWidgets('the Mining page carries the miner on eCash only', (tester) async {
@@ -264,7 +264,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(MiningTab), findsNothing);
-    expect(find.text('Pools on the network'), findsOneWidget);
+    expect(find.text('Pools on the Network'), findsOneWidget);
   });
 
   testWidgets('the Mining page carries the regtest Mining tab on regtest', (tester) async {
@@ -296,7 +296,7 @@ void main() {
     expect(find.descendant(of: panel, matching: find.text(_bip300)), findsOneWidget);
     final mine = find.descendant(of: panel, matching: find.byType(SailButton));
     expect(mine, findsOneWidget);
-    expect(tester.widget<SailButton>(mine).label, 'Mine here');
+    expect(tester.widget<SailButton>(mine).label, 'Mine Here');
 
     await tester.tap(mine);
     await tester.pumpAndSettle();
