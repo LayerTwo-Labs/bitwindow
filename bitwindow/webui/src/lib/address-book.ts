@@ -8,7 +8,7 @@ import {
   type ImportLabelsResponse,
 } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { useBitwindowdClient } from '@/lib/rpc';
-import { useStream } from '@/lib/stream';
+import { useSharedStream } from '@/lib/stream';
 
 export const addressBookKey = ['addressBook'];
 
@@ -77,7 +77,8 @@ export function useAddressBook() {
     queryKey: addressBookKey,
     queryFn: async () => (await bitwindowd.listAddressBook({})).entries,
   });
-  useStream(
+  useSharedStream(
+    'watchAddressBook',
     (signal) => bitwindowd.watchAddressBook({}, { signal }),
     (frame) => {
       if (!frame.heartbeat) {
