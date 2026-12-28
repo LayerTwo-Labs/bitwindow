@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '@/components/ui';
 
 /** The top of a Home page: the balance, the balance in the other unit, notes, and the round actions. */
@@ -39,7 +39,7 @@ export function Hero({
         {shown === null ? (
           <span role="status" aria-label={loadingText} className="h-[60px] w-2/3 max-w-[420px] animate-pulse rounded-[12px] bg-surface" />
         ) : (
-          <span className="max-w-full truncate text-[42px] leading-[1.25] font-medium sm:text-[48px]">{shown}</span>
+          <FitText text={shown} />
         )}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center justify-center text-[16px] leading-[1.25] text-ink-2">
@@ -56,6 +56,42 @@ export function Hero({
       )}
       <div className="mt-7">{actions}</div>
       <div className={footer ? 'mt-7' : 'mt-3'}>{footer}</div>
+    </div>
+  );
+}
+
+/** The balance on one line. A line wider than its box shrinks to fit, so that the whole number shows. */
+function FitText({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  const scaleRef = useRef(1);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const boxEl = box.current;
+    const lineEl = line.current;
+    if (!boxEl || !lineEl) {
+      return;
+    }
+    const fit = () => {
+      const natural = lineEl.scrollWidth / scaleRef.current;
+      const next = natural > 0 ? Math.min(1, boxEl.clientWidth / natural) : 1;
+      scaleRef.current = next;
+      setScale(next);
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(boxEl);
+    return () => seen.disconnect();
+  }, [text]);
+  return (
+    <div ref={box} className="flex w-full justify-center overflow-hidden">
+      <span
+        ref={line}
+        className="leading-[1.25] font-medium whitespace-nowrap [--hero:42px] sm:[--hero:48px]"
+        style={{ fontSize: `calc(var(--hero) * ${scale})` }}
+      >
+        {text}
+      </span>
     </div>
   );
 }
