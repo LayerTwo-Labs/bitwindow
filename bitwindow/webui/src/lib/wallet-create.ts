@@ -226,12 +226,6 @@ export function changeScript(q: Quorum, scriptType: string): Quorum {
   return { ...q, scriptType, keystores: resetPendingPaths(q.keystores) };
 }
 
-export function quorumLabel(m: number, n: number): string {
-  const sigs = m === 1 ? '1 signature' : `${m} signatures`;
-  const keys = n === 1 ? '1 key' : `${n} keys`;
-  return `Require ${sigs} to move funds, out of ${keys} total`;
-}
-
 /** Why the keys cannot make a wallet, or null when they can. */
 export function keysError(keystores: Keystore[]): string | null {
   if (!keystores.every(isFilled)) {

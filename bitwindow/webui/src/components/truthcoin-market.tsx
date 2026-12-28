@@ -21,7 +21,7 @@ import {
   SkeletonRows,
   ValueRow,
 } from '@/components/modern/parts';
-import { Choices, ConfirmPanel, CountField, GreyText, MessageCard, noValue } from '@/components/modern/trade';
+import { Choices, TradeConfirm, CountField, GreyText, MessageCard, noValue } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
 import { PriceChart } from '@/components/truthcoin-chart';
 import { marketScale, useCoinText } from '@/components/truthcoin-parts';
@@ -438,7 +438,7 @@ export function TradePanel({
   }
   if (confirm) {
     return (
-      <ConfirmPanel
+      <TradeConfirm
         title={confirm.title}
         action={confirm.action}
         rows={confirm.rows}

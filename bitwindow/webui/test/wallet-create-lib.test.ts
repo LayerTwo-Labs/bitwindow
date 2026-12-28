@@ -21,7 +21,6 @@ import {
   keystoresFromPolicy,
   parseKeyFile,
   type Quorum,
-  quorumLabel,
   removeKey,
   replaceKey,
 } from '@/lib/wallet-create';
@@ -72,11 +71,6 @@ describe('quorum rules', () => {
     const next = changeScript(q, 'sh-wsh');
     expect(next.keystores[0]).toMatchObject({ stale: true, derivationPath: '' });
     expect(next.keystores[1].stale).toBeUndefined();
-  });
-
-  it('labels the quorum', () => {
-    expect(quorumLabel(2, 3)).toBe('Require 2 signatures to move funds, out of 3 keys total');
-    expect(quorumLabel(1, 1)).toBe('Require 1 signature to move funds, out of 1 key total');
   });
 });
 

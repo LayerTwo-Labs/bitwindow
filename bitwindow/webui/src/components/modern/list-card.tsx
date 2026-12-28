@@ -5,9 +5,10 @@ import { Field } from '@/components/modern/field';
 import { MenuButton, type MenuItem, type Pill } from '@/components/modern/page';
 import { CardError, Empty, FilterPill, RoundButton, SkeletonRows } from '@/components/modern/parts';
 
-/** A card with a large title, round buttons, a search, filters and rows: the list of an Activity page. */
+/** A card with a large title, round buttons, a search, filters and rows: ModernListCard. */
 export function SearchListCard({
   title,
+  level = 2,
   query,
   onQuery,
   searchHint,
@@ -21,6 +22,8 @@ export function SearchListCard({
   children,
 }: {
   title: string;
+  /** The heading level of the title. 1 when the card is the page. */
+  level?: 1 | 2;
   query: string;
   onQuery: (query: string) => void;
   searchHint: string;
@@ -39,10 +42,11 @@ export function SearchListCard({
   children: ReactNode[];
 }) {
   const [searching, setSearching] = useState(query !== '');
+  const Title = level === 1 ? 'h1' : 'h2';
   return (
     <section aria-label={title} className="rounded-[20px] bg-surface p-5">
       <div className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-[28px] leading-[1.25]">{title}</h1>
+        <Title className="min-w-0 flex-1 truncate text-[28px] leading-[1.25]">{title}</Title>
         {actions}
         <RoundButton
           icon="search"

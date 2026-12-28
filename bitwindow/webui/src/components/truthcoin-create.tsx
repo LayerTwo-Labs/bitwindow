@@ -7,7 +7,7 @@ import { Field, FieldButton, FieldPair, Fields, Labelled, Select } from '@/compo
 import { OptionFields } from '@/components/modern/option-fields';
 import { Panel, ToolPage, useBack } from '@/components/modern/page';
 import { Button, Card, CardError, Done, FactRow, FormError, GroupTitle, Note, RoundButton, Row, ValueRow } from '@/components/modern/parts';
-import { ConfirmPanel, GreyText, noValue } from '@/components/modern/trade';
+import { TradeConfirm, GreyText, noValue } from '@/components/modern/trade';
 import { formatSubunits } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { type Slot, slotLabel } from '@/lib/truthcoin';
@@ -274,7 +274,7 @@ export function MarketCreate() {
     );
   } else if (shown?.kind === 'confirm') {
     panel = (
-      <ConfirmPanel
+      <TradeConfirm
         title="Create Market"
         action="Create"
         rows={[

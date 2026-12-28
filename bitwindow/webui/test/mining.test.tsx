@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MiningPage } from '@/components/mining';
-import { NewBlockButton } from '@/components/mining-regtest';
 import { MiningProvider } from '@/components/mining-store';
 import { PoolsPage } from '@/components/pools';
 import { BitwindowdService, MiningPoolWindow } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -181,7 +180,6 @@ function renderWith(node: ReactNode, setup: Setup) {
       <Binaries enforcer={setup.enforcer ?? true} />
       <MiningProvider>
         {node}
-        <NewBlockButton />
       </MiningProvider>
     </RpcProvider>,
   );
@@ -206,19 +204,10 @@ describe('regtest mining', () => {
     expect(screen.getByText('Blocks Found').parentElement?.textContent).toBe('1Blocks Found');
   });
 
-  it('mines a block from New Block in the status bar', async () => {
-    const calls = renderWith(null, { network: 'regtest' });
-    const button = await screen.findByRole('button', { name: 'New Block' });
-    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(button);
-    await waitFor(() => expect(calls.mined).toHaveLength(1));
-  });
-
   it('waits for the enforcer', async () => {
     renderWith(<MiningPage />, { network: 'regtest', enforcer: false });
     expect(await screen.findByText('Waiting for the enforcer')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Find Next Block' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'New Block' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('starts auto-mine at once from its panel', async () => {
@@ -248,7 +237,6 @@ describe('regtest mining', () => {
   it('sends a network with no Mining tab back to the overview', async () => {
     renderWith(<MiningPage />, { network: 'mainnet' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(screen.queryByRole('button', { name: 'New Block' })).toBeNull();
   });
 });
 
@@ -283,7 +271,6 @@ describe('signet mining', () => {
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Signet' })).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'New Block' })).toBeNull();
   });
 });
 

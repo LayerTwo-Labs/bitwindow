@@ -3,8 +3,7 @@ import type { DenialInfo } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import type { UnspentOutput as BitwindowdUtxo } from '@/gen/wallet/v1/wallet_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatCoin, parseCoin } from '@/lib/format';
-import type { Tone } from '@/lib/l1';
-import { compactDuration } from '@/lib/mempool-watch';
+import { compactDuration } from '@/lib/network';
 import { outpointKey, utxoKey, utxoTime } from '@/lib/utxos';
 
 /** The fee of one hop, in sats. It matches server/engines/deniability_engine.go. */
@@ -182,11 +181,6 @@ export function denialCanControl(coin: DenialCoin): boolean {
   return !coin.denial?.isChange && (status === 'ongoing' || status === 'paused');
 }
 
-/** Hops as done/total, or "0" when the UTXO has no denial. */
-export function denialHopsLabel(coin: DenialCoin): string {
-  return coin.denial ? `${coin.denial.hopsCompleted}/${coin.denial.numHops}` : '0';
-}
-
 /** The hop transactions of a denial up to the one that made the UTXO. */
 export function denialHopTxids(info: DenialInfo): string[] {
   return [...new Set(info.executions.map((e) => e.toTxid))].slice(0, info.hopsCompleted);
@@ -199,32 +193,12 @@ export function denialNextLabel(info: DenialInfo, now: Date): string {
     return '-';
   }
   const left = next.getTime() - now.getTime();
-  return left < 1000 ? 'now' : `in ${compactDuration(left)}`;
+  return left < 1000 ? 'now' : `in ${compactDuration(left / 1000)}`;
 }
 
 export function denialNextTime(info: DenialInfo): Date | null {
   return hasScheduledNext(info) ? timeOf(info.nextExecutionTime) : null;
 }
-
-/** The status line of the UTXO details, such as "Ongoing (1/3 hops)". */
-export function denialDetailStatus(coin: DenialCoin): string {
-  const status = denialStatus(coin);
-  if (status === 'none') {
-    return 'No deniability';
-  }
-  if (status === 'ongoing') {
-    return `Ongoing (${coin.denial?.hopsCompleted}/${coin.denial?.numHops} hops)`;
-  }
-  return denialStatusLabel[status];
-}
-
-export const denialStatusTone: Record<DenialStatus, Tone> = {
-  none: 'neutral',
-  ongoing: 'info',
-  paused: 'warning',
-  completed: 'success',
-  cancelled: 'error',
-};
 
 export type DenialAction = 'deny' | 'pause' | 'resume' | 'cancel';
 

@@ -23,7 +23,7 @@ import {
   SwitchRow,
   ValueRow,
 } from '@/components/modern/parts';
-import { ConfirmPanel, GreyText, MessageCard, noValue, plural } from '@/components/modern/trade';
+import { TradeConfirm, GreyText, MessageCard, noValue, plural } from '@/components/modern/trade';
 import { copyText, cx } from '@/components/ui';
 import { formatSubunits, groupThousands, shortAddress } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
@@ -506,7 +506,7 @@ export function Channels() {
   } else if (view?.kind === 'confirm') {
     const { step } = view;
     panel = (
-      <ConfirmPanel
+      <TradeConfirm
         title={step.title}
         action={step.action}
         rows={step.rows}
@@ -968,7 +968,7 @@ function OpenChannelPanel({
 
   if (confirming && marketId !== null && from !== null) {
     return (
-      <ConfirmPanel
+      <TradeConfirm
         title="Open Channel"
         action="Open"
         rows={[

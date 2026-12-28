@@ -18,7 +18,6 @@ import {
   blockStatsWindow,
   blocksEligible,
   blocksWaited,
-  compactDuration,
   compareMempoolTx,
   isAlarmed,
   maxPendingRows,
@@ -31,6 +30,7 @@ import {
   watchEmptyText,
   watchStatusText,
 } from '@/lib/mempool-watch';
+import { compactDuration } from '@/lib/network';
 import { usePhone } from '@/lib/phone';
 import { useNodeMode } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -233,7 +233,7 @@ function TxPanel({
       <ValueRow label="First Seen" value={formatTime(new Date(Number(tx.firstSeen?.seconds ?? 0n) * 1000))} />
       <ValueRow label="Blocks Waited" value={`${blocksWaited(tx, ctx.tip)}`} />
       <ValueRow label="Blocks Eligible" value={`${ctx.eligible.get(tx.txid) ?? 0}`} />
-      <ValueRow label="Time Waited" value={compactDuration(waitedMs(tx, ctx.now))} />
+      <ValueRow label="Time Waited" value={compactDuration(waitedMs(tx, ctx.now) / 1000)} />
       <CardError error={error} />
     </Panel>
   );

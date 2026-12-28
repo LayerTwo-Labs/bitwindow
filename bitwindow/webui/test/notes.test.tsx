@@ -13,14 +13,7 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { PsbtDraftSchema } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { groupTransactions } from '@/lib/l1';
-import {
-  coinLabel,
-  draftName,
-  labelsByAddress,
-  lockingDraftName,
-  noteMenuLabel,
-  withNotesAndLabels,
-} from '@/lib/labels';
+import { coinLabel, draftName, labelsByAddress, lockingDraftName, withNotesAndLabels } from '@/lib/labels';
 import { RpcProvider } from '@/lib/rpc';
 import { notesAndBook } from './label-services';
 
@@ -90,8 +83,6 @@ describe('labels logic', () => {
     expect(lockingDraftName(drafts, `${txA}:0`)).toBe('Transaction abcd');
     expect(lockingDraftName(drafts, `${txB}:1`)).toBe('Rent');
     expect(lockingDraftName(drafts, `${txA}:2`)).toBeNull();
-    expect(noteMenuLabel('')).toBe('Add Note');
-    expect(noteMenuLabel('x')).toBe('Update Note');
   });
 });
 

@@ -6,6 +6,7 @@ import { Amount, Button, IconCircle, Link, Row, SectionHead, ValueRow } from '@/
 import { Receipt, receiptTime } from '@/components/modern/receipt';
 import { copyText } from '@/components/ui';
 import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
+import { eventTime } from '@/lib/activity';
 import {
   chainHexColor,
   drivechainEventChain,
@@ -16,7 +17,6 @@ import {
   drivechainReceiptSteps,
   drivechainReceiptTitle,
   drivechainRowValue,
-  eventTime,
 } from '@/lib/drivechain-events';
 import { chainIconName, chainTint } from '@/lib/chain-icons';
 import { blockPath } from '@/lib/explorer';

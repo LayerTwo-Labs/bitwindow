@@ -64,36 +64,6 @@ export function waitedMs(tx: MempoolTransaction, now: Date): number {
   return now.getTime() - firstSeen(tx).getTime();
 }
 
-const units: [string, number][] = [
-  ['y', 365 * 86400],
-  ['w', 7 * 86400],
-  ['d', 86400],
-  ['h', 3600],
-  ['m', 60],
-  ['s', 1],
-];
-
-/** A duration in its two largest units, such as "45s", "14m14s", "3h05m" or "5w". */
-export function compactDuration(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  if (seconds <= 0) {
-    return '0s';
-  }
-  const i = units.findIndex(([, size]) => seconds >= size);
-  const [name, size] = units[i];
-  const head = `${Math.floor(seconds / size)}${name}`;
-  if (i + 1 === units.length) {
-    return head;
-  }
-  const [subName, subSize] = units[i + 1];
-  const sub = Math.floor((seconds % size) / subSize);
-  if (sub === 0) {
-    return head;
-  }
-  const width = `${Math.floor(size / subSize) - 1}`.length;
-  return `${head}${`${sub}`.padStart(width, '0')}${subName}`;
-}
-
 export type WatchSort = 'feeRate' | 'fee' | 'vsize' | 'firstSeen' | 'blocksWaited' | 'blocksEligible' | 'score' | 'timeWaited';
 
 export type WatchContext = { fstar: number | null; eligible: Map<string, number>; tip: number; now: Date };

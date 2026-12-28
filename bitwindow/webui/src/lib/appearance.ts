@@ -8,14 +8,6 @@ const listeners = new Set<() => void>();
 let cachedText: string | null = null;
 let cached: Appearance = defaults;
 
-/** The mode after one press of the theme button, in the order of the app. */
-export function nextTheme(mode: ThemeMode): ThemeMode {
-  if (mode === 'dark') {
-    return 'light';
-  }
-  return mode === 'light' ? 'system' : 'dark';
-}
-
 export function parseAppearance(text: string | null): Appearance {
   if (text === null) {
     return defaults;

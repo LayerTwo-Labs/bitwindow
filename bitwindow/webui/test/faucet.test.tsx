@@ -1,7 +1,7 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GetCoinsButton, useGetCoins } from '@/components/faucet';
+import { useGetCoins } from '@/components/faucet';
 import { InlineError } from '@/components/ui';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -31,7 +31,11 @@ function Harness() {
   const coins = useGetCoins();
   return (
     <>
-      <GetCoinsButton coins={coins} />
+      {coins.shown && (
+        <button type="button" disabled={coins.claiming} onClick={coins.claim}>
+          {coins.claiming ? 'Claiming' : 'Get Coins'}
+        </button>
+      )}
       <InlineError>{coins.error}</InlineError>
     </>
   );
@@ -62,7 +66,7 @@ function setup(available: boolean, claim: (req: ClaimFaucetRequest) => Promise<{
   return { claims };
 }
 
-describe('GetCoinsButton', () => {
+describe('useGetCoins', () => {
   it('shows nothing when the network has no faucet', async () => {
     setup(false, async () => ({ txid }));
     await new Promise((r) => setTimeout(r, 50));

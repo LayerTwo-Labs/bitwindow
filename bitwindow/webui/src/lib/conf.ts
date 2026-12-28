@@ -544,20 +544,3 @@ export const logLevels = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 
 export const bitcoinRestartReason =
   'Bitcoin Core needs to restart for the new configuration to take effect. Existing chain data is kept.';
-
-export function restartTitle(state: 'ready' | 'running' | 'done' | 'failed'): string {
-  return state === 'done' ? 'Restart Complete' : state === 'failed' ? 'Restart Failed' : 'Apply Changes';
-}
-
-export function restartSubtitle(state: 'ready' | 'running' | 'done' | 'failed', reason: string, error: string | null): string {
-  switch (state) {
-    case 'done':
-      return 'Bitcoin Core and Enforcer have been restarted.';
-    case 'failed':
-      return error ?? '';
-    case 'running':
-      return 'Stopping Enforcer and Bitcoin Core, then starting them on the new configuration...';
-    default:
-      return reason;
-  }
-}

@@ -29,10 +29,6 @@ export function newestFirst(files: BitDriveFile[]): BitDriveFile[] {
   return [...files].sort((a, b) => time(b) - time(a));
 }
 
-export function filesSubtitle(downloaded: number, pending: number): string {
-  return `${downloaded} files downloaded${pending > 0 ? `, ${pending} pending` : ''}`;
-}
-
 /** The fee rate in sat/vB, or null if the text is not a whole number of 1 or more. */
 export function parseFeeRate(text: string): number | null {
   if (!/^\d+$/.test(text.trim())) {

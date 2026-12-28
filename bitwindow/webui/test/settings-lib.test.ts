@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GetBitcoinConfigResponseSchema } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { BinaryType, DeletionType, GetSnapshotStatusResponseSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletMetadataSchema, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { appearanceKey, nextTheme, parseAppearance, readAppearance, storeAppearance } from '@/lib/appearance';
+import { appearanceKey, parseAppearance, readAppearance, storeAppearance } from '@/lib/appearance';
 import { remoteEnforcerEditable, softForks } from '@/lib/overview';
 import {
   activeWalletNeedsCore,
@@ -16,7 +16,6 @@ import {
   firstBootMode,
   fullModeNeedsDataDir,
   hasResetSelection,
-  networkSwapPath,
   noReset,
   obliterates,
   resetButtonLabel,
@@ -43,7 +42,6 @@ describe('settings sections', () => {
     expect(sectionFromQuery('about')).toBeNull();
     expect(sectionFromQuery(null)).toBeNull();
     expect(settingsPath('soft-forks')).toBe('/settings?section=soft-forks');
-    expect(networkSwapPath('signet')).toBe('/settings?section=network&page=network&to=signet');
   });
 });
 
@@ -167,11 +165,6 @@ describe('wallet', () => {
 });
 
 describe('appearance', () => {
-  it('cycles the theme in the order of the app', () => {
-    expect(nextTheme('system')).toBe('dark');
-    expect(nextTheme('dark')).toBe('light');
-    expect(nextTheme('light')).toBe('system');
-  });
 
   it('reads bad values as the defaults', () => {
     expect(parseAppearance(null)).toEqual({ theme: 'system', font: 'sans' });

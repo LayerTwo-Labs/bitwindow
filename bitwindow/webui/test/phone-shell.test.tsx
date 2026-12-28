@@ -3,7 +3,7 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enforcerHeight, MorePage, moreGroups } from '@/components/more';
+import { MorePage, moreGroups } from '@/components/more';
 import { Settings } from '@/components/settings';
 import { Shell } from '@/components/shell';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
@@ -496,17 +496,6 @@ describe('More page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
     expect(open).toHaveBeenCalledWith('https://t.me/DcInsiders', '_blank', 'noopener,noreferrer');
     open.mockRestore();
-  });
-
-  it('shows the enforcer height as a difference to the L1 blocks', () => {
-    const l1 = { blocks: 4083, headers: 4083, error: '' };
-    expect(enforcerHeight(undefined, l1)).toBe('…');
-    expect(enforcerHeight({ blocks: 4083, headers: 4083, error: '' }, l1)).toBe('Synced');
-    expect(enforcerHeight({ blocks: 4082, headers: 4083, error: '' }, l1)).toBe('1 block behind');
-    expect(enforcerHeight({ blocks: 4017, headers: 4083, error: '' }, l1)).toBe('66 blocks behind');
-    expect(enforcerHeight({ blocks: 4017, headers: 4083, error: '' }, undefined)).toBe('4017');
-    expect(enforcerHeight({ blocks: 4017, headers: 4083, error: '' }, { ...l1, error: 'no core' })).toBe('4017');
-    expect(enforcerHeight({ blocks: 0, headers: 0, error: 'not connected' }, l1)).toBe('not connected');
   });
 
   it('stays open while the wallet is locked, so sign out stays in reach', async () => {

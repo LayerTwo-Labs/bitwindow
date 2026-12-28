@@ -16,14 +16,13 @@ import type { ActivityItem } from '@/lib/activity';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { formatCoin, formatSignedCoin, formatSubunits, groupThousands, shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
+import { moveReceiptNote, moveReceiptSteps } from '@/lib/moves';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
 import {
   type ActivityEntry,
   abandonedHint,
-  moveReceiptNote,
-  moveReceiptSteps,
   notInMempoolHint,
   paidSats,
   transactionPrimary,

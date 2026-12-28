@@ -1,6 +1,6 @@
 import type { WatchResponse } from '@/gen/notification/v1/notification_pb';
 import { SystemEvent_Type, TimestampEvent_Type, TransactionEvent_Type } from '@/gen/notification/v1/notification_pb';
-import { compactDuration } from '@/lib/mempool-watch';
+import { compactDuration } from '@/lib/network';
 
 export type NotificationKind = 'info' | 'success' | 'error';
 export type NotificationLink = { text: string; url: string };
@@ -111,7 +111,7 @@ export const emptyNotifications: NotificationState = { history: [], toasts: [] }
 /** "just now" under one minute, else a compact age such as "3m ago". */
 export function notificationAge(timestamp: number, now: number): string {
   const ms = now - timestamp;
-  return ms < 60_000 ? 'just now' : `${compactDuration(ms)} ago`;
+  return ms < 60_000 ? 'just now' : `${compactDuration(ms / 1000)} ago`;
 }
 
 function formatEventAmount(sats: bigint): string {

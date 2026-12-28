@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Choices, ConfirmPanel, CountField, countText, MessageCard, plural } from '@/components/modern/trade';
+import { Choices, TradeConfirm, CountField, countText, MessageCard, plural } from '@/components/modern/trade';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -76,10 +76,10 @@ describe('MessageCard', () => {
   });
 });
 
-describe('ConfirmPanel', () => {
+describe('TradeConfirm', () => {
   it('shows a failed run and keeps the step open', async () => {
     const run = vi.fn().mockRejectedValue(new Error('node is down'));
-    render(<ConfirmPanel title="Buy Yes" action="Buy" rows={[['Shares', '100']]} run={run} onBack={vi.fn()} />);
+    render(<TradeConfirm title="Buy Yes" action="Buy" rows={[['Shares', '100']]} run={run} onBack={vi.fn()} />);
     screen.getByText('Check the trade before it goes to the chain.');
     screen.getByText('Shares');
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Buy' }));

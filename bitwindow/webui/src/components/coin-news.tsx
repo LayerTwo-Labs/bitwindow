@@ -9,6 +9,7 @@ import { useMoney } from '@/components/news-parts';
 import { StoryPanel } from '@/components/news-story';
 import { cx } from '@/components/ui';
 import type { CoinNews, Topic } from '@/gen/misc/v1/misc_pb';
+import { eventTime } from '@/lib/activity';
 import { groupThousands } from '@/lib/format';
 import {
   decodeHiddenTopics,
@@ -22,7 +23,6 @@ import {
   webLink,
 } from '@/lib/news';
 import { useNews } from '@/lib/overview-queries';
-import { eventTime } from '@/lib/wallet-activity';
 
 const hiddenTopicsKey = 'bitwindow.coinNews.hiddenTopics';
 const readStoriesKey = 'bitwindow.coinNews.readStories';

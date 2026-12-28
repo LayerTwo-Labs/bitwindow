@@ -1,7 +1,6 @@
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 import type { FileTimestamp } from '@/gen/misc/v1/misc_pb';
 import { formatTime } from '@/lib/format';
-import type { Tone } from '@/lib/l1';
 
 export const timestampsPath = '/timestamps';
 export const timestampFilePath = `${timestampsPath}?create=1`;
@@ -35,29 +34,9 @@ export function statusLabel(timestamp: FileTimestamp): string {
   }
 }
 
-export function statusTone(status: string): Tone {
-  switch (status) {
-    case 'pending':
-      return 'warning';
-    case 'confirming':
-      return 'info';
-    case 'confirmed':
-      return 'success';
-    case 'failed':
-      return 'error';
-    default:
-      return 'neutral';
-  }
-}
-
 /** True while the timestamp waits for its block. */
 export function awaitsBlock(timestamp: FileTimestamp): boolean {
   return timestamp.status === 'pending' || timestamp.status === 'confirming';
-}
-
-/** The first and last 10 characters of a long hash. */
-export function shortHash(hash: string): string {
-  return hash.length <= 20 ? hash : `${hash.slice(0, 10)}...${hash.slice(-10)}`;
 }
 
 /** The local block time, or "-" before the timestamp confirms. */

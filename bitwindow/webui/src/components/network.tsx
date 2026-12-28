@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, type ReactNode, useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { SignalIcon } from '@/components/icons';
 import { barGroups, Bars } from '@/components/modern/bars';
@@ -27,7 +27,7 @@ import {
 } from '@/lib/network';
 import { formatDifficulty, networkHashrateText } from '@/lib/mining';
 import { groupThousands } from '@/lib/format';
-import { useNetworkStats, useNow, usePeerCount, usePeers } from '@/lib/network-queries';
+import { useNetworkStats, useNow, usePeers } from '@/lib/network-queries';
 import { usePhone } from '@/lib/phone';
 
 export const networkPath = '/network';
@@ -463,59 +463,5 @@ export function PeersCard({ className }: { className?: string }) {
         </div>
       )}
     </Card>
-  );
-}
-
-/** "N peers" in the status bar. A click lists the peers. */
-export function PeerCount() {
-  const count = usePeerCount();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const close = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  if (count === null) {
-    return null;
-  }
-  return (
-    <div ref={box} className="relative flex shrink-0 items-center">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-8 items-center px-1 whitespace-nowrap hover:text-ink"
-      >
-        {peerCountText(count)}
-      </button>
-      {open && <PeerList />}
-    </div>
-  );
-}
-
-function PeerList() {
-  const { peers, error, loading } = usePeers();
-  return (
-    <div
-      role="dialog"
-      aria-label="Peers"
-      className="fixed right-2 bottom-9 z-30 flex max-h-[50vh] w-[min(320px,calc(100vw-16px))] flex-col gap-1 overflow-y-auto rounded-card border border-line bg-surface p-3 text-[12px] text-ink shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
-    >
-      {error && <InlineError>{error}</InlineError>}
-      {!error && peers.length === 0 && (
-        <span className="text-ink-2">{loading ? 'Loading peers…' : 'No peers connected'}</span>
-      )}
-      {peers.map((p) => (
-        <span key={p.id} className="break-all">{`Peer id=${p.id} addr=${p.addr}`}</span>
-      ))}
-    </div>
   );
 }

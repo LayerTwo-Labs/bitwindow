@@ -7,6 +7,7 @@ import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { FieldRow, SavedRow } from '@/components/modern/field';
+import { SearchListCard } from '@/components/modern/list-card';
 import { Columns, type MenuItem, Panel, type Pill, useBack } from '@/components/modern/page';
 import {
   Address,
@@ -20,7 +21,6 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
-import { SearchListCard } from '@/components/modern/search-card';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { AddressType, type ReceiveAddress, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addressBookKey, receiveLabels, useAddressBook } from '@/lib/address-book';
@@ -339,7 +339,7 @@ export function AddressesList({ onOpen }: { onOpen: (address: string) => void })
       title="Addresses"
       query={query}
       onQuery={setQuery}
-      placeholder="Search address or label"
+      searchHint="Search address or label"
       filter={menu}
       pills={pills}
       error={failed ? errorText(failed) : null}

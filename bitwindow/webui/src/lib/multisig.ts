@@ -25,9 +25,11 @@ import {
   type MultisigHistoryTx,
   type MultisigUtxo,
 } from '@/gen/multisiglounge/v1/multisiglounge_pb';
+import { middleEllipsis } from '@/lib/explorer';
 import { formatDay } from '@/lib/format';
 import type { Tone } from '@/lib/l1';
-import { sha256, toHex } from '@/lib/sha256';
+import { sha256 } from '@/lib/sha256';
+import { toHex } from '@/lib/wallet/bytes';
 
 export const sats = (btc: number): bigint => BigInt(Math.round(btc * 100_000_000));
 export const btc = (amount: bigint | number): number => Number(amount) / 100_000_000;
@@ -66,7 +68,6 @@ export function isDraft(tx: MultisigTransaction): boolean {
 
 export const signatureCount = (tx: MultisigTransaction) => tx.keyPsbts.filter((k) => k.isSigned).length;
 
-
 /** The status of a draft from its signed key slots. A draft that the wallet signed waits for the other keys. */
 export function draftStatus(tx: MultisigTransaction, group: MultisigGroup): TxStatus {
   const signed = new Set(tx.keyPsbts.filter((k) => k.isSigned).map((k) => k.keyId));
@@ -104,12 +105,6 @@ export function withStatus(
 }
 
 export const walletKeys = (group: MultisigGroup) => group.keys.filter((k) => k.isWallet);
-
-/** True when a key of this wallet signed the transaction. */
-export function walletHasSigned(tx: MultisigTransaction, group: MultisigGroup): boolean {
-  const own = walletKeys(group);
-  return tx.keyPsbts.some((kp) => kp.isSigned && own.some((k) => k.xpub === kp.keyId));
-}
 
 /** True when a key of this wallet can still sign the transaction. */
 export function canSign(tx: MultisigTransaction, group: MultisigGroup): boolean {
@@ -744,10 +739,6 @@ export function decodeIndexedGroup(message: string, txid: string): MultisigGroup
       }),
     ),
   });
-}
-
-export function middleEllipsis(value: string, keep = 20): string {
-  return value.length <= keep * 2 + 1 ? value : `${value.slice(0, keep)}…${value.slice(-keep)}`;
 }
 
 /** The detail lines that name where a transaction pays: one Pays line per payee of a spend to many addresses. */

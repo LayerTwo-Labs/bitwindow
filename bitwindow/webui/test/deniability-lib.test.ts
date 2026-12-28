@@ -12,8 +12,6 @@ import {
   delaySeconds,
   denialCanControl,
   denialCoin,
-  denialDetailStatus,
-  denialHopsLabel,
   denialHopTxids,
   denialInputError,
   denialMatches,
@@ -73,7 +71,6 @@ describe('denial state', () => {
     expect(denialStatus(coin(1))).toBe('none');
     expect(denialStatusWithHops(coin(1))).toBe('-');
     expect(denialStatusWithHops(coin(1, ongoing))).toBe('Active (1/3)');
-    expect(denialDetailStatus(coin(1, ongoing))).toBe('Ongoing (1/3 hops)');
     expect(denialStatusWithHops(coin(1, { ...ongoing, pausedAt: later(0) }))).toBe('Paused (1/3)');
     expect(denialStatusWithHops(coin(1, { ...ongoing, cancelTime: later(0) }))).toBe('Cancelled (1)');
     expect(denialStatusWithHops(coin(1, { numHops: 3, hopsCompleted: 3 }))).toBe('Done (3)');
@@ -81,7 +78,6 @@ describe('denial state', () => {
     expect(
       denialStatus(coin(1, { numHops: 3, hopsCompleted: 3, nextExecutionTime: timestampFromDate(new Date(0)) })),
     ).toBe('completed');
-    expect(denialDetailStatus(coin(1))).toBe('No deniability');
   });
 
   it('picks the actions', () => {
@@ -93,8 +89,6 @@ describe('denial state', () => {
   });
 
   it('labels hops, the next hop and the hop transactions', () => {
-    expect(denialHopsLabel(coin(1))).toBe('0');
-    expect(denialHopsLabel(coin(1, ongoing))).toBe('1/3');
     const info = coin(1, ongoing).denial;
     expect(info && denialNextLabel(info, now)).toBe('in 2h05m');
     expect(info && denialNextLabel(info, new Date(now.getTime() + 200 * 60_000))).toBe('now');

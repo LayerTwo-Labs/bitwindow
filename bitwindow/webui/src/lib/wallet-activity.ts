@@ -1,8 +1,9 @@
 import type { ReceiptStep } from '@/components/modern/receipt';
 import { receiptTime } from '@/components/modern/receipt';
-import { type ActivityItem, activityGroup, blocksText, csvTime, leavesWallet } from '@/lib/activity';
-import { confirmationsText, formatClock, groupThousands, shortId, timeAgo } from '@/lib/format';
+import { type ActivityItem, activityGroup, activityTime, csvTime, leavesWallet } from '@/lib/activity';
+import { confirmationsText } from '@/lib/format';
 import { inPeriod, isImmature, type L1Tx, type Period, txStatus } from '@/lib/l1';
+import { moveState } from '@/lib/moves';
 import type { WalletTx } from '@/lib/wallet';
 
 /** What one row of the Activity page did to the wallet. */
@@ -41,20 +42,6 @@ export type ActivityEntry = {
 /** The withdrawals of moves that are on their way to the L1 wallet. */
 export function withdrawalsOnTheWayIn(moves: ActivityItem[]): ActivityItem[] {
   return moves.filter((m) => m.kind === 'withdrawal' && m.pending && !leavesWallet(m));
-}
-
-/** The state of a deposit or a withdrawal that is on its way, such as "1 506 of 6 048 votes". */
-export function moveState(move: ActivityItem): string {
-  const w = move.withdrawal;
-  if (!w) {
-    return move.status;
-  }
-  if (w.bundleStatus === 'failed') {
-    return 'Waits for a new bundle';
-  }
-  return w.bundleId === null || w.votes === null || w.voteThreshold <= 0
-    ? move.status
-    : `${groupThousands(w.votes)} of ${groupThousands(w.voteThreshold)} votes`;
 }
 
 /** The withdrawal moves that each incoming L1 transaction paid out, by txid. */
@@ -171,31 +158,6 @@ export function entryDetail(entry: ActivityEntry, now: Date): string {
     return entry.state;
   }
   return entry.time ? activityTime(entry.time, now) : '';
-}
-
-const monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** "14:02" today and yesterday, else "21 October". */
-export function activityTime(time: Date, now: Date): string {
-  const group = activityGroup(time, now);
-  if (group === 'Today' || group === 'Yesterday') {
-    return formatClock(time);
-  }
-  const year = time.getFullYear() === now.getFullYear() ? '' : ` ${time.getFullYear()}`;
-  return `${time.getDate()} ${monthNames[time.getMonth()]}${year}`;
 }
 
 export function entryTxid(entry: ActivityEntry): string {
@@ -366,132 +328,6 @@ export function transactionSteps(tx: L1Tx, now: Date = new Date()): ReceiptStep[
   ];
 }
 
-/** The time that blocks mainchain blocks take, in its largest unit. */
-function blockTime(blocks: number): [number, string] {
-  const minutes = blocks * 10;
-  if (minutes < 120) {
-    return [minutes, 'minute'];
-  }
-  if (minutes < 2880) {
-    return [Math.round(minutes / 60), 'hour'];
-  }
-  if (minutes < 20160) {
-    return [Math.round(minutes / 1440), 'day'];
-  }
-  return [Math.round(minutes / 10080), 'week'];
-}
-
-/** The time a bundle takes to get more than threshold votes, one for each block, before it ends. */
-export function withdrawalDuration(threshold: number): string {
-  const [low, lowUnit] = blockTime(threshold + 1);
-  const [high, highUnit] = blockTime(threshold * 2);
-  return lowUnit === highUnit ? `${low} to ${high} ${highUnit}s` : `${low} ${lowUnit}s to ${high} ${highUnit}s`;
-}
-
-/** "In 5 weeks or more", from the votes that a bundle still needs. */
-export function payoutEstimate(votes: number, threshold: number): string {
-  const left = threshold + 1 - votes;
-  if (left <= 0) {
-    return 'In the next blocks';
-  }
-  const [count, unit] = blockTime(left);
-  return `In ${count} ${unit}${count === 1 ? '' : 's'} or more`;
-}
-
-/** The done part of a vote that passes with more than threshold of the votes, from 0 to 1. */
-export function voteProgress(votes: number, threshold: number): number | undefined {
-  return threshold <= 0 ? undefined : Math.min(1, Math.max(0, votes / (threshold + 1)));
-}
-
-/** The history of a deposit or a withdrawal, from what the chains tell. l1 is the name of the mainchain. */
-export function moveReceiptSteps(item: ActivityItem, l1: string, now: Date = new Date()): ReceiptStep[] {
-  const at = item.time ? receiptTime(item.time, now) : '';
-  const w = item.withdrawal;
-  if (!w) {
-    const confirmed = item.confirmations > 0;
-    const credit = item.creditConfirmations ?? 0;
-    const chain = item.toAccountName ?? '';
-    return [
-      { title: 'Deposit Created', detail: at, state: 'done' },
-      {
-        title: `Confirmed on ${l1}`,
-        detail: confirmationsText(item.confirmations),
-        state: confirmed ? 'done' : 'current',
-      },
-      {
-        title: `Paid Out on ${chain}`,
-        detail:
-          credit > 0
-            ? blocksText(credit)
-            : confirmed && !item.pending
-              ? `BitWindow cannot see this wallet on ${chain}`
-              : `After the next ${chain} block`,
-        state: credit > 0 ? 'done' : confirmed ? 'current' : 'next',
-      },
-    ];
-  }
-  const threshold = w.voteThreshold;
-  const votes = w.votes ?? 0;
-  const bundle = w.bundleId;
-  const created: ReceiptStep = {
-    title: 'Withdrawal Created',
-    detail: at,
-    state: item.status === 'Unconfirmed' ? 'current' : 'done',
-  };
-  const duration = threshold > 0 ? withdrawalDuration(threshold) : null;
-  if (w.bundleStatus === 'failed') {
-    return [
-      created,
-      { title: 'Put in a Bundle', detail: '', state: 'done' },
-      {
-        title: 'The Bundle Failed',
-        detail: threshold > 0 ? `Too few votes in ${blocksText(threshold * 2)}` : 'Too few votes',
-        state: 'failed',
-      },
-      { title: 'Put in a New Bundle', detail: 'Waits for the next bundle', state: 'current' },
-      { title: 'Miners Vote', detail: 'The votes start from 0', state: 'next' },
-      { title: `Paid Out on ${l1}`, detail: duration ? `${duration} after the new bundle` : '', state: 'next' },
-    ];
-  }
-  const paid = w.bundleStatus === 'paidOut';
-  const bundled = bundle !== null;
-  return [
-    created,
-    {
-      title: 'Put in a Bundle',
-      detail: !bundled
-        ? 'Waits for the next bundle'
-        : w.bundleHeight === null
-          ? `Bundle ${shortId(bundle)}`
-          : `${l1} block ${groupThousands(w.bundleHeight)}`,
-      state: bundled ? 'done' : created.state === 'done' ? 'current' : 'next',
-    },
-    {
-      title: 'Miners Vote',
-      detail: threshold <= 0 || paid ? '' : `${groupThousands(votes)} of ${groupThousands(threshold)} votes`,
-      state: paid ? 'done' : bundled ? 'current' : 'next',
-      progress: bundled && !paid ? voteProgress(votes, threshold) : undefined,
-    },
-    {
-      title: `Paid Out on ${l1}`,
-      detail: paid ? '' : threshold <= 0 ? '' : bundled ? payoutEstimate(votes, threshold) : `${duration} after the bundle`,
-      state: paid ? 'done' : 'next',
-    },
-  ];
-}
-
-/** The text under the history of a deposit or a withdrawal, or null. */
-export function moveReceiptNote(item: ActivityItem): string | null {
-  const w = item.withdrawal;
-  if (!w) {
-    return item.pending && item.confirmations > 0 ? 'You cannot cancel a deposit.' : null;
-  }
-  if (w.bundleStatus === 'failed') {
-    return 'Your coins go in the next bundle automatically. You do not have to do anything.';
-  }
-  return item.pending ? 'You cannot cancel a withdrawal.' : null;
-}
-
 /** The main action of an L1 transaction, or null. */
 export type TransactionPrimary = 'sendAgain' | 'bumpFee' | 'accelerate';
 
@@ -503,20 +339,4 @@ export function transactionPrimary(tx: L1Tx, walletSigns: boolean): TransactionP
     return 'bumpFee';
   }
   return null;
-}
-
-/** "4 minutes ago" within the hour, then "14:02" today, "Yesterday", then "21 October". */
-export function eventTime(time: Date, now: Date): string {
-  if (now.getTime() - time.getTime() < 3600_000) {
-    return timeAgo(time, now);
-  }
-  const group = activityGroup(time, now);
-  if (group === 'Today') {
-    return formatClock(time);
-  }
-  if (group === 'Yesterday') {
-    return group;
-  }
-  const year = time.getFullYear() === now.getFullYear() ? '' : ` ${time.getFullYear()}`;
-  return `${time.getDate()} ${monthNames[time.getMonth()]}${year}`;
 }

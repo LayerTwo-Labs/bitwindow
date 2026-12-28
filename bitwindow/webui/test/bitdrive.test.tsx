@@ -10,7 +10,6 @@ import {
   fileDate,
   fileSizeError,
   fileSizeText,
-  filesSubtitle,
   maxContentBytes,
   mimeTypeFor,
   newestFirst,
@@ -179,8 +178,6 @@ describe('bitdrive helpers', () => {
     const files = [file(1n, 'old', day(1)), file(2n, 'none', null), file(3n, 'new', day(9))];
     expect(newestFirst(files).map((f) => f.filename)).toEqual(['new', 'old', 'none']);
     expect(fileDate(files[1]).getTime()).toBe(1_797_000_000_000);
-    expect(filesSubtitle(2, 0)).toBe('2 files downloaded');
-    expect(filesSubtitle(2, 3)).toBe('2 files downloaded, 3 pending');
   });
 });
 

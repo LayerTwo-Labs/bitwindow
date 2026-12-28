@@ -455,11 +455,6 @@ export function Spinner({ size = 20 }: { size?: number }) {
   );
 }
 
-/** Two or more buttons at the end of a panel, beside each other. */
-export function Buttons({ children }: { children: ReactNode }) {
-  return <div className="flex gap-3 pt-4 [&>*]:flex-1">{children}</div>;
-}
-
 /** The grey line of a card with no rows. */
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="line-clamp-3 py-6 text-center text-[16px] leading-[1.25] text-ink-2">{children}</div>;

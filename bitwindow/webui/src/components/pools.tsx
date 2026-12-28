@@ -12,11 +12,11 @@ import { StratumService, TargetKind } from '@/gen/stratum/v1/stratum_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupThousands } from '@/lib/format';
 import {
-  blocksText,
   formatHashrate,
   formatPoolFee,
   formatShare,
   networkHashrateText,
+  poolBlocksText,
   poolsSubtitle,
   poolWindowLabel,
   poolWindows,
@@ -143,7 +143,7 @@ export function PoolsPage() {
                 key={slug}
                 icon="layers"
                 title={pool?.name ?? ''}
-                subtitle={[status, blocksText(share.blockCount), `${share.emptyBlocks} empty`].filter(Boolean).join(' · ')}
+                subtitle={[status, poolBlocksText(share.blockCount), `${share.emptyBlocks} empty`].filter(Boolean).join(' · ')}
                 trailing={<Amount value={formatShare(share.share)} detail={formatHashrate(share.estimatedHashrate)} />}
                 chevron
                 onClick={() => setSelected(slug)}
@@ -196,7 +196,7 @@ function PoolPanel({
         ) : undefined
       }
     >
-      <BigValue value={formatShare(share.share)} detail={`of the last ${blocksText(blockCount)}`} />
+      <BigValue value={formatShare(share.share)} detail={`of the last ${poolBlocksText(blockCount)}`} />
       <FormError error={actionError} />
       <ValueRow label="Blocks" value={`${share.blockCount}`} />
       <ValueRow label="Empty Blocks" value={`${share.emptyBlocks}`} />

@@ -10,6 +10,7 @@ import { useSoftForkStatuses } from '@/components/settings-soft-forks';
 import { TransactionPanel } from '@/components/transaction-panel';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { eventTime } from '@/lib/activity';
 import { hasScheduledNext } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
 import { blockPath, explorerPath } from '@/lib/explorer';
@@ -18,7 +19,6 @@ import { formatVsize } from '@/lib/mempool';
 import { feeText, shortHash, softForks } from '@/lib/overview';
 import { useChainActivity } from '@/lib/overview-queries';
 import { settingsPath } from '@/lib/settings';
-import { eventTime } from '@/lib/wallet-activity';
 
 const unread = '—';
 

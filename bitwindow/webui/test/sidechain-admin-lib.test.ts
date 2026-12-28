@@ -5,7 +5,6 @@ import { BinaryStatusMsgSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletMetadataSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
   bundlePayout,
-  bundleTone,
   nextSort,
   proposalHashError,
   proposalSlotError,
@@ -17,7 +16,6 @@ import {
   starterMnemonicText,
   startersOf,
   txidOrder,
-  voteLabel,
   withdrawalRow,
 } from '@/lib/sidechain-admin';
 
@@ -137,17 +135,6 @@ describe('withdrawalRow', () => {
     expect(withdrawalRow(paid, 4, 5, sats)).toMatchObject({ status: 'Paid out', age: '-', acks: '-', approved: 'Yes', paidOut: '-' });
     const failed = create(WithdrawalBundleSchema, { status: 'failed' });
     expect(withdrawalRow(failed, null, 5, sats)).toMatchObject({ status: 'Failed', approved: 'No' });
-  });
-});
-
-describe('labels', () => {
-  it('gives each bundle status and vote a tone', () => {
-    expect(bundleTone('SUCCEEDED')).toBe('success');
-    expect(bundleTone('failed')).toBe('error');
-    expect(bundleTone('pending')).toBe('warning');
-    expect(voteLabel('UPVOTE')).toEqual({ label: 'Upvote', tone: 'success' });
-    expect(voteLabel('downvote')).toEqual({ label: 'Alarm', tone: 'error' });
-    expect(voteLabel('abstain')).toEqual({ label: 'Abstain', tone: 'neutral' });
   });
 });
 

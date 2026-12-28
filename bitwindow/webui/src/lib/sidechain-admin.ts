@@ -1,8 +1,6 @@
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
-import { VotePolicy } from '@/gen/m4/v1/m4_pb';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
-import type { Tone } from '@/lib/l1';
 
 /** The error of the slot of a new proposal, or null when it is fine. */
 export function proposalSlotError(value: string, proposals: { slot: number }[]): string | null {
@@ -199,38 +197,6 @@ export function withdrawalRow(
     approved,
     paidOut: payout === null ? '-' : `${payout.count} × ${formatSats(payout.totalSats)}`,
   };
-}
-
-/** The tone of the dot of a bundle status in the withdrawal admin. */
-export function bundleTone(status: string): Tone {
-  switch (status.toLowerCase()) {
-    case 'succeeded':
-      return 'success';
-    case 'failed':
-      return 'error';
-    default:
-      return 'warning';
-  }
-}
-
-export const votePolicies: { value: VotePolicy; label: string }[] = [
-  { value: VotePolicy.ABSTAIN, label: 'Abstain' },
-  { value: VotePolicy.UPVOTE_KNOWN, label: 'Upvote bundles from this node' },
-  { value: VotePolicy.UPVOTE_ALL, label: 'Upvote the first bundle' },
-  { value: VotePolicy.ALARM, label: 'Alarm' },
-];
-
-/** The label and tone of one vote in the vote history. */
-export function voteLabel(voteType: string): { label: string; tone: Tone } {
-  switch (voteType.toLowerCase()) {
-    case 'upvote':
-      return { label: 'Upvote', tone: 'success' };
-    case 'alarm':
-    case 'downvote':
-      return { label: 'Alarm', tone: 'error' };
-    default:
-      return { label: 'Abstain', tone: 'neutral' };
-  }
 }
 
 /** One row of the Starters table. A null mnemonic is a starter that does not exist. */

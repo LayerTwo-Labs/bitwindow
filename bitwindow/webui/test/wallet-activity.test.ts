@@ -2,15 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { L1Tx } from '@/lib/l1';
 import type { WalletTx } from '@/lib/wallet/types';
 import {
-  eventTime,
   filterEntries,
   groupEntries,
   l1Entries,
   paidSats,
-  payoutEstimate,
   sortEntries,
   transactionPrimary,
-  voteProgress,
 } from '@/lib/wallet-activity';
 
 const now = new Date(2026, 11, 28, 12, 0);
@@ -102,21 +99,6 @@ describe('wallet activity helpers', () => {
     expect(paidSats(-1200n, 200n)).toBe(1000n);
     expect(paidSats(-150n, 200n)).toBe(150n);
     expect(paidSats(700n, 0n)).toBe(700n);
-  });
-
-  it('gives the time and the part of a bundle vote', () => {
-    expect(payoutEstimate(11, 10)).toBe('In the next blocks');
-    expect(payoutEstimate(0, 5)).toBe('In 60 minutes or more');
-    expect(voteProgress(3, 0)).toBeUndefined();
-    expect(voteProgress(5, 9)).toBe(0.5);
-  });
-
-  it('shows the age, the clock, Yesterday or the day of an event', () => {
-    expect(eventTime(new Date(now.getTime() - 5 * 60_000), now)).toMatch(/ago$/);
-    expect(eventTime(new Date(2026, 11, 28, 9, 5), now)).toMatch(/9:05|09:05/);
-    expect(eventTime(yesterday, now)).toBe('Yesterday');
-    expect(eventTime(new Date(2026, 9, 21), now)).toBe('21 October');
-    expect(eventTime(new Date(2025, 9, 21), now)).toBe('21 October 2025');
   });
 
   it('offers Send Again for a dropped transaction and Bump Fee for an own pending one', () => {

@@ -1,6 +1,6 @@
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
-import { confirmationsText, groupThousands, shortId } from '@/lib/format';
-import { inPeriod, type L1Tx, type Period, type Tone, txStatus } from '@/lib/l1';
+import { confirmationsText, formatClock, groupThousands, shortId } from '@/lib/format';
+import { type L1Tx, type Tone, txStatus } from '@/lib/l1';
 import { sameWithdrawalHash, txidOrder } from '@/lib/sidechain-admin';
 
 /** The key of the Bitcoin account. A sidechain account uses the binary name of its chain. */
@@ -455,6 +455,32 @@ export function activityGroup(time: Date | null, now: Date): string {
   return time.getFullYear() === now.getFullYear() ? month : `${month} ${time.getFullYear()}`;
 }
 
+/** "9 December", with the year when it is not the year of now. */
+function longDay(time: Date, now: Date): string {
+  const day = `${time.getDate()} ${monthNames[time.getMonth()]}`;
+  return time.getFullYear() === now.getFullYear() ? day : `${day} ${time.getFullYear()}`;
+}
+
+/** The clock time of today and yesterday, else the day, such as "9 December". */
+export function activityTime(time: Date, now: Date): string {
+  const group = activityGroup(time, now);
+  return group === 'Today' || group === 'Yesterday' ? formatClock(time) : longDay(time, now);
+}
+
+/** The age of a row in its first hour, then the clock time of today, then "Yesterday", then the day. */
+export function eventTime(time: Date, now: Date): string {
+  const seconds = Math.max(0, Math.floor((now.getTime() - time.getTime()) / 1000));
+  if (seconds < 3600) {
+    const [n, unit] = seconds < 60 ? [seconds, 'second'] : [Math.floor(seconds / 60), 'minute'];
+    return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  }
+  const group = activityGroup(time, now);
+  if (group === 'Today') {
+    return formatClock(time);
+  }
+  return group === 'Yesterday' ? 'Yesterday' : longDay(time, now);
+}
+
 export type ActivityLine = { heading: string; item?: undefined } | { heading?: undefined; item: ActivityItem };
 
 /** [items] under group headings: the pending rows first, then the rest by day and month, newest first. */
@@ -485,20 +511,6 @@ export function activityMatches(item: ActivityItem, query: string): boolean {
   }
   return [item.txid, item.address ?? '', item.note, activityTitle(item), accountLabel(item)].some((f) =>
     f.toLowerCase().includes(q),
-  );
-}
-
-/** The items that pass the slot, type, period and search filters. */
-export function filterActivity(
-  items: ActivityItem[],
-  { slot, kind, period, query, now }: { slot: number | null; kind: ActivityKind | null; period: Period; query: string; now: Date },
-): ActivityItem[] {
-  return items.filter(
-    (item) =>
-      (slot === null || item.slot === slot) &&
-      (kind === null || item.kind === kind) &&
-      (period === 'all' || (item.time !== null && inPeriod(item.time, period, now))) &&
-      activityMatches(item, query),
   );
 }
 

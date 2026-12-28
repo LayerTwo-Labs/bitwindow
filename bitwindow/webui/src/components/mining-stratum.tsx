@@ -47,7 +47,6 @@ import {
   blockStatus,
   chartLabels,
   chartPoints,
-  compactDuration,
   customKey,
   expectedSecondsToBlock,
   expectedTimeInfo,
@@ -79,6 +78,7 @@ import {
   useStratumStatus,
   useStratumTargets,
 } from '@/lib/mining-queries';
+import { compactDuration } from '@/lib/network';
 import { useNetwork } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 
