@@ -15,7 +15,6 @@ import {
   NodeColumn,
   type NodeState,
   nodeState,
-  PlainWalletAvatar,
   SearchDialog,
   SideNav,
   TabBar,
@@ -37,7 +36,7 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { morePath, type NavPlace, navPlace, phonePushed } from '@/lib/nav';
+import { morePath, type NavPlace, navPlace, needsWallet, phonePushed } from '@/lib/nav';
 import { useTrackHistory } from '@/lib/history-depth';
 import { usePhone } from '@/lib/phone';
 import {
@@ -209,7 +208,7 @@ function PhoneHeader({
   );
 }
 
-/** Shows the unlock page while the wallet is locked, and the no wallet card while drivechaind has none. */
+/** Shows the unlock page while the wallet is locked, and the no wallet card on a wallet page while drivechaind has none. */
 export function WalletGate({ path, children }: { path: string; children: ReactNode }) {
   const status = useWalletStatus();
   const state = status.data?.state;
@@ -225,7 +224,7 @@ export function WalletGate({ path, children }: { path: string; children: ReactNo
   if (state === WalletState.LOCKED) {
     return <UnlockWallet />;
   }
-  if (state === WalletState.NO_WALLET && (!path.startsWith('/wallet/') || path.startsWith(createWalletPath))) {
+  if (state === WalletState.NO_WALLET && needsWallet(path)) {
     return <NoWalletCard />;
   }
   return children;
@@ -298,7 +297,7 @@ function useNodeWallet(): {
   );
   return {
     name: wallets.data ? (active ? active.name || active.id : 'No wallet') : '…',
-    avatar: (size) => (active ? <WalletAvatar wallet={active} size={size} /> : <PlainWalletAvatar size={size} />),
+    avatar: (size) => (active ? <WalletAvatar wallet={active} size={size} /> : null),
     items,
     dialogs,
   };

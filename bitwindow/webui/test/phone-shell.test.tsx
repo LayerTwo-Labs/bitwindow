@@ -98,6 +98,16 @@ const lockedTransport = createRouterTransport(({ service }) => {
   });
 });
 
+const noWalletTransport = createRouterTransport(({ service }) => {
+  service(OrchestratorService, {
+    getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
+  });
+  service(WalletManagerService, {
+    getWalletStatus: () => ({ state: WalletState.NO_WALLET }),
+    listWallets: () => ({ wallets: [] }),
+  });
+});
+
 function renderShell(path: string, phone: boolean, page = <p>page</p>, rpc = transport, params = '') {
   nav.path = path;
   nav.params = params;
@@ -245,6 +255,14 @@ describe('phone tab bar', () => {
     expect(screen.getByText('page')).toBeTruthy();
     fireEvent.click(pill);
     expect(screen.queryByRole('complementary', { name: 'Node panel' })).toBeNull();
+  });
+
+  it('keeps Home and says No wallet with no picture while the node has no wallet', async () => {
+    renderShell('/', false, <p>page</p>, noWalletTransport);
+    expect(await screen.findByText('page')).toBeTruthy();
+    const trigger = await screen.findByRole('button', { name: 'Wallets' });
+    await waitFor(() => expect(trigger.textContent).toBe('No wallet'));
+    expect(trigger.querySelectorAll('img, [aria-hidden="true"] svg').length).toBe(0);
   });
 
   it('stays on a page that is not a tab, under the chain picker, and leaves the title to the page', async () => {
