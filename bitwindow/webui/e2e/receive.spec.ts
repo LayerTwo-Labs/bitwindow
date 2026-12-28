@@ -103,7 +103,7 @@ test('a payment request saves its label and the BIP47 entry, and the paid row sh
 
     await wallet(page, session, 'SendTransaction', { destinations: { [address]: '150000' }, feeRateSatPerVbyte: '2' });
     mine();
-    await page.goto('/receive?view=addresses');
+    await page.goto('/addresses');
     await expect(page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').filter({ hasText: label })).toBeVisible();
     await page.goto('/wallet');
     await expect(page.getByText(label).first()).toBeVisible();

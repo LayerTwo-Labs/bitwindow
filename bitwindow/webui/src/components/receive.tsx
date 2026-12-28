@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
@@ -40,6 +40,7 @@ import {
   sortReceiveAddresses,
   useReceiveAddresses,
 } from '@/lib/receive';
+import { usePhone } from '@/lib/phone';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { receiveAddressKey, useReceiveAddress } from '@/lib/wallet-hooks';
 
@@ -312,6 +313,7 @@ export function AddressesList({ onOpen }: { onOpen: (address: string) => void })
   const balances = useBalances();
   const book = useAddressBook();
   const labels = useMemo(() => receiveLabels(book.data ?? []), [book.data]);
+  const keep = usePhone() ? 5 : 10;
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<AddressKind>('all');
   const [sort, setSort] = useState<{ column: AddressSort; ascending: boolean }>({
@@ -351,7 +353,7 @@ export function AddressesList({ onOpen }: { onOpen: (address: string) => void })
           key={a.address}
           icon={a.isChange ? 'arrowRightLeft' : 'arrowDown'}
           title={labelText(a)}
-          subtitle={`${shortAddress(a.address, 10, 10)} · ${usedText(a, formatDay)}`}
+          subtitle={`${shortAddress(a.address, keep, keep)} · ${usedText(a, formatDay)}`}
           trailing={<Amount value={formatCoin(balances.data.get(a.address) ?? 0n)} detail={network.ticker.symbol} />}
           chevron
           onClick={() => onOpen(a.address)}
@@ -433,17 +435,17 @@ export function AddressPanel({ address, onClose }: { address: string; onClose: (
   );
 }
 
-/** The Receive page: the Addresses list, with the Receive panel or one address beside it. */
-const addressesPath = '/receive?view=addresses';
+const addressesPath = '/addresses';
 
-/** The Home page with the Receive panel, or the Addresses list at addressesPath. */
+/** The Home page with the Receive panel beside it. */
 export function ReceivePage() {
   const back = useBack();
-  const addresses = useSearchParams().get('view') === 'addresses';
+  return <Home panel={<ReceivePanel onClose={back} />} />;
+}
+
+/** The Addresses list of the wallet, with one address beside it. */
+export function AddressesPage() {
   const [address, setAddress] = useState<string | null>(null);
-  if (!addresses) {
-    return <Home panel={<ReceivePanel onClose={back} />} />;
-  }
   return (
     <Columns
       panel={address === null ? undefined : <AddressPanel key={address} address={address} onClose={() => setAddress(null)} />}

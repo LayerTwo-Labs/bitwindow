@@ -4,7 +4,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReceivePage } from '@/components/receive';
+import { AddressesPage, ReceivePage } from '@/components/receive';
 import { addressTypeText, sortReceiveAddresses } from '@/lib/receive';
 import {
   type AddressBookEntry,
@@ -22,12 +22,11 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
 
-const nav = vi.hoisted(() => ({ params: '', push: vi.fn() }));
+const nav = vi.hoisted(() => ({ addresses: false, push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/receive',
-  useSearchParams: () => new URLSearchParams(nav.params),
 }));
 vi.mock('@/components/homepage', () => ({ Home: ({ panel }: { panel: ReactNode }) => <div>{panel}</div> }));
 
@@ -102,7 +101,7 @@ function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet
   });
   render(
     <RpcProvider transport={transport} bitwindowdTransport={bitwindowdTransport}>
-      <ReceivePage />
+      {nav.addresses ? <AddressesPage /> : <ReceivePage />}
     </RpcProvider>,
   );
   return { calls, newAddress };
@@ -222,7 +221,7 @@ describe('ReceivePanel', () => {
   it('opens the Addresses list', async () => {
     setup();
     fireEvent.click(await within(panel('Receive')).findByRole('button', { name: /^Addresses/ }));
-    expect(nav.push).toHaveBeenCalledWith('/receive?view=addresses');
+    expect(nav.push).toHaveBeenCalledWith('/addresses');
   });
 
   it('shows the payment code', async () => {
@@ -236,10 +235,10 @@ describe('ReceivePanel', () => {
 
 describe('Addresses', () => {
   beforeEach(() => {
-    nav.params = 'view=addresses';
+    nav.addresses = true;
   });
   afterEach(() => {
-    nav.params = '';
+    nav.addresses = false;
   });
 
   it('lists the addresses with a used one first, and opens one in the panel', async () => {
