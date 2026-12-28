@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DebugWindowPage } from '@/components/debug-window';
 import { NetworkStatisticsPage, NetworkStatsCard, PeerCount, PeersCard } from '@/components/network';
 import { BitcoinService, Peer_Network, PeerSchema } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -199,57 +198,5 @@ describe('PeerCount', () => {
     renderWith(<PeerCount />, t);
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull());
     expect(t.calls.info).toBe(0);
-  });
-});
-
-describe('DebugWindowPage', () => {
-  it('shows the node information first', async () => {
-    renderWith(<DebugWindowPage />, transports());
-    await waitFor(() => expect(line('Chain').textContent).toContain('regtest'));
-    expect(line('Client version').textContent).toContain('280000');
-    expect(line('Network Activity').textContent).toContain('Enabled');
-    expect(line('Transaction Count').textContent).toContain('3');
-  });
-
-  it('lists the processes with their status', async () => {
-    renderWith(<DebugWindowPage />, transports());
-    fireEvent.click(screen.getByRole('tab', { name: 'Processes' }));
-    const table = screen.getByRole('table', { name: 'Processes' });
-    expect(within(table).getByRole('row', { name: /Bitcoin Core/ }).textContent).toContain('Connected');
-    expect(within(table).getByRole('row', { name: /Enforcer/ }).textContent).toContain('Initializing');
-  });
-
-  it('refreshes the network stats', async () => {
-    const t = transports();
-    renderWith(<DebugWindowPage />, t);
-    fireEvent.click(screen.getByRole('tab', { name: 'Network' }));
-    await screen.findByText('Bitcoind Process (PID 4242)');
-    expect(line('Total Bytes Received').textContent).toContain('3145728 bytes');
-    const before = t.calls.stats;
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => expect(t.calls.stats).toBe(before + 1));
-  });
-
-  it('opens the details of a peer', async () => {
-    renderWith(<DebugWindowPage />, transports());
-    fireEvent.click(screen.getByRole('tab', { name: 'Peers' }));
-    const table = await screen.findByRole('table', { name: 'Peers' });
-    fireEvent.click(await within(table).findByRole('row', { name: /10\.0\.0\.1:8333/ }));
-    const panel = (await screen.findByRole('heading', { name: 'Peer Details' })).parentElement
-      ?.parentElement as HTMLElement;
-    expect(line('Address', panel).textContent).toContain('10.0.0.1:8333');
-    expect(line('Inbound', panel).textContent).toContain('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('heading', { name: 'Peer Details' })).toBeNull();
-  });
-
-  it('shows the hash of each binary', async () => {
-    renderWith(<DebugWindowPage />, transports());
-    fireEvent.click(screen.getByRole('tab', { name: 'Binaries' }));
-    const table = screen.getByRole('table', { name: 'Binary hashes' });
-    const core = within(table).getByRole('row', { name: /Bitcoin Core/ });
-    expect(core.textContent).toContain('Downloaded');
-    expect(within(core).getByRole('button', { name: 'ab'.repeat(32) })).toBeTruthy();
-    expect(within(table).getByRole('row', { name: /Enforcer/ }).textContent).toContain('Not downloaded');
   });
 });

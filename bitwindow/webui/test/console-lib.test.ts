@@ -22,9 +22,8 @@ import {
   logTime,
   maxLogLines,
   parseAnsi,
-  parseFileLine,
+  parseLogLine,
   stripLogTimestamp,
-  tryParseDate,
 } from '@/lib/logs';
 
 const service = (name: string, commands: string[]): ConsoleService => ({ name, commands, execute: async () => '' });
@@ -160,18 +159,21 @@ describe('logs', () => {
     ]);
   });
 
-  it('parses dates as Dart does', () => {
-    expect(tryParseDate('2026-12-17T10:00:00Z')?.toISOString()).toBe('2026-12-17T10:00:00.000Z');
-    expect(tryParseDate('2026-12-17T10:00:00.')).toBeNull();
-    expect(tryParseDate('2026-12-17 10:00:00+01:00')?.toISOString()).toBe('2026-12-17T09:00:00.000Z');
-    expect(tryParseDate('[drivechaind] x')).toBeNull();
-  });
-
-  it('splits a file line into its timestamp and message', () => {
-    const core = parseFileLine('2026-12-17T10:00:00Z UpdateTip: new best');
-    expect(core.timestamp?.toISOString()).toBe('2026-12-17T10:00:00.000Z');
-    expect(core.message).toBe(' UpdateTip: new best');
-    expect(parseFileLine('[drivechaind]   started')).toEqual({ timestamp: null, message: '[drivechaind]   started' });
+  it('splits a file line into its source, its time and its message', () => {
+    expect(parseLogLine('[frontend] 00:15:18.540 drivechaind is ready')).toEqual({
+      source: 'frontend',
+      time: '00:15:18.540',
+      message: 'drivechaind is ready',
+    });
+    expect(parseLogLine('2026-12-17T10:00:00Z UpdateTip: new best')).toEqual({
+      source: '',
+      time: '2026-12-17T10:00:00Z',
+      message: 'UpdateTip: new best',
+    });
+    expect(parseLogLine('plain line')).toEqual({ source: '', time: '', message: 'plain line' });
+    const esc = String.fromCharCode(27);
+    expect(parseLogLine(`${esc}[32m12:00:01${esc}[0m ${esc}[33mwarn${esc}[0m`).message).toBe(`${esc}[33mwarn${esc}[0m`);
+    expect(parseLogLine(`${esc}[31m[x] 12:00:01 bad`).message).toBe(`${esc}[31mbad`);
   });
 
   it('formats a log time as the Flutter log does', () => {
