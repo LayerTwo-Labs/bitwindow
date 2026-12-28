@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { FitText } from '@/components/modern/fit-text';
 import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { cx } from '@/components/ui';
 import { shortId } from '@/lib/format';
@@ -387,7 +388,9 @@ export function PageHead({ title, onBack, actions }: { title: string; onBack?: T
   return (
     <div className="flex min-h-11 items-center gap-3 pb-4">
       {onBack && <RoundButton icon="arrowLeft" label="Back" onClick={onBack} />}
-      <h1 className="min-w-0 flex-1 truncate text-[28px] leading-[1.25]">{title}</h1>
+      <h1 className="min-w-0 flex-1">
+        <FitText text={title} className="[--fit:28px]" />
+      </h1>
       {actions}
     </div>
   );
