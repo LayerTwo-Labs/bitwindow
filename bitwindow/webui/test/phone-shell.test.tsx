@@ -135,14 +135,17 @@ describe('nav lib', () => {
   });
 
   it('places a path in the nav', () => {
-    expect(navPlace('/', '')).toEqual({ chain: '', drivechain: false, page: 'home' });
-    expect(navPlace('/wallet', '')).toEqual({ chain: '', drivechain: false, page: 'activity' });
-    expect(navPlace('/more', '')).toEqual({ chain: '', drivechain: false, page: 'more' });
-    expect(navPlace('/sidechains', '')).toEqual({ chain: '', drivechain: true, page: null });
-    expect(navPlace('/chain', 'thunder')).toEqual({ chain: 'thunder', drivechain: false, page: 'home' });
-    expect(navPlace('/send', '')).toEqual({ chain: '', drivechain: false, page: 'home' });
-    expect(navPlace('/utxos', '')).toEqual({ chain: '', drivechain: false, page: 'more' });
-    expect(navPlace('/sidechains/withdrawal-admin', '')).toEqual({ chain: '', drivechain: true, page: null });
+    expect(navPlace('/', '', null)).toEqual({ chain: '', drivechain: false, page: 'home' });
+    expect(navPlace('/wallet', '', null)).toEqual({ chain: '', drivechain: false, page: 'activity' });
+    expect(navPlace('/more', '', null)).toEqual({ chain: '', drivechain: false, page: 'more' });
+    expect(navPlace('/sidechains', '', null)).toEqual({ chain: '', drivechain: true, page: null });
+    expect(navPlace('/chain', 'thunder', null)).toEqual({ chain: 'thunder', drivechain: false, page: 'home' });
+    expect(navPlace('/send', '', null)).toEqual({ chain: '', drivechain: false, page: 'home' });
+    expect(navPlace('/utxos', '', null)).toEqual({ chain: '', drivechain: false, page: 'more' });
+    expect(navPlace('/sidechains/withdrawal-admin', '', null)).toEqual({ chain: '', drivechain: true, page: null });
+    expect(navPlace('/sidechains', '', 'starters')).toEqual({ chain: '', drivechain: false, page: 'more' });
+    expect(navPlace('/sidechains', '', 'activity')).toEqual({ chain: '', drivechain: true, page: null });
+    expect(navPlace('/addresses', '', null)).toEqual({ chain: '', drivechain: false, page: 'more' });
   });
 
   it('sends the back button to the page that opens the page', () => {
@@ -177,18 +180,22 @@ describe('nav lib', () => {
     expect(searchPages(entries, 'zzz')).toEqual([]);
   });
 
-  it('splits the sidechains as the rail does, by slot, with only active slots as the others', () => {
+  it('splits the hosted sidechains in hosted order, with only active slots as the others', () => {
     const names = (bs: { name: string }[]) => bs.map((b) => b.name);
     expect(names(railChains([{ ...photon, downloaded: true }], '', new Set<number>()).yours)).toEqual(['photon']);
     const all = [zside, bitcoind, thunder, enforcer, bitnames, photon];
     const active = new Set([2, 9]);
     expect(names(railChains(all, '', active).yours)).toEqual(['thunder', 'zside']);
     expect(names(railChains(all, '', active).others)).toEqual(['bitnames']);
-    expect(names(railChains(all, 'bitnames', active).yours)).toEqual(['bitnames', 'thunder', 'zside']);
+    expect(names(railChains(all, 'bitnames', active).yours)).toEqual(['thunder', 'bitnames', 'zside']);
     expect(railChains(all, 'bitnames', active).others).toEqual([]);
     expect(names(railChains(all, 'photon', active).yours)).toEqual(['thunder', 'zside', 'photon']);
     expect(names(railChains(all, '', null).others)).toEqual(['bitnames', 'photon']);
     expect(railChains(null, '', active)).toEqual({ yours: [], others: [] });
+    const solana = create(BinaryStatusMsgSchema, { name: 'solana', chainLayer: 2, slot: 8, downloaded: true });
+    const bbc = create(BinaryStatusMsgSchema, { name: 'bbc', chainLayer: 2, slot: 1, downloaded: true });
+    expect(names(railChains([solana, bbc, photon], '', null).yours)).toEqual([]);
+    expect(names(railChains([solana, bbc, photon], '', null).others)).toEqual(['photon']);
   });
 
 });
@@ -248,7 +255,7 @@ describe('side nav', () => {
       'More',
       'Drivechain',
       'Thunder',
-      'zSide',
+      'ZSide',
       'BitNames',
     ]);
     expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Home');
@@ -430,9 +437,27 @@ describe('More page', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Address Book' }));
     expect(nav.push).toHaveBeenCalledWith('/address-book');
+    fireEvent.click(screen.getByRole('button', { name: 'Starters' }));
+    expect(nav.push).toHaveBeenCalledWith('/sidechains?view=starters');
     fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
     expect(open).toHaveBeenCalledWith('https://t.me/DcInsiders', '_blank', 'noopener,noreferrer');
     open.mockRestore();
+  });
+
+  it('leaves out the sidechain tools on a network with no sidechains', async () => {
+    const mainnet = createRouterTransport(({ service }) => {
+      service(OrchestratorService, {
+        getDatadirNetwork: () => ({ selectedId: 'mainnet', selectedName: 'Bitcoin' }),
+      });
+      service(WalletManagerService, {
+        getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
+      });
+    });
+    renderShell('/more', true, <MorePage />, mainnet);
+    const tools = await screen.findByRole('region', { name: 'Tools' });
+    await within(tools).findByRole('button', { name: 'Merkle Tree' });
+    expect(within(tools).queryByRole('button', { name: 'Sidechain Activation' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Starters' })).toBeNull();
   });
 
   it('stays open while the wallet is locked, so sign out stays in reach', async () => {
@@ -449,13 +474,19 @@ describe('More page', () => {
       'Console',
       'HD Wallet Explorer',
       'Hash Calculator',
+      'Merkle Tree',
       'Converter',
       'Mining',
       'Mining Pools',
       'Network Statistics',
       'Debug Window',
       'View Logs',
+      'Sidechain Activation',
     ]);
+    fireEvent.click(within(tools).getByRole('button', { name: 'Merkle Tree' }));
+    expect(nav.push).toHaveBeenCalledWith('/learn?tool=merkle-tree');
+    fireEvent.click(within(tools).getByRole('button', { name: 'Sidechain Activation' }));
+    expect(nav.push).toHaveBeenCalledWith('/sidechains?view=activation');
   });
 });
 

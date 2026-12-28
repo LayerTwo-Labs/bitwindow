@@ -361,7 +361,6 @@ function DrivechainPage() {
       onBundles={() => setOpen({ kind: 'bundles', slot, m6id: null })}
       onAdmin={() => ack(slot)}
       onActivation={() => router.push(`${sidechainsPath}?view=activation`)}
-      onStarters={() => router.push(`${sidechainsPath}?view=starters`)}
       onSidechains={() => setOpen(slot === null ? { kind: 'sidechains' } : { kind: 'sidechain', slot, back: true })}
     />
   );
@@ -444,14 +443,12 @@ function DrivechainTools({
   onBundles,
   onAdmin,
   onActivation,
-  onStarters,
   onSidechains,
 }: {
   onHistory: () => void;
   onBundles: () => void;
   onAdmin: () => void;
   onActivation: () => void;
-  onStarters: () => void;
   onSidechains: () => void;
 }) {
   return (
@@ -463,7 +460,6 @@ function DrivechainTools({
       <Row icon="refreshCw" title="M4 Explorer" onClick={onAdmin} />
       <Row icon="badgeCheck" title="Sidechain Activation" onClick={onActivation} />
       <Row icon="shield" title="Sidechain Withdrawal Admin" onClick={onAdmin} />
-      <Row icon="key" title="Starters" onClick={onStarters} />
       <Row icon="boxes" title="All Sidechains" onClick={onSidechains} />
     </Card>
   );

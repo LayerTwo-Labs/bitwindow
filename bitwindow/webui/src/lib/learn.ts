@@ -2,6 +2,9 @@ import { compactDuration } from '@/lib/network';
 
 export const learnPath = '/learn';
 
+/** The Merkle Tree tool of the Learn page. */
+export const merkleTreePath = `${learnPath}?tool=merkle-tree`;
+
 /** The URL path of the article pictures. */
 export const learnImagesPath = '/learn-images';
 

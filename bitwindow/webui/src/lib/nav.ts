@@ -30,9 +30,12 @@ export type NavPlace = { chain: string; drivechain: boolean; page: ShellPage | n
 
 const homePaths = ['/send', '/receive'];
 
-export function navPlace(path: string, chainName: string): NavPlace {
+export function navPlace(path: string, chainName: string, view: string | null): NavPlace {
   if (path === '/chain') {
     return { chain: chainName, drivechain: false, page: 'home' };
+  }
+  if (path === drivechainPath && view === 'starters') {
+    return { chain: '', drivechain: false, page: 'more' };
   }
   if (path === drivechainPath) {
     return { chain: '', drivechain: true, page: null };
