@@ -7,10 +7,12 @@ import {
   WalletMetadataSchema,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
+  aboutPlanNotes,
   addressTypeFor,
   coinInputWeightUnits,
   coinScriptKind,
   consolidationBlockReason,
+  consolidationSkipNotes,
   consolidationTargetVbytes,
   consolidationVbytes,
   destinationKindFor,
@@ -20,7 +22,6 @@ import {
   maxStandardTxVbytes,
   outputWeightUnits,
   planConsolidation,
-  planNotes,
   type ScriptKind,
 } from '@/lib/consolidation';
 import { hasSmallUtxos, utxoBuckets } from '@/lib/utxos';
@@ -182,13 +183,13 @@ describe('planConsolidation', () => {
       ['tree', 'unknownSize'],
       ['legacy', 'tooSmall'],
     ]);
-    expect(planNotes(plan, 5).slice(3)).toEqual([
+    expect(consolidationSkipNotes(plan)).toEqual([
       '1 coin is frozen. The plan leaves it out.',
       '1 coin waits for its first confirmation. Another wallet sent it, so the plan leaves it out.',
       '1 coin carries a script BitWindow cannot size. A transaction that holds it could pass the size limit, so the plan leaves it out.',
       '1 coin is worth less than the fee to spend it. The plan leaves it out.',
     ]);
-    expect(planNotes(plan, 5)[2]).toBe(
+    expect(aboutPlanNotes(5)[2]).toBe(
       'BitWindow freezes each coin until its transaction confirms. The wallet holds 5 coins after this run. Run the flow again to merge them further.',
     );
   });
@@ -196,7 +197,7 @@ describe('planConsolidation', () => {
   it('refuses a single coin and moves a coin back for a lone tail', () => {
     const alone = planConsolidation({ coins: [coin('only', 100000)], feeRateSatPerVbyte: 1 });
     expect(alone.isEmpty).toBe(true);
-    expect(planNotes(alone, 1).at(-1)).toBe(
+    expect(consolidationSkipNotes(alone).at(-1)).toBe(
       'The plan leaves out 1 coin, because no other selected coin can merge with it. Select one more coin.',
     );
 
