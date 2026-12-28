@@ -4,58 +4,56 @@ import type { MessageInitShape } from '@bufbuild/protobuf';
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { type Column, DataTable } from '@/components/data-table';
 import { errorText } from '@/components/l1-overview';
+import { barGroups, Bars } from '@/components/modern/bars';
+import { Field, Fields } from '@/components/modern/field';
+import { Icon } from '@/components/modern/icon';
+import { InfoRow } from '@/components/modern/info-row';
+import { ListCard, type MenuItem, MenuButton, Panel, ToolPage } from '@/components/modern/page';
 import {
-  AreaChart,
-  InfoButton,
-  MiningStat,
-  MiningStrip,
-  ActionDialog,
-  TitledCard,
-  ToggleGroup,
-} from '@/components/mining-parts';
-import { Toggle } from '@/components/settings-ui';
-import { TargetPicker } from '@/components/target-picker';
-import {
+  Amount,
+  BigValue,
   Button,
   Card,
-  copyText,
-  DetailGroup,
-  DetailLine,
-  DotsMenu,
-  FieldLabel,
-  StatusChip,
-  TextInput,
-} from '@/components/ui';
+  CardError,
+  ChoiceRow,
+  Empty,
+  FactRow,
+  FormError,
+  GroupTitle,
+  RoundButton,
+  Row,
+  SumRow,
+  SwitchRow,
+  ValueRow,
+} from '@/components/modern/parts';
+import { copyText } from '@/components/ui';
 import {
   type AcceptedShare,
   type ConnectedMiner,
   type FoundBlock,
-  type GetHashrateHistoryResponse,
   type GetStratumStatusResponse,
   HashrateRange,
   type PoolBlock,
   StratumService,
-  type TargetSchema,
   TargetKind,
+  type TargetSchema,
   WorkMode,
 } from '@/gen/stratum/v1/stratum_pb';
-import { formatCoin } from '@/lib/format';
+import { formatCoin, formatTime, groupThousands } from '@/lib/format';
 import {
-  areaPaths,
   bestShareInfo,
   blocksFoundInfo,
   blockStatus,
   chartLabels,
   chartPoints,
+  compactDuration,
   customKey,
   expectedSecondsToBlock,
   expectedTimeInfo,
   formatAgo,
   formatDifficulty,
   formatHashrate,
-  compactDuration,
   hashrateInfo,
   hashrateRanges,
   parseMiningSettings,
@@ -63,13 +61,13 @@ import {
   poolIdOfKey,
   recentSharesInfo,
   registryUrlOfKey,
-  samePoolUrl,
   soloKey,
+  type TargetItem,
   targetDescription,
   targetItems,
   targetKey,
   truncateMiddle,
-  workModes,
+  workModeLabel,
 } from '@/lib/mining';
 import {
   miningKeys,
@@ -84,22 +82,67 @@ import {
 import { useNetwork } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 
-type Action =
-  | { kind: 'start' }
-  | { kind: 'stop' }
-  | { kind: 'target'; key: string; label: string }
-  | { kind: 'custom' }
-  | { kind: 'workMode'; miner: ConnectedMiner; mode: WorkMode };
+const none = '—';
 
 type CustomFields = { url: string; worker: string; password: string };
 
-const ago = (t: Timestamp | undefined) => (t ? formatAgo(timestampDate(t), new Date()) : '—');
+/** A block that a miner of the user or of the pool found, as its row and panel show it. */
+type BlockView = {
+  height: number;
+  hash: string;
+  sats: bigint;
+  finder: string;
+  /** Null for a block with no known payout to the user. */
+  payout: bigint | null;
+  ofPool: boolean;
+  age: string;
+  status: string;
+};
 
-/** The Stratum server on eCash: the miners, their shares and blocks, and where the work goes. */
+/** A panel of the page. A panel that another panel opens goes back to it. */
+type Shown =
+  | { kind: 'info'; title: string; value: string; info: string }
+  | { kind: 'miner'; address: string; worker: string }
+  | { kind: 'share'; share: AcceptedShare }
+  | { kind: 'block'; block: BlockView }
+  | { kind: 'stratum' }
+  | { kind: 'pools' }
+  | { kind: 'custom' }
+  | { kind: 'settings' };
+
+const ago = (t: Timestamp | undefined) => (t ? formatAgo(timestampDate(t), new Date()) : none);
+
+function foundView(block: FoundBlock): BlockView {
+  return {
+    height: block.height,
+    hash: block.hash,
+    sats: block.rewardSats,
+    finder: block.worker,
+    payout: null,
+    ofPool: false,
+    age: ago(block.foundTime),
+    status: block.confirmations === undefined ? none : blockStatus(block.confirmations),
+  };
+}
+
+function poolView(block: PoolBlock): BlockView {
+  return {
+    height: block.height,
+    hash: block.hash,
+    sats: block.rewardSats,
+    finder: block.mine ? `${block.finder} (you)` : block.finder,
+    payout: block.myPayoutSats ?? null,
+    ofPool: true,
+    age: ago(block.foundTime),
+    status: block.confirmations === undefined ? none : blockStatus(block.confirmations),
+  };
+}
+
+/** The Mining page of eCash: the hashrate, the session, the miners and the stratum server. */
 export function StratumMiningTab({ requestedPool }: { requestedPool: string | null }) {
   const stratum = useClient(StratumService);
   const queryClient = useQueryClient();
-  const network = useNetwork();
+  const ticker = useNetwork().ticker;
   const status = useStratumStatus();
   const targets = useStratumTargets();
   const [window] = usePoolWindow();
@@ -113,9 +156,9 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
   const [choice, setChoice] = useState<string | null>(requestedPool ? customKey : null);
   const [fields, setFields] = useState<CustomFields>({ url: requestedPool ?? '', worker: '', password: 'x' });
   const [filled, setFilled] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [stack, setStack] = useState<Shown[]>(requestedPool ? [{ kind: 'custom' }] : []);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [minerError, setMinerError] = useState<string | null>(null);
 
   const saved = s?.target;
   // The first status fills the form from a saved custom pool, else the worker from the wallet address.
@@ -138,16 +181,25 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
     }
   }, [filled, s, saved, address.data, requestedPool]);
 
-  const key = choice ?? targetKey(saved);
+  const serverKey = targetKey(saved);
+  const currentKey = choice ?? serverKey;
   const running = s?.running === true;
-  const solo = key === soloKey;
-  const pendingCustom =
-    key === customKey &&
-    (saved?.kind !== TargetKind.CUSTOM || (choice !== null && !samePoolUrl(saved.url, fields.url)));
-  const connected = running && !pendingCustom;
+  const solo = serverKey === soloKey;
+  const connected = running && !(currentKey === customKey && saved?.kind !== TargetKind.CUSTOM);
   const items = targetItems(targets.data ?? [], shares.data?.pools ?? [], window);
+  const error = serverError ?? (status.error ? errorText(status.error) : s?.error || null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: miningKeys.stratum });
+  const open = (next: Shown) => {
+    if (stack.some((shown) => shown.kind === 'custom')) {
+      dropDraft();
+    }
+    setStack([next]);
+  };
+  const step = (next: Shown) => setStack((now) => [...now, next]);
+  const back = () => setStack((now) => now.slice(0, -1));
+  const close = () => setStack([]);
+
   const customTarget = (): MessageInitShape<typeof TargetSchema> => ({
     kind: TargetKind.CUSTOM,
     url: fields.url.trim(),
@@ -161,484 +213,648 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
     saved.worker !== fields.worker.trim() ||
     fields.password !== '';
 
-  const choose = (next: string) => {
-    const url = registryUrlOfKey(next);
+  /** Runs action, and shows failure with the error under it. True when it worked. */
+  const run = async (failure: string, setError: (e: string | null) => void, action: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await action();
+      await refresh();
+      return true;
+    } catch (err) {
+      setError(`${failure}: ${errorText(err)}`);
+      return false;
+    }
+  };
+  const changeTarget = (action: () => Promise<unknown>) =>
+    run('Could not change where the work goes', setServerError, action);
+
+  const fillPool = (url: string) => {
+    setFields((f) => ({ ...f, url }));
+    setChoice(customKey);
+  };
+  const choose = async (key: string) => {
+    const url = registryUrlOfKey(key);
     if (url !== null) {
-      setFields((f) => ({ ...f, url }));
-      setChoice(customKey);
+      fillPool(url);
+      step({ kind: 'custom' });
       return;
     }
-    if (next === customKey) {
-      setChoice(customKey);
+    setChoice(key);
+    if (key === customKey) {
       return;
     }
-    if (next === targetKey(saved)) {
-      setChoice(null);
-      return;
-    }
-    act({ kind: 'target', key: next, label: items.find((i) => i.value === next)?.label ?? next });
-  };
-
-  const run = async (a: Action) => {
-    switch (a.kind) {
-      case 'start':
-        if (key === customKey && customChanged()) {
-          await stratum.setTarget({ target: customTarget() });
-        }
-        await stratum.startStratum({ port: s?.settings?.port ?? 0 });
-        break;
-      case 'stop':
-        await stratum.stopStratum({});
-        break;
-      case 'target': {
-        const poolId = poolIdOfKey(a.key);
-        await stratum.setTarget(
-          { target: poolId === null ? { kind: TargetKind.SOLO } : { kind: TargetKind.POOL, poolId } },
-        );
-        setChoice(null);
-        break;
-      }
-      case 'custom':
-        await stratum.setTarget({ target: customTarget() });
-        setChoice(null);
-        break;
-      case 'workMode':
-        await stratum.setWorkMode({ address: a.miner.address, mode: a.mode });
-        break;
-    }
-    await refresh();
-  };
-  const act = (a: Action) => {
-    setActionError(null);
-    run(a).catch((err: unknown) => setActionError(`${actionFailure(a)}: ${errorText(err)}`));
-  };
-
-  const copy = (label: string, value: string) => {
-    copyText(value).then(
-      () => setNotice(`${label} copied to clipboard`),
-      (err: unknown) => setNotice(errorText(err)),
+    const poolId = poolIdOfKey(key);
+    await changeTarget(() =>
+      stratum.setTarget({ target: poolId === null ? { kind: TargetKind.SOLO } : { kind: TargetKind.POOL, poolId } }),
     );
+    setChoice(null);
   };
+  /** Shows the target of the server again, with its saved pool in the form. */
+  const dropDraft = () => {
+    if (saved?.kind === TargetKind.CUSTOM) {
+      setFields({ url: saved.url, worker: saved.worker, password: '' });
+    }
+    setChoice(null);
+  };
+  const leaveCustom = (leave: () => void) => () => {
+    dropDraft();
+    leave();
+  };
+  const switchToCustom = async () => {
+    const done = await changeTarget(async () => {
+      if (customChanged()) {
+        await stratum.setTarget({ target: customTarget() });
+      }
+    });
+    if (done) {
+      setChoice(null);
+    }
+    return done;
+  };
+  const start = () =>
+    void run('Could not start the stratum server', setServerError, async () => {
+      if (currentKey === customKey && customChanged()) {
+        await stratum.setTarget({ target: customTarget() });
+      }
+      await stratum.startStratum({ port: s?.settings?.port ?? 0 });
+    });
+  const stop = () => void run('Could not stop the stratum server', setServerError, () => stratum.stopStratum({}));
+  const setWorkMode = (miner: ConnectedMiner, mode: WorkMode) =>
+    void run('Could not set the work mode', setMinerError, () =>
+      stratum.setWorkMode({ address: miner.address, mode }),
+    );
 
-  const serverError = status.error ? errorText(status.error) : s?.error ? s.error : null;
+  const stratumMenu: MenuItem[] = [
+    ...(connected && s?.poolUrl ? [{ label: 'Copy Pool Address', onSelect: () => void copyText(s.poolUrl) }] : []),
+    ...(connected ? [{ label: 'Copy Password', onSelect: () => void copyText('x') }] : []),
+    { label: 'Mining Settings', onSelect: () => open({ kind: 'settings' }) },
+  ];
+  const filter: MenuItem[] = [
+    ...hashrateRanges.map(([value, label]) => ({
+      label: `Hashrate of ${label}`,
+      checked: value === range,
+      onSelect: () => setRange(value),
+    })),
+    { label: 'Mining Settings', onSelect: () => open({ kind: 'settings' }) },
+  ];
 
-  return (
-    <>
-      <MiningStrip
-        title="Stratum server"
-        subtitle="Mining for ASIC miners on your network"
-        error={actionError ?? serverError}
-        stats={s && <StratumStats status={s} solo={solo} />}
-        status={<StatusChip tone={running ? 'success' : 'neutral'} label={running ? 'Running' : 'Stopped'} />}
-        actions={
-          <>
-            <Button disabled={!s} onClick={() => act({ kind: running ? 'stop' : 'start' })}>
-              {running ? 'Stop' : 'Start'}
-            </Button>
-            <DotsMenu
-              label="Mining menu"
-              items={[{ label: 'Mining settings', onSelect: () => setSettingsOpen(true) }]}
-            />
-          </>
-        }
-      />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-        <Card className="order-first flex w-full shrink-0 flex-col gap-3 self-start p-4 md:order-last md:w-[380px]">
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">Mine to</h2>
-            {connected && s && (
-              <DotsMenu
-                label="Mine to menu"
-                items={[
-                  ...(s.poolUrl
-                    ? [{ label: 'Copy pool address', onSelect: () => copy('Pool address', s.poolUrl) }]
-                    : []),
-                  { label: 'Copy password', onSelect: () => copy('Password', 'x') },
-                ]}
-              />
-            )}
-          </div>
-          <TargetPicker items={items} value={key} onChange={choose} />
-          <p className="text-[13px] text-ink-2">{targetDescription(key)}</p>
-          {!running ? (
-            key === customKey ? (
-              <CustomFieldsForm fields={fields} onChange={setFields} />
-            ) : (
-              <DetailGroup>
-                <PayoutLine status={s} />
-              </DetailGroup>
-            )
-          ) : !connected ? (
-            <>
-              <CustomFieldsForm fields={fields} onChange={setFields} />
-              <Button onClick={() => act({ kind: 'custom' })}>Mine to this pool</Button>
-            </>
-          ) : (
-            s && (
-              <DetailGroup>
-                <DetailLine
-                  label={
-                    <span className="flex items-center gap-1">
-                      Pool address
-                      <InfoButton title="Pool address" message={poolAddressInfo} />
-                    </span>
-                  }
-                  value={s.poolUrl || '—'}
-                />
-                <DetailLine label="Worker" value="Any name" />
-                <DetailLine label="Password" value="x" />
-                {s.target?.kind === TargetKind.CUSTOM && <DetailLine label="Pool worker" value={s.target.worker} />}
-                {key !== customKey && <PayoutLine status={s} />}
-              </DetailGroup>
-            )
-          )}
-          {notice && <p className="text-[12px] text-ink-2">{notice}</p>}
-        </Card>
-        <div className="flex min-w-0 flex-1 flex-col gap-3 md:overflow-y-auto">
-          {running && (
-            <TitledCard
-              title="Hashrate"
-              error={history.error ? `Could not read the hashrate chart: ${errorText(history.error)}` : null}
-              headerEnd={
-                <ToggleGroup label="Hashrate range" items={hashrateRanges} value={range} onChange={setRange} />
-              }
-            >
-              <HashrateChart history={history.data} range={range} />
-            </TitledCard>
-          )}
-          <TitledCard title="Miners">
-            <MinersTable
-              miners={s?.miners ?? []}
-              onMode={(miner, mode) => act({ kind: 'workMode', miner, mode })}
-            />
-          </TitledCard>
-          <TitledCard
-            title="Recent shares"
-            headerEnd={
-              <span className="flex items-center gap-2 text-[12px] text-ink-2">
-                <InfoButton title="Recent shares" message={recentSharesInfo} />
-                {`last ${s?.recentShares.length ?? 0} · a block needs ${formatDifficulty(s?.networkDifficulty ?? 0)}`}
-              </span>
-            }
-          >
-            <SharesTable shares={s?.recentShares ?? []} />
-          </TitledCard>
-          {solo ? (
-            <TitledCard title="Blocks found">
-              <BlocksTable blocks={s?.blocksFound ?? []} unit={network.ticker.symbol} />
-            </TitledCard>
-          ) : (
-            <TitledCard title="Blocks the pool found" subtitle={poolBlocks.data?.unavailable || undefined}>
-              <PoolBlocksTable
-                blocks={poolBlocks.data?.blocks ?? []}
-                empty={poolBlocks.data?.unavailable || 'No block found'}
-                unit={network.ticker.symbol}
-              />
-            </TitledCard>
-          )}
-        </div>
-      </div>
-      {settingsOpen && s && <MiningSettingsDialog status={s} onSaved={refresh} onClose={() => setSettingsOpen(false)} />}
-    </>
+  const body = (
+    <StratumBody
+      status={s}
+      error={error}
+      items={items}
+      onSolo={() => void choose(soloKey)}
+      onPools={() => step({ kind: 'pools' })}
+      onCustom={() => {
+        void choose(customKey);
+        step({ kind: 'custom' });
+      }}
+    />
   );
-}
-
-function actionFailure(a: Action): string {
-  switch (a.kind) {
-    case 'start':
-      return 'Could not start the stratum server';
-    case 'stop':
-      return 'Could not stop the stratum server';
-    case 'target':
-    case 'custom':
-      return 'Could not change where the work goes';
-    case 'workMode':
-      return 'Could not set the work mode';
-  }
-}
-
-function PayoutLine({ status }: { status: GetStratumStatusResponse | undefined }) {
-  return (
-    <DetailLine label="Payout address" value={<span className="break-all">{status?.payoutAddress || '—'}</span>} />
+  const stratumButton = running ? (
+    <Button label="Stop" secondary onClick={stop} />
+  ) : (
+    <Button label="Start" onClick={s ? start : null} />
   );
-}
 
-function CustomFieldsForm({ fields, onChange }: { fields: CustomFields; onChange: (fields: CustomFields) => void }) {
-  const field = (id: string, label: string, name: keyof CustomFields, placeholder: string) => (
-    <div>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <TextInput
-        id={id}
-        value={fields[name]}
-        placeholder={placeholder}
-        onChange={(e) => onChange({ ...fields, [name]: e.target.value })}
-      />
-    </div>
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      {field('pool-url', 'Pool address', 'url', 'stratum+tcp://')}
-      {field('pool-worker', 'Worker', 'worker', 'address.worker')}
-      {field('pool-password', 'Password', 'password', 'x')}
-    </div>
-  );
-}
-
-function StratumStats({ status, solo }: { status: GetStratumStatusResponse; solo: boolean }) {
-  const miners = status.miners.length;
-  const expected = expectedSecondsToBlock(status.networkDifficulty, status.hashrate);
-  return (
-    <>
-      <MiningStat
-        label="Hashrate"
-        value={formatHashrate(status.hashrate)}
-        subtitle={`${miners} ${miners === 1 ? 'miner' : 'miners'}`}
-        info={hashrateInfo(status.hashrate, status.networkHashrate, status.networkDifficulty)}
-      />
-      <MiningStat
-        label="Best share"
-        value={formatDifficulty(status.bestShare)}
-        subtitle={`of ${formatDifficulty(status.networkDifficulty)} needed for a block`}
-        info={bestShareInfo(status.bestShare, status.bestShareWon, status.networkDifficulty)}
-      />
-      {solo ? (
-        <>
-          <MiningStat
-            label="Blocks found"
-            value={`${status.blocksFound.length}`}
-            subtitle="since the server started"
-            info={blocksFoundInfo}
+  const top = stack.at(-1);
+  const leave = stack.length > 1 ? back : close;
+  const panelBack = stack.length > 1 ? back : undefined;
+  const panel = (() => {
+    switch (top?.kind) {
+      case undefined:
+        return undefined;
+      case 'info':
+        return (
+          <Panel title={top.title} onClose={close} onBack={panelBack}>
+            <BigValue value={top.value} />
+            <p className="line-clamp-[12] text-[16px] leading-[1.25]">{top.info}</p>
+          </Panel>
+        );
+      case 'miner':
+        return (
+          <MinerPanel
+            miner={s?.miners.find((m) => m.address === top.address && m.worker === top.worker)}
+            worker={top.worker}
+            error={minerError}
+            onWorkMode={setWorkMode}
+            onClose={close}
           />
-          <MiningStat
-            label="Expected time to a block"
-            value={expected === null ? '—' : compactDuration(expected)}
-            subtitle="at the current hashrate"
-            info={expectedTimeInfo}
+        );
+      case 'share':
+        return <SharePanel share={top.share} onClose={close} />;
+      case 'block':
+        return <BlockPanel block={top.block} unit={ticker.symbol} onClose={close} />;
+      case 'stratum':
+        return (
+          <Panel title="Stratum Server" onClose={close} menu={stratumMenu} footer={stratumButton}>
+            {body}
+          </Panel>
+        );
+      case 'pools':
+        return (
+          <PoolChoicePanel
+            items={items}
+            selected={currentKey}
+            onChoose={(key) => {
+              leave();
+              void choose(key);
+            }}
+            onClose={close}
+            onBack={panelBack}
           />
-        </>
-      ) : (
-        <>
-          <MiningStat
-            label="Accepted shares"
-            value={`${status.acceptedShares}`}
-            subtitle={`${status.rejectedShares} rejected`}
-            info={recentSharesInfo}
-          />
-          <MiningStat
-            label="Pool"
-            value={status.poolConnected ? 'Connected' : 'Disconnected'}
-            positive={status.poolConnected}
-            subtitle={status.poolHost || undefined}
-          />
-        </>
-      )}
-    </>
-  );
-}
-
-function HashrateChart({ history, range }: { history: GetHashrateHistoryResponse | undefined; range: HashrateRange }) {
-  const points = chartPoints(history?.points ?? []);
-  return (
-    <div className="flex flex-col gap-2">
-      <AreaChart
-        paths={areaPaths(
-          points.map((p) => p.value),
-          600,
-          160,
-        )}
-        labels={chartLabels(points, range)}
-      />
-      <p className="text-[12px] text-ink-2">{`peak ${formatHashrate(history?.peak ?? 0)}  ·  now ${formatHashrate(history?.current ?? 0)}`}</p>
-    </div>
-  );
-}
-
-function optional(present: number | undefined, format: (v: number) => string): string {
-  return present === undefined ? '—' : format(present);
-}
-
-function MinersTable({
-  miners,
-  onMode,
-}: {
-  miners: ConnectedMiner[];
-  onMode: (miner: ConnectedMiner, mode: WorkMode) => void;
-}) {
-  const columns: Column<ConnectedMiner>[] = [
-    { key: 'worker', label: 'Worker', width: '140px', cell: (m) => m.worker },
-    { key: 'address', label: 'Address', width: '130px', cell: (m) => <span className="font-mono">{m.address}</span> },
-    { key: 'hashrate', label: 'Hashrate', width: '100px', cell: (m) => formatHashrate(m.hashrate) },
-    { key: 'best', label: 'Best share', width: '90px', cell: (m) => formatDifficulty(m.bestShare) },
-    {
-      key: 'shares',
-      label: 'Accepted / rejected',
-      width: '140px',
-      cell: (m) => `${m.acceptedShares} / ${m.rejectedShares}`,
-    },
-    {
-      key: 'temp',
-      label: 'Temperature',
-      width: '100px',
-      cell: (m) => optional(m.temperatureCelsius, (v) => `${v.toFixed(0)} °C`),
-    },
-    { key: 'fan', label: 'Fan', width: '60px', cell: (m) => optional(m.fanPercent, (v) => `${v.toFixed(0)}%`) },
-    { key: 'power', label: 'Power', width: '70px', cell: (m) => optional(m.powerWatts, (v) => `${v.toFixed(0)} W`) },
-    {
-      key: 'mode',
-      label: 'Work mode',
-      width: '120px',
-      cell: (m) =>
-        m.workMode === WorkMode.UNSPECIFIED ? (
-          '—'
-        ) : (
-          <select
-            aria-label={`Work mode of ${m.worker}`}
-            value={m.workMode}
-            onChange={(e) => {
-              const mode = Number(e.target.value) as WorkMode;
-              if (mode !== m.workMode) {
-                onMode(m, mode);
+        );
+      case 'custom':
+        return (
+          <CustomPoolPanel
+            fields={fields}
+            onChange={setFields}
+            error={serverError}
+            onMine={async () => {
+              if (await switchToCustom()) {
+                leave();
               }
             }}
-            className="h-8 rounded-control bg-sunken px-2 text-[13px]"
-          >
-            {workModes.map(([mode, label]) => (
-              <option key={mode} value={mode}>
-                {label}
-              </option>
-            ))}
-          </select>
-        ),
-    },
-    { key: 'last', label: 'Last share', width: '110px', cell: (m) => ago(m.lastShareTime) },
-  ];
+            onClose={leaveCustom(close)}
+            onBack={panelBack && leaveCustom(panelBack)}
+          />
+        );
+      case 'settings':
+        return <MiningSettingsPanel status={s} onSaved={refresh} onClose={close} onBack={panelBack} />;
+    }
+  })();
+
+  const miners = s?.miners ?? [];
+  const hashrate = formatHashrate(s?.hashrate ?? 0);
+  const peak = history.data?.peak ?? 0;
+  const points = history.data?.points ?? [];
+  const chart = chartPoints(points);
+  const unavailable = poolBlocks.data?.unavailable ?? '';
+  const pooled = poolBlocks.data?.blocks ?? [];
+
   return (
-    <DataTable
-      label="Miners"
-      columns={columns}
-      rows={miners}
-      rowId={(m) => `${m.address}/${m.worker}`}
-      empty="No miner connected"
-      className="max-h-[320px]"
+    <ToolPage
+      title="Mining"
+      filter={filter}
+      panel={panel}
+      side={
+        <Card
+          title="Stratum Server"
+          trailing={<MenuButton label="More Actions" items={stratumMenu} onCard />}
+        >
+          {body}
+          <div className="pt-4">{stratumButton}</div>
+        </Card>
+      }
+    >
+      <div className="@min-[820px]:hidden">
+        <Card>
+          <Row
+            icon="pickaxe"
+            title="Stratum Server"
+            subtitle={error}
+            trailing={<Amount value={running ? 'Running' : 'Stopped'} />}
+            chevron
+            onClick={() => open({ kind: 'stratum' })}
+          />
+        </Card>
+      </div>
+      <Card
+        title="Hashrate"
+        trailing={
+          <RoundButton
+            icon="info"
+            label="About the Hashrate"
+            size={32}
+            iconSize={16}
+            onCard
+            onClick={() =>
+              open({
+                kind: 'info',
+                title: 'Hashrate',
+                value: hashrate,
+                info: hashrateInfo(s?.hashrate ?? 0, s?.networkHashrate ?? 0, s?.networkDifficulty ?? 0),
+              })
+            }
+          />
+        }
+      >
+        <BigValue
+          value={hashrate}
+          detail={[
+            `${miners.length} ${miners.length === 1 ? 'miner' : 'miners'}`,
+            ...(running && peak > 0 ? [`peak ${formatHashrate(peak)}`] : []),
+          ].join(' · ')}
+        />
+        <CardError error={history.error ? `Could not read the hashrate chart: ${errorText(history.error)}` : null} />
+        {running && chart.length > 0 && (
+          <Bars
+            bars={barGroups(chart).map((group) => {
+              const value = group.reduce((sum, p) => sum + p.value, 0) / group.length;
+              return { value, tip: `${formatTime(group[group.length - 1].time)} · ${formatHashrate(value)}` };
+            })}
+            labels={chartLabels(chart, range)}
+          />
+        )}
+      </Card>
+      <SessionCard status={s} solo={solo} onInfo={(title, value, info) => open({ kind: 'info', title, value, info })} />
+      <ListCard title="Miners" error={minerError} empty="No miner connected">
+        {miners.map((miner) => (
+          <Row
+            key={`${miner.address}/${miner.worker}`}
+            icon="iconConnectionStatus"
+            title={miner.worker}
+            subtitle={
+              miner.lastShareTime
+                ? `Connected · ${formatTime(timestampDate(miner.lastShareTime))}`
+                : 'Connected · No share yet'
+            }
+            trailing={<Amount value={formatHashrate(miner.hashrate)} detail={miner.address} />}
+            chevron
+            onClick={() => open({ kind: 'miner', address: miner.address, worker: miner.worker })}
+          />
+        ))}
+      </ListCard>
+      <ListCard title="Recent Shares" empty="No share yet">
+        {(s?.recentShares ?? []).map((share, i) => (
+          <Row
+            key={`${share.hash}/${i}`}
+            icon={share.block ? 'pickaxe' : 'check'}
+            title={share.worker}
+            subtitle={[ago(share.time), ...(share.block ? ['block'] : [])].join(' · ')}
+            trailing={<Amount value={formatDifficulty(share.actual)} detail={`of ${formatDifficulty(share.target)}`} />}
+            chevron
+            onClick={() => open({ kind: 'share', share })}
+          />
+        ))}
+      </ListCard>
+      {solo ? (
+        <ListCard title="Blocks Found" empty="No block found">
+          {(s?.blocksFound ?? []).map((block) => (
+            <BlockRow key={block.hash} block={foundView(block)} unit={ticker.symbol} onOpen={open} />
+          ))}
+        </ListCard>
+      ) : (
+        <ListCard
+          title="Blocks the Pool Found"
+          top={
+            unavailable !== '' && pooled.length > 0 ? (
+              <p className="line-clamp-3 text-[14px] leading-[1.25] text-ink-2">{unavailable}</p>
+            ) : undefined
+          }
+          empty={unavailable || 'No block found'}
+        >
+          {pooled.map((block) => (
+            <BlockRow key={block.hash} block={poolView(block)} unit={ticker.symbol} onOpen={open} />
+          ))}
+        </ListCard>
+      )}
+    </ToolPage>
+  );
+}
+
+/** The best share, the blocks or the pool, and the shares since the server started. */
+function SessionCard({
+  status,
+  solo,
+  onInfo,
+}: {
+  status: GetStratumStatusResponse | undefined;
+  solo: boolean;
+  onInfo: (title: string, value: string, info: string) => void;
+}) {
+  const best = status?.bestShare ?? 0;
+  const difficulty = status?.networkDifficulty ?? 0;
+  const expected = expectedSecondsToBlock(difficulty, status?.hashrate ?? 0);
+  const info = (label: string, value: string, text: string) => (
+    <InfoRow label={label} value={value} onClick={() => onInfo(label, value, text)} />
+  );
+  return (
+    <Card title="This Session">
+      {info(
+        'Best Share',
+        `${formatDifficulty(best)} of ${formatDifficulty(difficulty)}`,
+        bestShareInfo(best, status?.bestShareWon ?? false, difficulty),
+      )}
+      {solo ? (
+        <>
+          {info('Blocks Found', `${status?.blocksFound.length ?? 0}`, blocksFoundInfo)}
+          {info('Expected Time to a Block', expected === null ? none : compactDuration(expected), expectedTimeInfo)}
+        </>
+      ) : (
+        <SumRow
+          label="Pool"
+          value={[status?.poolConnected ? 'Connected' : 'Disconnected', ...(status?.poolHost ? [status.poolHost] : [])].join(
+            ' · ',
+          )}
+        />
+      )}
+      {info('Accepted Shares', groupThousands(status?.acceptedShares ?? 0n), recentSharesInfo)}
+      <SumRow label="Rejected Shares" value={groupThousands(status?.rejectedShares ?? 0n)} />
+    </Card>
+  );
+}
+
+function BlockRow({ block, unit, onOpen }: { block: BlockView; unit: string; onOpen: (shown: Shown) => void }) {
+  return (
+    <Row
+      icon="layers"
+      title={groupThousands(block.height)}
+      subtitle={`${block.status} · ${block.age}`}
+      trailing={<Amount value={formatCoin(block.sats, unit)} detail={block.finder} />}
+      chevron
+      onClick={() => onOpen({ kind: 'block', block })}
     />
   );
 }
 
-type ShareRow = { share: AcceptedShare; index: number };
-
-function SharesTable({ shares }: { shares: AcceptedShare[] }) {
-  const columns: Column<ShareRow>[] = [
-    { key: 'when', label: 'When', width: '110px', cell: (r) => ago(r.share.time) },
-    { key: 'worker', label: 'Worker', width: '140px', cell: (r) => r.share.worker },
-    { key: 'target', label: 'Target', width: '90px', cell: (r) => formatDifficulty(r.share.target) },
-    { key: 'actual', label: 'Actual', width: '90px', cell: (r) => formatDifficulty(r.share.actual) },
-    {
-      key: 'hash',
-      label: 'Share hash',
-      width: '560px',
-      cell: (r) => <span className="font-mono">{r.share.block ? `${r.share.hash} · block` : r.share.hash}</span>,
-    },
-  ];
+function BlockPanel({ block, unit, onClose }: { block: BlockView; unit: string; onClose: () => void }) {
   return (
-    <DataTable
-      label="Recent shares"
-      columns={columns}
-      rows={shares.map((share, index) => ({ share, index }))}
-      rowId={(r) => `${r.share.hash}/${r.index}`}
-      empty="No share yet"
-      className="max-h-[320px]"
-    />
+    <Panel title={`Block ${groupThousands(block.height)}`} onClose={onClose}>
+      <BigValue value={formatCoin(block.sats, unit)} detail={block.ofPool ? 'Pool Reward' : 'Reward'} />
+      <ValueRow label="Block Hash" value={truncateMiddle(block.hash)} title={block.hash} onClick={() => void copyText(block.hash)} />
+      <ValueRow label="Found By" value={block.finder} />
+      {block.ofPool && <ValueRow label="My Payout" value={block.payout === null ? none : formatCoin(block.payout, unit)} />}
+      <ValueRow label="Time" value={block.age} />
+      <ValueRow label="Status" value={block.status} />
+    </Panel>
   );
 }
 
-function BlocksTable({ blocks, unit }: { blocks: FoundBlock[]; unit: string }) {
-  const columns: Column<FoundBlock>[] = [
-    { key: 'height', label: 'Height', width: '80px', cell: (b) => `${b.height}` },
-    {
-      key: 'hash',
-      label: 'Block hash',
-      width: '160px',
-      cell: (b) => (
-        <span className="font-mono" title={b.hash}>
-          {truncateMiddle(b.hash)}
-        </span>
-      ),
-    },
-    { key: 'reward', label: 'Reward', width: '160px', cell: (b) => formatCoin(b.rewardSats, unit) },
-    { key: 'worker', label: 'Found by', width: '140px', cell: (b) => b.worker },
-    { key: 'time', label: 'Time', width: '110px', cell: (b) => ago(b.foundTime) },
-    {
-      key: 'status',
-      label: 'Status',
-      width: '160px',
-      cell: (b) => (b.confirmations === undefined ? '—' : blockStatus(b.confirmations)),
-    },
-  ];
+function SharePanel({ share, onClose }: { share: AcceptedShare; onClose: () => void }) {
   return (
-    <DataTable
-      label="Blocks found"
-      columns={columns}
-      rows={blocks}
-      rowId={(b) => b.hash}
-      empty="No block found"
-      className="max-h-[320px]"
-    />
+    <Panel title="Share" onClose={onClose}>
+      <BigValue value={formatDifficulty(share.actual)} detail={share.block ? 'Block Found' : share.worker} />
+      <ValueRow label="Target" value={formatDifficulty(share.target)} />
+      <ValueRow label="Time" value={share.time ? formatTime(timestampDate(share.time)) : none} />
+      {share.block && <ValueRow label="Worker" value={share.worker} />}
+      <ValueRow label="Share Hash" value={truncateMiddle(share.hash)} title={share.hash} onClick={() => void copyText(share.hash)} />
+    </Panel>
   );
 }
 
-function PoolBlocksTable({ blocks, empty, unit }: { blocks: PoolBlock[]; empty: string; unit: string }) {
-  const columns: Column<PoolBlock>[] = [
-    { key: 'height', label: 'Height', width: '80px', cell: (b) => `${b.height}` },
-    {
-      key: 'hash',
-      label: 'Block hash',
-      width: '160px',
-      cell: (b) => (
-        <span className="font-mono" title={b.hash}>
-          {truncateMiddle(b.hash)}
-        </span>
-      ),
-    },
-    { key: 'reward', label: 'Pool reward', width: '160px', cell: (b) => formatCoin(b.rewardSats, unit) },
-    { key: 'finder', label: 'Found by', width: '140px', cell: (b) => (b.mine ? `${b.finder} (you)` : b.finder) },
-    {
-      key: 'payout',
-      label: 'My payout',
-      width: '160px',
-      cell: (b) => (b.myPayoutSats === undefined ? '—' : formatCoin(b.myPayoutSats, unit)),
-    },
-    { key: 'time', label: 'Time', width: '110px', cell: (b) => ago(b.foundTime) },
-    {
-      key: 'status',
-      label: 'Status',
-      width: '160px',
-      cell: (b) => (b.confirmations === undefined ? '—' : blockStatus(b.confirmations)),
-    },
-  ];
+const modeIcons = { [WorkMode.LOW]: 'arrowDown', [WorkMode.MID]: 'minus', [WorkMode.HIGH]: 'arrowUp' } as const;
+const modes = [WorkMode.LOW, WorkMode.MID, WorkMode.HIGH] as const;
+
+/** One miner: its numbers and its work mode. */
+function MinerPanel({
+  miner,
+  worker,
+  error,
+  onWorkMode,
+  onClose,
+}: {
+  /** Undefined for a miner that is not connected now. */
+  miner: ConnectedMiner | undefined;
+  worker: string;
+  error: string | null;
+  onWorkMode: (miner: ConnectedMiner, mode: WorkMode) => void;
+  onClose: () => void;
+}) {
+  if (!miner) {
+    return (
+      <Panel title={worker} onClose={onClose}>
+        <Empty>This miner is not connected</Empty>
+      </Panel>
+    );
+  }
+  const optional = (value: number | undefined, format: (v: number) => string) => (value === undefined ? none : format(value));
   return (
-    <DataTable
-      label="Blocks the pool found"
-      columns={columns}
-      rows={blocks}
-      rowId={(b) => b.hash}
-      empty={empty}
-      className="max-h-[320px]"
-    />
+    <Panel title={miner.worker} onClose={onClose}>
+      <BigValue
+        value={formatHashrate(miner.hashrate)}
+        detail={miner.lastShareTime ? `Last share ${formatAgo(timestampDate(miner.lastShareTime), new Date())}` : 'No share yet'}
+      />
+      <ValueRow label="Address" value={miner.address} onClick={() => void copyText(miner.address)} />
+      <ValueRow label="Best Share" value={formatDifficulty(miner.bestShare)} />
+      <ValueRow
+        label="Accepted / Rejected"
+        value={`${groupThousands(miner.acceptedShares)} / ${groupThousands(miner.rejectedShares)}`}
+      />
+      <ValueRow label="Temperature" value={optional(miner.temperatureCelsius, (v) => `${v.toFixed(0)} °C`)} />
+      <ValueRow label="Fan" value={optional(miner.fanPercent, (v) => `${v.toFixed(0)}%`)} />
+      <ValueRow label="Power" value={optional(miner.powerWatts, (v) => `${groupThousands(Math.round(v))} W`)} />
+      {miner.workMode !== WorkMode.UNSPECIFIED && (
+        <>
+          <GroupTitle>Work Mode</GroupTitle>
+          <FormError error={error} />
+          {modes.map((mode) => (
+            <ChoiceRow
+              key={mode}
+              icon={modeIcons[mode]}
+              title={workModeLabel(mode)}
+              selected={mode === miner.workMode}
+              onClick={() => mode !== miner.workMode && onWorkMode(miner, mode)}
+            />
+          ))}
+        </>
+      )}
+    </Panel>
   );
 }
 
-/** The port, difficulty floor, hasher and keep-mining settings. */
-function MiningSettingsDialog({
+/** The check and the chevron of a row that is selected and opens a panel. */
+function Selected() {
+  return <Icon name="check" size={16} className="shrink-0" />;
+}
+
+/** The state of the server, the target of its work, and how a miner connects. */
+function StratumBody({
+  status,
+  error,
+  items,
+  onSolo,
+  onPools,
+  onCustom,
+}: {
+  status: GetStratumStatusResponse | undefined;
+  error: string | null;
+  items: TargetItem[];
+  onSolo: () => void;
+  onPools: () => void;
+  onCustom: () => void;
+}) {
+  const running = status?.running === true;
+  const target = status?.target;
+  const key = targetKey(target);
+  const pools = items.filter((item) => item.section === 'Pools');
+  const pool = pools.find((item) => item.value === key);
+  const custom = key === customKey;
+  const payout = status?.payoutAddress ?? '';
+  const poolUrl = status?.poolUrl ?? '';
+  return (
+    <div className="flex flex-col">
+      <FormError error={error} />
+      <FactRow
+        icon={running ? 'check' : 'stop'}
+        title={running ? 'Running' : 'Stopped'}
+        subtitle="For ASIC miners on your network"
+      />
+      <GroupTitle>Mine To</GroupTitle>
+      <ChoiceRow icon="layers" title="Solo, Your Node" subtitle="No fee" selected={key === soloKey} onClick={onSolo} />
+      {pools.length > 0 && (
+        <Row
+          icon="boxes"
+          title={pool?.label ?? 'Pools'}
+          subtitle={pool ? pool.trailing.join(' · ') : 'Smaller payouts more often'}
+          trailing={pool ? <Selected /> : undefined}
+          chevron={pool !== undefined}
+          onClick={onPools}
+        />
+      )}
+      <Row
+        icon="share"
+        title="Custom Pool"
+        subtitle={target?.url ? target.url : 'Address, worker and password'}
+        trailing={custom ? <Selected /> : undefined}
+        chevron={custom}
+        onClick={onCustom}
+      />
+      {running && (
+        <>
+          <GroupTitle>Connect a Miner</GroupTitle>
+          <p className="line-clamp-2 text-[14px] leading-[1.25] text-ink-2">{poolAddressInfo}</p>
+          <ValueRow
+            label="Pool Address"
+            value={poolUrl || none}
+            onClick={poolUrl ? () => void copyText(poolUrl) : undefined}
+          />
+          <ValueRow label="Worker" value="Any name" />
+          <ValueRow label="Password" value="x" onClick={() => void copyText('x')} />
+          {custom && <ValueRow label="Pool Worker" value={target?.worker ?? ''} />}
+        </>
+      )}
+      {!custom && (
+        <ValueRow
+          label="Payout Address"
+          value={payout ? truncateMiddle(payout) : none}
+          title={payout || undefined}
+          onClick={payout ? () => void copyText(payout) : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The pools that the work can go to, with a search. */
+function PoolChoicePanel({
+  items,
+  selected,
+  onChoose,
+  onClose,
+  onBack,
+}: {
+  items: TargetItem[];
+  selected: string;
+  onChoose: (key: string) => void;
+  onClose: () => void;
+  onBack?: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const pools = items.filter((item) => item.section === 'Pools' && item.search.toLowerCase().includes(q));
+  return (
+    <Panel title="Pools" onClose={onClose} onBack={onBack}>
+      <p className="line-clamp-3 text-[14px] leading-[1.25] text-ink-2">{targetDescription('')}</p>
+      <div className="pt-3 pb-2">
+        <Field value={query} onChange={setQuery} placeholder="Search pools" />
+      </div>
+      {pools.length === 0 ? (
+        <Empty>No pool found</Empty>
+      ) : (
+        <ul aria-label="Pools" className="flex flex-col">
+          {pools.map((item) => (
+            <li key={item.value}>
+              <ChoiceRow
+                icon="boxes"
+                title={item.label}
+                subtitle={item.trailing.join(' · ')}
+                selected={item.value === selected}
+                onClick={() => onChoose(item.value)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/** The form that sends the work to a pool that the user types in. */
+function CustomPoolPanel({
+  fields,
+  onChange,
+  error,
+  onMine,
+  onClose,
+  onBack,
+}: {
+  fields: CustomFields;
+  onChange: (fields: CustomFields) => void;
+  error: string | null;
+  onMine: () => Promise<void>;
+  onClose: () => void;
+  onBack?: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const mine = async () => {
+    setSaving(true);
+    try {
+      await onMine();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Panel
+      title="Custom Pool"
+      onClose={onClose}
+      onBack={onBack}
+      busy={saving}
+      footer={<Button label="Mine to This Pool" loading={saving} onClick={() => void mine()} />}
+    >
+      <p className="line-clamp-3 pb-3 text-[14px] leading-[1.25] text-ink-2">{targetDescription(customKey)}</p>
+      <Fields>
+        <Field
+          label="Pool Address"
+          value={fields.url}
+          placeholder="stratum+tcp://"
+          onChange={(url) => onChange({ ...fields, url })}
+        />
+        <Field
+          label="Worker"
+          value={fields.worker}
+          placeholder="address.worker"
+          onChange={(worker) => onChange({ ...fields, worker })}
+        />
+        <Field
+          label="Password"
+          value={fields.password}
+          placeholder="x"
+          onChange={(password) => onChange({ ...fields, password })}
+        />
+      </Fields>
+      <div className="pt-3">
+        <FormError error={error} />
+      </div>
+    </Panel>
+  );
+}
+
+/** The settings of the stratum server. */
+function MiningSettingsPanel({
   status,
   onSaved,
   onClose,
+  onBack,
 }: {
-  status: GetStratumStatusResponse;
+  status: GetStratumStatusResponse | undefined;
   onSaved: () => Promise<void>;
   onClose: () => void;
+  onBack?: () => void;
 }) {
   const stratum = useClient(StratumService);
-  const settings = status.settings;
+  const settings = status?.settings;
   const [port, setPort] = useState(`${settings?.port ?? ''}`);
   const [threads, setThreads] = useState(`${settings?.cpuThreads ?? ''}`);
   const [minDifficulty, setMinDifficulty] = useState(
@@ -646,51 +862,54 @@ function MiningSettingsDialog({
   );
   const [cpuMining, setCpuMining] = useState(settings?.cpuMining ?? false);
   const [keepMining, setKeepMining] = useState(settings?.keepMiningOnClose ?? false);
-  const input = (id: string, label: string, value: string, set: (v: string) => void, placeholder: string) => (
-    <div>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <TextInput
-        id={id}
-        inputMode="numeric"
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => set(e.target.value)}
-      />
-    </div>
-  );
-  const row = (label: string, checked: boolean, set: (v: boolean) => void) => (
-    <div className="flex items-center justify-between gap-3 text-[13px]">
-      <span className="min-w-0">{label}</span>
-      <Toggle label={label} checked={checked} onChange={set} />
-    </div>
-  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    const parsed = parseMiningSettings({ port, threads, minDifficulty });
+    if ('error' in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await stratum.setMiningSettings({
+        port: parsed.port,
+        cpuMining,
+        cpuThreads: parsed.threads,
+        keepMiningOnClose: keepMining,
+        minDifficulty: parsed.minDifficulty,
+      });
+      await onSaved();
+      onClose();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
-    <ActionDialog
-      title="Mining settings"
-      action="Save"
-      onRun={async () => {
-        const parsed = parseMiningSettings({ port, threads, minDifficulty });
-        if ('error' in parsed) {
-          throw new Error(parsed.error);
-        }
-        await stratum.setMiningSettings(
-          {
-            port: parsed.port,
-            cpuMining,
-            cpuThreads: parsed.threads,
-            keepMiningOnClose: keepMining,
-            minDifficulty: parsed.minDifficulty,
-          },
-        );
-        await onSaved();
-      }}
+    <Panel
+      title="Mining Settings"
       onClose={onClose}
+      onBack={onBack}
+      busy={saving}
+      footer={<Button label="Save" loading={saving} onClick={status ? () => void save() : null} />}
     >
-      {input('mining-port', 'Port', port, setPort, '3333')}
-      {input('mining-min-difficulty', 'Minimum difficulty', minDifficulty, setMinDifficulty, '8192')}
-      {row('Mine with this computer', cpuMining, setCpuMining)}
-      {input('mining-threads', 'CPU threads', threads, setThreads, '4')}
-      {row('Keep mining when bitwindow closes', keepMining, setKeepMining)}
-    </ActionDialog>
+      <Fields>
+        <Field label="Port" value={port} placeholder="3333" inputMode="numeric" onChange={setPort} />
+        <Field
+          label="Minimum Difficulty"
+          value={minDifficulty}
+          placeholder="8192"
+          inputMode="numeric"
+          onChange={setMinDifficulty}
+        />
+        <Field label="CPU Threads" value={threads} placeholder="4" inputMode="numeric" onChange={setThreads} />
+      </Fields>
+      <SwitchRow icon="pickaxe" title="Mine with This Computer" value={cpuMining} onChange={setCpuMining} />
+      <SwitchRow icon="clock" title="Keep Mining When BitWindow Closes" value={keepMining} onChange={setKeepMining} />
+      <FormError error={error} />
+    </Panel>
   );
 }

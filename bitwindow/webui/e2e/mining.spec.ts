@@ -78,10 +78,12 @@ test('Find next block pays the receive address', async ({ page }) => {
   const before = await tipHeight(page, session);
   const payout = await receiveAddress(page, session);
 
-  const find = page.getByRole('main').getByRole('button', { name: 'Find next block' });
+  const find = page.getByRole('main').getByRole('button', { name: 'Find Next Block' });
   await expect(find).toBeEnabled({ timeout: 30_000 });
+  const found = page.getByText('Blocks Found', { exact: true }).locator('xpath=..');
+  const start = Number((await found.textContent())?.replace(/\D/g, '') ?? '0');
   await find.click();
-  await expect(page.getByText('Blocks found').locator('xpath=../..')).toHaveText('Blocks found1', { timeout: 30_000 });
+  await expect(found).toHaveText(`${start + 1}Blocks Found`, { timeout: 30_000 });
   await expect.poll(() => tipHeight(page, session)).toBe(before + 1);
   expect(await coinbaseAddresses(page, session, before + 1)).toContain(payout);
   await noOverflow(page);
@@ -99,19 +101,21 @@ test('New Block in the status bar mines one block', async ({ page }) => {
 test('auto-mine finds a block on each tick until it stops', async ({ page }) => {
   const session = await signIn(page);
   await page.goto('/mining');
-  await expect(page.getByRole('main').getByRole('button', { name: 'Find next block' })).toBeEnabled({
+  await expect(page.getByRole('main').getByRole('button', { name: 'Find Next Block' })).toBeEnabled({
     timeout: 30_000,
   });
-  await page.getByLabel('Seconds between blocks').fill('2');
-  await page.getByLabel('Seconds between blocks').press('Enter');
-  const box = page.getByRole('checkbox', { name: 'Automatically find a new block every' });
+  await page.getByRole('main').getByRole('button', { name: /Find a Block Automatically/ }).click();
+  const panel = page.getByRole('region', { name: 'Automatic Blocks' });
+  await panel.getByLabel('Seconds Between Two Blocks').fill('2');
+  await panel.getByLabel('Seconds Between Two Blocks').press('Enter');
+  const box = panel.getByRole('switch', { name: 'Find a Block Automatically' });
   await box.click();
-  await expect(box).toBeChecked();
+  await expect(box).toHaveAttribute('aria-checked', 'true');
   const start = await tipHeight(page, session);
   await expect.poll(() => tipHeight(page, session), { timeout: 20_000 }).toBeGreaterThanOrEqual(start + 2);
 
   await box.click();
-  await expect(box).not.toBeChecked();
+  await expect(box).toHaveAttribute('aria-checked', 'false');
   await page.waitForTimeout(3000);
   const stopped = await tipHeight(page, session);
   await page.waitForTimeout(5000);
@@ -124,12 +128,12 @@ test('the Pools tab lists who mined the recent blocks', async ({ page }) => {
   await expect(page.getByText(/^Who mined the last \d+ blocks?, read from each coinbase\./)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText('Network hashrate')).toBeVisible();
-  const rows = page.getByRole('table', { name: 'Pools' }).getByRole('row');
-  await expect(rows.nth(1)).toBeVisible();
-  await page.getByRole('radio', { name: '7 d' }).click();
-  await expect(page.getByRole('radio', { name: '7 d' })).toHaveAttribute('aria-checked', 'true');
-  await rows.nth(1).click();
-  await expect(page.getByText('Details', { exact: true })).toBeVisible();
+  const rows = page.getByRole('list', { name: 'Pools on the Network' }).getByRole('listitem');
+  await expect(rows.first()).toBeVisible();
+  const week = page.getByRole('tab', { name: '7 d' });
+  await week.click();
+  await expect(week).toHaveAttribute('aria-selected', 'true');
+  await rows.first().getByRole('button').click();
+  await expect(page.getByText('Empty Blocks', { exact: true })).toBeVisible();
   await noOverflow(page);
 });
