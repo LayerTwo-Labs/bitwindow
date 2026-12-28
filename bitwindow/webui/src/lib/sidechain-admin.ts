@@ -76,6 +76,59 @@ export function sameWithdrawalHash(a: string, b: string): boolean {
   return x === y || (x.length === 64 && /^[0-9a-f]+$/.test(x) && txidOrder(x) === y);
 }
 
+/** What the chain's own node says of a bundle the mainchain votes on. */
+export type BundleVerdict = 'real' | 'abandoned' | 'attack';
+
+const standing = new Set(['Pending', 'Submitted', 'Confirmed']);
+
+/** Reads the JSON answer of get_withdrawal_bundle. Null when the node has no record of the bundle. */
+export function bundleVerdict(resultJson: string): BundleVerdict | null {
+  const record: unknown = JSON.parse(resultJson);
+  if (record === null) {
+    return null;
+  }
+  if (typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('a bundle record is not an object');
+  }
+  const { info, status } = record as { info?: unknown; status?: unknown };
+  const known = typeof info === 'object' && info !== null ? (info as { Known?: unknown }).Known : undefined;
+  if (typeof known !== 'object' || known === null) {
+    return 'attack';
+  }
+  return typeof status === 'string' && standing.has(status) ? 'real' : 'abandoned';
+}
+
+/** The bundles with verdict, in txid order, the most votes first. verdicts and votes are by M6ID in the enforcer's order. */
+export function judgedBundles(
+  verdicts: Map<string, BundleVerdict>,
+  votes: Map<string, number>,
+  verdict: BundleVerdict,
+): string[] {
+  return [...verdicts]
+    .filter(([, v]) => v === verdict)
+    .map(([id]) => id)
+    .sort((a, b) => (votes.get(b) ?? 0) - (votes.get(a) ?? 0))
+    .map(txidOrder);
+}
+
+export const attackWarning =
+  "This chain's own node did not build this bundle. It is an attack on the sidechain's coins. Do not ACK it.";
+
+export const abandonedWarning =
+  'This chain built this bundle, then dropped it and gave the coins back. A payout pays them twice. Do not ACK it.';
+
+export function attackTitle(count: number): string {
+  return count === 1
+    ? 'Attack: A Withdrawal Bundle This Chain Did Not Build'
+    : `Attack: ${count} Withdrawal Bundles This Chain Did Not Build`;
+}
+
+export function abandonedTitle(count: number): string {
+  return count === 1
+    ? 'Dropped: A Withdrawal Bundle This Chain Gave Up'
+    : `Dropped: ${count} Withdrawal Bundles This Chain Gave Up`;
+}
+
 /** Pending bundles first, then the newest. */
 export function sortWithdrawals(bundles: WithdrawalBundle[]): WithdrawalBundle[] {
   const pending = (b: WithdrawalBundle) => (b.status === 'pending' ? 0 : 1);
