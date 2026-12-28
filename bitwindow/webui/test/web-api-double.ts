@@ -1,0 +1,468 @@
+import { create, toBinary } from '@bufbuild/protobuf';
+import { timestampNow } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from '@connectrpc/connect';
+import { AuthService, type Session, SessionSchema } from '@/gen/web/v1/auth_pb';
+import {
+  type Address,
+  Chain,
+  ChainService,
+  ChainStateSchema,
+  type Utxo,
+  WalletStateSchema,
+  type WalletTransaction,
+} from '@/gen/web/v1/chain_pb';
+import {
+  type UserData,
+  UserDataSchema,
+  type VaultKey,
+  VaultKeySchema,
+  VaultService,
+  type Wallet,
+  WalletSchema,
+} from '@/gen/web/v1/vault_pb';
+import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/watch_pb';
+import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
+import type { Passkeys } from '@/lib/wallet/webauthn';
+
+const encoder = new TextEncoder();
+
+interface FakeCredential {
+  id: Uint8Array<ArrayBuffer>;
+  secret: CryptoKey;
+  userHandle: Uint8Array<ArrayBuffer>;
+}
+
+/** A WebAuthn authenticator with PRF, for tests only. PRF = HMAC-SHA256(credential secret, eval input). */
+export class FakeAuthenticator implements Passkeys {
+  readonly credentials: FakeCredential[] = [];
+  /** Every PRF output this authenticator gave. */
+  readonly prfOutputs: Uint8Array[] = [];
+  prompts = 0;
+  prfAtCreate = true;
+  prfSupported = true;
+  cancelNext = false;
+  /** The credential a discoverable get picks. Default: the newest. */
+  pick: Uint8Array | undefined;
+
+  async create(options?: CredentialCreationOptions): Promise<Credential | null> {
+    const publicKey = options?.publicKey;
+    if (!publicKey) {
+      throw new Error('no publicKey options');
+    }
+    this.prompts++;
+    this.cancelIfAsked();
+    const credential: FakeCredential = {
+      id: crypto.getRandomValues(new Uint8Array(16)),
+      secret: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      userHandle: new Uint8Array(publicKey.user.id as ArrayBuffer),
+    };
+    this.credentials.push(credential);
+    const evalFirst = publicKey.extensions?.prf?.eval?.first;
+    const extensions: AuthenticationExtensionsClientOutputs = this.prfSupported
+      ? {
+          credProps: { rk: true },
+          prf: {
+            enabled: true,
+            results: this.prfAtCreate && evalFirst ? { first: await this.prf(credential, evalFirst) } : undefined,
+          },
+        }
+      : {};
+    return this.credential(credential, {
+      clientDataJSON: this.clientData('webauthn.create', publicKey.challenge),
+      attestationObject: encoder.encode('attestation').buffer,
+      getTransports: () => ['internal'],
+    }, extensions);
+  }
+
+  async get(options?: CredentialRequestOptions): Promise<Credential | null> {
+    const publicKey = options?.publicKey;
+    if (!publicKey) {
+      throw new Error('no publicKey options');
+    }
+    this.prompts++;
+    this.cancelIfAsked();
+    const allowed = publicKey.allowCredentials?.map((d) => toHex(new Uint8Array(d.id as ArrayBuffer)));
+    const want = this.pick ? toHex(this.pick) : undefined;
+    const credential = [...this.credentials]
+      .reverse()
+      .find((c) => (allowed?.length ? allowed.includes(toHex(c.id)) : want === undefined || want === toHex(c.id)));
+    if (!credential) {
+      throw new DOMException('no credential', 'NotAllowedError');
+    }
+    const evalFirst = publicKey.extensions?.prf?.eval?.first;
+    const extensions: AuthenticationExtensionsClientOutputs =
+      this.prfSupported && evalFirst ? { prf: { results: { first: await this.prf(credential, evalFirst) } } } : {};
+    return this.credential(credential, {
+      clientDataJSON: this.clientData('webauthn.get', publicKey.challenge),
+      authenticatorData: new Uint8Array(37).buffer,
+      signature: new Uint8Array(64).fill(1).buffer,
+      userHandle: credential.userHandle.buffer,
+    }, extensions);
+  }
+
+  private cancelIfAsked(): void {
+    if (this.cancelNext) {
+      this.cancelNext = false;
+      throw new DOMException('closed', 'NotAllowedError');
+    }
+  }
+
+  private async prf(credential: FakeCredential, input: BufferSource): Promise<ArrayBuffer> {
+    const out = await crypto.subtle.sign('HMAC', credential.secret, input);
+    this.prfOutputs.push(new Uint8Array(out.slice(0)));
+    return out;
+  }
+
+  private clientData(type: string, challenge: BufferSource): ArrayBuffer {
+    const bytes = new Uint8Array(challenge as ArrayBuffer);
+    return encoder.encode(JSON.stringify({ type, challenge: toBase64Url(bytes), origin: 'https://localhost' })).buffer;
+  }
+
+  private credential(
+    credential: FakeCredential,
+    response: Record<string, unknown>,
+    extensions: AuthenticationExtensionsClientOutputs,
+  ): Credential {
+    return {
+      id: toBase64Url(credential.id),
+      rawId: credential.id.slice().buffer,
+      type: 'public-key',
+      authenticatorAttachment: 'platform',
+      response,
+      getClientExtensionResults: () => extensions,
+    } as unknown as Credential;
+  }
+}
+
+interface Account {
+  id: string;
+  vaultKeys: Map<string, VaultKey>;
+  wallets: Map<string, Wallet>;
+  userData: Map<string, UserData>;
+}
+
+interface ServerSession {
+  id: Uint8Array;
+  idHash: Uint8Array;
+  accountId: string;
+  credentialId: Uint8Array;
+  deviceWrappedViewKey: Uint8Array;
+}
+
+/** One browser: its cookie jar holds at most one session. */
+export interface Browser {
+  transport: Transport;
+  session: ServerSession | undefined;
+}
+
+/** An in-memory web API, for tests only. It does not check WebAuthn signatures. */
+export class WebApiDouble {
+  readonly accounts = new Map<string, Account>();
+  readonly sessions: ServerSession[] = [];
+  /** The protobuf bytes of every request message, from every browser. */
+  readonly requests: Uint8Array[] = [];
+  readonly broadcasts: { chain: Chain; raw: Uint8Array }[] = [];
+  readonly watchOpens: Address[][] = [];
+  utxos: Utxo[] = [];
+  /** Addresses with an output that is gone, as `chain:hex`. */
+  readonly usedAddresses = new Set<string>();
+  transactions: WalletTransaction[] = [];
+  readonly rawTransactions = new Map<string, Uint8Array>();
+  private readonly watchers = new Set<(event: WatchEvent) => void>();
+
+  /** Sends an event to every open Watch stream. */
+  push(event: WatchEvent): void {
+    for (const watcher of this.watchers) {
+      watcher(event);
+    }
+  }
+
+  state(addresses: Address[]) {
+    const keys = new Set(addresses.map((a) => `${a.chain}:${toHex(a.value)}`));
+    const chains = [Chain.L1, Chain.THUNDER].map((chain) => {
+      const utxos = this.utxos.filter((u) => u.address?.chain === chain && keys.has(`${chain}:${toHex(u.address.value)}`));
+      const used = addresses.filter(
+        (a) =>
+          a.chain === chain &&
+          (this.usedAddresses.has(`${chain}:${toHex(a.value)}`) ||
+            utxos.some((u) => u.address && toHex(u.address.value) === toHex(a.value))),
+      );
+      return create(ChainStateSchema, {
+        chain,
+        confirmedSats: utxos.filter((u) => u.height !== undefined).reduce((s, u) => s + u.valueSats, 0n),
+        pendingSats: utxos.filter((u) => u.height === undefined).reduce((s, u) => s + u.valueSats, 0n),
+        utxos,
+        usedAddresses: used,
+        tip: { height: 100, hash: new Uint8Array(32) },
+      });
+    });
+    return create(WalletStateSchema, { chains });
+  }
+
+  browser(): Browser {
+    const browser: Browser = { session: undefined, transport: undefined as unknown as Transport };
+    const capture: Interceptor = (next) => async (req) => {
+      if (!req.stream) {
+        this.requests.push(toBinary(req.method.input, req.message));
+      }
+      return next(req);
+    };
+    browser.transport = createRouterTransport(
+      ({ service }) => {
+        service(AuthService, this.auth(browser));
+        service(VaultService, this.vault(browser));
+        service(ChainService, this.chain(browser));
+        service(WatchService, this.watch(browser));
+      },
+      { transport: { interceptors: [capture] } },
+    );
+    return browser;
+  }
+
+  private account(browser: Browser): Account {
+    const session = browser.session;
+    if (!session || !this.sessions.includes(session)) {
+      throw new ConnectError('no session', Code.Unauthenticated);
+    }
+    const account = this.accounts.get(session.accountId);
+    if (!account) {
+      throw new ConnectError('no account', Code.Unauthenticated);
+    }
+    return account;
+  }
+
+  private async startSession(browser: Browser, accountId: string, credentialId: Uint8Array): Promise<void> {
+    const id = crypto.getRandomValues(new Uint8Array(32));
+    const session: ServerSession = {
+      id,
+      idHash: new Uint8Array(await crypto.subtle.digest('SHA-256', id)),
+      accountId,
+      credentialId,
+      deviceWrappedViewKey: new Uint8Array(0),
+    };
+    this.sessions.push(session);
+    browser.session = session;
+  }
+
+  private credentialFromJson(json: string): Uint8Array {
+    const parsed = JSON.parse(json) as { rawId: string; clientExtensionResults: Record<string, unknown> };
+    if ('prf' in parsed.clientExtensionResults) {
+      throw new ConnectError('the credential carries PRF results', Code.InvalidArgument);
+    }
+    return fromBase64Url(parsed.rawId);
+  }
+
+  private auth(browser: Browser) {
+    return {
+      beginRegistration: () => ({
+        optionsJson: JSON.stringify({
+          publicKey: {
+            rp: { id: 'localhost', name: 'BitWindow' },
+            user: { id: toBase64Url(crypto.getRandomValues(new Uint8Array(16))), name: 'wallet', displayName: 'wallet' },
+            challenge: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+          },
+        }),
+      }),
+      finishRegistration: async (req: {
+        credentialJson: string;
+        wrappedViewKey: Uint8Array;
+        wrappedSeedKey: Uint8Array;
+      }) => {
+        const credentialId = this.credentialFromJson(req.credentialJson);
+        let account: Account;
+        if (browser.session && this.sessions.includes(browser.session)) {
+          account = this.account(browser);
+        } else {
+          account = { id: crypto.randomUUID(), vaultKeys: new Map(), wallets: new Map(), userData: new Map() };
+          this.accounts.set(account.id, account);
+          await this.startSession(browser, account.id, credentialId);
+        }
+        account.vaultKeys.set(
+          toHex(credentialId),
+          create(VaultKeySchema, {
+            credentialId,
+            wrappedViewKey: req.wrappedViewKey,
+            wrappedSeedKey: req.wrappedSeedKey,
+            createdAt: timestampNow(),
+          }),
+        );
+        return { accountId: account.id, credentialId };
+      },
+      beginLogin: () => ({
+        optionsJson: JSON.stringify({
+          publicKey: {
+            challenge: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+            rpId: 'localhost',
+            userVerification: 'required',
+          },
+        }),
+      }),
+      finishLogin: async (req: { credentialJson: string }) => {
+        const credentialId = this.credentialFromJson(req.credentialJson);
+        for (const account of this.accounts.values()) {
+          const key = account.vaultKeys.get(toHex(credentialId));
+          if (key) {
+            await this.startSession(browser, account.id, credentialId);
+            return { credentialId, wrappedViewKey: key.wrappedViewKey, wrappedSeedKey: key.wrappedSeedKey };
+          }
+        }
+        throw new ConnectError('unknown passkey', Code.Unauthenticated);
+      },
+      getSession: () => {
+        const account = this.account(browser);
+        const session = browser.session as ServerSession;
+        return {
+          accountId: account.id,
+          credentialId: session.credentialId,
+          deviceWrappedViewKey: session.deviceWrappedViewKey,
+        };
+      },
+      setDeviceKey: (req: { deviceWrappedViewKey: Uint8Array }) => {
+        this.account(browser);
+        (browser.session as ServerSession).deviceWrappedViewKey = req.deviceWrappedViewKey;
+        return {};
+      },
+      listSessions: () => {
+        const account = this.account(browser);
+        const sessions: Session[] = this.sessions
+          .filter((s) => s.accountId === account.id)
+          .map((s) =>
+            create(SessionSchema, { idHash: s.idHash, credentialId: s.credentialId, current: s === browser.session }),
+          );
+        return { sessions };
+      },
+      revokeSession: (req: { idHash: Uint8Array }) => {
+        const account = this.account(browser);
+        const at = this.sessions.findIndex((s) => s.accountId === account.id && toHex(s.idHash) === toHex(req.idHash));
+        if (at >= 0) {
+          this.sessions.splice(at, 1);
+        }
+        return {};
+      },
+      logout: () => {
+        const at = this.sessions.indexOf(browser.session as ServerSession);
+        if (at >= 0) {
+          this.sessions.splice(at, 1);
+        }
+        browser.session = undefined;
+        return {};
+      },
+    };
+  }
+
+  private vault(browser: Browser) {
+    return {
+      getVault: () => {
+        const account = this.account(browser);
+        return {
+          vaultKeys: [...account.vaultKeys.values()],
+          wallets: [...account.wallets.values()],
+          userData: [...account.userData.values()],
+        };
+      },
+      putWallet: (req: { id: string; position: number; viewCiphertext: Uint8Array; seedCiphertext: Uint8Array }) => {
+        const wallet = create(WalletSchema, { ...req, createdAt: timestampNow(), updatedAt: timestampNow() });
+        this.account(browser).wallets.set(req.id, wallet);
+        return { wallet };
+      },
+      deleteWallet: (req: { id: string }) => {
+        this.account(browser).wallets.delete(req.id);
+        return {};
+      },
+      putUserData: (req: { id: string; walletId: string; kind: number; ciphertext: Uint8Array }) => {
+        const userData = create(UserDataSchema, { ...req, updatedAt: timestampNow() });
+        this.account(browser).userData.set(req.id, userData);
+        return { userData };
+      },
+      deleteUserData: (req: { id: string }) => {
+        this.account(browser).userData.delete(req.id);
+        return {};
+      },
+    };
+  }
+
+  private chain(browser: Browser) {
+    return {
+      getWalletState: (req: { addresses: Address[] }) => {
+        this.account(browser);
+        return { state: this.state(req.addresses) };
+      },
+      listTransactions: (req: { addresses: Address[] }) => {
+        this.account(browser);
+        const chains = new Set(req.addresses.map((a) => a.chain));
+        return { transactions: this.transactions.filter((t) => chains.has(t.chain)) };
+      },
+      getTransactions: (req: { txids: Uint8Array[] }) => {
+        this.account(browser);
+        return {
+          transactions: req.txids.map((txid) => {
+            const raw = this.rawTransactions.get(toHex(txid));
+            if (!raw) {
+              throw new ConnectError('unknown txid', Code.NotFound);
+            }
+            return { txid, raw };
+          }),
+        };
+      },
+      getFeeEstimates: () => ({
+        estimates: [
+          { targetBlocks: 1, satPerVbyte: 5 },
+          { targetBlocks: 6, satPerVbyte: 2 },
+        ],
+      }),
+      broadcast: async (req: { chain: Chain; raw: Uint8Array }) => {
+        this.account(browser);
+        this.broadcasts.push({ chain: req.chain, raw: req.raw });
+        return { txid: new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(req.raw))) };
+      },
+    };
+  }
+
+  private watch(browser: Browser) {
+    const server = this;
+    return {
+      async *watch(req: { addresses: Address[] }, ctx: { signal: AbortSignal }) {
+        server.account(browser);
+        server.watchOpens.push(req.addresses);
+        const queue: WatchEvent[] = [];
+        let wake: (() => void) | undefined;
+        const watcher = (event: WatchEvent) => {
+          queue.push(event);
+          wake?.();
+        };
+        server.watchers.add(watcher);
+        try {
+          yield create(WatchEventSchema, { event: { case: 'state', value: server.state(req.addresses) } });
+          while (!ctx.signal.aborted) {
+            const event = queue.shift();
+            if (event) {
+              yield event;
+              continue;
+            }
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+              ctx.signal.addEventListener('abort', () => resolve(), { once: true });
+            });
+          }
+        } finally {
+          server.watchers.delete(watcher);
+        }
+      },
+    };
+  }
+}
+
+/** True if `needle` appears in `haystack`. */
+export function containsBytes(haystack: Uint8Array, needle: Uint8Array): boolean {
+  outer: for (let i = 0; i + needle.length <= haystack.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) {
+        continue outer;
+      }
+    }
+    return true;
+  }
+  return false;
+}
