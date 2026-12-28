@@ -52,6 +52,13 @@ export function navPlace(path: string, chainName: string): NavPlace {
   return { chain: '', drivechain: false, page: homePaths.includes(path) ? 'home' : 'more' };
 }
 
+const pushedPaths = ['/address-book', '/censorship', '/debug', '/settings/conf', `${drivechainPath}/withdrawal-admin`];
+
+/** True for a page that a phone shows over the whole screen, with no header and no tab bar. */
+export function phonePushed(path: string, view: string | null): boolean {
+  return pushedPaths.includes(path) || (path === drivechainPath && view === 'activation');
+}
+
 /** The tab page that the back button of a page that is not a tab opens when no history entry is before it. */
 export function backPath(path: string): string {
   if (path.startsWith(`${walletPath}/`)) {

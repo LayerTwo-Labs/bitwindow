@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { InSheet, Scrim } from '@/components/modern/page';
 
 /** A Step over the whole window, for a step that opens from any page. */
 export function StepLayer({ children }: { children: ReactNode }) {
@@ -15,12 +16,12 @@ export function StepLayer({ children }: { children: ReactNode }) {
 export function PanelLayer({ children }: { children: ReactNode }) {
   return (
     <>
-      <div aria-hidden="true" className="fixed inset-0 z-40 bg-scrim/40" />
+      <Scrim />
       <aside
         aria-label="Panel"
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-32px)] flex-col sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[clamp(384px,calc((100%-16px)/3),480px)]"
       >
-        {children}
+        <InSheet>{children}</InSheet>
       </aside>
     </>
   );
