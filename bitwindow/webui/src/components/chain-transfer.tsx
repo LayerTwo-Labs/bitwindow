@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { AmountField, FieldRow } from '@/components/modern/field';
+import { FieldRow } from '@/components/modern/field';
 import { Panel } from '@/components/modern/page';
 import { Button, Done, FactRow, FormError, SumRow, ValueRow } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
 import { ReceiptButtons } from '@/components/modern/receipt';
+import { CoinAmountField } from '@/components/modern/unit';
 import { copyText } from '@/components/ui';
 import type { WithdrawFee } from '@/lib/chain-api';
-import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
+import { coinInputText, formatCoin, parseCoin, shortId } from '@/lib/format';
 import type { Ticker } from '@/lib/ticker';
 
 /** The address of the sidechain wallet as a QR code, with a button for a new one. */
@@ -124,11 +125,10 @@ export function SendPanel({
         </>
       }
     >
-      <AmountField
+      <CoinAmountField
         value={amount}
         onChange={setAmount}
-        unit={ticker.symbol}
-        other={formatSubunits(sats ?? 0n, ticker.subunit)}
+        ticker={ticker}
         onMax={limits === null ? null : () => setAmount(coinInputText(limits.maxSats))}
       />
       <FieldRow icon="arrowUp" label="To" placeholder={`Enter a ${title} address`} value={address} onChange={setAddress} />

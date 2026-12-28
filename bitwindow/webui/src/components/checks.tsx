@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { ConfirmPanel } from '@/components/modern/ask';
-import { AmountField, Field, FieldButton } from '@/components/modern/field';
+import { Field, FieldButton } from '@/components/modern/field';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
   Action,
@@ -25,6 +25,7 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
+import { CoinAmountField } from '@/components/modern/unit';
 import { useNotifyTx } from '@/components/notifications';
 import { copyText } from '@/components/ui';
 import { type Cheque, type PreviewSweepResponse, WalletService } from '@/gen/wallet/v1/wallet_pb';
@@ -656,13 +657,13 @@ function WriteCheckPanel({
         </>
       }
     >
-      <AmountField
+      <CoinAmountField
         value={amount}
         onChange={(text) => {
           setAmount(text);
           setError(null);
         }}
-        unit={ticker.symbol}
+        ticker={ticker}
       />
       <p className="line-clamp-2 text-center text-[16px] leading-[1.25] text-ink-2">How Much Should the Check Be For?</p>
     </Panel>
