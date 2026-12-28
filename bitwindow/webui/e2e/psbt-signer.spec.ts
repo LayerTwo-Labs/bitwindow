@@ -46,42 +46,45 @@ test('an external signer signs a PSBT and the wallet broadcasts it', async ({ pa
   await openMenuItem(page, 'PSBT Signer');
   await expect(page).toHaveURL(/\/psbt-signer$/);
 
-  await page.getByLabel('base64 PSBT').fill(unsigned);
+  const home = page.getByRole('region', { name: 'PSBT Signer' });
+  await home.getByLabel('PSBT', { exact: true }).fill(unsigned);
   const decoded = await call<{ inputs: unknown[]; feeSats: string }>(page, session, 'DecodeTransaction', {
     input: unsigned,
   });
-  await expect(page.getByText(`0 of ${decoded.inputs.length}`)).toBeVisible();
-  await expect(page.getByText('Pays', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign with external signer' }).click();
+  await expect(home.getByText(`0 of ${decoded.inputs.length} inputs signed`)).toBeVisible();
+  await expect(home.getByText('Pays', { exact: true }).first()).toBeVisible();
+  await home.getByRole('button', { name: 'Sign with External Signer' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'External signer (airgap)' });
-  await expect(dialog.getByText(/^(Frame \d+ of \d+|Single frame)$/)).toBeVisible();
-  await expect(dialog.getByRole('img', { name: 'qr code' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Signer menu' }).click();
+  const exporter = page.getByRole('region', { name: 'External Signer (Airgap)' });
+  await expect(exporter.getByText(/^(Frame \d+ of \d+|Single frame)$/)).toBeVisible();
+  await expect(exporter.getByRole('img', { name: 'qr code' })).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'Save .psbt' }).click();
+  await exporter.getByRole('button', { name: /^Save \.psbt/ }).click();
   const saved = await (await download).path();
   expect(readFileSync(saved).equals(Buffer.from(unsigned, 'base64'))).toBe(true);
-  await dialog.getByRole('button', { name: 'Next: import signed' }).click();
+  await exporter.getByRole('button', { name: 'Next: Import Signed' }).click();
 
+  const importer = page.getByRole('region', { name: 'Import the Signed PSBT' });
+  const pasted = importer.getByLabel('Or Paste Signed PSBT (Base64)');
   if (phone) {
-    await dialog.getByLabel('Or paste signed PSBT (base64)').fill(signed);
+    await pasted.fill(signed);
   } else {
-    await dialog.getByRole('button', { name: 'Signer menu' }).click();
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('menuitem', { name: 'Load from file' }).click();
+    await importer.getByRole('button', { name: /^Load from File/ }).click();
     await (await chooser).setFiles({
       name: 'signed.psbt',
       mimeType: 'application/octet-stream',
       buffer: Buffer.from(signed, 'base64'),
     });
-    await expect(dialog.getByLabel('Or paste signed PSBT (base64)')).toHaveValue(signed);
+    await expect(pasted).toHaveValue(signed);
   }
 
-  await dialog.getByRole('button', { name: 'Confirm signed' }).click();
-  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await importer.getByRole('button', { name: 'Confirm Signed' }).click();
+  await expect(importer).toBeHidden({ timeout: 15_000 });
 
-  const txid = (await page.getByText(/^[0-9a-f]{64}$/).textContent()) ?? '';
+  await expect(home.getByText('Broadcast', { exact: true })).toBeVisible();
+  const txid = (await home.getByRole('button').filter({ hasText: 'TXID' }).locator('[title]').getAttribute('title')) ?? '';
+  expect(txid).toMatch(/^[0-9a-f]{64}$/);
   const sent = await call<{ feeSats: string }>(page, session, 'GetTransactionDetails', { txid });
   expect(sent.feeSats).toBe(decoded.feeSats);
   execFileSync(env('WEBUI_MINE', 'a command that mines one block'));

@@ -66,14 +66,16 @@ function setup({ refuseCombine = false, failFirst = false } = {}) {
   return calls;
 }
 
-const sign = () => fireEvent.click(screen.getByRole('button', { name: 'Sign with external signer' }));
+const sign = () => fireEvent.click(screen.getByRole('button', { name: 'Sign with External Signer' }));
+const psbtField = () => screen.getByLabelText<HTMLTextAreaElement>('PSBT');
+const signedField = (panel: HTMLElement) => within(panel).getByLabelText<HTMLTextAreaElement>('Or Paste Signed PSBT (Base64)');
 
 describe('PsbtSigner', () => {
   it('asks for a valid PSBT', async () => {
     setup();
     sign();
     expect(await screen.findByText('Paste an unsigned PSBT first')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('base64 PSBT'), { target: { value: btoa('hello') } });
+    fireEvent.change(psbtField(), { target: { value: btoa('hello') } });
     sign();
     expect(await screen.findByText('Not a valid base64 PSBT')).toBeTruthy();
   });
@@ -81,55 +83,55 @@ describe('PsbtSigner', () => {
   it('reviews the PSBT, shows the QR and broadcasts a pasted signed PSBT', async () => {
     const calls = setup({ failFirst: true });
     await waitFor(() => expect(calls).toEqual([]));
-    fireEvent.change(screen.getByLabelText('base64 PSBT'), {
+    fireEvent.change(psbtField(), {
       target: { value: `${unsigned.slice(0, 4)}\n${unsigned.slice(4)}` },
     });
-    expect(await screen.findByText('0.5000,0000 ECX to bcrt1qpay')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toBe('Input 0 is not yours');
-    expect(screen.getByText('3.00 szat/vB')).toBeTruthy();
+    const home = screen.getByRole('region', { name: 'PSBT Signer' });
+    expect(await within(home).findByText('0.5000,0000 ECX')).toBeTruthy();
+    expect(within(home).getByText('0 of 1 inputs signed')).toBeTruthy();
+    expect(within(home).getByText('bcrt1qpay')).toBeTruthy();
+    expect(within(home).getByRole('alert').textContent).toBe('Input 0 is not yours');
+    expect(within(home).getByText('3.00 szat/vB')).toBeTruthy();
     expect(calls).toEqual(['decode w1 true']);
 
     sign();
-    const dialog = await screen.findByRole('dialog', { name: 'External signer (airgap)' });
-    expect(within(dialog).getByText('Show this unsigned PSBT to your signer')).toBeTruthy();
-    expect(within(dialog).getByText('Single frame')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Next: import signed' }));
+    const exported = await screen.findByRole('region', { name: 'External Signer (Airgap)' });
+    expect(within(exported).getByText('Show this unsigned PSBT to your signer')).toBeTruthy();
+    expect(within(exported).getByText('Single frame')).toBeTruthy();
+    fireEvent.click(within(exported).getByRole('button', { name: 'Next: Import Signed' }));
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
-    expect(await within(dialog).findByText('Provide the signed PSBT first')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Or paste signed PSBT (base64)'), { target: { value: signed } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
-    expect(await within(dialog).findByText('Failed to broadcast: wallet is locked')).toBeTruthy();
+    const panel = screen.getByRole('region', { name: 'Import the Signed PSBT' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirm Signed' }));
+    expect(await within(panel).findByText('Provide the signed PSBT first')).toBeTruthy();
+    fireEvent.change(signedField(panel), { target: { value: signed } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirm Signed' }));
+    expect(await within(panel).findByText('Failed to broadcast: wallet is locked')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
-    expect(await screen.findByText(txid)).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirm Signed' }));
+    expect(await screen.findByTitle(txid)).toBeTruthy();
+    expect(screen.getByText('Broadcast')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Import the Signed PSBT' })).toBeNull();
     expect(calls.slice(1)).toEqual([`combine ${unsigned},${signed}`, 'broadcast w1 beef']);
-    expect((screen.getByLabelText('base64 PSBT') as HTMLTextAreaElement).value).toBe('');
+    expect(psbtField().value).toBe('');
   });
 
   it('loads the signed PSBT from a file and names a PSBT of another transaction', async () => {
     setup({ refuseCombine: true });
-    fireEvent.change(screen.getByLabelText('base64 PSBT'), { target: { value: unsigned } });
-    await screen.findByText('0.5000,0000 ECX to bcrt1qpay');
+    fireEvent.change(psbtField(), { target: { value: unsigned } });
+    await screen.findByText('0.5000,0000 ECX');
     sign();
-    const dialog = await screen.findByRole('dialog', { name: 'External signer (airgap)' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Next: import signed' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Signer menu' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Load from file']);
-    fireEvent.keyDown(document.body, { key: 'Escape' });
+    const exported = await screen.findByRole('region', { name: 'External Signer (Airgap)' });
+    fireEvent.click(within(exported).getByRole('button', { name: 'Next: Import Signed' }));
+    const panel = screen.getByRole('region', { name: 'Import the Signed PSBT' });
+    expect(within(panel).getByText('Load from File')).toBeTruthy();
 
     const file = new File([unsignedBytes.slice(0, 5), new Uint8Array([9, 9, 9])], 'signed.psbt');
-    fireEvent.change(within(dialog).getByLabelText('Signed PSBT file'), { target: { files: [file] } });
-    await waitFor(() =>
-      expect((within(dialog).getByLabelText('Or paste signed PSBT (base64)') as HTMLTextAreaElement).value).toBe(
-        signed,
-      ),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
-    expect(await within(dialog).findByText('This PSBT is for another transaction')).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText('Signed PSBT file'), { target: { files: [file] } });
+    await waitFor(() => expect(signedField(panel).value).toBe(signed));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Confirm Signed' }));
+    expect(await within(panel).findByText('This PSBT is for another transaction')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
-    expect(within(dialog).getByText('Show this unsigned PSBT to your signer')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Show this unsigned PSBT to your signer')).toBeTruthy();
   });
 });

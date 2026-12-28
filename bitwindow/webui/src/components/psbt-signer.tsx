@@ -1,40 +1,24 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { encode } from 'uqr';
-import { Dialog } from '@/components/dialog';
-import { CaretLeftIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useCopy } from '@/components/modern/copy-row';
+import { Field } from '@/components/modern/field';
+import { Panel } from '@/components/modern/page';
+import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
 import { useNotifyTx } from '@/components/notifications';
-import { Button, Card, copyText, DotsMenu, IconButton, InlineError } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { type DecodeTransactionResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadFile } from '@/lib/csv';
-import {
-  base64ToBytes,
-  broadcastSignedPsbt,
-  compactPsbt,
-  isBase64Psbt,
-  psbtFileText,
-  reviewRows,
-  SignedPsbtError,
-} from '@/lib/psbt';
+import { middleEllipsis } from '@/lib/explorer';
+import { formatCoin, shortId } from '@/lib/format';
+import { base64ToBytes, broadcastSignedPsbt, compactPsbt, feeRateText, isBase64Psbt, psbtFileText, SignedPsbtError } from '@/lib/psbt';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import type { Ticker } from '@/lib/ticker';
 import { encodePsbtFrames } from '@/lib/ur';
-
-const textArea =
-  'w-full resize-none rounded-control bg-sunken px-4 py-[10px] font-mono text-[16px] break-all text-ink outline-none placeholder:text-ink-2 focus:outline-2 focus:outline-offset-1 focus:outline-accent/60 sm:text-[13px]';
-
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 py-1 text-[13px] sm:flex-row sm:gap-0">
-      <div className="shrink-0 text-ink-2 sm:w-[160px]">{label}</div>
-      <div className="min-w-0 flex-1 break-all text-ink-2">{value}</div>
-    </div>
-  );
-}
 
 /** The decoded PSBT of the active wallet, or null for text that is no PSBT. */
 function useDecodedPsbt(psbt: string, walletId: string | null) {
@@ -48,6 +32,9 @@ function useDecodedPsbt(psbt: string, walletId: string | null) {
   });
 }
 
+/** The PSBT that the external signer signs, and the wallet that broadcasts it. */
+type Signing = { psbt: string; walletId: string; step: 'export' | 'import' };
+
 /** Paste an unsigned PSBT, review what it pays, and run it through an external (airgap) signer. */
 export function PsbtSigner() {
   const network = useNetwork();
@@ -56,7 +43,9 @@ export function PsbtSigner() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [txid, setTxid] = useState<string | null>(null);
-  const [signing, setSigning] = useState<{ psbt: string; walletId: string } | null>(null);
+  const [signing, setSigning] = useState<Signing | null>(null);
+  const [checking, setChecking] = useState(false);
+  const { copy, error: copyError } = useCopy();
   const psbt = compactPsbt(text);
   const decoded = useDecodedPsbt(psbt, walletId);
   const review = decoded.data && isBase64Psbt(psbt) ? decoded.data : null;
@@ -76,78 +65,121 @@ export function PsbtSigner() {
       return;
     }
     if (!review) {
+      setChecking(true);
       const res = await decoded.refetch();
+      setChecking(false);
       if (res.error || !res.data) {
         return;
       }
     }
     setError(null);
-    setSigning({ psbt, walletId });
+    setSigning({ psbt, walletId, step: 'export' });
   };
 
-  const shownError = error ?? readError;
-  return (
-    <Card className="flex shrink-0 flex-col gap-4 p-4">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-[16px] font-semibold max-sm:sr-only">PSBT Signer</h2>
-        <p className="text-[13px] text-ink-2">Paste an unsigned PSBT to sign it with an external (airgap) signer</p>
-      </div>
-      <InlineError>{shownError}</InlineError>
-      <textarea
-        aria-label="base64 PSBT"
-        placeholder="base64 PSBT"
-        rows={6}
-        spellCheck={false}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setError(null);
-          if (compactPsbt(e.target.value) !== '') {
-            setTxid(null);
-          }
-        }}
-        className={textArea}
+  let panel: ReactNode;
+  if (signing?.step === 'export') {
+    panel = (
+      <PsbtExportPanel
+        unsigned={signing.psbt}
+        onBack={() => setSigning(null)}
+        onNext={() => setSigning({ ...signing, step: 'import' })}
       />
-      {review && (
-        <div className="flex flex-col">
-          <div className="mb-1 text-[13px]">Transaction</div>
-          {review.warningMessage.trim() !== '' && (
-            <div role="alert" className="mb-1 rounded-control bg-chip px-3 py-2 text-[13px] text-accent">
-              {review.warningMessage}
-            </div>
-          )}
-          {reviewRows(review, network.ticker).map((row, i) => (
-            <ReviewRow key={`${row.label}-${i}`} label={row.label} value={row.value} />
-          ))}
-        </div>
-      )}
-      {txid && (
-        <div className="flex flex-col">
-          <div className="mb-1 text-[13px]">Broadcast</div>
-          <ReviewRow label="TXID" value={txid} />
-        </div>
-      )}
-      <div>
-        <Button onClick={() => void start()}>Sign with external signer</Button>
-      </div>
-      {signing && (
-        <AirgapDialog
-          walletId={signing.walletId}
-          unsigned={signing.psbt}
-          onClose={() => setSigning(null)}
-          onBroadcast={(id) => {
-            setSigning(null);
-            setText('');
-            setTxid(id);
-            void queryClient.invalidateQueries({ queryKey: keys.l1 });
+    );
+  } else if (signing?.step === 'import') {
+    panel = (
+      <PsbtImportPanel
+        walletId={signing.walletId}
+        unsigned={signing.psbt}
+        onBack={() => setSigning({ ...signing, step: 'export' })}
+        onBroadcast={(id) => {
+          setSigning(null);
+          setText('');
+          setTxid(id);
+          void queryClient.invalidateQueries({ queryKey: keys.l1 });
+        }}
+      />
+    );
+  } else {
+    panel = (
+      <Panel
+        title="PSBT Signer"
+        onClose={null}
+        footer={
+          <>
+            <FormError error={error ?? readError} />
+            <Button label="Sign with External Signer" loading={checking} onClick={() => void start()} />
+          </>
+        }
+      >
+        {review && <Review decoded={review} ticker={network.ticker} onCopy={copy} />}
+        {txid && (
+          <>
+            <FactRow icon="check" title="Broadcast" />
+            <ValueRow label="TXID" value={shortId(txid)} title={txid} onClick={() => copy(txid)} />
+          </>
+        )}
+        <CardError error={copyError} />
+        <Field
+          label="PSBT"
+          value={text}
+          onChange={(next) => {
+            setText(next);
+            setError(null);
+            if (compactPsbt(next) !== '') {
+              setTxid(null);
+            }
           }}
+          placeholder="base64 PSBT"
+          lines={5}
         />
-      )}
-    </Card>
+      </Panel>
+    );
+  }
+  return <div className="mx-auto w-full max-w-[480px]">{panel}</div>;
+}
+
+/** What the PSBT pays, where its change goes, and what it costs. */
+function Review({ decoded, ticker, onCopy }: { decoded: DecodeTransactionResponse; ticker: Ticker; onCopy: (text: string) => void }) {
+  const pays = decoded.outputs.filter((o) => !o.isChange);
+  const change = decoded.outputs.filter((o) => o.isChange);
+  const amount = (sats: bigint) => formatCoin(sats, ticker.symbol);
+  const address = (a: string) => (a === '' ? 'An unknown script' : a);
+  return (
+    <>
+      <BigValue
+        value={amount(pays.reduce((sum, o) => sum + o.valueSats, 0n))}
+        detail={`${decoded.signedInputs} of ${decoded.inputs.length} inputs signed`}
+      />
+      {decoded.warningMessage.trim() !== '' && <FormError error={decoded.warningMessage} />}
+      {pays.map((o) => (
+        <ValueRow
+          key={o.index}
+          label="Pays"
+          value={
+            pays.length === 1 ? (
+              address(o.address)
+            ) : (
+              <span className="whitespace-pre-line">{`${amount(o.valueSats)}\n${address(o.address)}`}</span>
+            )
+          }
+          onClick={o.address === '' ? undefined : () => onCopy(o.address)}
+        />
+      ))}
+      {change.map((o) => (
+        <ValueRow
+          key={o.index}
+          label="Change"
+          value={<span className="whitespace-pre-line">{`${amount(o.valueSats)}\n${middleEllipsis(address(o.address), 6)}`}</span>}
+          onClick={o.address === '' ? undefined : () => onCopy(o.address)}
+        />
+      ))}
+      <ValueRow label="Fee" value={decoded.hasFee ? amount(decoded.feeSats) : 'Unknown'} />
+      <ValueRow label="Fee Rate" value={feeRateText(decoded, ticker)} />
+    </>
   );
 }
 
-/** The unsigned PSBT as an animated UR QR, six frames a second. */
+/** The unsigned PSBT as an animated UR QR, six frames a second, on a white field. */
 export function AnimatedUrQr({ psbt }: { psbt: Uint8Array }) {
   const frames = useMemo(() => encodePsbtFrames(psbt), [psbt]);
   const [index, setIndex] = useState(0);
@@ -173,7 +205,7 @@ export function AnimatedUrQr({ psbt }: { psbt: Uint8Array }) {
   }, [frames, index]);
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="rounded-card border border-line bg-white p-4">
+      <div className="rounded-[12px] bg-white p-3">
         <svg
           viewBox={`0 0 ${qr.size} ${qr.size}`}
           shapeRendering="crispEdges"
@@ -191,43 +223,59 @@ export function AnimatedUrQr({ psbt }: { psbt: Uint8Array }) {
   );
 }
 
-/** Export the unsigned PSBT to an external signer, import the signed one, then combine, finalize and broadcast it. */
-export function AirgapDialog({
+/** Shows the unsigned PSBT to the external signer. */
+function PsbtExportPanel({ unsigned, onBack, onNext }: { unsigned: string; onBack: () => void; onNext: () => void }) {
+  const bytes = useMemo(() => base64ToBytes(unsigned), [unsigned]);
+  const { copy, error } = useCopy();
+  return (
+    <Panel title="External Signer (Airgap)" onClose={null} onBack={onBack} footer={<Button label="Next: Import Signed" onClick={onNext} />}>
+      <Note>Show this unsigned PSBT to your signer</Note>
+      <div className="pt-2 pb-4">
+        <AnimatedUrQr psbt={bytes} />
+      </div>
+      <Row icon="copy" title="Copy Base64" onClick={() => copy(unsigned)} />
+      <Row
+        icon="download"
+        title="Save .psbt"
+        onClick={() => downloadFile(`unsigned_${Date.now()}.psbt`, bytes.slice(), 'application/octet-stream')}
+      />
+      <CardError error={error} />
+    </Panel>
+  );
+}
+
+/** Takes the signed PSBT back, then combines, finalizes and broadcasts it. */
+function PsbtImportPanel({
   walletId,
   unsigned,
-  onClose,
+  onBack,
   onBroadcast,
 }: {
   walletId: string;
   unsigned: string;
-  onClose: () => void;
+  onBack: () => void;
   onBroadcast: (txid: string) => void;
 }) {
   const wallet = useClient(WalletManagerService);
   const notifyTx = useNotifyTx();
-  const [stage, setStage] = useState<'export' | 'import'>('export');
   const [signed, setSigned] = useState('');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [broadcastError, setBroadcastError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const bytes = useMemo(() => base64ToBytes(unsigned), [unsigned]);
-  const exporting = stage === 'export';
 
   const finish = async (signedPsbt: string) => {
     if (busy) {
       return;
     }
     setBusy(true);
-    setBroadcastError(null);
+    setError(null);
     try {
       const txid = await broadcastSignedPsbt(wallet, { walletId, unsigned, signed: signedPsbt });
       notifyTx('Transaction broadcast', txid);
       onBroadcast(txid);
     } catch (err) {
-      setBroadcastError(err instanceof SignedPsbtError ? err.message : `Failed to broadcast: ${errorText(err)}`);
+      setError(err instanceof SignedPsbtError ? err.message : `Failed to broadcast: ${errorText(err)}`);
       setBusy(false);
     }
   };
@@ -242,7 +290,6 @@ export function AirgapDialog({
       setError('Not a valid base64 PSBT');
       return;
     }
-    setError(null);
     void finish(text);
   };
 
@@ -256,59 +303,18 @@ export function AirgapDialog({
     }
   };
 
-  const menu = exporting
-    ? [
-        {
-          label: 'Copy base64',
-          onSelect: () =>
-            void copyText(unsigned).then(
-              () => setNotice('Unsigned PSBT copied'),
-              (err: unknown) => setNotice(errorText(err)),
-            ),
-        },
-        {
-          label: 'Save .psbt',
-          onSelect: () => {
-            downloadFile(`unsigned_${Date.now()}.psbt`, bytes.slice(), 'application/octet-stream');
-            setNotice('Saved unsigned PSBT');
-          },
-        },
-      ]
-    : [
-        ...(cameraScanSupported() ? [{ label: 'Scan signed QR', onSelect: () => setScanning(true) }] : []),
-        { label: 'Load from file', onSelect: () => fileInput.current?.click() },
-      ];
-
   return (
-    <Dialog
-      title="External signer (airgap)"
-      subtitle={exporting ? 'Show this unsigned PSBT to your signer' : 'Import the signed PSBT'}
-      closable={!busy}
-      onClose={onClose}
-      onSubmit={
-        exporting
-          ? () => {
-              setNotice(null);
-              setStage('import');
-            }
-          : confirm
+    <Panel
+      title="Import the Signed PSBT"
+      onClose={null}
+      onBack={onBack}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Confirm Signed" loading={busy} onClick={scanning || busy ? null : confirm} />
+        </>
       }
-      headerStart={
-        exporting ? null : (
-          <IconButton
-            label="Back"
-            disabled={busy}
-            onClick={() => {
-              setNotice(null);
-              setStage('export');
-              setScanning(false);
-            }}
-          >
-            <CaretLeftIcon size={14} />
-          </IconButton>
-        )
-      }
-      headerEnd={<DotsMenu label="Signer menu" items={menu} />}
     >
       <input
         ref={fileInput}
@@ -323,50 +329,31 @@ export function AirgapDialog({
           }
         }}
       />
-      {notice && <div className="text-[12px] text-ink-2">{notice}</div>}
-      {exporting ? (
-        <AnimatedUrQr psbt={bytes} />
-      ) : (
-        <div className="flex flex-col gap-4">
-          {scanning && (
-            <UrScanner
-              onComplete={(psbt) => {
-                setSigned(psbt);
-                setScanning(false);
-                setError(null);
-                void finish(psbt);
-              }}
-            />
-          )}
-          <div>
-            <label htmlFor="signed-psbt" className="mb-2 block text-[12px] font-semibold">
-              Or paste signed PSBT (base64)
-            </label>
-            <textarea
-              id="signed-psbt"
-              placeholder="cHNidP8B..."
-              rows={4}
-              spellCheck={false}
-              value={signed}
-              onChange={(e) => {
-                setSigned(e.target.value);
-                setScanning(false);
-              }}
-              className={textArea}
-            />
-          </div>
+      {scanning && (
+        <div className="flex justify-center pb-4">
+          <UrScanner
+            onComplete={(psbt) => {
+              setSigned(psbt);
+              setScanning(false);
+              void finish(psbt);
+            }}
+          />
         </div>
       )}
-      <InlineError>{exporting ? null : (error ?? broadcastError)}</InlineError>
-      {exporting ? (
-        <Button type="submit" className="w-full">
-          Next: import signed
-        </Button>
-      ) : (
-        <Button type="submit" className="w-full" busy={busy} disabled={scanning}>
-          Confirm signed
-        </Button>
-      )}
-    </Dialog>
+      {cameraScanSupported() && <Row icon="qrCode" title="Scan Signed QR" onClick={() => setScanning(true)} />}
+      <Row icon="folderOpen" title="Load from File" onClick={() => fileInput.current?.click()} />
+      <div className="pt-2">
+        <Field
+          label="Or Paste Signed PSBT (Base64)"
+          value={signed}
+          onChange={(next) => {
+            setSigned(next);
+            setScanning(false);
+          }}
+          placeholder="cHNidP8B..."
+          lines={5}
+        />
+      </div>
+    </Panel>
   );
 }

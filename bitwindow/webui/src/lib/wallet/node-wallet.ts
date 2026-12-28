@@ -147,6 +147,9 @@ export class NodeWallet implements Wallet {
       throw new Error('the Thunder node cannot sign messages');
     }
     await this.refreshStatus();
+    if (!this.activeWalletId) {
+      throw new Error('no active wallet');
+    }
     return (await this.wallet.signMessage({ walletId: this.activeWalletId, message, address: address.trim() })).signature;
   }
 
