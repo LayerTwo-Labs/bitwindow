@@ -231,6 +231,8 @@ func ContentSecurityPolicy(scriptHashes []string, bitwindowd string) string {
 	if len(scriptHashes) > 0 {
 		script += " " + strings.Join(scriptHashes, " ")
 	}
+	// The Thunder signer is WebAssembly.
+	script += " 'wasm-unsafe-eval'"
 	return strings.Join([]string{
 		"default-src 'none'",
 		script,
