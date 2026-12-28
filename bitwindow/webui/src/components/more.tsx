@@ -14,7 +14,7 @@ import { useMiningKind } from '@/lib/mining-queries';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { drivechainPath } from '@/lib/nav';
 import { useNetwork } from '@/lib/queries';
-import { useSignOut } from '@/lib/rpc';
+import { useSignedIn, useSignOut } from '@/lib/rpc';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
 
@@ -141,6 +141,7 @@ function shows(item: MoreItem, mining: boolean, sidechains: boolean): boolean {
 export function MorePage({ panel, phonePage = false }: { panel?: ReactNode; phonePage?: boolean } = {}) {
   const router = useRouter();
   const signOut = useSignOut();
+  const signedIn = useSignedIn();
   const mining = useMiningKind() != null;
   const sidechains = sidechainsOnNetwork(useNetwork().id);
   const [signOutError, setSignOutError] = useState<string | null>(null);
@@ -179,7 +180,7 @@ export function MorePage({ panel, phonePage = false }: { panel?: ReactNode; phon
         <Card title="BitWindow">
           <RowGrid>
             <Row icon="settings" title="Settings" onClick={() => router.push('/settings')} />
-            {!publicMode && <Row icon="x" title="Sign out" onClick={() => void leave()} />}
+            {signedIn && <Row icon="x" title="Sign out" onClick={() => void leave()} />}
           </RowGrid>
           <CardError error={signOutError} />
         </Card>

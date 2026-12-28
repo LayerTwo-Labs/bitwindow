@@ -4,7 +4,7 @@ import type { DescService } from '@bufbuild/protobuf';
 import { createClient, createRouterTransport, type Client, type Transport } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { gatewayUrl, publicMode } from '@/lib/mode';
@@ -102,6 +102,18 @@ function PublicRpcProvider({ children }: { children: ReactNode }) {
 }
 
 /** The passkey session of public mode. Throws in node mode. */
+function usePublicSignedIn(): boolean {
+  const session = usePublicSession();
+  return useSyncExternalStore(
+    session.subscribe,
+    () => session.snapshot().status === 'open',
+    () => false,
+  );
+}
+
+/** True while the user can sign out: always in node mode, with an open vault in public mode. */
+export const useSignedIn: () => boolean = publicMode ? usePublicSignedIn : () => true;
+
 export function usePublicSession(): PublicSession {
   const session = useContext(PublicSessionContext);
   if (!session) {

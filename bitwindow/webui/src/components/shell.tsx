@@ -36,6 +36,7 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { useTrackHistory } from '@/lib/history-depth';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
@@ -52,6 +53,16 @@ import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 export function Shell({ children }: { children: ReactNode }) {
+  return publicMode ? (
+    <Suspense>
+      <PublicShell>{children}</PublicShell>
+    </Suspense>
+  ) : (
+    <NodeSessionGate>{children}</NodeSessionGate>
+  );
+}
+
+function NodeSessionGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const signedIn = useSyncExternalStore(subscribeSession, hasSession, () => null);
   useEffect(() => {
@@ -75,6 +86,33 @@ function NodeShell({ children }: { children: ReactNode }) {
   useSyncStream();
   const { binaries, error } = useBinariesStream();
   useNotificationStream();
+  const wallet = useNodeWallet();
+  return (
+    <MiningProvider>
+      <ModernLayout
+        path={path}
+        binaries={binaries}
+        state={nodeState(binaries, error)}
+        walletName={wallet.name}
+        walletAvatar={wallet.avatar}
+        walletItems={wallet.items}
+      >
+        <ConsolidationProvider>
+          <WalletGate path={path}>{children}</WalletGate>
+        </ConsolidationProvider>
+      </ModernLayout>
+      {wallet.dialogs}
+      <NotificationToasts />
+    </MiningProvider>
+  );
+}
+
+/** The frame of public mode: the server serves the chain, the browser wallet answers the wallet calls. */
+function PublicShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  useBalanceStream();
+  useSyncStream();
+  const { binaries, error } = useBinariesStream();
   const wallet = useNodeWallet();
   return (
     <MiningProvider>
@@ -269,21 +307,23 @@ function useNodeWallet(): {
     },
   }));
   if (unlocked) {
-    items.push(
-      { label: 'Create new wallet', onSelect: () => router.push(createWalletPath) },
-      { label: 'Generate wallet', onSelect: () => router.push(generateWalletPath) },
-      { label: 'Paste seed phrase', onSelect: () => router.push(pasteSeedPath) },
-      { label: 'Import descriptor', onSelect: () => setDialog('import') },
-    );
+    const actions: [WalletAction, WalletItem][] = [
+      ['create', { label: 'Create new wallet', onSelect: () => router.push(createWalletPath) }],
+      ['generate', { label: 'Generate wallet', onSelect: () => router.push(generateWalletPath) }],
+      ['pasteSeed', { label: 'Paste seed phrase', onSelect: () => router.push(pasteSeedPath) }],
+      ['importDescriptor', { label: 'Import descriptor', onSelect: () => setDialog('import') }],
+    ];
+    items.push(...actions.filter(([action]) => walletActionInMode(action)).map(([, item]) => item));
   }
-  if (unlocked && encrypted) {
+  const encryption = walletActionInMode('encryption');
+  if (encryption && unlocked && encrypted) {
     items.push(
       { label: 'Lock Wallet', onSelect: () => void lock() },
       { label: 'Change Password', onSelect: () => setDialog('change') },
       { label: 'Remove Encryption', onSelect: () => setDialog('remove') },
     );
   }
-  if (unlocked && !encrypted) {
+  if (encryption && unlocked && !encrypted) {
     items.push({ label: 'Encrypt Wallet', onSelect: () => setDialog('encrypt') });
   }
   const close = () => setDialog(null);
