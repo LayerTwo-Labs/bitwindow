@@ -381,8 +381,9 @@ describe('RemoteEnforcerDialog', () => {
   it('shows the endpoint and saves a new URL', async () => {
     const onClose = vi.fn();
     const calls = setup(<RemoteEnforcerDialog onClose={onClose} />);
+    expect(screen.getByRole('region', { name: 'Remote Enforcer' })).toBeTruthy();
     expect(await screen.findByText('https://default:1')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Use default' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Use Default' }) as HTMLButtonElement).disabled).toBe(true);
     type('New URL', 'https://mine:2');
     press('Save');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -397,11 +398,11 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit wallet' });
-    expect((within(dialog).getByRole('button', { name: 'Delete wallet' }) as HTMLButtonElement).disabled).toBe(false);
-    type('Wallet name', 'Savings');
+    const step = screen.getByRole('region', { name: 'Edit Wallet' });
+    expect(within(step).getByRole('button', { name: 'Delete Wallet' })).toBeTruthy();
+    type('Wallet Name', 'Savings');
     press('Save');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit Wallet' })).toBeNull());
     expect(signed(calls, 'updateWalletMetadata')).toEqual([
       { method: 'updateWalletMetadata', body: { id: 'w1', name: 'Savings' } },
     ]);
@@ -411,15 +412,15 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />, { picture: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit wallet' });
-    expect(within(dialog).getByText('Set your own picture avatar to remember this wallet by.')).toBeTruthy();
+    const step = screen.getByRole('region', { name: 'Edit Wallet' });
+    expect(within(step).getByText('Your own picture for this wallet')).toBeTruthy();
     await waitFor(() => expect(signed(calls, 'getWalletPicture')).not.toHaveLength(0));
-    await waitFor(() => expect(dialog.innerHTML).toContain('data:image/png;base64,iVBORw=='));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
-    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
-    expect(dialog.innerHTML).not.toContain('data:image/png');
+    await waitFor(() => expect(step.innerHTML).toContain('data:image/png;base64,iVBORw=='));
+    fireEvent.click(within(step).getByRole('button', { name: 'Remove Picture' }));
+    expect(within(step).queryByRole('button', { name: 'Remove Picture' })).toBeNull();
+    expect(step.innerHTML).not.toContain('data:image/png');
     press('Save');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit Wallet' })).toBeNull());
     expect(signed(calls, 'updateWalletMetadata')).toEqual([
       { method: 'updateWalletMetadata', body: { id: 'w1', name: 'Main', removePicture: true } },
     ]);
@@ -429,7 +430,8 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Remove' })).toBeNull();
+    const step = screen.getByRole('region', { name: 'Edit Wallet' });
+    expect(within(step).queryByRole('button', { name: 'Remove Picture' })).toBeNull();
     expect(signed(calls, 'getWalletPicture')).toEqual([]);
   });
 
@@ -437,12 +439,22 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    press('Delete wallet');
-    const dialog = screen.getByRole('dialog', { name: 'Delete Main?' });
-    await waitFor(() => expect(dialog.textContent).toContain('Main holds'));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete wallet' }));
+    press('Delete Wallet');
+    const panel = screen.getByRole('region', { name: 'Delete Main?' });
+    await waitFor(() => expect(panel.textContent).toContain('Main holds'));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Delete Wallet' }));
     await waitFor(() => expect(signed(calls, 'deleteWallet')).toHaveLength(1));
     expect(signed(calls, 'deleteWallet')[0].body).toEqual({ id: 'w1' });
+  });
+
+  it('opens Change Password over the section, and goes back to it', async () => {
+    nav.section = 'wallet';
+    setup(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Password' }));
+    const panel = screen.getByRole('region', { name: 'Change Password' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('region', { name: 'Change Password' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Wallet' })).toBeTruthy();
   });
 
   it('downloads a backup', async () => {
@@ -453,9 +465,9 @@ describe('Wallet', () => {
     const calls = setup(<Settings />);
     expect(await screen.findByText(/^Active · 1\./)).toBeTruthy();
     press('Create Backup');
-    expect(screen.getByText('Backup your wallet')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Backup Your Wallet' })).toBeTruthy();
     press('Create Backup');
-    expect(await screen.findByText('Backup complete!')).toBeTruthy();
+    expect(await screen.findByText('Backup Complete!')).toBeTruthy();
     expect(created).toHaveBeenCalled();
     expect(signed(calls, 'createBackup')).toHaveLength(1);
   });
@@ -497,10 +509,10 @@ describe('Reset', () => {
       },
     ]);
     failNext = true;
-    press('Reset 2 items');
-    expect(await screen.findByText(/wallet is locked/)).toBeTruthy();
+    press('Reset 2 Items');
+    expect(await screen.findByText(/wallet is locked/i)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(false);
-    await act(async () => press('Reset 2 items'));
+    await act(async () => press('Reset 2 Items'));
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Stopping binaries...')).toBeTruthy();

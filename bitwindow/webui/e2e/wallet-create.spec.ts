@@ -155,12 +155,12 @@ test('a public descriptor imports as a watch-only wallet with its balance', asyn
 
   try {
     await pick(page, 'Import descriptor');
-    const dialog = page.getByRole('dialog', { name: 'Import descriptor' });
+    const dialog = page.getByRole('region', { name: 'Import Descriptor' });
     await dialog.getByLabel('Descriptor').fill(typo);
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dialog.getByText('The descriptor checksum is wrong. Check the descriptor for a typo.')).toBeVisible();
     await noOverflow(page);
-    await inView(page, dialog.getByRole('button', { name: 'Import file' }));
+    await inView(page, dialog.getByRole('button', { name: /^Import File/ }));
 
     await dialog.getByLabel('Descriptor').fill(descriptor);
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();

@@ -52,7 +52,7 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
   let locked = false;
   try {
     await pick(page, 'Change Password');
-    let dialog = page.getByRole('dialog', { name: 'Change Encryption Password' });
+    const dialog = page.getByRole('region', { name: 'Change Password' });
     await dialog.getByLabel('Current Encryption Password').fill('wrong password');
     await dialog.getByLabel('New Encryption Password', { exact: true }).fill(next);
     await dialog.getByLabel('Confirm New Encryption Password').fill(next);
@@ -64,8 +64,6 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
     current = next;
 
     await pick(page, 'Lock Wallet');
-    dialog = page.getByRole('dialog', { name: 'Lock Wallet' });
-    await dialog.getByRole('button', { name: 'Lock' }).click();
     await expect(page.getByRole('heading', { name: 'Unlock Your Wallet' })).toBeVisible();
     locked = true;
 

@@ -109,7 +109,7 @@ const of = (calls: Call[], method: string) => calls.filter((c) => c.method === m
 
 async function openRestore() {
   fireEvent.click(await screen.findByRole('button', { name: 'Restore from Backup' }));
-  expect(screen.getByRole('heading', { name: 'Restore from backup' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Restore from Backup' })).toBeTruthy();
 }
 
 async function pickFile(container: HTMLElement, name = 'bitwindow-backup.zip') {
@@ -119,7 +119,7 @@ async function pickFile(container: HTMLElement, name = 'bitwindow-backup.zip') {
   expect(await screen.findByText(name)).toBeTruthy();
 }
 
-const restoreButton = () => screen.getByRole('button', { name: 'Restore selected backup' }) as HTMLButtonElement;
+const restoreButton = () => screen.getByRole('button', { name: 'Restore Selected Backup' }) as HTMLButtonElement;
 
 describe('Restore from backup', () => {
   it('adds the wallets of an encrypted file, and asks again after a wrong backup password', async () => {
@@ -129,18 +129,17 @@ describe('Restore from backup', () => {
     await pickFile(view.container);
     fireEvent.click(restoreButton());
 
-    const dialog = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
+    const dialog = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });
     expect(dialog.textContent).toContain('bitwindow-backup.zip');
-    expect(screen.getByText('Validating backup file')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'nope' } });
+    fireEvent.change(within(dialog).getByPlaceholderText('Enter wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
-    const again = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
+    const again = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });
     await waitFor(() => expect(again.textContent).toContain('Incorrect password. Please try again.'));
-    fireEvent.change(within(again).getByLabelText('Password'), { target: { value: backupPassword } });
+    fireEvent.change(within(again).getByPlaceholderText('Enter wallet password'), { target: { value: backupPassword } });
     fireEvent.click(within(again).getByRole('button', { name: 'Restore' }));
 
     expect(await screen.findByText('Restored the backup. Your other wallets stay.')).toBeTruthy();
-    expect(screen.getByText('Adding the wallets of the backup')).toBeTruthy();
+    expect(screen.getByText('Adding the Wallets of the Backup')).toBeTruthy();
     expect(of(calls, 'validateBackup')).toEqual([
       { method: 'validateBackup', filename: 'bitwindow-backup.zip' },
     ]);
@@ -155,17 +154,17 @@ describe('Restore from backup', () => {
     fireEvent.click(restoreButton());
     expect(await screen.findByText('Restore failed: open zip: not a valid zip file')).toBeTruthy();
     expect(of(calls, 'restoreBackup')).toEqual([]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Encrypted Wallet Backup' })).toBeNull();
   });
 
-  it('keeps the form when the backup password dialog closes', async () => {
+  it('keeps the form when the backup password dialog goes back', async () => {
     const { calls, view } = setup();
     await openRestore();
     await pickFile(view.container);
     fireEvent.click(restoreButton());
-    const dialog = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('heading', { name: 'Restore from backup' })).toBeTruthy();
+    const dialog = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Restore from Backup' })).toBeTruthy();
     expect(of(calls, 'restoreBackup')).toEqual([]);
   });
 
@@ -175,7 +174,7 @@ describe('Restore from backup', () => {
     await pickFile(view.container, 'wallet.json');
     fireEvent.click(restoreButton());
     expect(await screen.findByText('Restored the backup. Your other wallets stay.')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Encrypted Wallet Backup' })).toBeNull();
     expect(of(calls, 'restoreBackup')).toEqual([
       { method: 'restoreBackup', password: '', filename: 'wallet.json' },
     ]);
@@ -184,24 +183,24 @@ describe('Restore from backup', () => {
   it('restores a local backup with its password through the stream', async () => {
     const { calls, onUnauth } = setup();
     await openRestore();
-    const local = await screen.findByRole('button', { name: /17 Dec 09:30/ });
+    const local = await screen.findByRole('option', { name: /17 Dec 09:30/ });
     expect(local.textContent).toContain('Bitcoin Core');
     expect(local.textContent).toContain('Thunder');
     expect(local.textContent).toContain('pending');
-    const broken = screen.getByRole('button', { name: /broken/ }) as HTMLButtonElement;
-    expect(broken.disabled).toBe(true);
+    const broken = screen.getByRole('option', { name: /broken/ });
+    expect(within(broken).queryByRole('button')).toBeNull();
     expect(broken.textContent).toContain('wallet.json is missing');
-    fireEvent.click(local);
-    expect(local.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(local).getByRole('button'));
+    expect(local.getAttribute('aria-selected')).toBe('true');
     fireEvent.click(restoreButton());
 
-    const dialog = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
+    const dialog = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });
     expect(dialog.textContent).toContain('17 Dec 09:30');
-    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'nope' } });
+    fireEvent.change(within(dialog).getByPlaceholderText('Enter wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
-    const again = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
+    const again = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });
     await waitFor(() => expect(again.textContent).toContain('Incorrect password. Please try again.'));
-    fireEvent.change(within(again).getByLabelText('Password'), { target: { value: backupPassword } });
+    fireEvent.change(within(again).getByPlaceholderText('Enter wallet password'), { target: { value: backupPassword } });
     fireEvent.click(within(again).getByRole('button', { name: 'Restore' }));
 
     expect(await screen.findByText('Wallet restored successfully!')).toBeTruthy();

@@ -2,13 +2,12 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Field, FieldPair } from '@/components/modern/field';
+import { PanelLayer } from '@/components/modern/layer';
 import { Panel } from '@/components/modern/page';
 import { Button, CardError, FormError, Row, Toggle, ValueRow } from '@/components/modern/parts';
 import { useSettingsAsk } from '@/components/settings';
-import { Button as UiButton, DetailLine, FieldLabel, InlineError, TextInput } from '@/components/ui';
 import { NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { remoteEnforcerEditable, type SoftFork, softForkStatus, softForks } from '@/lib/overview';
 import { keys, useBinaries, useNodeMode, useSync } from '@/lib/queries';
@@ -53,34 +52,12 @@ function useRemoteEnforcer(onSaved: () => void) {
   };
 }
 
-/** Shows the remote enforcer endpoint, and sets or clears the user URL. */
+/** The remote enforcer panel at the right of the window, for a page with no panel column. */
 export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
-  const r = useRemoteEnforcer(onClose);
   return (
-    <Dialog title="Remote enforcer" onClose={onClose} onSubmit={() => void r.set(r.url)} closable={!r.busy} className="w-[480px]">
-      <div className="rounded-control bg-chip px-3 py-[13px]">
-        <DetailLine label="Endpoint" value={<span className="font-mono break-all">{r.endpoint ? r.endpoint : 'None'}</span>} />
-      </div>
-      <div>
-        <FieldLabel htmlFor="remote-enforcer-url">New URL</FieldLabel>
-        <TextInput
-          id="remote-enforcer-url"
-          placeholder="https://host:port"
-          value={r.url}
-          readOnly={r.busy}
-          onChange={(e) => r.setUrl(e.target.value)}
-        />
-      </div>
-      <InlineError>{r.error}</InlineError>
-      <div className="flex justify-end gap-2">
-        <UiButton variant="secondary" disabled={!r.isOverride || r.busy} onClick={() => void r.set('')}>
-          Use default
-        </UiButton>
-        <UiButton type="submit" busy={r.busy}>
-          Save
-        </UiButton>
-      </div>
-    </Dialog>
+    <PanelLayer>
+      <RemoteEnforcerPanel onClose={onClose} />
+    </PanelLayer>
   );
 }
 

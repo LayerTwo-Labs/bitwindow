@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletGate } from '@/components/shell';
 import {
-  ChangePasswordDialog,
-  EncryptWalletDialog,
-  LockWalletDialog,
-  RemoveEncryptionDialog,
+  ChangePasswordPanel,
+  EncryptWalletPanel,
+  RemoveEncryptionStep,
   UnlockWallet,
+  useLockWallet,
 } from '@/components/wallet-encryption';
 import { useBalanceStream } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
@@ -47,11 +47,11 @@ function setup(ui: ReactNode, password = 'pass', state = WalletState.UNLOCKED) {
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-describe('EncryptWalletDialog', () => {
+describe('EncryptWalletPanel', () => {
   it('checks the fields, then encrypts', async () => {
     const onClose = vi.fn();
-    const calls = setup(<EncryptWalletDialog onClose={onClose} />);
-    expect(screen.getByRole('dialog', { name: 'Encrypt Wallet' }).textContent).toContain(
+    const calls = setup(<EncryptWalletPanel onClose={vi.fn()} onBack={onClose} />);
+    expect(screen.getByRole('region', { name: 'Encrypt Wallet' }).textContent).toContain(
       'You will need to enter this password every time you start BitWindow.',
     );
     press('Encrypt Wallet');
@@ -67,10 +67,10 @@ describe('EncryptWalletDialog', () => {
   });
 });
 
-describe('ChangePasswordDialog', () => {
+describe('ChangePasswordPanel', () => {
   it('sends the old password and names a wrong one', async () => {
     const onClose = vi.fn();
-    const calls = setup(<ChangePasswordDialog onClose={onClose} />);
+    const calls = setup(<ChangePasswordPanel onClose={onClose} />);
     type('Current Encryption Password', 'pass');
     type('New Encryption Password', 'pass');
     type('Confirm New Encryption Password', 'pass');
@@ -89,10 +89,10 @@ describe('ChangePasswordDialog', () => {
   });
 });
 
-describe('RemoveEncryptionDialog', () => {
-  it('asks for the password and removes the encryption', async () => {
+describe('RemoveEncryptionStep', () => {
+  it('asks for the password, removes the encryption and shows the done step', async () => {
     const onClose = vi.fn();
-    const calls = setup(<RemoveEncryptionDialog onClose={onClose} />);
+    const calls = setup(<RemoveEncryptionStep onClose={onClose} />);
     press('Remove Encryption');
     expect(screen.getByText('Please enter your password')).toBeTruthy();
     type('Current Password', 'nope');
@@ -100,18 +100,27 @@ describe('RemoveEncryptionDialog', () => {
     expect(await screen.findByText('Incorrect password')).toBeTruthy();
     type('Current Password', 'pass');
     press('Remove Encryption');
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByRole('heading', { name: 'Encryption Removed' })).toBeTruthy();
+    press('Continue');
+    expect(onClose).toHaveBeenCalled();
     expect(calls[1]).toEqual({ method: 'remove', body: { password: 'pass' } });
   });
 });
 
-describe('LockWalletDialog', () => {
-  it('locks the wallet', async () => {
-    const onClose = vi.fn();
-    const calls = setup(<LockWalletDialog onClose={onClose} />);
+function LockButton() {
+  const lock = useLockWallet();
+  return (
+    <button type="button" onClick={() => void lock()}>
+      Lock
+    </button>
+  );
+}
+
+describe('useLockWallet', () => {
+  it('locks the wallet with no question', async () => {
+    const calls = setup(<LockButton />);
     press('Lock');
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls).toEqual([{ method: 'lock', body: {} }]);
+    await waitFor(() => expect(calls).toEqual([{ method: 'lock', body: {} }]));
   });
 });
 
@@ -183,21 +192,16 @@ describe('useBalanceStream', () => {
 
 describe('password toggles', () => {
   it.each([
-    ['Encrypt Wallet', <EncryptWalletDialog key="e" onClose={vi.fn()} />, 2],
-    ['Change Encryption Password', <ChangePasswordDialog key="c" onClose={vi.fn()} />, 3],
-    ['Remove Encryption', <RemoveEncryptionDialog key="r" onClose={vi.fn()} />, 1],
+    ['Encrypt Wallet', <EncryptWalletPanel key="e" onClose={vi.fn()} />, 2],
+    ['Change Password', <ChangePasswordPanel key="c" onClose={vi.fn()} />, 3],
+    ['Remove Encryption', <RemoveEncryptionStep key="r" onClose={vi.fn()} />, 1],
   ])('%s has a hidden field with a toggle for each password', (_, ui, count) => {
     setup(ui);
     expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(count);
   });
 
-  it('the unlock page has a toggle, and the lock dialog has none', () => {
-    setup(
-      <>
-        <UnlockWallet />
-        <LockWalletDialog onClose={vi.fn()} />
-      </>,
-    );
+  it('the unlock page has a toggle', () => {
+    setup(<UnlockWallet />);
     expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(1);
   });
 });
