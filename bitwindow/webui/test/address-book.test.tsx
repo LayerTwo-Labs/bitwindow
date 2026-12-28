@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AddressBookButton, AddressBookPage, SaveToBookDialog, SaveToBookPanel } from '@/components/address-book';
+import { AddressBookPage, SaveToBookPanel } from '@/components/address-book';
 import {
   type AddressBookEntry,
   AddressBookEntrySchema,
@@ -237,67 +237,6 @@ describe('SaveToBookPanel', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await within(form).findByText('Failed to save address: bitwindowd is busy')).toBeTruthy();
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls[1].request).toMatchObject({ label: 'New', address: 'bcrt1qnew', direction: Direction.SEND });
-  });
-});
-
-describe('AddressBookButton', () => {
-  function Field({ entries, address }: { entries: AddressBookEntry[]; address: string }) {
-    return <AddressBookButton entries={entries} address={address} onPick={onPick} onSave={onSave} />;
-  }
-  const onPick = vi.fn();
-  const onSave = vi.fn();
-
-  it('picks a send entry', () => {
-    render(<Field entries={book.slice(0, 2)} address="" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
-    expect((screen.getByRole('menuitem', { name: 'Save to address book' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Pick from address book' }));
-    const menu = screen.getByRole('menu', { name: 'Address Book' });
-    fireEvent.click(within(menu).getByRole('menuitem', { name: /Bob/ }));
-    expect(onPick).toHaveBeenCalledWith(book[1]);
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-
-  it('shows an empty book', () => {
-    render(<Field entries={[]} address="" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Pick from address book' }));
-    expect((screen.getByRole('menuitem', { name: 'No Addresses Saved' }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('saves only an address that the book does not hold', () => {
-    const { rerender } = render(<Field entries={book} address="bcrt1qbob" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
-    expect((screen.getByRole('menuitem', { name: 'Save to address book' }) as HTMLButtonElement).disabled).toBe(true);
-    rerender(<Field entries={book} address="bcrt1qnew" />);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to address book' }));
-    expect(onSave).toHaveBeenCalled();
-  });
-
-  it('closes on Escape and on an outside click', () => {
-    render(<Field entries={book} address="" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-});
-
-describe('SaveToBookDialog', () => {
-  it('saves the address as a send entry', async () => {
-    const onClose = vi.fn();
-    const calls = renderWith(<SaveToBookDialog address="bcrt1qnew" onClose={onClose} />, []);
-    const dialog = screen.getByRole('dialog', { name: 'Save to Address Book' });
-    expect((within(dialog).getByLabelText('Address') as HTMLInputElement).readOnly).toBe(true);
-    expect((within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'New' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('Failed to save address: bitwindowd is busy')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls[1].request).toMatchObject({ label: 'New', address: 'bcrt1qnew', direction: Direction.SEND });
   });

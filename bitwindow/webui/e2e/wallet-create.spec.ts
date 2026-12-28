@@ -133,10 +133,10 @@ test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page 
 
     const back = (await call<{ address: string }>(page, session, 'GetNewAddress', { walletId: before })).address;
     await page.goto('/send');
-    await page.getByLabel('Address 1').fill(back);
-    await page.getByLabel('Amount 1').fill('0.05');
-    await page.getByRole('button', { name: 'Create Transaction' }).click();
-    await expect(page.getByText(/^Sent\. TXID/)).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('region', { name: 'Send' }).getByLabel('To', { exact: true }).fill(back);
+    await page.getByRole('region', { name: 'Send' }).getByLabel('Amount', { exact: true }).fill('0.05');
+    await page.getByRole('region', { name: 'Send' }).getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByText(/^Sent .+ to/)).toBeVisible({ timeout: 30_000 });
     mine();
     await expect.poll(() => balanceSats(page, session), { timeout: 60_000 }).toBeLessThan(5_000_000);
   } finally {

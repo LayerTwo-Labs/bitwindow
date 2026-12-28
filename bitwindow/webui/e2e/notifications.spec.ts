@@ -76,9 +76,9 @@ test('a send shows a toast and a bell entry, and the stream adds the server even
   await closePanel(page);
 
   await page.goto('/send');
-  await page.getByLabel('Address 1').fill(await newAddress(page, token));
-  await page.getByLabel('Amount 1').fill('0.0001');
-  const create = page.getByRole('button', { name: 'Create Transaction' });
+  await page.getByRole('region', { name: 'Send' }).getByLabel('To', { exact: true }).fill(await newAddress(page, token));
+  await page.getByRole('region', { name: 'Send' }).getByLabel('Amount', { exact: true }).fill('0.0001');
+  const create = page.getByRole('region', { name: 'Send' }).getByRole('button', { name: 'Send', exact: true });
   await expect(create).toBeEnabled({ timeout: 30_000 });
   await create.click();
 
