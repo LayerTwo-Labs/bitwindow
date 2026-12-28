@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Button, cx } from '@/components/ui';
+import { cx } from '@/components/ui';
 
 /** The keys of the board: printable ASCII from ! to z, 90 characters. */
 export const entropyKeyboardChars =
@@ -39,12 +39,10 @@ export function EntropyKeyboard({
   onType,
   caption,
   layout,
-  onShuffle,
 }: {
   onType: (char: string) => void;
   caption: string;
   layout: string[];
-  onShuffle: () => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const held = useRef<string | null>(null);
@@ -90,12 +88,7 @@ export function EntropyKeyboard({
   };
 
   return (
-    <div className="relative rounded-card border border-line bg-chip p-2">
-      <div className="absolute top-2 right-2 hidden lg:block">
-        <Button variant="secondary" className="h-7 px-3 text-[12px]" onClick={onShuffle}>
-          Shuffle
-        </Button>
-      </div>
+    <div className="rounded-[14px] bg-canvas p-2">
       <div
         data-testid="mouse-entropy-pad"
         className="mx-auto grid max-w-[476px] touch-none grid-cols-10 gap-1 select-none"
@@ -110,8 +103,8 @@ export function EntropyKeyboard({
             key={char}
             data-entropy-key={char}
             className={cx(
-              'flex aspect-square items-center justify-center rounded-small font-mono text-[13px]',
-              char === hovered ? 'bg-accent text-surface' : 'bg-surface',
+              'flex aspect-square items-center justify-center rounded-[4px] font-mono text-[13px]',
+              char === hovered ? 'bg-ink text-surface' : 'bg-surface',
             )}
           >
             {char}

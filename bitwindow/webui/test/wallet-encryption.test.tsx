@@ -14,7 +14,8 @@ import {
 import { useBalanceStream } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => '/' }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
 
 afterEach(cleanup);
 
@@ -117,13 +118,15 @@ describe('LockWalletDialog', () => {
 describe('UnlockWallet', () => {
   it('clears a wrong password and unlocks with the right one', async () => {
     const calls = setup(<UnlockWallet />);
-    expect(screen.getByText('Decrypt Your Wallet')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Unlock Your Wallet' })).toBeTruthy();
+    press('Unlock');
+    expect(screen.getByText('Please enter your password')).toBeTruthy();
     type('Password', 'nope');
-    press('Decrypt Wallet');
+    press('Unlock');
     expect(await screen.findByText('Incorrect password. Please try again.')).toBeTruthy();
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
     type('Password', 'pass');
-    press('Decrypt Wallet');
+    press('Unlock');
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[1]).toEqual({ method: 'unlock', body: { password: 'pass' } });
   });
@@ -132,15 +135,17 @@ describe('UnlockWallet', () => {
 describe('WalletGate', () => {
   it('shows the unlock page while the wallet is locked', async () => {
     setup(<WalletGate path="/">page</WalletGate>, 'pass', WalletState.LOCKED);
-    expect(await screen.findByText('Decrypt Your Wallet')).toBeTruthy();
+    expect(await screen.findByText('Unlock Your Wallet')).toBeTruthy();
     expect(screen.queryByText('page')).toBeNull();
   });
 
   it('shows the no wallet card, but not on the setup pages', async () => {
     setup(<WalletGate path="/">page</WalletGate>, 'pass', WalletState.NO_WALLET);
-    expect(await screen.findByText('You need a wallet to send and receive')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Generate wallet' }).getAttribute('href')).toBe('/wallet/generate');
-    expect(screen.getByRole('link', { name: 'Paste seed phrase' }).getAttribute('href')).toBe('/wallet/paste-seed');
+    expect(await screen.findByText('You Need a Wallet to Send and Receive')).toBeTruthy();
+    press('Generate Wallet New seed phrase');
+    expect(push).toHaveBeenLastCalledWith('/wallet/generate');
+    press('Paste Seed Phrase 12 or 24 words');
+    expect(push).toHaveBeenLastCalledWith('/wallet/paste-seed');
     cleanup();
     setup(<WalletGate path="/wallet/generate">page</WalletGate>, 'pass', WalletState.NO_WALLET);
     expect(await screen.findByText('page')).toBeTruthy();
@@ -172,7 +177,7 @@ describe('useBalanceStream', () => {
         </WalletGate>
       </RpcProvider>,
     );
-    await waitFor(() => expect(screen.getByText('Decrypt Your Wallet')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Unlock Your Wallet')).toBeTruthy());
   });
 });
 
@@ -186,13 +191,13 @@ describe('password toggles', () => {
     expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(count);
   });
 
-  it('the unlock page and the lock dialog have no toggle, as in BitWindow', () => {
+  it('the unlock page has a toggle, and the lock dialog has none', () => {
     setup(
       <>
         <UnlockWallet />
         <LockWalletDialog onClose={vi.fn()} />
       </>,
     );
-    expect(screen.queryByRole('button', { name: 'Show password' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(1);
   });
 });
