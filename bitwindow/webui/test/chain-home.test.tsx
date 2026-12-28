@@ -1,0 +1,173 @@
+import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { useQueryClient } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { type ReactNode, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChainOverview } from '@/components/chain';
+import { DrivechainEventKind, DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
+import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
+import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
+import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { keys } from '@/lib/queries';
+import { RpcProvider } from '@/lib/rpc';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/chain',
+  useSearchParams: () => new URLSearchParams('name=thunder'),
+}));
+vi.mock('@/components/sidechain-move', () => ({
+  MovePanel: ({ slot, withdraw }: { slot: number; withdraw: boolean }) => (
+    <section aria-label="Move">{`slot ${slot} ${withdraw ? 'withdraw' : 'deposit'}`}</section>
+  ),
+}));
+
+afterEach(cleanup);
+
+const now = Math.floor(Date.now() / 1000);
+
+function Binaries({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() =>
+    queryClient.setQueryData(keys.binaries, [
+      create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', slot: 9, connected: true }),
+    ]),
+  );
+  return children;
+}
+
+function renderHome({ sendFails = false, lookup = 'found' }: { sendFails?: boolean; lookup?: 'found' | 'missing' | 'fails' } = {}) {
+  const transfers: { address: string; amountSats: bigint }[] = [];
+  const transport = createRouterTransport(({ service }) => {
+    service(WalletManagerService, {
+      getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w1' }),
+      listWallets: () => ({ activeWalletId: 'w1', wallets: [] }),
+      listSidechainDeposits: () => ({ deposits: [] }),
+    });
+    service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
+    service(ThunderService, {
+      getBalance: () => ({ availableSats: 50_000_000n, totalSats: 51_000_000n }),
+      listWalletTransactions: () => ({
+        tipHeight: 20,
+        transactions: [
+          { txid: 'a'.repeat(64), valueSats: 3_000_000n, blockHeight: 20, blockTime: BigInt(now - 600), confirmed: true },
+          { txid: 'b'.repeat(64), valueSats: -2_001_000n, feeSats: 1000n },
+        ],
+      }),
+      getPendingWithdrawalBundle: () => ({ bundleJson: '' }),
+      getNewAddress: () => ({ address: 'thunderaddr1' }),
+      transfer: (req) => {
+        if (sendFails) {
+          throw new Error('no coins');
+        }
+        transfers.push({ address: req.address, amountSats: req.amountSats });
+        return { txid: 'c'.repeat(64) };
+      },
+    });
+    service(ExplorerService, {
+      getOverview: () => ({ blocks: [] }),
+      getTransaction: () => {
+        if (lookup === 'missing') {
+          throw new ConnectError('Thunder holds no transaction', Code.NotFound);
+        }
+        if (lookup === 'fails') {
+          throw new ConnectError('explorer is down', Code.Unavailable);
+        }
+        return {};
+      },
+    });
+    service(DrivechainService, {
+      listDrivechainActivity: () => ({
+        events: [
+          { kind: DrivechainEventKind.DEPOSIT, slot: 9, sidechainName: 'Thunder', amountSatoshi: 75_000_000n, blockHeight: 300, blockHash: 'h1', blockTime: BigInt(now - 120) },
+          { kind: DrivechainEventKind.DEPOSIT, slot: 2, sidechainName: 'BitNames', amountSatoshi: 1n, blockHeight: 301 },
+        ],
+      }),
+    });
+  });
+  render(
+    <RpcProvider transport={transport} bitwindowdTransport={transport}>
+      <Binaries>
+        <ChainOverview name="thunder" />
+      </Binaries>
+    </RpcProvider>,
+  );
+  return transfers;
+}
+
+describe('ChainOverview', () => {
+  it('shows a transaction that the node does not index with no error', async () => {
+    renderHome({ lookup: 'missing' });
+    const side = screen.getByRole('complementary', { name: 'Side' });
+    await waitFor(() => expect(within(side).getByText('Received')).toBeTruthy());
+    // A failed read shows its error after the one retry, 1 s later.
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(within(side).queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the error of a failed transaction lookup', async () => {
+    renderHome({ lookup: 'fails' });
+    const side = screen.getByRole('complementary', { name: 'Side' });
+    await waitFor(() => expect(within(side).getByRole('alert').textContent).toContain('Explorer is down'), { timeout: 4000 });
+  });
+
+  it('shows the balance, the drivechain events of the slot and the activity', async () => {
+    renderHome();
+    await waitFor(() => expect(screen.getByText('0.5000,0000 ECX')).toBeTruthy());
+    expect(screen.getByText('50 000 000 szats')).toBeTruthy();
+    expect(screen.getByText('0.0100,0000 ECX pending')).toBeTruthy();
+    const side = screen.getByRole('complementary', { name: 'Side' });
+    await waitFor(() => expect(within(side).getByText('Received')).toBeTruthy());
+    expect(within(within(side).getByRole('region', { name: 'Pending' })).getByText('Sent')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('2 minutes ago')).toBeTruthy());
+    expect(screen.queryByText('BitNames')).toBeNull();
+  });
+
+  it('opens the receipt of a row', async () => {
+    renderHome();
+    const side = screen.getByRole('complementary', { name: 'Side' });
+    fireEvent.click(await within(side).findByText('Sent'));
+    const panel = screen.getByRole('complementary', { name: 'Panel' });
+    expect(within(panel).getByRole('heading', { name: 'Sent 0.0200,0000 ECX' })).toBeTruthy();
+    expect(within(panel).getByText('Waits for the next block')).toBeTruthy();
+  });
+
+  it('opens the receipt of a drivechain event and its block', async () => {
+    renderHome();
+    fireEvent.click(await screen.findByText('2 minutes ago'));
+    const panel = screen.getByRole('complementary', { name: 'Panel' });
+    expect(within(panel).getByRole('heading', { name: 'Deposit of 0.7500,0000 ECX' })).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'View in Explorer' }));
+    expect(push).toHaveBeenCalledWith('/explorer?block=h1');
+  });
+
+  it('sends Thunder coins through the wallet', async () => {
+    const transfers = renderHome();
+    await waitFor(() => expect(screen.getByText('0.5000,0000 ECX')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const panel = screen.getByRole('region', { name: 'Send' });
+    fireEvent.change(within(panel).getByLabelText('Amount'), { target: { value: '0.1' } });
+    fireEvent.change(within(panel).getByLabelText('To'), { target: { value: 'tx1to' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByText('Sent 0.1000,0000 ECX to')).toBeTruthy());
+    expect(transfers).toEqual([{ address: 'tx1to', amountSats: 10_000_000n }]);
+  });
+
+  it('shows a new Thunder address in Receive', async () => {
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Receive' }));
+    const panel = screen.getByRole('region', { name: 'Receive' });
+    await waitFor(() => expect(within(panel).getByRole('img', { name: 'QR code' })).toBeTruthy());
+    expect(within(panel).getByText('Send only Thunder coins to this address.')).toBeTruthy();
+  });
+
+  it('opens Move for the slot', async () => {
+    renderHome();
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    expect(screen.getByRole('region', { name: 'Move' }).textContent).toBe('slot 9 withdraw');
+  });
+});
