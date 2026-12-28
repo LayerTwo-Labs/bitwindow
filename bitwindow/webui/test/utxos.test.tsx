@@ -310,6 +310,25 @@ describe('UtxosPage', () => {
     expect(shownValue(panel, 'Deniability')).toBe('Active (1/3)');
   });
 
+  it('opens Deny in place of the panel of a coin with no denial, and goes back', async () => {
+    setup(coins, [outpoint(txC, 2)], false, {}, [{ output: `${txB}:1`, denialInfo: denial(1, 3) }]);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    open(row('Book name'));
+    expect(within(await panelOf('Book name')).queryByText('Deny')).toBeNull();
+    open(row('Frozen'));
+    expect(within(await panelOf('No label')).queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(within(await panelOf('No label')).getByText('Deny')).toBeTruthy();
+
+    open(row('first'));
+    fireEvent.click(within(await panelOf('first')).getByRole('button', { name: 'Deny' }));
+    const deny = await panelOf('Deny');
+    expect(within(deny).getByText('0.0005,0000 ECX')).toBeTruthy();
+    expect(within(deny).getByRole('button', { name: 'Start' })).toBeTruthy();
+    fireEvent.click(within(deny).getByRole('button', { name: 'Back' }));
+    expect(await panelOf('first')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Deny' })).toBeNull();
+  });
+
   it('opens the bucket menu of a bar', async () => {
     setup(coins, [outpoint(txC, 2)]);
     fireEvent.click(await screen.findByRole('button', { name: '< 0.001: 2 UTXOs' }));

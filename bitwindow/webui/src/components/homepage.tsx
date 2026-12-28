@@ -3,7 +3,7 @@
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsCard } from '@/components/coin-news';
-import { DeniabilityPage } from '@/components/deniability';
+import { DeniabilityCard } from '@/components/deniability';
 import { Dialog } from '@/components/dialog';
 import { GraffitiExplorer } from '@/components/graffiti';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
@@ -70,7 +70,7 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
     case 'mempool':
       return <MempoolCard />;
     case 'deniability':
-      return <DeniabilityPage className="h-[300px] flex-none" />;
+      return <DeniabilityCard className="flex-none" />;
     case 'sidechains_compact':
       return <SidechainsCompact />;
     case 'network_traffic':

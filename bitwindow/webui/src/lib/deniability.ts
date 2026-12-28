@@ -123,6 +123,59 @@ export function denialStatusWithHops(coin: DenialCoin): string {
   }
 }
 
+/** The state of a denial in the Modern look, such as "Active" or "No deniability". */
+export function denialStateText(coin: DenialCoin): string {
+  const status = denialStatus(coin);
+  return status === 'none' ? 'No deniability' : status === 'ongoing' ? 'Active' : denialStatusLabel[status];
+}
+
+/** True while the denial of the UTXO runs or waits. */
+export function denialRuns(coin: DenialCoin): boolean {
+  const status = denialStatus(coin);
+  return status === 'ongoing' || status === 'paused';
+}
+
+/** "1 hop", "3 hops". */
+export function hopsText(count: number): string {
+  return `${count} ${hopWord(count)}`;
+}
+
+/** True when the UTXO matches the lowercase query by output, state or denial ID. */
+export function denialMatches(coin: DenialCoin, query: string): boolean {
+  return (
+    coin.output.toLowerCase().includes(query) ||
+    denialStateText(coin).toLowerCase().includes(query) ||
+    `${coin.denial?.id ?? 0n}` === query
+  );
+}
+
+/** A delay as "2 days 3 hr", with no zero parts. */
+export function delayText(fields: DenialFields): string {
+  const n = (text: string) => parseWhole(text) ?? 0;
+  const [d, h, m] = [n(fields.days), n(fields.hours), n(fields.minutes)];
+  const parts = [
+    ...(d > 0 ? [`${d} ${d === 1 ? 'day' : 'days'}`] : []),
+    ...(h > 0 ? [`${h} hr`] : []),
+    ...(m > 0 ? [`${m} min`] : []),
+  ];
+  return parts.length === 0 ? '0 min' : parts.join(' ');
+}
+
+/** A set of defaults as "3 hops, up to 15 min". */
+export function defaultsText(fields: DenialFields): string {
+  return `${hopsText(hopsOf(fields.hops))}, up to ${delayText(fields)}`;
+}
+
+/** True when the fields hold exactly the defaults. */
+export function usesDefaults(fields: DenialFields, defaults: DenialFields): boolean {
+  return (
+    fields.hops === defaults.hops &&
+    fields.minutes === defaults.minutes &&
+    fields.hours === defaults.hours &&
+    fields.days === defaults.days
+  );
+}
+
 /** True when the user can pause, resume or cancel the denial from this UTXO. */
 export function denialCanControl(coin: DenialCoin): boolean {
   const status = denialStatus(coin);
