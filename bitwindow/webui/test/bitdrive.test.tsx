@@ -132,13 +132,6 @@ function renderPage(fake: Partial<Fake> = {}) {
   return state;
 }
 
-function phoneWidth() {
-  return vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-  );
-}
-
 async function pick(f: File) {
   const input = document.querySelector<HTMLInputElement>('input[type=file]');
   if (!input) {
@@ -149,8 +142,7 @@ async function pick(f: File) {
   });
 }
 
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const typeIn = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('bitdrive helpers', () => {
   it('format sizes like BitWindow', () => {
@@ -195,39 +187,44 @@ describe('bitdrive helpers', () => {
 describe('BitDrivePage', () => {
   it('stores text', async () => {
     const fake = renderPage();
-    expect(screen.getByRole('button', { name: /^Store on / }).hasAttribute('disabled')).toBe(true);
-    typeIn('Text to store', 'hello chain');
-    press(/^Store on /);
-    expect((await screen.findByRole('status')).textContent).toContain(`Transaction ID: ${'ab'.repeat(32)}`);
+    press('Store');
+    const panel = screen.getByRole('region', { name: 'Store' });
+    expect(within(panel).getByRole('button', { name: /^Store on / }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(panel).getByPlaceholderText('Write anything here...'), { target: { value: 'hello chain' } });
+    fireEvent.click(within(panel).getByRole('button', { name: /^Store on / }));
+    expect(await within(panel).findByText(/^Content stored on .*!$/)).toBeTruthy();
     expect(fake.stored).toHaveLength(1);
     const sent = fake.stored[0];
     expect(new TextDecoder().decode(sent.content)).toBe('hello chain');
     expect([sent.filename, sent.mimeType, sent.encrypt, sent.fee]).toEqual(['text.txt', 'text/plain', true, 1n]);
-    expect((screen.getByLabelText('Text to store') as HTMLTextAreaElement).value).toBe('');
+    expect(within(panel).getByPlaceholderText<HTMLTextAreaElement>('Write anything here...').value).toBe('');
   });
 
   it('stores a picked file with the advanced settings', async () => {
     const fake = renderPage();
+    press('Store');
+    const panel = screen.getByRole('region', { name: 'Store' });
+    fireEvent.click(within(panel).getByRole('tab', { name: /^File/ }));
+    expect(within(panel).getByText('No file selected')).toBeTruthy();
     await pick(new File([new Uint8Array(maxContentBytes + 1)], 'big.bin'));
-    expect(screen.getByText(fileSizeError)).toBeTruthy();
+    expect(within(panel).getByText(fileSizeError)).toBeTruthy();
 
-    typeIn('Text to store', 'dropped');
     await pick(new File([new Uint8Array([0, 255, 7])], 'photo.png'));
-    expect(screen.getByText('photo.png')).toBeTruthy();
-    expect((screen.getByLabelText('Text to store') as HTMLTextAreaElement).value).toBe('');
+    expect(within(panel).getByText('photo.png')).toBeTruthy();
 
-    press('Advanced settings');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Encrypt content (uses your wallet key)' }));
-    press('Raise fee rate');
-    press('Raise fee rate');
-    press('Lower fee rate');
-    expect((screen.getByLabelText('Fee rate (sat/vB)') as HTMLInputElement).value).toBe('2');
-    typeIn('Fee rate (sat/vB)', '0');
-    expect(screen.getByRole('button', { name: /^Store on / }).hasAttribute('disabled')).toBe(true);
-    typeIn('Fee rate (sat/vB)', '2');
+    fireEvent.click(within(within(panel).getByRole('switch', { name: 'Encrypt' })).getByRole('button'));
+    expect(within(panel).getByRole('switch', { name: 'Encrypt' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Raise the Fee Rate' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Raise the Fee Rate' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Lower the Fee Rate' }));
+    const fee = within(panel).getByLabelText<HTMLInputElement>(/^Fee Rate/);
+    expect(fee.value).toBe('2');
+    fireEvent.change(fee, { target: { value: '0' } });
+    expect(within(panel).getByRole('button', { name: /^Store on / }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(fee, { target: { value: '2' } });
 
-    press(/^Store on /);
-    await screen.findByRole('status');
+    fireEvent.click(within(panel).getByRole('button', { name: /^Store on / }));
+    await within(panel).findByText(/^Content stored on .*!$/);
     const sent = fake.stored[0];
     expect(Array.from(sent.content)).toEqual([0, 255, 7]);
     expect([sent.filename, sent.mimeType, sent.encrypt, sent.fee]).toEqual(['photo.png', 'application/png', false, 2n]);
@@ -252,64 +249,68 @@ describe('BitDrivePage', () => {
       ],
       contents: new Map([[2n, new Uint8Array([9, 8, 7])]]),
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'My Files' }));
-    const table = await screen.findByRole('table', { name: 'BitDrive files' });
-    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(3));
-    const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows[0].textContent).toContain('new.txt');
-    expect(rows[0].textContent).toContain(formatDay(day(9)));
-    expect(rows[0].textContent).toContain('2.0 KB');
-    expect(await screen.findByText('2 files downloaded, 1 pending')).toBeTruthy();
+    const list = await screen.findByRole('list', { name: 'My Files' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0].textContent).toContain('pending.txt');
+    expect(rows[0].textContent).toContain('Not downloaded');
+    expect(rows[1].textContent).toContain('new.txt');
+    expect(rows[1].textContent).toContain(formatDay(day(9)));
+    expect(rows[1].textContent).toContain('2.0 KB');
 
-    press('More actions');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Download all' }));
-    const download = screen.getByRole('dialog', { name: 'Download all' });
-    expect(download.textContent).toContain('1 pending file');
-    fireEvent.click(within(download).getByRole('button', { name: 'Download all' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(fake.downloads).toBe(1);
-    expect(await screen.findByText('3 files downloaded')).toBeTruthy();
+    press('Download All');
+    await waitFor(() => expect(fake.downloads).toBe(1));
+    await waitFor(() => expect(within(list).queryByText(/Not downloaded/)).toBeNull());
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Download All' }).hasAttribute('disabled')).toBe(true);
 
-    fireEvent.click(within(table).getByText('new.txt'));
-    const save = screen.getByRole('dialog', { name: 'Save File' });
+    fireEvent.click(within(list).getByText('new.txt'));
+    const save = screen.getByRole('region', { name: 'new.txt' });
+    expect(save.textContent).toContain('2.0 KB');
     fireEvent.click(within(save).getByRole('button', { name: 'Save File' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
     expect(fake.gets).toBe(1);
-    expect(click).toHaveBeenCalledTimes(1);
     const blob = created.mock.calls[0][0];
     expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual([9, 8, 7]);
   });
 
-  it('shows the empty files list and a phone list', async () => {
-    phoneWidth();
-    renderPage({ files: [file(1n, 'only.txt', day(3))] });
-    expect(screen.getByRole('heading', { name: /^Store Data on .* Forever$/ })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'How It Works' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'My Files' }));
-    const list = await screen.findByRole('list', { name: 'BitDrive files' });
-    expect(list.textContent).toContain('only.txt');
-    expect(screen.getByRole('button', { name: 'Download all' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(within(list).getByRole('button'));
-    expect(screen.getByRole('dialog', { name: 'Save File' })).toBeTruthy();
+  it('downloads one pending file from its row', async () => {
+    const fake = renderPage({
+      pending: [
+        {
+          $typeName: 'bitdrive.v1.PendingFile',
+          txid: 'ef'.repeat(32),
+          encrypted: false,
+          timestamp: 1,
+          fileType: 'txt',
+          filename: 'pending.txt',
+        },
+      ],
+    });
+    const list = await screen.findByRole('list', { name: 'My Files' });
+    fireEvent.click(await within(list).findByRole('button', { name: 'Download' }));
+    await waitFor(() => expect(fake.downloads).toBe(1));
   });
 
-  it('keeps the draft across tabs and scans again on a new indexed block', async () => {
+  it('keeps the draft across the store tabs and scans again on a new indexed block', async () => {
     const fake = renderPage();
-    typeIn('Text to store', 'draft');
-    fireEvent.click(screen.getByRole('tab', { name: 'My Files' }));
-    await screen.findByText('0 files downloaded');
+    press('Store');
+    const panel = screen.getByRole('region', { name: 'Store' });
+    fireEvent.change(within(panel).getByPlaceholderText('Write anything here...'), { target: { value: 'draft' } });
+    fireEvent.click(within(panel).getByRole('tab', { name: /^File/ }));
     await waitFor(() => expect(fake.scans).toBe(1));
     act(() => fake.tip('a'));
     act(() => fake.tip('b'));
     await waitFor(() => expect(fake.scans).toBe(2));
-    fireEvent.click(screen.getByRole('tab', { name: 'Store' }));
-    expect((screen.getByLabelText('Text to store') as HTMLTextAreaElement).value).toBe('draft');
+    press('Scan');
+    await waitFor(() => expect(fake.scans).toBe(3));
+    fireEvent.click(within(panel).getByRole('tab', { name: /^Text/ }));
+    expect(within(panel).getByPlaceholderText<HTMLTextAreaElement>('Write anything here...').value).toBe('draft');
   });
 
   it('shows the empty state', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: 'My Files' }));
     expect(await screen.findByText('No files downloaded yet')).toBeTruthy();
-    expect(screen.getByText('0 files downloaded')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download All' }).hasAttribute('disabled')).toBe(true);
   });
 });
