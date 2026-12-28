@@ -94,7 +94,7 @@ test('a phone opens the wallet menu and the node facts from the chain sheet', as
   await signIn(page);
   await page.getByRole('button', { name: 'Chains' }).click();
   await page.getByRole('dialog', { name: 'Chains' }).getByRole('button', { name: /^Node/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Node' }).getByText('Enforcer blocks')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Node' }).getByRole('button', { name: /^Bitcoin Core/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Chains' }).click();
