@@ -483,9 +483,9 @@ export function ChainPickerButton({
   return (
     <button type="button" aria-label="Chains" className="flex min-w-0 items-center gap-2.5 text-left" onClick={onClick}>
       {place.chain === '' ? (
-        <L1Tile selected tone={null} />
+        <L1Tile selected tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />
       ) : (
-        <ChainTile selected icon={<ChainIcon name={place.chain} size={18} />} />
+        <ChainTile selected tone={binary ? chainTone(binary) : null} icon={<ChainIcon name={place.chain} size={18} />} />
       )}
       <span className="flex min-w-0 flex-col">
         <span className="flex items-center gap-2 text-[16px] font-semibold">
