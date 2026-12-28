@@ -53,7 +53,8 @@ function useReceive() {
   const wallets = useWallets();
   const active = wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId);
   const types = active?.receiveAddressTypes.length ? active.receiveAddressTypes : [AddressType.SEGWIT];
-  const [chosen, setChosen] = useState<AddressType | null>(null);
+  const [chosenType, setChosen] = useState<AddressType | null>(null);
+  const chosen = chosenType !== null && types.includes(chosenType) ? chosenType : null;
   const standard = useReceiveAddress('l1');
   const typedKey = [...keys.addresses, 'current', active?.id ?? '', chosen] as const;
   const typed = useQuery({

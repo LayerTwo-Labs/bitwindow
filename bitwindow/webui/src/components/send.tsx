@@ -98,7 +98,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   const [customRate, setCustomRate] = useState('');
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
   const [view, setView] = useState<View>({ kind: 'form' });
   const [focused, setFocused] = useState<number | null>(null);
@@ -181,18 +181,20 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   const destinations = Object.fromEntries(filled.map((r) => [r.address, r.sats ?? 0n]));
   const subtractFeeFromAmount = single && subtractFee && !maxAddress;
 
+  const previewKey = [
+    ...keys.l1,
+    'previewSend',
+    filled.map((r) => [r.address, `${r.sats}`]),
+    rate,
+    subtractFeeFromAmount,
+    maxAddress,
+    requiredInputs.map(utxoKey),
+    strategy.data?.order,
+    [...holds.frozen, ...holds.locked].sort(),
+  ];
+  const request = JSON.stringify([recipients, subtractFee, maxId, target, customRate, coins]);
   const preview = useQuery({
-    queryKey: [
-      ...keys.l1,
-      'previewSend',
-      filled.map((r) => [r.address, `${r.sats}`]),
-      rate,
-      subtractFeeFromAmount,
-      maxAddress,
-      requiredInputs.map(utxoKey),
-      strategy.data?.order,
-      [...holds.frozen, ...holds.locked].sort(),
-    ],
+    queryKey: previewKey,
     queryFn: () =>
       wallet.previewSend({
         destinations,
@@ -336,16 +338,16 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   const latestSend = useRef(send);
   latestSend.current = send;
   useEffect(() => {
-    if (!queued) {
+    if (queued === null) {
       return;
     }
-    if (preview.error || coinsError !== null) {
-      setQueued(false);
+    if (queued !== request || preview.error || coinsError !== null) {
+      setQueued(null);
     } else if (preview.data) {
-      setQueued(false);
+      setQueued(null);
       void latestSend.current();
     }
-  }, [queued, preview.data, preview.error, coinsError]);
+  }, [queued, request, preview.data, preview.error, coinsError]);
 
   if (sent) {
     return <SentPanel sent={sent} unit={ticker.symbol} onClose={onClose} />;
@@ -579,13 +581,13 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
           <FormError error={shownError} />
           <Button
             label="Send"
-            loading={busy || queued}
+            loading={busy || queued !== null}
             onClick={() => {
               const error = formError();
               if (error !== null) {
                 setSendError(error);
               } else if (coinsError === null) {
-                setQueued(true);
+                setQueued(request);
               }
             }}
           />

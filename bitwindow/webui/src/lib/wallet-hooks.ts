@@ -7,6 +7,11 @@ import { type ChainId, connectNodeWallet, type Wallet } from '@/lib/wallet';
 
 const walletKey = ['l1', 'wallet'] as const;
 
+/** The cache prefix that the sync stream refreshes when chain moves. */
+function chainKey(chain: ChainId): readonly string[] {
+  return chain === 'l1' ? keys.l1 : keys.chain(chain);
+}
+
 /** The wallet that the wallet pages read and spend from. Undefined while it connects. */
 export function useWallet(): { wallet?: Wallet; error: Error | null } {
   const transports = useNodeTransports();
@@ -22,7 +27,7 @@ export function useWallet(): { wallet?: Wallet; error: Error | null } {
 export function useWalletBalance(chain: ChainId) {
   const { wallet } = useWallet();
   return useQuery({
-    queryKey: [...keys.l1, 'walletBalance', chain],
+    queryKey: [...chainKey(chain), 'walletBalance', chain],
     queryFn: wallet ? () => wallet.balance(chain) : skipToken,
   });
 }
@@ -31,14 +36,14 @@ export function useWalletBalance(chain: ChainId) {
 export function useWalletTransactions(chain: ChainId) {
   const { wallet } = useWallet();
   return useQuery({
-    queryKey: [...keys.l1, 'walletTxs', chain],
+    queryKey: [...chainKey(chain), 'walletTxs', chain],
     queryFn: wallet ? () => wallet.transactions(chain) : skipToken,
   });
 }
 
 /** The cache key of useReceiveAddress. A new address goes there with setQueryData. */
 export function receiveAddressKey(chain: ChainId) {
-  return [...keys.l1, 'receiveAddress', chain] as const;
+  return [...chainKey(chain), 'receiveAddress', chain] as const;
 }
 
 /** A new receive address of the wallet on chain. */
