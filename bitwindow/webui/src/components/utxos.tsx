@@ -229,6 +229,7 @@ export function UtxosPage() {
       filter={filter}
       pills={pills}
       panel={panel}
+      phonePage
     >
       {!loading && (
         <Distribution

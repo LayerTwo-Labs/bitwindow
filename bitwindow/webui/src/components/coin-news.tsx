@@ -128,7 +128,7 @@ function useOpenStory(onRead: (key: string) => void) {
   const panels = useHomePanels();
   return (key: string) => {
     onRead(key);
-    panels.show((close) => <StoryPanel key={key} storyKey={key} onClose={close} />);
+    panels.show((close) => <StoryPanel key={key} storyKey={key} onClose={close} />, true);
   };
 }
 
@@ -138,7 +138,7 @@ function useOpenBroadcast() {
   return (topic: string | null) =>
     panels.show((close) => (
       <BroadcastNewsPanel key={`broadcast:${topic}`} topic={topic} onClose={close} onManageTopics={panels.manageTopics} />
-    ));
+    ), true);
 }
 
 /** The heading and the newest stories of the topics of the user, for Home. */
@@ -229,12 +229,12 @@ export function CoinNewsPage() {
   const state = useHomePanelState();
   return (
     <HomePanelsProvider value={state.panels}>
-      <CoinNewsList panel={state.panel} />
+      <CoinNewsList panel={state.panel} phonePage={state.phonePage} />
     </HomePanelsProvider>
   );
 }
 
-function CoinNewsList({ panel }: { panel: ReactNode }) {
+function CoinNewsList({ panel, phonePage }: { panel: ReactNode; phonePage: boolean }) {
   const { news, selected, toggle, label } = useShownNews();
   const panels = useHomePanels();
   const { read, add } = useReadStories();
@@ -293,6 +293,7 @@ function CoinNewsList({ panel }: { panel: ReactNode }) {
         ) : undefined
       }
       panel={panel}
+      phonePage={phonePage}
     >
       {news.noTopics ? (
         <>

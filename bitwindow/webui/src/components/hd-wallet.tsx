@@ -325,6 +325,7 @@ export function HdWalletPage() {
         actions={<RoundButton icon={hidePrivateKeys ? 'eye' : 'eyeOff'} label={privateKeysLabel} onClick={togglePrivateKeys} />}
         side={wide ? seed : undefined}
         panel={panel}
+        phonePage
       >
         {!wide && seed}
         <ListCard

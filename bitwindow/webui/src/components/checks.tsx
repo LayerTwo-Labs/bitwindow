@@ -200,7 +200,7 @@ function ChecksView({ walletId }: { walletId: string }) {
     ) : undefined;
 
   return (
-    <ToolPage title="Checks" panel={shownPanel}>
+    <ToolPage title="Checks" panel={shownPanel} phonePage>
       <ActionRow>
         <Action icon="iconPen" label="Write a Check" onClick={() => setPanel({ kind: 'write' })} />
         <Action icon="arrowDown" label="Cash a Check" onClick={() => setPanel({ kind: 'cash' })} />
