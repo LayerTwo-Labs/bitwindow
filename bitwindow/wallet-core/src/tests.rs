@@ -138,6 +138,20 @@ fn mnemonics() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[test]
+fn mnemonic_from_entropy() -> anyhow::Result<()> {
+    anyhow::ensure!(
+        keys::mnemonic_from_entropy(&[0u8; 16])?
+            == "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+    );
+    anyhow::ensure!(keys::mnemonic_from_entropy(&[0xffu8; 32])?.ends_with("zoo zoo vote"));
+    anyhow::ensure!(matches!(
+        keys::mnemonic_from_entropy(&[0u8; 20]),
+        Err(Error::EntropyLength(20))
+    ));
+    Ok(())
+}
+
 const SLOT_9_NOP5: Treasury = Treasury {
     opcode: TreasuryOpcode::Nop5,
     slot: 9,

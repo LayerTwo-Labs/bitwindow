@@ -49,6 +49,12 @@ pub fn mnemonic_generate(words: u32) -> Result<String, JsError> {
     keys::mnemonic_generate(words).map_err(js_error)
 }
 
+/// The BIP39 English mnemonic of 16 or 32 entropy bytes.
+#[wasm_bindgen(js_name = mnemonicFromEntropy)]
+pub fn mnemonic_from_entropy(entropy: &[u8]) -> Result<String, JsError> {
+    keys::mnemonic_from_entropy(entropy).map_err(js_error)
+}
+
 /// Throws if `mnemonic` is not a valid BIP39 English mnemonic.
 #[wasm_bindgen(js_name = mnemonicValidate)]
 pub fn mnemonic_validate(mnemonic: &str) -> Result<(), JsError> {

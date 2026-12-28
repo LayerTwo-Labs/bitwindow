@@ -36,6 +36,13 @@ pub fn mnemonic_generate(words: u32) -> Result<String, Error> {
     Ok(mnemonic.to_string())
 }
 
+pub fn mnemonic_from_entropy(entropy: &[u8]) -> Result<String, Error> {
+    if entropy.len() != ENTROPY_12_WORDS && entropy.len() != ENTROPY_24_WORDS {
+        return Err(Error::EntropyLength(entropy.len()));
+    }
+    Ok(bip39::Mnemonic::from_entropy(entropy)?.to_string())
+}
+
 pub fn mnemonic_validate(mnemonic: &str) -> Result<(), Error> {
     bip39::Mnemonic::parse(mnemonic)?;
     Ok(())

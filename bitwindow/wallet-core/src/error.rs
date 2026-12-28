@@ -101,4 +101,6 @@ pub enum Error {
     HashLength { field: &'static str, len: usize },
     #[error("mnemonic must have 12 or 24 words, got {0}")]
     WordCount(u32),
+    #[error("entropy must be 16 or 32 bytes, got {0}")]
+    EntropyLength(usize),
 }
