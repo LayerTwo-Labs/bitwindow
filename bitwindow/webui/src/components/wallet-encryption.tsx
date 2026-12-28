@@ -4,8 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
+import { PasswordField as ModernPasswordField } from '@/components/modern/field';
+import { Button as ModernButton } from '@/components/modern/parts';
+import { Step } from '@/components/modern/step';
 import { errorText } from '@/components/l1-overview';
-import { Button, FieldLabel, InlineError, SecretInput, TextInput } from '@/components/ui';
+import { Button, FieldLabel, InlineError, SecretInput } from '@/components/ui';
 import { keys } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { isWrongPassword } from '@/lib/wallet-setup';
@@ -258,6 +261,9 @@ export function UnlockWallet() {
   const [error, setError] = useState<string | null>(null);
 
   const unlock = async () => {
+    if (busy) {
+      return;
+    }
     if (password === '') {
       setError('Please enter your password');
       return;
@@ -277,34 +283,20 @@ export function UnlockWallet() {
   };
 
   return (
-    <form
-      className="flex flex-1 flex-col items-center px-8 pt-10"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void unlock();
-      }}
+    <Step
+      title="Unlock Your Wallet"
+      buttons={<ModernButton label="Unlock" loading={busy} onClick={() => void unlock()} />}
     >
-      <h1 className="text-[24px] font-semibold">Decrypt Your Wallet</h1>
-      <p className="mt-2 text-center text-[13px] text-ink-2">
-        Your wallet is encrypted. Please enter your password to unlock it.
-      </p>
-      <div className="mt-10 flex w-[400px] max-w-full flex-col gap-2">
-        <div>
-          <FieldLabel htmlFor="unlock-password">Password</FieldLabel>
-          <TextInput
-            id="unlock-password"
-            type="password"
-            autoFocus
-            readOnly={busy}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        <InlineError>{error}</InlineError>
-      </div>
-      <Button type="submit" busy={busy} className="mt-8 h-[52px] w-[400px] max-w-full rounded-full text-[16px]">
-        Decrypt Wallet
-      </Button>
-    </form>
+      <ModernPasswordField
+        label="Password"
+        placeholder="Enter your password"
+        autoComplete="current-password"
+        autoFocus
+        value={password}
+        onChange={setPassword}
+        error={error}
+        onSubmit={() => void unlock()}
+      />
+    </Step>
   );
 }

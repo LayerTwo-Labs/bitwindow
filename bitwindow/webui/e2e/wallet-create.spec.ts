@@ -70,14 +70,13 @@ async function inView(page: Page, control: Locator) {
   expect(box && box.x >= 0 && box.x + box.width <= width + 1).toBe(true);
 }
 
-async function pasteSeed(page: Page, mnemonic: string, wrongPassword = false) {
-  await page.getByRole('button', { name: 'Paste seed phrase' }).click();
+async function pasteSeed(page: Page, key: string, mnemonic: string) {
+  await page.getByRole('button', { name: `${key} No key yet` }).click();
+  await page.getByRole('button', { name: 'Paste Seed Phrase', exact: true }).click();
   await page.getByLabel('Word 1', { exact: true }).fill(mnemonic);
   await expect(page.getByText('Valid checksum')).toBeVisible();
-  if (wrongPassword) {
-  }
-  await page.getByRole('button', { name: 'Create Wallet' }).click();
-  await expect(page.getByRole('heading', { name: 'Set up your wallet' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Multisig', exact: true })).toBeVisible();
 }
 
 test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page }) => {
@@ -94,34 +93,31 @@ test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page 
 
   try {
     await pick(page, 'Create new wallet');
-    await expect(page.getByRole('heading', { name: 'Set up your wallet' })).toBeVisible();
-    await page.getByRole('button', { name: 'Add a key' }).click();
-    await page.getByRole('button', { name: 'Add a key' }).click();
-    await expect(page.getByText('Require 2 signatures to move funds, out of 3 keys total')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Add a Wallet' })).toBeVisible();
+    await page.getByRole('button', { name: 'Multisig Several keys control the coins' }).click();
+    await page.getByRole('button', { name: 'Add a Key' }).click();
+    await expect(page.getByRole('button', { name: 'Signatures to Move Funds' })).toHaveText('2 of 3');
     await noOverflow(page);
 
-    await page.getByRole('tab', { name: 'Key 1' }).click();
-    await pasteSeed(page, seed1, true);
-    await expect(page.getByText('On disk (can sign)')).toBeVisible();
-    await page.getByRole('tab', { name: 'Key 2' }).click();
-    await pasteSeed(page, seed2);
-    await page.getByRole('tab', { name: 'Key 3' }).click();
-    await page.getByRole('button', { name: 'xPub/ Watch Only' }).click();
-    let dialog = page.getByRole('dialog', { name: 'Paste extended public key' });
-    await dialog.getByLabel('Extended public key').fill(`[${third.fingerprint}/${third.originPath}]${third.xpub}`);
-    await dialog.getByRole('button', { name: 'Add' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByText('Watch-only')).toBeVisible();
+    await pasteSeed(page, 'Key 1', seed1);
+    await expect(page.getByRole('button', { name: 'Key 1 On disk (can sign)' })).toBeVisible();
+    await pasteSeed(page, 'Key 2', seed2);
+    await page.getByRole('button', { name: 'Key 3 No key yet' }).click();
+    await page.getByRole('button', { name: 'xPub / Watch-Only Paste an extended public key' }).click();
+    await page.getByLabel('Extended Public Key').fill(`[${third.fingerprint}/${third.originPath}]${third.xpub}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Key 3 Watch-only' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'View Descriptor / Open Wallet Settings' }).click();
+    await page.getByRole('button', { name: 'Wallet Settings Descriptor, address type and provider' }).click();
     await expect(page.getByLabel('Descriptor')).toHaveValue(/^wsh\(sortedmulti\(2,/);
     await noOverflow(page);
-    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Create Wallet' }).click();
 
-    dialog = page.getByRole('dialog', { name: 'Multisig wallet created' });
-    await expect(dialog.getByText(/^wsh\(sortedmulti\(2,.*#[a-z0-9]{8}$/).first()).toBeVisible({ timeout: 30_000 });
+    const done = page.getByRole('region', { name: 'Multisig Wallet Created' });
+    await expect(done.getByText(/^wsh\(sortedmulti\(2,.*#[a-z0-9]{8}$/).first()).toBeVisible({ timeout: 30_000 });
     await noOverflow(page);
-    await dialog.getByRole('button', { name: 'Done' }).click();
+    await done.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/$/);
     const made = (await call<Wallets>(page, session, 'ListWallets', {})).activeWalletId;
     expect(made).not.toBe(before);
@@ -186,15 +182,15 @@ test('a public descriptor imports as a watch-only wallet with its balance', asyn
 test('the wizard fits the screen and every control is in view', async ({ page }) => {
   await signIn(page);
   await page.goto('/wallet/create');
-  await expect(page.getByRole('heading', { name: 'Set up your wallet' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add a key' }).click();
-  await page.getByRole('button', { name: 'View Descriptor / Open Wallet Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Add a Wallet' })).toBeVisible();
+  await page.getByRole('button', { name: 'Multisig Several keys control the coins' }).click();
   await noOverflow(page);
-  for (const name of ['Generate new seed', 'Paste seed phrase', 'xPub/ Watch Only', 'Scan QR', 'Restore backup', 'Next']) {
-    await inView(page, page.getByRole('button', { name }));
+  await inView(page, page.getByRole('button', { name: 'Create Wallet' }));
+  await page.getByRole('button', { name: 'Key 2 No key yet' }).click();
+  await noOverflow(page);
+  for (const name of ['Generate New Seed', 'Paste Seed Phrase', 'Delete Key']) {
+    await inView(page, page.getByRole('button', { name, exact: true }));
   }
-  await page.getByRole('button', { name: 'Key menu' }).click();
-  await page.getByRole('menuitem', { name: 'Delete key' }).click();
-  await expect(page.getByRole('tab')).toHaveCount(1);
-  await expect(page.getByText(/out of \d+ keys? total/)).toBeHidden();
+  await page.getByRole('button', { name: 'Delete Key', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Key 2 / })).toHaveCount(0);
 });
