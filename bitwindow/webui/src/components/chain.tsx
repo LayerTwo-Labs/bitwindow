@@ -4,6 +4,8 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { AllChainsCard } from '@/components/all-chains';
+import { useChainCoins, UtxoPanel, UtxosPanel, YourUtxosCard } from '@/components/chain-coins';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
@@ -37,6 +39,7 @@ import { Portfolio } from '@/components/truthcoin-portfolio';
 import { Voting } from '@/components/truthcoin-voting';
 import { copyText } from '@/components/ui';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
+import type { ChainCoin } from '@/lib/wallet';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -72,6 +75,8 @@ type Open =
   | { kind: 'activity' }
   | { kind: 'entry'; txid: string; back: boolean }
   | { kind: 'event'; event: DrivechainEvent }
+  | { kind: 'coins' }
+  | { kind: 'coin'; coin: ChainCoin; back: boolean }
   | null;
 
 function useChain(name: string, api: ChainApi | null, walletId: string, slot: number | null, nodeBalance: boolean) {
@@ -289,6 +294,7 @@ export function ChainOverview({ name }: { name: string }) {
   const queryClient = useQueryClient();
   const walletSend = useWalletSend('thunder');
   const walletAddress = useReceiveAddress('thunder');
+  const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
   const router = useRouter();
 
@@ -404,6 +410,17 @@ export function ChainOverview({ name }: { name: string }) {
     );
   } else if (open?.kind === 'event') {
     panel = <DrivechainEventReceipt event={open.event} ticker={ticker} onClose={close} />;
+  } else if (open?.kind === 'coins') {
+    panel = <UtxosPanel coins={coins} onOpen={(coin) => setOpen({ kind: 'coin', coin, back: true })} onClose={close} />;
+  } else if (open?.kind === 'coin') {
+    panel = (
+      <UtxoPanel
+        coin={open.coin}
+        coins={coins}
+        onBack={open.back ? () => setOpen({ kind: 'coins' }) : undefined}
+        onClose={close}
+      />
+    );
   }
 
   return (
@@ -449,6 +466,7 @@ export function ChainOverview({ name }: { name: string }) {
                     : null}
                 </ActionRow>
               }
+              footer={<AllChainsCard />}
             />
             {slot !== null && (
               <DrivechainActivitySection
@@ -456,6 +474,13 @@ export function ChainOverview({ name }: { name: string }) {
                 ticker={ticker}
                 onOpen={(event) => setOpen({ kind: 'event', event })}
                 onSeeAll={() => router.push(`${drivechainPath}?slot=${slot}`)}
+              />
+            )}
+            {thunder && (
+              <YourUtxosCard
+                coins={coins}
+                onSeeAll={() => setOpen({ kind: 'coins' })}
+                onOpen={(coin) => setOpen({ kind: 'coin', coin, back: false })}
               />
             )}
           </>

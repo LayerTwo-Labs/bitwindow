@@ -19,6 +19,26 @@ export interface WalletTx {
   time?: number;
 }
 
+/** Where a sidechain coin came from. */
+export type CoinOrigin = 'regular' | 'deposit' | 'coinbase' | 'returned' | 'payout';
+
+/** What a sidechain coin holds. */
+export type CoinKind = 'value' | 'withdrawal' | 'swapOffer' | 'swapReserved' | 'swapProven' | 'unknown';
+
+/** One unspent coin of a sidechain wallet. */
+export interface ChainCoin {
+  /** "txid:vout". */
+  outpoint: string;
+  address: string;
+  /** The value, and for a withdrawal also its mainchain fee. */
+  valueSats: bigint;
+  origin: CoinOrigin;
+  kind: CoinKind;
+  /** False while no block holds the coin. */
+  confirmed: boolean;
+  spendable: boolean;
+}
+
 export interface SendPreview {
   feeSats: bigint;
   totalSats: bigint;
@@ -31,6 +51,7 @@ export interface Wallet {
   isUnlocked(): boolean;
   balance(chain: ChainId): Promise<WalletBalance>;
   transactions(chain: ChainId): Promise<WalletTx[]>;
+  coins(chain: Exclude<ChainId, 'l1'>): Promise<ChainCoin[]>;
   receiveAddress(chain: ChainId): Promise<string>;
   previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview>;
   /** Returns the txid. */
