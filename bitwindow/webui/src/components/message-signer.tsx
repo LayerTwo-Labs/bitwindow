@@ -4,7 +4,9 @@ import { type ReactNode, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
-import { Button, Card, FactRow, FormError, Note, PillTabs } from '@/components/modern/parts';
+import { MorePage } from '@/components/more';
+import { Panel, useBack } from '@/components/modern/page';
+import { Button, FactRow, FormError, Note, PillTabs } from '@/components/modern/parts';
 import { cx } from '@/components/ui';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { useWallets } from '@/lib/queries';
@@ -18,32 +20,32 @@ const tabs = [
 
 type TabId = (typeof tabs)[number]['id'];
 
-/** Signs a message with an address of the active wallet, and checks a signed message. Each form keeps its text. */
-export function MessageSigner() {
+/** The panel that signs a message with an address of the active wallet, and checks a signed message. Each form keeps its text. */
+export function MessageSignerPanel({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<TabId>('sign');
   const pills = <PillTabs tabs={tabs} selected={tab} onChange={setTab} />;
   return (
-    <div className="mx-auto w-full max-w-[520px]">
-      <div hidden={tab !== 'sign'}>
-        <SignForm tabs={pills} />
+    <>
+      <div hidden={tab !== 'sign'} className={cx(tab === 'sign' && 'contents')}>
+        <SignForm tabs={pills} onClose={onClose} />
       </div>
-      <div hidden={tab !== 'verify'}>
-        <VerifyForm tabs={pills} />
+      <div hidden={tab !== 'verify'} className={cx(tab === 'verify' && 'contents')}>
+        <VerifyForm tabs={pills} onClose={onClose} />
       </div>
-    </div>
+    </>
   );
 }
 
 function Footer({ error, label, busy, onClick }: { error: string | null; label: string; busy: boolean; onClick: (() => void) | null }) {
   return (
-    <div className="flex flex-col pt-3">
+    <div className="flex flex-col">
       <FormError error={error} />
       <Button label={label} loading={busy} onClick={busy ? null : onClick} />
     </div>
   );
 }
 
-function SignForm({ tabs }: { tabs: ReactNode }) {
+function SignForm({ tabs, onClose }: { tabs: ReactNode; onClose: () => void }) {
   const { wallet, error: walletError } = useWallet();
   const [address, setAddress] = useState('');
   const [message, setMessage] = useState('');
@@ -85,9 +87,20 @@ function SignForm({ tabs }: { tabs: ReactNode }) {
 
   const signature = signed?.signature ?? '';
   return (
-    <Card title="Sign Message">
+    <Panel
+      title="Sign Message"
+      onClose={onClose}
+      footer={
+        <Footer
+          error={error ?? copyError ?? (walletError ? errorText(walletError) : null)}
+          label="Sign Message"
+          busy={busy}
+          onClick={wallet ? () => void sign() : null}
+        />
+      }
+    >
+      <div className="pb-3">{tabs}</div>
       <Fields>
-        {tabs}
         <Field label="Address" value={address} onChange={(v) => edit({ address: v, message })} />
         <Field label="Message" value={message} onChange={(v) => edit({ address, message: v })} lines={4} />
         <Note>Do not sign a message that is vague or random.</Note>
@@ -103,19 +116,13 @@ function SignForm({ tabs }: { tabs: ReactNode }) {
           }
         />
       </Fields>
-      <Footer
-        error={error ?? copyError ?? (walletError ? errorText(walletError) : null)}
-        label="Sign Message"
-        busy={busy}
-        onClick={wallet ? () => void sign() : null}
-      />
-    </Card>
+    </Panel>
   );
 }
 
 type VerifyFields = { address: string; message: string; signature: string };
 
-function VerifyForm({ tabs }: { tabs: ReactNode }) {
+function VerifyForm({ tabs, onClose }: { tabs: ReactNode; onClose: () => void }) {
   const client = useBitwindowdClient(WalletService);
   const wallets = useWallets();
   const walletId = wallets.data ? wallets.data.activeWalletId || null : undefined;
@@ -166,9 +173,20 @@ function VerifyForm({ tabs }: { tabs: ReactNode }) {
   };
 
   return (
-    <Card title="Verify Message">
+    <Panel
+      title="Verify Message"
+      onClose={onClose}
+      footer={
+        <Footer
+          error={error ?? (wallets.error ? errorText(wallets.error) : null)}
+          label="Verify Message"
+          busy={busy}
+          onClick={walletId === undefined ? null : () => void verify()}
+        />
+      }
+    >
+      <div className="pb-3">{tabs}</div>
       <Fields>
-        {tabs}
         <Field label="Address" value={fields.address} onChange={(v) => edit({ address: v })} />
         <Field label="Message" value={fields.message} onChange={(v) => edit({ message: v })} lines={4} />
         <Field label="Signature" value={fields.signature} onChange={(v) => edit({ signature: v })} />
@@ -176,16 +194,16 @@ function VerifyForm({ tabs }: { tabs: ReactNode }) {
           <FactRow icon={checked.valid ? 'check' : 'x'} title={checked.valid ? 'Message verified' : 'Invalid signature'} />
         )}
       </Fields>
-      <Footer
-        error={error ?? (wallets.error ? errorText(wallets.error) : null)}
-        label="Verify Message"
-        busy={busy}
-        onClick={walletId === undefined ? null : () => void verify()}
-      />
-    </Card>
+    </Panel>
   );
 }
 
 function sameFields(a: VerifyFields, b: VerifyFields): boolean {
   return a.address === b.address && a.message === b.message && a.signature === b.signature;
+}
+
+/** More, with the message signer beside it. A phone shows it over the whole screen. */
+export function MessageSignerPage() {
+  const back = useBack();
+  return <MorePage panel={<MessageSignerPanel onClose={back} />} phonePage />;
 }
