@@ -14,6 +14,7 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { ConvertFormat, type ConvertRequest, UtilsService } from '@/gen/utils/v1/utils_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { dayStart, defaultGraffitiSort, graffitiRequest, nextGraffitiSort, opReturnHex } from '@/lib/graffiti';
+import { shortId } from '@/lib/format';
 import { RpcProvider } from '@/lib/rpc';
 
 vi.mock('next/navigation', () => ({
@@ -50,27 +51,34 @@ describe('graffiti lib', () => {
   });
 });
 
+const abc = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+const converterInput = () => screen.getByPlaceholderText<HTMLInputElement>('Paste an address, key, hash or text');
+
 describe('hash calculator', () => {
+  const input = () => screen.getByRole('textbox');
+
   it('hashes text as the user types, and checks hex', () => {
     render(<HashCalculator />);
-    const results = screen.getByRole('list', { name: 'Hash results' });
-    expect(within(results).queryByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Input'), { target: { value: 'abc' } });
-    expect(within(results).getByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Hex' }));
+    const results = screen.getByRole('list', { name: 'Hashes' });
+    expect(within(results).queryByText(shortId(abc, 12))).toBeNull();
+    fireEvent.change(input(), { target: { value: 'abc' } });
+    expect(within(results).getByText(shortId(abc, 12))).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Hex' }));
     expect(screen.getByRole('alert').textContent).toBe('Input: Invalid length');
-    fireEvent.change(screen.getByLabelText('Input'), { target: { value: '616263' } });
+    fireEvent.change(input(), { target: { value: '616263' } });
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(within(results).getByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')).toBeTruthy();
+    expect(within(results).getByText(shortId(abc, 12))).toBeTruthy();
+    fireEvent.click(within(results).getByText(shortId(abc, 12)));
+    expect(within(screen.getByRole('region', { name: 'SHA256' })).getByText(abc)).toBeTruthy();
   });
 
   it('shows HMAC rows with a key', () => {
     render(<HashCalculator />);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'HMAC' }));
-    fireEvent.change(screen.getByLabelText('Input'), { target: { value: 'what do ya want for nothing?' } });
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'Jefe' } });
-    expect(screen.getByText('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843')).toBeTruthy();
-    expect(screen.queryByText('SHA256D:')).toBeNull();
+    fireEvent.click(within(screen.getByRole('switch', { name: 'HMAC' })).getByRole('button'));
+    fireEvent.change(screen.getByPlaceholderText('Enter text to hash'), { target: { value: 'what do ya want for nothing?' } });
+    fireEvent.change(screen.getByPlaceholderText('Enter key text'), { target: { value: 'Jefe' } });
+    expect(screen.getByText(shortId('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843', 12))).toBeTruthy();
+    expect(screen.queryByText('SHA256D')).toBeNull();
   });
 });
 
@@ -98,17 +106,18 @@ describe('converter', () => {
         <Converter />
       </RpcProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Input'), { target: { value: 'abcd' } });
+    fireEvent.change(converterInput(), { target: { value: 'abcd' } });
     expect(await screen.findByText('q80=')).toBeTruthy();
-    expect(screen.getByText('read as Hex')).toBeTruthy();
+    expect(screen.getByText('Read as Hex')).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Keys & Addresses' }).textContent).toContain('n1abc');
     expect(screen.queryByRole('list', { name: 'Hashes' })).toBeNull();
     expect(calls.at(-1)).toMatchObject({ input: 'abcd', format: ConvertFormat.AUTO });
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Format' }), { target: { value: `${ConvertFormat.PASSPHRASE}` } });
-    expect((screen.getByLabelText('Input') as HTMLInputElement).type).toBe('password');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show passphrase' }));
-    expect((screen.getByLabelText('Input') as HTMLInputElement).type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'Auto-Detect' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Brainwallet Passphrase' }));
+    expect(converterInput().type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show passphrase' }));
+    expect(converterInput().type).toBe('text');
     await waitFor(() => expect(calls.at(-1)?.format).toBe(ConvertFormat.PASSPHRASE));
   });
 
@@ -128,8 +137,8 @@ describe('converter', () => {
         <Converter />
       </RpcProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Input'), { target: { value: 'x' } });
-    expect(await screen.findByText(/down/)).toBeTruthy();
+    fireEvent.change(converterInput(), { target: { value: 'x' } });
+    expect(await screen.findByText(/down/i)).toBeTruthy();
   });
 });
 
@@ -211,7 +220,8 @@ describe('graffiti explorer', () => {
     const fake = setup();
     expect(await screen.findByText('hello world')).toBeTruthy();
     expect(fake.lists[0]).toMatchObject({ sort: OPReturnSort.OP_RETURN_SORT_TIME, ascending: false });
-    fireEvent.click(screen.getByRole('columnheader', { name: 'Fee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort by Fee' }));
     await waitFor(() => expect(fake.lists.at(-1)).toMatchObject({ sort: OPReturnSort.OP_RETURN_SORT_FEE, ascending: true }));
     fake.setRows([row(2n, 'new block graffiti'), row(1n, 'hello world')]);
     act(() => fake.tip('b'));
@@ -221,9 +231,10 @@ describe('graffiti explorer', () => {
   it('searches after a pause', async () => {
     const fake = setup();
     await screen.findByText('hello world');
-    fireEvent.change(screen.getByLabelText('Search'), { target: { value: ' hello ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByPlaceholderText('Search by message or txid...'), { target: { value: ' hello ' } });
     await waitFor(() => expect(fake.lists.at(-1)?.search).toBe('hello'));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     await waitFor(() => expect(fake.lists.at(-1)?.search).toBe(''));
   });
 
@@ -231,7 +242,7 @@ describe('graffiti explorer', () => {
     const fake = setup();
     await screen.findByText('hello world');
     fireEvent.click(screen.getByRole('button', { name: 'New Graffiti' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('region', { name: 'New Graffiti' });
     const broadcast = within(dialog).getByRole('button', { name: 'Broadcast' }) as HTMLButtonElement;
     expect(broadcast.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText('Message'), { target: { value: 'gm' } });
@@ -241,7 +252,7 @@ describe('graffiti explorer', () => {
     expect(await within(dialog).findByText('Graffiti broadcast')).toBeTruthy();
     expect(fake.sends.at(-1)).toEqual({ opReturnHex: '676d', destinations: { bcrt1qown: 10_000n }, fee: 1 });
     expect((within(dialog).getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
-    expect(within(dialog).getByRole('link', { name: 'View transaction' }).getAttribute('href')).toBe(
+    expect(within(dialog).getByRole('link', { name: 'View Transaction' }).getAttribute('href')).toBe(
       `https://explorer.signet.drivechain.info/tx/${'f'.repeat(64)}`,
     );
   });

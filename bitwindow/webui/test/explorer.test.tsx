@@ -170,8 +170,8 @@ describe('BlockExplorer', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
 
     fireEvent.click(within(panel).getByRole('button', { name: /View Merkle Tree/ }));
-    const merkle = await screen.findByRole('dialog', { name: 'Merkle Tree' });
-    expect(await within(merkle).findByText('Merkle root matches block header ✓')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Merkle Tree' })).toBeTruthy();
+    expect(await screen.findByText('Merkle root matches block header')).toBeTruthy();
     expect(calls.merkle).toEqual([[hex('a'), hex('b')]]);
   });
 
@@ -312,10 +312,11 @@ describe('CensorshipPage', () => {
   it('ranks the mempool by score and raises the alarm', async () => {
     const state = { enabled: true, sets: 0 };
     renderWith(<CensorshipPage />, watch(state));
-    expect(await screen.findByText('Watching at height 10 · 2 in the mempool')).toBeTruthy();
-    expect(screen.getByText('Censorship alarm: 1 pending transaction scores above 100')).toBeTruthy();
-    const rows = within(screen.getByRole('table', { name: 'Mempool transactions' })).getAllByRole('row').slice(1);
-    expect(rows[0].textContent).toContain('2222222222');
+    const list = await screen.findByRole('list', { name: 'Watching at Height 10' });
+    expect(screen.getByText(/2 in the mempool\./)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Censorship alarm: 1 pending transaction scores above 100');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0].textContent).toContain('2222…2222');
     expect(rows[0].textContent).toContain('245.0');
   });
 
@@ -323,11 +324,11 @@ describe('CensorshipPage', () => {
     const state = { enabled: false, sets: 0 };
     renderWith(<CensorshipPage />, watch(state));
     expect(await screen.findByText('Not watching')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Start watching' }));
-    expect(await screen.findByText('Could not start the watcher: bitwindowd is busy')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Watching' }));
+    expect(await screen.findByText(/Could not start the watcher: bitwindowd is busy/i)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Start watching' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Watching' }));
     await waitFor(() => expect(state.sets).toBe(2));
-    expect(await screen.findByText('Watching at height 10 · 2 in the mempool')).toBeTruthy();
+    expect(await screen.findByRole('list', { name: 'Watching at Height 10' })).toBeTruthy();
   });
 });

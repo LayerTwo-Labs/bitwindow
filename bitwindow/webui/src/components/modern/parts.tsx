@@ -685,7 +685,7 @@ export function Action({
       >
         {loading ? <Spinner /> : <Icon name={icon} size={20} />}
       </span>
-      <span className="max-w-full truncate text-[14px]">{label}</span>
+      <span className="text-[14px] whitespace-nowrap">{label}</span>
     </button>
   );
 }

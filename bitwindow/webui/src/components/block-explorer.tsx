@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { MerkleTreeDialog } from '@/components/merkle-tree-dialog';
+import { MerkleTree } from '@/components/merkle-tree';
 import { ListCard, NearEnd, Panel, ToolPage } from '@/components/modern/page';
 import { Amount, Button, Empty, GroupTitle, Link, Row, Spinner, ValueRow } from '@/components/modern/parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
@@ -171,11 +171,12 @@ export function BlockExplorer({ embedded = false }: { embedded?: boolean }) {
     <>
       {dialog?.kind === 'tx' && <TransactionDialog txid={dialog.txid} blockHash={dialog.blockHash} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'load' && <TransactionDialog onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'merkle' && (
-        <MerkleTreeDialog txids={dialog.block.txids} expectedRoot={dialog.block.merkleRoot} onClose={() => setDialog(null)} />
-      )}
     </>
   );
+
+  if (dialog?.kind === 'merkle') {
+    return <MerkleTree txids={dialog.block.txids} expectedRoot={dialog.block.merkleRoot} onBack={() => setDialog(null)} />;
+  }
 
   if (embedded) {
     return (

@@ -1,15 +1,16 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { CaretDownIcon, QuestionIcon } from '@/components/icons';
+import { useEffect, useMemo, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { useCopy } from '@/components/modern/copy-row';
+import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
+import { Amount, BigValue, Button, Card, CardError, Empty, Link, Row, ValueRow } from '@/components/modern/parts';
 import { useMoney } from '@/components/news-parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
-import { Button, Card, cx, DotsMenu, InlineError, StatusDot, TextInput } from '@/components/ui';
 import { BitwindowdService, type MempoolTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { formatTime } from '@/lib/format';
+import { formatTime, groupThousands, shortId } from '@/lib/format';
 import {
   alarmScore,
   alarmText,
@@ -24,6 +25,7 @@ import {
   referenceBlocks,
   referenceFeeRateAt,
   scoreOf,
+  type WatchContext,
   type WatchSort,
   waitedMs,
   watchEmptyText,
@@ -32,6 +34,9 @@ import {
 import { usePhone } from '@/lib/phone';
 import { useNodeMode } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+
+const title = 'Transaction Censorship';
+const subtitle = 'Every transaction in the mempool and how long it has waited to be mined.';
 
 const pollInterval = 5000;
 const searchDelay = 300;
@@ -64,21 +69,19 @@ function useMempoolWatch(search: string) {
   });
 }
 
-type Column = { label: string; sort: WatchSort | null; width: string; right?: boolean };
-
-const columns: Column[] = [
-  { label: 'Txid', sort: null, width: '130px' },
-  { label: 'Fee rate', sort: 'feeRate', width: '90px', right: true },
-  { label: 'Fee', sort: 'fee', width: '170px', right: true },
-  { label: 'vSize', sort: 'vsize', width: '70px', right: true },
-  { label: 'First seen', sort: 'firstSeen', width: '120px' },
-  { label: 'Blocks waited', sort: 'blocksWaited', width: '110px', right: true },
-  { label: 'Blocks eligible', sort: 'blocksEligible', width: '120px', right: true },
-  { label: 'Score', sort: 'score', width: '110px', right: true },
-  { label: 'Time waited', sort: 'timeWaited', width: '100px', right: true },
+const sorts: { by: WatchSort; label: string }[] = [
+  { by: 'feeRate', label: 'Fee Rate' },
+  { by: 'fee', label: 'Fee' },
+  { by: 'vsize', label: 'vSize' },
+  { by: 'firstSeen', label: 'First Seen' },
+  { by: 'blocksWaited', label: 'Blocks Waited' },
+  { by: 'blocksEligible', label: 'Blocks Eligible' },
+  { by: 'score', label: 'Score' },
+  { by: 'timeWaited', label: 'Time Waited' },
 ];
 
-const tracks = columns.map((c) => c.width).join(' ');
+const feeRateText = (tx: MempoolTransaction) => `${tx.feeRate.toFixed(1)} sat/vB`;
+const scoreText = (tx: MempoolTransaction, ctx: WatchContext) => scoreOf(tx, ctx.fstar, ctx.tip)?.toFixed(1) ?? '…';
 
 /** Every transaction in the mempool, how long it waited, and a score that shows censorship. */
 export function CensorshipPage() {
@@ -88,7 +91,7 @@ export function CensorshipPage() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ by: WatchSort; descending: boolean }>({ by: 'score', descending: true });
   const [txid, setTxid] = useState<string | null>(null);
-  const [info, setInfo] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
   const watch = useMempoolWatch(query);
   const change = useWatchChange();
   const { coin } = useMoney();
@@ -101,8 +104,7 @@ export function CensorshipPage() {
   const data = watch.data;
   const status = data?.status;
   const loading = data === undefined || change.busy;
-  const readError = watch.error ? errorText(watch.error) : change.error;
-  const ctx = useMemo(
+  const ctx = useMemo<WatchContext>(
     () => ({ fstar: data?.fstar ?? null, eligible: data?.eligible ?? new Map<string, number>(), tip: data?.tip ?? 0, now: new Date() }),
     [data],
   );
@@ -112,199 +114,128 @@ export function CensorshipPage() {
   );
   const alarmCount = (data?.rows ?? []).filter((tx) => isAlarmed(tx, ctx.fstar, ctx.tip)).length;
   const truncated = data !== undefined && data.total > data.rows.length;
-  const light = nodeMode.data?.mode === NodeMode.LIGHT;
-  const onSort = (by: WatchSort) => setSort(by === sort.by ? { by, descending: !sort.descending } : { by, descending: true });
+  const watchError = status?.enabled && status.error !== '' ? status.error : null;
+  const shortStatus =
+    !status || !status.enabled || (!status.running && watchError === null)
+      ? watchStatusText(status)
+      : watchError !== null
+        ? 'Error'
+        : `Watching at Height ${groupThousands(status.tipHeight)}`;
+  const readError = watch.error ? errorText(watch.error) : (change.error ?? watchError);
 
-  const searchField = (
-    <TextInput
-      aria-label="Search txid"
-      placeholder="Search txid"
-      value={search}
-      onChange={(e) => setSearch(e.target.value)}
-      className="w-full sm:w-[280px]"
-    />
-  );
-  const truncatedLine = truncated && (
-    <span className="text-[12px] text-ink-2">{`Showing the first ${maxPendingRows} of ${data.total} candidates`}</span>
-  );
-  const alarm = alarmCount > 0 && (
-    <div role="alert" className="flex items-center gap-2 rounded-control bg-negative px-3 py-[10px] text-[13px] font-semibold text-surface">
-      <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-surface" />
-      {alarmText(alarmCount)}
-    </div>
-  );
-  const scoreInfo = info && (
-    <div className="rounded-control bg-chip px-3 py-2 text-[12px]">
-      <div className="font-semibold">Score = (fee rate − F*) / F* × blocks waited</div>
-      <div className="text-ink-2">
-        {`F* is the mean fees of the last ${referenceBlocks} blocks spread over a full block, in sat/vB. A well-paying transaction that keeps waiting scores higher; above ${alarmScore} counts as censored.`}
-      </div>
-    </div>
-  );
-
-  const table = (
-    <div role="table" aria-label="Mempool transactions" className="flex min-h-0 flex-1 flex-col overflow-auto">
-      <div className="flex min-w-max flex-col">
-        <div
-          role="row"
-          style={{ gridTemplateColumns: tracks }}
-          className="sticky top-0 z-10 grid h-[30px] items-center gap-x-3 border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2"
-        >
-          {columns.map((c) =>
-            c.sort ? (
-              <span key={c.label} className={cx('flex items-center gap-1', c.right && 'justify-end')}>
-                <button
-                  type="button"
-                  role="columnheader"
-                  aria-sort={sort.by === c.sort ? (sort.descending ? 'descending' : 'ascending') : 'none'}
-                  onClick={() => onSort(c.sort as WatchSort)}
-                  className={cx('flex items-center gap-1 hover:text-ink', sort.by === c.sort && 'text-ink')}
-                >
-                  {c.label}
-                  {sort.by === c.sort && <CaretDownIcon size={10} className={sort.descending ? undefined : 'rotate-180'} />}
-                </button>
-                {c.sort === 'score' && (
-                  <button
-                    type="button"
-                    aria-label="About the score"
-                    aria-expanded={info}
-                    className="flex hover:text-ink"
-                    onClick={() => setInfo(!info)}
-                  >
-                    <QuestionIcon size={14} />
-                  </button>
-                )}
-              </span>
-            ) : (
-              <span key={c.label} role="columnheader">
-                {c.label}
-              </span>
-            ),
-          )}
-        </div>
-        {rows.length === 0 ? (
-          <div className="px-[10px] py-4 text-[13px] text-ink-2">{watchEmptyText(status, query)}</div>
-        ) : (
-          rows.map((tx) => (
-            <WatchRow key={tx.txid} tx={tx} ctx={ctx} coin={coin} onOpen={() => setTxid(tx.txid)} />
-          ))
-        )}
-      </div>
-    </div>
-  );
-
-  let body: ReactNode;
-  if (light) {
-    body = <Card className="p-4 text-[13px] text-ink-2">Transaction Censorship needs a full node.</Card>;
-  } else if (phone) {
-    body = (
-      <Card className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            <Button
-              variant={status?.enabled ? 'secondary' : 'primary'}
-              disabled={loading}
-              onClick={() => void change.run(status?.enabled ? 'disable' : 'enable')}
-            >
-              {status?.enabled ? 'Stop watching' : 'Start watching'}
-            </Button>
-            <Button variant="secondary" disabled={loading} onClick={() => void change.run('reset')}>
-              Reset tracker
-            </Button>
-          </div>
-          <span className="text-[13px] text-ink-2">{watchStatusText(status)}</span>
-          {searchField}
-        </div>
-        {alarm}
-        {truncatedLine}
-        {scoreInfo}
-        {table}
-      </Card>
-    );
-  } else {
-    body = (
-      <>
-        <Card className="flex shrink-0 items-center gap-3 px-4 py-3">
-          <StatusDot tone={status?.enabled ? 'success' : 'neutral'} />
-          <span className="min-w-0 flex-1 truncate text-[13px]">{watchStatusText(status)}</span>
-          <Button variant="secondary" disabled={loading} onClick={() => void change.run(status?.enabled ? 'disable' : 'enable')}>
-            {status?.enabled ? 'Stop watching' : 'Start watching'}
-          </Button>
-          {!loading && <DotsMenu label="Watch menu" items={[{ label: 'Reset tracker', onSelect: () => void change.run('reset') }]} />}
+  if (nodeMode.data?.mode === NodeMode.LIGHT) {
+    return (
+      <ToolPage title={title}>
+        <Card>
+          <Empty>Transaction Censorship needs a full node.</Empty>
         </Card>
-        {alarm}
-        <Card className="flex min-h-0 flex-1 flex-col gap-3 p-4 pb-2">
-          <div className="flex items-center gap-3">
-            {searchField}
-            <div className="flex-1" />
-            {truncatedLine}
-          </div>
-          {scoreInfo}
-          {table}
-        </Card>
-      </>
+      </ToolPage>
     );
   }
 
+  const menu: MenuItem[] = [
+    ...sorts.map(({ by, label }) => ({
+      label: by === sort.by ? `Sort by ${label} ${sort.descending ? '↓' : '↑'}` : `Sort by ${label}`,
+      checked: by === sort.by,
+      onSelect: () => setSort(by === sort.by ? { by, descending: !sort.descending } : { by, descending: true }),
+    })),
+    { label: 'About the Score', onSelect: () => setShown('score') },
+    ...(loading ? [] : [{ label: 'Reset Tracker', onSelect: () => void change.run('reset') }]),
+  ];
+
+  const open = shown !== null && shown !== 'score' ? (rows.find((tx) => tx.txid === shown) ?? null) : null;
+  const panel =
+    shown === 'score' ? (
+      <Panel title="Score" onClose={() => setShown(null)}>
+        <p className="line-clamp-3 text-[16px] leading-[1.25] font-medium">Score = (fee rate − F*) / F* × blocks waited</p>
+        <p className="pt-2 text-[16px] leading-[1.25]">
+          {`F* is the mean fees of the last ${referenceBlocks} blocks spread over a full block, in sat/vB. A well-paying transaction that keeps waiting scores higher; above ${alarmScore} counts as censored.`}
+        </p>
+      </Panel>
+    ) : open ? (
+      <TxPanel key={open.txid} tx={open} ctx={ctx} coin={coin} onShow={() => setTxid(open.txid)} onClose={() => setShown(null)} />
+    ) : undefined;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h1 className="text-[20px] font-semibold max-sm:sr-only">Transaction Censorship</h1>
-        <p className="text-[13px] text-ink-2">Every transaction in the mempool and how long it has waited to be mined.</p>
-        <InlineError>{readError}</InlineError>
-      </div>
-      {body}
+    <ToolPage title={title} search={{ query: search, onQuery: setSearch, placeholder: 'Search txid' }} filter={menu} panel={panel}>
+      <ListCard
+        title={shortStatus}
+        trailing={
+          <Link
+            label={`${status?.enabled ? 'Stop' : 'Start'}${phone ? '' : ' Watching'}`}
+            onClick={loading ? null : () => void change.run(status?.enabled ? 'disable' : 'enable')}
+          />
+        }
+        top={
+          <div className="flex flex-col gap-1.5 pb-2 text-[14px] leading-[1.25]">
+            <p className="line-clamp-4 text-ink-2">
+              {[subtitle, ...(status?.enabled && status.running ? [`${groupThousands(status.pendingCount)} in the mempool.`] : [])].join(' ')}
+            </p>
+            {truncated && <p className="line-clamp-2 text-ink-2">{`Showing the first ${maxPendingRows} of ${data.total} candidates`}</p>}
+            {alarmCount > 0 && (
+              <p role="alert" className="line-clamp-3 font-medium text-negative">
+                {alarmText(alarmCount)}
+              </p>
+            )}
+          </div>
+        }
+        error={readError}
+        loading={loading ? watchEmptyText(status, query) : null}
+        empty={watchEmptyText(status, query)}
+      >
+        {rows.map((tx) => {
+          const alarmed = isAlarmed(tx, ctx.fstar, ctx.tip);
+          const waited = blocksWaited(tx, ctx.tip);
+          return (
+            <Row
+              key={tx.txid}
+              icon={alarmed ? 'triangleAlert' : 'clock'}
+              accent={alarmed}
+              title={shortId(tx.txid)}
+              subtitle={`${feeRateText(tx)} · ${waited} block${waited === 1 ? '' : 's'} waited`}
+              trailing={<Amount value={scoreText(tx, ctx)} detail="score" className={alarmed ? 'text-negative' : undefined} />}
+              chevron
+              onClick={() => setShown(shown === tx.txid ? null : tx.txid)}
+            />
+          );
+        })}
+      </ListCard>
       {txid && <TransactionDialog txid={txid} onClose={() => setTxid(null)} />}
-    </div>
+    </ToolPage>
   );
 }
 
-function WatchRow({
+function TxPanel({
   tx,
   ctx,
   coin,
-  onOpen,
+  onShow,
+  onClose,
 }: {
   tx: MempoolTransaction;
-  ctx: { fstar: number | null; eligible: Map<string, number>; tip: number; now: Date };
+  ctx: WatchContext;
   coin: (sats: bigint) => string;
-  onOpen: () => void;
+  onShow: () => void;
+  onClose: () => void;
 }) {
-  const score = scoreOf(tx, ctx.fstar, ctx.tip);
-  const alarmed = isAlarmed(tx, ctx.fstar, ctx.tip);
-  const cells: [string, boolean?][] = [
-    [`${tx.txid.slice(0, 10)}…`],
-    [tx.feeRate.toFixed(1), true],
-    [coin(tx.feeSats), true],
-    [`${tx.vsize}`, true],
-    [formatTime(new Date(Number(tx.firstSeen?.seconds ?? 0n) * 1000))],
-    [`${blocksWaited(tx, ctx.tip)}`, true],
-    [`${ctx.eligible.get(tx.txid) ?? 0}`, true],
-    [score === null ? '…' : score.toFixed(1), true],
-    [compactDuration(waitedMs(tx, ctx.now)), true],
-  ];
+  const { copy, error } = useCopy();
   return (
-    <button
-      type="button"
-      role="row"
-      title={tx.txid}
-      onClick={onOpen}
-      style={{ gridTemplateColumns: tracks }}
-      className={cx(
-        'grid h-9 shrink-0 items-center gap-x-3 border-b border-sunken px-[10px] text-left text-[13px] hover:bg-canvas',
-        alarmed && 'bg-negative/10',
-      )}
+    <Panel
+      title={shortId(tx.txid)}
+      onClose={onClose}
+      menu={[{ label: 'Copy Txid', onSelect: () => copy(tx.txid) }]}
+      footer={<Button label="Show Transaction" secondary onClick={onShow} />}
     >
-      {cells.map(([text, right], i) => (
-        <span
-          key={columns[i].label}
-          role="cell"
-          className={cx('truncate', right && 'text-right', i === 7 && alarmed && 'text-negative')}
-        >
-          {text}
-        </span>
-      ))}
-    </button>
+      <BigValue value={scoreText(tx, ctx)} detail={`Score · above ${alarmScore} counts as censored`} />
+      <ValueRow label="Fee Rate" value={feeRateText(tx)} />
+      <ValueRow label="Fee" value={coin(tx.feeSats)} />
+      <ValueRow label="Size" value={`${groupThousands(tx.vsize)} vB`} />
+      <ValueRow label="First Seen" value={formatTime(new Date(Number(tx.firstSeen?.seconds ?? 0n) * 1000))} />
+      <ValueRow label="Blocks Waited" value={`${blocksWaited(tx, ctx.tip)}`} />
+      <ValueRow label="Blocks Eligible" value={`${ctx.eligible.get(tx.txid) ?? 0}`} />
+      <ValueRow label="Time Waited" value={compactDuration(waitedMs(tx, ctx.now))} />
+      <CardError error={error} />
+    </Panel>
   );
 }
 

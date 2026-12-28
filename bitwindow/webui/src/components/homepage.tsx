@@ -5,7 +5,7 @@ import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsCard } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
 import { Dialog } from '@/components/dialog';
-import { GraffitiExplorer } from '@/components/graffiti';
+import { GraffitiCard } from '@/components/graffiti';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
 import { MempoolCard } from '@/components/mempool-card';
@@ -82,7 +82,7 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
     case 'block_explorer':
       return <BlockExplorer embedded />;
     case 'graffiti_explorer':
-      return <GraffitiExplorer className="h-[500px] shrink-0" />;
+      return <GraffitiCard />;
     default:
       return null;
   }

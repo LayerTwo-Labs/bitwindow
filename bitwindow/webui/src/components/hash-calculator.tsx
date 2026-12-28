@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { CopyIcon, QuestionIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { Button, Card, copyText, DotsMenu, IconButton, InlineError, LabeledCheckbox, TextInput } from '@/components/ui';
+import { CopyRow, Mono, useCopy } from '@/components/modern/copy-row';
+import { Field, Fields } from '@/components/modern/field';
+import { MenuButton, Panel, ToolPage } from '@/components/modern/page';
+import { Card, CardError, GroupTitle, PillTabs, RoundButton, Row, SwitchRow } from '@/components/modern/parts';
+import { shortId } from '@/lib/format';
 import { flipBytes, type HashRow, hashRows, hmacRows, inputError } from '@/lib/hash-calculator';
 
 const help = [
@@ -19,18 +21,26 @@ const help = [
   'HMAC: Hash-based Message Authentication Code using SHA256 or SHA512 with a provided key.',
 ];
 
+const modes = [
+  { id: 'text', label: 'Text' },
+  { id: 'hex', label: 'Hex' },
+] as const;
+
+/** The name of a result, such as "Hash160" for "Hash160 - RIPEMD160(SHA256)". */
+const nameOf = (label: string) => label.split(' - ')[0];
+
 /** Hashes text or hex with SHA256D, Hash160, RIPEMD160, SHA256, SHA512 and HMAC, in the browser. */
 export function HashCalculator() {
   const [input, setInput] = useState('');
   const [key, setKey] = useState('');
   const [hex, setHex] = useState(false);
   const [useHmac, setUseHmac] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [panel, setPanel] = useState<string | null>(null);
   const [pasteError, setPasteError] = useState<string | null>(null);
 
   const error = inputError(input, key, hex, useHmac);
   const rows = useHmac ? hmacRows(input, key, hex) : hashRows(input, key, hex, useHmac);
-  const canPaste = typeof navigator !== 'undefined' && navigator.clipboard?.readText !== undefined;
+  const open = panel === 'help' ? null : (rows.find((r) => r.label === panel) ?? null);
 
   const paste = async () => {
     setPasteError(null);
@@ -49,75 +59,88 @@ export function HashCalculator() {
         setKey('');
       },
     },
-    ...(canPaste ? [{ label: 'Paste', onSelect: () => void paste() }] : []),
+    { label: 'Paste', onSelect: () => void paste() },
     ...(hex ? [{ label: 'Flip Bytes', onSelect: () => setInput(flipBytes(input) ?? input) }] : []),
   ];
 
+  const side =
+    panel === 'help' ? (
+      <Panel title="Hash Calculator Help" onClose={() => setPanel(null)}>
+        {help.map((line) => {
+          const [name, ...text] = line.split(': ');
+          return (
+            <div key={name}>
+              <GroupTitle>{name}</GroupTitle>
+              <p className="line-clamp-8 text-[14px] leading-[1.25]">{text.join(': ')}</p>
+            </div>
+          );
+        })}
+      </Panel>
+    ) : open ? (
+      <HashPanel key={open.label} row={open} onClose={() => setPanel(null)} />
+    ) : undefined;
+
   return (
-    <div className="flex flex-col gap-3">
-      <Card className="flex shrink-0 flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="min-w-0 flex-1 text-[16px] font-semibold">Input</h2>
-          <LabeledCheckbox label="Hex" checked={hex} onChange={setHex} />
-          <LabeledCheckbox label="HMAC" checked={useHmac} onChange={setUseHmac} />
-          <DotsMenu label="More actions" items={menu} />
-          <IconButton label="Help" className="text-ink-2" onClick={() => setShowHelp(true)}>
-            <QuestionIcon size={14} />
-          </IconButton>
-        </div>
-        <TextInput
-          aria-label="Input"
-          placeholder={hex ? 'Enter hex without spaces or 0x prefix' : 'Enter text to hash'}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-        />
-        {useHmac && (
-          <TextInput
-            aria-label="Key"
-            placeholder={hex ? 'Enter key hex' : 'Enter key text'}
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
+    <ToolPage
+      title="Hash Calculator"
+      panel={side}
+      actions={
+        <>
+          <RoundButton icon="info" label="Help" onClick={() => setPanel('help')} />
+          <MenuButton label="More Actions" items={menu} />
+        </>
+      }
+    >
+      <Card title="Input">
+        <Fields>
+          <PillTabs tabs={modes} selected={hex ? 'hex' : 'text'} onChange={(id) => setHex(id === 'hex')} />
+          <Field
+            id="hash-input"
+            value={input}
+            onChange={setInput}
+            placeholder={hex ? 'Enter hex without spaces or 0x prefix' : 'Enter text to hash'}
           />
-        )}
-        <InlineError>{error || pasteError}</InlineError>
+          <SwitchRow title="HMAC" value={useHmac} onChange={setUseHmac} />
+          {useHmac && <Field value={key} onChange={setKey} placeholder={hex ? 'Enter key hex' : 'Enter key text'} />}
+          <CardError error={error || pasteError} />
+        </Fields>
       </Card>
-      <Card className="flex shrink-0 flex-col px-4">
-        <ul aria-label="Hash results">
+      <Card title="Hashes">
+        <ul aria-label="Hashes">
           {rows.map((row) => (
-            <ResultRow key={row.label} row={row} />
+            <li key={row.label}>
+              <CopyRow
+                label={nameOf(row.label)}
+                value={row.value}
+                short={row.label === 'Decode' ? undefined : shortId(row.value ?? '', 12)}
+                onClick={() => setPanel(row.label)}
+              />
+            </li>
           ))}
         </ul>
       </Card>
-      {showHelp && (
-        <Dialog title="Hash Calculator Help" onClose={() => setShowHelp(false)} onSubmit={() => setShowHelp(false)}>
-          <div className="flex flex-col gap-2 text-[13px]">
-            {help.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
-          <Button type="submit" className="self-end">
-            Close
-          </Button>
-        </Dialog>
-      )}
-    </div>
+    </ToolPage>
   );
 }
 
-function ResultRow({ row }: { row: HashRow }) {
-  const value = row.value;
+/** The whole value of one result, and its binary. */
+function HashPanel({ row, onClose }: { row: HashRow; onClose: () => void }) {
+  const name = nameOf(row.label);
+  const value = row.value ?? '';
+  const { copy, error } = useCopy();
   return (
-    <li className="flex items-start gap-2 border-b border-sunken py-3 last:border-b-0">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="text-[12px] text-ink-2">{row.label}:</div>
-        {value && <div className="text-[13px] break-all whitespace-pre-wrap">{value}</div>}
-        {row.binary && <div className="text-[10px] break-all text-ink-2">{row.binary}</div>}
-      </div>
-      {value && (
-        <IconButton label={`Copy ${row.label}`} className="h-8 w-8 shrink-0" onClick={() => void copyText(value)}>
-          <CopyIcon size={12} />
-        </IconButton>
+    <Panel title={name} onClose={onClose}>
+      <GroupTitle>Value</GroupTitle>
+      <Mono>{value}</Mono>
+      {row.binary && (
+        <>
+          <GroupTitle>Bin</GroupTitle>
+          <Mono>{row.binary}</Mono>
+        </>
       )}
-    </li>
+      <GroupTitle>Other Actions</GroupTitle>
+      <Row icon="copy" title="Copy" onClick={() => copy(value)} />
+      <CardError error={error} />
+    </Panel>
   );
 }

@@ -72,10 +72,12 @@ test('a block opens with its transactions and Merkle tree', async ({ page }) => 
   await tx.getByRole('button', { name: 'Close' }).click();
 
   await panel(page, tip.height).getByRole('button', { name: /View Merkle Tree/ }).click();
-  const merkle = page.getByRole('dialog', { name: 'Merkle Tree' });
-  await expect(merkle.getByText('Merkle root matches block header ✓')).toBeVisible();
-  await merkle.getByRole('button', { name: 'Close' }).click();
+  const merkle = page.getByRole('heading', { name: 'Merkle Tree', level: 1 });
+  await expect(merkle).toBeVisible();
+  await expect(page.getByText('Merkle root matches block header', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(merkle).toBeHidden();
+  await expect(panel(page, tip.height)).toBeVisible();
 });
 
 test('the search finds a block by height and by hash', async ({ page }) => {
