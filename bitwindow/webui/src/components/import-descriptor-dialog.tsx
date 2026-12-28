@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { FileButton } from '@/components/multisig-dialogs';
+import { FileButton } from '@/components/file-button';
 import { Button, FieldLabel, InlineError, cx } from '@/components/ui';
 import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';

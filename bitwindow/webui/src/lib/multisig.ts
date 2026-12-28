@@ -25,6 +25,7 @@ import {
   type MultisigHistoryTx,
   type MultisigUtxo,
 } from '@/gen/multisiglounge/v1/multisiglounge_pb';
+import { formatDay } from '@/lib/format';
 import type { Tone } from '@/lib/l1';
 import { sha256, toHex } from '@/lib/sha256';
 
@@ -50,22 +51,6 @@ export const statusName: Record<TxStatus, string> = {
   [TxStatus.VOIDED]: 'Voided',
 };
 
-export function statusTone(status: TxStatus): Tone {
-  switch (status) {
-    case TxStatus.READY_TO_COMBINE:
-    case TxStatus.READY_FOR_BROADCAST:
-    case TxStatus.BROADCASTED:
-      return 'info';
-    case TxStatus.CONFIRMED:
-    case TxStatus.COMPLETED:
-      return 'success';
-    case TxStatus.VOIDED:
-      return 'error';
-    default:
-      return 'warning';
-  }
-}
-
 export const typeName = (type: TxType) => (type === TxType.WITHDRAWAL ? 'Withdrawal' : 'Deposit');
 
 const needsSigning = (status: TxStatus) =>
@@ -81,7 +66,6 @@ export function isDraft(tx: MultisigTransaction): boolean {
 
 export const signatureCount = (tx: MultisigTransaction) => tx.keyPsbts.filter((k) => k.isSigned).length;
 
-export const signatureProgress = (tx: MultisigTransaction, m: number) => `${Math.min(signatureCount(tx), m)}/${m}`;
 
 /** The status of a draft from its signed key slots. A draft that the wallet signed waits for the other keys. */
 export function draftStatus(tx: MultisigTransaction, group: MultisigGroup): TxStatus {
@@ -127,11 +111,6 @@ export function walletHasSigned(tx: MultisigTransaction, group: MultisigGroup): 
   return tx.keyPsbts.some((kp) => kp.isSigned && own.some((k) => k.xpub === kp.keyId));
 }
 
-/** True when the row offers Sign: the wallet holds a key that did not sign a draft. */
-export function offersSign(tx: MultisigTransaction, group: MultisigGroup): boolean {
-  return needsSigning(tx.status) && walletKeys(group).length > 0 && !walletHasSigned(tx, group);
-}
-
 /** True when a key of this wallet can still sign the transaction. */
 export function canSign(tx: MultisigTransaction, group: MultisigGroup): boolean {
   if (!needsSigning(tx.status)) {
@@ -141,11 +120,122 @@ export function canSign(tx: MultisigTransaction, group: MultisigGroup): boolean 
   return tx.keyPsbts.some((kp) => !kp.isSigned && kp.psbt !== '' && own.some((k) => k.xpub === kp.keyId));
 }
 
-/** The transactions in the order of the lounge table: drafts that need signatures first, then the newest. */
-export function sortTransactions(txs: MultisigTransaction[]): MultisigTransaction[] {
+/** The sort columns of the groups, with the label of each. */
+export const groupSortLabels = {
+  name: 'Name',
+  required: 'Keys Required',
+  total: 'Total Keys',
+  utxos: 'UTXOs',
+  txid: 'TXID',
+  balance: 'Balance',
+  pending: 'Pending',
+} as const;
+export type GroupSort = keyof typeof groupSortLabels;
+
+/** The sort columns of the transactions, with the label of each. */
+export const transactionSortLabels = {
+  date: 'Date',
+  status: 'Status',
+  signatures: 'Signatures',
+  type: 'Type',
+  confirmations: 'Confirmations',
+  amount: 'Amount',
+} as const;
+export type TransactionSort = keyof typeof transactionSortLabels;
+
+const compare = (a: string | number | bigint, b: string | number | bigint) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The groups in the order of one column. */
+export function sortGroups<T extends { group: MultisigGroup; balanceSats: bigint; pendingSats: bigint; utxos: number }>(
+  groups: T[],
+  column: GroupSort,
+  ascending: boolean,
+): T[] {
+  const value = (v: T): string | number | bigint => {
+    switch (column) {
+      case 'name':
+        return v.group.name;
+      case 'required':
+        return v.group.m;
+      case 'total':
+        return v.group.n;
+      case 'utxos':
+        return v.utxos;
+      case 'txid':
+        return v.group.txid;
+      case 'balance':
+        return v.balanceSats;
+      case 'pending':
+        return v.pendingSats;
+    }
+  };
+  return [...groups].sort((a, b) => (ascending ? compare(value(a), value(b)) : compare(value(b), value(a))));
+}
+
+const createdMs = (tx: MultisigTransaction) => (tx.created ? timestampDate(tx.created).getTime() : 0);
+
+/** The transactions in the order of one column. The drafts that need signatures are first. */
+export function sortTransactions(txs: MultisigTransaction[], column: TransactionSort, ascending: boolean): MultisigTransaction[] {
   const first = (tx: MultisigTransaction) => needsSigning(tx.status) && tx.type !== TxType.DEPOSIT;
-  const created = (tx: MultisigTransaction) => (tx.created ? timestampDate(tx.created).getTime() : 0);
-  return [...txs].sort((a, b) => Number(first(b)) - Number(first(a)) || created(b) - created(a));
+  const value = (tx: MultisigTransaction): number => {
+    switch (column) {
+      case 'date':
+        return createdMs(tx);
+      case 'status':
+        return tx.status;
+      case 'signatures':
+        return signatureCount(tx);
+      case 'type':
+        return tx.type;
+      case 'confirmations':
+        return tx.confirmations;
+      case 'amount':
+        return tx.amount;
+    }
+  };
+  return [...txs].sort(
+    (a, b) => Number(first(b)) - Number(first(a)) || (ascending ? value(a) - value(b) : value(b) - value(a)),
+  );
+}
+
+/** The status of a transaction as a row shows it. */
+export const statusLabel: Record<TxStatus, string> = {
+  [TxStatus.UNSPECIFIED]: 'Needs signatures',
+  [TxStatus.NEEDS_SIGNATURES]: 'Needs signatures',
+  [TxStatus.AWAITING_SIGNED_PSBTS]: 'Awaiting signed PSBTs',
+  [TxStatus.READY_TO_COMBINE]: 'Ready to combine',
+  [TxStatus.READY_FOR_BROADCAST]: 'Ready to broadcast',
+  [TxStatus.BROADCASTED]: 'Broadcasted',
+  [TxStatus.CONFIRMED]: 'Confirmed',
+  [TxStatus.COMPLETED]: 'Completed',
+  [TxStatus.VOIDED]: 'Voided',
+};
+
+/** "1 of 2 signatures". */
+export const signaturesText = (tx: MultisigTransaction) => `${signatureCount(tx)} of ${tx.requiredSignatures} signatures`;
+
+/** The second line of a transaction row, such as "1 of 2 signatures" or "Confirmed · 2 Dec". */
+export function txStatusText(tx: MultisigTransaction): string {
+  if (tx.type === TxType.DEPOSIT) {
+    return `${typeName(tx.type)} · ${statusLabel[tx.status]}`;
+  }
+  if (tx.status === TxStatus.NEEDS_SIGNATURES || tx.status === TxStatus.AWAITING_SIGNED_PSBTS) {
+    return signaturesText(tx);
+  }
+  if (tx.status === TxStatus.CONFIRMED || tx.status === TxStatus.COMPLETED) {
+    const time = tx.broadcastTime ?? tx.created;
+    return time ? `${statusLabel[tx.status]} · ${formatDay(timestampDate(time))}` : statusLabel[tx.status];
+  }
+  return statusLabel[tx.status];
+}
+
+/** True while a transaction is not confirmed and not voided. */
+export const txWaits = (status: TxStatus) =>
+  status !== TxStatus.CONFIRMED && status !== TxStatus.COMPLETED && status !== TxStatus.VOIDED;
+
+/** "2 of 3 · 4 UTXOs". */
+export function groupLine(m: number, n: number, utxos: number): string {
+  return `${m} of ${n} · ${utxos} UTXO${utxos === 1 ? '' : 's'}`;
 }
 
 const outpoint = (txid: string, vout: number) => `${txid}:${vout}`;
@@ -655,16 +745,6 @@ export function decodeIndexedGroup(message: string, txid: string): MultisigGroup
     ),
   });
 }
-
-const pad = (n: number) => n.toString().padStart(2, '0');
-
-/** "2026-12-17 18:42". */
-export function formatStamp(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** "abcd1234...". */
-export const shortHash = (value: string) => (value.length > 8 ? `${value.slice(0, 8)}...` : value);
 
 export function middleEllipsis(value: string, keep = 20): string {
   return value.length <= keep * 2 + 1 ? value : `${value.slice(0, keep)}…${value.slice(-keep)}`;
