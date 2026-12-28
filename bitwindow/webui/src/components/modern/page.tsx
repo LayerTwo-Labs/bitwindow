@@ -11,7 +11,7 @@ import { backPath } from '@/lib/nav';
 export type MenuItem = { label: string; onSelect: () => void; checked?: boolean };
 
 /** The search of a page: the text that the page filters by, and the hint of its field. */
-export type Search = { query: string; onQuery: (query: string) => void; placeholder: string };
+export type Search = { query: string; onQuery: (query: string) => void; placeholder: string; onSubmit?: () => void };
 
 /** An active filter, which a tap clears. */
 export type Pill = { label: string; onClear: () => void };
@@ -198,7 +198,14 @@ export function ToolPage({
       />
       {searching && search && (
         <div className="pb-4">
-          <Field value={search.query} onChange={search.onQuery} placeholder={search.placeholder} onCard={false} autoFocus />
+          <Field
+            value={search.query}
+            onChange={search.onQuery}
+            placeholder={search.placeholder}
+            onSubmit={search.onSubmit}
+            onCard={false}
+            autoFocus
+          />
         </div>
       )}
       {pills.length > 0 && (

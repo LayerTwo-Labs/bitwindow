@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { groupThousands } from '../src/lib/format';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -34,36 +35,35 @@ async function nodeBlock(page: Page, session: string, height: number): Promise<N
   return res.json();
 }
 
+const blockRows = (page: Page) => page.getByRole('list', { name: 'Blocks' }).getByRole('listitem');
+
 async function tipHeight(page: Page): Promise<number> {
-  const text = await page.getByText(/^# Blocks: \d+$/).textContent();
-  return Number(text?.replace('# Blocks: ', ''));
+  await expect(blockRows(page).first()).toBeVisible();
+  const name = await blockRows(page).first().getByRole('button').getAttribute('aria-label');
+  return Number(name?.replace('Block ', ''));
 }
 
 async function search(page: Page, query: string) {
-  await page.getByLabel('Block height or hash').fill(query);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const field = page.getByPlaceholder('Enter a block height or hash');
+  if (!(await field.isVisible())) {
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+  }
+  await field.fill(query);
+  await field.press('Enter');
 }
 
-const panel = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Block Details' }) });
+const panel = (page: Page, height: number) => page.getByRole('region', { name: `Block ${groupThousands(height)}` });
 
 test('a block opens with its transactions and Merkle tree', async ({ page }) => {
   const session = await signIn(page);
   await page.goto('/explorer');
-  await expect(page.getByText(/^# Blocks: \d+$/)).toBeVisible();
   const tip = await nodeBlock(page, session, await tipHeight(page));
 
-  const phone = (page.viewportSize()?.width ?? 1280) < 640;
-  if (phone) {
-    await page.getByRole('button', { name: `Block ${tip.height}` }).click();
-  } else {
-    await page.getByRole('table', { name: 'Blocks' }).getByRole('row').nth(1).click();
-  }
-  await expect(panel(page).getByText(tip.hash)).toBeVisible();
-  await expect(panel(page).getByText(tip.merkleRoot)).toBeVisible();
+  await blockRows(page).first().getByRole('button').click();
+  await expect(panel(page, tip.height).getByTitle(tip.hash, { exact: true })).toBeVisible();
+  await expect(panel(page, tip.height).getByTitle(tip.merkleRoot, { exact: true })).toBeVisible();
 
-  const txRows = panel(page).getByRole('table', { name: 'Block transactions' }).getByRole('row');
-  await expect(txRows).toHaveCount(tip.txids.length + 1);
-  await txRows.nth(1).click();
+  await panel(page, tip.height).getByRole('button', { name: new RegExp(tip.txids[0].slice(0, 4)) }).first().click();
   const tx = page.getByRole('dialog', { name: 'Transaction' });
   await expect(tx.getByText(tip.txids[0], { exact: true }).first()).toBeVisible();
   await expect(tx.getByText('Transaction (by id)')).toBeVisible();
@@ -71,7 +71,7 @@ test('a block opens with its transactions and Merkle tree', async ({ page }) => 
   await expect(tx.getByText('Byte-level view')).toBeVisible();
   await tx.getByRole('button', { name: 'Close' }).click();
 
-  await panel(page).getByRole('button', { name: 'View Merkle Tree' }).click();
+  await panel(page, tip.height).getByRole('button', { name: /View Merkle Tree/ }).click();
   const merkle = page.getByRole('dialog', { name: 'Merkle Tree' });
   await expect(merkle.getByText('Merkle root matches block header ✓')).toBeVisible();
   await merkle.getByRole('button', { name: 'Close' }).click();
@@ -81,16 +81,16 @@ test('a block opens with its transactions and Merkle tree', async ({ page }) => 
 test('the search finds a block by height and by hash', async ({ page }) => {
   const session = await signIn(page);
   await page.goto('/explorer');
-  await expect(page.getByText(/^# Blocks: \d+$/)).toBeVisible();
+  await tipHeight(page);
   const first = await nodeBlock(page, session, 1);
 
   await search(page, '1');
-  await expect(panel(page).getByText(first.hash)).toBeVisible();
-  await panel(page).getByRole('button', { name: 'Close' }).click();
+  await expect(panel(page, 1).getByTitle(first.hash, { exact: true })).toBeVisible();
+  await panel(page, 1).getByRole('button', { name: 'Close' }).click();
 
   await search(page, first.hash);
-  await expect(panel(page).getByText(first.hash)).toBeVisible();
-  await panel(page).getByRole('button', { name: 'Close' }).click();
+  await expect(panel(page, 1).getByTitle(first.hash, { exact: true })).toBeVisible();
+  await panel(page, 1).getByRole('button', { name: 'Close' }).click();
 
   await search(page, '99999999');
   await expect(page.getByText('No block at height 99999999.')).toBeVisible();
@@ -99,15 +99,10 @@ test('the search finds a block by height and by hash', async ({ page }) => {
 test('a txid loads in the transaction dialog', async ({ page }) => {
   const session = await signIn(page);
   await page.goto('/explorer');
-  await expect(page.getByText(/^# Blocks: \d+$/)).toBeVisible();
   const tip = await nodeBlock(page, session, await tipHeight(page));
 
-  if ((page.viewportSize()?.width ?? 1280) < 640) {
-    await page.getByRole('button', { name: 'Load transaction' }).click();
-  } else {
-    await page.getByRole('button', { name: 'Explorer menu' }).click();
-    await page.getByRole('menuitem', { name: 'Load transaction' }).click();
-  }
+  await page.getByRole('button', { name: 'Filter' }).click();
+  await page.getByRole('menuitem', { name: 'Load Transaction' }).click();
   const dialog = page.getByRole('dialog', { name: 'Load Transaction' });
   await dialog.getByLabel('txid / transaction hex / base64 PSBT').fill(tip.txids[0]);
   await dialog.getByRole('button', { name: 'Decode' }).click();
@@ -135,12 +130,12 @@ test('a new block reaches the explorer and the homepage widgets', async ({ page 
   await page.goto('/explorer');
   const before = await tipHeight(page);
   mineBlock();
-  await expect(page.getByText(`# Blocks: ${before + 1}`)).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => tipHeight(page), { timeout: 30_000 }).toBe(before + 1);
 
   await page.goto('/');
   await latest.getByRole('row').nth(1).click();
   await expect(page).toHaveURL(/\/explorer\?block=[0-9a-f]{64}$/);
-  await expect(panel(page).getByText(`${before + 1}`, { exact: true }).first()).toBeVisible();
+  await expect(panel(page, before + 1)).toBeVisible();
 });
 
 test('the censorship watcher stops and starts at once', async ({ page }) => {

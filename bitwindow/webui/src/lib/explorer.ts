@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { GetBlockResponse } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { type Block, BlockSchema } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { logTime } from '@/lib/logs';
 import { DecodedForm, type DecodeTransactionResponse, type TransactionInput } from '@/gen/walletmanager/v1/walletmanager_pb';
 
 export const explorerPath = '/explorer';
@@ -215,4 +216,27 @@ export function merkleTxids(text: string): { txids: string[] } | { error: string
     }
   }
   return { txids };
+}
+
+/** The age of time in words, or its day and clock after a day. */
+export function ageText(time: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - time.getTime()) / 60_000);
+  const ago = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+  if (minutes < 1) {
+    return 'Now';
+  }
+  if (minutes < 60) {
+    return ago(minutes, 'minute');
+  }
+  return minutes < 24 * 60 ? ago(Math.floor(minutes / 60), 'hour') : logTime(time, now);
+}
+
+/** The positions of txids in the order of the block or of the ids. */
+export function blockTransactionOrder(txids: string[], byId: boolean, ascending: boolean): number[] {
+  return txids
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const order = byId ? (txids[a] < txids[b] ? -1 : txids[a] > txids[b] ? 1 : 0) : a - b;
+      return ascending ? order : -order;
+    });
 }

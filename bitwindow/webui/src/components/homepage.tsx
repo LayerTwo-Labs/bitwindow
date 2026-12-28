@@ -80,7 +80,7 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
     case 'peers_table':
       return <PeersCard />;
     case 'block_explorer':
-      return <BlockExplorer embedded className="h-[500px] shrink-0" />;
+      return <BlockExplorer embedded />;
     case 'graffiti_explorer':
       return <GraffitiExplorer className="h-[500px] shrink-0" />;
     default:

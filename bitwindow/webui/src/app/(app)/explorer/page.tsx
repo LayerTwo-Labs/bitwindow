@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Block Explorer · BitWindow' };
 export default function Page() {
   return (
     <Suspense>
-      <BlockExplorer className="flex-1" />
+      <BlockExplorer />
     </Suspense>
   );
 }
