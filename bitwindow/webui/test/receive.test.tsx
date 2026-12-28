@@ -1,7 +1,8 @@
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useQueryClient } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddressesPage, ReceivePage } from '@/components/receive';
@@ -48,8 +49,16 @@ const fresh = 'bcrt1qfresh';
 const taproot = 'bcrt1ptaproot';
 const change = 'bcrt1qchange';
 
+let client: ReturnType<typeof useQueryClient> | null = null;
+
+function Grab() {
+  client = useQueryClient();
+  return null;
+}
+
 function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet = false) {
   let entries = [...start];
+  const shown = { active: 'w1' };
   const calls: Call[] = [];
   const newAddress: { addressType: AddressType; fresh: boolean }[] = [];
   let nextId = 100;
@@ -58,9 +67,10 @@ function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet
     service(WalletManagerService, {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w1' }),
       listWallets: () => ({
-        activeWalletId: 'w1',
+        activeWalletId: shown.active,
         wallets: [
           { id: 'w1', bip47PaymentCode: code, receiveAddressTypes: [AddressType.SEGWIT, AddressType.TAPROOT] },
+          { id: 'w2', receiveAddressTypes: [AddressType.SEGWIT] },
         ],
       }),
       getNewAddress: (req) => {
@@ -101,10 +111,11 @@ function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet
   });
   render(
     <RpcProvider transport={transport} bitwindowdTransport={bitwindowdTransport}>
+      <Grab />
       {nav.addresses ? <AddressesPage /> : <ReceivePage />}
     </RpcProvider>,
   );
-  return { calls, newAddress };
+  return { calls, newAddress, shown };
 }
 
 const panel = (name: string) => screen.getByRole('region', { name });
@@ -143,6 +154,19 @@ describe('ReceivePanel', () => {
     fireEvent.click(within(panel('Receive')).getByRole('button', { name: 'New Address' }));
     expect(await within(panel('Receive')).findByText(fresh)).toBeTruthy();
     expect(newAddress.at(-1)).toEqual({ addressType: AddressType.TAPROOT, fresh: true });
+  });
+
+  it('drops a picked type that the new active wallet does not have', async () => {
+    const { shown } = setup();
+    await waitFor(() => expect(qrText()).toBeTruthy());
+    fireEvent.click(within(panel('Receive')).getByRole('button', { name: /Address Type/ }));
+    fireEvent.click(within(panel('Address Type')).getByText('Taproot'));
+    fireEvent.click(within(panel('Address Type')).getByRole('button', { name: 'Done' }));
+    expect(await within(panel('Receive')).findByText(taproot)).toBeTruthy();
+    shown.active = 'w2';
+    await act(() => client?.invalidateQueries());
+    expect(await within(panel('Receive')).findByText(mine)).toBeTruthy();
+    expect(within(panel('Receive')).getByText('Native SegWit')).toBeTruthy();
   });
 
   it('builds the request from amount, label and message and copies it', async () => {

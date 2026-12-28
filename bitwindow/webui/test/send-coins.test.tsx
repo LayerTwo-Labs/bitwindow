@@ -40,6 +40,7 @@ function renderSend(
   utxos: () => { utxos: ReturnType<typeof coin>[] },
   previews: string[][],
   calls: Calls = noCalls(),
+  previewGate: Promise<void> = Promise.resolve(),
 ) {
   let stored = CoinSelectionStrategy.UNSPECIFIED;
   const transport = createRouterTransport(({ service }) => {
@@ -49,7 +50,8 @@ function renderSend(
       listUnspent: utxos,
       listFrozenCoins: () => ({ frozen: [], drafts: [] }),
       estimateFee: () => ({ satPerVbyte: 2 }),
-      previewSend: (req) => {
+      previewSend: async (req) => {
+        await previewGate;
         previews.push(req.requiredInputs.map((u) => `${u.txid}:${u.vout}`));
         calls.orders.push(req.coinOrder);
         calls.subtract.push(req.subtractFeeFromAmount);
@@ -211,6 +213,25 @@ describe('SendPanel recipients', () => {
     expect(await screen.findByText('Sent 0.3000,0000 ECX to 2 recipients')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('drops a Send tap when the payment changes before its preview', async () => {
+    coinsParam = '';
+    const calls = noCalls();
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const previews: string[][] = [];
+    renderSend(() => ({ utxos: [coin(3), coin(5)] }), previews, calls, gate);
+    fill('bcrt1qone', '0.1');
+    fireEvent.click(mainButton());
+    fireEvent.change(amount(), { target: { value: '0.2' } });
+    open();
+    await waitFor(() => expect(previews.length).toBeGreaterThan(0));
+    await waitFor(() => expect(within(send()).getByRole('button', { name: 'Send' }).getAttribute('aria-busy')).not.toBe('true'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.sends).toEqual([]);
   });
 
   it('takes the fee from the amount when the recipient pays it', async () => {
