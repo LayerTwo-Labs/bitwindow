@@ -39,6 +39,7 @@ import { formatCoin, shortId } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
 import { useDrivechainActivity } from '@/lib/overview-queries';
 import { keys, useBinaries, useDownloadsStream, useNetwork, useSlots, useSync } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import {
   binaryTypeOf,
@@ -246,6 +247,7 @@ function DrivechainPage() {
   const slots = useSlots();
   const activity = useActivity();
   const nodes = useNodeStatus();
+  const phone = usePhone();
   const shown = params.get('slot');
   const slot = shown !== null && /^\d+$/.test(shown) ? Number(shown) : null;
   const opened = params.get('sidechain');
@@ -369,11 +371,13 @@ function DrivechainPage() {
         title="Drivechain"
         back={false}
         actions={
-          <MenuPill
-            label={slot === null ? 'All Chains' : slotLabel(slot, slots.data?.get(slot)?.title)}
-            items={active.map((c) => ({ label: slotLabel(c.slot, c.title), onSelect: () => setSlot(c.slot) }))}
-            onClear={slot === null ? null : () => setSlot(null)}
-          />
+          phone && slot === null ? undefined : (
+            <MenuPill
+              label={slot === null ? 'All Chains' : slotLabel(slot, slots.data?.get(slot)?.title)}
+              items={active.map((c) => ({ label: slotLabel(c.slot, c.title), onSelect: () => setSlot(c.slot) }))}
+              onClear={slot === null ? null : () => setSlot(null)}
+            />
+          )
         }
         side={tools}
         panel={panel}
