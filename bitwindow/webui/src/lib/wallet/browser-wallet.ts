@@ -15,7 +15,9 @@ import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import {
+  type ChainCoin,
   type ChainId,
+  type CoinOrigin,
   InsufficientFunds,
   type SendPreview,
   type Wallet,
@@ -74,6 +76,13 @@ export function thunderAddressText(address: Uint8Array): string {
   // The deposit form is s<slot>_<base58>_<checksum>.
   return thunderDepositAddress(address).split('_')[1];
 }
+
+const coinOrigins: Record<NonNullable<NonNullable<Utxo['thunderOutpoint']>['kind']['case']>, CoinOrigin> = {
+  regular: 'regular',
+  coinbase: 'coinbase',
+  deposit: 'deposit',
+  unsuccessfulWithdrawal: 'returned',
+};
 
 function thunderOutPoint(utxo: Utxo): ThunderOutPoint {
   const kind = utxo.thunderOutpoint?.kind;
@@ -169,6 +178,18 @@ export class BrowserWallet implements Wallet, WatchStream {
   async balance(chain: ChainId): Promise<WalletBalance> {
     const state = this.chains.get(toChain(chain));
     return { confirmedSats: state?.confirmedSats ?? 0n, pendingSats: state?.pendingSats ?? 0n };
+  }
+
+  async coins(chain: 'thunder'): Promise<ChainCoin[]> {
+    return this.spendable(toChain(chain)).map((u) => ({
+      outpoint: `${txidHex(toChain(chain), u.txid)}:${u.vout}`,
+      address: this.ownAddress(u).text,
+      valueSats: u.valueSats,
+      origin: coinOrigins[u.thunderOutpoint?.kind.case ?? 'regular'],
+      kind: 'value',
+      confirmed: u.height !== undefined,
+      spendable: true,
+    }));
   }
 
   async transactions(chain: ChainId): Promise<WalletTx[]> {

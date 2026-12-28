@@ -2,11 +2,12 @@ import { createClient, type Transport } from '@connectrpc/connect';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { parseThunderCoins } from '@/lib/chain-coins';
 import { depositFeeSats } from '@/lib/deposit';
 import { groupTransactions } from '@/lib/l1';
 import { sideFeeSats } from '@/lib/sidechains';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
-import type { ChainId, SendPreview, Wallet, WalletBalance, WalletTx } from '@/lib/wallet/types';
+import type { ChainCoin, ChainId, SendPreview, Wallet, WalletBalance, WalletTx } from '@/lib/wallet/types';
 
 export type NodeTransports = { drivechaind: Transport; bitwindowd: Transport };
 
@@ -72,6 +73,10 @@ export class NodeWallet implements Wallet {
       blockHeight: tx.blockHeight > 0 ? tx.blockHeight : undefined,
       time: Math.floor(tx.time.getTime() / 1000) || undefined,
     }));
+  }
+
+  async coins(_chain: 'thunder'): Promise<ChainCoin[]> {
+    return parseThunderCoins((await this.thunder.getWalletUtxos({})).utxosJson);
   }
 
   async receiveAddress(chain: ChainId): Promise<string> {

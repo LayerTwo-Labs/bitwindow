@@ -39,7 +39,16 @@ function Binaries({ children }: { children: ReactNode }) {
   return children;
 }
 
-function renderHome({ sendFails = false, lookup = 'found' }: { sendFails?: boolean; lookup?: 'found' | 'missing' | 'fails' } = {}) {
+const coinsJson = JSON.stringify([
+  { outpoint: { Deposit: `${'d'.repeat(64)}:0` }, output: { address: 'thunderaddr0', content: { Value: 75_000_000 } } },
+  { outpoint: { Regular: { txid: 'b'.repeat(64), vout: 1 } }, output: { address: 'thunderaddr1', content: { Value: 1_000_000 } } },
+]);
+
+function renderHome({
+  sendFails = false,
+  lookup = 'found',
+  utxosJson = coinsJson,
+}: { sendFails?: boolean; lookup?: 'found' | 'missing' | 'fails'; utxosJson?: string } = {}) {
   const transfers: { address: string; amountSats: bigint }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
@@ -58,6 +67,7 @@ function renderHome({ sendFails = false, lookup = 'found' }: { sendFails?: boole
         ],
       }),
       getPendingWithdrawalBundle: () => ({ bundleJson: '' }),
+      getWalletUtxos: () => ({ utxosJson }),
       getNewAddress: () => ({ address: 'thunderaddr1' }),
       transfer: (req) => {
         if (sendFails) {
@@ -99,6 +109,28 @@ function renderHome({ sendFails = false, lookup = 'found' }: { sendFails?: boole
 }
 
 describe('ChainOverview', () => {
+  it('shows the coins of the wallet, the largest first, and opens one', async () => {
+    renderHome();
+    const card = (await screen.findByRole('heading', { name: 'Your UTXOs' })).closest('section') as HTMLElement;
+    await waitFor(() => expect(within(card).getAllByRole('button').length).toBe(3));
+    const rows = within(card).getAllByRole('button').slice(1);
+    expect(rows[0].textContent).toContain('Deposit from eCash');
+    expect(rows[0].textContent).toContain('dddd…dddd:0');
+    expect(rows[1].textContent).toContain('Change');
+    fireEvent.click(rows[1]);
+    const panel = screen.getByRole('complementary', { name: 'Panel' });
+    expect(within(panel).getByRole('heading', { name: 'Change' })).toBeTruthy();
+    expect(within(panel).getByText('0.0100,0000 ECX')).toBeTruthy();
+    expect(within(panel).getByText('Confirmed')).toBeTruthy();
+  });
+
+  it('shows the coins card with no coins', async () => {
+    renderHome({ utxosJson: '[]' });
+    const card = (await screen.findByRole('heading', { name: 'Your UTXOs' })).closest('section') as HTMLElement;
+    expect(await within(card).findByText('No UTXOs yet')).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: 'See All ›' })).toBeNull();
+  });
+
   it('shows a transaction that the node does not index with no error', async () => {
     renderHome({ lookup: 'missing' });
     const side = screen.getByRole('complementary', { name: 'Side' });

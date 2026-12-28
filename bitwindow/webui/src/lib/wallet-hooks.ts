@@ -41,6 +41,15 @@ export function useWalletTransactions(chain: ChainId) {
   });
 }
 
+/** The unspent coins of the wallet on a sidechain. */
+export function useWalletCoins(chain: Exclude<ChainId, 'l1'>) {
+  const { wallet } = useWallet();
+  return useQuery({
+    queryKey: [...keys.l1, 'walletCoins', chain],
+    queryFn: wallet ? () => wallet.coins(chain) : skipToken,
+  });
+}
+
 /** The cache key of useReceiveAddress. A new address goes there with setQueryData. */
 export function receiveAddressKey(chain: ChainId) {
   return [...chainKey(chain), 'receiveAddress', chain] as const;

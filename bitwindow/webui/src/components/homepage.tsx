@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityCard, useL1Activity } from '@/components/activity-card';
+import { AllChainsCard } from '@/components/all-chains';
 import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsSection } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
@@ -509,27 +510,6 @@ function WidgetSizePanel({
   );
 }
 
-/** The total of the wallet on L1 and Thunder. A tap opens Drivechain. */
-function AllChainsCard() {
-  const router = useRouter();
-  const { coin } = useMoney();
-  const l1 = useWalletBalance('l1');
-  const thunder = useWalletBalance('thunder');
-  const total = l1.data && (thunder.data || thunder.error) ? l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n) : null;
-  return (
-    <button
-      type="button"
-      onClick={() => router.push(drivechainPath)}
-      className="flex w-full items-center gap-3 rounded-[20px] bg-surface p-5 text-left hover:brightness-[0.98]"
-    >
-      <Icon name="layers" size={20} />
-      <span className="min-w-0 flex-1 truncate text-[16px]">All Chains</span>
-      <span className="shrink-0 text-[16px]">{total === null ? '-' : coin(total)}</span>
-      <Icon name="chevronRight" size={14} className="shrink-0 text-ink-2" />
-    </button>
-  );
-}
-
 /** The top of Home: the balance, the round actions and the total of every chain. */
 function HomeHero() {
   const router = useRouter();
@@ -593,7 +573,7 @@ function HomeHero() {
           )}
         </ActionRow>
       }
-      footer={sidechains && !noWallet ? <AllChainsCard /> : undefined}
+      footer={sidechains ? <AllChainsCard /> : undefined}
     />
   );
 }
