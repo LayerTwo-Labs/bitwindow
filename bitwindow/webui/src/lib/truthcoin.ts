@@ -247,6 +247,21 @@ export function yesFirst(outcomes: Outcome[]): Outcome[] {
 
 const byPrice = (outcomes: Outcome[]) => [...outcomes].sort((a, b) => b.price - a.price);
 
+/** The right-click menu of a market row: Buy each outcome of a live Yes/No market, then Trade. */
+export function marketMenuItems(
+  market: MarketSummary,
+  detail: Market | null | undefined,
+  onTrade: (outcome?: number) => void,
+): { label: string; onSelect: () => void }[] {
+  const outcomes = sortedOutcomes(detail);
+  const yes = yesOutcome(outcomes);
+  const buys =
+    market.state === 'trading' && yes
+      ? [yes, ...outcomes.filter((o) => o !== yes)].map((o) => ({ label: `Buy ${o.label}`, onSelect: () => onTrade(o.index) }))
+      : [];
+  return [...buys, { label: 'Trade', onSelect: () => onTrade() }];
+}
+
 /** The outcome a card leads with: Yes, or else the likeliest. */
 export function leadOutcome(outcomes: Outcome[]): Outcome | null {
   return yesOutcome(outcomes) ?? byPrice(outcomes)[0] ?? null;
@@ -651,22 +666,22 @@ export function closesInText(period: PeriodSummary, testing: boolean, tipHeight:
       return null;
     }
     const blocks = period.endTime - tipHeight;
-    return blocks <= 0 ? 'voting has closed' : `closes in ${blocks} block${blocks === 1 ? '' : 's'}`;
+    return blocks <= 0 ? 'Voting has closed' : `Closes in ${blocks} block${blocks === 1 ? '' : 's'}`;
   }
   const left = period.endTime * 1000 - nowMs;
   if (left < 0) {
-    return 'voting has closed';
+    return 'Voting has closed';
   }
   const minutes = Math.floor(left / 60_000);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   if (days > 0) {
-    return `closes in ${days}d ${hours % 24}h`;
+    return `Closes in ${days}d ${hours % 24}h`;
   }
   if (hours > 0) {
-    return `closes in ${hours}h ${minutes % 60}m`;
+    return `Closes in ${hours}h ${minutes % 60}m`;
   }
-  return `closes in ${minutes + 1}m`;
+  return `Closes in ${minutes + 1}m`;
 }
 
 export type SlotState = 'available' | 'claimed' | 'voting' | 'resolved';
@@ -777,18 +792,19 @@ export function writeSealedBallots(ballots: Set<string>): void {
 
 export const ballotKey = (period: number, address: string) => `${period}:${address}`;
 
-export type TruthcoinTab = 'overview' | 'markets' | 'portfolio' | 'voting' | 'channels' | 'create';
+export type TruthcoinTab = 'overview' | 'markets' | 'portfolio' | 'voting' | 'channels' | 'create' | 'simulator' | 'more';
 
-/** The tabs of the top bar. Create market opens from the Markets tab. */
-export const truthcoinTabs: { tab: TruthcoinTab; label: string }[] = [
-  { tab: 'overview', label: 'Overview' },
+/** The pages of Truthcoin in the Truthcoin group of its More page. */
+export const truthcoinPages: { tab: TruthcoinTab; label: string }[] = [
   { tab: 'markets', label: 'Markets' },
   { tab: 'portfolio', label: 'Portfolio' },
   { tab: 'voting', label: 'Voting' },
   { tab: 'channels', label: 'Channels' },
 ];
 
-/** The path of a Truthcoin tab, or of one market with the outcome the trade panel selects. */
+const truthcoinTabs: TruthcoinTab[] = ['markets', 'portfolio', 'voting', 'channels', 'create', 'simulator', 'more'];
+
+/** The path of a Truthcoin page, or of one market with the outcome the trade panel selects. */
 export function truthcoinPath(tab: TruthcoinTab, market?: { id: string; outcome?: number }): string {
   const params = new URLSearchParams({ name: 'truthcoin' });
   if (tab !== 'overview') {
@@ -804,9 +820,6 @@ export function truthcoinPath(tab: TruthcoinTab, market?: { id: string; outcome?
 }
 
 export function parseTruthcoinTab(text: string | null): TruthcoinTab {
-  return text === 'create' ? 'create' : (truthcoinTabs.find((t) => t.tab === text)?.tab ?? 'overview');
+  return truthcoinTabs.find((t) => t === text) ?? 'overview';
 }
-
-/** The top bar tab that shows as active for a page. */
-export const truthcoinNavTab = (tab: TruthcoinTab): TruthcoinTab => (tab === 'create' ? 'markets' : tab);
 

@@ -2,7 +2,6 @@
 
 import { Code, ConnectError } from '@connectrpc/connect';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
@@ -18,10 +17,10 @@ import {
   CardError,
   Empty,
   GroupTitle,
-  Link as TextLink,
   Row,
   SectionHead,
   SkeletonRows,
+  Link as TextLink,
   ValueRow,
 } from '@/components/modern/parts';
 import { Receipt } from '@/components/modern/receipt';
@@ -30,9 +29,11 @@ import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
+import { TruthcoinMore, useTruthcoinOpen } from '@/components/truthcoin-more';
+import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Portfolio } from '@/components/truthcoin-portfolio';
 import { Voting } from '@/components/truthcoin-voting';
-import { copyText, cx } from '@/components/ui';
+import { copyText } from '@/components/ui';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -59,7 +60,7 @@ import { keys, useBinaries, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, parsePendingBundle } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
-import { parseTruthcoinTab, type TruthcoinTab, truthcoinNavTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
+import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
 import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 
 type Open =
@@ -101,28 +102,6 @@ function useChain(name: string, api: ChainApi | null, walletId: string, slot: nu
   return { balance, overview, bundle, txs, deposits };
 }
 
-/** The tabs of the Truthcoin pages, as pills over the page. */
-export function TruthcoinTabs({ tab }: { tab: TruthcoinTab }) {
-  const active = truthcoinNavTab(tab);
-  return (
-    <nav aria-label="Truthcoin" className="flex shrink-0 gap-2 overflow-x-auto [scrollbar-width:none]">
-      {truthcoinTabs.map((t) => (
-        <Link
-          key={t.tab}
-          href={truthcoinPath(t.tab)}
-          aria-current={t.tab === active ? 'page' : undefined}
-          className={cx(
-            'flex h-9 shrink-0 items-center rounded-full px-4 text-[14px]',
-            t.tab === active ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-          )}
-        >
-          {t.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 /** The page of the sidechain that the "name" search parameter names. Truthcoin has more tabs. */
 export function ChainPage() {
   const params = useSearchParams();
@@ -131,12 +110,7 @@ export function ChainPage() {
     return <ChainOverview key={name} name={name} />;
   }
   const tab = parseTruthcoinTab(params.get('tab'));
-  return (
-    <>
-      <TruthcoinTabs tab={tab} />
-      <TruthcoinTabPage tab={tab} market={params.get('market')} outcome={params.get('outcome')} />
-    </>
-  );
+  return <TruthcoinTabPage tab={tab} market={params.get('market')} outcome={params.get('outcome')} />;
 }
 
 function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market: string | null; outcome: string | null }) {
@@ -158,7 +132,18 @@ function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market:
   if (tab === 'channels') {
     return <Channels />;
   }
+  if (tab === 'more') {
+    return <TruthcoinMore />;
+  }
+  if (tab === 'simulator') {
+    return <TruthcoinSimulatorPage />;
+  }
   return <ChainOverview name="truthcoin" />;
+}
+
+function TruthcoinSimulatorPage() {
+  const openPage = useTruthcoinOpen();
+  return <VoteSimulator onBack={() => openPage('voting')} />;
 }
 
 /** The rows of the Activity of a chain under their group headings. */
@@ -455,6 +440,12 @@ export function ChainOverview({ name }: { name: string }) {
                   <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
                   <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
                   <Action icon="arrowRightLeft" label="Move" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
+                  {name === 'truthcoin'
+                    ? [
+                        <Action key="markets" icon="scatterChart" label="Markets" onClick={() => router.push(truthcoinPath('markets'))} />,
+                        <Action key="voting" icon="badgeCheck" label="Voting" onClick={() => router.push(truthcoinPath('voting'))} />,
+                      ]
+                    : null}
                 </ActionRow>
               }
             />

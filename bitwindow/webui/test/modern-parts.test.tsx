@@ -10,6 +10,7 @@ import {
   BigValue,
   Button,
   ChoiceRow,
+  PageHead,
   PillTabs,
   plainError,
   Row,
@@ -275,5 +276,19 @@ describe('PillTabs', () => {
     expect(screen.getByRole('tab', { name: 'Send' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: 'Receive' }));
     expect(onChange).toHaveBeenCalledWith('receive');
+  });
+});
+
+describe('PageHead', () => {
+  it('wraps a title of more lines at full size', () => {
+    render(<PageHead title="Will the coin close above 200,000 in 2027?" titleLines={3} />);
+    const head = screen.getByRole('heading', { name: /Will the coin close/ });
+    expect(head.className).toContain('line-clamp-3');
+    expect(head.className).toContain('text-[28px]');
+  });
+
+  it('shrinks a title of one line to fit', () => {
+    render(<PageHead title="Markets" />);
+    expect(screen.getByRole('heading', { name: 'Markets' }).className).not.toContain('line-clamp');
   });
 });

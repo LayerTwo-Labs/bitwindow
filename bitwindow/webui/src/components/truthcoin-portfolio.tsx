@@ -80,7 +80,7 @@ export function Portfolio() {
     ) : undefined;
 
   return (
-    <ToolPage title="Portfolio" actions={<RoundButton icon="refreshCw" label="Refresh" onClick={refresh} />} panel={side}>
+    <ToolPage title="Portfolio" onBack={() => router.push(truthcoinPath('more'))} actions={<RoundButton icon="refreshCw" label="Refresh" onClick={refresh} />} panel={side}>
       {!loadError && (
         <BigValue
           value={sats(positions.data?.totalValue ?? 0)}

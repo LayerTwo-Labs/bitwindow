@@ -12,6 +12,7 @@ import {
   leadOutcome,
   type Market,
   type MarketSummary,
+  marketMenuItems,
   marketQuestions,
   matchingOutcomes,
   maxPayoutSats,
@@ -141,6 +142,31 @@ describe('filterMarkets', () => {
   });
 });
 
+describe('marketMenuItems', () => {
+  const [live, closed] = parseMarketList(
+    JSON.stringify([
+      { market_id: 'm1', title: 'Will it rain?' },
+      { market_id: 'm1', title: 'Will it rain?', state: 'Ossified' },
+    ]),
+  );
+
+  it('buys Yes, then No, then trades a live Yes/No market', () => {
+    const picked: (number | undefined)[] = [];
+    const items = marketMenuItems(live, rain, (outcome) => picked.push(outcome));
+    expect(items.map((i) => i.label)).toEqual(['Buy Yes', 'Buy No', 'Trade']);
+    for (const item of items) {
+      item.onSelect();
+    }
+    expect(picked).toEqual([1, 0, undefined]);
+  });
+
+  it('only trades a closed market or a market of more outcomes', () => {
+    expect(marketMenuItems(closed, rain, () => {}).map((i) => i.label)).toEqual(['Trade']);
+    expect(marketMenuItems(live, grid, () => {}).map((i) => i.label)).toEqual(['Trade']);
+    expect(marketMenuItems(live, undefined, () => {}).map((i) => i.label)).toEqual(['Trade']);
+  });
+});
+
 describe('trade quotes', () => {
   it('splits the fee out of the buy cost', () => {
     const quote = parseBuyQuote(JSON.stringify({ cost_sats: 660, trading_fee_sats: 10, new_price: 0.7 }), 1000);
@@ -253,9 +279,9 @@ describe('voting', () => {
 
   it('counts blocks on a test node and time on any other node', () => {
     const period = { periodId: 1, status: 'Active', endTime: 110, totalVoters: 0, activeVoters: 0, participationRate: 0, decisions: [], consensus: null };
-    expect(closesInText(period, true, 109, 0)).toBe('closes in 1 block');
-    expect(closesInText(period, true, 120, 0)).toBe('voting has closed');
-    expect(closesInText({ ...period, endTime: 3 * 3600 }, false, null, 0)).toBe('closes in 3h 0m');
+    expect(closesInText(period, true, 109, 0)).toBe('Closes in 1 block');
+    expect(closesInText(period, true, 120, 0)).toBe('Voting has closed');
+    expect(closesInText({ ...period, endTime: 3 * 3600 }, false, null, 0)).toBe('Closes in 3h 0m');
   });
 });
 
@@ -265,5 +291,8 @@ describe('truthcoinPath', () => {
     expect(truthcoinPath('markets', { id: 'm1', outcome: 0 })).toBe('/chain?name=truthcoin&tab=markets&market=m1&outcome=0');
     expect(parseTruthcoinTab('voting')).toBe('voting');
     expect(parseTruthcoinTab('nope')).toBe('overview');
+    expect(parseTruthcoinTab('more')).toBe('more');
+    expect(parseTruthcoinTab('simulator')).toBe('simulator');
+    expect(truthcoinPath('more')).toBe('/chain?name=truthcoin&tab=more');
   });
 });

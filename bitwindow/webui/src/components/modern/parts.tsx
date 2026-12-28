@@ -407,12 +407,23 @@ export function SectionHead({ title, size = 22, actions }: { title: string; size
 }
 
 /** The head of a page: an optional round back button, the title, and actions at the right. */
-export function PageHead({ title, onBack, actions }: { title: string; onBack?: Tap; actions?: ReactNode }) {
+/** A title of one line shrinks to fit. A title of more lines wraps at full size. */
+export function PageHead({
+  title,
+  titleLines = 1,
+  onBack,
+  actions,
+}: {
+  title: string;
+  titleLines?: Lines;
+  onBack?: Tap;
+  actions?: ReactNode;
+}) {
   return (
     <div className="flex min-h-11 items-center gap-3 pb-4">
       {onBack && <RoundButton icon="arrowLeft" label="Back" onClick={onBack} />}
-      <h1 className="min-w-0 flex-1">
-        <FitText text={title} className="[--fit:28px]" />
+      <h1 className={cx('min-w-0 flex-1', titleLines > 1 && cx('text-[28px] leading-[1.25] break-words', clamp[titleLines]))}>
+        {titleLines > 1 ? title : <FitText text={title} className="[--fit:28px]" />}
       </h1>
       {actions}
     </div>
