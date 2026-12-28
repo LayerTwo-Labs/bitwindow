@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MultisigLoungePage } from '@/components/multisig-lounge';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
@@ -17,6 +17,7 @@ import { MultisigLoungeService } from '@/gen/multisiglounge/v1/multisiglounge_pb
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { recordPsbt } from '@/lib/multisig-queries';
+import { notifications } from '@/lib/notifications';
 import { RpcProvider } from '@/lib/rpc';
 
 vi.mock('next/navigation', () => ({
@@ -140,38 +141,37 @@ function renderLounge({ missing = false } = {}) {
   return { calls, stored };
 }
 
-const table = (name: string) => screen.getByRole('table', { name });
+const list = (name: string) => screen.findByRole('list', { name });
+const region = (name: string) => screen.findByRole('region', { name });
+const toasts = () => notifications.snapshot().toasts.map((t) => t.title);
 
 describe('Multisig Lounge', () => {
   it('shows the group and merges the chain deposit without a write', async () => {
     const { calls } = renderLounge();
-    const groups = table('Multisig Groups');
-    await within(groups).findByText('Vault');
-    expect(within(groups).getByText('ABC123')).toBeTruthy();
-    expect(within(groups).getByText('1.0000,0000')).toBeTruthy();
-    const txs = table('Multisig Transactions');
-    expect(await within(txs).findByText('Deposit')).toBeTruthy();
-    expect(within(txs).getByText('Needs Signatures')).toBeTruthy();
-    const rows = within(txs).getAllByRole('row').slice(1);
-    expect(within(rows[0]).getByText('D1A2B3C4')).toBeTruthy();
+    expect(await within(await list('Groups')).findByText('Vault')).toBeTruthy();
+    expect(within(await list('Groups')).getByText('2 of 2 · 1 UTXO')).toBeTruthy();
+    expect(within(await list('Groups')).getByText('1.0000,0000')).toBeTruthy();
+    const txs = await screen.findByRole('list', { name: 'Transactions' });
+    const rows = within(txs).getAllByRole('listitem');
+    expect(within(rows[0]).getByText('0 of 2 signatures')).toBeTruthy();
+    expect(within(rows[1]).getByText(/^Deposit · /)).toBeTruthy();
     expect(calls).toEqual([]);
   });
 
   it('signs after a failed try', async () => {
     const { calls, stored } = renderLounge();
-    const txs = table('Multisig Transactions');
-    const row = (await within(txs).findByText('D1A2B3C4')).closest('[role="row"]') as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: 'Row menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Sign Transaction Preview' });
-    expect(within(dialog).getByText('Ready to sign')).toBeTruthy();
-    expect(within(dialog).getByText('Awaiting external signature')).toBeTruthy();
+    fireEvent.click(await screen.findByText('0 of 2 signatures'));
+    const panel = await region('Vault');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sign' }));
+    const sign = await region('Sign Transaction Preview');
+    expect(within(sign).getByText('Wallet key · ready to sign')).toBeTruthy();
+    expect(within(sign).getByText('Awaiting external signature')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign Transaction' }));
-    expect(await within(dialog).findByText(/wallet is locked/)).toBeTruthy();
+    fireEvent.click(within(sign).getByRole('button', { name: 'Sign Transaction' }));
+    expect(await within(sign).findByText(/wallet is locked/)).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign Transaction' }));
-    expect(await screen.findByText('Transaction signed successfully (1/2 signatures)')).toBeTruthy();
+    fireEvent.click(within(sign).getByRole('button', { name: 'Sign Transaction' }));
+    await waitFor(() => expect(toasts()).toContain('Transaction signed successfully (1/2 signatures)'));
     expect(calls.map((c) => c.method)).toEqual(['signTransaction', 'signTransaction', 'saveTransaction']);
     const saved = stored.get(draft.id);
     expect(saved?.status).toBe(TxStatus.AWAITING_SIGNED_PSBTS);
@@ -181,20 +181,32 @@ describe('Multisig Lounge', () => {
     ]);
   });
 
-  it('opens the group details with the Flutter lines', async () => {
+  it('opens the group panel with its keys', async () => {
     renderLounge();
-    fireEvent.click(await within(table('Multisig Groups')).findByText('Vault'));
-    const details = await screen.findByText('Details');
-    const panel = details.closest('section') as HTMLElement;
-    expect(within(panel).getByText('Keys Required')).toBeTruthy();
-    expect(within(panel).getByText('TXID (If Broadcasted)')).toBeTruthy();
+    fireEvent.click(await within(await list('Groups')).findByText('Vault'));
+    const panel = await region('Vault');
+    expect(within(panel).getByText('ABC123')).toBeTruthy();
+    expect(within(panel).getByText('Wallet key')).toBeTruthy();
+    expect(within(panel).getByText('External key')).toBeTruthy();
     expect(within(panel).getByRole('button', { name: 'Fund This Group' })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Create Transaction' })).toBeTruthy();
+  });
+
+  it('refuses a new group with a name that is used', async () => {
+    renderLounge();
+    await within(await list('Groups')).findByText('Vault');
+    fireEvent.click(screen.getByRole('button', { name: 'New Group' }));
+    const panel = await region('New Multisig Group');
+    fireEvent.change(within(panel).getByLabelText('Multisig Group Name'), { target: { value: 'vault' } });
+    fireEvent.click(within(panel).getByRole('button', { name: /Add Public Key/ }));
+    expect(await within(panel).findByText('A multisig group with this name already exists')).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Save Multisig Group' })).toHaveProperty('disabled', true);
   });
 
   it('shows a group with no watch wallet and keeps the page', async () => {
     renderLounge({ missing: true });
     expect(await screen.findByText(/Vault: the watch-only wallet of the group does not exist/)).toBeTruthy();
-    expect(within(table('Multisig Groups')).getByText('Vault')).toBeTruthy();
+    expect(within(await list('Groups')).getByText('Vault')).toBeTruthy();
   });
 
   it('refuses a PSBT of another transaction', async () => {
