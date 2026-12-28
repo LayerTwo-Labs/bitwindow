@@ -1,0 +1,282 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { isValidElement, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Field } from '@/components/modern/field';
+import { CardError, CardHead, Empty, FilterPill, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
+import { cx, Menu } from '@/components/ui';
+import { backPath } from '@/lib/nav';
+
+/** One item of a filter or "…" menu. */
+export type MenuItem = { label: string; onSelect: () => void; checked?: boolean };
+
+/** The search of a page: the text that the page filters by, and the hint of its field. */
+export type Search = { query: string; onQuery: (query: string) => void; placeholder: string };
+
+/** An active filter, which a tap clears. */
+export type Pill = { label: string; onClear: () => void };
+
+/** The way back of a page that is not a tab: the page before it, or its tab page. */
+export function useBack(): () => void {
+  const router = useRouter();
+  return () => {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(backPath(window.location.pathname));
+    }
+  };
+}
+
+/** A round button that opens a menu. */
+export function MenuButton({
+  icon = 'ellipsis',
+  label,
+  items,
+  onCard = false,
+}: {
+  icon?: 'ellipsis' | 'menu';
+  label: string;
+  items: MenuItem[];
+  onCard?: boolean;
+}) {
+  return (
+    <Menu items={items} trigger={(toggle) => <RoundButton icon={icon} label={label} onClick={toggle} onCard={onCard} />} />
+  );
+}
+
+/**
+ * A page of one main column with a column at its right. A panel shows in place of the right column. A narrow
+ * page leaves out the right column, and the panel covers the page.
+ */
+export function Columns({ side, panel, children }: { side?: ReactNode; panel?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 items-start gap-4">
+        <div className="flex w-full max-w-[760px] min-w-0 flex-1 flex-col">{children}</div>
+        {panel ? (
+          <>
+            <div aria-hidden="true" className="fixed inset-0 z-40 bg-scrim/40 @min-[820px]:hidden" />
+            <aside
+              aria-label="Panel"
+              className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-32px)] flex-col sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[384px] @min-[820px]:sticky @min-[820px]:top-0 @min-[820px]:z-auto @min-[820px]:max-h-[calc(100dvh-100px)] @min-[820px]:w-[clamp(384px,calc((100%-16px)/3),480px)] @min-[820px]:shrink-0"
+            >
+              {panel}
+            </aside>
+          </>
+        ) : (
+          side && (
+            <aside
+              aria-label="Side"
+              className="sticky top-0 hidden max-h-[calc(100dvh-100px)] w-[clamp(384px,calc((100%-16px)/3),480px)] shrink-0 flex-col @min-[820px]:flex"
+            >
+              {side}
+            </aside>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A side panel: a close button and a title over children, which scroll. */
+export function Panel({
+  title,
+  onClose,
+  onBack,
+  menu,
+  footer,
+  busy = false,
+  children,
+}: {
+  title: string;
+  /** Null has no close button, for a panel that belongs to the page. */
+  onClose: (() => void) | null;
+  /** Shows a back arrow in place of the close button. */
+  onBack?: () => void;
+  /** The items of a "…" button at the right of the title. */
+  menu?: MenuItem[];
+  /** Stays under the children while they scroll. */
+  footer?: ReactNode;
+  /** An action runs: the children take no input, and nothing closes the panel. */
+  busy?: boolean;
+  children?: ReactNode;
+}) {
+  const leave = onBack ?? onClose;
+  useEffect(() => {
+    if (!leave || busy) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && leave();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [leave, busy]);
+  return (
+    <section
+      aria-label={title}
+      className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-t-[20px] bg-surface sm:rounded-[20px]"
+    >
+      <div className="flex shrink-0 items-center px-5 py-4">
+        {leave ? (
+          <div className={cx(busy && 'opacity-45')}>
+            <RoundButton
+              icon={onBack ? 'arrowLeft' : 'x'}
+              label={onBack ? 'Back' : 'Close'}
+              iconSize={16}
+              onCard
+              onClick={busy ? null : leave}
+            />
+          </div>
+        ) : (
+          <span className="size-11 shrink-0" />
+        )}
+        <h2 className="line-clamp-3 min-w-0 flex-1 px-3 text-center text-[18px] leading-[1.25] font-medium">{title}</h2>
+        {menu && !busy ? <MenuButton label="More actions" items={menu} onCard /> : <span className="size-11 shrink-0" />}
+      </div>
+      <div className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5', busy && 'pointer-events-none')} inert={busy}>
+        {children}
+      </div>
+      {footer && <div className="shrink-0 px-5 pb-5">{footer}</div>}
+    </section>
+  );
+}
+
+/** A tool page: a head with a back button, the title and round buttons, then cards. Panels open beside it. */
+export function ToolPage({
+  title,
+  back = true,
+  actions,
+  search,
+  filter,
+  pills = [],
+  tabs,
+  side,
+  panel,
+  children,
+}: {
+  title: string;
+  /** False for a tab page, which has no way back. */
+  back?: boolean;
+  /** Round buttons at the right of the title. */
+  actions?: ReactNode;
+  search?: Search;
+  /** The items of the filter button. */
+  filter?: MenuItem[];
+  pills?: Pill[];
+  /** Tabs under the head. */
+  tabs?: ReactNode;
+  /** The right column while no panel is open. */
+  side?: ReactNode;
+  panel?: ReactNode;
+  children: ReactNode;
+}) {
+  const onBack = useBack();
+  const [searching, setSearching] = useState(search !== undefined && search.query !== '');
+  return (
+    <Columns side={side} panel={panel}>
+      <PageHead
+        title={title}
+        onBack={back ? onBack : undefined}
+        actions={
+          <>
+            {search && (
+              <RoundButton
+                icon="search"
+                label="Search"
+                onClick={() => {
+                  if (searching) {
+                    search.onQuery('');
+                  }
+                  setSearching(!searching);
+                }}
+              />
+            )}
+            {filter && <MenuButton icon="menu" label="Filter" items={filter} />}
+            {actions}
+          </>
+        }
+      />
+      {searching && search && (
+        <div className="pb-4">
+          <Field value={search.query} onChange={search.onQuery} placeholder={search.placeholder} onCard={false} autoFocus />
+        </div>
+      )}
+      {pills.length > 0 && (
+        <div className="flex flex-wrap gap-2 pb-4">
+          {pills.map((p) => (
+            <FilterPill key={p.label} label={p.label} onClear={p.onClear} />
+          ))}
+        </div>
+      )}
+      {tabs && <div className="pb-4">{tabs}</div>}
+      <div className="flex flex-col gap-4">{children}</div>
+    </Columns>
+  );
+}
+
+/** A card of rows: a title, an error, skeleton rows while it loads, a grey line while it has no rows. */
+export function ListCard({
+  title,
+  trailing,
+  top,
+  error,
+  loading,
+  empty,
+  note,
+  children,
+}: {
+  title?: string;
+  /** Shows at the right of the title. */
+  trailing?: ReactNode;
+  /** Shows under the title. */
+  top?: ReactNode;
+  error?: string | null;
+  /** Non-null shows skeleton rows with this label. */
+  loading?: string | null;
+  /** Shows in place of the rows while there are none. */
+  empty: string;
+  /** What the list leaves out, under the rows. */
+  note?: ReactNode;
+  children: ReactNode[];
+}) {
+  return (
+    <section className="rounded-[20px] bg-surface p-5">
+      {(title !== undefined || trailing) && (
+        <div className="pb-2">
+          <CardHead title={title ?? ''} trailing={trailing} />
+        </div>
+      )}
+      {top}
+      <CardError error={error} />
+      {loading ? (
+        <SkeletonRows label={loading} />
+      ) : children.length === 0 ? (
+        !error && <Empty>{empty}</Empty>
+      ) : (
+        <ul aria-label={title} className="flex flex-col">
+          {children.map((child, i) => (
+            <li key={isValidElement(child) && child.key !== null ? child.key : i}>{child}</li>
+          ))}
+        </ul>
+      )}
+      {note && <div className="py-2 text-center text-[14px]">{note}</div>}
+    </section>
+  );
+}
+
+/** Calls onNearEnd while the user scrolls near the end of the page, for a list that loads more. */
+export function NearEnd({ onNearEnd }: { onNearEnd: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onNearEnd(), {
+      rootMargin: '600px',
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [onNearEnd]);
+  return <div ref={ref} />;
+}

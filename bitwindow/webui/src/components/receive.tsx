@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
-import { encode } from 'uqr';
+import { QrCode } from '@/components/modern/qr';
 import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { missingPaymentCode, ReceiveLabelDialog } from '@/components/address-book';
 import { CaretDownIcon, CopyIcon, SearchIcon } from '@/components/icons';
@@ -26,26 +26,6 @@ const typeNames: Partial<Record<AddressType, { menu: string; short: string }>> =
 export function pathType(path: string): string {
   const purpose = /^m\/(\d+)'/.exec(path)?.[1];
   return purpose === '86' ? 'Taproot' : purpose === '44' ? 'Legacy' : purpose === '84' ? 'Segwit' : '-';
-}
-
-export function QrCode({ text, size }: { text: string; size: number }) {
-  const path = useMemo(() => {
-    const qr = encode(text, { border: 0 });
-    let d = '';
-    qr.data.forEach((row, y) => {
-      row.forEach((on, x) => {
-        if (on) {
-          d += `M${x} ${y}h1v1h-1z`;
-        }
-      });
-    });
-    return { d, size: qr.size };
-  }, [text]);
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${path.size} ${path.size}`} shapeRendering="crispEdges" aria-label="QR code" role="img">
-      <path d={path.d} fill="currentColor" />
-    </svg>
-  );
 }
 
 type TypeFilter = 'all' | 'receive' | 'change';

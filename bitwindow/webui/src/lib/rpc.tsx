@@ -89,6 +89,11 @@ function useTransports(): Transports {
   return transports;
 }
 
+/** The transports of the two node listeners. */
+export function useNodeTransports(): Transports {
+  return useTransports();
+}
+
 /** The transport of the drivechaind listener. */
 export function useDrivechaindTransport(): Transport {
   return useTransports().drivechaind;
