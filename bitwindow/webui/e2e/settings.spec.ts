@@ -98,29 +98,32 @@ test('a reset lists the files and asks to confirm', async ({ page }) => {
 test('the soft forks card opens the soft forks settings', async ({ page }) => {
   await signIn(page);
   await openTab(page, 'Home');
-  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByRole('button', { name: /^Soft Forks/ }).click();
   await expect(page).toHaveURL(/\/settings\?section=soft-forks$/);
   await expect(page.getByText('BIP300301').first()).toBeVisible();
 });
 
+const editHome = (page: Page) => page.getByRole('button', { name: /^Edit Home Page/ }).click();
+
 test('the homepage edit removes a widget and stays after a reload', async ({ page }) => {
   await signIn(page);
   await openTab(page, 'Home');
-  await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
-  await page.getByRole('button', { name: 'Edit homepage' }).click();
-  await page.getByRole('button', { name: 'Remove Soft forks' }).click();
+  const quote = page.getByRole('main').getByRole('figure');
+  await expect(quote).toBeVisible();
+  await editHome(page);
+  await page.getByRole('button', { name: 'Remove Quotes' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeHidden();
+  await expect(quote).toBeHidden();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Latest Chain Activity' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Drivechain Activity' })).toBeVisible();
+  await expect(quote).toBeHidden();
 
-  await page.getByRole('button', { name: 'Edit homepage' }).click();
+  await editHome(page);
   await page.getByRole('button', { name: 'Add Widget' }).click();
-  await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Soft forks' }).click();
-  await page.getByRole('dialog', { name: 'Soft forks' }).getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Quotes' }).click();
+  await page.getByRole('dialog', { name: 'Quotes' }).getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
+  await expect(quote).toBeVisible();
 });
 
 const appDir = () => dirname(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'));
@@ -261,14 +264,14 @@ test('a wallet picture is placed, saved and removed', async ({ page }) => {
 test('the homepage adds the sidechains widget', async ({ page }) => {
   await signIn(page);
   await openTab(page, 'Home');
-  await page.getByRole('button', { name: 'Edit homepage' }).click();
+  await editHome(page);
   await page.getByRole('button', { name: 'Add Widget' }).click();
   await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Sidechains' }).click();
   await page.getByRole('dialog', { name: 'Sidechains' }).getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('table', { name: 'Sidechain slots' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit homepage' }).click();
+  await editHome(page);
   await page.getByRole('button', { name: 'Remove Sidechains' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('table', { name: 'Sidechain slots' })).toBeHidden();

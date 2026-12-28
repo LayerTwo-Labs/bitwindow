@@ -1,13 +1,13 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { FieldRow, SavedRow } from '@/components/modern/field';
-import { Columns, type MenuItem, Panel, type Pill } from '@/components/modern/page';
-import { SearchListCard } from '@/components/modern/search-card';
+import { Columns, type MenuItem, Panel, type Pill, useBack } from '@/components/modern/page';
 import {
   Address,
   Amount,
@@ -20,6 +20,7 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
+import { SearchListCard } from '@/components/modern/search-card';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { AddressType, type ReceiveAddress, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addressBookKey, receiveLabels, useAddressBook } from '@/lib/address-book';
@@ -130,8 +131,8 @@ function useReceive() {
 
 type ReceiveView = 'home' | 'type' | 'request' | 'bip47';
 
-/** The Receive panel of L1. onAddresses opens the Addresses list; unset, it goes to the Receive page. */
-export function ReceivePanel({ onClose, onAddresses }: { onClose: () => void; onAddresses?: () => void }) {
+/** The Receive panel of L1. */
+export function ReceivePanel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const model = useReceive();
   const { copy, error: copyError } = useCopy();
@@ -288,14 +289,7 @@ export function ReceivePanel({ onClose, onAddresses }: { onClose: () => void; on
       <Row
         icon="menu"
         title="Addresses"
-        onClick={() => {
-          onClose();
-          if (onAddresses) {
-            onAddresses();
-          } else {
-            router.push('/receive');
-          }
-        }}
+        onClick={() => router.push(addressesPath)}
       />
     </Panel>
   );
@@ -440,22 +434,21 @@ export function AddressPanel({ address, onClose }: { address: string; onClose: (
 }
 
 /** The Receive page: the Addresses list, with the Receive panel or one address beside it. */
+const addressesPath = '/receive?view=addresses';
+
+/** The Home page with the Receive panel, or the Addresses list at addressesPath. */
 export function ReceivePage() {
-  const [panel, setPanel] = useState<{ kind: 'receive' } | { kind: 'address'; address: string } | null>({
-    kind: 'receive',
-  });
-  const close = () => setPanel(null);
+  const back = useBack();
+  const addresses = useSearchParams().get('view') === 'addresses';
+  const [address, setAddress] = useState<string | null>(null);
+  if (!addresses) {
+    return <Home panel={<ReceivePanel onClose={back} />} />;
+  }
   return (
     <Columns
-      panel={
-        panel?.kind === 'receive' ? (
-          <ReceivePanel onClose={close} onAddresses={close} />
-        ) : panel?.kind === 'address' ? (
-          <AddressPanel key={panel.address} address={panel.address} onClose={close} />
-        ) : undefined
-      }
+      panel={address === null ? undefined : <AddressPanel key={address} address={address} onClose={() => setAddress(null)} />}
     >
-      <AddressesList onOpen={(address) => setPanel({ kind: 'address', address })} />
+      <AddressesList onOpen={setAddress} />
     </Columns>
   );
 }

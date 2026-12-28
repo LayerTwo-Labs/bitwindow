@@ -173,7 +173,7 @@ test('Receive gives a wallet address a label in the book', async ({ page }, info
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_RECEIVE');
   try {
     await page.goto('/receive');
-    await page.getByRole('region', { name: 'Receive' }).getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('region', { name: 'Receive' }).getByRole('button', { name: /^Addresses/ }).click();
     await page.getByRole('button', { name: 'Search' }).click();
     await page.getByPlaceholder('Search address or label').fill(address);
     await page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').first().click();
