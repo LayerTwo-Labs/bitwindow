@@ -258,15 +258,13 @@ describe('LogsPage', () => {
     expect(processNames.sort()).toEqual(['bitcoind', 'enforcer', 'thunder']);
   });
 
-  it('shows a missing file and switches the log with the filter menu', async () => {
+  it('shows a missing file, with no filter in the head', async () => {
     search = new URLSearchParams({ name: 'enforcer' });
     const calls = { names: [] as string[] };
     renderWith(<LogsPage />, newCalls(), { streamLogFile: fileStream([], calls) });
     expect(await screen.findByText('Log file not found.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Enforcer Logs' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Thunder Logs' }));
-    expect(replace).toHaveBeenCalledWith('/logs?name=thunder');
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
   });
 });
