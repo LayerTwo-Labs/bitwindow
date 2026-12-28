@@ -35,27 +35,20 @@ test('a phone shows the tab bar on the tab pages and a back button on the other 
   test.skip(!isPhone(page), 'phone layout');
   await signIn(page);
   await expect(page.getByRole('navigation', { name: 'Chains' })).toHaveCount(0);
-  await expectActive(page, 'Overview');
-  await expect(page.getByRole('link', { name: 'Send/Receive' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Wallets' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Network' })).toBeVisible();
+  await expectActive(page, 'Home');
+  await expect(page.getByRole('button', { name: 'Chains' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0);
   await noOverflow(page);
 
-  await tabBar(page).getByRole('link', { name: 'Wallet' }).click();
+  await tabBar(page).getByRole('link', { name: 'Activity' }).click();
   await expect(page).toHaveURL(/\/wallet$/);
-  await expectActive(page, 'Wallet');
+  await expectActive(page, 'Activity');
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Overview' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Send/Receive' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'UTXOs' }).click();
-  await expect(page).toHaveURL(/\/utxos$/);
-  await expectActive(page, 'Wallet');
-
-  await tabBar(page).getByRole('link', { name: 'Sidechains' }).click();
+  await tabBar(page).getByRole('link', { name: 'Drivechain' }).click();
   await expect(page).toHaveURL(/\/sidechains$/);
-  await expectActive(page, 'Sidechains');
+  await expectActive(page, 'Drivechain');
 
   await tabBar(page).getByRole('link', { name: 'More' }).click();
   await expect(page).toHaveURL(/\/more$/);
@@ -96,14 +89,18 @@ test('a phone back button opens the tab of a page that has no history entry befo
   await expect(page).toHaveURL(/\/more$/);
 });
 
-test('a phone opens the wallet menu and the network facts from the top bar', async ({ page }) => {
+test('a phone opens the wallet menu and the node facts from the chain sheet', async ({ page }) => {
   test.skip(!isPhone(page), 'phone layout');
   await signIn(page);
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Chains' }).click();
+  await page.getByRole('dialog', { name: 'Chains' }).getByRole('button', { name: /^Node/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Node' }).getByText('Enforcer blocks')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Network' }).click();
-  await expect(page.getByText('Enforcer blocks')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chains' }).click();
+  const rows = page.getByRole('dialog', { name: 'Chains' }).getByRole('button');
+  await rows.nth((await rows.count()) - 2).click();
+  await expect(page.getByRole('dialog', { name: 'Wallets' }).getByRole('button').first()).toBeVisible();
   await noOverflow(page);
 });
 
@@ -112,7 +109,7 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await signIn(page);
   const button = page.getByRole('button', { name: 'Chains' });
   await expect(button).toBeVisible();
-  for (const tab of ['Overview', 'Sidechains', 'More']) {
+  for (const tab of ['Home', 'Drivechain', 'More']) {
     await tabBar(page).getByRole('link', { name: tab, exact: true }).click();
     await expectActive(page, tab);
     await expect(button).toBeVisible();
@@ -121,7 +118,7 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await button.click();
   const sheet = page.getByRole('dialog', { name: 'Chains' });
   const l1 = sheet.getByRole('link').first();
-  await expect(l1).toContainText(/^(eCash|Bitcoin)L1/);
+  await expect(l1).toContainText(/^(eCash|Bitcoin)/);
   await expect(l1).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
@@ -134,8 +131,8 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await running.click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${href.replace('?', '\\?')}$`));
-  await expect(tabBar(page).getByRole('link')).toHaveText(['Overview', 'More']);
-  await expectActive(page, 'Overview');
+  await expect(tabBar(page).getByRole('link')).toHaveText(['Home', 'More']);
+  await expectActive(page, 'Home');
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   await noOverflow(page);
 
@@ -143,7 +140,7 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await expect(sheet.locator('a[aria-current=page]')).toHaveAttribute('href', href);
   await sheet.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(tabBar(page).getByRole('link')).toHaveText(['Overview', 'Wallet', 'Sidechains', 'More']);
+  await expect(tabBar(page).getByRole('link')).toHaveText(['Home', 'Activity', 'Drivechain', 'More']);
 });
 
 async function everySlotActive(page: Page) {
@@ -271,9 +268,6 @@ test('a phone chain sheet downloads and starts a sidechain from its row', async 
   }
   await signIn(page);
   const sheet = await openSheet(page);
-  const others = sheet.getByRole('heading', { name: 'Other sidechains' });
-  await expect(others, 'the kit has sidechains that do not run').toBeVisible();
-
   const download = sheet.getByRole('button', { name: /^Download / }).first();
   await expect(download, 'a sidechain in the kit is not downloaded').toBeVisible();
   await download.click();
@@ -303,11 +297,11 @@ test('the chain sheet lists no sidechain without an active slot', async ({ page 
   await signIn(page);
   await page.getByRole('button', { name: 'Chains' }).click();
   const sheet = page.getByRole('dialog', { name: 'Chains' });
-  await expect(sheet.getByRole('link').first()).toContainText(/^(eCash|Bitcoin)L1/);
-  await expect(sheet.getByText('Other sidechains')).toHaveCount(0);
+  await expect(sheet.getByRole('link').first()).toContainText(/^(eCash|Bitcoin)/);
+  await expect(sheet.getByRole('button', { name: /^(Download|Start) / })).toHaveCount(0);
 });
 
-test('a desktop keeps the rail, the top tabs and the gear menu', async ({ page }) => {
+test('a desktop shows the side nav and the top bar', async ({ page }) => {
   test.skip(isPhone(page), 'desktop layout');
   await signIn(page);
   await expect(page.getByRole('navigation', { name: 'Chains' })).toBeVisible();
@@ -321,7 +315,7 @@ test('a desktop keeps the rail, the top tabs and the gear menu', async ({ page }
 test('a phone fits the wallet transactions table in its card', async ({ page }) => {
   test.skip(!isPhone(page), 'phone layout');
   await signIn(page);
-  await tabBar(page).getByRole('link', { name: 'Wallet', exact: true }).click();
+  await tabBar(page).getByRole('link', { name: 'Activity', exact: true }).click();
   const table = page.getByRole('table');
   const header = table.getByRole('row').first();
   await expect(header).toHaveText(/^DateStatusAmount$/);

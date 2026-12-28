@@ -37,7 +37,7 @@ test('a coin freezes and unfreezes', async ({ page }) => {
   const before = await frozenCoins(page, session);
   try {
     if (isPhone(page)) {
-      await openTab(page, 'Wallet');
+      await openTab(page, 'Activity');
     }
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const rows = page.getByRole('table').getByRole('row');

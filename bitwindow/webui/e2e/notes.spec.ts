@@ -276,7 +276,7 @@ test('a coin that a saved transaction spends shows the name of that transaction'
     { draft: { walletId: wallet, label: name, psbtBase64: psbt.psbtBase64 } },
   );
   try {
-    await openTab(page, 'Wallet');
+    await openTab(page, 'Activity');
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const row = page
       .getByRole('table')

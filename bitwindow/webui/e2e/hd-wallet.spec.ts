@@ -126,7 +126,7 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
   if (phone) {
     await page.getByRole('button', { name: 'Back' }).click();
   } else {
-    await openTab(page, 'Overview');
+    await openTab(page, 'Home');
   }
   await expect(page).not.toHaveURL(/hd-wallet/);
   await noSecretsStored(page, [walletMnemonic, testMnemonic, walletXprv, testXprv, wif]);

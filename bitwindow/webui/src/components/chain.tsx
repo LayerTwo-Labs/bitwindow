@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { BookIcon } from '@/components/icons';
@@ -27,6 +28,7 @@ import {
   Stat,
   TextInput,
   copyText,
+  cx,
 } from '@/components/ui';
 import { ExplorerService, Kind } from '@/gen/explorer/v1/explorer_pb';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -50,7 +52,7 @@ import { keys, useBinaries, useNetwork, useSync, useWallets } from '@/lib/querie
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, parsePendingBundle, sidechainName, withdrawMainFeeSats } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
-import { parseTruthcoinTab } from '@/lib/truthcoin';
+import { parseTruthcoinTab, type TruthcoinTab, truthcoinNavTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
 
 type Panel = { kind: 'deposit' } | { kind: 'withdraw' } | { kind: 'send' } | { kind: 'receive' } | { kind: 'tx'; txid: string } | null;
 
@@ -86,34 +88,64 @@ function useChain(name: string, api: ChainApi | null, walletId: string, slot: nu
   return { balance, overview, bundle, txs, deposits };
 }
 
+/** The tabs of the Truthcoin pages, as pills over the page. */
+export function TruthcoinTabs({ tab }: { tab: TruthcoinTab }) {
+  const active = truthcoinNavTab(tab);
+  return (
+    <nav aria-label="Truthcoin" className="flex shrink-0 gap-2 overflow-x-auto [scrollbar-width:none]">
+      {truthcoinTabs.map((t) => (
+        <Link
+          key={t.tab}
+          href={truthcoinPath(t.tab)}
+          aria-current={t.tab === active ? 'page' : undefined}
+          className={cx(
+            'flex h-9 shrink-0 items-center rounded-full px-4 text-[14px]',
+            t.tab === active ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
+          )}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /** The page of the sidechain that the "name" search parameter names. Truthcoin has more tabs. */
 export function ChainPage() {
   const params = useSearchParams();
   const name = params.get('name') ?? '';
-  if (name === 'truthcoin') {
-    const tab = parseTruthcoinTab(params.get('tab'));
-    const market = params.get('market');
-    const outcome = params.get('outcome');
-    if (tab === 'markets' && market) {
-      return <MarketDetail key={market} marketId={market} initialOutcome={outcome !== null && /^\d+$/.test(outcome) ? Number(outcome) : null} />;
-    }
-    if (tab === 'markets') {
-      return <MarketExplorer />;
-    }
-    if (tab === 'portfolio') {
-      return <Portfolio />;
-    }
-    if (tab === 'create') {
-      return <MarketCreate />;
-    }
-    if (tab === 'voting') {
-      return <Voting />;
-    }
-    if (tab === 'channels') {
-      return <Channels />;
-    }
+  if (name !== 'truthcoin') {
+    return <ChainOverview key={name} name={name} />;
   }
-  return <ChainOverview key={name} name={name} />;
+  const tab = parseTruthcoinTab(params.get('tab'));
+  return (
+    <>
+      <TruthcoinTabs tab={tab} />
+      <TruthcoinTabPage tab={tab} market={params.get('market')} outcome={params.get('outcome')} />
+    </>
+  );
+}
+
+function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market: string | null; outcome: string | null }) {
+  if (tab === 'markets' && market) {
+    return <MarketDetail key={market} marketId={market} initialOutcome={outcome !== null && /^\d+$/.test(outcome) ? Number(outcome) : null} />;
+  }
+  if (tab === 'markets') {
+    return <MarketExplorer />;
+  }
+  if (tab === 'portfolio') {
+    return <Portfolio />;
+  }
+  if (tab === 'create') {
+    return <MarketCreate />;
+  }
+  if (tab === 'voting') {
+    return <Voting />;
+  }
+  if (tab === 'channels') {
+    return <Channels />;
+  }
+  return <ChainOverview name="truthcoin" />;
 }
 
 /** The page of one sidechain: its balance, its transactions, deposit and withdraw. */

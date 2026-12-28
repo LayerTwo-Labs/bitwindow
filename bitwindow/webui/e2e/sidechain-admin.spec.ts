@@ -23,8 +23,7 @@ async function signIn(page: Page) {
 
 async function openSidechains(page: Page) {
   await signIn(page);
-  await openTab(page, 'Wallet');
-  await page.getByRole('banner').getByRole('link', { name: 'Sidechains' }).click();
+  await openTab(page, 'Drivechain');
   await expect(page).toHaveURL(/\/sidechains$/);
 }
 

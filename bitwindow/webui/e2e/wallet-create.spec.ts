@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { withChecksum } from '../src/lib/descriptor';
+import { openWalletItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -34,8 +35,7 @@ async function call<T>(page: Page, session: string, method: string, data: object
 type Wallets = { activeWalletId: string; wallets: { id: string; name: string }[] };
 
 async function pick(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await openWalletItem(page, item);
 }
 
 async function newMnemonic(page: Page, session: string): Promise<string> {

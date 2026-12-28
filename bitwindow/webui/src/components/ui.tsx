@@ -218,7 +218,7 @@ export function TextInput({
   return (
     <div
       className={cx(
-        'flex h-10 items-center rounded-control bg-sunken pr-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60',
+        'flex h-10 items-center rounded-card bg-sunken pr-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60',
         className,
       )}
     >

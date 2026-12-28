@@ -155,7 +155,13 @@ export function NotificationBell() {
       role="dialog"
       panelClassName="w-[min(380px,calc(100vw-24px))] overflow-hidden"
       trigger={(toggle) => (
-        <button type="button" aria-label="Notifications" className="-m-2 flex shrink-0 p-2 text-ink-2 hover:text-ink" onClick={toggle}>
+        <button
+          type="button"
+          aria-label="Notifications"
+          title="Notifications"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink hover:bg-surface/80"
+          onClick={toggle}
+        >
           <BellIcon size={18} />
         </button>
       )}

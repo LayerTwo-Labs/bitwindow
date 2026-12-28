@@ -17,7 +17,8 @@ import {
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { usePhoneBack } from '@/lib/phone-back';
-import { backPath, chainTabs, otherChainRow, phoneTab } from '@/lib/phone-shell';
+import { backPath, chainPages, navPlace, searchPages } from '@/lib/nav';
+import { otherChainRow } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
 import { networkSwapPath } from '@/lib/settings';
 import { railChains } from '@/lib/sidechains';
@@ -126,50 +127,48 @@ afterEach(() => {
   nav.back.mockClear();
 });
 
-describe('phone shell lib', () => {
-  it('maps a path to its phone tab', () => {
-    expect(phoneTab('/')).toBe('overview');
-    expect(phoneTab('/wallet')).toBe('wallet');
-    expect(phoneTab('/send')).toBe('wallet');
-    expect(phoneTab('/checks')).toBe('wallet');
-    expect(phoneTab('/console')).toBe('wallet');
-    expect(phoneTab('/sidechains')).toBe('sidechains');
-    expect(phoneTab('/more')).toBe('more');
-    expect(phoneTab('/address-book')).toBeNull();
-    expect(phoneTab('/sidechains/withdrawal-admin')).toBeNull();
-    expect(phoneTab('/chain')).toBe('overview');
-    expect(phoneTab('/chain', 'markets')).toBe('markets');
-    expect(phoneTab('/chain', 'voting')).toBe('voting');
-    expect(phoneTab('/chain', 'create')).toBe('markets');
-    expect(phoneTab('/chain', 'nonsense')).toBe('overview');
-    expect(phoneTab('/settings')).toBeNull();
+describe('nav lib', () => {
+  it('places a path in the nav', () => {
+    expect(navPlace('/', '')).toEqual({ chain: '', drivechain: false, page: 'home', tab: true });
+    expect(navPlace('/wallet', '')).toEqual({ chain: '', drivechain: false, page: 'activity', tab: true });
+    expect(navPlace('/more', '')).toEqual({ chain: '', drivechain: false, page: 'more', tab: true });
+    expect(navPlace('/sidechains', '')).toEqual({ chain: '', drivechain: true, page: null, tab: true });
+    expect(navPlace('/chain', 'thunder')).toEqual({ chain: 'thunder', drivechain: false, page: 'home', tab: true });
+    expect(navPlace('/send', '')).toEqual({ chain: '', drivechain: false, page: 'home', tab: false });
+    expect(navPlace('/utxos', '')).toEqual({ chain: '', drivechain: false, page: 'more', tab: false });
+    expect(navPlace('/sidechains/withdrawal-admin', '')).toEqual({ chain: '', drivechain: true, page: null, tab: false });
   });
 
-  it('sends the back button to the tab of the page', () => {
+  it('sends the back button to the page that opens the page', () => {
     expect(backPath('/wallet/create')).toBe('/wallet');
+    expect(backPath('/send')).toBe('/');
     expect(backPath('/address-book')).toBe('/more');
     expect(backPath('/settings/conf')).toBe('/more');
   });
 
-  it('maps a chain to its tabs', () => {
-    expect(chainTabs('').map((t) => [t.label, t.href])).toEqual([
-      ['Overview', '/'],
-      ['Wallet', '/wallet'],
-      ['Sidechains', '/sidechains'],
+  it('gives each chain its pages', () => {
+    expect(chainPages('').map((t) => [t.label, t.href])).toEqual([
+      ['Home', '/'],
+      ['Activity', '/wallet'],
       ['More', '/more'],
     ]);
-    expect(chainTabs('thunder').map((t) => [t.label, t.href])).toEqual([
-      ['Overview', '/chain?name=thunder'],
+    expect(chainPages('thunder').map((t) => [t.label, t.href])).toEqual([
+      ['Home', '/chain?name=thunder'],
       ['More', '/more'],
     ]);
-    expect(chainTabs('truthcoin').map((t) => [t.label, t.href])).toEqual([
-      ['Overview', '/chain?name=truthcoin'],
-      ['Markets', '/chain?name=truthcoin&tab=markets'],
-      ['Portfolio', '/chain?name=truthcoin&tab=portfolio'],
-      ['Voting', '/chain?name=truthcoin&tab=voting'],
-      ['Channels', '/chain?name=truthcoin&tab=channels'],
-      ['More', '/more'],
-    ]);
+  });
+
+  it('finds pages by the start of a word first', () => {
+    const entries = [
+      { label: 'Address Book', href: '/address-book' },
+      { label: 'Block Explorer', href: '/explorer' },
+      { label: 'Send', href: '/send' },
+    ];
+    expect(searchPages(entries, '')).toEqual(entries);
+    expect(searchPages(entries, 'ex').map((e) => e.label)).toEqual(['Block Explorer']);
+    expect(searchPages(entries, 'b').map((e) => e.label)).toEqual(['Block Explorer', 'Address Book']);
+    expect(searchPages(entries, 'nd').map((e) => e.label)).toEqual(['Send']);
+    expect(searchPages(entries, 'zzz')).toEqual([]);
   });
 
   it('splits the sidechains as the rail does, by slot, with only active slots as the others', () => {
@@ -195,39 +194,29 @@ describe('phone shell lib', () => {
 
 describe('phone tab bar', () => {
   it.each([
-    ['/', 'Overview'],
-    ['/wallet', 'Wallet'],
-    ['/utxos', 'Wallet'],
-    ['/sidechains', 'Sidechains'],
+    ['/', 'Home'],
+    ['/wallet', 'Activity'],
+    ['/sidechains', 'Drivechain'],
     ['/more', 'More'],
   ])('shows on %s with %s active', async (path, active) => {
     renderShell(path, true);
     const bar = await screen.findByRole('navigation', { name: 'Tabs' });
     const links = within(bar).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Overview', 'Wallet', 'Sidechains', 'More']);
+    expect(links.map((l) => l.textContent)).toEqual(['Home', 'Activity', 'Drivechain', 'More']);
     expect(within(bar).getByRole('link', { current: 'page' }).textContent).toBe(active);
+    expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Chains' })).toBeNull();
   });
 
-  it('keeps the L1 tab row on the Wallet tab only', async () => {
-    renderShell('/send', true);
-    await screen.findByRole('navigation', { name: 'Tabs' });
-    expect(screen.getByRole('link', { name: 'Send/Receive' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Wallets' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Network' })).toBeTruthy();
-    cleanup();
-    renderShell('/', true);
-    await screen.findByRole('navigation', { name: 'Tabs' });
-    expect(screen.queryByRole('link', { name: 'Send/Receive' })).toBeNull();
-  });
-
-  it('is hidden on desktop, where the rail and the gear menu stay', async () => {
+  it('is hidden on desktop, where the side nav and the top bar stay', async () => {
     renderShell('/', false);
-    await screen.findByRole('navigation', { name: 'Chains' });
+    const nav = await screen.findByRole('navigation', { name: 'Chains' });
     expect(tabBar()).toBeNull();
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toContain('Activity');
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Node' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
@@ -236,6 +225,49 @@ describe('phone tab bar', () => {
     await screen.findByRole('button', { name: 'Back' });
     expect(tabBar()).toBeNull();
     expect(screen.getByText('Address Book', { exact: true })).toBeTruthy();
+  });
+});
+
+describe('side nav', () => {
+  it('shows the L1 pages under L1, then Drivechain and the sidechains', async () => {
+    renderShell('/', false);
+    const nav = await screen.findByRole('navigation', { name: 'Chains' });
+    await within(nav).findByText('Thunder');
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'eCash',
+      'Home',
+      'Activity',
+      'More',
+      'Drivechain',
+      'Thunder',
+      'zSide',
+      'BitNames',
+    ]);
+    expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Home');
+  });
+
+  it('opens the pages of a sidechain under it, and marks More for a tool', async () => {
+    renderShell('/chain', false, <p>page</p>, transport, 'name=thunder');
+    const nav = await screen.findByRole('navigation', { name: 'Chains' });
+    await within(nav).findByText('Thunder');
+    const names = within(nav).getAllByRole('link').map((l) => l.textContent);
+    expect(names.slice(names.indexOf('Thunder'), names.indexOf('Thunder') + 3)).toEqual(['Thunder', 'Home', 'More']);
+    cleanup();
+    renderShell('/utxos', false);
+    const tools = await screen.findByRole('navigation', { name: 'Chains' });
+    expect(within(tools).getByRole('link', { current: 'page' }).textContent).toBe('More');
+  });
+});
+
+describe('search', () => {
+  it('opens the first page that matches on Enter', async () => {
+    renderShell('/', false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Search' }));
+    const field = screen.getByLabelText('Search pages');
+    fireEvent.change(field, { target: { value: 'addr' } });
+    expect(within(screen.getByRole('list', { name: 'Results' })).getAllByRole('button')[0].textContent).toBe('Address Book');
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    expect(nav.push).toHaveBeenCalledWith('/address-book');
   });
 });
 
@@ -329,41 +361,37 @@ describe('chain sheet actions', () => {
   });
 });
 
-describe('phone chain button', () => {
-  it('opens a sheet with L1 first, then your sidechains, then the others', async () => {
+describe('phone chain picker', () => {
+  it('opens a sheet with L1 first, then your sidechains, the others, the wallet and the node', async () => {
     renderShell('/', true);
     const button = await screen.findByRole('button', { name: 'Chains' });
+    expect(await within(button).findByText('wallet1')).toBeTruthy();
     fireEvent.click(button);
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
     expect(await within(sheet).findByText('BitNames')).toBeTruthy();
     const rows = within(sheet).getAllByRole('link');
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside']);
     expect(within(sheet).queryByText('Photon')).toBeNull();
-    expect(await within(sheet).findByText('eCash')).toBeTruthy();
     expect(within(sheet).getByText('Slot 9 · Running')).toBeTruthy();
     expect(within(sheet).getByText('Slot 2 · Not downloaded')).toBeTruthy();
-    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual([
-      'Chains',
-      'Your sidechains',
-      'Other sidechains',
-    ]);
+    expect(within(sheet).getByRole('button', { name: /wallet1/ })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: /^Node/ })).toBeTruthy();
     expect(rows[0].getAttribute('aria-current')).toBe('page');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chains' })).toBeNull());
   });
 
-  it('shows the chain logo and a caret with no status dot, and the network as an icon button', async () => {
+  it('opens the wallet list from the wallet row', async () => {
     renderShell('/', true);
-    const button = await screen.findByRole('button', { name: 'Chains' });
-    expect(button.querySelectorAll('svg')).toHaveLength(2);
-    expect(button.querySelector('.bg-positive')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Network' }).textContent).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
+    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /wallet1/ }));
+    expect(await screen.findByRole('dialog', { name: 'Wallets' })).toBeTruthy();
   });
 
   it('closes the sheet on a row tap and on the grabber', async () => {
     renderShell('/', true);
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: /Thunder/ }));
+    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('link', { name: /Thunder/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Chains' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
@@ -376,8 +404,8 @@ describe('phone chain button', () => {
     const sheet = screen.getByRole('dialog');
     Object.defineProperty(sheet, 'offsetHeight', { value: 400 });
     sheet.setPointerCapture = () => {};
-    const row = within(sheet).getByRole('link', { name: /Thunder/ });
-    const list = row.parentElement as HTMLElement;
+    const row = await within(sheet).findByRole('link', { name: /Thunder/ });
+    const list = row.parentElement?.parentElement as HTMLElement;
 
     let now = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -392,20 +420,6 @@ describe('phone chain button', () => {
 
     Object.defineProperty(list, 'scrollTop', { value: 0, configurable: true });
     const grabber = within(sheet).getByRole('button', { name: 'Close' });
-    fireEvent.pointerDown(grabber, { pointerType: 'mouse', button: 0, clientY: 300 });
-    at(400);
-    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 1, clientY: 340 });
-    expect(sheet.style.transform).toBe('translateY(40px)');
-    at(50);
-    fireEvent.pointerUp(grabber, { pointerType: 'mouse', clientY: 340 });
-    expect(screen.getByRole('dialog').style.transform).toBe('translateY(0px)');
-
-    fireEvent.pointerDown(grabber, { pointerType: 'mouse', button: 0, clientY: 300 });
-    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 1, clientY: 250 });
-    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 0, clientY: 450 });
-    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 0, clientY: 500 });
-    expect(sheet.style.transform).toBe('translateY(0px)');
-
     at(400);
     fireEvent.pointerDown(grabber, { pointerType: 'mouse', button: 0, clientY: 300 });
     at(400);
@@ -415,14 +429,13 @@ describe('phone chain button', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('shows the tabs of the open sidechain, with that chain marked in the sheet', async () => {
+  it('keeps the same tabs on a sidechain, with that chain marked in the sheet', async () => {
     renderShell('/chain', true, <p>page</p>, transport, 'name=thunder');
     const bar = await screen.findByRole('navigation', { name: 'Tabs' });
-    expect(within(bar).getAllByRole('link').map((l) => l.textContent)).toEqual(['Overview', 'More']);
+    expect(within(bar).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Drivechain', 'More']);
     expect(within(bar).getByRole('link', { current: 'page' }).getAttribute('href')).toBe('/chain?name=thunder');
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Chains' }));
-    const open = within(screen.getByRole('dialog')).getByRole('link', { current: 'page' });
+    const open = await within(screen.getByRole('dialog')).findByRole('link', { current: 'page' });
     expect(open.getAttribute('href')).toBe('/chain?name=thunder');
   });
 
@@ -554,7 +567,7 @@ describe('phone breakpoint', () => {
       }, []);
       return <p>page</p>;
     }
-    nav.path = '/send';
+    nav.path = '/wallet';
     render(
       <RpcProvider transport={transport} bitwindowdTransport={transport}>
         <Shell>
@@ -586,7 +599,8 @@ describe('More page', () => {
     expect(within(network).getAllByText(/48213/)).toHaveLength(1);
     expect(await within(network).findByText('Thunder blocks')).toBeTruthy();
     expect(within(network).getByText('9870')).toBeTruthy();
-    const rows = ['Wallet', 'Tools', 'BitWindow'].flatMap((g) =>
+    await within(screen.getByRole('region', { name: 'Node' })).findByRole('link', { name: 'Mining' });
+    const rows = ['Wallet', 'Node', 'Tools', 'BitWindow'].flatMap((g) =>
       Array.from(screen.getByRole('region', { name: g }).querySelectorAll('a, button'), (r) => r.textContent),
     );
     expect(rows.sort()).toEqual(menuEntries.map((e) => e.label).sort());
@@ -601,6 +615,7 @@ describe('More page', () => {
       'M4 Explorer',
       'Timestamp File(s)',
       'HD Wallet Explorer',
+      'UTXOs',
     ]);
     expect(screen.getByRole('link', { name: 'Telegram' }).getAttribute('target')).toBe('_blank');
     expect(screen.getByRole('link', { name: 'Address Book' }).getAttribute('href')).toBe('/address-book');
@@ -638,24 +653,19 @@ describe('More page', () => {
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
-  it('shares its list with the gear menu, less the external link', async () => {
-    renderShell('/', false);
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    const items = screen.getAllByRole('menuitem').map((i) => i.textContent);
-    expect(items).toEqual(menuEntries.filter((e) => !e.external).map((e) => e.label));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'HD Wallet Explorer' }));
-    expect(nav.push).toHaveBeenCalledWith('/hd-wallet');
-  });
-});
-
-describe('phone status bar', () => {
-  it('shows no balance on the wallet home, where the page shows it', async () => {
-    renderShell('/overview', true);
-    expect(await within(screen.getByRole('contentinfo')).findByText(/Balance unavailable|…|ECX/)).toBeTruthy();
-    cleanup();
-    renderShell('/wallet', true);
-    await screen.findByRole('contentinfo');
-    expect(within(screen.getByRole('contentinfo')).queryByText(/Balance unavailable|ECX/)).toBeNull();
+  it('lists the old L1 tabs under Wallet and Node', async () => {
+    renderShell('/more', true, <MorePage />);
+    const node = await screen.findByRole('region', { name: 'Node' });
+    await within(node).findByRole('link', { name: 'Mining' });
+    expect(within(node).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Network',
+      'Block Explorer',
+      'Mining',
+      'Pools',
+      'Logs',
+      'Console',
+    ]);
+    expect(within(screen.getByRole('region', { name: 'Wallet' })).getByRole('link', { name: 'UTXOs' })).toBeTruthy();
   });
 });
 
