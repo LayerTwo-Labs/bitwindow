@@ -20,7 +20,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false || github.event_name == 'push'
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: bitwindow/webui
@@ -36,6 +36,22 @@ jobs:
           cache: npm
           cache-dependency-path: bitwindow/webui/package-lock.json
       - run: npm ci
+      - name: Install the Rust toolchain
+        working-directory: bitwindow/webui/thunder-wasm
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bitwindow/webui/thunder-wasm
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.131
+      - name: Check the Thunder signer
+        working-directory: bitwindow/webui/thunder-wasm
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - run: npm run wasm
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
