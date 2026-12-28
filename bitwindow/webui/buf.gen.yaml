@@ -4,6 +4,7 @@ inputs:
     paths:
       - ../../sidechain-orchestrator/proto/walletmanager/v1/walletmanager.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/orchestrator.proto
+      - ../../sidechain-orchestrator/proto/orchestrator/v1/address.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/bitcoin_conf.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/enforcer_conf.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/sidechain_conf.proto
