@@ -79,7 +79,7 @@ export function Dialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'm-auto flex max-h-full max-w-[calc(100vw-32px)] flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-[17px] outline-none',
+          'm-auto flex max-h-full max-w-[calc(100vw-32px)] flex-col gap-4 overflow-y-auto rounded-panel bg-surface p-5 outline-none',
           className ?? 'w-[560px]',
         )}
         onKeyDown={keyDown}
@@ -92,7 +92,7 @@ export function Dialog({
         <div className="flex items-center gap-2">
           {headerStart}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h2 id={titleId} className="truncate text-[16px] font-semibold">
+            <h2 id={titleId} className="truncate text-[18px] font-semibold">
               {title}
             </h2>
             {subtitle && <p className="text-[13px] text-ink-2">{subtitle}</p>}

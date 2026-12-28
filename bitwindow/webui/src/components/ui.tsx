@@ -9,7 +9,7 @@ export function cx(...names: (string | false | null | undefined)[]): string {
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx('rounded-card border border-line bg-surface', className)}>{children}</section>;
+  return <section className={cx('rounded-panel bg-surface', className)}>{children}</section>;
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -23,8 +23,8 @@ export function Button({ variant = 'primary', busy = false, className, children,
       type="button"
       disabled={disabled || busy}
       className={cx(
-        'inline-flex h-9 items-center justify-center rounded-control px-4 text-[14px] font-semibold whitespace-nowrap',
-        variant === 'primary' && 'bg-accent text-surface enabled:hover:bg-accent/90 disabled:bg-disabled',
+        'inline-flex h-9 items-center justify-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap',
+        variant === 'primary' && 'bg-ink text-surface enabled:hover:bg-ink/90 disabled:bg-sunken disabled:text-ink-2',
         variant === 'secondary' && 'bg-sunken text-ink enabled:hover:bg-sunken/90 disabled:text-ink-2',
         variant === 'ghost' && 'text-ink enabled:hover:bg-canvas disabled:text-ink-2',
         variant === 'danger' && 'bg-negative text-surface enabled:hover:bg-negative/90 disabled:bg-disabled',
@@ -338,7 +338,7 @@ export function Popover({
         <div
           role={role}
           className={cx(
-            'absolute top-full z-30 mt-1 rounded-card border border-line bg-surface shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
+            'absolute top-full z-30 mt-2 rounded-card bg-surface shadow-[0_6px_24px_rgba(0,0,0,0.12)]',
             align === 'right' ? 'right-0' : 'left-0',
             panelClassName,
           )}
