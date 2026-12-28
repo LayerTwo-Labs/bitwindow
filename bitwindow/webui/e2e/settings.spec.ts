@@ -90,6 +90,7 @@ test('a reset lists the files and asks to confirm', async ({ page }) => {
   await page.getByRole('button', { name: 'Reset Selected' }).click();
   await expect(page.getByText('Confirm Deletion')).toBeVisible();
   await expect(page.getByText(/^The following \d+ items will be deleted:$/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Paths' }).getByText('└── /', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Delete \d+ Items$/ })).toBeEnabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('button', { name: 'Reset Selected' })).toBeVisible();

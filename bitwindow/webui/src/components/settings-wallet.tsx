@@ -20,8 +20,10 @@ import { PlacePictureStep, useWalletPicture } from '@/components/wallet-picture'
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { usePhone } from '@/lib/phone';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
+import { folderPicker, type SaveFolder, saveInFolder } from '@/lib/save-folder';
 import { deleteBlockedReason, deleteWalletSubtitle, walletAvatarBackground } from '@/lib/settings';
 import { picturePathOf } from '@/lib/wallet-picture';
 
@@ -202,33 +204,53 @@ function backupFileName(now: Date): string {
   return `bitwindow-backup-${date}_${time}.zip`;
 }
 
-/** Makes a ZIP of all wallet files and multisig data, and downloads it. */
+/**
+ * Makes a ZIP of all wallet files and multisig data. A desktop browser with a folder picker writes it to the folder
+ * the user picks; a phone or another browser downloads it.
+ */
 export function BackupPage() {
   const page = useSettingsPage();
   const wallet = useBitwindowdClient(WalletService);
+  const phone = usePhone();
+  const pick = phone ? null : folderPicker();
+  const [folder, setFolder] = useState<SaveFolder | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const choose = async (open: () => Promise<SaveFolder | null>) => {
+    try {
+      const picked = await open();
+      if (picked) {
+        setFolder(picked);
+        setError(null);
+      }
+    } catch (err) {
+      setError(`Failed to open file picker: ${errorText(err)}`);
+    }
+  };
   const create = async () => {
     setBusy(true);
     setError(null);
-    let data: Uint8Array;
+    const name = backupFileName(new Date());
     try {
-      data = (await wallet.createBackup({})).backupData;
+      const data = (await wallet.createBackup({})).backupData;
+      if (folder) {
+        await saveInFolder(folder, name, data);
+      } else {
+        const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/zip' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
     } catch (err) {
       setBusy(false);
       setError(`Backup failed: ${errorText(err)}`);
       return;
     }
-    const name = backupFileName(new Date());
-    const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/zip' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
     setBusy(false);
-    setSaved(name);
+    setSaved(folder ? `${folder.name}/${name}` : name);
   };
   if (saved) {
     return (
@@ -249,7 +271,9 @@ export function BackupPage() {
       onBack={page.close}
       busy={busy}
       error={error}
-      buttons={<Button label="Create Backup" loading={busy} onClick={() => void create()} />}
+      buttons={
+        <Button label="Create Backup" loading={busy} onClick={pick && !folder ? null : () => void create()} />
+      }
     >
       <GroupTitle>What Will Be Backed Up</GroupTitle>
       <BulletLines
@@ -260,6 +284,17 @@ export function BackupPage() {
           'Transaction history and notes',
         ]}
       />
+      {pick && (
+        <>
+          <div className="h-3" />
+          <Row
+            icon="folderOpen"
+            title="Save Location"
+            subtitle={folder ? folder.name : 'Select a folder'}
+            onClick={() => void choose(pick)}
+          />
+        </>
+      )}
     </Step>
   );
 }

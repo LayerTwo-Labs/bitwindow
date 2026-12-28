@@ -16,6 +16,7 @@ export const settingsSections = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'advanced', label: 'Advanced' },
   { id: 'reset', label: 'Reset' },
+  { id: 'about', label: 'About' },
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
@@ -263,7 +264,7 @@ export function resetRequest(choice: ResetChoice): MessageInitShape<typeof Singl
 }
 
 export type DeleteStatus = 'pending' | 'success' | 'error';
-export type DeleteItem = { path: string; isWallet: boolean; status: DeleteStatus; error?: string };
+export type DeleteItem = { path: string; isDirectory: boolean; isWallet: boolean; status: DeleteStatus; error?: string };
 
 export function resetTitle(complete: boolean, errorCount: number): string {
   if (!complete) {

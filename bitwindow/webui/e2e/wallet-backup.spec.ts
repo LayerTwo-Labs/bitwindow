@@ -29,7 +29,40 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBe(0);
 }
 
+test('a backup goes to the folder the user picks, and Create Backup waits for one', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone downloads the backup');
+  await page.addInitScript(() => {
+    const store = window as unknown as { backupHead: number[]; showDirectoryPicker: () => Promise<unknown> };
+    store.backupHead = [];
+    store.showDirectoryPicker = async () => ({
+      name: 'Backups',
+      getFileHandle: async () => ({
+        createWritable: async () => ({
+          write: async (data: Uint8Array) => {
+            store.backupHead = [...data.subarray(0, 2)];
+          },
+          close: async () => {},
+        }),
+      }),
+    });
+  });
+  await signIn(page);
+  await openWalletSettings(page);
+  await page.getByRole('button', { name: 'Create Backup' }).click();
+  await expect(page.getByRole('button', { name: 'Create Backup' })).toBeDisabled();
+  await page.getByRole('button', { name: /Save Location/ }).click();
+  await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Create Backup' }).click();
+  await expect(page.getByText('Backup Complete!')).toBeVisible();
+  await expect(page.getByText(/^Backups\/bitwindow-backup-.+\.zip$/)).toBeVisible();
+  const head = await page.evaluate(() => (window as unknown as { backupHead: number[] }).backupHead);
+  expect(String.fromCharCode(...head)).toBe('PK');
+});
+
 test('a backup downloads, and a restore asks its password and keeps the wallets here', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  });
   await signIn(page);
   await openWalletSettings(page);
   await page.getByRole('button', { name: 'Create Backup' }).click();
