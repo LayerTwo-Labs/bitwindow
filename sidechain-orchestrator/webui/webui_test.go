@@ -121,9 +121,9 @@ func TestPageHeaders(t *testing.T) {
 	sum := sha256.Sum256([]byte(inline))
 	hash := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	csp := h.Get("Content-Security-Policy")
-	require.Contains(t, csp, "script-src 'self' "+hash+";")
+	require.Contains(t, csp, "script-src 'self' "+hash+" 'wasm-unsafe-eval';")
 	require.NotContains(t, csp, "unsafe-inline")
-	require.NotContains(t, csp, "unsafe-eval")
+	require.NotContains(t, csp, " 'unsafe-eval'")
 	for _, part := range []string{"default-src 'none'", "connect-src 'self' " + bitwindowd + ";", "frame-ancestors 'none'", "style-src 'self'", "font-src 'self'"} {
 		require.Contains(t, csp, part)
 	}
