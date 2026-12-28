@@ -1,13 +1,18 @@
 'use client';
 
 import type { DescService } from '@bufbuild/protobuf';
-import { createClient, type Client, type Transport } from '@connectrpc/connect';
+import { createClient, createRouterTransport, type Client, type Transport } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { gatewayUrl, publicMode } from '@/lib/mode';
 import { logout } from '@/lib/session';
+import { publicReadClient, webTransport } from '@/lib/wallet';
+import { browserNodeProcedures, browserNodeRoutes } from '@/lib/wallet/browser-node';
+import { PublicSession } from '@/lib/wallet/public-session';
+import { publicNodeTransport } from '@/lib/wallet/public-transport';
 import { clearSession, readSession } from '@/lib/token';
 import { createAppTransport, keepAlive } from '@/lib/transport';
 
@@ -15,6 +20,27 @@ type Transports = { drivechaind: Transport; bitwindowd: Transport };
 
 const TransportContext = createContext<Transports | null>(null);
 const SignOutContext = createContext<(() => Promise<void>) | null>(null);
+const PublicSessionContext = createContext<PublicSession | null>(null);
+
+/** The session and the node transports of public mode. The browser wallet answers the wallet calls. */
+function buildPublic(): { session: PublicSession; transports: Transports } {
+  const server = webTransport(gatewayUrl);
+  const session = new PublicSession({
+    vault: { transport: server },
+    read: publicReadClient(server),
+    activeWallets: {
+      getItem: (key) => window.localStorage.getItem(key),
+      setItem: (key, value) => window.localStorage.setItem(key, value),
+      removeItem: (key) => window.localStorage.removeItem(key),
+    },
+  });
+  const node = publicNodeTransport({
+    wallet: createRouterTransport(browserNodeRoutes(session)),
+    local: browserNodeProcedures,
+    server,
+  });
+  return { session, transports: { drivechaind: node, bitwindowd: node } };
+}
 
 function buildTransports(onUnauthenticated: () => void): Transports {
   const touched = keepAlive(async (listener) => {
@@ -41,7 +67,50 @@ function buildTransports(onUnauthenticated: () => void): Transports {
   return transports;
 }
 
-export function RpcProvider({
+export function RpcProvider(props: { children: ReactNode; transport?: Transport; bitwindowdTransport?: Transport }) {
+  return publicMode ? <PublicRpcProvider>{props.children}</PublicRpcProvider> : <NodeRpcProvider {...props} />;
+}
+
+function newQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+}
+
+function PublicRpcProvider({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(newQueryClient);
+  const [built] = useState(buildPublic);
+  useEffect(() => {
+    const unsubscribe = built.session.subscribe(() => void queryClient.invalidateQueries());
+    void built.session.start();
+    return unsubscribe;
+  }, [built, queryClient]);
+  const signOut = useCallback(async () => {
+    try {
+      await built.session.signOut();
+    } finally {
+      queryClient.clear();
+    }
+  }, [built, queryClient]);
+  return (
+    <TransportContext.Provider value={built.transports}>
+      <PublicSessionContext.Provider value={built.session}>
+        <SignOutContext.Provider value={signOut}>
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        </SignOutContext.Provider>
+      </PublicSessionContext.Provider>
+    </TransportContext.Provider>
+  );
+}
+
+/** The passkey session of public mode. Throws in node mode. */
+export function usePublicSession(): PublicSession {
+  const session = useContext(PublicSessionContext);
+  if (!session) {
+    throw new Error('usePublicSession needs public mode');
+  }
+  return session;
+}
+
+function NodeRpcProvider({
   children,
   transport,
   bitwindowdTransport,
@@ -51,9 +120,7 @@ export function RpcProvider({
   bitwindowdTransport?: Transport;
 }) {
   const router = useRouter();
-  const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
-  );
+  const [queryClient] = useState(newQueryClient);
   const signOut = useCallback(async () => {
     const session = readSession();
     try {

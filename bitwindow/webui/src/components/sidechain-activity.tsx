@@ -46,6 +46,7 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { shortId } from '@/lib/format';
 import { useL1History } from '@/lib/labels';
+import { publicMode } from '@/lib/mode';
 import { moveAmountText, moveReceiptNote, moveReceiptSteps, moveState, moveTitle } from '@/lib/moves';
 import { keys, useBinaries, useSidechains } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
@@ -62,6 +63,8 @@ function useSidechainHistories(chains: BinaryStatusMsg[]) {
   return useQueries({
     queries: chains.map((binary) => ({
       queryKey: [...keys.chain(binary.name), 'activity'],
+      // The withdrawal history reads the sidechain node wallet and the validator, which public mode does not have.
+      enabled: !publicMode,
       refetchInterval: 10_000,
       queryFn: async (): Promise<SidechainHistory> => {
         const api = buildChainApi(binary.name, transport);
