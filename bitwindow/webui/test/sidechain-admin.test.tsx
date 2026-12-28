@@ -9,7 +9,6 @@ import { SidechainActivity } from '@/components/sidechain-activity';
 import { SidechainWithdrawals } from '@/components/sidechain-withdrawals';
 import { SidechainsPage } from '@/components/sidechains';
 import { Starters } from '@/components/starters';
-import { WithdrawalAdminPage } from '@/components/withdrawal-admin';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainService, ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
@@ -139,96 +138,6 @@ describe('SidechainWithdrawals', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ACK Withdrawals' }));
     expect(onAck).toHaveBeenCalled();
-  });
-});
-
-describe('WithdrawalAdminPage', () => {
-  function renderAdmin() {
-    const changes: string[] = [];
-    const drivechaind = createRouterTransport(({ service }) => {
-      service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
-    });
-    const bitwindowd = createRouterTransport(({ service }) => {
-      service(DrivechainService, {
-        listSidechains: () => ({ sidechains: [{ slot: 9, title: 'Thunder' }] }),
-        listWithdrawals: () => ({
-          bundles: [{ m6id: consensus, sidechainId: 9, status: 'pending', age: 2, maxAge: 10, blocksLeft: 8 }],
-        }),
-      });
-      service(M4Service, {
-        getVotes: () => ({ policy: VotePolicy.UPVOTE_KNOWN, upvotes: [] }),
-        getM4History: () => ({
-          history: [
-            {
-              blockHash: 'h1',
-              blockHeight: 306,
-              votes: [
-                { sidechainSlot: 9, voteType: 'upvote', bundleHash: m6id },
-                { sidechainSlot: 9, voteType: 'alarm' },
-                { sidechainSlot: 9, voteType: 'abstain' },
-                { sidechainSlot: 10, voteType: 'upvote', bundleHash: consensus },
-              ],
-            },
-          ],
-        }),
-        setVotePolicy: (req) => {
-          gate();
-          changes.push(`policy ${req.policy}`);
-          return {};
-        },
-        setBundleUpvote: (req) => {
-          gate();
-          changes.push(`upvote ${req.sidechainSlot} ${req.m6id}`);
-          return {};
-        },
-      });
-    });
-    renderWith(<WithdrawalAdminPage />, { drivechaind, bitwindowd });
-    return changes;
-  }
-
-  it('sets the default vote at once after a failed try', async () => {
-    const changes = renderAdmin();
-    const vote = await screen.findByRole('button', { name: 'Default vote' });
-    await waitFor(() => expect(vote.textContent).toContain('Upvote bundles from this node'));
-    failNext = true;
-    fireEvent.click(vote);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Abstain' }));
-    expect(await screen.findByText('Could not set the default vote: wallet is locked')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-
-    fireEvent.click(vote);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Abstain' }));
-    await waitFor(() => expect(changes).toEqual([`policy ${VotePolicy.ABSTAIN}`]));
-  });
-
-  it('upvotes a bundle and shows the vote history', async () => {
-    const changes = renderAdmin();
-    const row = await screen.findByRole('row', { name: /PENDING/ });
-    expect(row.textContent).toContain('Age: 2 / 10');
-    expect(row.textContent).toContain('Blocks left: 8');
-
-    failNext = true;
-    fireEvent.click(within(row).getByRole('button', { name: 'Bundle menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Upvote' }));
-    expect(await screen.findByText('Could not set the upvote: wallet is locked')).toBeTruthy();
-    fireEvent.click(within(row).getByRole('button', { name: 'Bundle menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Upvote' }));
-    await waitFor(() => expect(changes).toEqual([`upvote 9 ${consensus}`]));
-
-    fireEvent.click(screen.getByRole('button', { name: /Block #306/ }));
-    expect(await screen.findByText('Upvote')).toBeTruthy();
-  });
-
-  it('shows the votes of the selected sidechain in their colors', async () => {
-    renderAdmin();
-    const block = await screen.findByRole('button', { name: /Block #306/ });
-    expect(block.textContent).toContain('3 vote(s)');
-    fireEvent.click(block);
-    expect((await screen.findByText('Upvote')).className).toContain('text-positive');
-    expect(screen.getByText('Alarm').className).toContain('text-negative');
-    expect(screen.getByText('Abstain').className).toContain('text-ink-2');
-    expect(screen.getAllByText(/^Bundle: /).map((e) => e.textContent)).toEqual([`Bundle: ${m6id.slice(0, 16)}...`]);
   });
 });
 

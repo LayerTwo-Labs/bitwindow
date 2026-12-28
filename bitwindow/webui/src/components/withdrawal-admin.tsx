@@ -3,18 +3,46 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowUpIcon, CaretDownIcon, MinusIcon, WarningIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { useBundles } from '@/components/sidechain-withdrawals';
-import { Card, InlineError, Menu, RowMenu, StatusDot, copyText, cx } from '@/components/ui';
+import { ListCard, Panel, ToolPage } from '@/components/modern/page';
+import {
+  Amount,
+  BigValue,
+  Card,
+  CardError,
+  ChoiceRow,
+  Empty,
+  FactRow,
+  GroupTitle,
+  IconCircle,
+  RoundButton,
+  Row,
+  SkeletonRows,
+  ValueRow,
+} from '@/components/modern/parts';
+import { useBundles, useBundleVotes, votesOf } from '@/components/sidechain-withdrawals';
+import { copyText } from '@/components/ui';
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
-import { type M4HistoryEntry, M4Service, type VotePolicy } from '@/gen/m4/v1/m4_pb';
-import type { Tone } from '@/lib/l1';
-import { usePhone } from '@/lib/phone';
+import { type M4HistoryEntry, M4Service, type M4Vote, type VotePolicy } from '@/gen/m4/v1/m4_pb';
+import { formatCoin, groupThousands, shortId } from '@/lib/format';
+import { slotIconName } from '@/lib/chain-icons';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
-import { bundleTone, txidOrder, voteLabel, votePolicies } from '@/lib/sidechain-admin';
+import { txidOrder } from '@/lib/sidechain-admin';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
+import {
+  bundleStatusLabel,
+  bundleTotalSats,
+  chainVoteText,
+  defaultVoteText,
+  isPendingBundle,
+  pendingText,
+  slotLabel,
+  voteLook,
+  votePolicyChoices,
+} from '@/lib/withdrawal-admin';
+
+const adminPath = '/sidechains/withdrawal-admin';
 
 function useVotes() {
   const m4 = useBitwindowdClient(M4Service);
@@ -32,7 +60,42 @@ function useM4History() {
 
 type VoteChange = { kind: 'policy'; policy: VotePolicy } | { kind: 'upvote'; slot: number; m6id: string | undefined };
 
-/** Sidechain Withdrawal Admin: the default vote, and the bundles and vote history of one sidechain. */
+/** Sends one vote change. The error names the kind of change that failed. */
+function useVoteChange() {
+  const m4 = useBitwindowdClient(M4Service);
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<{ kind: VoteChange['kind']; text: string } | null>(null);
+  const run = async (change: VoteChange) => {
+    setError(null);
+    try {
+      if (change.kind === 'policy') {
+        await m4.setVotePolicy({ policy: change.policy });
+      } else {
+        await m4.setBundleUpvote({ sidechainSlot: change.slot, m6id: change.m6id });
+      }
+      await queryClient.invalidateQueries({ queryKey: keys.votes });
+    } catch (err) {
+      setError({
+        kind: change.kind,
+        text:
+          change.kind === 'policy'
+            ? `Could not set the default vote: ${errorText(err)}`
+            : `Could not set the upvote: ${errorText(err)}`,
+      });
+    }
+  };
+  return { run, error };
+}
+
+type Votes = ReturnType<typeof useVotes>;
+type Change = ReturnType<typeof useVoteChange>;
+
+type Open =
+  | { kind: 'policy' }
+  | { kind: 'chain'; slot: number; bundle: string | null }
+  | { kind: 'block'; entry: M4HistoryEntry };
+
+/** Withdrawal Admin: the vote on the withdrawal bundles of each sidechain, and the votes of the last blocks. */
 export function WithdrawalAdminPage() {
   const network = useNetwork();
   if (network.isPending) {
@@ -46,327 +109,371 @@ export function WithdrawalAdminPage() {
 
 function NotAvailable() {
   return (
-    <Card className="flex shrink-0 flex-col gap-4 p-4">
-      <div>
-        <h2 className="text-[16px] font-semibold">Sidechain Withdrawal Admin</h2>
-        <p className="text-[13px] text-ink-2">Not available on this network</p>
-      </div>
-      <h3 className="text-[20px] font-semibold">Unlock M4 Features with BIP300</h3>
-      <p className="text-[13px] text-ink-2">
-        The Sidechain Withdrawal Admin (M4 Explorer) is only available on Drivechain-enabled networks (eCash and Signet).
-        These networks implement BIP300, which enables trustless two-way pegged sidechains.
-      </p>
-      <h3 className="text-[15px] font-semibold">What is M4?</h3>
-      <p className="text-[13px] text-ink-2">
-        M4 is the mechanism for handling sidechain withdrawals in BIP300. As a miner or node operator, you can vote on
-        withdrawal bundles and help secure the sidechain-to-mainchain peg.
-      </p>
-      <h3 className="text-[15px] font-semibold">How to Enable</h3>
-      <p className="text-[13px] whitespace-pre-line text-ink-2">
-        {
-          '1. Go to Settings\n2. Switch to "eCash" or "Signet" network\n3. Restart BitWindow\n4. Return here to manage sidechain withdrawals'
-        }
-      </p>
-    </Card>
+    <ToolPage title="Withdrawal Admin">
+      <Card title="Unlock M4 Features with BIP300">
+        <div className="flex flex-col gap-3 text-[14px] leading-[1.25]">
+          <p className="text-ink-2">
+            The Sidechain Withdrawal Admin (M4 Explorer) is only available on Drivechain-enabled networks (eCash and
+            Signet). These networks implement BIP300, which enables trustless two-way pegged sidechains.
+          </p>
+          <h3 className="pt-2 text-[16px] font-medium">What is M4?</h3>
+          <p className="text-ink-2">
+            M4 is the mechanism for handling sidechain withdrawals in BIP300. As a miner or node operator, you can vote
+            on withdrawal bundles and help secure the sidechain-to-mainchain peg.
+          </p>
+          <h3 className="pt-2 text-[16px] font-medium">How to Enable</h3>
+          <p className="whitespace-pre-line text-ink-2">
+            {
+              '1. Go to Settings\n2. Switch to "eCash" or "Signet" network\n3. Restart BitWindow\n4. Return here to manage sidechain withdrawals'
+            }
+          </p>
+        </div>
+      </Card>
+    </ToolPage>
   );
 }
 
 function WithdrawalAdmin() {
   const params = useSearchParams();
   const router = useRouter();
-  const phone = usePhone();
   const slots = useSlots();
   const votes = useVotes();
-  const vote = useVoteChange();
-  const picked = params.get('slot');
-  const selected = picked !== null && /^\d+$/.test(picked) ? Number(picked) : null;
+  const history = useM4History();
+  const change = useVoteChange();
+  const [open, setOpen] = useState<Open | null>(() => {
+    const picked = params.get('slot');
+    return picked !== null && /^\d+$/.test(picked) ? { kind: 'chain', slot: Number(picked), bundle: null } : null;
+  });
+  const show = (next: Open | null) => {
+    const wasChain = open?.kind === 'chain';
+    setOpen(next);
+    if (next?.kind === 'chain') {
+      router.replace(`${adminPath}?slot=${next.slot}`);
+    } else if (wasChain) {
+      router.replace(adminPath);
+    }
+  };
+  const titleOf = (slot: number) => slotLabel(slot, slots.data?.get(slot)?.title);
   const active = [...(slots.data?.values() ?? [])].sort((a, b) => a.slot - b.slot);
-  const select = (slot: number | null) =>
-    router.replace(slot === null ? '/sidechains/withdrawal-admin' : `/sidechains/withdrawal-admin?slot=${slot}`);
-  const policy = votePolicies.find((p) => p.value === votes.data?.policy);
-
+  const list = history.data ?? [];
+  let panel = null;
+  if (open?.kind === 'policy') {
+    panel = <PolicyPanel votes={votes} change={change} onClose={() => show(null)} />;
+  } else if (open?.kind === 'chain') {
+    panel = (
+      <ChainPanel
+        slot={open.slot}
+        title={titleOf(open.slot)}
+        bundle={open.bundle}
+        votes={votes}
+        change={change}
+        onBundle={(m6id) => show({ ...open, bundle: m6id })}
+        onClose={() => show(null)}
+      />
+    );
+  } else if (open?.kind === 'block') {
+    panel = <BlockPanel entry={open.entry} titleOf={titleOf} onClose={() => show(null)} />;
+  }
   return (
-    <>
-      <Card className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-3">
-        <h2 className="w-full text-[16px] font-semibold sm:w-auto sm:flex-1">Sidechain Withdrawal Admin</h2>
-        <span className="text-[13px]">Default vote for all sidechains</span>
-        <Menu
-          items={votePolicies.map((p) => ({
-            label: p.label,
-            checked: p.value === votes.data?.policy,
-            onSelect: () => {
-              if (p.value !== votes.data?.policy) {
-                void vote.run({ kind: 'policy', policy: p.value });
-              }
-            },
-          }))}
-          trigger={(toggle) => (
-            <button
-              type="button"
-              aria-label="Default vote"
-              onClick={toggle}
-              className="flex h-8 items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold"
-            >
-              {policy?.label ?? '…'}
-              <CaretDownIcon size={12} className="text-ink-2" />
-            </button>
-          )}
-        />
-      </Card>
-      <InlineError>{votes.error ? errorText(votes.error) : vote.error}</InlineError>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-        <Card className={cx('flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-[320px]', phone && 'max-h-[240px]')}>
-          <h2 className="px-4 pt-[14px] pb-[10px] text-[16px] font-semibold">Active Sidechains</h2>
-          <div role="table" aria-label="Active sidechains" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2">
-            <div role="row" className="grid h-[30px] shrink-0 grid-cols-[44px_minmax(0,1fr)] items-center border-b border-sunken px-4 text-[12px] text-ink-2">
-              <span>#</span>
-              <span>Name</span>
-            </div>
-            {slots.error && (
-              <div className="px-4 py-3">
-                <InlineError>{errorText(slots.error)}</InlineError>
-              </div>
+    <ToolPage
+      title="Withdrawal Admin"
+      actions={
+        <RoundButton icon="settings" label="Default Vote for All Sidechains" onClick={() => show({ kind: 'policy' })} />
+      }
+      panel={panel}
+    >
+      <ListCard
+        title="Active Sidechains"
+        error={slots.error ? errorText(slots.error) : votes.error ? errorText(votes.error) : null}
+        loading={slots.isPending ? 'Loading the sidechains' : null}
+        empty="No active sidechains"
+      >
+        {active.map((s) => (
+          <ChainRow
+            key={s.slot}
+            slot={s.slot}
+            title={titleOf(s.slot)}
+            vote={chainVoteText(
+              votes.data?.upvotes.some((u) => u.sidechainSlot === s.slot) ?? false,
+              votes.data?.policy,
             )}
-            {slots.isPending && <div className="px-4 py-3 text-[13px] text-ink-2">Loading</div>}
-            {slots.isSuccess && active.length === 0 && (
-              <div className="px-4 py-3 text-[13px] text-ink-2">No active sidechains</div>
-            )}
-            {active.map((s) => (
-              <button
-                key={s.slot}
-                type="button"
-                role="row"
-                aria-selected={s.slot === selected}
-                onClick={() => select(s.slot === selected ? null : s.slot)}
-                className={cx(
-                  'grid h-11 shrink-0 grid-cols-[44px_minmax(0,1fr)] items-center px-4 text-left text-[13px] md:h-8',
-                  s.slot === selected ? 'bg-sunken' : 'hover:bg-canvas',
-                )}
-              >
-                <span>{s.slot}</span>
-                <span className="truncate">{s.title || `Sidechain ${s.slot}`}</span>
-              </button>
-            ))}
-          </div>
-        </Card>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          {selected === null ? (
-            <Card className="flex flex-1 items-center justify-center p-4">
-              <span className="text-[13px] text-ink-2">Select a sidechain from the list</span>
-            </Card>
-          ) : (
-            <SlotVotes
-              slot={selected}
-              upvote={votes.data?.upvotes.find((u) => u.sidechainSlot === selected)?.m6id}
-              onUpvote={(m6id) => void vote.run({ kind: 'upvote', slot: selected, m6id })}
-            />
-          )}
-        </div>
-      </div>
-    </>
+            onClick={() => show({ kind: 'chain', slot: s.slot, bundle: null })}
+          />
+        ))}
+      </ListCard>
+      <ListCard
+        title="Vote History"
+        error={history.error ? errorText(history.error) : null}
+        loading={history.isPending ? 'Loading the votes' : null}
+        empty="No vote history available"
+      >
+        {list.map((entry) => (
+          <BlockRow key={entry.blockHash} entry={entry} titleOf={titleOf} onClick={() => show({ kind: 'block', entry })} />
+        ))}
+      </ListCard>
+    </ToolPage>
   );
 }
 
-function SlotVotes({
+function ChainRow({ slot, title, vote, onClick }: { slot: number; title: string; vote: string; onClick: () => void }) {
+  const bundles = useBundles(slot);
+  return (
+    <Row
+      icon={slotIconName(slot)}
+      title={title}
+      subtitle={pendingText(slot, bundles.data)}
+      trailing={<Amount value={vote} />}
+      chevron
+      onClick={onClick}
+    />
+  );
+}
+
+function PolicyPanel({ votes, change, onClose }: { votes: Votes; change: Change; onClose: () => void }) {
+  return (
+    <Panel title="Default Vote" onClose={onClose}>
+      <div className="pb-2 text-[14px] leading-[1.25] text-ink-2">For all sidechains</div>
+      <div role="listbox" aria-label="Default Vote">
+        {votePolicyChoices.map((p) => (
+          <ChoiceRow
+            key={p.value}
+            icon={p.icon}
+            title={p.label}
+            selected={votes.data?.policy === p.value}
+            onClick={() => void change.run({ kind: 'policy', policy: p.value })}
+          />
+        ))}
+      </div>
+      <CardError error={change.error?.kind === 'policy' ? change.error.text : null} />
+    </Panel>
+  );
+}
+
+function ChainPanel({
   slot,
-  upvote,
-  onUpvote,
+  title,
+  bundle,
+  votes,
+  change,
+  onBundle,
+  onClose,
 }: {
   slot: number;
-  upvote: string | undefined;
-  onUpvote: (m6id: string | undefined) => void;
+  title: string;
+  bundle: string | null;
+  votes: Votes;
+  change: Change;
+  onBundle: (m6id: string | null) => void;
+  onClose: () => void;
 }) {
   const bundles = useBundles(slot);
   const history = useM4History();
-  const [copied, setCopied] = useState<string | null>(null);
   const sorted = [...(bundles.data ?? [])].sort((a, b) => b.blockHeight - a.blockHeight);
-  const error = bundles.error ?? history.error;
-  if (error) {
+  const upvote = votes.data?.upvotes.find((u) => u.sidechainSlot === slot)?.m6id;
+  const pushed = bundle === null ? undefined : sorted.find((b) => b.m6id === bundle);
+  if (pushed) {
     return (
-      <Card className="flex flex-1 items-center justify-center p-4">
-        <span className="text-[15px]">Error: {errorText(error)}</span>
-      </Card>
+      <Panel title={title} onClose={onClose} onBack={() => onBundle(null)}>
+        <BundleView slot={slot} bundle={pushed} upvote={upvote} votes={votes} change={change} />
+      </Panel>
     );
   }
-  if (bundles.isPending || history.isPending) {
-    return (
-      <Card className="flex flex-1 items-center justify-center p-4">
-        <span className="text-[13px] text-ink-2">Loading</span>
-      </Card>
-    );
+  const error = bundles.error ?? history.error;
+  const entries = history.data ?? [];
+  return (
+    <Panel title={title} onClose={onClose}>
+      {bundles.isPending && history.isPending ? (
+        <SkeletonRows label="Loading the withdrawal bundles" />
+      ) : error ? (
+        <CardError error={errorText(error)} />
+      ) : (
+        <>
+          {sorted.length === 0 ? (
+            <Empty>No withdrawal bundles pending</Empty>
+          ) : sorted.length === 1 ? (
+            <BundleView slot={slot} bundle={sorted[0]} upvote={upvote} votes={votes} change={change} />
+          ) : (
+            <>
+              <GroupTitle>Pending Withdrawals</GroupTitle>
+              {sorted.map((b) => (
+                <BundleRow key={b.m6id} bundle={b} upvoted={upvote === b.m6id} onClick={() => onBundle(b.m6id)} />
+              ))}
+            </>
+          )}
+          <GroupTitle>Vote History</GroupTitle>
+          {entries.length === 0 && <Empty>No vote history available</Empty>}
+          {entries.map((entry) => (
+            <ChainVoteRows key={entry.blockHash} entry={entry} slot={slot} />
+          ))}
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function useAmount() {
+  const { ticker } = useNetwork();
+  return (b: WithdrawalBundle) => {
+    const sats = bundleTotalSats(b);
+    return sats === null ? null : formatCoin(sats, ticker.symbol);
+  };
+}
+
+function BundleRow({ bundle, upvoted, onClick }: { bundle: WithdrawalBundle; upvoted: boolean; onClick: () => void }) {
+  const amount = useAmount()(bundle);
+  const pending = isPendingBundle(bundle);
+  const failed = bundle.status.toLowerCase() === 'failed';
+  return (
+    <Row
+      icon={pending ? 'clock' : failed ? 'x' : 'check'}
+      accent={pending}
+      title={amount ?? `Bundle ${shortId(txidOrder(bundle.m6id))}`}
+      subtitle={pending ? `${groupThousands(bundle.blocksLeft)} blocks left` : `Block ${groupThousands(bundle.blockHeight)}`}
+      trailing={<Amount value={upvoted ? 'Upvoted' : bundleStatusLabel(bundle)} />}
+      chevron
+      onClick={onClick}
+    />
+  );
+}
+
+/** One bundle with the vote for it. */
+function BundleView({
+  slot,
+  bundle,
+  upvote,
+  votes,
+  change,
+}: {
+  slot: number;
+  bundle: WithdrawalBundle;
+  upvote: string | undefined;
+  votes: Votes;
+  change: Change;
+}) {
+  const amount = useAmount()(bundle);
+  const bundleVotes = useBundleVotes(slot);
+  const hash = txidOrder(bundle.m6id);
+  const known = bundleVotes.data && !bundleVotes.error ? votesOf(bundleVotes.data.votes, bundle.m6id) : null;
+  return (
+    <div className="flex flex-col">
+      <BigValue value={amount ?? bundleStatusLabel(bundle)} />
+      <ValueRow label="Bundle" value={shortId(hash)} title={hash} onClick={() => void copyText(hash)} />
+      {amount !== null && <ValueRow label="Status" value={bundleStatusLabel(bundle)} />}
+      {isPendingBundle(bundle) ? (
+        <>
+          {known !== null && bundleVotes.data && (
+            <ValueRow label="Votes" value={`${groupThousands(known)} of ${groupThousands(bundleVotes.data.threshold)}`} />
+          )}
+          <ValueRow label="Age" value={`${groupThousands(bundle.age)} of ${groupThousands(bundle.maxAge)} blocks`} />
+          <ValueRow label="Blocks Left" value={groupThousands(bundle.blocksLeft)} />
+          <GroupTitle>Your Vote</GroupTitle>
+          <div role="listbox" aria-label="Your Vote">
+            <ChoiceRow
+              icon="arrowUp"
+              title="Upvote"
+              selected={upvote === bundle.m6id}
+              onClick={() => void change.run({ kind: 'upvote', slot, m6id: bundle.m6id })}
+            />
+            <ChoiceRow
+              icon="ellipsis"
+              title="Default Vote"
+              subtitle={defaultVoteText(votes.data?.policy)}
+              selected={upvote === undefined}
+              onClick={() => upvote !== undefined && void change.run({ kind: 'upvote', slot, m6id: undefined })}
+            />
+          </div>
+          <CardError error={change.error?.kind === 'upvote' ? change.error.text : null} />
+        </>
+      ) : (
+        <ValueRow label="Block" value={groupThousands(bundle.blockHeight)} />
+      )}
+    </div>
+  );
+}
+
+/** A block with its votes for all sidechains. */
+function BlockRow({
+  entry,
+  titleOf,
+  onClick,
+}: {
+  entry: M4HistoryEntry;
+  titleOf: (slot: number) => string;
+  onClick: () => void;
+}) {
+  const votes = entry.votes;
+  const vote = votes.length === 1 ? votes[0] : null;
+  const subtitle = vote
+    ? [titleOf(vote.sidechainSlot), ...(vote.bundleHash ? [shortId(vote.bundleHash)] : [])].join(' · ')
+    : votes.length === 0
+      ? 'No withdrawal votes recorded'
+      : [...new Set(votes.map((v) => titleOf(v.sidechainSlot)))].join(', ');
+  return (
+    <Row
+      icon="layers"
+      title={`Block ${groupThousands(entry.blockHeight)}`}
+      subtitle={subtitle}
+      trailing={
+        votes.length === 0 ? undefined : <Amount value={vote ? voteLook(vote).label : `${groupThousands(votes.length)} votes`} />
+      }
+      chevron
+      onClick={onClick}
+    />
+  );
+}
+
+function BlockPanel({
+  entry,
+  titleOf,
+  onClose,
+}: {
+  entry: M4HistoryEntry;
+  titleOf: (slot: number) => string;
+  onClose: () => void;
+}) {
+  return (
+    <Panel title={`Block ${groupThousands(entry.blockHeight)}`} onClose={onClose}>
+      {entry.votes.length === 0 && <Empty>No withdrawal votes recorded in this block</Empty>}
+      {entry.votes.map((vote, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the votes of one block keep their order.
+        <VoteRow key={i} vote={vote} title={titleOf(vote.sidechainSlot)} />
+      ))}
+    </Panel>
+  );
+}
+
+/** The votes of one block for one sidechain. */
+function ChainVoteRows({ entry, slot }: { entry: M4HistoryEntry; slot: number }) {
+  const votes = entry.votes.filter((v) => v.sidechainSlot === slot);
+  const title = `Block ${groupThousands(entry.blockHeight)}`;
+  if (votes.length === 0) {
+    return <FactRow icon="layers" title={title} subtitle="No votes for this sidechain" />;
   }
   return (
     <>
-      <Card className="flex min-h-[200px] flex-[3] flex-col overflow-hidden">
-        <div className="px-4 pt-[14px] pb-[10px]">
-          <h2 className="text-[16px] font-semibold">Pending Withdrawals</h2>
-          <p className="text-[13px] text-ink-2">Withdrawal bundles waiting for votes</p>
-        </div>
-        <div role="table" aria-label="Pending withdrawals" className="flex min-h-0 flex-1 flex-col overflow-auto px-2 pb-2">
-          {sorted.length === 0 ? (
-            <div className="m-auto py-6 text-[13px] text-ink-2">No withdrawal bundles pending</div>
-          ) : (
-            sorted.map((bundle) => (
-              <BundleRow
-                key={bundle.m6id}
-                bundle={bundle}
-                upvoted={upvote === bundle.m6id}
-                copied={copied === bundle.m6id}
-                onCopy={() => {
-                  void copyText(txidOrder(bundle.m6id)).then(() => setCopied(bundle.m6id));
-                }}
-                onUpvote={() => onUpvote(upvote === bundle.m6id ? undefined : bundle.m6id)}
-              />
-            ))
-          )}
-        </div>
-      </Card>
-      <Card className="flex min-h-[200px] flex-[2] flex-col overflow-hidden">
-        <div className="px-4 pt-[14px] pb-[10px]">
-          <h2 className="text-[16px] font-semibold">Vote History</h2>
-          <p className="text-[13px] text-ink-2">Recent blocks showing withdrawal bundle votes</p>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-auto px-2 pb-2">
-          {(history.data ?? []).length === 0 ? (
-            <div className="m-auto py-6 text-[13px] text-ink-2">No vote history available</div>
-          ) : (
-            history.data?.map((entry) => <HistoryEntry key={entry.blockHash} entry={entry} slot={slot} />)
-          )}
-        </div>
-      </Card>
+      {votes.map((vote, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the votes of one block keep their order.
+        <VoteRow key={i} vote={vote} title={title} />
+      ))}
     </>
   );
 }
 
-function BundleRow({
-  bundle,
-  upvoted,
-  copied,
-  onCopy,
-  onUpvote,
-}: {
-  bundle: WithdrawalBundle;
-  upvoted: boolean;
-  copied: boolean;
-  onCopy: () => void;
-  onUpvote: () => void;
-}) {
-  const pending = bundle.status.toLowerCase() === 'pending';
+/** One vote. A tap copies its bundle hash. */
+function VoteRow({ vote, title }: { vote: M4Vote; title: string }) {
+  const { label, icon } = voteLook(vote);
+  const alarm = icon === 'triangleAlert';
+  const hash = vote.bundleHash;
+  if (!hash) {
+    return <FactRow icon={icon} title={title} subtitle={label} />;
+  }
   return (
-    <div
-      role="row"
-      tabIndex={0}
-      onClick={onCopy}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onCopy();
-        }
-      }}
-      className="flex shrink-0 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border-b border-sunken px-2 py-2 outline-none hover:bg-canvas focus-visible:bg-canvas"
-    >
-      <div className="flex min-w-0 basis-full flex-col sm:basis-auto sm:flex-1">
-        <span className="truncate font-mono text-[13px]">{txidOrder(bundle.m6id).slice(0, 24)}...</span>
-        <span className="text-[12px] text-ink-2">
-          {copied ? 'Copied M6 Bundle Hash' : pending ? `Age: ${bundle.age} / ${bundle.maxAge}` : `Block ${bundle.blockHeight}`}
-        </span>
-      </div>
-      {pending && <span className="text-[13px] text-ink-2 sm:w-[140px]">Blocks left: {bundle.blocksLeft}</span>}
-      <span className="flex items-center gap-2 text-[13px] sm:w-[110px]">
-        <StatusDot tone={bundleTone(bundle.status)} />
-        {bundle.status.toUpperCase()}
-      </span>
-      <span className="flex items-center gap-2 text-[13px] sm:w-[100px]">
-        {upvoted && (
-          <>
-            <StatusDot tone="success" />
-            Upvoted
-          </>
-        )}
-      </span>
-      <span className="ml-auto w-7 sm:ml-0">
-        {pending && <RowMenu label="Bundle menu" items={[{ label: upvoted ? 'Upvoted' : 'Upvote', onSelect: onUpvote }]} />}
-      </span>
-    </div>
+    <Row
+      leading={<IconCircle icon={icon} className={alarm ? 'text-negative!' : undefined} />}
+      title={title}
+      subtitle={`Bundle ${shortId(hash)}`}
+      trailing={<span className={alarm ? 'shrink-0 text-[16px] text-negative' : 'shrink-0 text-[16px]'}>{label}</span>}
+      onClick={() => void copyText(hash)}
+    />
   );
-}
-
-function HistoryEntry({ entry, slot }: { entry: M4HistoryEntry; slot: number }) {
-  const [open, setOpen] = useState(false);
-  const votes = entry.votes.filter((v) => v.sidechainSlot === slot);
-  return (
-    <div className="border-b border-sunken">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex w-full flex-col items-start px-2 py-2 text-left hover:bg-canvas"
-      >
-        <span className="text-[13px]">Block #{entry.blockHeight}</span>
-        <span className="text-[12px] text-ink-2">
-          {votes.length === 0 ? 'No votes for this sidechain' : `${votes.length} vote(s)`}
-        </span>
-      </button>
-      {open &&
-        (votes.length === 0 ? (
-          <div className="p-4 text-[12px] text-ink-2">No withdrawal votes recorded in this block</div>
-        ) : (
-          votes.map((vote, i) => {
-            const { label, tone } = voteLabel(vote.voteType);
-            const look = voteLook(tone);
-            const hash = vote.bundleHash;
-            return (
-              <div key={`${vote.voteType}:${hash ?? i}`} className="flex items-center gap-3 px-4 py-1">
-                <span className={cx('flex shrink-0 rounded-control p-2', look.color, look.box)}>
-                  <look.Icon size={16} />
-                </span>
-                <div className="flex min-w-0 flex-col">
-                  <span className={cx('text-[13px]', look.color)}>{label}</span>
-                  {hash !== undefined && (
-                    <span className="truncate text-[12px] text-ink-2">
-                      Bundle: {hash.length > 16 ? `${hash.slice(0, 16)}...` : hash}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })
-        ))}
-    </div>
-  );
-}
-
-const voteLooks = {
-  success: { Icon: ArrowUpIcon, color: 'text-positive', box: 'bg-positive/10' },
-  error: { Icon: WarningIcon, color: 'text-negative', box: 'bg-negative/10' },
-  neutral: { Icon: MinusIcon, color: 'text-ink-2', box: 'bg-ink-2/10' },
-};
-
-function voteLook(tone: Tone) {
-  return tone === 'success' || tone === 'error' ? voteLooks[tone] : voteLooks.neutral;
-}
-
-/** Sends one vote change. */
-function useVoteChange() {
-  const m4 = useBitwindowdClient(M4Service);
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const run = async (change: VoteChange) => {
-    setError(null);
-    try {
-      if (change.kind === 'policy') {
-        await m4.setVotePolicy({ policy: change.policy });
-      } else {
-        await m4.setBundleUpvote({ sidechainSlot: change.slot, m6id: change.m6id });
-      }
-      await queryClient.invalidateQueries({ queryKey: keys.votes });
-    } catch (err) {
-      setError(
-        change.kind === 'policy'
-          ? `Could not set the default vote: ${errorText(err)}`
-          : `Could not set the upvote: ${errorText(err)}`,
-      );
-    }
-  };
-  return { run, error };
 }
