@@ -1,8 +1,10 @@
 'use client';
 
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import { publicMode } from '@/lib/mode';
 import { keys } from '@/lib/queries';
-import { useNodeTransports } from '@/lib/rpc';
+import { useNodeTransports, usePublicSession } from '@/lib/rpc';
 import { type ChainId, connectNodeWallet, type Wallet } from '@/lib/wallet';
 
 const walletKey = ['l1', 'wallet'] as const;
@@ -12,8 +14,9 @@ function chainKey(chain: ChainId): readonly string[] {
   return chain === 'l1' ? keys.l1 : keys.chain(chain);
 }
 
-/** The wallet that the wallet pages read and spend from. Undefined while it connects. */
-export function useWallet(): { wallet?: Wallet; error: Error | null } {
+type WalletResult = { wallet?: Wallet; error: Error | null };
+
+function useNodeWallet(): WalletResult {
   const transports = useNodeTransports();
   const query = useQuery({
     queryKey: walletKey,
@@ -22,6 +25,21 @@ export function useWallet(): { wallet?: Wallet; error: Error | null } {
   });
   return { wallet: query.data, error: query.error };
 }
+
+function useBrowserWallet(): WalletResult {
+  const session = usePublicSession();
+  const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  return {
+    wallet: state.status === 'open' ? state.wallet : undefined,
+    error: state.status === 'failed' ? state.error : null,
+  };
+}
+
+/**
+ * The wallet that the wallet pages read and spend from: the node wallet, or the browser wallet in public mode.
+ * Undefined while it connects.
+ */
+export const useWallet: () => WalletResult = publicMode ? useBrowserWallet : useNodeWallet;
 
 /** The balance of the wallet on chain. */
 export function useWalletBalance(chain: ChainId) {
