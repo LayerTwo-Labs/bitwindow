@@ -33,7 +33,7 @@ describe('groupTransactions', () => {
       create(TransactionEntrySchema, { txid: 'd', category: 'send', amountSats: -10n, sidechainDeposit: { slot: 9 }, time: 20n }),
       create(TransactionEntrySchema, { txid: 'r', category: 'immature', amountSats: 50n, confirmations: 10, maturityConfirmations: 100, time: 10n }),
     ]);
-    expect(txStatus(reward)).toMatchObject({ label: 'Maturing 10/100', detail: '90 blocks left' });
+    expect(txStatus(reward)).toMatchObject({ label: 'Maturing (10/100)', detail: '90 blocks left' });
   });
 });
 

@@ -9,6 +9,7 @@ import {
   TxType,
 } from '@/gen/multisig/v1/multisig_pb';
 import { MultisigHistoryTxSchema, MultisigUtxoSchema } from '@/gen/multisiglounge/v1/multisiglounge_pb';
+import { formatDay } from '@/lib/format';
 import {
   applyChanges,
   canSign,
@@ -213,7 +214,7 @@ describe('Modern multisig rows', () => {
   it('writes the second line of a transaction row', () => {
     expect(txStatusText(draft())).toBe('0 of 2 signatures');
     expect(txStatusText(draft({ status: TxStatus.READY_FOR_BROADCAST }))).toBe('Ready to broadcast');
-    expect(txStatusText(draft({ status: TxStatus.CONFIRMED }))).toBe('Confirmed · 1 Dec');
+    expect(txStatusText(draft({ status: TxStatus.CONFIRMED }))).toBe(`Confirmed · ${formatDay(new Date(2026, 11, 1))}`);
     expect(txStatusText(draft({ type: TxType.DEPOSIT, status: TxStatus.CONFIRMED }))).toBe('Deposit · Confirmed');
   });
 

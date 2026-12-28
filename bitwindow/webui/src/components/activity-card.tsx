@@ -86,7 +86,7 @@ export function ActivityCard({ onOpen, onSeeAll }: { onOpen: (entry: ActivityEnt
   }
   return (
     <section aria-label="Activity" className="rounded-[20px] bg-surface p-5">
-      <SectionHead title="Activity" actions={<Link label="See all ›" onClick={onSeeAll} />} />
+      <SectionHead title="Activity" actions={<Link label="See All ›" onClick={onSeeAll} />} />
       <CardError error={error} />
       {loading ? (
         <SkeletonRows label="Waiting for the wallet history" />

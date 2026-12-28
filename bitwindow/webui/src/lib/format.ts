@@ -67,9 +67,19 @@ const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const pad = (n: number) => n.toString().padStart(2, '0');
 
-/** "31 Oct". */
-export function formatDay(date: Date): string {
-  return `${date.getDate()} ${months[date.getMonth()]}`;
+/** The local day of date: "Today", "Yesterday", "Oct 31", or "Oct 31 2025" in another year. */
+export function formatDay(date: Date, now = new Date()): string {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (day.getTime() === today.getTime()) {
+    return 'Today';
+  }
+  if (day.getTime() === yesterday.getTime()) {
+    return 'Yesterday';
+  }
+  const monthDay = `${months[date.getMonth()]} ${date.getDate()}`;
+  return date.getFullYear() === now.getFullYear() ? monthDay : `${monthDay} ${date.getFullYear()}`;
 }
 
 /** "18:42". */
@@ -79,7 +89,7 @@ export function formatClock(date: Date): string {
 
 /** "31 Oct 2026, 18:42". */
 export function formatDateTime(date: Date): string {
-  return `${formatDay(date)} ${date.getFullYear()}, ${formatClock(date)}`;
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}, ${formatClock(date)}`;
 }
 
 /** "3 hours ago". */

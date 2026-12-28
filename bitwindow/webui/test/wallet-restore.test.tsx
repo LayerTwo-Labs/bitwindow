@@ -6,8 +6,11 @@ import { Settings } from '@/components/settings';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { RestoreWalletBackupStepState, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { formatTime } from '@/lib/format';
 import { RpcProvider } from '@/lib/rpc';
 import { authInterceptor, wrongPasswordMessage } from '@/lib/transport';
+
+const backupTime = formatTime(new Date(2026, 11, 17, 9, 30));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
@@ -183,7 +186,7 @@ describe('Restore from backup', () => {
   it('restores a local backup with its password through the stream', async () => {
     const { calls, onUnauth } = setup();
     await openRestore();
-    const local = await screen.findByRole('option', { name: /17 Dec 09:30/ });
+    const local = await screen.findByRole('option', { name: new RegExp(backupTime) });
     expect(local.textContent).toContain('Bitcoin Core');
     expect(local.textContent).toContain('Thunder');
     expect(local.textContent).toContain('pending');
@@ -195,7 +198,7 @@ describe('Restore from backup', () => {
     fireEvent.click(restoreButton());
 
     const dialog = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });
-    expect(dialog.textContent).toContain('17 Dec 09:30');
+    expect(dialog.textContent).toContain(backupTime);
     fireEvent.change(within(dialog).getByPlaceholderText('Enter wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
     const again = await screen.findByRole('region', { name: 'Encrypted Wallet Backup' });

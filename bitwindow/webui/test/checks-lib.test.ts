@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ChequeSchema, PreviewSweepResponseSchema } from '@/gen/wallet/v1/wallet_pb';
 import {
   checkAmount,
-  checkMissingSats,
   checkDay,
+  checkMissingSats,
   checkStatus,
   explorerAddressUrl,
   explorerBlockUrl,
@@ -16,6 +16,7 @@ import {
   serialQueue,
   sweepProblem,
 } from '@/lib/checks';
+import { formatDay } from '@/lib/format';
 
 const cheque = (fields: MessageInitShape<typeof ChequeSchema> = {}) =>
   create(ChequeSchema, { id: 1n, address: 'bcrt1qcheck', expectedAmountSats: 100_000n, ...fields });
@@ -57,7 +58,7 @@ describe('check status', () => {
 describe('checkDay', () => {
   it('gives the day of the check, or null for an unset time', () => {
     expect(checkDay(cheque())).toBeNull();
-    expect(checkDay(cheque({ createdAt: { seconds: BigInt(new Date(2026, 11, 12, 12).getTime() / 1000) } }))).toBe('12 Dec');
+    expect(checkDay(cheque({ createdAt: { seconds: BigInt(new Date(2026, 11, 12, 12).getTime() / 1000) } }))).toBe(formatDay(new Date(2026, 11, 12, 12)));
   });
 });
 

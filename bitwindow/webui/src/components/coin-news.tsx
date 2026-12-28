@@ -155,7 +155,7 @@ export function CoinNewsSection({ onSeeAll }: { onSeeAll: () => void }) {
         actions={
           <>
             <Link label="Broadcast News" onClick={news.topics.length === 0 ? null : () => broadcast(broadcastTopic)} />
-            <Link label="See all ›" onClick={onSeeAll} />
+            <Link label="See All ›" onClick={onSeeAll} />
           </>
         }
       />

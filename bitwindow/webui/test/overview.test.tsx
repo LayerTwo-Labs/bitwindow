@@ -112,7 +112,7 @@ describe('DrivechainActivitySection', () => {
     view(<DrivechainActivitySection slot={null} ticker={bitcoin} onOpen={open} onSeeAll={null} />);
     fireEvent.click(await screen.findByText('Deposit'));
     expect(open).toHaveBeenCalledWith(thunderDeposit);
-    expect(screen.queryByText('See all ›')).toBeNull();
+    expect(screen.queryByText('See All ›')).toBeNull();
   });
 });
 
