@@ -87,6 +87,11 @@ export function mnemonicGenerate(words: 12 | 24): string {
   return wasm.mnemonicGenerate(words);
 }
 
+/** The BIP39 mnemonic of 16 or 32 entropy bytes. */
+export function mnemonicFromEntropy(entropy: Uint8Array): string {
+  return wasm.mnemonicFromEntropy(entropy);
+}
+
 /** Throws if `mnemonic` is not a valid BIP39 English mnemonic. */
 export function mnemonicValidate(mnemonic: string): void {
   wasm.mnemonicValidate(mnemonic);
