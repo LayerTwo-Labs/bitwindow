@@ -38,8 +38,8 @@ export const widgetCatalog: WidgetInfo[] = [
   { id: 'network_traffic', name: 'Network Traffic', sizes: ['half', 'full'], group: 'Network', subtitle: 'Bandwidth over time', weight: 1 },
   { id: 'network_stats', name: 'Network Stats', sizes: ['half', 'full'], group: 'Network', subtitle: 'Connection summary', weight: 1 },
   { id: 'peers_table', name: 'Connected Peers', sizes: ['full'], group: 'Network', weight: 1 },
-  { id: 'soft_forks', name: 'Soft forks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
-  { id: 'drivechain_activity', name: 'Drivechain Activity', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
+  { id: 'soft_forks', name: 'Soft Forks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
+  { id: 'drivechain_activity', name: 'Drivechain Activity', sizes: ['full'], group: 'Chain', weight: 1 },
   { id: 'sidechains_compact', name: 'Sidechains', sizes: ['half', 'full'], group: 'Wallet and sidechains', weight: 1 },
   { id: 'deniability', name: 'Deniability', sizes: ['full'], group: 'Wallet and sidechains', weight: 1 },
 ];

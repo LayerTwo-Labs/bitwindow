@@ -1,8 +1,9 @@
 'use client';
 
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useMoney } from '@/components/news-parts';
 import type { DecodeTransactionResponse } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useElementSize } from '@/lib/element-size';
 import { decodedFeeRateText, decodedFeeText, inputAmountText } from '@/lib/explorer';
 import {
   type DiagramHover,
@@ -17,23 +18,6 @@ import {
   outputCurve,
   strokeWidth,
 } from '@/lib/tx-diagram';
-
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) {
-      return;
-    }
-    const measure = () => setWidth(el.getBoundingClientRect().width);
-    measure();
-    const seen = new ResizeObserver(measure);
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, []);
-  return [ref, width];
-}
 
 function Tip({ title, lines }: { title: string; lines: ReactNode[] }) {
   return (
@@ -53,7 +37,7 @@ function Tip({ title, lines }: { title: string; lines: ReactNode[] }) {
 export function TransactionDiagram({ tx }: { tx: DecodeTransactionResponse }) {
   const { coin, ticker } = useMoney();
   const gradient = useId();
-  const [box, width] = useWidth<HTMLDivElement>();
+  const [box, { width }] = useElementSize<HTMLDivElement>();
   const [hover, setHover] = useState<{ part: DiagramHover; x: number; y: number } | null>(null);
   const inputs = tx.inputs.slice(0, diagramMaxLines);
   const outputs = tx.outputs.slice(0, diagramMaxLines);

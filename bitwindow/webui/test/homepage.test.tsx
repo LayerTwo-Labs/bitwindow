@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HomepageView, useHomepage } from '@/components/homepage';
+import { HomepageView, useHomepage, WidgetLibraryPanel } from '@/components/homepage';
 import {
   addWidget,
   coverIds,
@@ -68,17 +68,31 @@ afterEach(() => {
 
 function Harness() {
   const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
+  const [library, setLibrary] = useState(false);
   const saved = useHomepage();
   return (
-    <HomepageView
-      draft={draft}
-      onDraft={setDraft}
-      footer={
-        <button type="button" onClick={() => setDraft([...saved])}>
-          Edit homepage
-        </button>
-      }
-    />
+    <>
+      <HomepageView
+        draft={draft}
+        onDraft={setDraft}
+        onAddWidget={() => setLibrary(true)}
+        footer={
+          <button type="button" onClick={() => setDraft([...saved])}>
+            Edit homepage
+          </button>
+        }
+      />
+      {library && draft && (
+        <WidgetLibraryPanel
+          widgets={draft}
+          onAdd={(id, size) => {
+            setDraft(addWidget(draft, id, size));
+            setLibrary(false);
+          }}
+          onClose={() => setLibrary(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -124,13 +138,14 @@ describe('HomepageView', () => {
     view();
     press('Edit homepage');
     press('Add Widget');
-    const library = screen.getByRole('dialog', { name: 'Add Widget' });
-    expect((within(library).getByRole('button', { name: 'Quotes' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(library).getByRole('button', { name: 'Soft forks' }));
-    const size = screen.getByRole('dialog', { name: 'Soft forks' });
+    const library = screen.getByRole('region', { name: 'Add Widget' });
+    expect(within(library).getByText('Quotes')).toBeTruthy();
+    expect(within(library).queryByRole('button', { name: 'Quotes' })).toBeNull();
+    fireEvent.click(within(library).getByRole('button', { name: 'Soft Forks' }));
+    const size = screen.getByRole('region', { name: 'Soft Forks' });
     fireEvent.click(within(size).getByRole('tab', { name: 'Full Width' }));
     fireEvent.click(within(size).getByRole('button', { name: 'Add' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Soft Forks' })).toBeNull();
     press('Done');
     expect(saved()).toEqual([{ widgetId: 'quote_bar' }, { widgetId: 'soft_forks', size: 'full' }]);
   });
@@ -165,11 +180,11 @@ describe('homepage', () => {
   const info = (id: string) => widgetCatalog.find((w) => w.id === id) ?? widgetCatalog[0];
 
   it('pairs half-width widgets and gives bars and full widgets a row', () => {
-    const widgets = ['quote_bar', 'fireplace_stats', 'coin_news', 'drivechain_activity', 'chain_activity', 'soft_forks'].map((widgetId) => ({
+    const widgets = ['quote_bar', 'fireplace_stats', 'coin_news', 'latest_blocks', 'chain_activity', 'soft_forks'].map((widgetId) => ({
       widgetId,
     }));
     const rows = homepageRows(widgets, false).map((r) => r.map((e) => e.info.id));
-    expect(rows).toEqual([['quote_bar'], ['fireplace_stats'], ['coin_news', 'drivechain_activity'], ['chain_activity', 'soft_forks']]);
+    expect(rows).toEqual([['quote_bar'], ['fireplace_stats'], ['coin_news', 'latest_blocks'], ['chain_activity', 'soft_forks']]);
     expect(homepageRows(widgets, true)).toHaveLength(6);
     expect(homepageRows([{ widgetId: 'gone_widget' }, { widgetId: 'coin_news', size: 'full' }], false)).toEqual([
       [{ info: info('coin_news'), size: 'full' }],
