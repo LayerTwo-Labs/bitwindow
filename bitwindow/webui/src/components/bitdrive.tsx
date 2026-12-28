@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { Field, FieldButton } from '@/components/modern/field';
 import { useFilePicker } from '@/components/modern/file-pick';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';

@@ -2,7 +2,7 @@
 
 import { type ReactNode, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
 import { Button, Card, FactRow, FormError, Note, PillTabs } from '@/components/modern/parts';
 import { cx } from '@/components/ui';

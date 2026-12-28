@@ -3,9 +3,9 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { useEffect, useRef, useState } from 'react';
-import { type PickedFile, useFilePicker } from '@/components/file-button';
 import { errorText } from '@/components/l1-overview';
 import { Field, FieldButton, FieldPair, Fields, Labelled, Select } from '@/components/modern/field';
+import { useFilePicker } from '@/components/modern/file-pick';
 import { Panel } from '@/components/modern/page';
 import {
   BigValue,
@@ -232,9 +232,9 @@ export function NewGroupPanel({
     }
   };
 
-  const importKey = (file: PickedFile) => {
+  const importKey = (text: string) => {
     try {
-      const key = parseKeyFile(file.text);
+      const key = parseKeyFile(text);
       setOwner(key.owner);
       setXpub(key.xpub);
       setPath(key.path);
@@ -246,8 +246,10 @@ export function NewGroupPanel({
       setError(`Failed to import key: ${errorText(err)}`);
     }
   };
-  const keyFile = useFilePicker('Import Key', '.json,.conf', importKey, (err) =>
-    setError(`Failed to import key: ${errorText(err)}`),
+  const keyFile = useFilePicker(
+    (file) => void file.text().then(importKey, (err) => setError(`Failed to import key: ${errorText(err)}`)),
+    'Import Key',
+    '.json,.conf',
   );
 
   const saveKey = () => {
@@ -1044,15 +1046,19 @@ export function ImportPsbtPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = (picked: PickedFile) => {
+  const load = (name: string, text: string) => {
     setError(null);
     try {
-      setFile({ name: picked.name, data: parsePsbtExport(picked.text) });
+      setFile({ name, data: parsePsbtExport(text) });
     } catch (err) {
       setError(errorText(err));
     }
   };
-  const picker = useFilePicker('Choose File', '.json', load, (err) => setError(errorText(err)));
+  const picker = useFilePicker(
+    (file) => void file.text().then((text) => load(file.name, text), (err) => setError(errorText(err))),
+    'Choose File',
+    '.json',
+  );
 
   const submit = async () => {
     const group = groups.find((g) => g.group.id === groupId)?.group;

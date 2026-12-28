@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { CopyRow, Mono, useCopy } from '@/components/modern/copy-row';
+import { CopyRow, Mono, useCopy } from '@/components/modern/copy';
 import { Field, Fields } from '@/components/modern/field';
 import { MenuButton, Panel, ToolPage } from '@/components/modern/page';
 import { Card, CardError, GroupTitle, PillTabs, RoundButton, Row, SwitchRow } from '@/components/modern/parts';

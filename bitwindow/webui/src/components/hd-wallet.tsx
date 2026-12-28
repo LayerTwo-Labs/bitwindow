@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Amount, Button, CardError, Empty, GroupTitle, Link, RoundButton, Row, ValueRow } from '@/components/modern/parts';

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { useFilePicker } from '@/components/modern/file-pick';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Action, ActionRow, Button, CardError, Empty, FactRow, FormError, GroupTitle, Note, Row, ValueRow } from '@/components/modern/parts';
