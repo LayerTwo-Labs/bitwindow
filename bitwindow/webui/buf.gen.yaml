@@ -34,6 +34,12 @@ inputs:
       - ../server/proto/walletpsbt/v1/walletpsbt.proto
       - ../server/proto/bitdrive/v1/bitdrive.proto
       - ../server/proto/notification/v1/notification.proto
+      - ../server/proto/web/v1/auth.proto
+      - ../server/proto/web/v1/chain.proto
+      - ../server/proto/web/v1/user_data.proto
+      - ../server/proto/web/v1/vault.proto
+      - ../server/proto/web/v1/wallet_data.proto
+      - ../server/proto/web/v1/watch.proto
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:
