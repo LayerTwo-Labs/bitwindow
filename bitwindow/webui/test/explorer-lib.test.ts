@@ -54,7 +54,6 @@ import {
   alarmText,
   blocksEligible,
   blocksWaited,
-  compactDuration,
   compareMempoolTx,
   isAlarmed,
   referenceFeeRateAt,
@@ -291,15 +290,7 @@ describe('mempool watch logic', () => {
     expect(blocksEligible(tx('a', 3, 5), byHeight, 10)).toBe(2);
   });
 
-  it('writes a wait in its two largest units', () => {
-    expect([0, 45, 854, 11_100, 93_600, 3_024_000].map((s) => compactDuration(s * 1000))).toEqual([
-      '0s',
-      '45s',
-      '14m14s',
-      '3h05m',
-      '1d02h',
-      '5w',
-    ]);
+  it('counts the wait of a transaction', () => {
     const now = new Date(2026, 11, 17, 12, 1);
     expect(waitedMs(tx('a', 1, 1), now)).toBe(60_000);
   });

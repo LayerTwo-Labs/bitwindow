@@ -81,14 +81,6 @@ export function depositAmountError({
   return null;
 }
 
-/** The text of the "Visible on sidechain?" column of a deposit. */
-export function depositVisibleText(deposit: { dropped: boolean; confirmations: number }): string {
-  if (deposit.dropped) {
-    return 'Dropped — deposit again';
-  }
-  return deposit.confirmations < 2 ? 'Not yet. Waiting for confirmations.' : 'Ready for sidechain processing';
-}
-
 export type PendingBundle = { totalSats: bigint; count: number; txids: Set<string> };
 
 type Outpoint = { Regular?: { txid?: string } };
@@ -119,9 +111,6 @@ export function parsePendingBundle(json: string): PendingBundle {
 
 /** Default sidechain fee of a withdrawal, in sats. */
 export const sideFeeSats = 1000n;
-
-/** Default mainchain fee of a withdrawal, in sats. */
-export const withdrawMainFeeSats = 10_000n;
 
 /** The binary type of a binary name, such as THUNDER for "thunder". */
 export function binaryTypeOf(name: string): BinaryType | null {
@@ -309,11 +298,6 @@ export function downloadProgressText(progress: DownloadProgress): string {
 /** The part of a download that is done, from 0 to 1. */
 export function downloadFraction(progress: DownloadProgress): number {
   return progress.mbTotal > 0 ? Math.min(Math.max(progress.mbDownloaded / progress.mbTotal, 0), 1) : 0;
-}
-
-/** The first and last 16 characters of a hash. */
-export function shortHash(hash: string): string {
-  return `${hash.slice(0, 16)}...${hash.slice(-16)}`;
 }
 
 /** "Utility", "Layer 1" or "Layer 2". */

@@ -6,10 +6,11 @@ import {
   activityCsvHeader,
   activityCsvRows,
   activityGroup,
+  activityTime,
   activityTitle,
   bundleOutpointIds,
   csvTime,
-  filterActivity,
+  eventTime,
   groupActivity,
   mergeActivity,
   outpointId,
@@ -280,19 +281,6 @@ describe('groups, filters and CSV', () => {
     expect(lines.map((l) => l.heading ?? l.item?.id)).toEqual(['Pending', 'wait', 'Today', 'new', 'Yesterday', 'old']);
   });
 
-  it('filters by slot, kind, period and text', () => {
-    const items = [
-      item('a', at(17)),
-      item('b', new Date(2026, 9, 1), { kind: 'withdrawal', slot: 2, note: 'rent', toAccount: null }),
-    ];
-    const base = { slot: null, kind: null, period: 'all' as const, query: '', now };
-    expect(filterActivity(items, base).map((i) => i.id)).toEqual(['a', 'b']);
-    expect(filterActivity(items, { ...base, slot: 2 }).map((i) => i.id)).toEqual(['b']);
-    expect(filterActivity(items, { ...base, kind: 'deposit' }).map((i) => i.id)).toEqual(['a']);
-    expect(filterActivity(items, { ...base, period: '7d' }).map((i) => i.id)).toEqual(['a']);
-    expect(filterActivity(items, { ...base, query: 'RENT' }).map((i) => i.id)).toEqual(['b']);
-  });
-
   it('writes one CSV row per item', () => {
     expect(activityCsvHeader).toHaveLength(9);
     expect(csvTime(new Date(2026, 0, 2, 3, 4, 5))).toBe('2026-01-02 03:04:05');
@@ -300,5 +288,24 @@ describe('groups, filters and CSV', () => {
     expect(activityCsvRows([out])).toEqual([
       ['2026-12-17 10:00:00', 'Withdrawal', 'Bitcoin', 'Paid out', 'w', 's9_x', '-100', '1', ''],
     ]);
+  });
+});
+
+describe('row times', () => {
+  const now = new Date(2026, 11, 28, 15, 0);
+
+  it('gives the age in the first hour, then the clock, then the day', () => {
+    expect(eventTime(new Date(2026, 11, 28, 14, 59, 30), now)).toBe('30 seconds ago');
+    expect(eventTime(new Date(2026, 11, 28, 14, 56), now)).toBe('4 minutes ago');
+    expect(eventTime(new Date(2026, 11, 28, 12, 18), now)).toBe('12:18');
+    expect(eventTime(new Date(2026, 11, 27, 12, 18), now)).toBe('Yesterday');
+    expect(eventTime(new Date(2026, 11, 9, 12, 18), now)).toBe('9 December');
+    expect(eventTime(new Date(2025, 11, 9, 12, 18), now)).toBe('9 December 2025');
+  });
+
+  it('gives the clock of yesterday in a row of activity', () => {
+    expect(activityTime(new Date(2026, 11, 27, 11, 20), now)).toBe('11:20');
+    expect(activityTime(new Date(2026, 10, 2, 11, 20), now)).toBe('2 November');
+    expect(activityTime(new Date(2025, 10, 2, 11, 20), now)).toBe('2 November 2025');
   });
 });

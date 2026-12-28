@@ -20,9 +20,8 @@ import { ReceiptButtons } from '@/components/modern/receipt';
 import { openStoryLink, StoryLinkWarning, useMoney } from '@/components/news-parts';
 import { cx } from '@/components/ui';
 import { type CoinNews, type Comment, MiscService, NewsAction, type Reaction } from '@/gen/misc/v1/misc_pb';
-import { explorerTxUrl } from '@/lib/checks';
+import { useExplorer } from '@/lib/core-network';
 import { formatTime, groupThousands, shortId } from '@/lib/format';
-import { useExplorer } from '@/lib/network-queries';
 import { commentThread, parseSats, reactionEmoji, storyKey, storyMeta, storyTime, topicLabel, webLink } from '@/lib/news';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -211,7 +210,7 @@ function Story({
           className="text-left"
           disabled={!explorer}
           onClick={() =>
-            explorer && window.open(explorerTxUrl(story.txid, explorer.network, explorer.host), '_blank', 'noopener,noreferrer')
+            explorer && window.open(explorer.tx(story.txid), '_blank', 'noopener,noreferrer')
           }
         >
           <SumRow label="Transaction" value={shortId(story.txid)} />

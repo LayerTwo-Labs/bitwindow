@@ -1,8 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { bookLabel, SaveToBookPanel } from '@/components/address-book';
 import { Home } from '@/components/homepage';
@@ -30,7 +29,6 @@ import { cx } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { canSaveToBook, receiveLabels, sendEntries, useAddressBook } from '@/lib/address-book';
 import { hasBitcoinScheme, parseBitcoinUri } from '@/lib/bip21';
-import { checksPath } from '@/lib/checks';
 import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortAddress, shortId } from '@/lib/format';
 import { coinLabel, useCoinLabels } from '@/lib/labels';
@@ -45,40 +43,8 @@ import {
   sendFeeTargets,
   sendTotals,
 } from '@/lib/send';
-import { timestampsPath } from '@/lib/timestamps';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
-
-export function SendReceiveTabs() {
-  const path = usePathname();
-  return (
-    <div className="flex shrink-0 self-start rounded-card bg-sunken p-[3px]">
-      {[
-        { label: 'Send', href: '/send' },
-        { label: 'Receive', href: '/receive' },
-        { label: 'Checks', href: checksPath },
-        { label: 'Timestamps', href: timestampsPath },
-      ].map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          className={cx(
-            'flex h-[27px] items-center rounded-control px-3 text-[14px]',
-            path === tab.href ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-export const feeTargets = [1, 3, 6, 24];
-
-export function feeTargetLabel(target: number): string {
-  return target === 1 ? 'Next block' : `${target} blocks`;
-}
 
 /** The fee rate for a confirmation target. A backend with no estimate gives the 1 sat/vB minimum. */
 export function useFeeRate(target: number) {
@@ -90,10 +56,6 @@ export function useFeeRate(target: number) {
   });
   const rate = query.data?.satPerVbyte ?? 0;
   return { ...query, rate: rate > 0 ? rate : 1, estimated: rate > 0 };
-}
-
-export function formatRate(rate: number): string {
-  return Number.isInteger(rate) ? `${rate}` : rate.toFixed(2);
 }
 
 type Recipient = { id: number; address: string; amount: string; requestError: string | null };

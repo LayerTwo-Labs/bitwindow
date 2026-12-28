@@ -51,18 +51,6 @@ export function useReceiveAddress(chain: ChainId) {
   });
 }
 
-/** The fee and total of a deposit of amountSats to slot. Null amountSats reads nothing. */
-export function useDepositPreview(slot: number, address: string, amountSats: bigint | null, feeRateSatVb?: number) {
-  const { wallet } = useWallet();
-  return useQuery({
-    queryKey: [...keys.l1, 'depositPreview', slot, address, amountSats?.toString() ?? null, feeRateSatVb ?? null],
-    queryFn:
-      wallet && amountSats !== null
-        ? () => wallet.previewDeposit(slot, address, amountSats, feeRateSatVb)
-        : skipToken,
-  });
-}
-
 /** Reads again the balances and lists that a move changes. */
 function useRefreshMoves() {
   const queryClient = useQueryClient();

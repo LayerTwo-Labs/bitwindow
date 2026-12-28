@@ -33,8 +33,6 @@ import {
   optionSection,
   parseBitcoinConf,
   parseFlatConf,
-  restartSubtitle,
-  restartTitle,
   sameBitcoinConf,
   sameFlatConf,
   serializeBitcoinConf,
@@ -49,6 +47,7 @@ import { type BitcoinConfOption, bitcoinConfOptions, type EnforcerConfOption, en
 import { usePhone } from '@/lib/phone';
 import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { restartSubtitle, restartTitle } from '@/lib/settings';
 import { chainTitle } from '@/lib/sidechains';
 
 /** The conf file the "file" search parameter names: "bitcoin", "enforcer" or a sidechain. */

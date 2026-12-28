@@ -1,5 +1,3 @@
-import type { Tone } from '@/lib/l1';
-
 /** The state of a market, as the node names it. */
 export type MarketState = 'trading' | 'cancelled' | 'invalid' | 'ossified';
 
@@ -24,10 +22,6 @@ export function parseMarketState(text: unknown): MarketState {
     return 'ossified';
   }
   return 'trading';
-}
-
-export function stateTone(state: MarketState): Tone {
-  return state === 'trading' ? 'success' : state === 'ossified' ? 'neutral' : 'error';
 }
 
 export type Json = Record<string, unknown>;
@@ -227,40 +221,9 @@ export function formatChange(points: number): string {
   return `${points >= 0 ? '+' : '−'}${Math.abs(Math.round(points))} pts`;
 }
 
-/** A compact volume: 1.2 BTC, 340k sats. */
-export function formatVolume(sats: number, unit = 'BTC'): string {
-  if (sats >= 100_000_000) {
-    return `${(sats / 100_000_000).toFixed(sats >= 1_000_000_000 ? 1 : 2)} ${unit}`;
-  }
-  if (sats >= 1_000_000) {
-    return `${(sats / 1_000_000).toFixed(1)}M sats`;
-  }
-  if (sats >= 1000) {
-    return `${(sats / 1000).toFixed(sats >= 100_000 ? 0 : 1)}k sats`;
-  }
-  return `${sats} sats`;
-}
-
 /** A whole number with thousands separators: 19,446. */
 export function formatCount(value: number): string {
   return Math.trunc(value).toLocaleString('en-US');
-}
-
-/** Two letters that stand for the market, taken from the title. */
-export function marketInitials(title: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) {
-    return '?';
-  }
-  return words
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
-}
-
-/** The line under the top outcomes that names how many the card leaves out. */
-export function moreOutcomesText(count: number): string {
-  return count === 1 ? '+ 1 more outcome' : `+ ${count} more outcomes`;
 }
 
 /** The outcomes in display order. */
@@ -312,25 +275,6 @@ export function matchingOutcomes(outcomes: Outcome[], picks: (number | null)[]):
 /** The one outcome of a full set of picks, else null. */
 export function pickedOutcome(outcomes: Outcome[], picks: (number | null)[]): Outcome | null {
   return picks.includes(null) ? null : (matchingOutcomes(outcomes, picks)[0] ?? null);
-}
-
-/** The two price lines of a market row. */
-export function priceLines(outcomes: Outcome[]): [string, string] {
-  if (outcomes.length === 0) {
-    return ['price loads', ''];
-  }
-  const label = (o: Outcome) => `${o.label} ${formatChance(o.price)}`;
-  if (outcomes.length === 2) {
-    const yes = yesOutcome(outcomes) as Outcome;
-    const no = outcomes.find((o) => o !== yes) as Outcome;
-    return [label(yes), label(no)];
-  }
-  const sorted = byPrice(outcomes);
-  const rest = sorted.slice(2, 3).map(label);
-  if (sorted.length > 3) {
-    rest.push(moreOutcomesText(sorted.length - 3));
-  }
-  return [sorted.slice(0, 2).map(label).join(' · '), rest.join(' · ')];
 }
 
 export type MarketSort = 'volume' | 'created' | 'title';

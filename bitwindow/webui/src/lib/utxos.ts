@@ -1,6 +1,5 @@
 import type { FrozenOutpoint, UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatCoin } from '@/lib/format';
-import type { Tone } from '@/lib/l1';
 
 /** "txid:vout", with the txid in lower case. */
 export function outpointKey(txid: string, vout: number): string {
@@ -86,28 +85,9 @@ export function utxoStatus(utxo: UnspentOutput, holds: CoinHolds): string {
   }
 }
 
-export function utxoTone(status: string): Tone {
-  if (status === 'Locked' || status === 'Frozen') {
-    return 'info';
-  }
-  return status === 'Pending' ? 'warning' : 'success';
-}
-
 /** "Yes", "No", or null when the split engine has not checked the coin. */
 export function utxoSplitText(utxo: UnspentOutput): string | null {
   return utxo.splittable === undefined ? null : utxo.splittable ? 'Yes' : 'No';
-}
-
-/** The second line of the status of a coin row. [denial] is the denial state of the coin, such as "Active (1/3)". */
-export function utxoStatusDetail(utxo: UnspentOutput, denial: string | null = null): string {
-  if (utxo.confirmations === 0) {
-    return utxo.isChange ? 'Change, 0 conf.' : '0 conf.';
-  }
-  if (denial !== null) {
-    return `Deniability ${denial}`;
-  }
-  const split = utxoSplitText(utxo);
-  return split === null ? '' : `Split: ${split.toLowerCase()}`;
 }
 
 export function utxoTime(utxo: UnspentOutput): Date | null {

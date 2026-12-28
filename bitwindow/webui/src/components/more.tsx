@@ -12,9 +12,7 @@ import { writeCheckPath } from '@/lib/checks';
 import { learnPath } from '@/lib/learn';
 import { useMiningKind } from '@/lib/mining-queries';
 import { pageInMode, publicMode } from '@/lib/mode';
-import { useBinaries, useNetwork, useSync } from '@/lib/queries';
 import { useSignOut } from '@/lib/rpc';
-import { chainTitle, sidechainBinaries, sidechainName } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
 
 export const telegramUrl = 'https://t.me/DcInsiders';
@@ -63,52 +61,6 @@ export function useMenuEntries(): MenuEntry[] {
       (e.href === undefined ? !publicMode : e.external || pageInMode(e.href.split('?')[0])) &&
       (e.href !== '/mining' || mining),
   );
-}
-
-type Sync = { blocks: number; headers: number; error: string };
-
-function height(s?: Sync): string {
-  if (!s) {
-    return '…';
-  }
-  if (s.error) {
-    return s.error;
-  }
-  return s.headers > s.blocks ? `${s.blocks} of ${s.headers}` : `${s.blocks}`;
-}
-
-/** The enforcer height as a difference to the L1 blocks, so the L1 height shows one time. */
-export function enforcerHeight(s?: Sync, l1?: Sync): string {
-  if (!s) {
-    return '…';
-  }
-  if (s.error) {
-    return s.error;
-  }
-  if (!l1 || l1.error) {
-    return `${s.blocks}`;
-  }
-  const behind = l1.blocks - s.blocks;
-  if (behind <= 0) {
-    return 'Synced';
-  }
-  return `${behind} ${behind === 1 ? 'block' : 'blocks'} behind`;
-}
-
-/** The network name and the block heights of L1, the enforcer and each running sidechain. */
-export function useNetworkFacts(): { label: string; value: string }[] {
-  const network = useNetwork();
-  const status = useSync().data;
-  const running = sidechainBinaries(useBinaries().data ?? []).filter((b) => b.connected);
-  return [
-    { label: 'Network', value: network.name || '…' },
-    { label: 'L1 blocks', value: height(status?.mainchain) },
-    { label: 'Enforcer blocks', value: enforcerHeight(status?.enforcer, status?.mainchain) },
-    ...running.map((b) => {
-      const s = status?.sidechains.find((c) => sidechainName(c.type) === b.name)?.sync;
-      return { label: `${chainTitle(b)} blocks`, value: s ? (s.error ? s.error : `${s.blocks}`) : '…' };
-    }),
-  ];
 }
 
 export const documentationUrl = 'https://drivechain.info';

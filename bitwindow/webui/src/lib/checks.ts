@@ -35,10 +35,6 @@ export function awaitsFunding(check: Cheque): boolean {
   return !isSwept(check) && check.fundedTxids.length === 0;
 }
 
-export function isPartlyFunded(check: Cheque): boolean {
-  return !isSwept(check) && check.fundedTxids.length > 0 && !check.funded;
-}
-
 export function holdsCoins(check: Cheque): boolean {
   return !isSwept(check) && check.onCheckSats > 0n;
 }

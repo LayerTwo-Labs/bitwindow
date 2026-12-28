@@ -138,7 +138,7 @@ const checkTrade = 'Check the trade before it goes to the chain.';
  * The step before an action that moves money: its rows and a confirm button. A failed run shows its error and
  * keeps the step open.
  */
-export function ConfirmPanel({
+export function TradeConfirm({
   title,
   action,
   rows,

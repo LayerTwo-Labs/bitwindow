@@ -35,6 +35,7 @@ import {
   TxType,
 } from '@/gen/multisig/v1/multisig_pb';
 import { downloadFile } from '@/lib/csv';
+import { middleEllipsis } from '@/lib/explorer';
 import { coinInputText, formatCoin, parseCoin } from '@/lib/format';
 import {
   btc,
@@ -50,7 +51,6 @@ import {
   isWalletGeneratedPath,
   keyFileJson,
   loungeGroup,
-  middleEllipsis,
   type PsbtImport,
   parameterError,
   parseKeyFile,

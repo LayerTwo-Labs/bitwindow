@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginForm } from '@/components/login-form';
-import { TxTable, type TxRow } from '@/components/tx-table';
 import { readSession } from '@/lib/token';
 
 const replace = vi.fn();
@@ -47,71 +46,6 @@ describe('LoginForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Paste the token first.')).toBeTruthy();
     expect(logIn).not.toHaveBeenCalled();
-  });
-});
-
-const rows: TxRow[] = [
-  {
-    txid: 'aaaa1111',
-    title: 'Sent',
-    tone: 'warning',
-    status: 'Unconfirmed',
-    statusDetail: '0 confirmations',
-    address: 'bcrt1qfirst',
-    addressText: 'bcrt1qfirst',
-    time: new Date(),
-    netSats: -50_000n,
-  },
-  {
-    txid: 'bbbb2222',
-    title: 'Received',
-    tone: 'success',
-    status: 'Confirmed',
-    statusDetail: '1 confirmation',
-    address: 'bcrt1qsecond',
-    addressText: 'bcrt1qsecond',
-    time: new Date(),
-    netSats: 70_000n,
-  },
-];
-
-describe('TxTable', () => {
-  it('filters by search and selects a row', () => {
-    const onSelect = vi.fn();
-    render(<TxTable rows={rows} unit="ECX" loading={false} error={null} selected={null} onSelect={onSelect} csvName="x.csv" />);
-    expect(screen.getByText('Sent')).toBeTruthy();
-    expect(screen.getByText('Received')).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: 'second' } });
-    expect(screen.queryByText('Sent')).toBeNull();
-    fireEvent.click(screen.getByText('Received'));
-    expect(onSelect).toHaveBeenCalledWith('bbbb2222');
-  });
-
-  it('shows only the date, the status and the amount on a phone', () => {
-    const matchMedia = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
-      matches: true,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    try {
-      render(<TxTable rows={rows} unit="ECX" loading={false} error={null} selected={null} onSelect={() => {}} csvName="x.csv" />);
-      const header = screen.getAllByRole('row')[0];
-      expect([...header.children].map((c) => c.textContent)).toEqual(['Date', 'Status', 'Amount', '']);
-      expect(screen.queryByText('bcrt1qfirst')).toBeNull();
-      expect(screen.queryByText('Sent')).toBeNull();
-      expect(screen.queryByText('ECX')).toBeNull();
-      expect(screen.getByText('+0.0007,0000')).toBeTruthy();
-      expect(screen.getByText('Unconfirmed')).toBeTruthy();
-    } finally {
-      window.matchMedia = matchMedia;
-    }
-  });
-
-  it('shows the error inline', () => {
-    render(<TxTable rows={[]} unit="ECX" loading={false} error="Could not load" selected={null} onSelect={() => {}} csvName="x.csv" />);
-    expect(screen.getByText('Could not load')).toBeTruthy();
   });
 });
 

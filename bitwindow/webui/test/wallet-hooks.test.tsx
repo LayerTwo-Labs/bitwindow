@@ -6,13 +6,7 @@ import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { depositFeeSats } from '@/lib/deposit';
 import { RpcProvider } from '@/lib/rpc';
-import {
-  useDepositPreview,
-  useDepositToSidechain,
-  useWallet,
-  useWalletSend,
-  useWithdrawFromSidechain,
-} from '@/lib/wallet-hooks';
+import { useDepositToSidechain, useWallet, useWalletSend, useWithdrawFromSidechain } from '@/lib/wallet-hooks';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -62,18 +56,6 @@ async function connected<T>(hook: () => T, wrapper: (p: { children: ReactNode })
 }
 
 describe('wallet move hooks', () => {
-  it('prices a deposit at the fee rate', async () => {
-    const { wrapper } = setup();
-    const { result } = renderHook(() => useDepositPreview(9, 's9_a_b', 50_000n, 2), { wrapper });
-    await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(result.current.data).toEqual({ feeSats: depositFeeSats(2), totalSats: 50_000n + depositFeeSats(2), changeSats: 0n });
-  });
-
-  it('reads no preview without an amount', () => {
-    const { wrapper } = setup();
-    const { result } = renderHook(() => useDepositPreview(9, 's9_a_b', null), { wrapper });
-    expect(result.current.fetchStatus).toBe('idle');
-  });
 
   it('sends a deposit from the wallet', async () => {
     const { calls, wrapper } = setup();

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import { DrivechainEventKind, DrivechainEventSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import {
-  activityTime,
   chainHexColor,
   drivechainEventName,
   drivechainEventsOf,
@@ -11,9 +10,6 @@ import {
   drivechainReceiptSteps,
   drivechainReceiptTitle,
   drivechainRowValue,
-  eventTime,
-  payoutEstimate,
-  voteProgress,
 } from '@/lib/drivechain-events';
 
 const now = new Date(2026, 11, 28, 15, 0);
@@ -78,27 +74,7 @@ describe('drivechain event text', () => {
   });
 });
 
-describe('drivechain times', () => {
-  it('gives the age in the first hour, then the clock, then the day', () => {
-    expect(eventTime(new Date(2026, 11, 28, 14, 56), now)).toBe('4 minutes ago');
-    expect(eventTime(new Date(2026, 11, 28, 12, 18), now)).toBe('12:18');
-    expect(eventTime(new Date(2026, 11, 27, 12, 18), now)).toBe('Yesterday');
-    expect(eventTime(new Date(2026, 11, 9, 12, 18), now)).toBe('9 December');
-    expect(eventTime(new Date(2025, 11, 9, 12, 18), now)).toBe('9 December 2025');
-  });
-
-  it('gives the clock of yesterday in a row of activity', () => {
-    expect(activityTime(new Date(2026, 11, 27, 11, 20), now)).toBe('11:20');
-    expect(activityTime(new Date(2026, 10, 2, 11, 20), now)).toBe('2 November');
-  });
-
-  it('estimates the payout and the vote progress', () => {
-    expect(payoutEstimate(6, 5)).toBe('In the next blocks');
-    expect(payoutEstimate(0, 6048)).toBe('In 6 weeks or more');
-    expect(voteProgress(10, 5)).toBe(1);
-    expect(voteProgress(1, 0)).toBeUndefined();
-  });
-
+describe('drivechain colours', () => {
   it('gives the colour of a chain', () => {
     expect(chainHexColor('thunder')).toBe('#5c25ab');
     expect(chainHexColor('other')).toBeUndefined();

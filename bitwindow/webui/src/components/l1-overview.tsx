@@ -123,6 +123,7 @@ export function L1Overview() {
     >
       <SearchListCard
         title="Activity"
+        level={1}
         query={query}
         onQuery={setQuery}
         searchHint="Search txid, address, amount, note or name"

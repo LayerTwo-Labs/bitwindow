@@ -1,6 +1,5 @@
 import { type ReceiptStep, receiptTime } from '@/components/modern/receipt';
 import { type ActivityItem, blocksText, leavesWallet } from '@/lib/activity';
-import { payoutEstimate, voteProgress } from '@/lib/drivechain-events';
 import { confirmationsText, formatCoin, groupThousands, shortId } from '@/lib/format';
 
 /** The votes a withdrawal bundle must exceed on the network, as the enforcer counts them. */
@@ -24,6 +23,21 @@ function blockTime(blocks: number): [number, string] {
     return [Math.round(minutes / 1440), 'day'];
   }
   return [Math.round(minutes / 10080), 'week'];
+}
+
+/** "In 5 weeks or more", from the votes that a bundle still needs. */
+export function payoutEstimate(votes: number, threshold: number): string {
+  const left = threshold + 1 - votes;
+  if (left <= 0) {
+    return 'In the next blocks';
+  }
+  const [count, unit] = blockTime(left);
+  return `In ${count} ${unit}${count === 1 ? '' : 's'} or more`;
+}
+
+/** The done part of a vote that passes with more than threshold of the votes, from 0 to 1. */
+export function voteProgress(votes: number, threshold: number): number | undefined {
+  return threshold <= 0 ? undefined : Math.min(1, Math.max(0, votes / (threshold + 1)));
 }
 
 /** The time a bundle takes to get more than threshold votes, one for each block, before it ends. */

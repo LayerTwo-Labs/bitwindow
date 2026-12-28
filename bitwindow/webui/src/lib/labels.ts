@@ -58,11 +58,6 @@ export function lockingDraftName(drafts: PsbtDraft[], key: string): string | nul
   return draft ? draftName(draft) : null;
 }
 
-/** The text of the note item in a transaction menu. */
-export function noteMenuLabel(note: string): string {
-  return note ? 'Update Note' : 'Add Note';
-}
-
 function useActiveWalletId(): string | undefined {
   return useWallets().data?.activeWalletId;
 }

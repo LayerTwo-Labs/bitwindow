@@ -18,16 +18,7 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { RpcProvider } from '@/lib/rpc';
-import {
-  coinHolds,
-  parseOutpoints,
-  payFromLabel,
-  sortUtxos,
-  utxoBuckets,
-  utxoStatus,
-  utxoStatusDetail,
-  withFrozen,
-} from '@/lib/utxos';
+import { coinHolds, parseOutpoints, payFromLabel, sortUtxos, utxoBuckets, utxoStatus, withFrozen } from '@/lib/utxos';
 import { notesAndBook } from './label-services';
 
 const push = vi.fn();
@@ -74,15 +65,6 @@ describe('utxo logic', () => {
     expect(utxoStatus(coins[1], holds)).toBe('Locked');
     expect(utxoStatus(coins[2], holds)).toBe('Spendable');
     expect(utxoStatus(utxo(txC, 3, 1n, { confirmations: 0 }), holds)).toBe('Pending');
-  });
-
-  it('writes the status detail as Flutter does', () => {
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0, isChange: true }))).toBe('Change, 0 conf.');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0 }))).toBe('0 conf.');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { splittable: true }))).toBe('Split: yes');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n))).toBe('');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { splittable: true }), 'Paused (1/3)')).toBe('Deniability Paused (1/3)');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0 }), 'Paused (1/3)')).toBe('0 conf.');
   });
 
   it('adds and removes one coin and keeps the others', () => {

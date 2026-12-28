@@ -41,6 +41,7 @@ import {
 import { type MultisigGroup, MultisigGroupSchema, type MultisigTransaction, TxStatus, TxType } from '@/gen/multisig/v1/multisig_pb';
 import { MultisigLoungeService } from '@/gen/multisiglounge/v1/multisiglounge_pb';
 import { downloadFile } from '@/lib/csv';
+import { middleEllipsis } from '@/lib/explorer';
 import { formatCoin, formatTime, shortId } from '@/lib/format';
 import {
   canSign,
@@ -51,7 +52,6 @@ import {
   isDraft,
   keyOwner,
   keyStatus,
-  middleEllipsis,
   psbtExport,
   recipientLines,
   sats,

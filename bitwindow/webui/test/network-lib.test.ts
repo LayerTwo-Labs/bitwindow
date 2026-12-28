@@ -7,7 +7,6 @@ import {
   compactDuration,
   formatBandwidth,
   formatBytes,
-  formatHashrate,
   formatPing,
   graphMaxY,
   maxSamples,
@@ -56,8 +55,6 @@ describe('formats', () => {
     expect(formatBandwidth(12.4)).toBe('12 B/s');
     expect(formatBandwidth(2048)).toBe('2.0 KB/s');
     expect(formatBandwidth(3 * 1024 * 1024)).toBe('3.0 MB/s');
-    expect(formatHashrate(500)).toBe('500 H/s');
-    expect(formatHashrate(2.5e9)).toBe('2.50 GH/s');
     expect(formatPing(0)).toBe('-');
     expect(formatPing(850)).toBe('850 µs');
     expect(formatPing(12_000)).toBe('12 ms');
@@ -71,6 +68,8 @@ describe('formats', () => {
     expect(compactDuration(45)).toBe('45s');
     expect(compactDuration(854)).toBe('14m14s');
     expect(compactDuration(3 * 3600 + 300)).toBe('3h05m');
+    expect(compactDuration(93_600)).toBe('1d02h');
+    expect(compactDuration(59.9)).toBe('59s');
     expect(compactDuration(35 * 86400)).toBe('5w');
   });
 

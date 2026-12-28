@@ -4,7 +4,6 @@ import { ConnectError } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNotifyTx } from '@/components/notifications';
-import { Button } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useNetwork } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -40,15 +39,4 @@ export function useGetCoins(): GetCoins {
   };
 
   return { shown: Boolean(faucet.data?.available) && amount > 0, claiming, error, claim };
-}
-
-export function GetCoinsButton({ coins }: { coins: GetCoins }) {
-  if (!coins.shown) {
-    return null;
-  }
-  return (
-    <Button variant="secondary" disabled={coins.claiming} onClick={coins.claim}>
-      {coins.claiming ? 'Claiming' : 'Get Coins'}
-    </Button>
-  );
 }

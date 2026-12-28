@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, type ReactNode, useContext } from 'react';
-import { CaretLeftIcon, CheckCircleIcon, CheckIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
+import { CaretLeftIcon, CheckCircleIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
 import { GroupTitle, Toggle as ModernToggle, Row } from '@/components/modern/parts';
 import { Button, cx } from '@/components/ui';
 
@@ -101,27 +101,6 @@ export function CheckRow({
         trailing={<ModernToggle on={value} />}
       />
     </div>
-  );
-}
-
-export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-label={label}
-      aria-checked={checked}
-      onClick={(e) => {
-        e.stopPropagation();
-        onChange(!checked);
-      }}
-      className={cx(
-        'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-small border',
-        checked ? 'border-accent bg-accent text-surface' : 'border-disabled bg-surface',
-      )}
-    >
-      {checked && <CheckIcon size={12} />}
-    </button>
   );
 }
 

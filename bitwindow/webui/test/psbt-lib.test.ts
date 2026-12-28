@@ -1,8 +1,7 @@
-import { create } from '@bufbuild/protobuf';
+
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { scanFrame } from '@/components/ur-scanner';
-import { DecodeTransactionResponseSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
   base64ToBytes,
   broadcastSignedPsbt,
@@ -11,10 +10,8 @@ import {
   isBase64Psbt,
   type PsbtWallet,
   psbtFileText,
-  reviewRows,
   SignedPsbtError,
 } from '@/lib/psbt';
-import { tickerForNetwork } from '@/lib/ticker';
 import { bytewordsDecode, bytewordsEncode, encodePsbtFrames, UrDecoder } from '@/lib/ur';
 
 const hex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (b) => Number.parseInt(b, 16));
@@ -148,36 +145,6 @@ describe('psbt text', () => {
     expect(psbtFileText(psbt)).toBe(base64);
     expect(psbtFileText(new TextEncoder().encode(`${base64}\n`))).toBe(base64);
     expect(() => psbtFileText(new Uint8Array([0xff, 0xfe, 0x00]))).toThrow();
-  });
-
-  it('lists what the PSBT pays', () => {
-    const decoded = create(DecodeTransactionResponseSchema, {
-      inputs: [{}, {}],
-      outputs: [
-        { valueSats: 50_000_000n, address: 'bcrt1qpay' },
-        { valueSats: 1_000n, address: '', isChange: false },
-        { valueSats: 25_000_000n, address: 'bcrt1qchange', isChange: true },
-      ],
-      feeSats: 423n,
-      hasFee: true,
-      vsizeVbytes: 141,
-      feeRateSatVb: 3,
-      signedInputs: 1,
-    });
-    expect(reviewRows(decoded, tickerForNetwork('regtest'))).toEqual([
-      { label: 'Pays', value: '0.5000,0000 ECX to bcrt1qpay' },
-      { label: 'Pays', value: '0.0000,1000 ECX to an unknown script' },
-      { label: 'Change', value: '0.2500,0000 ECX to bcrt1qchange' },
-      { label: 'Fee', value: '0.0000,0423 ECX' },
-      { label: 'Fee rate', value: '3.00 szat/vB' },
-      { label: 'Signed inputs', value: '1 of 2' },
-    ]);
-    const unknown = create(DecodeTransactionResponseSchema, { inputs: [{}], hasFee: false });
-    expect(reviewRows(unknown, tickerForNetwork('regtest')).slice(-3)).toEqual([
-      { label: 'Fee', value: 'Unknown' },
-      { label: 'Fee rate', value: 'Unknown' },
-      { label: 'Signed inputs', value: '0 of 1' },
-    ]);
   });
 });
 

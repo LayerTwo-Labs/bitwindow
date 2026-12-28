@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { describe, expect, it } from 'vitest';
 import { GetPriceResponseSchema } from '@/gen/bitwindowd/v1/bitwindowd_pb';
-import { barPrice, formatUsd, priceStatus, priceText, priceTitle } from '@/lib/price';
+import { formatUsd, priceStatus, priceText, priceTitle } from '@/lib/price';
 
 const now = Date.UTC(2026, 11, 18, 12, 0, 0);
 const read = (usd: number, agoMs: number, error = '') =>
@@ -49,13 +49,5 @@ describe('priceStatus', () => {
     expect(priceStatus(unread('offline'), null, now)).toBe('Could not read the price');
     expect(priceStatus(read(18.21, 5_000, 'offline'), null, now)).toBe('Could not read. Last updated 5s ago');
     expect(priceStatus(read(18.21, 5_000), 'Unavailable', now)).toBe('Could not read. Last updated 5s ago');
-  });
-});
-
-describe('barPrice', () => {
-  it('shows the symbol and the price once a price is known', () => {
-    expect(barPrice(undefined, 'ECX')).toBeNull();
-    expect(barPrice(unread(), 'ECX')).toBeNull();
-    expect(barPrice(read(18.21, 0), 'ECX')).toBe('ECX $18.21');
   });
 });

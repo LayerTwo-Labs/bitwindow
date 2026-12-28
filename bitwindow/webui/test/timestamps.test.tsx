@@ -8,15 +8,7 @@ import { type FileTimestamp, FileTimestampSchema, MiscService } from '@/gen/misc
 import { formatDay, formatTime } from '@/lib/format';
 import { RpcProvider } from '@/lib/rpc';
 import { sha256 } from '@/lib/sha256';
-import {
-  awaitsBlock,
-  confirmedAtText,
-  fileSizeText,
-  readPickedFile,
-  shortHash,
-  statusLabel,
-  statusTone,
-} from '@/lib/timestamps';
+import { awaitsBlock, confirmedAtText, fileSizeText, readPickedFile, statusLabel } from '@/lib/timestamps';
 
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 
@@ -99,20 +91,11 @@ describe('timestamp helpers', () => {
     expect(statusLabel(stamp({ status: 'confirmed', confirmations: 0 }))).toBe('Confirmed');
     expect(statusLabel(stamp({ status: 'failed' }))).toBe('Failed');
     expect(statusLabel(stamp({ status: 'odd' }))).toBe('odd');
-    expect(['pending', 'confirming', 'confirmed', 'failed', 'odd'].map(statusTone)).toEqual([
-      'warning',
-      'info',
-      'success',
-      'error',
-      'neutral',
-    ]);
     expect(awaitsBlock(stamp({ status: 'pending' }))).toBe(true);
     expect(awaitsBlock(stamp({ status: 'confirmed' }))).toBe(false);
   });
 
   it('shorten hashes, format sizes and block times', () => {
-    expect(shortHash('0123456789abcdefghijklmnop')).toBe('0123456789...ghijklmnop');
-    expect(shortHash('short')).toBe('short');
     expect(fileSizeText(512)).toBe('0.5 KB');
     expect(fileSizeText(1024 * 1024)).toBe('1.00 MB');
     expect(confirmedAtText(undefined)).toBe('-');

@@ -59,4 +59,41 @@ describe('SearchListCard', () => {
     expect(screen.getByRole('alert').textContent).toBe('Down');
     expect(screen.queryByRole('list', { name: 'Activity' })).toBeNull();
   });
+
+  it('opens the filter menu from a card with no rows', () => {
+    const onSort = vi.fn();
+    render(
+      <SearchListCard
+        title="Addresses"
+        query=""
+        onQuery={() => {}}
+        searchHint="Search address or label"
+        filter={[{ label: 'Sort by Label', onSelect: onSort }]}
+        pills={[{ label: 'Change', onClear: () => {} }]}
+        empty="No addresses match"
+      >
+        {[]}
+      </SearchListCard>,
+    );
+    expect(screen.getByText('No addresses match')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Clear Change' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort by Label' }));
+    expect(onSort).toHaveBeenCalled();
+  });
+
+  it('gives the title the heading level of its place', () => {
+    const { rerender } = render(
+      <SearchListCard title="Activity" query="" onQuery={() => {}} searchHint="" filter={[]} empty="">
+        {[]}
+      </SearchListCard>,
+    );
+    expect(screen.getByRole('heading', { name: 'Activity', level: 2 })).toBeTruthy();
+    rerender(
+      <SearchListCard title="Activity" level={1} query="" onQuery={() => {}} searchHint="" filter={[]} empty="">
+        {[]}
+      </SearchListCard>,
+    );
+    expect(screen.getByRole('heading', { name: 'Activity', level: 1 })).toBeTruthy();
+  });
 });

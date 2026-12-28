@@ -13,7 +13,6 @@ export const storyKinds: [number, string][] = [
 export const reactionEmoji = ['👍', '👎', '💯', '😂', '🔥'];
 
 export const headlineMaxBytes = 64;
-const headlineChars = 64;
 
 /** The topic, the kind, the NSFW mark and the date of a story, in one line. A link has no kind name. */
 export function storyMeta(news: CoinNews, topicName: string | null, date: string): string {
@@ -24,10 +23,6 @@ export function storyMeta(news: CoinNews, topicName: string | null, date: string
 /** The time of a story by format, or "Pending" for a story in the mempool. */
 export function storyTime(news: { pending: boolean; createTime?: { seconds: bigint } }, format: (time: Date) => string): string {
   return news.pending ? 'Pending' : format(new Date(Number(news.createTime?.seconds ?? 0n) * 1000));
-}
-
-export function truncateHeadline(headline: string): string {
-  return headline.length <= headlineChars ? headline : `${headline.slice(0, headlineChars)}...`;
 }
 
 /** The key of a story: its outpoint, which its block does not change. */

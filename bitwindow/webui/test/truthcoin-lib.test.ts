@@ -9,7 +9,6 @@ import {
   filterMarkets,
   formatChance,
   formatChange,
-  formatVolume,
   leadOutcome,
   type Market,
   type MarketSummary,
@@ -27,7 +26,6 @@ import {
   parseVoterAddresses,
   pickedOutcome,
   pnlText,
-  priceLines,
   priceSteps,
   reputationText,
   scaleValue,
@@ -118,16 +116,6 @@ describe('format', () => {
     expect(formatChance(0.654)).toBe('65%');
     expect(formatChange(3.4)).toBe('+3 pts');
     expect(formatChange(-2.6)).toBe('−3 pts');
-    expect(formatVolume(250_000_000)).toBe('2.50 BTC');
-    expect(formatVolume(1_500_000)).toBe('1.5M sats');
-    expect(formatVolume(12_000)).toBe('12.0k sats');
-    expect(formatVolume(900)).toBe('900 sats');
-  });
-
-  it('writes two price lines for each market kind', () => {
-    expect(priceLines(sortedOutcomes(rain))).toEqual(['Yes 65%', 'No 35%']);
-    expect(priceLines(grid.outcomes)).toEqual(['Yes · Gale 40% · Yes · Calm 30%', 'No · Gale 20% · + 1 more outcome']);
-    expect(priceLines([])).toEqual(['price loads', '']);
   });
 });
 

@@ -115,26 +115,3 @@ function AutoMinePanel({ onClose }: { onClose: () => void }) {
     </Panel>
   );
 }
-
-/** Mines one block to the wallet on regtest. */
-export function NewBlockButton() {
-  const { regtest, ready, state, requestBlock } = useMiningStore();
-  if (!regtest) {
-    return null;
-  }
-  return (
-    <div className="flex min-w-0 shrink items-center gap-2">
-      <button
-        type="button"
-        disabled={!ready || state.mining}
-        title={state.error ?? (ready ? 'Mine one block to your wallet' : 'Waiting for the enforcer')}
-        onClick={requestBlock}
-        className="h-6 shrink-0 rounded-control bg-sunken px-2 text-[12px] font-semibold text-ink enabled:hover:bg-sunken/80 disabled:text-ink-2"
-      >
-        {state.mining ? 'Mining' : 'New Block'}
-      </button>
-      {state.error && <span className="hidden max-w-[240px] truncate text-negative sm:inline">{state.error}</span>}
-      <span className="text-ink-2">·</span>
-    </div>
-  );
-}

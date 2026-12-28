@@ -6,7 +6,9 @@ import {
   moveReceiptSteps,
   moveState,
   moveTitle,
+  payoutEstimate,
   slowWithdrawalTime,
+  voteProgress,
   withdrawalDuration,
   withdrawalVoteThreshold,
 } from '@/lib/moves';
@@ -82,6 +84,17 @@ describe('withdrawal times', () => {
     expect(withdrawalDuration(5)).toBe('60 to 100 minutes');
     expect(withdrawalDuration(10)).toBe('110 minutes to 3 hours');
     expect(slowWithdrawalTime('ecash')).toBe('In 6 to 12 weeks');
+  });
+
+  it('estimates the payout and the vote progress', () => {
+    expect(payoutEstimate(6, 5)).toBe('In the next blocks');
+    expect(payoutEstimate(11, 10)).toBe('In the next blocks');
+    expect(payoutEstimate(0, 5)).toBe('In 60 minutes or more');
+    expect(payoutEstimate(0, 6048)).toBe('In 6 weeks or more');
+    expect(voteProgress(10, 5)).toBe(1);
+    expect(voteProgress(5, 9)).toBe(0.5);
+    expect(voteProgress(1, 0)).toBeUndefined();
+    expect(voteProgress(3, 0)).toBeUndefined();
   });
 });
 

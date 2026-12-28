@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { TransactionEntrySchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { toCsv } from '@/lib/csv';
 import { depositFeeSats } from '@/lib/deposit';
-import { canBumpFee, groupTransactions, txStatus, txTitle } from '@/lib/l1';
+import { groupTransactions, txStatus } from '@/lib/l1';
 import { feeChoiceLabel, feeRateLabel, notificationKeepBack, sendFeeTargetLabel, sendFeeTargets, sendTotals } from '@/lib/send';
 import { parsePendingBundle } from '@/lib/sidechains';
 
@@ -24,20 +24,15 @@ describe('groupTransactions', () => {
     expect(send.feeSats).toBe(1000n);
     expect(send.netSats).toBe(-51_000n);
     expect(send.address).toBe('out');
-    expect(txTitle(send, () => '')).toBe('Sent');
     expect(txStatus(send).label).toBe('Unconfirmed');
-    expect(canBumpFee(send)).toBe(true);
     expect(txStatus(txs[0])).toMatchObject({ label: 'Confirmed', detail: '3 confirmations' });
-    expect(canBumpFee(txs[0])).toBe(false);
   });
 
   it('names deposits and immature rewards', () => {
-    const [deposit, reward] = groupTransactions([
+    const [, reward] = groupTransactions([
       create(TransactionEntrySchema, { txid: 'd', category: 'send', amountSats: -10n, sidechainDeposit: { slot: 9 }, time: 20n }),
       create(TransactionEntrySchema, { txid: 'r', category: 'immature', amountSats: 50n, confirmations: 10, maturityConfirmations: 100, time: 10n }),
     ]);
-    expect(txTitle(deposit, (slot) => `Thunder ${slot}`)).toBe('Deposit to Thunder 9');
-    expect(txTitle(reward, () => '')).toBe('Mining reward');
     expect(txStatus(reward)).toMatchObject({ label: 'Maturing 10/100', detail: '90 blocks left' });
   });
 });

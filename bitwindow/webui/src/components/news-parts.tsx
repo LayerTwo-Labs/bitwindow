@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
-import { CaretDownIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { Button, cx } from '@/components/ui';
+import { Button } from '@/components/ui';
 import type { EstimateNewsFeeResponse } from '@/gen/misc/v1/misc_pb';
 import { formatCoin, formatSubunits } from '@/lib/format';
 import { useNetwork } from '@/lib/queries';
@@ -71,79 +70,6 @@ export function FeeQuoteText({ quote, lead = '' }: { quote: FeeQuote; lead?: str
     return <div className="text-[12px] break-words text-negative">{`${lead}${quote.error}`}</div>;
   }
   return null;
-}
-
-export function TextArea({
-  id,
-  value,
-  onChange,
-  placeholder,
-  rows,
-  label,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-  rows: number;
-  label?: string;
-}) {
-  return (
-    <textarea
-      id={id}
-      aria-label={label ?? placeholder}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      rows={rows}
-      spellCheck={false}
-      className="w-full resize-none rounded-control bg-sunken px-4 py-[10px] text-[16px] text-ink outline-none placeholder:text-ink-2 focus:outline-2 focus:outline-offset-1 focus:outline-accent/60 sm:text-[14px]"
-    />
-  );
-}
-
-export function Select<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-  placeholder,
-  className,
-}: {
-  label: string;
-  value: T | null;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-  placeholder?: string;
-  className?: string;
-}) {
-  return (
-    <div className={cx('relative flex h-10 items-center rounded-control bg-sunken', className)}>
-      <select
-        aria-label={label}
-        value={value === null ? '' : String(value)}
-        onChange={(e) => {
-          const picked = options.find((o) => String(o.value) === e.target.value);
-          if (picked) {
-            onChange(picked.value);
-          }
-        }}
-        className="h-full w-full min-w-0 appearance-none truncate bg-transparent pr-8 pl-4 text-[16px] text-ink outline-none sm:text-[14px]"
-      >
-        {value === null && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((o) => (
-          <option key={String(o.value)} value={String(o.value)}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <CaretDownIcon size={12} className="pointer-events-none absolute right-3 text-ink-2" />
-    </div>
-  );
 }
 
 const linkWarningOffKey = 'bitwindow.coinNews.linkWarningOff';

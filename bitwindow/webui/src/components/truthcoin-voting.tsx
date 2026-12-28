@@ -21,7 +21,7 @@ import {
   SwitchRow,
   ValueRow,
 } from '@/components/modern/parts';
-import { ConfirmPanel, CountField, GreyText, plural } from '@/components/modern/trade';
+import { TradeConfirm, CountField, GreyText, plural } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
 import { copyText, Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -341,7 +341,7 @@ export function Voting() {
     );
   } else if (panel?.kind === 'submit') {
     side = (
-      <ConfirmPanel
+      <TradeConfirm
         title="Submit Ballot"
         action="Submit"
         note="Check your answers before you send the ballot to the chain."
@@ -766,7 +766,7 @@ export function SendVotecoinPanel({
 
   if (confirming && sender) {
     return (
-      <ConfirmPanel
+      <TradeConfirm
         title="Send Votecoin"
         action="Send"
         rows={[

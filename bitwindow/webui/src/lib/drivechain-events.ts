@@ -1,85 +1,14 @@
 import type { ReceiptStep } from '@/components/modern/receipt';
 import { receiptTime } from '@/components/modern/receipt';
 import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
-import { activityGroup } from '@/lib/activity';
-import { formatClock, formatCoin, groupThousands, shortId } from '@/lib/format';
+import { formatCoin, groupThousands, shortId } from '@/lib/format';
+import { payoutEstimate, voteProgress } from '@/lib/moves';
 import { txidOrder } from '@/lib/sidechain-admin';
 import { chainColor, chainOfSlot } from '@/lib/sidechains';
 
 /** The colour of a sidechain binary as a CSS colour. Undefined for a chain with no colour. */
 export function chainHexColor(name: string): string | undefined {
   return chainColor(name).icon.match(/#[0-9a-fA-F]{6}/)?.[0];
-}
-
-const monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** "9 December", with the year when it is not the year of now. */
-export function longDay(time: Date, now: Date): string {
-  const day = `${time.getDate()} ${monthNames[time.getMonth()]}`;
-  return time.getFullYear() === now.getFullYear() ? day : `${day} ${time.getFullYear()}`;
-}
-
-/** The clock time of today and yesterday, else the day, such as "9 December". */
-export function activityTime(time: Date, now: Date): string {
-  const group = activityGroup(time, now);
-  return group === 'Today' || group === 'Yesterday' ? formatClock(time) : longDay(time, now);
-}
-
-/** The age of a row in its first hour, then the clock time of today, then "Yesterday", then the day. */
-export function eventTime(time: Date, now: Date): string {
-  const seconds = Math.max(0, Math.floor((now.getTime() - time.getTime()) / 1000));
-  if (seconds < 3600) {
-    const [n, unit] = seconds < 60 ? [seconds, 'second'] : [Math.floor(seconds / 60), 'minute'];
-    return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
-  }
-  const group = activityGroup(time, now);
-  if (group === 'Today') {
-    return formatClock(time);
-  }
-  return group === 'Yesterday' ? 'Yesterday' : longDay(time, now);
-}
-
-/** The time that blocks mainchain blocks take, in its largest unit. */
-function blockTime(blocks: number): [number, string] {
-  const minutes = blocks * 10;
-  if (minutes < 120) {
-    return [minutes, 'minute'];
-  }
-  if (minutes < 2880) {
-    return [Math.round(minutes / 60), 'hour'];
-  }
-  if (minutes < 20160) {
-    return [Math.round(minutes / 1440), 'day'];
-  }
-  return [Math.round(minutes / 10080), 'week'];
-}
-
-/** "In 5 weeks or more", from the votes that a bundle still needs. */
-export function payoutEstimate(votes: number, threshold: number): string {
-  const left = threshold + 1 - votes;
-  if (left <= 0) {
-    return 'In the next blocks';
-  }
-  const [count, unit] = blockTime(left);
-  return `In ${count} ${unit}${count === 1 ? '' : 's'} or more`;
-}
-
-/** The done part of a vote that passes with more than threshold of the votes, from 0 to 1. */
-export function voteProgress(votes: number, threshold: number): number | undefined {
-  return threshold <= 0 ? undefined : Math.min(1, Math.max(0, votes / (threshold + 1)));
 }
 
 function blocks(count: number): string {

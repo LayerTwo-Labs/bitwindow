@@ -2,9 +2,8 @@ import type { ModernIconName } from '@/components/modern/icon';
 import { type ReceiptStep, receiptTime } from '@/components/modern/receipt';
 import { Kind, type Transaction } from '@/gen/explorer/v1/explorer_pb';
 import type { SidechainDeposit } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { activityGroup, blocksText } from '@/lib/activity';
+import { activityGroup, activityTime, blocksText } from '@/lib/activity';
 import type { ChainWalletTx } from '@/lib/chain-api';
-import { activityTime } from '@/lib/drivechain-events';
 
 export type ChainEntryKind = 'deposit' | 'withdrawal' | 'in' | 'out';
 

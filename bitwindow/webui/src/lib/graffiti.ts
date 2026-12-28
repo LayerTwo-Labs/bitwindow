@@ -2,7 +2,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { type ListOPReturnRequestSchema, OPReturnSort } from '@/gen/misc/v1/misc_pb';
 import type { Sort } from '@/lib/sidechain-admin';
-import { toHex } from '@/lib/sha256';
+import { toHex } from '@/lib/wallet/bytes';
 
 /** The payment to a new address of the own wallet that carries the graffiti. */
 export const graffitiAmountSats = 10_000n;
