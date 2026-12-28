@@ -38,6 +38,7 @@ import {
 } from '@/lib/bitdrive';
 import { downloadFile } from '@/lib/csv';
 import { formatDay, formatTime, shortId } from '@/lib/format';
+import { usePhone } from '@/lib/phone';
 import { useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { useStream } from '@/lib/stream';
@@ -46,6 +47,7 @@ import type { Ticker } from '@/lib/ticker';
 const bitdriveKeys = {
   files: ['bitdrive', 'files'],
   pending: ['bitdrive', 'pending'],
+  dir: ['bitdrive', 'dir'],
 };
 
 
@@ -111,9 +113,17 @@ export function BitDrivePage() {
     },
   });
 
+  const dir = useQuery({
+    queryKey: bitdriveKeys.dir,
+    queryFn: async () => (await bitdrive.getBitdriveDir({})).path,
+  });
+  const openDir = useMutation({ mutationFn: async () => void (await bitdrive.openBitdriveDir({})) });
+  const phone = usePhone();
+  const folder = dir.data !== undefined && !phone;
+
   const list = files.data ?? [];
   const pendingFiles: PendingFile[] = pending.data ?? [];
-  const failed = files.error ?? pending.error ?? scan.error ?? download.error;
+  const failed = files.error ?? pending.error ?? scan.error ?? download.error ?? openDir.error;
   const open = shown?.kind === 'file' ? (list.find((f) => f.txid === shown.txid) ?? null) : null;
   const close = () => setShown(null);
   const canDownload = pendingFiles.length > 0 && !download.isPending;
@@ -136,6 +146,7 @@ export function BitDrivePage() {
           loading={download.isPending}
           onClick={canDownload ? () => download.mutate() : null}
         />
+        {folder && <Action icon="folderOpen" label="Open Folder" onClick={() => openDir.mutate()} />}
       </ActionRow>
       <ListCard
         title="My Files"

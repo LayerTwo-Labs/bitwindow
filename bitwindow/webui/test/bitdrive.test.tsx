@@ -58,6 +58,7 @@ type Fake = {
   downloads: number;
   gets: number;
   scans: number;
+  opens: number;
   tip: (hash: string) => void;
 };
 
@@ -72,6 +73,7 @@ function renderPage(fake: Partial<Fake> = {}) {
     downloads: 0,
     gets: 0,
     scans: 0,
+    opens: 0,
     tip: (hash) => {
       tips.push(hash);
       wake();
@@ -101,6 +103,11 @@ function renderPage(fake: Partial<Fake> = {}) {
         state.files = [...state.files, ...state.pending.map((p, i) => file(BigInt(100 + i), p.filename, day(17)))];
         state.pending = [];
         return { downloadedCount: count, failedCount: 0 };
+      },
+      getBitdriveDir: () => ({ path: '/data/bitdrive' }),
+      openBitdriveDir: () => {
+        state.opens += 1;
+        return {};
       },
       getFile: (req) => {
         state.gets += 1;
@@ -182,6 +189,12 @@ describe('bitdrive helpers', () => {
 });
 
 describe('BitDrivePage', () => {
+  it('opens the BitDrive folder on the node host', async () => {
+    const fake = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Folder' }));
+    await waitFor(() => expect(fake.opens).toBe(1));
+  });
+
   it('stores text', async () => {
     const fake = renderPage();
     press('Store');
