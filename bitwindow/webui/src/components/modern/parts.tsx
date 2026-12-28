@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, createContext, type ReactNode, useContext } from 'react';
+import { Children, createContext, isValidElement, type ReactNode, useContext } from 'react';
 import { FitText } from '@/components/modern/fit-text';
 import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { cx } from '@/components/ui';
@@ -112,8 +112,10 @@ function Chevron() {
   return <Icon name="chevronRight" size={14} className="shrink-0 text-ink-2" />;
 }
 
+type AmountProps = { value: string; detail?: string; className?: string };
+
 /** The end of a row: a value over a grey line. */
-export function Amount({ value, detail, className }: { value: string; detail?: string; className?: string }) {
+export function Amount({ value, detail, className }: AmountProps) {
   return (
     <div className="flex min-w-0 shrink-0 flex-col items-end text-right">
       <div className={cx('text-[16px] leading-[1.25] whitespace-nowrap', className)}>{value}</div>
@@ -162,16 +164,37 @@ export function Row({
   label?: string;
 }) {
   const lead = leading ?? (icon ? <IconCircle icon={icon} accent={accent} /> : null);
+  const hasSubtitle = subtitle !== undefined && subtitle !== '' && subtitle !== null;
+  const titleText = <div className={cx('text-[16px] leading-[1.25] break-words', clamp[titleLines], titleClassName)}>{title}</div>;
+  const subtitleText = hasSubtitle && (
+    <div className={cx('text-[14px] leading-[1.25] break-words text-ink-2', clamp[subtitleLines])}>{subtitle}</div>
+  );
+  // Each line of an amount shares its line with the text, so that a long second line keeps its room.
+  const amount = isValidElement<AmountProps>(trailing) && trailing.type === Amount ? trailing.props : null;
+  const split = amount !== null && hasSubtitle && !!amount.detail;
   const body = (
     <>
       {lead}
-      <div className="flex min-w-0 flex-1 flex-col text-left">
-        <div className={cx('text-[16px] leading-[1.25] break-words', clamp[titleLines], titleClassName)}>{title}</div>
-        {subtitle !== undefined && subtitle !== '' && subtitle !== null && (
-          <div className={cx('text-[14px] leading-[1.25] break-words text-ink-2', clamp[subtitleLines])}>{subtitle}</div>
-        )}
-      </div>
-      {trailing}
+      {split ? (
+        <div className="flex min-w-0 flex-1 flex-col text-left">
+          <div className="flex items-end gap-3">
+            <div className="min-w-0 flex-1">{titleText}</div>
+            <div className={cx('shrink-0 text-[16px] leading-[1.25] whitespace-nowrap', amount.className)}>{amount.value}</div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">{subtitleText}</div>
+            <div className="shrink-0 text-[14px] leading-[1.25] whitespace-nowrap text-ink-2">{amount.detail}</div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-1 flex-col text-left">
+            {titleText}
+            {subtitleText}
+          </div>
+          {trailing}
+        </>
+      )}
       {(trailing === undefined || chevron) && <Chevron />}
     </>
   );

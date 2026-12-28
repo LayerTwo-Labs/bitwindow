@@ -53,8 +53,8 @@ describe('SidechainActivationPage', () => {
     renderPage(() => ({ message: '' }));
     await screen.findByRole('list', { name: 'Pending Sidechain Proposals' });
     expect(rows('Pending Sidechain Proposals')).toEqual([
-      'OldSlot 3 · 2 blocks4 of 6votes',
-      'Thunder 2Slot 9 · Replacement · 1 200 blocks1votes',
+      'Old4 of 6Slot 3 · 2 blocksvotes',
+      'Thunder 21Slot 9 · Replacement · 1 200 blocksvotes',
     ]);
     await screen.findByRole('list', { name: 'Active Sidechains' });
     expect(rows('Active Sidechains')).toEqual(['BitNamesSlot 2 · CTIP N/AActive', `ThunderSlot 9 · CTIP abab…ababActive`]);
@@ -79,7 +79,7 @@ describe('SidechainActivationPage', () => {
 
   it('opens a proposal with its votes', async () => {
     renderPage(() => ({ message: '' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Old ?Slot 3/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Old ?4 of 6 ?Slot 3/ }));
     const panel = screen.getByRole('region', { name: 'Old' });
     expect(within(panel).getByText('4 of 6')).toBeTruthy();
     expect(within(panel).getByText('Replacement').nextSibling?.textContent).toBe('No');

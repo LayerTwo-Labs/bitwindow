@@ -60,6 +60,18 @@ describe('modern rows', () => {
     expect(screen.queryByRole('button', { name: /Locked/ })).toBeNull();
   });
 
+  it('puts the subtitle on the line of the amount detail, not under the value', () => {
+    render(
+      <>
+        <Row icon="coins" title="Salary" subtitle="Today" trailing={<Amount value="1.0000,0000" detail="ECX" />} chevron onClick={null} />
+        <Row icon="coins" title="Rent" trailing={<Amount value="2.0000,0000" detail="ECX" />} onClick={null} />
+      </>,
+    );
+    expect(screen.getByText('Today').parentElement?.parentElement).toBe(screen.getByText('ECX', { selector: '.shrink-0' }).parentElement);
+    expect(screen.getByText('Salary').parentElement?.parentElement).toBe(screen.getByText('1.0000,0000').parentElement);
+    expect(screen.getByText('2.0000,0000').parentElement?.parentElement).not.toBe(screen.getByText('Rent').parentElement);
+  });
+
   it('marks the selected choice and the state of a switch', () => {
     const change = vi.fn();
     render(
