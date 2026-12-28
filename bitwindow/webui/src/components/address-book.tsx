@@ -1,6 +1,5 @@
 'use client';
 
-import { Code, ConnectError } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
@@ -147,62 +146,6 @@ export function SaveToBookDialog({ address, onClose }: { address: string; onClos
             placeholder="Enter a label for this address"
           />
         )}
-      </DialogField>
-    </BookDialog>
-  );
-}
-
-/** The dialog that sets the label of a wallet address. */
-export const paymentCodeLabel = 'BIP47 Payment Code';
-
-/** The payment code when the book has no receive entry for it yet, else an empty string. */
-export function missingPaymentCode(entries: AddressBookEntry[], paymentCode: string): string {
-  return paymentCode && !entries.some((e) => e.direction === Direction.RECEIVE && e.address === paymentCode)
-    ? paymentCode
-    : '';
-}
-
-/** Saves the label of a receive address. A paymentCode gets its own book entry. */
-export function ReceiveLabelDialog({
-  address,
-  label: current,
-  initial = current,
-  paymentCode = '',
-  onSaved,
-  onClose,
-}: {
-  address: string;
-  label: string;
-  initial?: string;
-  paymentCode?: string;
-  onSaved?: (label: string) => void;
-  onClose: () => void;
-}) {
-  const bitwindowd = useBitwindowdClient(BitwindowdService);
-  const [label, setLabel] = useState(initial);
-  return (
-    <BookDialog
-      title={current ? 'Edit Label' : 'Add Label'}
-      subtitle={`${current ? 'Update the' : 'Set a'} label and click Save when you're done`}
-      button="Save"
-      run={async () => {
-        await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.RECEIVE });
-        onSaved?.(label);
-        if (paymentCode) {
-          try {
-            await bitwindowd.createAddressBookEntry({ label: paymentCodeLabel, address: paymentCode, direction: Direction.RECEIVE });
-          } catch (err) {
-            // A same-seed wallet already holds the payment code.
-            if (ConnectError.from(err).code !== Code.FailedPrecondition) {
-              throw err;
-            }
-          }
-        }
-      }}
-      onClose={onClose}
-    >
-      <DialogField label="Label">
-        {(id) => <TextInput id={id} autoFocus value={label} onChange={(e) => setLabel(e.target.value)} />}
       </DialogField>
     </BookDialog>
   );

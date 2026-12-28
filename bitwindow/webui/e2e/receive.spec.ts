@@ -48,7 +48,7 @@ async function deleteEntries(page: Page, s: Session, match: (e: Entry) => boolea
 
 async function noOverflow(page: Page) {
   const wide = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('main *, [role=dialog] *'))
+    Array.from(document.querySelectorAll('main *'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.right > window.innerWidth + 1 && !el.closest('[role=table]');
@@ -74,45 +74,36 @@ test('a payment request saves its label and the BIP47 entry, and the paid row sh
   await deleteEntries(page, session, (e) => e.direction === 'DIRECTION_RECEIVE' && [address, payCode].includes(e.address));
   try {
     await page.goto('/receive');
-    await expect(page.locator('main').getByText(address, { exact: true }).first()).toBeVisible();
-    await page.getByLabel('Amount', { exact: true }).fill('0.0015');
-    await page.getByLabel('Label', { exact: true }).fill(label);
-    await page.getByLabel('Message', { exact: true }).fill(message);
+    const receive = page.getByRole('region', { name: 'Receive' });
+    await expect(receive.getByText(address, { exact: true })).toBeAttached();
+    await receive.getByRole('button', { name: /Payment Request/ }).click();
+    const request = page.getByRole('region', { name: 'Payment Request' });
+    await request.getByLabel(/^Amount, /).fill('0.0015');
+    await request.getByLabel('Label', { exact: true }).fill(label);
+    await request.getByLabel('Message', { exact: true }).fill(message);
     const uri = `bitcoin:${address}?amount=0.0015&label=${encodeURIComponent(label)}&message=Pay%2050%25%20%26%20thanks`;
     await expect(page.getByTestId('payment-request')).toHaveText(uri);
     await noOverflow(page);
 
-    await page.getByLabel('Amount', { exact: true }).fill('0');
+    await request.getByLabel(/^Amount, /).fill('0');
     await expect(page.getByText('Enter an amount above zero, or leave the field empty')).toBeVisible();
     await expect(page.getByTestId('payment-request')).toHaveCount(0);
-    await page.getByLabel('Amount', { exact: true }).fill('0.0015');
+    await request.getByLabel(/^Amount, /).fill('0.0015');
     await expect(page.getByTestId('payment-request')).toHaveText(uri);
 
-    await page.getByLabel('Label', { exact: true }).press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Add Label' });
-    await expect(dialog.getByLabel('Label', { exact: true })).toHaveValue(label);
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
-
-    const saved = await entries(page, session);
-    expect(saved.find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label).toBe(label);
+    await request.getByLabel('Label', { exact: true }).press('Enter');
+    await expect
+      .poll(async () => (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label)
+      .toBe(label);
     if (payCode) {
-      expect(saved.find((e) => e.address === payCode && e.direction === 'DIRECTION_RECEIVE')?.label).toBe(
-        'BIP47 Payment Code',
-      );
+      expect(
+        (await entries(page, session)).find((e) => e.address === payCode && e.direction === 'DIRECTION_RECEIVE')?.label,
+      ).toBe('BIP47 Payment Code');
     }
 
-    await wallet(
-      page,
-      session,
-      'SendTransaction',
-      { destinations: { [address]: '150000' }, feeRateSatPerVbyte: '2' },
-    );
+    await wallet(page, session, 'SendTransaction', { destinations: { [address]: '150000' }, feeRateSatPerVbyte: '2' });
     mine();
-    await expect(
-      page.getByRole('row').filter({ has: page.locator(`[title="${address}"]`) }),
-    ).toContainText(label);
+    await expect(page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').filter({ hasText: label })).toBeVisible();
     await page.goto('/wallet');
     await expect(page.getByText(label).first()).toBeVisible();
   } finally {

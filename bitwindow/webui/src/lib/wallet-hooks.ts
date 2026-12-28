@@ -36,11 +36,16 @@ export function useWalletTransactions(chain: ChainId) {
   });
 }
 
+/** The cache key of useReceiveAddress. A new address goes there with setQueryData. */
+export function receiveAddressKey(chain: ChainId) {
+  return [...keys.l1, 'receiveAddress', chain] as const;
+}
+
 /** A new receive address of the wallet on chain. */
 export function useReceiveAddress(chain: ChainId) {
   const { wallet } = useWallet();
   return useQuery({
-    queryKey: [...keys.l1, 'receiveAddress', chain],
+    queryKey: receiveAddressKey(chain),
     queryFn: wallet ? () => wallet.receiveAddress(chain) : skipToken,
     staleTime: Infinity,
   });

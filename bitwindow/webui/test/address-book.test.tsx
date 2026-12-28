@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AddressBookButton, AddressBookPage, ReceiveLabelDialog, SaveToBookDialog, SaveToBookPanel } from '@/components/address-book';
+import { AddressBookButton, AddressBookPage, SaveToBookDialog, SaveToBookPanel } from '@/components/address-book';
 import {
   type AddressBookEntry,
   AddressBookEntrySchema,
@@ -78,18 +78,6 @@ const book = [
   entry(3, '', 'bcrt1qnolabel'),
   entry(4, 'Savings', 'bcrt1qsavings', Direction.RECEIVE),
 ];
-
-/** Sends the open dialog, sees its error, and sends it again. */
-async function submitTwice(
-  dialog: HTMLElement,
-  button: string,
-  closed = () => expect(screen.queryByRole('dialog')).toBeNull(),
-) {
-  fireEvent.click(within(dialog).getByRole('button', { name: button }));
-  expect(await within(dialog).findByText('bitwindowd is busy')).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole('button', { name: button }));
-  await waitFor(closed);
-}
 
 function rowLabels(): string[] {
   return within(screen.getByRole('list'))
@@ -312,24 +300,5 @@ describe('SaveToBookDialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls[1].request).toMatchObject({ label: 'New', address: 'bcrt1qnew', direction: Direction.SEND });
-  });
-});
-
-describe('ReceiveLabelDialog', () => {
-  it('adds a label to a wallet address', async () => {
-    const onClose = vi.fn();
-    const calls = renderWith(<ReceiveLabelDialog address="bcrt1qmine" label="" onClose={onClose} />, []);
-    const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    expect(within(dialog).getByText("Set a label and click Save when you're done")).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'Rent' } });
-    await submitTwice(dialog, 'Save', () => expect(onClose).toHaveBeenCalled());
-    expect(calls[1].request).toMatchObject({ label: 'Rent', address: 'bcrt1qmine', direction: Direction.RECEIVE });
-  });
-
-  it('edits a label that the address has', () => {
-    renderWith(<ReceiveLabelDialog address="bcrt1qmine" label="Rent" onClose={() => {}} />, []);
-    const dialog = screen.getByRole('dialog', { name: 'Edit Label' });
-    expect(within(dialog).getByText("Update the label and click Save when you're done")).toBeTruthy();
-    expect((within(dialog).getByLabelText('Label') as HTMLInputElement).value).toBe('Rent');
   });
 });

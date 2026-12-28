@@ -1,8 +1,10 @@
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReceivePage } from '@/components/receive';
+import { addressTypeText, sortReceiveAddresses } from '@/lib/receive';
 import {
   type AddressBookEntry,
   AddressBookEntrySchema,
@@ -10,7 +12,13 @@ import {
   Direction,
 } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import {
+  AddressType,
+  ReceiveAddressSchema,
+  UnspentOutputSchema,
+  WalletManagerService,
+  WalletState,
+} from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
 
 vi.mock('next/navigation', () => ({
@@ -33,20 +41,42 @@ const payCode = 'PM8TJSBiQmNQDwTogMAbyqJe2PE2kQXjtgh88MRTxsrnHC8zpEtJ8j7Aj628oUF
 
 type Call = { method: string; request: { label: string; address: string; direction: Direction } };
 
+const fresh = 'bcrt1qfresh';
+const taproot = 'bcrt1ptaproot';
+const change = 'bcrt1qchange';
+
 function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet = false) {
   let entries = [...start];
   const calls: Call[] = [];
+  const newAddress: { addressType: AddressType; fresh: boolean }[] = [];
   let nextId = 100;
   const transport = createRouterTransport(({ service }) => {
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest', selectedName: 'Regtest' }) });
     service(WalletManagerService, {
+      getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w1' }),
       listWallets: () => ({
         activeWalletId: 'w1',
-        wallets: [{ id: 'w1', bip47PaymentCode: code, receiveAddressTypes: [AddressType.SEGWIT] }],
+        wallets: [
+          { id: 'w1', bip47PaymentCode: code, receiveAddressTypes: [AddressType.SEGWIT, AddressType.TAPROOT] },
+        ],
       }),
-      getNewAddress: () => ({ address: mine, derivationPath: "m/84'/1'/0'/0/3", index: 3 }),
-      listReceiveAddresses: () => ({ addresses: [{ address: mine, derivationPath: "m/84'/1'/0'/0/3" }] }),
-      listUnspent: () => ({ utxos: [] }),
+      getNewAddress: (req) => {
+        newAddress.push({ addressType: req.addressType, fresh: req.fresh });
+        const address = req.fresh ? fresh : req.addressType === AddressType.TAPROOT ? taproot : mine;
+        return { address, derivationPath: "m/84'/1'/0'/0/3", index: 3 };
+      },
+      listReceiveAddresses: () => ({
+        addresses: [
+          { address: mine, derivationPath: "m/84'/1'/0'/0/3" },
+          {
+            address: change,
+            derivationPath: "m/84'/1'/0'/1/0",
+            isChange: true,
+            lastUsedAt: timestampFromDate(new Date(2026, 9, 24)),
+          },
+        ],
+      }),
+      listUnspent: () => ({ utxos: [create(UnspentOutputSchema, { address: change, amountSats: 100_000_000n })] }),
     });
   });
   const bitwindowdTransport = createRouterTransport(({ service }) => {
@@ -71,128 +101,176 @@ function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet
       <ReceivePage />
     </RpcProvider>,
   );
-  return calls;
+  return { calls, newAddress };
 }
 
-const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+const panel = (name: string) => screen.getByRole('region', { name });
+const field = (name: string) => within(panel('Payment Request')).getByLabelText(name) as HTMLInputElement;
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
-const qrText = () => screen.getByRole('img', { name: 'QR code' });
+const qrText = () => within(panel('Receive')).getByRole('img', { name: 'QR code' });
 
-describe('ReceivePage request', () => {
-  it('builds the request from amount, label and message and copies it', async () => {
+async function openRequest() {
+  await waitFor(() => expect(within(panel('Receive')).getByRole('img', { name: 'QR code' })).toBeTruthy());
+  fireEvent.click(within(panel('Receive')).getByRole('button', { name: /Payment Request/ }));
+  return panel('Payment Request');
+}
+
+describe('ReceivePanel', () => {
+  it('shows the address of the wallet as a QR code with its rows', async () => {
     setup();
-    await screen.findByLabelText('Amount');
-    expect(screen.queryByText('Payment request')).toBeNull();
-    const plainQr = qrText().innerHTML;
+    await waitFor(() => expect(qrText()).toBeTruthy());
+    const receive = panel('Receive');
+    expect(within(receive).getByText(mine)).toBeTruthy();
+    expect(within(receive).getByText('Native SegWit')).toBeTruthy();
+    expect(within(receive).getByText('Your BIP47 Payment Code')).toBeTruthy();
+    fireEvent.click(within(receive).getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(mine));
+  });
 
-    type('Amount', '0.0015');
+  it('picks another address type and takes a new address', async () => {
+    const { newAddress } = setup();
+    await waitFor(() => expect(qrText()).toBeTruthy());
+    fireEvent.click(within(panel('Receive')).getByRole('button', { name: /Address Type/ }));
+    const types = panel('Address Type');
+    expect(within(types).getByText("m/84'/1'/0'/0/3")).toBeTruthy();
+    expect(within(types).getByText('Never used')).toBeTruthy();
+    fireEvent.click(within(types).getByText('Taproot'));
+    fireEvent.click(within(types).getByRole('button', { name: 'Done' }));
+    expect(await within(panel('Receive')).findByText(taproot)).toBeTruthy();
+    fireEvent.click(within(panel('Receive')).getByRole('button', { name: 'New Address' }));
+    expect(await within(panel('Receive')).findByText(fresh)).toBeTruthy();
+    expect(newAddress.at(-1)).toEqual({ addressType: AddressType.TAPROOT, fresh: true });
+  });
+
+  it('builds the request from amount, label and message and copies it', async () => {
+    setup([], '');
+    const request = await openRequest();
+    const copy = within(request).getByRole('button', { name: 'Copy' }) as HTMLButtonElement;
+    expect(copy.disabled).toBe(true);
+    type('Amount, ECX', '0.0015');
     type('Label', 'Rent & bills');
     type('Message', 'For December');
     const uri = `bitcoin:${mine}?amount=0.0015&label=Rent%20%26%20bills&message=For%20December`;
     expect(screen.getByTestId('payment-request').textContent).toBe(uri);
-    expect(qrText().innerHTML).not.toBe(plainQr);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copy payment request' }));
+    fireEvent.click(copy);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(uri));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(within(request).getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(panel('Receive')).getByRole('button', { name: 'Copy' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
     expect(writeText).toHaveBeenLastCalledWith(uri);
   });
 
   it('shows the amount error and falls back to the plain address', async () => {
     setup();
-    await screen.findByLabelText('Amount');
-    type('Amount', '0');
+    const request = await openRequest();
+    type('Amount, ECX', '0');
     expect(screen.getByText('Enter an amount above zero, or leave the field empty')).toBeTruthy();
     expect(screen.queryByTestId('payment-request')).toBeNull();
-    type('Amount', '21000001');
+    type('Amount, ECX', '21000001');
     expect(screen.getByText('The amount is more than 21 million ECX')).toBeTruthy();
-    type('Amount', '');
+    type('Amount, ECX', '');
     type('Message', 'x'.repeat(480));
     expect(screen.getByText('The label and the message are too long for a payment request')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(mine));
+    expect((within(request).getByRole('button', { name: 'Copy' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('fills the label from the book and saves a new label with the BIP47 entry', async () => {
-    const calls = setup([create(AddressBookEntrySchema, { id: 1n, label: 'Old', address: mine, direction: Direction.RECEIVE })]);
+    const { calls } = setup([create(AddressBookEntrySchema, { id: 1n, label: 'Old', address: mine, direction: Direction.RECEIVE })]);
+    await openRequest();
     await waitFor(() => expect(field('Label').value).toBe('Old'));
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-
     type('Label', 'Rent');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit Label' });
-    expect((within(dialog).getByLabelText('Label') as HTMLInputElement).value).toBe('Rent');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
+    fireEvent.keyDown(field('Label'), { key: 'Enter' });
+    await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls.map((c) => c.request)).toMatchObject([
       { label: 'Rent', address: mine, direction: Direction.RECEIVE },
       { label: 'BIP47 Payment Code', address: payCode, direction: Direction.RECEIVE },
     ]);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
-    expect(field('Label').value).toBe('Rent');
   });
 
-  it('opens the save dialog with Enter in the label field', async () => {
-    setup();
-    await screen.findByLabelText('Amount');
-    fireEvent.keyDown(field('Label'), { key: 'Enter' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it('saves the label on copy', async () => {
+    const { calls } = setup([], '');
+    await openRequest();
     type('Label', 'Rent');
-    fireEvent.keyDown(field('Label'), { key: 'Enter' });
-    expect(screen.getByRole('dialog', { name: 'Add Label' })).toBeTruthy();
+    fireEvent.click(within(panel('Payment Request')).getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(calls.map((c) => c.request.address)).toEqual([mine]));
   });
 
   it('writes no second BIP47 entry when the book has one', async () => {
-    const calls = setup([
+    const { calls } = setup([
       create(AddressBookEntrySchema, { id: 1n, label: 'My code', address: payCode, direction: Direction.RECEIVE }),
     ]);
-    await screen.findByLabelText('Amount');
-    await waitFor(() => expect(screen.queryByText('Loading addresses')).toBeNull());
+    await openRequest();
+    await new Promise((resolve) => setTimeout(resolve, 100));
     type('Label', 'Rent');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.map((c) => c.request.address)).toEqual([mine]);
-  });
-
-  it('writes no BIP47 entry for a wallet with no payment code', async () => {
-    const calls = setup([], '');
-    await screen.findByLabelText('Amount');
-    type('Label', 'Rent');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.map((c) => c.request.address)).toEqual([mine]);
+    fireEvent.keyDown(field('Label'), { key: 'Enter' });
+    await waitFor(() => expect(calls.map((c) => c.request.address)).toEqual([mine]));
   });
 
   it('keeps the label save when a same-seed wallet holds the payment code', async () => {
-    const calls = setup([], payCode, true);
-    await screen.findByLabelText('Amount');
-    await waitFor(() => expect(screen.queryByText('Loading addresses')).toBeNull());
+    const { calls } = setup([], payCode, true);
+    await openRequest();
     type('Label', 'Rent');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.map((c) => c.request.address)).toEqual([mine, payCode]);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    fireEvent.keyDown(field('Label'), { key: 'Enter' });
+    await waitFor(() => expect(calls.map((c) => c.request.address)).toEqual([mine, payCode]));
+    expect(within(panel('Payment Request')).queryByRole('alert')).toBeNull();
   });
 
-  it('puts the label from the dialog into the request', async () => {
-    setup([], '');
-    await screen.findByLabelText('Amount');
-    type('Label', 'Rent');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'December rent' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(field('Label').value).toBe('December rent');
-    expect(screen.getByTestId('payment-request').textContent).toBe(`bitcoin:${mine}?label=December%20rent`);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+  it('shows the payment code', async () => {
+    setup();
+    await waitFor(() => expect(qrText()).toBeTruthy());
+    fireEvent.click(within(panel('Receive')).getByRole('button', { name: /Your BIP47 Payment Code/ }));
+    fireEvent.click(within(panel('BIP47 Payment Code')).getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(payCode));
+  });
+});
+
+describe('Addresses', () => {
+  it('lists the addresses with a used one first, and opens one in the panel', async () => {
+    setup();
+    const list = await screen.findByRole('list', { name: 'Addresses' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Change'),
+      expect.stringContaining('No label'),
+    ]);
+    expect(rows[0].textContent).toContain('1.0000,0000');
+    fireEvent.click(within(rows[0]).getByRole('button'));
+    const address = panel('Change Address');
+    expect(within(address).getByText('Native SegWit')).toBeTruthy();
+    expect(within(address).getByText("m/84'/1'/0'/1/0")).toBeTruthy();
+  });
+
+  it('filters by kind and finds by address', async () => {
+    setup();
+    const list = await screen.findByRole('list', { name: 'Addresses' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Receive' }));
+    expect(within(screen.getByRole('list', { name: 'Addresses' })).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Receive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByPlaceholderText('Search address or label'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No addresses match')).toBeTruthy();
+  });
+});
+
+describe('receive logic', () => {
+  it('names address types as Flutter does', () => {
+    expect(addressTypeText(AddressType.UNSPECIFIED, '2N1abc')).toEqual({ name: 'Pay to Script Hash', detail: '2…' });
+    expect(addressTypeText(AddressType.UNSPECIFIED, 'bcrt1pxyz')).toEqual({ name: 'Taproot', detail: 'bech32m' });
+    expect(addressTypeText(AddressType.LEGACY, 'm123')).toEqual({ name: 'Legacy', detail: '1…' });
+    expect(addressTypeText(AddressType.SEGWIT, 'bcrt1q')).toEqual({ name: 'Native SegWit', detail: 'bech32' });
+  });
+
+  it('sorts addresses with no use last in both directions', () => {
+    const at = (address: string, day?: number) =>
+      create(ReceiveAddressSchema, { address, lastUsedAt: day ? timestampFromDate(new Date(2026, 0, day)) : undefined });
+    const list = [at('a'), at('b', 2), at('c', 5)];
+    const sort = (ascending: boolean) =>
+      sortReceiveAddresses(list, { query: '', kind: 'all', column: 'last_used_at', ascending, balances: new Map() }).map(
+        (a) => a.address,
+      );
+    expect(sort(false)).toEqual(['c', 'b', 'a']);
+    expect(sort(true)).toEqual(['b', 'c', 'a']);
   });
 });

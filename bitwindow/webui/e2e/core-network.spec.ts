@@ -81,9 +81,9 @@ test('a send links the transaction to the explorer', async ({ page }) => {
 test('a receive address opens in the explorer', async ({ page }) => {
   await signIn(page);
   await page.goto('/receive');
-  await page.getByRole('button', { name: 'Address menu' }).first().click();
+  await page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').first().click();
   const popup = page.waitForEvent('popup');
-  await page.getByRole('menuitem', { name: 'View on mempool.space' }).click();
+  await page.getByRole('button', { name: 'View on mempool.space' }).click();
   const opened = await popup;
   expect(opened.url()).toMatch(/^https:\/\/[a-z0-9.-]+\/address\/[a-z0-9]+$/);
   await opened.close();
