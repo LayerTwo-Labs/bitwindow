@@ -15,7 +15,7 @@ import {
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { backPath, chainPages, navPlace, phonePushed, searchPages } from '@/lib/nav';
+import { backPath, chainPages, coversWindow, navPlace, pushedPage, searchPages } from '@/lib/nav';
 import { RpcProvider } from '@/lib/rpc';
 import { railChains } from '@/lib/sidechains';
 import { storeSession } from '@/lib/token';
@@ -134,14 +134,20 @@ afterEach(() => {
 });
 
 describe('nav lib', () => {
-  it('shows the pushed tool pages over the whole phone screen', () => {
-    expect(phonePushed('/censorship', null)).toBe(true);
-    expect(phonePushed('/address-book', null)).toBe(true);
-    expect(phonePushed('/wallet/create', null)).toBe(true);
-    expect(phonePushed('/wallet', null)).toBe(false);
-    expect(phonePushed('/sidechains', 'activation')).toBe(true);
-    expect(phonePushed('/sidechains', null)).toBe(false);
-    expect(phonePushed('/utxos', null)).toBe(false);
+  it('opens window pages over the whole window and tool pages over the whole phone screen', () => {
+    expect(pushedPage('/address-book', null)).toBe('window');
+    expect(pushedPage('/settings/conf', null)).toBe('window');
+    expect(pushedPage('/debug', null)).toBe('window');
+    expect(pushedPage('/wallet/create', null)).toBe('window');
+    expect(pushedPage('/censorship', null)).toBe('phone');
+    expect(pushedPage('/sidechains', 'activation')).toBe('phone');
+    expect(pushedPage('/wallet', null)).toBeNull();
+    expect(pushedPage('/sidechains', null)).toBeNull();
+    expect(pushedPage('/utxos', null)).toBeNull();
+    expect(coversWindow('window', false)).toBe(true);
+    expect(coversWindow('phone', false)).toBe(false);
+    expect(coversWindow('phone', true)).toBe(true);
+    expect(coversWindow(null, true)).toBe(false);
   });
 
   it('places a path in the nav', () => {
@@ -281,6 +287,21 @@ describe('phone tab bar', () => {
     await screen.findByText('page');
     expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Chains' })).toBeNull();
+  });
+});
+
+describe('window page', () => {
+  it('covers the whole desktop window, with no side nav and no top bar', async () => {
+    renderShell('/address-book', false);
+    await screen.findByText('page');
+    expect(screen.queryByRole('navigation', { name: 'Chains' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Node' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
+  });
+
+  it('keeps the side nav beside a tool page on a desktop', async () => {
+    renderShell('/censorship', false);
+    expect(await screen.findByRole('navigation', { name: 'Chains' })).toBeTruthy();
   });
 });
 

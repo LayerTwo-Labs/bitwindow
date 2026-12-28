@@ -73,20 +73,37 @@ export function navPlace(path: string, chainName: string, view: string | null): 
   return { chain: '', drivechain: false, page: homePaths.includes(path) ? 'home' : 'more' };
 }
 
-const pushedPaths = [
+/**
+ * How a page that is not a tab opens. A window page covers the whole window, also on a desktop, with no side nav
+ * and no top bar. A phone page covers the whole screen of a phone, and shows beside the side nav on a desktop.
+ */
+export type PushedPage = 'window' | 'phone';
+
+const windowPaths = [
   '/address-book',
-  '/censorship',
   '/debug',
   '/settings/conf',
-  `${drivechainPath}/withdrawal-admin`,
   `${walletPath}/create`,
   `${walletPath}/generate`,
   `${walletPath}/paste-seed`,
 ];
 
-/** True for a page that a phone shows over the whole screen, with no header and no tab bar. */
-export function phonePushed(path: string, view: string | null): boolean {
-  return pushedPaths.includes(path) || (path === drivechainPath && view === 'activation');
+const phonePaths = ['/censorship', `${drivechainPath}/withdrawal-admin`];
+
+/** How the page opens, or null for a page that shows in the shell. */
+export function pushedPage(path: string, view: string | null): PushedPage | null {
+  if (windowPaths.includes(path)) {
+    return 'window';
+  }
+  if (phonePaths.includes(path) || (path === drivechainPath && view === 'activation')) {
+    return 'phone';
+  }
+  return null;
+}
+
+/** True for a page that covers the whole window or screen, with no nav around it. */
+export function coversWindow(pushed: PushedPage | null, phone: boolean): boolean {
+  return pushed === 'window' || (pushed === 'phone' && phone);
 }
 
 /** The tab page that the back button of a page that is not a tab opens when no history entry is before it. */

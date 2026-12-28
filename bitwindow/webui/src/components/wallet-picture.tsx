@@ -11,12 +11,13 @@ import {
   coverScale,
   drawRect,
   type Offset,
-  picturePathOf,
   pictureOutput,
-  pictureSide,
+  picturePathOf,
+  pictureSideFor,
   pngDataUrl,
   zoomAfter,
 } from '@/lib/wallet-picture';
+import { useWindowSize } from '@/lib/window-size';
 
 /** The picture the user chose for the wallet, as a data URL. Null when it has none. */
 export function useWalletPicture(wallet: WalletMetadata): string | null {
@@ -39,7 +40,7 @@ export function PlacePictureStep({ file, onClose, onUse }: { file: File; onClose
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
+  const [placed, setOffset] = useState<Offset>({ x: 0, y: 0 });
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -54,9 +55,11 @@ export function PlacePictureStep({ file, onClose, onUse }: { file: File; onClose
     reader.readAsDataURL(file);
   }, [file]);
 
+  const pictureSide = pictureSideFor(useWindowSize());
   const size = image ? { width: image.naturalWidth, height: image.naturalHeight } : { width: 1, height: 1 };
   const scale = coverScale(size, pictureSide) * zoom;
   const scaled = { width: size.width * scale, height: size.height * scale };
+  const offset = clampOffset(placed, scaled, pictureSide);
   const place = (next: Offset, nextZoom = zoom) => {
     const s = coverScale(size, pictureSide) * nextZoom;
     setOffset(clampOffset(next, { width: size.width * s, height: size.height * s }, pictureSide));
