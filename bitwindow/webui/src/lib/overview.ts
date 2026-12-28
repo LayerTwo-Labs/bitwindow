@@ -300,3 +300,57 @@ export function softForkStatus(
   }
   return { label: 'Not running', tone: 'neutral' };
 }
+
+/** "1 506 of 6 048 votes". */
+export function drivechainVotes(e: DrivechainEvent): string {
+  return `${groupThousands(e.acks)} of ${groupThousands(e.ackThreshold)} votes`;
+}
+
+/** The name of the sidechain of e. A new sidechain has the name of its proposal. */
+export function drivechainEventName(e: DrivechainEvent): string {
+  return (e.kind === K.SIDECHAIN_PROPOSAL || e.kind === K.SIDECHAIN_ACTIVATED) && e.title !== '' ? e.title : e.sidechainName;
+}
+
+/** The value of e and the line under it, at the end of its row. amount writes sats without the unit; unit is the coin. */
+export function drivechainRowValue(e: DrivechainEvent, amount: Money, unit: string): [string, string] {
+  const many = `${e.payoutCount} payout${e.payoutCount === 1 ? '' : 's'}`;
+  switch (e.kind) {
+    case K.DEPOSIT:
+      return e.amountSatoshi === 0n ? ['—', ''] : [amount(e.amountSatoshi), unit];
+    case K.WITHDRAWAL_VOTE:
+      return [drivechainVotes(e), `${blocks(e.blocksLeft)} left`];
+    case K.WITHDRAWAL_PAID:
+      return e.amountSatoshi === 0n ? [shortId(e.m6id), many] : [amount(e.amountSatoshi), `${unit} · ${many}`];
+    case K.WITHDRAWAL_PROPOSED:
+    case K.WITHDRAWAL_FAILED:
+      return [shortId(e.m6id), 'bundle'];
+    case K.BMM_BLOCK:
+      return e.bmmFeeSats === undefined ? [shortId(e.bmmCommitment), 'h*'] : [amount(e.bmmFeeSats), `${unit} fee`];
+    case K.SIDECHAIN_PROPOSAL:
+      return [`Slot ${e.slot}`, `${blocks(e.age)} old`];
+    case K.SIDECHAIN_ACTIVATED:
+      return [`Slot ${e.slot}`, ''];
+    default:
+      return ['', ''];
+  }
+}
+
+/** The large title of the receipt of e. */
+export function drivechainReceiptTitle(e: DrivechainEvent, money: Money): string {
+  const name = drivechainEventName(e);
+  const amount = drivechainAmount(e, money);
+  switch (e.kind) {
+    case K.DEPOSIT:
+      return `Deposit${amount === null ? '' : ` of ${amount}`}${e.address === '' ? '' : ' to'}`;
+    case K.WITHDRAWAL_VOTE:
+      return `${drivechainVotes(e)} for ${name}`;
+    case K.WITHDRAWAL_PAID:
+      return amount === null ? drivechainEventTitle(e.kind) : `Withdrawal of ${amount} paid`;
+    case K.SIDECHAIN_PROPOSAL:
+      return `${name} in slot ${e.slot}`;
+    case K.SIDECHAIN_ACTIVATED:
+      return `${name} activated in slot ${e.slot}`;
+    default:
+      return drivechainEventTitle(e.kind);
+  }
+}

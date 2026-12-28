@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HomepageView } from '@/components/homepage';
+import { HomepageView, useHomepage } from '@/components/homepage';
 import {
   addWidget,
+  coverIds,
   currentSize,
   defaultHomepage,
   homepageKey,
@@ -13,6 +16,7 @@ import {
   removeWidget,
   storeHomepage,
   widgetCatalog,
+  type WidgetConfig,
   widgetGroups,
 } from '@/lib/homepage';
 
@@ -21,10 +25,27 @@ vi.mock('@/components/overview', () => ({
   FireplaceStrip: () => <div>stats widget</div>,
   ChainActivityCard: () => <div>chain widget</div>,
   SoftForksCard: () => <div>forks widget</div>,
-  DrivechainActivityCard: () => <div>drivechain widget</div>,
-  DrivechainEventPanel: () => null,
 }));
-vi.mock('@/components/coin-news', () => ({ CoinNewsCard: () => <div>news widget</div> }));
+vi.mock('@/components/coin-news', () => ({ CoinNewsSection: () => <div>news widget</div> }));
+vi.mock('@/components/drivechain-events', () => ({
+  DrivechainActivitySection: () => <div>drivechain widget</div>,
+  DrivechainEventReceipt: () => null,
+}));
+vi.mock('@/components/home-stats', () => ({
+  HomeStatCards: () => <div>stat cards</div>,
+  LatestBlocksPanel: () => null,
+  MempoolPanel: () => null,
+}));
+vi.mock('@/components/home-panels', () => ({
+  HomePanelsProvider: ({ children }: { children: ReactNode }) => children,
+  useHomePanels: () => ({ show: () => {}, manageTopics: () => {} }),
+  useHomePanelState: () => ({}),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
+vi.mock('@/lib/queries', async (original) => ({
+  ...(await original<typeof import('@/lib/queries')>()),
+  useNetwork: () => ({ id: 'regtest' }),
+}));
 vi.mock('@/components/latest-chain', () => ({
   LatestBlocksCard: () => <div>latest blocks widget</div>,
   LatestTransactionsCard: () => <div>latest transactions widget</div>,
@@ -45,34 +66,47 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-const view = () => render(<HomepageView drivechain={{ selected: null, onSelect: () => {} }} />);
+function Harness() {
+  const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
+  const saved = useHomepage();
+  return (
+    <HomepageView
+      draft={draft}
+      onDraft={setDraft}
+      footer={
+        <button type="button" onClick={() => setDraft([...saved])}>
+          Edit homepage
+        </button>
+      }
+    />
+  );
+}
+
+const view = () => render(<Harness />);
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const saved = () => JSON.parse(window.localStorage.getItem(homepageKey) ?? '{}').widgets;
 
 describe('HomepageView', () => {
-  it('shows the default widgets and the edit button', () => {
+  it('shows the full Coin News with the chain cards, and hides the widgets it holds', () => {
     view();
-    for (const text of ['quote widget', 'stats widget', 'news widget', 'drivechain widget', 'chain widget', 'forks widget']) {
+    for (const text of ['news widget', 'drivechain widget', 'stat cards']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
-    expect(screen.getByRole('button', { name: 'Edit homepage' })).toBeTruthy();
+    for (const text of ['quote widget', 'latest blocks widget', 'latest transactions widget', 'forks widget']) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
   });
 
-  it('removes a widget and saves on Done', () => {
+  it('shows the quotes in edit mode, removes them and saves on Done', () => {
     view();
     press('Edit homepage');
     expect(screen.queryByRole('button', { name: 'Edit homepage' })).toBeNull();
-    press('Remove Soft forks');
     expect(screen.queryByText('forks widget')).toBeNull();
+    press('Remove Quotes');
+    expect(screen.queryByText('quote widget')).toBeNull();
     expect(window.localStorage.getItem(homepageKey)).toBeNull();
     press('Done');
-    expect(saved().map((w: { widgetId: string }) => w.widgetId)).toEqual([
-      'quote_bar',
-      'fireplace_stats',
-      'coin_news',
-      'drivechain_activity',
-      'chain_activity',
-    ]);
+    expect(saved().map((w: { widgetId: string }) => w.widgetId)).toEqual(['coin_news', 'latest_transactions', 'latest_blocks', 'soft_forks']);
     expect(screen.getByRole('button', { name: 'Edit homepage' })).toBeTruthy();
   });
 
@@ -131,9 +165,12 @@ describe('homepage', () => {
   const info = (id: string) => widgetCatalog.find((w) => w.id === id) ?? widgetCatalog[0];
 
   it('pairs half-width widgets and gives bars and full widgets a row', () => {
-    const rows = homepageRows(defaultHomepage, false).map((r) => r.map((e) => e.info.id));
+    const widgets = ['quote_bar', 'fireplace_stats', 'coin_news', 'drivechain_activity', 'chain_activity', 'soft_forks'].map((widgetId) => ({
+      widgetId,
+    }));
+    const rows = homepageRows(widgets, false).map((r) => r.map((e) => e.info.id));
     expect(rows).toEqual([['quote_bar'], ['fireplace_stats'], ['coin_news', 'drivechain_activity'], ['chain_activity', 'soft_forks']]);
-    expect(homepageRows(defaultHomepage, true)).toHaveLength(6);
+    expect(homepageRows(widgets, true)).toHaveLength(6);
     expect(homepageRows([{ widgetId: 'gone_widget' }, { widgetId: 'coin_news', size: 'full' }], false)).toEqual([
       [{ info: info('coin_news'), size: 'full' }],
     ]);
@@ -152,6 +189,12 @@ describe('homepage', () => {
     expect(moveWidget(widgets, 'coin_news', 'soft_forks').map((w) => w.widgetId)).toEqual(['coin_news', 'soft_forks']);
     expect(moveWidget(widgets, 'coin_news', 'gone')).toBe(widgets);
     expect(removeWidget(widgets, 'coin_news')).toEqual([{ widgetId: 'soft_forks', size: 'full' }]);
+  });
+
+  it('hides the chain widgets only under a full Coin News', () => {
+    expect(coverIds(defaultHomepage)).toEqual(['latest_transactions', 'latest_blocks', 'drivechain_activity', 'soft_forks']);
+    expect(coverIds([{ widgetId: 'coin_news', size: 'half' }, { widgetId: 'soft_forks' }])).toEqual([]);
+    expect(coverIds([{ widgetId: 'soft_forks' }])).toEqual([]);
   });
 
   it('groups the catalog for the library', () => {

@@ -83,7 +83,7 @@ test('a send links the transaction to the explorer', async ({ page }) => {
 
 test('a receive address opens in the explorer', async ({ page }) => {
   await signIn(page);
-  await page.goto('/receive');
+  await page.goto('/receive?view=addresses');
   await page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').first().click();
   const popup = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'View on mempool.space' }).click();

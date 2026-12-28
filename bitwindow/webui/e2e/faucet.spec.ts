@@ -46,7 +46,6 @@ test('Get Coins claims from the faucet and shows the txid', async ({ page }) => 
     }
   });
   await signIn(page);
-  await page.goto('/wallet');
 
   await page.getByRole('button', { name: 'Get Coins' }).click();
   const toast = page.getByRole('status').filter({ hasText: 'is on the way to your wallet' });
@@ -60,27 +59,24 @@ test('Get Coins claims from the faucet and shows the txid', async ({ page }) => 
   await noOverflow(page);
 });
 
-test('Get Coins shows the faucet error next to the button', async ({ page }) => {
+test('Get Coins shows the faucet error on the button', async ({ page }) => {
   await mockFaucet(page, () => ({
     status: 503,
     contentType: 'application/json',
     body: JSON.stringify({ code: 'unavailable', message: 'address already claimed' }),
   }));
   await signIn(page);
-  await page.goto('/wallet');
 
   await page.getByRole('button', { name: 'Get Coins' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Failed to claim' })).toHaveText(
-    'Failed to claim from faucet: address already claimed',
-  );
-  await expect(page.getByRole('button', { name: 'Get Coins' })).toBeEnabled();
+  const failed = page.getByRole('button', { name: 'Failed' });
+  await expect(failed).toBeEnabled();
+  await expect(page.getByTitle('Failed to claim from faucet: address already claimed')).toContainText('Failed');
   await noOverflow(page);
 });
 
-test('the wallet page has no Get Coins button without a faucet', async ({ page }) => {
+test('Home has no Get Coins button without a faucet', async ({ page }) => {
   await signIn(page);
-  await page.goto('/wallet');
-  await expect(page.getByRole('link', { name: 'Receive' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Receive' })).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(page.getByRole('button', { name: 'Get Coins' })).toHaveCount(0);
 });

@@ -1,13 +1,12 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, cx } from '@/components/ui';
 import type { EstimateNewsFeeResponse } from '@/gen/misc/v1/misc_pb';
 import { formatCoin, formatSubunits } from '@/lib/format';
-import { webLink } from '@/lib/news';
 import { useNetwork } from '@/lib/queries';
 
 /** Amounts in the coin and in its subunit, for the active network. */
@@ -147,51 +146,33 @@ export function Select<T extends string | number>({
   );
 }
 
-export function LinkButton({ children, onClick, className }: { children: ReactNode; onClick: () => void; className?: string }) {
-  return (
-    <button type="button" onClick={onClick} className={cx('text-ink-2 underline hover:text-ink', className)}>
-      {children}
-    </button>
-  );
-}
-
 const linkWarningOffKey = 'bitwindow.coinNews.linkWarningOff';
 
-/** Opens a link from a story. The first time, a warning shows the full address. */
-export function StoryLink({ link, className }: { link: URL; className?: string }) {
-  const [asking, setAsking] = useState(false);
-  const open = () => window.open(link.toString(), '_blank', 'noopener,noreferrer');
-  return (
-    <>
-      <button
-        type="button"
-        className={cx('min-w-0 truncate text-left text-ink underline hover:text-accent', className)}
-        onClick={() => (localStorage.getItem(linkWarningOffKey) === 'true' ? open() : setAsking(true))}
-      >
-        {link.toString()}
-      </button>
-      {asking && (
-        <LinkWarningDialog
-          link={link}
-          onClose={(openIt, off) => {
-            setAsking(false);
-            if (openIt) {
-              if (off) {
-                localStorage.setItem(linkWarningOffKey, 'true');
-              }
-              open();
-            }
-          }}
-        />
-      )}
-    </>
-  );
+function openLink(link: URL) {
+  window.open(link.toString(), '_blank', 'noopener,noreferrer');
 }
 
-function LinkWarningDialog({ link, onClose }: { link: URL; onClose: (open: boolean, off: boolean) => void }) {
+/** Opens a link from a story, or calls ask while the user still wants the warning. */
+export function openStoryLink(link: URL, ask: () => void) {
+  if (localStorage.getItem(linkWarningOffKey) === 'true') {
+    openLink(link);
+  } else {
+    ask();
+  }
+}
+
+/** The warning before a story link opens. It shows the full address. */
+export function StoryLinkWarning({ link, onClose }: { link: URL; onClose: () => void }) {
   const [off, setOff] = useState(false);
+  const open = () => {
+    if (off) {
+      localStorage.setItem(linkWarningOffKey, 'true');
+    }
+    openLink(link);
+    onClose();
+  };
   return (
-    <Dialog title="Open link?" className="w-[460px]" onClose={() => onClose(false, false)} onSubmit={() => onClose(false, false)}>
+    <Dialog title="Open link?" className="w-[460px]" onClose={onClose} onSubmit={onClose}>
       <div className="flex flex-col gap-1.5 text-[13px]">
         <div className="font-semibold">You clicked a link from a random crypto user.</div>
         <div>Read the address. Open it only if you trust it.</div>
@@ -202,20 +183,11 @@ function LinkWarningDialog({ link, onClose }: { link: URL; onClose: (open: boole
         Do not warn me again
       </label>
       <div className="flex justify-end gap-1.5">
-        <Button variant="secondary" onClick={() => onClose(true, off)}>
+        <Button variant="secondary" onClick={open}>
           Open link
         </Button>
         <Button type="submit">Cancel</Button>
       </div>
     </Dialog>
   );
-}
-
-/** A story or comment link, or the plain text when it is no web address. */
-export function LinkOrText({ url, className }: { url: string; className?: string }) {
-  const link = webLink(url);
-  if (link) {
-    return <StoryLink link={link} className={className} />;
-  }
-  return url ? <div className={cx('break-all text-ink-2 select-text', className)}>{url}</div> : null;
 }

@@ -1,29 +1,35 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ActivityCard, useL1Activity } from '@/components/activity-card';
 import { BlockExplorer } from '@/components/block-explorer';
-import { CoinNewsCard } from '@/components/coin-news';
+import { CoinNewsSection } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
 import { Dialog } from '@/components/dialog';
+import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
+import { useGetCoins } from '@/components/faucet';
 import { GraffitiCard } from '@/components/graffiti';
+import { HomePanelsProvider, useHomePanelState, useHomePanels } from '@/components/home-panels';
+import { HomeStatCards, LatestBlocksPanel, MempoolPanel } from '@/components/home-stats';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
 import { MempoolCard } from '@/components/mempool-card';
+import { useMiningStore } from '@/components/mining-store';
+import { Hero } from '@/components/modern/hero';
+import { Icon } from '@/components/modern/icon';
+import { Columns } from '@/components/modern/page';
+import { Action, ActionRow, Card, Row as ModernRow } from '@/components/modern/parts';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
-import {
-  ChainActivityCard,
-  DrivechainActivityCard,
-  DrivechainEventPanel,
-  FireplaceStrip,
-  QuoteBar,
-  SoftForksCard,
-} from '@/components/overview';
-import { SmallButton } from '@/components/settings-ui';
+import { useMoney } from '@/components/news-parts';
+import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
+import { useActivity } from '@/components/sidechain-activity';
 import { SidechainsCompact } from '@/components/sidechains';
 import { Button, cx, InlineError } from '@/components/ui';
-import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
+import { useWalletPanels } from '@/components/wallet-receipt';
 import {
   addWidget,
+  coverIds,
   currentSize,
   defaultHomepage,
   homepageRows,
@@ -39,26 +45,58 @@ import {
   type WidgetSize,
   widgetGroups,
 } from '@/lib/homepage';
-import { drivechainEventId } from '@/lib/overview';
-import { useDrivechainActivity } from '@/lib/overview-queries';
+import { walletPath } from '@/lib/l1';
+import { drivechainPath } from '@/lib/nav';
+import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
-
-type Drivechain = { selected: string | null; onSelect: (event: DrivechainEvent) => void };
+import { formatUsd } from '@/lib/price';
+import { useNetwork, useWallets } from '@/lib/queries';
+import quotes from '@/lib/quotes.json';
+import { sidechainsOnNetwork } from '@/lib/sidechains';
+import { timestampFilePath } from '@/lib/timestamps';
+import { withdrawalsOnTheWayIn } from '@/lib/wallet-activity';
+import { useWalletBalance } from '@/lib/wallet-hooks';
 
 const tableHeight = 'max-h-[440px] md:h-[440px]';
 const longPressMs = 300;
 const pressSlop = 8;
+const quoteId = 'quote_bar';
 
-function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain }) {
+/** The stories, the drivechain events and the state of the chain: the full Coin News widget of Home. */
+function HomeOverview() {
+  const router = useRouter();
+  const panels = useHomePanels();
+  const network = useNetwork();
+  const { ticker } = useMoney();
+  return (
+    <div className="flex flex-col pt-2">
+      <CoinNewsSection onSeeAll={() => router.push('/?view=news')} />
+      <div className="h-6" />
+      <DrivechainActivitySection
+        slot={null}
+        ticker={ticker}
+        onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
+        onSeeAll={sidechainsOnNetwork(network.id) ? () => router.push(drivechainPath) : null}
+      />
+      <div className="h-4" />
+      <HomeStatCards
+        onBlocks={() => panels.show((close) => <LatestBlocksPanel onClose={close} />)}
+        onMempool={() => panels.show((close) => <MempoolPanel onClose={close} />)}
+      />
+    </div>
+  );
+}
+
+function HomepageWidget({ id, size }: { id: string; size: WidgetSize }) {
   switch (id) {
     case 'quote_bar':
       return <QuoteBar />;
     case 'fireplace_stats':
       return <FireplaceStrip />;
     case 'coin_news':
-      return <CoinNewsCard className={tableHeight} />;
+      return size === 'full' ? <HomeOverview /> : <CoinNewsSection onSeeAll={() => window.location.assign('/?view=news')} />;
     case 'drivechain_activity':
-      return <DrivechainActivityCard className={tableHeight} selected={drivechain.selected} onSelect={drivechain.onSelect} />;
+      return <DrivechainWidget />;
     case 'chain_activity':
       return <ChainActivityCard className={tableHeight} />;
     case 'soft_forks':
@@ -88,10 +126,23 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
   }
 }
 
-function Preview({ id }: { id: string }) {
+function DrivechainWidget() {
+  const panels = useHomePanels();
+  const { ticker } = useMoney();
+  return (
+    <DrivechainActivitySection
+      slot={null}
+      ticker={ticker}
+      onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
+      onSeeAll={null}
+    />
+  );
+}
+
+function Preview({ id, size }: { id: string; size: WidgetSize }) {
   return (
     <div inert className="pointer-events-none grid min-w-0">
-      <HomepageWidget id={id} drivechain={{ selected: null, onSelect: () => {} }} />
+      <HomepageWidget id={id} size={size} />
     </div>
   );
 }
@@ -120,7 +171,7 @@ function Row({ entries, render }: { entries: WidgetEntry[]; render: (entry: Widg
   }
   const style = { '--homepage-cols': entries.map((e) => `minmax(0,${e.info.weight}fr)`).join(' ') } as CSSProperties;
   return (
-    <div style={style} className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-(--homepage-cols)">
+    <div style={style} className="grid shrink-0 grid-cols-1 gap-4 xl:grid-cols-(--homepage-cols)">
       {entries.map((e) => render(e, true))}
     </div>
   );
@@ -131,18 +182,33 @@ export function useHomepage(): WidgetConfig[] {
   return useSyncExternalStore(subscribeHomepage, readHomepage, () => defaultHomepage);
 }
 
-/** The homepage widgets. In edit mode the user drags, removes and adds widgets. */
-export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
+/** The homepage widgets. draft non-null is the edit mode: the user drags, removes and adds widgets. */
+export function HomepageView({
+  draft,
+  onDraft,
+  header,
+  footer,
+}: {
+  draft: WidgetConfig[] | null;
+  onDraft: (draft: WidgetConfig[] | null) => void;
+  header?: ReactNode;
+  footer?: ReactNode;
+}) {
   const phone = usePhone();
   const saved = useHomepage();
-  const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
   const [library, setLibrary] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const grab = useRef({ x: 0, y: 0, width: 0 });
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const widgets = draft ?? saved;
-  const rows = homepageRows(widgets, phone);
+  const hidden = new Set([...coverIds(widgets), ...(draft ? [] : [quoteId])]);
+  const rows = homepageRows(
+    widgets.filter((w) => !hidden.has(w.widgetId)),
+    phone,
+  );
 
   useEffect(() => {
     if (!dragged) {
@@ -158,8 +224,9 @@ export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
       place(e.clientX, e.clientY);
       const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-widget-id]');
       const id = target?.dataset.widgetId;
-      if (id && id !== dragged) {
-        setDraft((d) => (d ? moveWidget(d, dragged, id) : d));
+      const current = draftRef.current;
+      if (id && id !== dragged && current) {
+        onDraft(moveWidget(current, dragged, id));
       }
     };
     const end = () => setDragged(null);
@@ -174,7 +241,7 @@ export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
       window.removeEventListener('pointercancel', end);
       window.removeEventListener('touchmove', noScroll);
     };
-  }, [dragged]);
+  }, [dragged, onDraft]);
 
   const begin = (id: string, cell: HTMLElement, x: number, y: number) => {
     const box = cell.getBoundingClientRect();
@@ -200,13 +267,13 @@ export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
       return;
     }
     setSaveError(null);
-    setDraft(null);
+    onDraft(null);
   };
 
   const render = (entry: WidgetEntry, paired: boolean) => {
     const id = entry.info.id;
     if (!draft) {
-      return <HomepageWidget key={id} id={id} drivechain={drivechain} />;
+      return <HomepageWidget key={id} id={id} size={entry.size} />;
     }
     return (
       <EditableCell
@@ -215,25 +282,21 @@ export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
         dragging={dragged === id}
         paired={paired}
         onBegin={begin}
-        onRemove={() => setDraft((d) => (d ? removeWidget(d, id) : d))}
+        onRemove={() => onDraft(removeWidget(draft, id))}
       >
-        <HomepageWidget id={id} drivechain={drivechain} />
+        <HomepageWidget id={id} size={entry.size} />
       </EditableCell>
     );
   };
+  const draggedEntry = dragged ? rows.flat().find((e) => e.info.id === dragged) : undefined;
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      {!draft && header}
       {rows.map((entries) => (
         <Row key={entries.map((e) => e.info.id).join('+')} entries={entries} render={render} />
       ))}
-      {!draft && (
-        <div className="flex shrink-0 justify-center">
-          <SmallButton variant="secondary" onClick={() => setDraft([...saved])}>
-            Edit homepage
-          </SmallButton>
-        </div>
-      )}
+      {!draft && footer}
       {draft && (
         <div className="sticky -bottom-3 z-20 -mx-3 -mb-3 flex shrink-0 flex-col gap-2 border-t border-line bg-canvas px-3 py-2.5">
           {saveError && <InlineError>{saveError}</InlineError>}
@@ -245,13 +308,13 @@ export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
           </div>
         </div>
       )}
-      {dragged && (
+      {draggedEntry && (
         <div
           ref={feedback}
           inert
           className="pointer-events-none fixed top-0 left-0 z-50 grid origin-top-left rounded-card shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
         >
-          <HomepageWidget id={dragged} drivechain={{ selected: null, onSelect: () => {} }} />
+          <HomepageWidget id={draggedEntry.info.id} size={draggedEntry.size} />
         </div>
       )}
       {library && draft && (
@@ -259,13 +322,13 @@ export function HomepageView({ drivechain }: { drivechain: Drivechain }) {
           widgets={draft}
           phone={phone}
           onAdd={(id, size) => {
-            setDraft((d) => (d ? addWidget(d, id, size) : d));
+            onDraft(addWidget(draft, id, size));
             setLibrary(false);
           }}
           onClose={() => setLibrary(false)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -381,7 +444,7 @@ function WidgetLibrary({
         className="relative block min-w-0 text-left enabled:cursor-pointer"
       >
         <div className={cx(onHomepage && 'opacity-45')}>
-          <Preview id={info.id} />
+          <Preview id={info.id} size={info.sizes[info.sizes.length - 1]} />
         </div>
         <RoundBadge icon={onHomepage ? <CheckIcon size={14} /> : <PlusIcon size={14} />} light={onHomepage} />
       </button>
@@ -502,25 +565,170 @@ function WidgetSizeDialog({
         </div>
       )}
       <div className={cx(size === 'half' && 'sm:w-[calc(50%-8px)]')}>
-        <Preview id={info.id} />
+        <Preview id={info.id} size={size} />
       </div>
       <Button type="submit">{current === null ? 'Add' : 'Save'}</Button>
     </Dialog>
   );
 }
 
-/** The Overview page: the homepage widgets, and the panel of the selected drivechain event. */
-export function Overview() {
-  const phone = usePhone();
-  const { events } = useDrivechainActivity();
-  const [selected, setSelected] = useState<string | null>(null);
-  const event = events.find((e) => drivechainEventId(e) === selected) ?? null;
+/** The total of the wallet on L1 and Thunder. A tap opens Drivechain. */
+function AllChainsCard() {
+  const router = useRouter();
+  const { coin } = useMoney();
+  const l1 = useWalletBalance('l1');
+  const thunder = useWalletBalance('thunder');
+  const total = l1.data && (thunder.data || thunder.error) ? l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n) : null;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      <div className={cx('flex min-w-0 flex-1 flex-col gap-3', phone && event && 'hidden')}>
-        <HomepageView drivechain={{ selected, onSelect: (e) => setSelected(drivechainEventId(e)) }} />
-      </div>
-      {event && <DrivechainEventPanel key={selected} event={event} onClose={() => setSelected(null)} />}
+    <button
+      type="button"
+      onClick={() => router.push(drivechainPath)}
+      className="flex w-full items-center gap-3 rounded-[20px] bg-surface p-5 text-left hover:brightness-[0.98]"
+    >
+      <Icon name="layers" size={20} />
+      <span className="min-w-0 flex-1 truncate text-[16px]">All Chains</span>
+      <span className="shrink-0 text-[16px]">{total === null ? '-' : coin(total)}</span>
+      <Icon name="chevronRight" size={14} className="shrink-0 text-ink-2" />
+    </button>
+  );
+}
+
+/** The top of Home: the balance, the round actions and the total of every chain. */
+function HomeHero() {
+  const router = useRouter();
+  const network = useNetwork();
+  const { coin, subunits, ticker } = useMoney();
+  const balance = useWalletBalance('l1');
+  const wallets = useWallets();
+  const price = usePrice();
+  const moves = useActivity();
+  const coins = useGetCoins();
+  const miner = useMiningStore();
+  const sidechains = sidechainsOnNetwork(network.id);
+  const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
+  const error = balance.error ? balance.error.message : null;
+  const b = !noWallet && !error ? balance.data : undefined;
+  const arriving = withdrawalsOnTheWayIn(moves.items).reduce((sum, m) => sum + m.amountSats, 0n);
+  const usd = price.price && price.price.usd > 0 ? `${ticker.symbol} ${formatUsd(price.price.usd)}` : null;
+  return (
+    <Hero
+      balance={b ? coin(b.confirmedSats) : null}
+      placeholder={noWallet ? 'No wallet' : '-'}
+      loading={!noWallet && !error && !balance.data}
+      error={error}
+      other={b ? subunits(b.confirmedSats) : undefined}
+      price={usd}
+      notes={[
+        ...(b && b.pendingSats > 0n ? [`${coin(b.pendingSats)} unconfirmed`] : []),
+        ...(b && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
+      ]}
+      actions={
+        <ActionRow>
+          <Action icon="arrowUp" label="Send" onClick={() => router.push('/send')} />
+          <Action icon="arrowDown" label="Receive" onClick={() => router.push('/receive')} />
+          {sidechains && <Action icon="arrowRightLeft" label="Move" onClick={() => router.push(drivechainPath)} />}
+          {coins.shown && (
+            <div title={coins.error ?? undefined}>
+              <Action
+                icon="coins"
+                label={coins.error ? 'Failed' : 'Get Coins'}
+                loading={coins.claiming}
+                onClick={() => void coins.claim()}
+              />
+            </div>
+          )}
+          {miner.regtest && (
+            <div
+              title={miner.state.error ?? (miner.ready ? 'Mine one block to your wallet' : 'Waiting for the enforcer')}
+            >
+              <Action
+                icon="pickaxe"
+                label={miner.state.error ? 'Failed' : 'New Block'}
+                loading={miner.state.mining}
+                onClick={miner.ready && !miner.state.mining ? miner.requestBlock : null}
+              />
+            </div>
+          )}
+        </ActionRow>
+      }
+      footer={sidechains && !noWallet ? <AllChainsCard /> : undefined}
+    />
+  );
+}
+
+const quoteInterval = 5 * 60_000;
+
+/** A quote under the last card. It goes to the next quote every 5 minutes. */
+function HomeQuote() {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setIndex((index + 1) % quotes.length), quoteInterval);
+    return () => clearTimeout(timer);
+  }, [index]);
+  const quote = quotes[index];
+  return (
+    <figure className="flex flex-col items-center gap-1 py-5 text-center text-[14px] leading-[1.25] text-ink-2">
+      <blockquote className="line-clamp-3">{`“${quote.quote}”`}</blockquote>
+      <figcaption>{quote.author}</figcaption>
+    </figure>
+  );
+}
+
+/** The last card of Home, and the quote under it. */
+function HomeFooter({ quote, onEdit }: { quote: boolean; onEdit: () => void }) {
+  const router = useRouter();
+  return (
+    <div className="flex flex-col">
+      <Card title="Other Actions">
+        <ModernRow icon="iconPen" title="Edit Home Page" subtitle="Choose cards and order" chevron onClick={onEdit} />
+        <ModernRow icon="clipboardPaste" title="Write a Check" chevron onClick={() => router.push('/checks')} />
+        <ModernRow icon="clock" title="Timestamp File(s)" chevron onClick={() => router.push(timestampFilePath)} />
+      </Card>
+      {quote && <HomeQuote />}
     </div>
+  );
+}
+
+/** The Home page of L1: the balance, the widgets of the user, and the last activity beside them. panel shows in the right column. */
+export function Home({ panel }: { panel?: ReactNode }) {
+  const router = useRouter();
+  const state = useHomePanelState();
+  const saved = useHomepage();
+  const wallets = useWallets();
+  const activity = useL1Activity();
+  const receipts = useWalletPanels(activity.entries, activity.walletId);
+  const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
+  const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
+  const widgets = draft ?? saved;
+  const open = (render: Parameters<typeof state.panels.show>[0]) => {
+    receipts.close();
+    state.panels.show(render);
+  };
+  return (
+    <HomePanelsProvider value={{ ...state.panels, show: open }}>
+      <Columns
+        side={
+          draft || noWallet ? undefined : (
+            <ActivityCard
+              onOpen={(entry) => {
+                state.close();
+                receipts.open(entry);
+              }}
+              onSeeAll={() => router.push(walletPath)}
+            />
+          )
+        }
+        panel={panel ?? receipts.panel ?? state.panel}
+      >
+        <HomepageView
+          draft={draft}
+          onDraft={setDraft}
+          header={<HomeHero />}
+          footer={<HomeFooter quote={widgets.some((w) => w.widgetId === quoteId)} onEdit={() => setDraft([...saved])} />}
+        />
+      </Columns>
+      {state.dialog}
+      {receipts.dialog}
+    </HomePanelsProvider>
   );
 }

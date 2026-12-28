@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { bookLabel, SaveToBookPanel } from '@/components/address-book';
+import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { AmountField, FieldButton, FieldRow } from '@/components/modern/field';
-import { Columns, Panel, useBack } from '@/components/modern/page';
+import { Panel, useBack } from '@/components/modern/page';
 import {
   Amount,
   Button,
@@ -18,9 +19,9 @@ import {
   Empty,
   FormError,
   GroupTitle,
-  Link as TextLink,
   Row,
   SumRow,
+  Link as TextLink,
   ValueRow,
 } from '@/components/modern/parts';
 import { useNotifyTx } from '@/components/notifications';
@@ -687,5 +688,5 @@ function SentPanel({ sent, unit, onClose }: { sent: Sent; unit: string; onClose:
 /** The Send page: the Send panel in the right column. */
 export function SendPage() {
   const back = useBack();
-  return <Columns panel={<SendPanel onClose={back} />}>{null}</Columns>;
+  return <Home panel={<SendPanel onClose={back} />} />;
 }

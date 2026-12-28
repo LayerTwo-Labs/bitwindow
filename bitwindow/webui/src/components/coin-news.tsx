@@ -1,31 +1,36 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { CaretDownIcon } from '@/components/icons';
-import { BroadcastNewsDialog } from '@/components/news-broadcast';
+import { type ReactNode, useEffect, useState } from 'react';
+import { HomePanelsProvider, useHomePanelState, useHomePanels } from '@/components/home-panels';
+import { ListCard, type MenuItem, ToolPage } from '@/components/modern/page';
+import { Amount, CardError, Empty, Link, PillTabs, RoundButton, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { BroadcastNewsPanel } from '@/components/news-broadcast';
 import { useMoney } from '@/components/news-parts';
-import { StoryDialog } from '@/components/news-story';
-import { ManageTopicsDialog } from '@/components/news-topics';
-import { Button, Card, cx, DotsMenu, InlineError, RowMenu } from '@/components/ui';
+import { StoryPanel } from '@/components/news-story';
+import { cx } from '@/components/ui';
 import type { CoinNews, Topic } from '@/gen/misc/v1/misc_pb';
-import { formatTime } from '@/lib/format';
+import { groupThousands } from '@/lib/format';
 import {
   decodeHiddenTopics,
   noStoriesText,
   shownTopics,
   storyKey,
+  storyMeta,
   storyTime,
   toggleHidden,
-  topicItemLabel,
   topicLabel,
-  truncateHeadline,
+  webLink,
 } from '@/lib/news';
 import { useNews } from '@/lib/overview-queries';
-import { usePhone } from '@/lib/phone';
+import { eventTime } from '@/lib/wallet-activity';
 
 const hiddenTopicsKey = 'bitwindow.coinNews.hiddenTopics';
+const readStoriesKey = 'bitwindow.coinNews.readStories';
+const tabKey = 'bitwindow.coinNews.tab';
+const readLimit = 1000;
+const loadingText = 'Waiting for backend to boot and for it to load coin news..';
 
-/** The topics that the Coin News card hides. A new topic shows. */
+/** The topics that Coin News hides. A new topic shows. */
 function useHiddenTopics() {
   const [hidden, setHidden] = useState<string[]>([]);
   useEffect(() => setHidden(decodeHiddenTopics(localStorage.getItem(hiddenTopicsKey))), []);
@@ -37,237 +42,285 @@ function useHiddenTopics() {
   return { hidden, toggle };
 }
 
-type Dialogs = { kind: 'story'; key: string } | { kind: 'broadcast'; topic: string | null } | { kind: 'topics' } | null;
+/** The keys of the stories that the user opened. */
+function useReadStories() {
+  const [read, setRead] = useState<string[]>([]);
+  useEffect(() => setRead(decodeHiddenTopics(localStorage.getItem(readStoriesKey))), []);
+  const add = (key: string) => {
+    const next = [...read.filter((k) => k !== key), key].slice(-readLimit);
+    setRead(next);
+    localStorage.setItem(readStoriesKey, JSON.stringify(next));
+  };
+  return { read, add };
+}
 
-/** On-chain news ranked by fee, within the retention of each topic. */
-export function CoinNewsCard({ className }: { className?: string }) {
+/** "12 min ago", "6 h ago", then the day. */
+export function storyAge(story: CoinNews, now: Date): string {
+  return storyTime(story, (time) => {
+    const minutes = Math.floor((now.getTime() - time.getTime()) / 60_000);
+    if (minutes < 1) {
+      return 'Now';
+    }
+    if (minutes < 60) {
+      return `${minutes} min ago`;
+    }
+    if (minutes < 24 * 60) {
+      return `${Math.floor(minutes / 60)} h ago`;
+    }
+    return eventTime(time, now);
+  });
+}
+
+/** The current stories of the topics that the user shows. */
+function useShownNews() {
   const news = useNews();
-  const phone = usePhone();
   const { hidden, toggle } = useHiddenTopics();
-  const [dialog, setDialog] = useState<Dialogs>(null);
   const selected = shownTopics(news.topics, hidden);
-  const entries = news.news.filter((n) => !n.outdated && selected.includes(n.topic));
   const label = (id: string) => {
     const topic = news.topics.find((t) => t.topic === id);
     return topic ? topicLabel(topic, news.topics) : id;
   };
-  const emptyText = noStoriesText(news.news, news.topics, selected, news.read);
-  const open = (story: CoinNews) => setDialog({ kind: 'story', key: storyKey(story) });
-  const manageTopics = () => setDialog({ kind: 'topics' });
+  return {
+    news,
+    selected,
+    toggle,
+    label,
+    entries: news.news.filter((n) => !n.outdated && selected.includes(n.topic)),
+    broadcastTopic: selected.length === 1 ? selected[0] : null,
+  };
+}
 
-  let body: React.ReactNode;
-  if (news.loading) {
-    body = <div className="py-4 text-[13px] text-ink-2">Waiting for backend to boot and for it to load coin news..</div>;
-  } else if (news.noTopics) {
-    body = (
-      <div className="flex flex-col items-center gap-2.5 py-4">
-        <div className="text-[13px] text-ink-2">No news topics</div>
-        <Button variant="secondary" onClick={manageTopics}>
-          Manage Topics
-        </Button>
-      </div>
-    );
-  } else if (entries.length === 0) {
-    body = <div className="py-4 text-center text-[13px] text-ink-2">{emptyText}</div>;
-  } else if (phone) {
-    body = entries.map((entry) => (
-      <button
-        key={storyKey(entry)}
-        type="button"
-        onClick={() => open(entry)}
-        className="flex w-full items-center gap-3 border-b border-sunken px-2 py-2.5 text-left"
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[13px] font-semibold break-words">{truncateHeadline(entry.headline)}</span>
-          <span className="text-[12px] text-ink-2">{`${storyTime(entry, formatTime)} · ${label(entry.topic)}`}</span>
-        </div>
-        <StoryFee entry={entry} />
-      </button>
-    ));
-  } else {
-    body = <StoryTable entries={entries} label={label} onOpen={open} />;
-  }
-
+function TopicLetter({ topic }: { topic: string }) {
   return (
-    <Card className={cx('flex min-h-0 min-w-0 flex-col', className)}>
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
-        <h2
-          className="order-1 flex-1 text-[16px] font-semibold whitespace-nowrap"
-          title="On-chain news ranked by fee, within each topic's retention window"
-        >
-          Coin News
-        </h2>
-        <div className="order-3 flex basis-full items-center gap-2 sm:order-2 sm:basis-auto">
-          {news.topics.length > 0 && (
-            <TopicsMenu topics={news.topics} selected={selected} onToggle={toggle} onManage={manageTopics} />
-          )}
-          <Button
-            variant="secondary"
-            className="h-8 px-3"
-            disabled={news.topics.length === 0}
-            onClick={() => setDialog({ kind: 'broadcast', topic: selected.length === 1 ? selected[0] : null })}
-          >
-            Broadcast News
-          </Button>
-        </div>
-        <div className="order-2 sm:order-3">
-          <DotsMenu label="Coin News menu" items={[{ label: 'Manage Topics', onSelect: manageTopics }]} />
-        </div>
-      </div>
-      {news.readError && (
-        <div className="px-4 pb-2">
-          <InlineError>{news.readError}</InlineError>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto px-2 pb-2">{body}</div>
-      {dialog?.kind === 'story' && <StoryDialog storyKey={dialog.key} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'broadcast' && (
-        <BroadcastNewsDialog topic={dialog.topic} onClose={() => setDialog(null)} onManageTopics={manageTopics} />
-      )}
-      {dialog?.kind === 'topics' && <ManageTopicsDialog onClose={() => setDialog(null)} />}
-    </Card>
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-canvas text-[14px] font-medium">
+      {topic.slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 
-function StoryFee({ entry }: { entry: CoinNews }) {
-  const { coin } = useMoney();
-  return <span className="shrink-0 text-[13px] font-semibold">{coin(entry.feeSats)}</span>;
+/** One story: its topic, its age and its headline. */
+function StoryCard({ story, topic, onOpen }: { story: CoinNews; topic: string; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className="flex flex-col rounded-[20px] bg-surface p-4 text-left hover:brightness-[0.98]">
+      <span className="flex items-center gap-2.5">
+        <TopicLetter topic={topic} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[14px] font-medium">{topic}</span>
+          <span className="text-[13px] text-ink-2">{storyAge(story, new Date())}</span>
+        </span>
+      </span>
+      <span className="mt-3 line-clamp-2 text-[16px] leading-[1.25] font-medium">{story.headline}</span>
+    </button>
+  );
 }
 
-const storyColumns = 'grid grid-cols-[130px_110px_120px_minmax(0,1fr)_30px] items-center gap-x-3';
-
-function StoryTable({ entries, label, onOpen }: { entries: CoinNews[]; label: (topic: string) => string; onOpen: (story: CoinNews) => void }) {
-  const { coin } = useMoney();
+function NoNewsTopics({ onManage }: { onManage: () => void }) {
   return (
-    <div role="table" aria-label="Coin News" className="flex flex-col">
-      <div role="row" className={cx(storyColumns, 'sticky top-0 z-10 h-[30px] border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2')}>
-        <span>Fees</span>
-        <span>Time</span>
-        <span>Topic</span>
-        <span>Headline</span>
-        <span />
-      </div>
-      {entries.map((entry) => {
-        const headline = truncateHeadline(entry.headline);
-        return (
-          <div
-            key={storyKey(entry)}
-            role="row"
-            tabIndex={0}
-            onClick={() => onOpen(entry)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onOpen(entry);
-              }
-            }}
-            className={cx(storyColumns, 'h-[40px] shrink-0 cursor-pointer border-b border-sunken px-[10px] outline-none hover:bg-canvas focus-visible:bg-canvas')}
-          >
-            <span className="text-[13px] whitespace-nowrap">{coin(entry.feeSats)}</span>
-            <span className="text-[13px] whitespace-nowrap">{storyTime(entry, formatTime)}</span>
-            <span className="justify-self-start truncate rounded-small bg-chip px-[10px] py-0.5 text-[12px] font-semibold">
-              {label(entry.topic)}
-            </span>
-            <span className="truncate text-[13px]" title={entry.headline}>
-              {headline}
-            </span>
-            <RowMenu label="Story menu" items={[{ label: 'Show Details', onSelect: () => onOpen(entry) }]} />
-          </div>
-        );
-      })}
+    <div className="flex flex-col items-center">
+      <Empty>No news topics</Empty>
+      <Link label="Manage Topics" onClick={onManage} />
     </div>
   );
 }
 
-/** Selects the topics that the card shows. */
-function TopicsMenu({
-  topics,
-  selected,
-  onToggle,
-  onManage,
-}: {
-  topics: Topic[];
-  selected: string[];
-  onToggle: (topic: string) => void;
-  onManage: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-  const needle = search.trim().toLowerCase();
-  const shown = topics.filter((t) => !needle || topicItemLabel(t, topics).toLowerCase().includes(needle));
+/** Opens the story of key in the right column. */
+function useOpenStory(onRead: (key: string) => void) {
+  const panels = useHomePanels();
+  return (key: string) => {
+    onRead(key);
+    panels.show((close) => <StoryPanel key={key} storyKey={key} onClose={close} />);
+  };
+}
+
+/** Opens Broadcast News on topic in the right column. */
+function useOpenBroadcast() {
+  const panels = useHomePanels();
+  return (topic: string | null) =>
+    panels.show((close) => (
+      <BroadcastNewsPanel key={`broadcast:${topic}`} topic={topic} onClose={close} onManageTopics={panels.manageTopics} />
+    ));
+}
+
+/** The heading and the newest stories of the topics of the user, for Home. */
+export function CoinNewsSection({ onSeeAll }: { onSeeAll: () => void }) {
+  const { news, entries, label, broadcastTopic, selected } = useShownNews();
+  const panels = useHomePanels();
+  const { add } = useReadStories();
+  const open = useOpenStory(add);
+  const broadcast = useOpenBroadcast();
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label="Your Topics"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-8 items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold"
-      >
-        {selected.length === 1 ? '1 topic' : `${selected.length} topics`}
-        <CaretDownIcon size={12} className="text-ink-2" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute top-full right-0 z-30 mt-1 flex max-h-[calc(100dvh-8rem)] w-[260px] max-w-[calc(100vw-32px)] flex-col rounded-card border border-line bg-surface py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
-        >
-          <input
-            aria-label="Search topics"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Your Topics"
-            spellCheck={false}
-            className="mx-2 mb-1 h-8 rounded-control bg-sunken px-[10px] text-[16px] outline-none sm:text-[13px]"
-          />
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {shown.map((topic) => (
-              <button
-                key={topic.topic}
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={selected.includes(topic.topic)}
-                onClick={() => onToggle(topic.topic)}
-                className="flex w-full items-center gap-2 px-3 py-[7px] text-left text-[13px] hover:bg-canvas"
-              >
-                <input type="checkbox" readOnly tabIndex={-1} checked={selected.includes(topic.topic)} className="pointer-events-none" />
-                <span className="truncate">{topicItemLabel(topic, topics)}</span>
-              </button>
+    <section aria-label="Coin News" className="flex flex-col @container">
+      <SectionHead
+        title="Coin News"
+        actions={
+          <>
+            <Link label="Broadcast News" onClick={news.topics.length === 0 ? null : () => broadcast(broadcastTopic)} />
+            <Link label="See all ›" onClick={onSeeAll} />
+          </>
+        }
+      />
+      <div className="mt-3 flex flex-col gap-3">
+        <CardError error={news.readError} />
+        {news.noTopics ? (
+          <div className="rounded-[20px] bg-surface p-5">
+            <NoNewsTopics onManage={panels.manageTopics} />
+          </div>
+        ) : news.loading ? (
+          <div className="rounded-[20px] bg-surface p-5">
+            <SkeletonRows label={loadingText} count={1} />
+          </div>
+        ) : entries.length === 0 ? (
+          <div className="rounded-[20px] bg-surface p-5">
+            <Empty>{noStoriesText(news.news, news.topics, selected, news.read)}</Empty>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 @min-[700px]:grid-cols-3">
+            {entries.slice(0, 3).map((story, i) => (
+              <div key={storyKey(story)} className={cx(i === 2 && 'hidden @min-[700px]:grid')}>
+                <StoryCard story={story} topic={label(story.topic)} onOpen={() => open(storyKey(story))} />
+              </div>
             ))}
           </div>
-          <div className="mt-1 border-t border-line pt-1">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onManage();
-              }}
-              className="flex w-full px-3 py-[7px] text-left text-[13px] hover:bg-canvas"
-            >
-              Manage Topics
-            </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function StoryRow({
+  story,
+  topic,
+  read,
+  onOpen,
+}: {
+  story: CoinNews;
+  topic: string | null;
+  read: boolean;
+  onOpen: () => void;
+}) {
+  const { ticker } = useMoney();
+  const host = webLink(story.url)?.host;
+  return (
+    <Row
+      icon="bookOpen"
+      accent={story.pending}
+      title={story.headline}
+      titleClassName={read ? 'text-ink-2' : undefined}
+      subtitle={[storyMeta(story, topic, storyAge(story, new Date())), host].filter(Boolean).join(' · ')}
+      trailing={<Amount value={groupThousands(story.feeSats)} detail={ticker.subunit} />}
+      chevron
+      onClick={onOpen}
+    />
+  );
+}
+
+/** "Last 7 Days", when each of topics keeps its stories for the same time. */
+function periodText(topics: Topic[]): string | null {
+  const days = new Set(topics.map((t) => t.retentionDays));
+  if (days.size !== 1) {
+    return null;
+  }
+  const [only] = days;
+  return only <= 0 ? null : only === 1 ? 'Last Day' : `Last ${only} Days`;
+}
+
+/** Every current story of the topics that the user shows, with a search and a tab for each topic. */
+export function CoinNewsPage() {
+  const state = useHomePanelState();
+  return (
+    <HomePanelsProvider value={state.panels}>
+      <CoinNewsList panel={state.panel} />
+      {state.dialog}
+    </HomePanelsProvider>
+  );
+}
+
+function CoinNewsList({ panel }: { panel: ReactNode }) {
+  const { news, selected, toggle, label } = useShownNews();
+  const panels = useHomePanels();
+  const { read, add } = useReadStories();
+  const open = useOpenStory(add);
+  const broadcast = useOpenBroadcast();
+  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState('');
+  useEffect(() => setTab(localStorage.getItem(tabKey) ?? ''), []);
+  const pick = (topic: string) => {
+    setTab(topic);
+    localStorage.setItem(tabKey, topic);
+  };
+  const shown = news.topics.filter((t) => selected.includes(t.topic));
+  const topic = shown.find((t) => t.topic === tab) ?? null;
+  const needle = query.trim().toLowerCase();
+  const stories = news.news.filter(
+    (s) =>
+      !s.outdated &&
+      selected.includes(s.topic) &&
+      (topic === null || s.topic === topic.topic) &&
+      `${s.headline}\n${s.content}\n${s.url}`.toLowerCase().includes(needle),
+  );
+  const ids = topic ? [topic.topic] : shown.map((t) => t.topic);
+  const empty =
+    needle !== '' && news.read && ids.length > 0
+      ? `No stories match "${query.trim()}".`
+      : noStoriesText(news.news, news.topics, ids, news.read);
+  const period = periodText(topic ? [topic] : shown);
+  const filter: MenuItem[] = [
+    ...news.topics.map((t) => ({
+      label: `${selected.includes(t.topic) ? 'Hide' : 'Show'} ${topicLabel(t, news.topics)}`,
+      onSelect: () => toggle(t.topic),
+    })),
+    { label: 'Manage Topics', onSelect: panels.manageTopics },
+  ];
+  return (
+    <ToolPage
+      title="Coin News"
+      search={{ query, onQuery: setQuery, placeholder: 'Search coin news...' }}
+      filter={filter}
+      actions={
+        <RoundButton
+          icon="plus"
+          label="Broadcast News"
+          onClick={news.topics.length === 0 ? null : () => broadcast(topic?.topic ?? (selected.length === 1 ? selected[0] : null))}
+        />
+      }
+      tabs={
+        shown.length > 0 ? (
+          <PillTabs
+            onCard={false}
+            tabs={[{ id: '', label: 'All' }, ...shown.map((t) => ({ id: t.topic, label: topicLabel(t, news.topics) }))]}
+            selected={topic?.topic ?? ''}
+            onChange={pick}
+          />
+        ) : undefined
+      }
+      panel={panel}
+    >
+      {news.noTopics ? (
+        <>
+          <CardError error={news.readError} />
+          <div className="rounded-[20px] bg-surface p-5">
+            <NoNewsTopics onManage={panels.manageTopics} />
           </div>
-        </div>
+        </>
+      ) : (
+        <ListCard
+          title={topic ? topicLabel(topic, news.topics) : 'All Stories'}
+          trailing={period && <span className="text-[14px]">{period}</span>}
+          error={news.readError}
+          loading={news.loading ? loadingText : null}
+          empty={empty}
+        >
+          {stories.map((s) => (
+            <StoryRow
+              key={storyKey(s)}
+              story={s}
+              topic={topic ? null : label(s.topic)}
+              read={read.includes(storyKey(s))}
+              onOpen={() => open(storyKey(s))}
+            />
+          ))}
+        </ListCard>
       )}
-    </div>
+    </ToolPage>
   );
 }

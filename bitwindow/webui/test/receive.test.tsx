@@ -2,7 +2,8 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReceivePage } from '@/components/receive';
 import { addressTypeText, sortReceiveAddresses } from '@/lib/receive';
 import {
@@ -21,11 +22,14 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
 
+const nav = vi.hoisted(() => ({ params: '', push: vi.fn() }));
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/receive',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.params),
 }));
+vi.mock('@/components/homepage', () => ({ Home: ({ panel }: { panel: ReactNode }) => <div>{panel}</div> }));
 
 const writeText = vi.fn(async (_text: string) => {});
 Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
@@ -215,6 +219,12 @@ describe('ReceivePanel', () => {
     expect(within(panel('Payment Request')).queryByRole('alert')).toBeNull();
   });
 
+  it('opens the Addresses list', async () => {
+    setup();
+    fireEvent.click(await within(panel('Receive')).findByRole('button', { name: /^Addresses/ }));
+    expect(nav.push).toHaveBeenCalledWith('/receive?view=addresses');
+  });
+
   it('shows the payment code', async () => {
     setup();
     await waitFor(() => expect(qrText()).toBeTruthy());
@@ -225,6 +235,13 @@ describe('ReceivePanel', () => {
 });
 
 describe('Addresses', () => {
+  beforeEach(() => {
+    nav.params = 'view=addresses';
+  });
+  afterEach(() => {
+    nav.params = '';
+  });
+
   it('lists the addresses with a used one first, and opens one in the panel', async () => {
     setup();
     const list = await screen.findByRole('list', { name: 'Addresses' });

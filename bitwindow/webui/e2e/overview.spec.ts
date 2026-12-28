@@ -25,20 +25,19 @@ async function openOverview(page: Page) {
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
-test('the overview shows the stats, the news and the chain', async ({ page }) => {
+test('Home shows the balance, the news and the chain', async ({ page }) => {
   await openOverview(page);
-  await expect(page.getByText('ECX Price')).toBeVisible();
-  await expect(page.getByText(/^(Last updated .+ ago|Could not read.*|Never updated)$/)).toBeVisible();
-  await expect(page.getByText('New transactions')).toBeVisible();
-  await expect(page.getByText('Number of blocks')).toBeVisible();
-  await expect(page.getByText(/^\d+$/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Receive', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Your Topics' })).toHaveText(/\d+ topics?/);
   await expect(page.getByRole('heading', { name: 'Drivechain Activity' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Latest Chain Activity' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Latest Chain Activity' }).getByText(/^Block \d+$/).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
-  await expect(page.getByText('BIP300301', { exact: true })).toBeVisible();
+  for (const card of ['Latest Block', 'Mempool', 'Deniability', 'Soft Forks']) {
+    await expect(page.getByRole('button', { name: new RegExp(`^${card}`) })).toBeVisible();
+  }
+  await page.getByRole('button', { name: /^Latest Block/ }).click();
+  const blocks = page.getByRole('region', { name: 'Latest Blocks' });
+  await expect(blocks.getByRole('button', { name: /^\d[\d ]*/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other Actions' })).toBeVisible();
 });
 
 const moreOrder = [
@@ -71,7 +70,7 @@ const moreOrder = [
   'Sign out',
 ];
 
-test('the news is the L1 home and the wallet tab has the balance', async ({ page }) => {
+test('the news is the L1 home and the Activity tab opens from the nav', async ({ page }) => {
   await openOverview(page);
   if (isPhone(page)) {
     const tabs = page.getByRole('navigation', { name: 'Tabs' });
@@ -80,15 +79,19 @@ test('the news is the L1 home and the wallet tab has the balance', async ({ page
     const nav = page.getByRole('navigation', { name: 'Chains' });
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   }
-  await openTab(page, 'Activity');
-  await expect(page).toHaveURL(/\/wallet$/);
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page).toHaveURL(/\/send$/);
   await page.goBack();
-  await page.getByRole('link', { name: 'Receive', exact: true }).click();
+  await page.getByRole('button', { name: 'Receive', exact: true }).click();
   await expect(page).toHaveURL(/\/receive$/);
+  await page.goBack();
+  await openTab(page, 'Activity');
+  await expect(page).toHaveURL(/\/wallet$/);
+  await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
+  if (!isPhone(page)) {
+    await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
   await openTab(page, 'Home');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
@@ -114,32 +117,35 @@ test('a story and a comment go out', async ({ page }) => {
   await openOverview(page);
   const headline = `Web story ${Date.now()}`;
   await page.getByRole('button', { name: 'Broadcast News' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Broadcast News' });
-  await expect(dialog.getByLabel('Topic')).not.toHaveValue('');
-  await dialog.getByLabel('Message (highlighted = headline)').fill(`${headline}\nThe body of the story.`);
-  await expect(dialog.getByText(/^Network fee: ≈ /)).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Broadcast News' });
+  await expect(panel.getByText('Select a Topic')).toHaveCount(0);
+  await panel.getByLabel('Message').fill(`${headline}\nThe body of the story.`);
+  await expect(panel.getByPlaceholder(/^≈ /)).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Broadcast', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await panel.getByRole('button', { name: 'Broadcast', exact: true }).click();
+  await expect(panel).toBeHidden();
   mineBlock();
 
   const story = page.getByText(headline, { exact: true }).first();
   await expect(story).toBeVisible({ timeout: 30_000 });
   await story.click();
-  const storyDialog = page.getByRole('dialog', { name: 'Coin News' });
-  await expect(storyDialog.getByText('The body of the story.')).toBeVisible();
-  await expect(storyDialog.getByText('Comments (0)')).toBeVisible();
-  await expect(storyDialog.getByLabel('Comment')).toBeVisible({ timeout: 30_000 });
-  await storyDialog.getByLabel('Comment').fill('A web comment');
-  await storyDialog.getByRole('button', { name: 'Comment', exact: true }).click();
-  await expect(storyDialog.getByText('Comments (1)')).toBeVisible({ timeout: 30_000 });
-  await expect(storyDialog.getByLabel('Comment')).toHaveValue('', { timeout: 30_000 });
-  await expect(storyDialog.getByText('A web comment')).toBeVisible();
+  const storyPanel = page.getByRole('region', { name: 'Story' });
+  await expect(storyPanel.getByText('The body of the story.')).toBeVisible();
+  await expect(storyPanel.getByText('Comments (0)')).toBeVisible();
+  const comment = storyPanel.getByPlaceholder('Comment');
+  await expect(comment).toBeVisible({ timeout: 30_000 });
+  await comment.fill('A web comment');
+  await storyPanel.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(storyPanel.getByText('Comments (1)')).toBeVisible({ timeout: 30_000 });
+  await expect(comment).toHaveValue('', { timeout: 30_000 });
+  await expect(storyPanel.getByText('A web comment')).toBeVisible();
 });
 
 test('manage topics lists the topics on the chain', async ({ page }) => {
   await openOverview(page);
-  await page.getByRole('button', { name: 'Coin News menu' }).click();
+  await page.getByRole('region', { name: 'Coin News' }).getByRole('button', { name: 'See all ›' }).click();
+  await expect(page).toHaveURL(/\?view=news$/);
+  await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('menuitem', { name: 'Manage Topics' }).click();
   const dialog = page.getByRole('dialog', { name: 'Manage News Subscriptions' });
   await expect(dialog.getByRole('table', { name: 'Your Topics' }).getByText('US Weekly')).toBeVisible();

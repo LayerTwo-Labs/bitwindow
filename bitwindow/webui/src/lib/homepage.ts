@@ -48,12 +48,20 @@ const catalog = new Map(widgetCatalog.map((w) => [w.id, w]));
 
 export const defaultHomepage: WidgetConfig[] = [
   { widgetId: 'quote_bar' },
-  { widgetId: 'fireplace_stats' },
-  { widgetId: 'coin_news' },
-  { widgetId: 'drivechain_activity' },
-  { widgetId: 'chain_activity' },
+  { widgetId: 'coin_news', size: 'full' },
+  { widgetId: 'latest_transactions' },
+  { widgetId: 'latest_blocks' },
   { widgetId: 'soft_forks' },
 ];
+
+const coinNewsCovers = ['latest_transactions', 'latest_blocks', 'drivechain_activity', 'soft_forks'];
+
+/** The widgets that another widget on the homepage shows inside it: the full Coin News holds the chain widgets. */
+export function coverIds(widgets: WidgetConfig[]): string[] {
+  const news = widgets.find((w) => w.widgetId === 'coin_news');
+  const info = catalog.get('coin_news');
+  return news && info && sizeOf(info, news) === 'full' ? coinNewsCovers : [];
+}
 
 export const sizeLabel: Record<WidgetSize, string> = { bar: 'Bar', half: 'Half Width', full: 'Full Width' };
 
