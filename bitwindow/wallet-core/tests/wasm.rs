@@ -115,7 +115,7 @@ fn l1_send_and_deposit_sign() {
     .unwrap();
     let outputs: Array = get(&get(&built, "preview"), "outputs").unchecked_into();
     let treasury = Uint8Array::new(&get(&outputs.get(0), "scriptPubkey")).to_vec();
-    assert_eq!(treasury, [0xb4, 0x01, 9, 0x51]);
+    assert_eq!(treasury, [0xb7, 0x01, 9, 0x51]);
     assert!(get(&outputs.get(1), "address").is_undefined());
     let psbt = Uint8Array::new(&get(&built, "psbt")).to_vec();
     sign_l1(&psbt, &seed(), prev_txs).unwrap();
