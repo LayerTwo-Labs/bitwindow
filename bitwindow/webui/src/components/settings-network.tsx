@@ -4,19 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useSettingsPage } from '@/components/settings';
+import { ConfirmPanel } from '@/components/modern/ask';
+import { Field, FieldButton, FieldPair, Fields, Select } from '@/components/modern/field';
+import { Panel } from '@/components/modern/page';
+import { CardError, FormError, Link, Button as ModernButton, Row, SwitchRow } from '@/components/modern/parts';
+import { useSettingsAsk, useSettingsPage } from '@/components/settings';
 import { DataDirFields } from '@/components/settings-node-mode';
-import { Dialog } from '@/components/dialog';
-import {
-  ConfirmDialog,
-  Select,
-  SettingsGroup,
-  SettingsRow,
-  SmallButton,
-  StepPage,
-  Toggle,
-} from '@/components/settings-ui';
-import { Button, DotsMenu, FieldLabel, InlineError, TextInput } from '@/components/ui';
+import { SettingsGroup, StepPage } from '@/components/settings-ui';
+import { Button, InlineError } from '@/components/ui';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService, type NetworkOption } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -252,7 +247,7 @@ export function L1RestartPage({ reason }: { reason: string }) {
 }
 
 /** Asks for a new data directory path, then saves the path. */
-function DataDirDialog({
+function DataDirPanel({
   network,
   current,
   onClose,
@@ -289,86 +284,86 @@ function DataDirDialog({
     onSaved();
   };
   return (
-    <Dialog title="Change data directory" onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[480px]">
-      <p className="text-[13px] text-ink-2">The folder on the node where Bitcoin Core writes chain data. It must exist and be writable.</p>
-      <div>
-        <FieldLabel htmlFor="data-dir-path">Data directory</FieldLabel>
-        <TextInput
-          id="data-dir-path"
-          placeholder="/path/to/bitcoin-data"
-          value={path}
-          readOnly={busy}
-          onChange={(e) => setPath(e.target.value)}
-        />
-      </div>
-      <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} disabled={path.trim() === ''} className="h-[52px] w-full rounded-full text-[16px]">
-        Save
-      </Button>
-    </Dialog>
+    <Panel
+      title="Change Data Directory"
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <ModernButton label="Save" loading={busy} onClick={path.trim() === '' ? null : () => void submit()} />
+        </>
+      }
+    >
+      <p className="text-[16px] leading-[1.25]">The folder on the node where Bitcoin Core writes chain data. It must exist and be writable.</p>
+      <div className="h-3" />
+      <Field
+        label="Data Directory"
+        placeholder="/path/to/bitcoin-data"
+        value={path}
+        readOnly={busy}
+        onChange={setPath}
+        onSubmit={() => void submit()}
+        autoFocus
+      />
+    </Panel>
   );
 }
 
 function DataDirRow() {
   const conf = useClient(BitcoinConfService);
   const page = useSettingsPage();
+  const ask = useSettingsAsk();
   const queryClient = useQueryClient();
   const dir = useQuery({ queryKey: settingsKeys.dataDir, queryFn: () => conf.getBitcoinDataDir({}) });
-  const [dialog, setDialog] = useState<'change' | 'clear' | null>(null);
   if (!dir.data) {
-    return dir.error ? (
-      <SettingsRow label="Data directory">
-        <InlineError>{errorText(dir.error)}</InlineError>
-      </SettingsRow>
-    ) : null;
+    return <CardError error={dir.error ? errorText(dir.error) : null} />;
   }
   const { network, dataDir, hasPrivateConf, pickedDir } = dir.data;
   if (!showsDataDir(network, dataDir)) {
     return null;
   }
+  const change = () =>
+    ask.ask(
+      <DataDirPanel
+        network={network}
+        current={pickedDir}
+        onClose={ask.close}
+        onSaved={() => page.open(<L1RestartPage reason={dataDirRestartReason} />)}
+      />,
+    );
+  const clear = () =>
+    ask.ask(
+      <ConfirmPanel
+        title="Clear Data Directory"
+        text="Bitcoin Core goes back to its default data directory."
+        action="Clear"
+        onClose={ask.close}
+        onConfirm={async () => {
+          await conf.setBitcoinConfigDataDir({ dataDir: '', network });
+          await queryClient.invalidateQueries({ queryKey: settingsKeys.dataDir });
+        }}
+      />,
+    );
   return (
-    <SettingsRow label="Data directory" description={dataDirDescription(hasPrivateConf)}>
-      <div className="flex items-center gap-2">
-        <TextInput
-          aria-label="Data directory path"
-          readOnly
-          className="min-w-0 flex-1 font-mono text-ink-2"
-          value={dataDir || 'Default directory'}
-          title={dataDir || 'Default directory'}
-        />
-        {!hasPrivateConf && (
-          <>
-            <Button variant="secondary" className="h-10" onClick={() => setDialog('change')}>
-              Change
-            </Button>
-            {dataDir !== '' && <DotsMenu label="Data directory actions" items={[{ label: 'Clear', onSelect: () => setDialog('clear') }]} />}
-          </>
-        )}
-      </div>
-      {dialog === 'change' && (
-        <DataDirDialog
-          network={network}
-          current={pickedDir}
-          onClose={() => setDialog(null)}
-          onSaved={() => {
-            setDialog(null);
-            page.open(<L1RestartPage reason={dataDirRestartReason} />);
-          }}
-        />
-      )}
-      {dialog === 'clear' && (
-        <ConfirmDialog
-          title="Clear data directory"
-          text="Bitcoin Core goes back to its default data directory."
-          action="Clear"
-          onConfirm={async () => {
-            await conf.setBitcoinConfigDataDir({ dataDir: '', network });
-            await queryClient.invalidateQueries({ queryKey: settingsKeys.dataDir });
-          }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-    </SettingsRow>
+    <div className="py-2">
+      <Field
+        label="Data Directory"
+        value={dataDir || 'Default Directory'}
+        onChange={() => {}}
+        readOnly
+        mono
+        detail={dataDirDescription(hasPrivateConf)}
+        trailing={
+          hasPrivateConf ? undefined : (
+            <span className="flex shrink-0 items-center gap-1">
+              {dataDir !== '' && <FieldButton icon="x" label="Clear data directory" onClick={clear} />}
+              <Link label="Change" onClick={change} />
+            </span>
+          )
+        }
+      />
+    </div>
   );
 }
 
@@ -455,65 +450,60 @@ function NetworkRow() {
   const list = networks.data?.networks ?? [];
   const current = list.find((n) => n.isCurrent);
   return (
-    <SettingsRow
-      label="Network"
-      description="The network this node connects to"
-      trailing={
-        current ? (
-          <Select
-            label="Network"
-            value={current.id}
-            options={list.map((n) => ({ value: n.id, label: n.displayName }))}
-            onChange={(id) => {
-              const to = list.find((n) => n.id === id);
-              if (to && id !== current.id) {
-                page.open(<NetworkSwapPage from={current.displayName} to={to} />);
+    <div className="py-2">
+      <Select
+        label="Network"
+        detail="The network this node connects to"
+        error={networks.error ? errorText(networks.error) : null}
+        options={list.map((n) => ({ value: n.id, label: n.displayName }))}
+        selected={current?.id ?? null}
+        onChange={
+          current
+            ? (id) => {
+                const to = list.find((n) => n.id === id);
+                if (to && id !== current.id) {
+                  page.open(<NetworkSwapPage from={current.displayName} to={to} />);
+                }
               }
-            }}
-          />
-        ) : null
-      }
-    >
-      {networks.error && <InlineError>{errorText(networks.error)}</InlineError>}
-    </SettingsRow>
+            : null
+        }
+      />
+    </div>
   );
 }
 
 function CoreVariantRow() {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
+  const ask = useSettingsAsk();
   const variants = useQuery({ queryKey: settingsKeys.variants, queryFn: () => wallet.listCoreVariants({}) });
-  const [target, setTarget] = useState<string | null>(null);
   const list = variants.data?.variants ?? [];
   if (list.length === 0) {
     return null;
   }
+  const confirm = (id: string) =>
+    ask.ask(
+      <ConfirmPanel
+        title="Switch Bitcoin Core Variant?"
+        text="Bitcoin Core will be stopped, the new build downloaded if needed, and then restarted."
+        action="Switch"
+        onClose={ask.close}
+        onConfirm={async () => {
+          await wallet.setCoreVariant({ id });
+          await queryClient.invalidateQueries({ queryKey: settingsKeys.variants });
+        }}
+      />,
+    );
   return (
-    <SettingsRow
-      label="Build"
-      description="Which Bitcoin Core build the orchestrator runs"
-      trailing={
-        <Select
-          label="Build"
-          value={variants.data?.activeId ?? ''}
-          options={list.map((v) => ({ value: v.id, label: v.installed ? v.displayName : `${v.displayName} (will download)` }))}
-          onChange={(id) => id !== variants.data?.activeId && setTarget(id)}
-        />
-      }
-    >
-      {target && (
-        <ConfirmDialog
-          title="Switch Bitcoin Core variant?"
-          text="Bitcoin Core will be stopped, the new build downloaded if needed, and then restarted."
-          action="Switch"
-          onConfirm={async () => {
-            await wallet.setCoreVariant({ id: target });
-            await queryClient.invalidateQueries({ queryKey: settingsKeys.variants });
-          }}
-          onClose={() => setTarget(null)}
-        />
-      )}
-    </SettingsRow>
+    <div className="py-2">
+      <Select
+        label="Build"
+        detail="Which Bitcoin Core build the orchestrator runs"
+        options={list.map((v) => ({ value: v.id, label: v.installed ? v.displayName : `${v.displayName} (will download)` }))}
+        selected={variants.data?.activeId ?? null}
+        onChange={(id) => id !== variants.data?.activeId && confirm(id)}
+      />
+    </div>
   );
 }
 
@@ -530,37 +520,31 @@ function SnapshotRow() {
       setText((t) => (t === '' ? (status.data?.availableUrl ?? '') : t));
     }
   }, [status.data]);
+  const load = () => {
+    if (text.trim() === '') {
+      setError('Enter a snapshot URL or choose a file first');
+      return;
+    }
+    page.open(<SnapshotPage source={text.trim()} />);
+  };
   return (
-    <SettingsRow
-      label="UTXO snapshot"
-      description={snapshotStatusText(status.data) ?? 'Load an assumeutxo snapshot to skip the historical download'}
-    >
-      <div className="flex gap-2">
-        <TextInput
-          aria-label="UTXO snapshot"
-          className="min-w-0 flex-1"
+    <div className="py-2">
+      <Fields>
+        <Field
+          label="UTXO Snapshot"
+          detail={snapshotStatusText(status.data) ?? 'Load an assumeutxo snapshot to skip the historical download'}
           placeholder="https://example.com/utxo-957600.dat"
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
+          error={error ?? (status.error ? errorText(status.error) : null)}
+          onChange={(value) => {
+            setText(value);
             setError(null);
           }}
+          onSubmit={load}
         />
-        <Button
-          className="h-10"
-          onClick={() => {
-            if (text.trim() === '') {
-              setError('Enter a snapshot URL or choose a file first');
-              return;
-            }
-            page.open(<SnapshotPage source={text.trim()} />);
-          }}
-        >
-          Load
-        </Button>
-      </div>
-      <InlineError>{error ?? (status.error ? errorText(status.error) : null)}</InlineError>
-    </SettingsRow>
+        <ModernButton label="Load" onClick={load} />
+      </Fields>
+    </div>
   );
 }
 
@@ -571,6 +555,7 @@ function EsploraRow() {
   const [text, setText] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const filled = useRef(false);
   useEffect(() => {
     if (!filled.current && server.data?.url) {
@@ -579,6 +564,7 @@ function EsploraRow() {
     }
   }, [server.data]);
   const set = async (url: string) => {
+    setBusy(true);
     try {
       const res = await wallet.setElectrumServer({ url });
       setResult(url === '' ? `Reset to default server (tip height ${res.tipHeight})` : `Connected to ${res.url} (tip height ${res.tipHeight})`);
@@ -590,40 +576,36 @@ function EsploraRow() {
       setResult(null);
       setError(`Could not ${url === '' ? 'reset' : 'switch'} server (kept previous): ${errorText(err)}`);
     }
+    setBusy(false);
     await queryClient.invalidateQueries({ queryKey: settingsKeys.electrum });
   };
   return (
-    <SettingsRow
-      label="Esplora server"
-      description={
-        server.data?.isOverride
-          ? 'Custom server. Reset to return to the network default.'
-          : 'The endpoint this wallet reads from and broadcasts to'
-      }
-    >
-      <div className="flex gap-2">
-        <TextInput
-          aria-label="Esplora server"
-          className="min-w-0 flex-1"
+    <div className="py-2">
+      <Fields>
+        <Field
+          label="Esplora Server"
+          detail={
+            result ??
+            (server.data?.isOverride
+              ? 'Custom server. Reset to return to the network default.'
+              : 'The endpoint this wallet reads from and broadcasts to')
+          }
           placeholder={server.data?.defaultUrl || 'https://...'}
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
+          disabled={busy}
+          error={error ?? (server.error ? errorText(server.error) : null)}
+          onChange={(value) => {
+            setText(value);
             setError(null);
           }}
+          onSubmit={() => void set(text.trim())}
         />
-        <Button className="h-10" onClick={() => void set(text.trim())}>
-          Apply
-        </Button>
-        {server.data?.isOverride && (
-          <Button variant="ghost" className="h-10" onClick={() => void set('')}>
-            Reset
-          </Button>
-        )}
-      </div>
-      {result && <div className="text-[12px] text-positive">{result}</div>}
-      <InlineError>{error ?? (server.error ? errorText(server.error) : null)}</InlineError>
-    </SettingsRow>
+        <FieldPair>
+          <ModernButton label="Apply" loading={busy} onClick={() => void set(text.trim())} />
+          {server.data?.isOverride && <ModernButton label="Reset" secondary onClick={() => void set('')} />}
+        </FieldPair>
+      </Fields>
+    </div>
   );
 }
 
@@ -634,6 +616,7 @@ function TorRow() {
   const [text, setText] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const filled = useRef(false);
   useEffect(() => {
     if (!filled.current && tor.data) {
@@ -642,6 +625,7 @@ function TorRow() {
     }
   }, [tor.data]);
   const apply = async (enabled: boolean) => {
+    setBusy(true);
     try {
       const res = await wallet.setTorConfig({ enabled, proxy: text.trim() });
       setResult(enabled ? `Routing through ${res.proxy} (tip height ${res.tipHeight})` : `Tor routing disabled (tip height ${res.tipHeight})`);
@@ -650,56 +634,47 @@ function TorRow() {
       setResult(null);
       setError(`Could not apply Tor config (kept previous): ${errorText(err)}`);
     }
+    setBusy(false);
     await queryClient.invalidateQueries({ queryKey: settingsKeys.tor });
   };
   return (
-    <SettingsRow
-      label="Tor routing"
-      description="Hides your IP from the Esplora server and reaches .onion endpoints"
-      trailing={<Toggle label="Tor routing" checked={tor.data?.enabled ?? false} disabled={!tor.data} onChange={(on) => void apply(on)} />}
-    >
-      <div className="flex gap-2">
-        <TextInput
-          aria-label="Tor proxy"
-          className="min-w-0 flex-1"
+    <div className="py-2">
+      <Fields>
+        <SwitchRow
+          title="Tor Routing"
+          subtitle={result ?? 'Hides your IP from the Esplora server and reaches .onion endpoints'}
+          value={tor.data?.enabled ?? false}
+          onChange={tor.data && !busy ? (on) => void apply(on) : null}
+        />
+        <Field
+          label="Tor proxy"
           placeholder={tor.data?.defaultProxy || '127.0.0.1:9050'}
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
+          disabled={busy}
+          error={error ?? (tor.error ? errorText(tor.error) : null)}
+          onChange={(value) => {
+            setText(value);
             setError(null);
           }}
+          onSubmit={() => void apply(true)}
         />
-        <Button className="h-10" onClick={() => void apply(true)}>
-          Apply
-        </Button>
-      </div>
-      {result && <div className="text-[12px] text-positive">{result}</div>}
-      <InlineError>{error ?? (tor.error ? errorText(tor.error) : null)}</InlineError>
-    </SettingsRow>
+        <ModernButton label="Apply" loading={busy} onClick={() => void apply(true)} />
+      </Fields>
+    </div>
   );
 }
 
 function ConfRow({ label, description, file }: { label: string; description: string; file: string }) {
   const router = useRouter();
-  return (
-    <SettingsRow
-      label={label}
-      description={description}
-      trailing={
-        <SmallButton variant="secondary" aria-label={`Edit ${label}`} onClick={() => router.push(confPath(file))}>
-          Edit
-        </SmallButton>
-      }
-    />
-  );
+  return <Row title={label} subtitle={description} label={`Edit ${label}`} onClick={() => router.push(confPath(file))} />;
 }
 
 export function SettingsNetwork() {
   const wallets = useWallets();
   const electrum = activeWalletIsElectrum(wallets.data?.wallets ?? [], wallets.data?.activeWalletId);
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsGroup title="Bitcoin network">
+    <>
+      <SettingsGroup title="Bitcoin Network">
         <NetworkRow />
         <DataDirRow />
         <ConfRow label="bitcoin.conf" description="Edit the Bitcoin Core configuration file" file="bitcoin" />
@@ -715,7 +690,6 @@ export function SettingsNetwork() {
           <TorRow />
         </SettingsGroup>
       )}
-    </div>
+    </>
   );
 }
-

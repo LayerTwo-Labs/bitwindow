@@ -6,9 +6,12 @@ import { useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { useMoney } from '@/components/news-parts';
+import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { CardError, GroupTitle, Row, Spinner } from '@/components/modern/parts';
+import { createWalletPath } from '@/components/create-wallet';
 import { generateWalletPath } from '@/components/no-wallet';
 import { useSettingsPage } from '@/components/settings';
-import { SettingsGroup, SettingsRow, SmallButton, StepPage } from '@/components/settings-ui';
+import { SmallButton, StepPage } from '@/components/settings-ui';
 import { Button, cx, FieldLabel, InlineError, TextInput } from '@/components/ui';
 import {
   ChangePasswordDialog,
@@ -318,103 +321,81 @@ export function BackupPage() {
 
 type EncryptionDialog = 'encrypt' | 'change' | 'lock' | 'remove';
 
+/** The total balance of a wallet, such as "2.11000000 BTC". */
+function useWalletTotal(walletId: string): string | null {
+  const manager = useClient(WalletManagerService);
+  const { coin } = useMoney();
+  const balance = useQuery({
+    queryKey: ['settings', 'walletBalance', walletId],
+    queryFn: async () => {
+      const b = await manager.getBalance({ walletId });
+      return b.confirmedSats + b.unconfirmedSats + b.immatureSats;
+    },
+  });
+  return balance.data === undefined ? null : coin(balance.data);
+}
+
+function WalletRow({ wallet, active, onClick }: { wallet: WalletMetadata; active: boolean; onClick: () => void }) {
+  const total = useWalletTotal(wallet.id);
+  const name = wallet.name || wallet.id;
+  return (
+    <Row
+      leading={<WalletAvatar wallet={wallet} size={44} />}
+      title={name}
+      subtitle={[active ? 'Active' : null, total].filter(Boolean).join(' · ')}
+      label={`Edit ${name}`}
+      onClick={onClick}
+    />
+  );
+}
+
+/** The wallets, the encryption and the backup. */
 export function SettingsWallet() {
   const router = useRouter();
   const page = useSettingsPage();
   const wallets = useWallets();
   const status = useWalletStatus();
   const [editing, setEditing] = useState<WalletMetadata | null>(null);
+  const [importing, setImporting] = useState(false);
   const [dialog, setDialog] = useState<EncryptionDialog | null>(null);
   const list = wallets.data?.wallets ?? [];
   const known = status.data !== undefined && status.data.state !== WalletState.UNSPECIFIED;
   const encrypted = status.data?.encrypted === true;
   const close = () => setDialog(null);
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsGroup title="Wallets">
-        {list.length === 0 ? (
-          <SettingsRow label="No wallets" description="Create one to get started" />
-        ) : (
-          list.map((w) => (
-            <SettingsRow
-              key={w.id}
-              leading={<WalletAvatar wallet={w} size={24} />}
-              label={w.name || w.id}
-              description={w.id === wallets.data?.activeWalletId ? 'Active wallet' : null}
-              trailing={
-                <SmallButton variant="secondary" aria-label={`Edit ${w.name || w.id}`} onClick={() => setEditing(w)}>
-                  Edit
-                </SmallButton>
-              }
-            />
-          ))
-        )}
-        <SettingsRow
-          label="New wallet"
-          description="Add another wallet to this node"
-          trailing={<SmallButton onClick={() => router.push(generateWalletPath)}>Create</SmallButton>}
+    <div className="flex flex-col">
+      <GroupTitle>Wallets</GroupTitle>
+      <CardError error={wallets.error ? errorText(wallets.error) : null} />
+      {list.map((w) => (
+        <WalletRow key={w.id} wallet={w} active={w.id === wallets.data?.activeWalletId} onClick={() => setEditing(w)} />
+      ))}
+      <Row icon="plus" title="New Wallet" onClick={() => router.push(createWalletPath)} />
+      <Row icon="key" title="Generate Wallet" onClick={() => router.push(generateWalletPath)} />
+      <Row icon="fileText" title="Import Descriptor" onClick={() => setImporting(true)} />
+      <GroupTitle>Encryption</GroupTitle>
+      {!known ? (
+        <div className="flex justify-center p-5">
+          <Spinner />
+        </div>
+      ) : !encrypted ? (
+        <Row
+          icon="lock"
+          title="Encrypt Wallet"
+          subtitle="Protect your wallet with a password"
+          onClick={() => setDialog('encrypt')}
         />
-      </SettingsGroup>
-      <SettingsGroup title="Encryption">
-        {!known ? (
-          <SettingsRow label="Wallet encryption" trailing={<span className="text-[12px] text-ink-2">…</span>} />
-        ) : !encrypted ? (
-          <SettingsRow
-            label="Wallet encryption"
-            description="Protect your wallet with a password"
-            trailing={<SmallButton onClick={() => setDialog('encrypt')}>Encrypt</SmallButton>}
-          />
-        ) : (
-          <>
-            <SettingsRow
-              label="Wallet encryption"
-              description="This wallet is encrypted"
-              descriptionTone="success"
-              trailing={
-                <SmallButton variant="secondary" onClick={() => setDialog('change')}>
-                  Change password
-                </SmallButton>
-              }
-            />
-            <SettingsRow
-              label="Lock wallet"
-              description="Close the wallet until you type the password"
-              trailing={
-                <SmallButton variant="secondary" onClick={() => setDialog('lock')}>
-                  Lock
-                </SmallButton>
-              }
-            />
-            <SettingsRow
-              label="Remove encryption"
-              description="Store the wallet unencrypted again"
-              destructive
-              trailing={
-                <SmallButton variant="danger" onClick={() => setDialog('remove')}>
-                  Remove
-                </SmallButton>
-              }
-            />
-          </>
-        )}
-      </SettingsGroup>
-      <SettingsGroup title="Backup">
-        <SettingsRow
-          label="Create backup"
-          description="Writes a ZIP of all wallet files and multisig data"
-          trailing={<SmallButton onClick={() => page.open(<BackupPage />)}>Back up</SmallButton>}
-        />
-        <SettingsRow
-          label="Restore from backup"
-          description="Reads a local backup file back into this node"
-          trailing={
-            <SmallButton variant="secondary" onClick={() => page.open(<RestorePage />)}>
-              Restore
-            </SmallButton>
-          }
-        />
-      </SettingsGroup>
+      ) : (
+        <>
+          <Row icon="iconPen" title="Change Password" onClick={() => setDialog('change')} />
+          <Row icon="shield" title="Lock Wallet" onClick={() => setDialog('lock')} />
+          <Row icon="x" title="Remove Encryption" onClick={() => setDialog('remove')} />
+        </>
+      )}
+      <GroupTitle>Backup</GroupTitle>
+      <Row icon="arrowDown" title="Create Backup" onClick={() => page.open(<BackupPage />)} />
+      <Row icon="clockClockwise" title="Restore from Backup" onClick={() => page.open(<RestorePage />)} />
       {editing && <EditWalletDialog wallet={editing} wallets={list} onClose={() => setEditing(null)} />}
+      {importing && <ImportDescriptorDialog onClose={() => setImporting(false)} />}
       {dialog === 'encrypt' && <EncryptWalletDialog onClose={close} />}
       {dialog === 'change' && <ChangePasswordDialog onClose={close} />}
       {dialog === 'lock' && <LockWalletDialog onClose={close} />}

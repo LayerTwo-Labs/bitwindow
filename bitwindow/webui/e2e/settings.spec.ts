@@ -28,41 +28,44 @@ async function openSection(page: Page, label: string) {
   await openMenuItem(page, 'Settings');
   await expect(page).toHaveURL(/\/settings/);
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
-  await nav.getByRole('button', { name: label, exact: true }).click();
-  if (phone(page)) {
-    await expect(page.locator('header').getByText(label, { exact: true })).toBeVisible();
+  const panel = page.getByRole('region', { name: label, exact: true });
+  if (!phone(page) && (await panel.isVisible())) {
     return;
   }
-  await expect(nav.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('button', { name: label, exact: true }).click();
+  await expect(panel).toBeVisible();
 }
 
 test('the node mode section shows full mode', async ({ page }) => {
   await signIn(page);
-  await openSection(page, 'Node mode');
-  await expect(page.getByRole('switch', { name: 'Full mode' })).toHaveAttribute('aria-checked', 'true');
+  await openSection(page, 'Node Mode');
+  await expect(page.getByRole('switch', { name: 'Full Node' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('a network switch asks to confirm and cancels', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Network');
-  const select = page.getByRole('combobox', { name: 'Network' });
-  await expect(select).toHaveValue('regtest');
-  await select.selectOption('signet');
+  const select = page.getByRole('region', { name: 'Bitcoin Network' }).getByRole('button', { name: 'Network' });
+  await expect(select).toHaveText('Regtest');
+  await select.click();
+  await page.getByRole('menuitem', { name: 'Signet' }).click();
   await expect(page.getByText('Switch Bitcoin Network')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Switch to / })).toBeEnabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(select).toHaveValue('regtest');
+  await expect(select).toHaveText('Regtest');
 });
 
 test('the theme changes and stays after a reload', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Appearance');
-  await page.getByRole('button', { name: 'System theme' }).click();
+  const mode = page.getByRole('button', { name: 'Mode', exact: true });
+  await mode.click();
+  await page.getByRole('menuitem', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'Dark theme' }).click();
-  await page.getByRole('button', { name: 'Light theme' }).click();
+  await mode.click();
+  await page.getByRole('menuitem', { name: 'System' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
 });
 
@@ -83,7 +86,7 @@ test('a wallet rename saves at once', async ({ page }) => {
 test('a reset lists the files and asks to confirm', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Reset');
-  await page.getByRole('checkbox', { name: 'Log files' }).click();
+  await page.getByRole('switch', { name: 'Log Files' }).click();
   await page.getByRole('button', { name: 'Reset Selected' }).click();
   await expect(page.getByText('Confirm Deletion')).toBeVisible();
   await expect(page.getByText(/^The following \d+ items will be deleted:$/)).toBeVisible();
@@ -181,7 +184,7 @@ function testPicture(): Buffer {
 test('paranoid mode goes to the app settings file', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Advanced');
-  const toggle = page.getByRole('switch', { name: 'Paranoid mode' });
+  const toggle = page.getByRole('switch', { name: 'Paranoid Mode' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByText(/^Lock chains_config\.json/)).toBeVisible();
   await toggle.click();
@@ -189,40 +192,41 @@ test('paranoid mode goes to the app settings file', async ({ page }) => {
   expect(paranoidOnDisk()).toBe(true);
 
   await page.reload();
-  await expect(page.getByRole('switch', { name: 'Paranoid mode' })).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('switch', { name: 'Paranoid mode' }).click();
-  await expect(page.getByRole('switch', { name: 'Paranoid mode' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('switch', { name: 'Paranoid Mode' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('switch', { name: 'Paranoid Mode' }).click();
+  await expect(page.getByRole('switch', { name: 'Paranoid Mode' })).toHaveAttribute('aria-checked', 'false');
   expect(paranoidOnDisk()).toBe(false);
 });
 
 test('a data directory change offers the restart', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Network');
-  await expect(page.getByRole('combobox', { name: 'Network' })).toHaveValue('regtest');
-  await expect(page.getByRole('textbox', { name: 'Data directory path' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Bitcoin Network' }).getByRole('button', { name: 'Network' })).toHaveText('Regtest');
+  await expect(page.getByRole('textbox', { name: 'Data Directory' })).toBeHidden();
 
   await localCall(page, '/orchestrator.v1.BitcoinConfService/SetBitcoinConfigDataDir', { network: 'regtest', dataDir: coreDataDir() });
   await page.reload();
-  const path = page.getByRole('textbox', { name: 'Data directory path' });
+  await openSection(page, 'Network');
+  const path = page.getByRole('textbox', { name: 'Data Directory' });
   await expect(path).toHaveValue(coreDataDir());
   await page.getByRole('button', { name: 'Change', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Change data directory' });
-  await expect(dialog.getByLabel('Data directory', { exact: true })).toHaveValue(coreDataDir());
+  const dialog = page.getByRole('region', { name: 'Change Data Directory' });
+  await expect(dialog.getByLabel('Data Directory', { exact: true })).toHaveValue(coreDataDir());
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Apply Changes')).toBeHidden();
 
   await page.getByRole('button', { name: 'Change', exact: true }).click();
-  await dialog.getByLabel('Data directory', { exact: true }).fill(mkdtempSync(join(tmpdir(), 'bitwindow-datadir-')));
+  await dialog.getByLabel('Data Directory', { exact: true }).fill(mkdtempSync(join(tmpdir(), 'bitwindow-datadir-')));
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Apply Changes')).toBeVisible();
   await expect(page.getByText(/Bitcoin Core needs to restart for the new data directory/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Restart Now' })).toBeEnabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'Data directory actions' }).click();
-  await page.getByRole('menuitem', { name: 'Clear' }).click();
-  const clear = page.getByRole('dialog', { name: 'Clear data directory' });
+  await openSection(page, 'Network');
+  await page.getByRole('button', { name: 'Clear data directory' }).click();
+  const clear = page.getByRole('region', { name: 'Clear Data Directory' });
   await clear.getByRole('button', { name: 'Clear' }).click();
   await expect(clear).toBeHidden();
   await expect(path).toBeHidden();

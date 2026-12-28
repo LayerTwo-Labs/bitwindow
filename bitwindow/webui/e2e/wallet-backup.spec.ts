@@ -32,7 +32,7 @@ async function noSidewaysScroll(page: Page) {
 test('a backup downloads, and a restore asks its password and keeps the wallets here', async ({ page }, info) => {
   await signIn(page);
   await openWalletSettings(page);
-  await page.getByRole('button', { name: 'Back up' }).click();
+  await page.getByRole('button', { name: 'Create Backup' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Create Backup' }).click();
   const file = info.outputPath('backup.zip');
@@ -41,7 +41,7 @@ test('a backup downloads, and a restore asks its password and keeps the wallets 
   await expect(page.getByText('Backup complete!')).toBeVisible();
   await page.getByRole('button', { name: 'Complete' }).click();
 
-  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore from Backup' }).click();
   await expect(page.getByRole('heading', { name: 'Restore from backup' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Restore selected backup' })).toBeDisabled();
   await noSidewaysScroll(page);
@@ -67,7 +67,7 @@ test('a backup downloads, and a restore asks its password and keeps the wallets 
 test('a damaged backup file fails with no change', async ({ page }) => {
   await signIn(page);
   await openWalletSettings(page);
-  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore from Backup' }).click();
   await page.locator('input[type=file]').setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
   await page.getByRole('button', { name: 'Restore selected backup' }).click();
   await expect(page.getByText(/^Restore failed: /)).toBeVisible();
@@ -80,7 +80,7 @@ test('a damaged backup file fails with no change', async ({ page }) => {
 test('a broken backup file shows why the restore failed', async ({ page }) => {
   await signIn(page);
   await openWalletSettings(page);
-  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore from Backup' }).click();
   await page.locator('input[type=file]').setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
   await page.getByRole('button', { name: 'Restore selected backup' }).click();
   await expect(page.getByText(/^Restore failed: invalid zip/)).toBeVisible();

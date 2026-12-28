@@ -641,22 +641,17 @@ describe('More page', () => {
 });
 
 describe('phone settings section', () => {
-  it('shows one back button and the section name as the only title', async () => {
+  it('opens the section of the query as a panel, and its close goes back to the list', async () => {
     renderShell('/settings', true, <Settings />, transport, 'section=appearance');
-    const header = (await screen.findByRole('button', { name: 'Back' })).parentElement as HTMLElement;
-    expect(await within(header).findByText('Appearance')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
-    expect(screen.getAllByText('Appearance')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const panel = await screen.findByRole('region', { name: 'Appearance' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(nav.replace).toHaveBeenCalledWith('/settings');
+    expect(screen.queryByRole('region', { name: 'Appearance' })).toBeNull();
   });
 
-  it('gives the back bar back to the page when the section closes', async () => {
-    const view = renderShell('/settings', true, <Settings />, transport, 'section=appearance');
-    await screen.findByText('Appearance');
-    view.unmount();
+  it('opens no section with no query on a phone', async () => {
     renderShell('/settings', true, <Settings />, transport);
-    const header = (await screen.findByRole('button', { name: 'Back' })).parentElement as HTMLElement;
-    expect(within(header).queryByText('Appearance')).toBeNull();
+    await screen.findByRole('navigation', { name: 'Settings sections' });
+    expect(screen.queryByRole('region', { name: 'Node Mode' })).toBeNull();
   });
 });

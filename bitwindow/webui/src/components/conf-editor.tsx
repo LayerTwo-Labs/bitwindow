@@ -1,14 +1,14 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { CaretLeftIcon } from '@/components/icons';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { Select as FieldSelect } from '@/components/news-parts';
-import { Select, StepPage, Toggle } from '@/components/settings-ui';
-import { Button, Card, cx, InlineError, TextInput } from '@/components/ui';
+import { Field, FieldButton, FieldPair, Fields, Select } from '@/components/modern/field';
+import { ListCard, MenuButton, Panel, ToolPage } from '@/components/modern/page';
+import { Button, Card, CardError, Empty, FormError, PillTabs, SkeletonRows, Toggle, ValueRow } from '@/components/modern/parts';
+import { StepPage } from '@/components/settings-ui';
+import { Button as UiButton, cx } from '@/components/ui';
 import { BitcoinConfService, type GetBitcoinConfigResponse } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { EnforcerConfService, type GetEnforcerConfigResponse } from '@/gen/orchestrator/v1/enforcer_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -27,7 +27,6 @@ import {
   type EnforcerPreset,
   enforcerCliPreview,
   enforcerPresets,
-  enforcerRestartReason,
   type FlatConf,
   hasSidechainConf,
   logLevels,
@@ -48,11 +47,9 @@ import {
 } from '@/lib/conf';
 import { type BitcoinConfOption, bitcoinConfOptions, type EnforcerConfOption, enforcerConfOptions } from '@/lib/conf-options';
 import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
 import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { settingsPath } from '@/lib/settings';
-import { chainPath, chainTitle } from '@/lib/sidechains';
+import { chainTitle } from '@/lib/sidechains';
 
 /** The conf file the "file" search parameter names: "bitcoin", "enforcer" or a sidechain. */
 export function ConfEditorPage() {
@@ -66,31 +63,368 @@ export function ConfEditorPage() {
   if (hasSidechainConf(file)) {
     return <SidechainConfEditor key={file} name={file} />;
   }
-  return <InlineError>{`${file || 'This file'} has no configurator.`}</InlineError>;
+  return (
+    <ToolPage title="Conf File Configurator">
+      <Card>
+        <Empty>{`${file || 'This file'} has no configurator.`}</Empty>
+      </Card>
+    </ToolPage>
+  );
 }
 
-type Opened<R> = { data: R };
+/** The control of a ConfOption. A fixed option only shows its value. */
+type ConfInput = 'toggle' | 'select' | 'number' | 'text' | 'fixed';
 
-/** Reads a conf file when the page opens. */
-function useConfRead<R>(read: () => Promise<R>) {
-  const [opened, setOpened] = useState<Opened<R> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const readRef = useRef(read);
+/** One setting of a conf file, with its value now. */
+type ConfOption = {
+  name: string;
+  category: string;
+  label: string;
+  /** Empty for a setting that has no help. */
+  help: string;
+  /** Shows above the categories. */
+  useful: boolean;
+  input: ConfInput;
+  hint: string;
+  unit?: string;
+  options?: string[];
+  value: string | undefined;
+  yes: string;
+  no: string;
+  error?: string;
+  /** Null removes the setting from the file. */
+  onChange?: (value: string | null) => void;
+};
+
+type ConfEditorProps = {
+  title: string;
+  editorHint: string;
+  /** Null while there is no conf. */
+  options: ConfOption[] | null;
+  loading: boolean;
+  /** Why the file could not load. */
+  error?: string | null;
+  onRetry?: () => void;
+  saveError?: string | null;
+  /** The saved file. Null while there is none. */
+  original: string | null;
+  working: string;
+  changed: boolean;
+  onEdit: (text: string) => void;
+  presets?: { label: string; onSelect: () => void }[];
+  preset?: string | null;
+  onReset: () => void;
+  onResetToDefault?: () => void;
+  /** Null dims Save. */
+  onSave: (() => void) | null;
+  /** Null dims Apply. Undefined for a program that has no restart here. */
+  onApply?: (() => void) | null;
+  busy: boolean;
+  note?: string;
+  cliPreview?: string;
+};
+
+/** The useful settings, then the others by category. */
+function sections(options: ConfOption[], query: string): [string, ConfOption[]][] {
+  const q = query.trim().toLowerCase();
+  const shown = options.filter((o) => [o.name, o.label, o.help].some((t) => t.toLowerCase().includes(q)));
+  const useful = shown.filter((o) => o.useful);
+  const others = shown.filter((o) => !o.useful).sort((a, b) => a.name.localeCompare(b.name));
+  const categories = [...new Set(others.map((o) => o.category))].sort();
+  return [
+    ...(useful.length > 0 ? [['Common Settings', useful] as [string, ConfOption[]]] : []),
+    ...categories.map((c): [string, ConfOption[]] => [c, others.filter((o) => o.category === c)]),
+  ];
+}
+
+/** The width of the element at ref. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
-    readRef
-      .current()
-      .then((data) => setOpened({ data }))
-      .catch((err) => setError(errorText(err)));
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const seen = new ResizeObserver(() => setWidth(el.clientWidth));
+    seen.observe(el);
+    return () => seen.disconnect();
   }, []);
-  return { opened, setOpened, error };
+  return { ref, width };
 }
 
-/** Runs one call and gives its error text to fail. */
-async function guarded(run: () => Promise<void>, fail: (message: string) => void) {
+const twoColumnWidth = 820;
+
+/** The editor of a conf file: a control for each setting, and the file as text beside them. */
+function ConfEditor(props: ConfEditorProps) {
+  const [query, setQuery] = useState('');
+  const [help, setHelp] = useState<ConfOption | null>(null);
+  const phone = usePhone();
+  const { ref, width } = useWidth();
+  const wide = !phone && width >= twoColumnWidth;
+  const { options } = props;
+  const shown = options ? sections(options, query) : [];
+  const file = <ConfFile {...props} />;
+  return (
+    <div ref={ref} className="flex min-h-0 flex-1 flex-col">
+      <ToolPage
+        title={props.title}
+        search={{ query, onQuery: setQuery, placeholder: 'Search config options' }}
+        actions={
+          props.onResetToDefault && (
+            <MenuButton label="More actions" items={[{ label: 'Reset to Default', onSelect: props.onResetToDefault }]} />
+          )
+        }
+        side={
+          wide && (
+            <Panel title="Your Changes" onClose={null} footer={<Buttons {...props} />}>
+              {file}
+            </Panel>
+          )
+        }
+        panel={
+          help && (
+            <Panel title={help.label} onClose={() => setHelp(null)}>
+              <p className="pb-2 text-[16px] leading-[1.35] whitespace-pre-wrap">{help.help}</p>
+              <ValueRow label="Key" value={help.name} />
+              <ValueRow label="Category" value={help.category} />
+            </Panel>
+          )
+        }
+      >
+        {props.note && (
+          <Card>
+            <p className="text-[14px] leading-[1.35] text-ink-2">{props.note}</p>
+          </Card>
+        )}
+        {!wide && (
+          <Card title="Your Changes">
+            <Fields>
+              {file}
+              <Buttons {...props} />
+            </Fields>
+          </Card>
+        )}
+        {options === null ? (
+          <Card>{props.loading ? <SkeletonRows label="Loading the config" /> : <Empty>No config loaded</Empty>}</Card>
+        ) : (
+          shown.length === 0 && (
+            <Card>
+              <Empty>No options match your search</Empty>
+            </Card>
+          )
+        )}
+        {shown.map(([title, list]) => (
+          <ListCard key={title} title={title} empty="">
+            {list.map((o) => (
+              <OptionRow key={o.name} option={o} onHelp={() => setHelp(o)} />
+            ))}
+          </ListCard>
+        ))}
+        {props.cliPreview !== undefined && (
+          <Card title="CLI Preview">
+            <code className="block font-mono text-[12px] leading-[1.5] break-all select-text">{props.cliPreview}</code>
+          </Card>
+        )}
+      </ToolPage>
+    </div>
+  );
+}
+
+/** The preset, and the file as text or as its difference to the saved file. */
+function ConfFile({ editorHint, original, working, changed, onEdit, presets = [], preset = null, error, onRetry }: ConfEditorProps) {
+  const [diff, setDiff] = useState(false);
+  const id = useId();
+  return (
+    <Fields>
+      {presets.length > 0 && (
+        <Select
+          label="Preset"
+          placeholder="Load a preset..."
+          options={presets.map((p) => ({ value: p.label, label: p.label }))}
+          selected={preset}
+          onChange={(label) => presets.find((p) => p.label === label)?.onSelect()}
+        />
+      )}
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <PillTabs
+            tabs={[
+              { id: 'file', label: 'File' },
+              { id: 'diff', label: 'Diff' },
+            ]}
+            selected={diff ? 'diff' : 'file'}
+            onChange={(tab) => setDiff(tab === 'diff')}
+          />
+        </div>
+        {original !== null && (
+          <span className={cx('shrink-0 text-[14px]', changed ? 'text-ink' : 'text-ink-2')}>{changed ? 'Modified' : 'Saved'}</span>
+        )}
+      </div>
+      {diff ? (
+        <Diff original={original} working={working} />
+      ) : (
+        <div>
+          <label htmlFor={id} className="sr-only">
+            Configuration
+          </label>
+          <Field id={id} value={working} onChange={onEdit} placeholder={editorHint} lines={16} mono disabled={original === null} />
+        </div>
+      )}
+      {error && (
+        <>
+          <CardError error={error} />
+          <Button label="Retry" secondary onClick={onRetry ?? null} />
+        </>
+      )}
+    </Fields>
+  );
+}
+
+function Diff({ original, working }: { original: string | null; working: string }) {
+  if (original === null) {
+    return <Empty>No config file loaded</Empty>;
+  }
+  return (
+    <div role="region" aria-label="Diff" className="font-mono text-[12px] leading-[1.5]">
+      {diffLines(original.split('\n'), working.split('\n')).map((l, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: diff lines repeat
+          key={i}
+          data-kind={l.kind}
+          className={cx(
+            'min-h-[1.5em] whitespace-pre-wrap break-all',
+            l.kind === 'added' && 'bg-positive/15 text-ink',
+            l.kind === 'removed' && 'bg-negative/15 text-ink',
+            l.kind === 'same' && 'text-ink-2',
+          )}
+        >
+          {l.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Buttons({ onApply, onReset, onSave, changed, busy, saveError }: ConfEditorProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      <FormError error={saveError} />
+      {onApply !== undefined && <Button label="Apply" loading={busy} onClick={onApply} />}
+      <FieldPair>
+        <Button label="Reset" secondary onClick={changed && !busy ? onReset : null} />
+        <Button label="Save" secondary={onApply !== undefined} loading={busy} onClick={onSave} />
+      </FieldPair>
+    </div>
+  );
+}
+
+/** One setting: its name, its key, a help button and its control. */
+function OptionRow({ option, onHelp }: { option: ConfOption; onHelp: () => void }) {
+  const id = useId();
+  const on = option.value === '1' || option.value === 'true';
+  const title = (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <label id={`${id}-label`} htmlFor={option.input === 'text' || option.input === 'number' ? id : undefined} className="line-clamp-2 text-[16px] leading-[1.25]">
+        {option.label}
+      </label>
+      <span className="text-[14px] leading-[1.25] break-all text-ink-2">{option.name}</span>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-2 py-2.5">
+      <div className="flex items-center gap-3">
+        {title}
+        {option.help !== '' && <FieldButton icon="info" label={`Help for ${option.label}`} onClick={onHelp} />}
+        {option.input === 'fixed' && <span className="text-[16px]">{option.value ?? '—'}</span>}
+        {option.input === 'toggle' && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-label={option.label}
+            onClick={() => option.onChange?.(on ? option.no : option.yes)}
+          >
+            <Toggle on={on} />
+          </button>
+        )}
+      </div>
+      {option.input === 'select' && (
+        <div role="group" aria-labelledby={`${id}-label`}>
+          <Select
+            options={(option.options ?? []).map((v) => ({ value: v, label: v }))}
+            selected={option.value !== undefined && option.options?.includes(option.value) ? option.value : null}
+            placeholder={option.hint}
+            onChange={(v) => option.onChange?.(v)}
+          />
+        </div>
+      )}
+      {(option.input === 'text' || option.input === 'number') && (
+        <Field
+          id={id}
+          value={option.value ?? ''}
+          placeholder={option.hint}
+          error={option.error}
+          inputMode={option.input === 'number' ? 'decimal' : undefined}
+          trailing={option.unit ? <span className="shrink-0 pr-1.5 text-[16px] text-ink-2">{option.unit}</span> : undefined}
+          onChange={(v) => option.onChange?.(v.trim() === '' ? null : v)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Reads a conf file when the page opens, and again on retry. */
+function useConfRead<R>(read: () => Promise<R>) {
+  const [data, setData] = useState<R | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const readRef = useRef(read);
+  const retry = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await readRef.current());
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    void retry();
+  }, [retry]);
+  return { data, setData, error, loading, retry };
+}
+
+/** The editor while its file loads, or after the read failed. */
+function Unread({ title, read, note }: { title: string; read: { error: string | null; loading: boolean; retry: () => Promise<void> }; note?: string }) {
+  return (
+    <ConfEditor
+      title={title}
+      editorHint=""
+      options={null}
+      loading={read.loading}
+      error={read.error}
+      onRetry={() => void read.retry()}
+      original={null}
+      working=""
+      changed={false}
+      onEdit={() => {}}
+      onReset={() => {}}
+      onSave={null}
+      busy={false}
+      note={note}
+    />
+  );
+}
+
+/** Runs one save and gives its error text. */
+async function saved(run: () => Promise<void>): Promise<string | null> {
   try {
     await run();
+    return null;
   } catch (err) {
-    fail(errorText(err));
+    return `Failed to save configuration: ${errorText(err)}`;
   }
 }
 
@@ -110,224 +444,6 @@ function useDoc<C>(initial: C, serialize: (c: C) => string, same: (a: C, b: C) =
     setRaw: (raw: string, parsed: C) => setDoc((d) => ({ ...d, working: parsed, raw })),
     reset: () => setDoc((d) => ({ ...d, working: d.original, raw: null })),
   };
-}
-
-function EditorHeader({
-  title,
-  back,
-  backLabel,
-  children,
-}: {
-  title: string;
-  back: string;
-  backLabel: string;
-  children: ReactNode;
-}) {
-  usePhoneBack(usePhone(), title, null);
-  return (
-    <Card className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-      <Link
-        href={back}
-        aria-label={backLabel}
-        title={backLabel}
-        className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink-2 hover:text-ink max-sm:hidden sm:h-9 sm:w-9"
-      >
-        <CaretLeftIcon size={14} />
-      </Link>
-      <h1 className="min-w-0 flex-1 text-[16px] font-semibold max-sm:sr-only sm:text-[18px]">{title}</h1>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>
-    </Card>
-  );
-}
-
-function Note({ children }: { children: ReactNode }) {
-  return <p className="shrink-0 rounded-control bg-chip px-3 py-[10px] text-[12px] text-ink-2">{children}</p>;
-}
-
-function PanelTitle({ children }: { children: ReactNode }) {
-  return <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4 text-[13px] font-semibold">{children}</div>;
-}
-
-function ChangesPanel({ text, dirty, onText }: { text: string; dirty: boolean; onText: (text: string) => void }) {
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PanelTitle>
-        <span className="flex-1">Your Changes</span>
-        <span className={cx('text-[12px] font-normal', dirty ? 'text-accent' : 'text-positive')}>
-          {dirty ? '• Modified' : '• Saved'}
-        </span>
-      </PanelTitle>
-      <textarea
-        aria-label="Configuration"
-        value={text}
-        onChange={(e) => onText(e.target.value)}
-        spellCheck={false}
-        placeholder="Edit your configuration here..."
-        className="min-h-[320px] w-full flex-1 resize-none bg-transparent p-4 font-mono text-[16px] leading-[1.4] text-ink outline-none placeholder:text-ink-2 sm:min-h-0 sm:text-[12px]"
-      />
-    </div>
-  );
-}
-
-function DiffPanel({ original, working }: { original: string; working: string }) {
-  const lines = diffLines(original.split('\n'), working.split('\n'));
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PanelTitle>Diff</PanelTitle>
-      {lines.length === 0 ? (
-        <div className="m-auto p-4 text-[13px] text-ink-2">No changes to show</div>
-      ) : (
-        <div role="region" aria-label="Diff" className="min-h-0 flex-1 overflow-auto p-4 font-mono text-[12px] leading-[1.4]">
-          {lines.map((l, i) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: diff lines repeat
-              key={i}
-              data-kind={l.kind}
-              className={cx(
-                'min-h-[1.4em] whitespace-pre-wrap break-all',
-                l.kind === 'added' && 'bg-positive/20 text-positive',
-                l.kind === 'removed' && 'bg-negative/15 text-negative',
-                l.kind === 'same' && 'text-ink-2',
-              )}
-            >
-              {l.text}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="shrink-0 border-b border-line p-2">
-      <TextInput aria-label="Search config options" placeholder="Search config options" value={value} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  );
-}
-
-function OptionField({
-  label,
-  tooltip,
-  htmlFor,
-  error,
-  children,
-}: {
-  label: string;
-  tooltip: string;
-  htmlFor?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2 pb-4">
-      <label htmlFor={htmlFor} title={tooltip} className="text-[13px] font-semibold">
-        {label}
-      </label>
-      {children}
-      <InlineError>{error}</InlineError>
-    </div>
-  );
-}
-
-function grouped<T extends { category: string; isUseful?: boolean; key: string }>(options: T[]) {
-  const useful = new Map<string, T[]>();
-  const rest = new Map<string, T[]>();
-  for (const o of options) {
-    const into = o.isUseful ? useful : rest;
-    into.set(o.category, [...(into.get(o.category) ?? []), o]);
-  }
-  const regular = [...rest.keys()].sort().map((c) => ({
-    category: c,
-    options: (rest.get(c) ?? []).sort((a, b) => a.key.localeCompare(b.key)),
-  }));
-  return { useful: [...useful.entries()].map(([category, list]) => ({ category, options: list })), regular };
-}
-
-function matches(o: { key: string; description: string; tooltip: string }, query: string): boolean {
-  const q = query.toLowerCase();
-  return o.key.toLowerCase().includes(q) || o.description.toLowerCase().includes(q) || o.tooltip.toLowerCase().includes(q);
-}
-
-function OptionGroups<T extends { category: string; isUseful?: boolean; key: string }>({
-  options,
-  empty,
-  field,
-}: {
-  options: T[];
-  empty: string;
-  field: (o: T) => ReactNode;
-}) {
-  if (options.length === 0) {
-    return <div className="m-auto p-4 text-[13px] text-ink-2">{empty}</div>;
-  }
-  const { useful, regular } = grouped(options);
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
-      {useful.length > 0 && (
-        <section aria-label="Useful options" className="rounded-card border border-accent/30 bg-accent-subtle p-4">
-          {useful.map((g) => (
-            <div key={g.category} className="flex flex-col">
-              <h3 className="mb-2 text-[16px] font-semibold text-accent">{g.category}</h3>
-              {g.options.map(field)}
-            </div>
-          ))}
-        </section>
-      )}
-      {regular.map((g) => (
-        <section key={g.category} aria-label={g.category} className="rounded-card border border-line">
-          <h3 className="rounded-t-card bg-chip px-3 py-2 text-[14px] font-semibold">{g.category}</h3>
-          <div className="px-3 pt-4">{g.options.map(field)}</div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function fieldId(key: string) {
-  return `conf-option-${key}`;
-}
-
-function BitcoinOptionInput({
-  option,
-  value,
-  onChange,
-}: {
-  option: BitcoinConfOption;
-  value: string | undefined;
-  onChange: (value: string | null) => void;
-}) {
-  const id = fieldId(option.key);
-  switch (option.inputType) {
-    case 'boolean':
-      return <Toggle label={option.key} checked={value === '1' || value === 'true'} onChange={(on) => onChange(on ? '1' : '0')} />;
-    case 'dropdown':
-      return (
-        <FieldSelect
-          label={option.description}
-          value={value !== undefined && option.values?.includes(value) ? value : null}
-          placeholder={`Select ${option.description}`}
-          options={(option.values ?? []).map((v) => ({ value: v, label: v }))}
-          onChange={onChange}
-        />
-      );
-    default:
-      return (
-        <TextInput
-          id={id}
-          value={value ?? ''}
-          placeholder={bitcoinOptionHint(option)}
-          inputMode={option.inputType === 'number' ? 'numeric' : option.inputType === 'bitcoinAmount' ? 'decimal' : undefined}
-          onChange={(e) => onChange(e.target.value.trim() === '' ? null : e.target.value)}
-          trailing={
-            option.unit && (option.inputType === 'number' || option.inputType === 'bitcoinAmount') ? (
-              <span className="shrink-0 text-[12px] text-ink-2">{option.unit}</span>
-            ) : undefined
-          }
-        />
-      );
-  }
 }
 
 function RestartPage({ reason, onClose }: { reason: string; onClose: () => void }) {
@@ -373,101 +489,55 @@ function RestartPage({ reason, onClose }: { reason: string; onClose: () => void 
       buttons={
         state === 'ready' ? (
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <UiButton variant="secondary" onClick={onClose}>
               Cancel
-            </Button>
-            <Button onClick={() => void start()}>Restart Now</Button>
+            </UiButton>
+            <UiButton onClick={() => void start()}>Restart Now</UiButton>
           </>
         ) : state === 'done' ? (
-          <Button onClick={onClose}>Continue</Button>
+          <UiButton onClick={onClose}>Continue</UiButton>
         ) : state === 'failed' ? (
-          <Button variant="secondary" onClick={onClose}>
+          <UiButton variant="secondary" onClick={onClose}>
             Close
-          </Button>
+          </UiButton>
         ) : null
       }
     />
   );
 }
 
-type Tab = 'Changes' | 'Diff' | 'Options';
-
-/** Three panels side by side, or one at a time with tabs on a phone. */
-function Panels({ panels }: { panels: { tab: Tab; node: ReactNode; width?: string }[] }) {
-  const phone = usePhone();
-  const [tab, setTab] = useState<Tab>(panels[0].tab);
-  if (phone) {
-    const shown = panels.find((p) => p.tab === tab) ?? panels[0];
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div role="tablist" aria-label="Editor panels" className="flex shrink-0 gap-[22px] border-b border-line px-1">
-          {panels.map((p) => (
-            <button
-              key={p.tab}
-              type="button"
-              role="tab"
-              aria-selected={p.tab === shown.tab}
-              onClick={() => setTab(p.tab)}
-              className={cx('relative h-11 shrink-0 text-[13px]', p.tab === shown.tab ? 'text-ink' : 'text-ink-2')}
-            >
-              {p.tab}
-              {p.tab === shown.tab && <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-accent/60" />}
-            </button>
-          ))}
-        </div>
-        <Card className="flex min-h-[420px] flex-1 flex-col overflow-hidden">{shown.node}</Card>
-      </div>
-    );
-  }
-  return (
-    <Card className="flex min-h-[420px] flex-1 divide-x divide-line overflow-hidden">
-      {panels.map((p) => (
-        <div key={p.tab} className={cx('flex min-h-0 min-w-0 flex-col', p.width ?? 'flex-1')}>
-          {p.node}
-        </div>
-      ))}
-    </Card>
-  );
-}
-
-const settingsBack = settingsPath('network');
+const bitcoinTitle = 'Conf File Configurator';
 
 function BitcoinConfEditor() {
   const conf = useClient(BitcoinConfService);
   const read = useConfRead(() => conf.getBitcoinConfig({}));
-  if (!read.opened) {
-    return (
-      <div className="flex flex-col gap-3">
-        <EditorHeader title="Conf File Configurator" back={settingsBack} backLabel="Back to settings">
-          {null}
-        </EditorHeader>
-        <InlineError>{read.error}</InlineError>
-      </div>
-    );
+  if (!read.data) {
+    return <Unread title={bitcoinTitle} read={read} />;
   }
-  return (
-    <BitcoinEditorBody
-      opened={read.opened}
-      onReloaded={(data) => read.setOpened((o) => (o ? { ...o, data } : o))}
-    />
-  );
+  return <BitcoinEditorBody data={read.data} onReloaded={read.setData} />;
 }
 
-function BitcoinEditorBody({
-  opened,
-  onReloaded,
-}: {
-  opened: Opened<GetBitcoinConfigResponse>;
-  onReloaded: (data: GetBitcoinConfigResponse) => void;
-}) {
+function bitcoinInput(option: BitcoinConfOption): { input: ConfInput; hint: string } {
+  switch (option.inputType) {
+    case 'dropdown':
+      return { input: 'select', hint: `Select ${option.description}` };
+    case 'boolean':
+      return { input: 'toggle', hint: '' };
+    case 'number':
+    case 'bitcoinAmount':
+      return { input: 'number', hint: bitcoinOptionHint({ ...option, unit: undefined }) };
+    default:
+      return { input: 'text', hint: bitcoinOptionHint(option) };
+  }
+}
+
+function BitcoinEditorBody({ data, onReloaded }: { data: GetBitcoinConfigResponse; onReloaded: (data: GetBitcoinConfigResponse) => void }) {
   const conf = useClient(BitcoinConfService);
   const queryClient = useQueryClient();
-  const { data } = opened;
   const doc = useDoc<BitcoinConf>(parseBitcoinConf(data.configContent), serializeBitcoinConf, sameBitcoinConf);
   const [preset, setPreset] = useState<BitcoinPreset | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
   const [restart, setRestart] = useState(false);
   const errors = bitcoinConfErrors(doc.doc.working);
   const firstError = errors.values().next().value ?? null;
@@ -480,300 +550,203 @@ function BitcoinEditorBody({
     }
     setBusy(true);
     setError(null);
-    let ok = false;
-    await guarded(
-      async () => {
-        await conf.writeBitcoinConfig({ configContent: doc.text });
-        const fresh = await conf.getBitcoinConfig({});
-        onReloaded(fresh);
-        doc.load(parseBitcoinConf(fresh.configContent));
-        setPreset(null);
-        ok = true;
-        await queryClient.invalidateQueries();
-      },
-      (m) => setError(`Failed to save configuration: ${m}`),
-    );
+    const failed = await saved(async () => {
+      await conf.writeBitcoinConfig({ configContent: doc.text });
+      const fresh = await conf.getBitcoinConfig({});
+      onReloaded(fresh);
+      doc.load(parseBitcoinConf(fresh.configContent));
+      setPreset(null);
+      await queryClient.invalidateQueries();
+    });
+    setError(failed);
     setBusy(false);
-    return ok;
-  };
-
-  const apply = async () => {
-    if (doc.dirty && !(await save())) {
-      return;
-    }
-    setRestart(true);
+    return failed === null;
   };
 
   if (restart) {
     return <RestartPage reason={bitcoinRestartReason} onClose={() => setRestart(false)} />;
   }
 
-  const update = (key: string, value: string | null) => {
-    doc.setWorking(setBitcoinSetting(doc.doc.working, key, value, optionSection(doc.doc.working, key, data.network)));
-    setPreset(null);
-  };
-  const options = search ? bitcoinConfOptions.filter((o) => matches(o, search)) : bitcoinConfOptions;
+  const options = bitcoinConfOptions.map((o): ConfOption => ({
+    name: o.key,
+    category: o.category,
+    label: o.description,
+    help: o.tooltip,
+    useful: o.isUseful === true,
+    ...bitcoinInput(o),
+    unit: o.unit,
+    options: o.values,
+    value: bitcoinOptionValue(doc.doc.working, o.key, data.network),
+    yes: '1',
+    no: '0',
+    error: errors.get(o.key),
+    onChange: (value) => {
+      doc.setWorking(setBitcoinSetting(doc.doc.working, o.key, value, optionSection(doc.doc.working, o.key, data.network)));
+      setPreset(null);
+    },
+  }));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <EditorHeader title="Conf File Configurator" back={settingsBack} backLabel="Back to settings">
-        <FieldSelect
-          label="Preset"
-          className="w-full sm:w-[200px]"
-          value={preset}
-          placeholder="Load a preset..."
-          options={bitcoinPresets}
-          onChange={(p) => {
-            doc.setWorking(applyBitcoinPreset(doc.doc.working, doc.doc.original, p, data.network));
-            setPreset(p);
-          }}
-        />
-        <Button variant="secondary" disabled={!doc.dirty || busy} onClick={() => {
-              doc.reset();
-              setPreset(null);
-            }}>
-          Reset
-        </Button>
-        <Button variant="secondary" busy={busy} disabled={!doc.dirty || locked} onClick={() => void save()}>
-          Save
-        </Button>
-        <Button busy={busy} disabled={locked} onClick={() => void apply()}>
-          Apply
-        </Button>
-      </EditorHeader>
-      {locked && <Note>{`Your own bitcoin.conf file controls Bitcoin Core. Edit ${data.configPath} instead.`}</Note>}
-      <InlineError>{error}</InlineError>
-      <Panels
-        panels={[
-          {
-            tab: 'Changes',
-            node: <ChangesPanel text={doc.text} dirty={doc.dirty} onText={(t) => {
-              doc.setRaw(t, parseBitcoinConf(t));
-              setPreset(null);
-            }} />,
-          },
-          { tab: 'Diff', node: <DiffPanel original={doc.originalText} working={doc.text} /> },
-          {
-            tab: 'Options',
-            width: 'w-[350px] shrink-0',
-            node: (
-              <>
-                <SearchBox value={search} onChange={setSearch} />
-                <OptionGroups
-                  options={options}
-                  empty="No options match your filters"
-                  field={(o) => (
-                    <OptionField key={o.key} label={o.description} tooltip={o.tooltip} htmlFor={fieldId(o.key)} error={errors.get(o.key)}>
-                      <BitcoinOptionInput option={o} value={bitcoinOptionValue(doc.doc.working, o.key, data.network)} onChange={(v) => update(o.key, v)} />
-                    </OptionField>
-                  )}
-                />
-              </>
-            ),
-          },
-        ]}
-      />
-    </div>
+    <ConfEditor
+      title={bitcoinTitle}
+      editorHint="Edit your Bitcoin configuration here..."
+      options={options}
+      loading={false}
+      saveError={error}
+      original={doc.originalText}
+      working={doc.text}
+      changed={doc.dirty}
+      onEdit={(t) => {
+        doc.setRaw(t, parseBitcoinConf(t));
+        setPreset(null);
+      }}
+      presets={bitcoinPresets.map((p) => ({
+        label: p.label,
+        onSelect: () => {
+          doc.setWorking(applyBitcoinPreset(doc.doc.working, doc.doc.original, p.value, data.network));
+          setPreset(p.value);
+        },
+      }))}
+      preset={bitcoinPresets.find((p) => p.value === preset)?.label ?? null}
+      onReset={() => {
+        doc.reset();
+        setPreset(null);
+      }}
+      onSave={doc.dirty && !locked ? () => void save() : null}
+      onApply={
+        locked
+          ? null
+          : () =>
+              void (async () => {
+                if (!doc.dirty || (await save())) {
+                  setRestart(true);
+                }
+              })()
+      }
+      busy={busy}
+      note={locked ? `Your own bitcoin.conf file controls Bitcoin Core. Edit ${data.configPath} instead.` : undefined}
+    />
   );
 }
 
-type EnforcerOpened = { enforcer: GetEnforcerConfigResponse; esploraUrl: string };
+type EnforcerRead = { enforcer: GetEnforcerConfigResponse; esploraUrl: string };
+
+const enforcerTitle = 'Enforcer Conf Configurator';
+const enforcerNote =
+  'The Enforcer does not read from a config file. These settings are converted to CLI arguments when the Enforcer starts. Restart the Enforcer after saving for changes to take effect.';
 
 function EnforcerConfEditor() {
   const enforcer = useClient(EnforcerConfService);
   const bitcoin = useClient(BitcoinConfService);
-  const read = useConfRead<EnforcerOpened>(async () => {
+  const read = useConfRead<EnforcerRead>(async () => {
     const res = await enforcer.getEnforcerConfig({});
     const btc = await bitcoin.getBitcoinConfig({});
     return { enforcer: res, esploraUrl: btc.esploraUrl };
   });
-  if (!read.opened) {
-    return (
-      <div className="flex flex-col gap-3">
-        <EditorHeader title="Enforcer Conf Configurator" back={settingsBack} backLabel="Back to settings">
-          {null}
-        </EditorHeader>
-        <InlineError>{read.error}</InlineError>
-      </div>
-    );
+  if (!read.data) {
+    return <Unread title={enforcerTitle} read={read} note={enforcerNote} />;
   }
+  const { data } = read;
   return (
-    <EnforcerEditorBody
-      opened={read.opened}
-      onReloaded={(enforcerRes) => read.setOpened((o) => (o ? { ...o, data: { ...o.data, enforcer: enforcerRes } } : o))}
-    />
+    <EnforcerEditorBody data={data} onReloaded={(enforcerRes) => read.setData({ ...data, enforcer: enforcerRes })} />
   );
 }
 
-function EnforcerOptionInput({
-  option,
-  value,
-  esploraUrl,
-  onChange,
-}: {
-  option: EnforcerConfOption;
-  value: string | undefined;
-  esploraUrl: string;
-  onChange: (value: string | null) => void;
-}) {
-  if (option.inputType === 'boolean') {
-    return <Toggle label={option.key} checked={value === 'true' || value === '1'} onChange={(on) => onChange(on ? 'true' : 'false')} />;
+function enforcerInput(option: EnforcerConfOption): ConfInput {
+  switch (option.inputType) {
+    case 'boolean':
+      return 'toggle';
+    case 'select':
+      return 'select';
+    case 'number':
+      return 'number';
+    default:
+      return 'text';
   }
-  if (option.inputType === 'select') {
-    const values = option.values ?? [];
-    return (
-      <FieldSelect
-        label={option.description}
-        value={value !== undefined && values.includes(value) ? value : (option.defaultValue ?? null)}
-        placeholder={`Select ${option.description}`}
-        options={values.map((v) => ({ value: v, label: v }))}
-        onChange={onChange}
-      />
-    );
-  }
-  const what = option.description.toLowerCase();
-  const hint =
-    option.inputType === 'url'
-      ? esploraUrl
-        ? `Default: ${esploraUrl}`
-        : `Enter ${what}`
-      : option.defaultValue !== undefined
-        ? `Default: ${option.defaultValue}`
-        : `Enter ${what}`;
-  return (
-    <TextInput
-      id={fieldId(option.key)}
-      value={value ?? ''}
-      placeholder={hint}
-      onChange={(e) => onChange(e.target.value.trim() === '' ? null : e.target.value)}
-    />
-  );
 }
 
-function EnforcerEditorBody({
-  opened,
-  onReloaded,
-}: {
-  opened: Opened<EnforcerOpened>;
-  onReloaded: (data: GetEnforcerConfigResponse) => void;
-}) {
+function EnforcerEditorBody({ data, onReloaded }: { data: EnforcerRead; onReloaded: (data: GetEnforcerConfigResponse) => void }) {
   const client = useClient(EnforcerConfService);
-  const { data } = opened;
   const parse = (t: string) => parseFlatConf(t, true);
   const doc = useDoc<FlatConf>(parse(data.enforcer.configContent), serializeEnforcerConf, sameFlatConf);
   const [preset, setPreset] = useState<EnforcerPreset | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [restart, setRestart] = useState(false);
 
-  const save = async (): Promise<boolean> => {
+  const save = async () => {
     setBusy(true);
     setError(null);
-    let ok = false;
-    await guarded(
-      async () => {
-        await client.writeEnforcerConfig({ configContent: doc.text });
-        const fresh = await client.getEnforcerConfig({});
-        onReloaded(fresh);
-        doc.load(parse(fresh.configContent));
-        setPreset(null);
-        ok = true;
-      },
-      (m) => setError(`Failed to save configuration: ${m}`),
-    );
+    const failed = await saved(async () => {
+      await client.writeEnforcerConfig({ configContent: doc.text });
+      const fresh = await client.getEnforcerConfig({});
+      onReloaded(fresh);
+      doc.load(parse(fresh.configContent));
+      setPreset(null);
+    });
+    setError(failed);
     setBusy(false);
-    return ok;
   };
 
-  if (restart) {
-    return <RestartPage reason={enforcerRestartReason} onClose={() => setRestart(false)} />;
-  }
+  const options = enforcerConfOptions
+    .filter((o) => !o.isReadOnly)
+    .map((o): ConfOption => {
+      const value = doc.doc.working.settings.get(o.key);
+      const fallback = o.inputType === 'url' ? data.esploraUrl || undefined : o.defaultValue;
+      return {
+        name: o.key,
+        category: o.category,
+        label: o.description,
+        help: o.tooltip,
+        useful: o.isUseful === true,
+        input: enforcerInput(o),
+        hint: fallback !== undefined ? `Default: ${fallback}` : `Enter ${o.description.toLowerCase()}`,
+        options: o.values,
+        value: o.inputType === 'select' ? (value ?? o.defaultValue) : value,
+        yes: 'true',
+        no: 'false',
+        onChange: (v) => {
+          doc.setWorking(setFlatSetting(doc.doc.working, o.key, v));
+          setPreset(null);
+        },
+      };
+    });
 
-  const editable = enforcerConfOptions.filter((o) => !o.isReadOnly);
-  const options = search ? editable.filter((o) => matches(o, search)) : editable;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <EditorHeader title="Enforcer Conf Configurator" back={settingsBack} backLabel="Back to settings">
-        <FieldSelect
-          label="Preset"
-          className="w-full sm:w-[200px]"
-          value={preset}
-          placeholder="Load a preset..."
-          options={enforcerPresets}
-          onChange={(p) => {
-            doc.setWorking(applyEnforcerPreset(doc.doc.working, doc.doc.original, p));
-            setPreset(p);
-          }}
-        />
-        <Button variant="secondary" disabled={!doc.dirty || busy} onClick={() => {
-              doc.reset();
-              setPreset(null);
-            }}>
-          Reset
-        </Button>
-        <Button variant="secondary" busy={busy} disabled={!doc.dirty} onClick={() => void save()}>
-          Save
-        </Button>
-        <Button busy={busy} onClick={() => void (async () => (!doc.dirty || (await save())) && setRestart(true))()}>
-          Apply
-        </Button>
-      </EditorHeader>
-      <Note>
-        The Enforcer does not read from a config file. These settings are converted to CLI arguments when the Enforcer starts.
-        Restart the Enforcer after saving for changes to take effect.
-      </Note>
-      <InlineError>{error}</InlineError>
-      <Panels
-        panels={[
-          {
-            tab: 'Changes',
-            node: <ChangesPanel text={doc.text} dirty={doc.dirty} onText={(t) => {
-              doc.setRaw(t, parse(t));
-              setPreset(null);
-            }} />,
-          },
-          { tab: 'Diff', node: <DiffPanel original={doc.originalText} working={doc.text} /> },
-          {
-            tab: 'Options',
-            width: 'w-[350px] shrink-0',
-            node: (
-              <>
-                <SearchBox value={search} onChange={setSearch} />
-                <OptionGroups
-                  options={options}
-                  empty="No options match your search"
-                  field={(o) => (
-                    <OptionField key={o.key} label={o.description} tooltip={o.tooltip} htmlFor={fieldId(o.key)}>
-                      <EnforcerOptionInput
-                        option={o}
-                        value={doc.doc.working.settings.get(o.key)}
-                        esploraUrl={data.esploraUrl}
-                        onChange={(v) => {
-                          doc.setWorking(setFlatSetting(doc.doc.working, o.key, v));
-                          setPreset(null);
-                        }}
-                      />
-                    </OptionField>
-                  )}
-                />
-              </>
-            ),
-          },
-        ]}
-      />
-      <CliPreview text={enforcerCliPreview(data.enforcer.cliArgs)} />
-    </div>
+    <ConfEditor
+      title={enforcerTitle}
+      editorHint="Edit your Enforcer configuration here..."
+      options={options}
+      loading={false}
+      saveError={error}
+      original={doc.originalText}
+      working={doc.text}
+      changed={doc.dirty}
+      onEdit={(t) => {
+        doc.setRaw(t, parse(t));
+        setPreset(null);
+      }}
+      presets={enforcerPresets.map((p) => ({
+        label: p.label,
+        onSelect: () => {
+          doc.setWorking(applyEnforcerPreset(doc.doc.working, doc.doc.original, p.value));
+          setPreset(p.value);
+        },
+      }))}
+      preset={enforcerPresets.find((p) => p.value === preset)?.label ?? null}
+      onReset={() => {
+        doc.reset();
+        setPreset(null);
+      }}
+      onSave={doc.dirty ? () => void save() : null}
+      busy={busy}
+      note={enforcerNote}
+      cliPreview={enforcerCliPreview(data.enforcer.cliArgs)}
+    />
   );
 }
 
-function CliPreview({ text }: { text: string }) {
-  return (
-    <Card className="flex shrink-0 flex-col gap-1 px-4 py-3">
-      <span className="text-[12px] font-semibold text-ink-2">CLI Preview:</span>
-      <code className="font-mono text-[12px] break-all select-text">{text}</code>
-    </Card>
-  );
+function sidechainNote(appName: string): string {
+  return `${appName} does not read from a config file. These settings are converted to CLI arguments when ${appName} starts. Restart ${appName} after saving for changes to take effect.`;
 }
 
 function SidechainConfEditor({ name }: { name: string }) {
@@ -782,152 +755,101 @@ function SidechainConfEditor({ name }: { name: string }) {
   const appName = binary ? chainTitle(binary) : name;
   const read = useConfRead(() => client.getSidechainConfig({ sidechainName: name }));
   const title = `${appName} Conf Configurator`;
-  if (!read.opened) {
-    return (
-      <div className="flex flex-col gap-3">
-        <EditorHeader title={title} back={chainPath(name)} backLabel={`Back to ${appName}`}>
-          {null}
-        </EditorHeader>
-        <InlineError>{read.error}</InlineError>
-      </div>
-    );
+  if (!read.data) {
+    return <Unread title={title} read={read} note={sidechainNote(appName)} />;
   }
-  return (
-    <SidechainEditorBody
-      name={name}
-      appName={appName}
-      title={title}
-      opened={read.opened}
-      onReloaded={(data) => read.setOpened((o) => (o ? { ...o, data } : o))}
-    />
-  );
-}
-
-function SettingLine({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-11 items-center gap-3 border-b border-line">
-      <span className="min-w-0 flex-1 text-[13px]">{label}</span>
-      {children}
-    </div>
-  );
+  return <SidechainEditorBody name={name} appName={appName} title={title} data={read.data} onReloaded={read.setData} />;
 }
 
 function SidechainEditorBody({
   name,
   appName,
   title,
-  opened,
+  data,
   onReloaded,
 }: {
   name: string;
   appName: string;
   title: string;
-  opened: Opened<GetSidechainConfigResponse>;
+  data: GetSidechainConfigResponse;
   onReloaded: (data: GetSidechainConfigResponse) => void;
 }) {
   const client = useClient(SidechainConfService);
-  const { data } = opened;
   const serialize = (c: FlatConf) => serializeSidechainConf(c, appName);
   const doc = useDoc<FlatConf>(parseFlatConf(data.configContent), serialize, sameFlatConf);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const defaults = parseFlatConf(data.defaultConfig).settings;
   const working = doc.doc.working.settings;
-  const endpoints = [...defaults.keys()].filter((k) => k in sidechainEndpointLabels);
-  const set = (key: string, value: string | null) => doc.setWorking(setFlatSetting(doc.doc.working, key, value));
 
   const save = async () => {
     setBusy(true);
     setError(null);
-    await guarded(
-      async () => {
+    setError(
+      await saved(async () => {
         await client.writeSidechainConfig({ sidechainName: name, configContent: doc.text });
         const fresh = await client.getSidechainConfig({ sidechainName: name });
         onReloaded(fresh);
         doc.load(parseFlatConf(fresh.configContent));
-      },
-      (m) => setError(`Failed to save configuration: ${m}`),
+      }),
     );
     setBusy(false);
   };
 
-  const endpointField = (key: string) => (
-    <div key={key} className="flex flex-col gap-1 pb-3">
-      <label htmlFor={fieldId(key)} className="text-[12px] text-ink-2">
-        {sidechainEndpointLabels[key]}
-      </label>
-      <TextInput
-        id={fieldId(key)}
-        placeholder={sidechainEndpointLabels[key]}
-        value={working.get(key) ?? defaults.get(key) ?? ''}
-        onChange={(e) => set(key, e.target.value)}
-      />
-    </div>
-  );
+  const option = (key: string, label: string, input: ConfInput, category = 'Settings', initial?: string): ConfOption => ({
+    name: key,
+    category,
+    label,
+    help: '',
+    useful: category === 'Settings',
+    input,
+    hint: input === 'text' ? (initial ?? label) : label,
+    options: input === 'select' ? logLevels : undefined,
+    value: working.get(key) ?? (input === 'text' ? undefined : initial),
+    yes: 'true',
+    no: 'false',
+    onChange: (value) => doc.setWorking(setFlatSetting(doc.doc.working, key, value)),
+  });
+  const options: ConfOption[] = [
+    {
+      name: 'network',
+      category: 'Settings',
+      label: 'Network',
+      help: '',
+      useful: true,
+      input: 'fixed',
+      hint: '',
+      value: data.network,
+      yes: '1',
+      no: '0',
+    },
+    option('headless', 'Headless Mode', 'toggle'),
+    option('log-level', 'Log Level', 'select', 'Settings', 'DEBUG'),
+    ...(defaults.has('log-level-file') ? [option('log-level-file', 'Log Level (File)', 'select', 'Settings', 'WARN')] : []),
+    ...Object.entries(sidechainEndpointLabels)
+      .filter(([key]) => defaults.has(key))
+      .map(([key, label]) =>
+        option(key, label, 'text', key.startsWith('mainchain-') ? 'Mainchain Connection' : 'Network Addresses', defaults.get(key)),
+      ),
+  ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <EditorHeader title={title} back={chainPath(name)} backLabel={`Back to ${appName}`}>
-        <Button variant="secondary" disabled={busy} onClick={() => doc.setWorking(parseFlatConf(data.defaultConfig))}>
-          Reset to Default
-        </Button>
-        <Button variant="secondary" disabled={!doc.dirty || busy} onClick={doc.reset}>
-          Reset
-        </Button>
-        <Button busy={busy} disabled={!doc.dirty} onClick={() => void save()}>
-          Save
-        </Button>
-      </EditorHeader>
-      <Note>
-        {`${appName} does not read from a config file. These settings are converted to CLI arguments when ${appName} starts. Restart ${appName} after saving for changes to take effect.`}
-      </Note>
-      <InlineError>{error}</InlineError>
-      <Panels
-        panels={[
-          {
-            tab: 'Changes',
-            node: <ChangesPanel text={doc.text} dirty={doc.dirty} onText={(t) => doc.setRaw(t, parseFlatConf(t))} />,
-          },
-          {
-            tab: 'Options',
-            width: 'w-[400px] shrink-0',
-            node: (
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-                <h3 className="mb-2 text-[15px] font-semibold">Settings</h3>
-                <SettingLine label="Network">
-                  <span className="text-[13px] text-ink-2">{data.network}</span>
-                </SettingLine>
-                <SettingLine label="Headless Mode">
-                  <Toggle label="Headless Mode" checked={working.get('headless') === 'true'} onChange={(on) => set('headless', String(on))} />
-                </SettingLine>
-                <SettingLine label="Log Level">
-                  <Select
-                    label="Log Level"
-                    value={working.get('log-level') ?? 'DEBUG'}
-                    options={logLevels.map((l) => ({ value: l, label: l }))}
-                    onChange={(l) => set('log-level', l)}
-                  />
-                </SettingLine>
-                {defaults.has('log-level-file') && (
-                  <SettingLine label="Log Level (File)">
-                    <Select
-                      label="Log Level (File)"
-                      value={working.get('log-level-file') ?? 'WARN'}
-                      options={logLevels.map((l) => ({ value: l, label: l }))}
-                      onChange={(l) => set('log-level-file', l)}
-                    />
-                  </SettingLine>
-                )}
-                <h3 className="mt-5 mb-2 text-[13px] font-semibold">Network Addresses</h3>
-                {endpoints.filter((k) => !k.startsWith('mainchain-')).map(endpointField)}
-                <h3 className="mt-5 mb-2 text-[13px] font-semibold">Mainchain Connection</h3>
-                {endpoints.filter((k) => k.startsWith('mainchain-')).map(endpointField)}
-              </div>
-            ),
-          },
-        ]}
-      />
-      <CliPreview text={sidechainCliPreview(name, data.cliArgs)} />
-    </div>
+    <ConfEditor
+      title={title}
+      editorHint=""
+      options={options}
+      loading={false}
+      saveError={error}
+      original={doc.originalText}
+      working={doc.text}
+      changed={doc.dirty}
+      onEdit={(t) => doc.setRaw(t, parseFlatConf(t))}
+      onReset={doc.reset}
+      onResetToDefault={() => doc.setWorking(parseFlatConf(data.defaultConfig))}
+      onSave={doc.dirty ? () => void save() : null}
+      busy={busy}
+      note={sidechainNote(appName)}
+      cliPreview={sidechainCliPreview(name, data.cliArgs)}
+    />
   );
 }

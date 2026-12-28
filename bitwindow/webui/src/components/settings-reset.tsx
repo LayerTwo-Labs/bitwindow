@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { CheckCircleIcon, WarningCircleIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { useSettingsPage } from '@/components/settings';
-import { Checkbox, SettingsGroup, SettingsRow, StepPage } from '@/components/settings-ui';
+import { Button as ModernButton } from '@/components/modern/parts';
+import { CheckRow, SettingsGroup, StepPage } from '@/components/settings-ui';
 import { Button, cx, InlineError } from '@/components/ui';
 import { DeletionType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -190,12 +191,12 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
 }
 
 const options: { key: keyof ResetChoice; label: string; description: string; destructive?: boolean }[] = [
-  { key: 'software', label: 'Node software', description: 'Deletes all binaries, so they download again' },
-  { key: 'data', label: 'Blockchain data', description: 'Syncs the blockchain again from scratch' },
-  { key: 'logs', label: 'Log files', description: 'Removes all debug and server logs' },
-  { key: 'settings', label: 'BitWindow settings', description: 'Sets all configuration back to the defaults' },
-  { key: 'wallet', label: 'Wallet files', description: 'Back up your seed phrase first', destructive: true },
-  { key: 'sidechains', label: 'Apply to sidechains too', description: 'Deletes the same data for every sidechain' },
+  { key: 'software', label: 'Node Software', description: 'Deletes all binaries, so they download again' },
+  { key: 'data', label: 'Blockchain Data', description: 'Syncs the blockchain again from scratch' },
+  { key: 'logs', label: 'Log Files', description: 'Removes all debug and server logs' },
+  { key: 'settings', label: 'BitWindow Settings', description: 'Sets all configuration back to the defaults' },
+  { key: 'wallet', label: 'Wallet Files', description: 'Back up your seed phrase first', destructive: true },
+  { key: 'sidechains', label: 'Apply to Sidechains Too', description: 'Deletes the same data for every sidechain' },
 ];
 
 export function SettingsReset() {
@@ -207,36 +208,34 @@ export function SettingsReset() {
     setChoice({ software: value, data: value, logs: value, settings: value, wallet: value, sidechains: value });
   return (
     <div className="flex flex-col gap-4">
-      <SettingsGroup title="What to delete" description="Pick the data to remove, then reset.">
-        {options.map((o) => (
-          <SettingsRow
-            key={o.key}
-            leading={<Checkbox label={o.label} checked={choice[o.key]} onChange={(v) => set(o.key, v)} />}
-            label={o.label}
-            description={o.description}
-            destructive={o.destructive}
-            onClick={() => set(o.key, !choice[o.key])}
+      <div>
+        <SettingsGroup title="What to Delete" description="Pick the data to remove, then reset.">
+          {options.map((o) => (
+            <CheckRow
+              key={o.key}
+              label={o.label}
+              description={o.description}
+              destructive={o.destructive}
+              value={choice[o.key]}
+              onChange={(v) => set(o.key, v)}
+            />
+          ))}
+        </SettingsGroup>
+        <SettingsGroup>
+          <CheckRow
+            label="Obliterate Everything"
+            description="Selects every option above, sidechains included"
+            destructive
+            value={all}
+            onChange={setAll}
           />
-        ))}
-      </SettingsGroup>
-      <SettingsGroup>
-        <SettingsRow
-          leading={<Checkbox label="Obliterate everything" checked={all} onChange={setAll} />}
-          label="Obliterate everything"
-          description="Selects every option above, sidechains included"
-          destructive
-          onClick={() => setAll(!all)}
-        />
-      </SettingsGroup>
-      <div className="border-t border-line pt-2">
-        <Button
-          variant="danger"
-          disabled={!hasResetSelection(choice)}
-          onClick={() => page.open(<ResetConfirmationPage choice={choice} />)}
-        >
-          Reset Selected
-        </Button>
+        </SettingsGroup>
       </div>
+      <ModernButton
+        label="Reset Selected"
+        destructive
+        onClick={hasResetSelection(choice) ? () => page.open(<ResetConfirmationPage choice={choice} />) : null}
+      />
     </div>
   );
 }

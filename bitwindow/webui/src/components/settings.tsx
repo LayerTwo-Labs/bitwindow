@@ -1,26 +1,25 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { createContext, type ReactNode, useContext, useState } from 'react';
-import { CaretRightIcon } from '@/components/icons';
+import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from 'react';
+import type { ModernIconName } from '@/components/modern/icon';
+import { Columns, Panel } from '@/components/modern/page';
+import { Card, Row } from '@/components/modern/parts';
 import { SettingsAdvanced } from '@/components/settings-advanced';
-import { SettingsAppearance } from '@/components/settings-appearance';
+import { SettingsAppearance, useAppearance } from '@/components/settings-appearance';
 import { NetworkSwapFromQuery, SettingsNetwork } from '@/components/settings-network';
 import { SettingsNodeMode } from '@/components/settings-node-mode';
 import { SettingsReset } from '@/components/settings-reset';
-import { SettingsSoftForks } from '@/components/settings-soft-forks';
+import { SettingsSoftForks, useSoftForkStatuses } from '@/components/settings-soft-forks';
+import { SettingsPanelTitle } from '@/components/settings-ui';
 import { SettingsWallet } from '@/components/settings-wallet';
-import { cx } from '@/components/ui';
 import { RestorePage } from '@/components/wallet-restore';
+import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
+import type { ThemeMode } from '@/lib/appearance';
+import { softForks } from '@/lib/overview';
 import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
-import {
-  type SettingsSectionId,
-  sectionFromQuery,
-  settingsPath,
-  settingsSections,
-  settingsSubtitle,
-} from '@/lib/settings';
+import { useNetwork, useNodeMode } from '@/lib/queries';
+import { type SettingsSectionId, sectionFromQuery, settingsPath, settingsSections } from '@/lib/settings';
 
 type PageControl = { open: (page: ReactNode) => void; close: () => void };
 
@@ -34,6 +33,29 @@ export function useSettingsPage(): PageControl {
   }
   return control;
 }
+
+type AskControl = { ask: (panel: ReactNode) => void; close: () => void };
+
+const AskContext = createContext<AskControl | null>(null);
+
+/** Shows a panel, such as a confirmation, over the open section. close goes back to the section. */
+export function useSettingsAsk(): AskControl {
+  const control = useContext(AskContext);
+  if (!control) {
+    throw new Error('useSettingsAsk needs the Settings page');
+  }
+  return control;
+}
+
+const icons: Record<SettingsSectionId, ModernIconName> = {
+  'node-mode': 'iconConnectionStatus',
+  network: 'iconDeposit',
+  'soft-forks': 'badgeCheck',
+  wallet: 'wallet',
+  appearance: 'darkMode',
+  advanced: 'settings',
+  reset: 'refreshCw',
+};
 
 function SectionBody({ id }: { id: SettingsSectionId }) {
   switch (id) {
@@ -54,88 +76,113 @@ function SectionBody({ id }: { id: SettingsSectionId }) {
   }
 }
 
-/** The settings: a side nav and the selected section. A phone shows the sections as a list first. */
+const darkQuery = '(prefers-color-scheme: dark)';
+
+function subscribeDark(change: () => void): () => void {
+  const media = window.matchMedia(darkQuery);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
+
+/** The mode that shows now: the mode of the system where the theme follows it. */
+function useShownMode(theme: ThemeMode): 'Light' | 'Dark' {
+  const systemDark = useSyncExternalStore(
+    subscribeDark,
+    () => window.matchMedia(darkQuery).matches,
+    () => false,
+  );
+  const dark = theme === 'dark' || (theme === 'system' && systemDark);
+  return dark ? 'Dark' : 'Light';
+}
+
+/** The grey line under each section row. */
+function useSummaries(): Record<SettingsSectionId, string> {
+  const nodeMode = useNodeMode();
+  const network = useNetwork();
+  const { status } = useSoftForkStatuses();
+  const appearance = useAppearance();
+  const mode = useShownMode(appearance.theme);
+  const enforced = softForks.filter((fork) => status(fork).label === 'Enforcing').length;
+  return {
+    'node-mode': nodeMode.data ? (nodeMode.data.mode === NodeMode.FULL ? 'Full node' : 'Light') : '',
+    network: network.name,
+    'soft-forks': `${enforced} enforced`,
+    wallet: 'Wallets, encryption and backup',
+    appearance: `Modern · ${mode}`,
+    advanced: 'Developer options',
+    reset: 'Choose what to delete',
+  };
+}
+
+/** The settings: a row for each section, which opens the section in the right column. */
 export function Settings() {
   const phone = usePhone();
   const router = useRouter();
   const params = useSearchParams();
   const fromQuery = sectionFromQuery(params.get('section'));
-  const selected = fromQuery ?? 'node-mode';
   const swapTo = params.get('page') === 'network' ? params.get('to') : null;
   const [page, setPage] = useState<ReactNode>(() =>
     params.get('page') === 'restore' ? <RestorePage /> : swapTo ? <NetworkSwapFromQuery to={swapTo} /> : null,
   );
-  const control: PageControl = {
-    open: setPage,
+  const [closed, setClosed] = useState(false);
+  const [asked, setAsked] = useState<ReactNode>(null);
+  const summaries = useSummaries();
+  const pageControl: PageControl = {
+    open: (next) => {
+      setAsked(null);
+      setPage(next);
+    },
     close: swapTo ? () => router.back() : () => setPage(null),
   };
-  const label = settingsSections.find((s) => s.id === selected)?.label ?? '';
-  const select = (id: SettingsSectionId) => router.replace(settingsPath(id));
-  usePhoneBack(phone && !page && fromQuery !== null, label, () => router.replace('/settings'));
+  const askControl: AskControl = { ask: setAsked, close: () => setAsked(null) };
+  const open = closed ? null : (fromQuery ?? (phone ? null : settingsSections[0].id));
+  const section = settingsSections.find((s) => s.id === open);
+  const select = (id: SettingsSectionId) => {
+    setAsked(null);
+    setClosed(open === id);
+    router.replace(settingsPath(id));
+  };
 
-  let content: ReactNode;
-  if (page) {
-    content = page;
-  } else if (phone && fromQuery === null) {
-    content = (
-      <div className="flex flex-col gap-3 overflow-y-auto">
-        <div className="flex flex-col gap-1">
-          <h1 className="sr-only">Settings</h1>
-          <p className="text-[13px] text-ink-2">{settingsSubtitle}</p>
-        </div>
-        <nav aria-label="Settings sections" className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
-          {settingsSections.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => select(s.id)}
-              className="flex h-11 items-center px-4 text-left text-[13px] hover:bg-canvas"
-            >
-              <span className="flex-1">{s.label}</span>
-              <CaretRightIcon size={12} className="text-ink-2" />
-            </button>
-          ))}
-        </nav>
-      </div>
-    );
-  } else if (phone) {
-    content = (
-      <div className="min-h-0 flex-1 overflow-y-auto pb-8">
-        <SectionBody id={selected} />
-      </div>
-    );
-  } else {
-    content = (
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="flex shrink-0 items-baseline gap-3">
-          <h1 className="text-[20px] font-semibold">Settings</h1>
-          <p className="truncate text-[13px] text-ink-2">{settingsSubtitle}</p>
-        </div>
-        <div className="flex min-h-0 flex-1 gap-3">
-          <nav aria-label="Settings sections" className="flex w-[200px] shrink-0 flex-col gap-0.5">
-            {settingsSections.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                aria-current={s.id === selected ? 'page' : undefined}
-                onClick={() => select(s.id)}
-                className={cx(
-                  'flex h-9 items-center rounded-control px-3 text-left text-[13px]',
-                  s.id === selected ? 'bg-surface font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line)]' : 'text-ink-2 hover:bg-surface hover:text-ink',
-                )}
-              >
-                {s.label}
-              </button>
-            ))}
-          </nav>
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-8">
-            <div className="max-w-[820px]">
-              <SectionBody id={selected} />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return <PageContext.Provider value={control}>{content}</PageContext.Provider>;
+  const panel =
+    asked ??
+    (section && (
+      <Panel
+        title={section.label}
+        onClose={() => {
+          setClosed(true);
+          router.replace('/settings');
+        }}
+      >
+        <SettingsPanelTitle.Provider value={section.label}>
+          <SectionBody id={section.id} />
+        </SettingsPanelTitle.Provider>
+      </Panel>
+    ));
+
+  return (
+    <PageContext.Provider value={pageControl}>
+      <AskContext.Provider value={askControl}>
+        {page ?? (
+          <Columns panel={panel}>
+            <Card>
+              <h1 className="pb-2 text-[28px] leading-[1.25]">Settings</h1>
+              <nav aria-label="Settings sections" className="flex flex-col">
+                {settingsSections.map((s) => (
+                  <div key={s.id} aria-current={s.id === open ? 'page' : undefined}>
+                    <Row
+                      icon={icons[s.id]}
+                      title={s.label}
+                      subtitle={summaries[s.id]}
+                      label={s.label}
+                      onClick={() => select(s.id)}
+                    />
+                  </div>
+                ))}
+              </nav>
+            </Card>
+          </Columns>
+        )}
+      </AskContext.Provider>
+    </PageContext.Provider>
+  );
 }

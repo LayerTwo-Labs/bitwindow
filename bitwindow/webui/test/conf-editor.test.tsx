@@ -1,4 +1,4 @@
-import { createRouterTransport } from '@connectrpc/connect';
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfEditorPage } from '@/components/conf-editor';
@@ -77,6 +77,10 @@ function fakeDaemons() {
   return { transport, fake };
 }
 
+async function loaded() {
+  await screen.findByText('Saved');
+}
+
 function renderPage(name: string) {
   file = name;
   const { transport, fake } = fakeDaemons();
@@ -91,28 +95,33 @@ function renderPage(name: string) {
 describe('bitcoin.conf editor', () => {
   it('reads the file when the page opens', async () => {
     const fake = renderPage('bitcoin');
-    const text = (await screen.findByLabelText('Configuration')) as HTMLTextAreaElement;
+    await loaded();
+    const text = screen.getByLabelText('Configuration') as HTMLTextAreaElement;
     expect(text.value).toContain('chain=regtest');
     expect(text.value).toContain('[regtest]\nrpcport=18443');
     expect(fake.reads).toBe(1);
-    expect(screen.getByText('• Saved')).toBeTruthy();
+    expect(screen.getByText('Saved')).toBeTruthy();
   });
 
   it('saves a changed option and reads the file back', async () => {
     const fake = renderPage('bitcoin');
-    fireEvent.change(await screen.findByLabelText('Max Mempool Size'), { target: { value: '50' } });
-    expect(screen.getByText('• Modified')).toBeTruthy();
+    await loaded();
+    fireEvent.change(screen.getByLabelText('Max Mempool Size'), { target: { value: '50' } });
+    expect(screen.getByText('Modified')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Diff/ }));
     expect(within(screen.getByRole('region', { name: 'Diff' })).getByText('+ maxmempool=50')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /File/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fake.writes).toHaveLength(1));
     expect(fake.writes[0].content).toContain('maxmempool=50\n');
-    await waitFor(() => expect(screen.getByText('• Saved')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
     expect(fake.reads).toBe(2);
   });
 
   it('writes a network key into the section of the network', async () => {
     const fake = renderPage('bitcoin');
-    fireEvent.change(await screen.findByLabelText('RPC Port'), { target: { value: '18999' } });
+    await loaded();
+    fireEvent.change(screen.getByLabelText('RPC Port'), { target: { value: '18999' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fake.writes).toHaveLength(1));
     expect(fake.writes[0].content).toContain('[regtest]\nrpcport=18999\n');
@@ -120,7 +129,8 @@ describe('bitcoin.conf editor', () => {
 
   it('refuses to save a value Bitcoin Core rejects', async () => {
     const fake = renderPage('bitcoin');
-    fireEvent.change(await screen.findByLabelText('Configuration'), {
+    await loaded();
+    fireEvent.change(screen.getByLabelText('Configuration'), {
       target: { value: 'chain=regtest\nprune=100\n' },
     });
     expect(await screen.findAllByText('Prune Mode takes 0, 1, or 550 MiB or more')).toHaveLength(1);
@@ -133,7 +143,7 @@ describe('bitcoin.conf editor', () => {
 
   it('applies: saves, then restarts Bitcoin Core and the enforcer', async () => {
     const fake = renderPage('bitcoin');
-    fireEvent.click(await screen.findByRole('switch', { name: 'txindex' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Transaction Index' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(await screen.findByText('Apply Changes')).toBeTruthy();
     expect(fake.writes[0].content).toContain('txindex=1');
@@ -147,12 +157,57 @@ describe('bitcoin.conf editor', () => {
 
   it('loads a preset and keeps the network', async () => {
     renderPage('bitcoin');
-    fireEvent.change(await screen.findByLabelText('Preset'), { target: { value: 'storage' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Preset' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /storage/i }));
     const text = (screen.getByLabelText('Configuration') as HTMLTextAreaElement).value;
     expect(text).toContain('prune=550');
     expect(text).toContain('chain=regtest');
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect((screen.getByLabelText('Configuration') as HTMLTextAreaElement).value).not.toContain('prune');
+  });
+});
+
+describe('conf editor options', () => {
+  it('lists the common settings first, filters by the search and shows the help of an option', async () => {
+    renderPage('bitcoin');
+    const common = await screen.findByRole('list', { name: 'Common Settings' });
+    expect(within(common).getByText('txindex')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByPlaceholderText('Search config options'), { target: { value: 'mempool' } });
+    expect(screen.getByLabelText('Max Mempool Size')).toBeTruthy();
+    expect(screen.queryByText('txindex')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Help for Max Mempool Size' }));
+    const help = screen.getByRole('region', { name: 'Max Mempool Size' });
+    expect(within(help).getByText('Keep the transaction memory pool below <n> megabytes (default: 300)')).toBeTruthy();
+    expect(within(help).getByText('maxmempool')).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText('Search config options'), { target: { value: 'nothing-matches' } });
+    expect(screen.getByText('No options match your search')).toBeTruthy();
+  });
+
+  it('shows a read error and reads again on retry', async () => {
+    file = 'bitcoin';
+    let fail = true;
+    const transport = createRouterTransport(({ service }) => {
+      service(BitcoinConfService, {
+        getBitcoinConfig: () => {
+          if (fail) {
+            fail = false;
+            throw new ConnectError('orchestrator is down', Code.Unavailable);
+          }
+          return { network: 'regtest', configContent: 'chain=regtest\n', configPath: '/x/b.conf', esploraUrl: '' };
+        },
+      });
+    });
+    render(
+      <RpcProvider transport={transport} bitwindowdTransport={transport}>
+        <ConfEditorPage />
+      </RpcProvider>,
+    );
+    expect(await screen.findByText(/orchestrator is down/i)).toBeTruthy();
+    expect(screen.getByText('No config loaded')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await loaded();
+    expect((screen.getByLabelText('Configuration') as HTMLTextAreaElement).value).toContain('chain=regtest');
   });
 });
 
@@ -162,7 +217,7 @@ describe('enforcer conf editor', () => {
     expect(await screen.findByText('bip300301-enforcer --enable-mempool --node-rpc-pass=****')).toBeTruthy();
     expect(screen.queryByText(/hunter2/)).toBeNull();
     expect(screen.queryByLabelText('RPC Password')).toBeNull();
-    fireEvent.click(screen.getByRole('switch', { name: 'enable-mempool' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable Mempool' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fake.writes).toHaveLength(1));
     expect(fake.writes[0].content).toContain('# bitwindow-enforcer-conf-version=1');
@@ -176,14 +231,15 @@ describe('sidechain conf editor', () => {
     expect(await screen.findByText(/^thunder Conf Configurator$/i)).toBeTruthy();
     expect(screen.getByText('regtest')).toBeTruthy();
     const net = screen.getByLabelText('P2P Address') as HTMLInputElement;
-    expect(net.value).toBe('127.0.0.1:4009');
+    expect(net.placeholder).toBe('127.0.0.1:4009');
     fireEvent.change(screen.getByLabelText('RPC Address'), { target: { value: '127.0.0.1:7000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fake.writes).toHaveLength(1));
     expect(fake.writes[0]).toMatchObject({ file: 'thunder' });
     expect(fake.writes[0].content).toContain('rpc-addr=127.0.0.1:7000');
     expect(fake.writes[0].content).toMatch(/^# thunder Configuration - Generated by thunder App/i);
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to Default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reset to Default' }));
     expect((screen.getByLabelText('Configuration') as HTMLTextAreaElement).value).toContain('mainchain-grpc-url=http://localhost:50051');
   });
 
