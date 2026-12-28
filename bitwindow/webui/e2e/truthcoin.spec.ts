@@ -30,11 +30,11 @@ async function noOverflow(page: Page) {
   expect(wide).toBeLessThanOrEqual(0);
 }
 
-async function confirm(page: Page, txidText: string) {
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: /^Confirm/ }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: txidText })).toBeVisible();
+async function confirm(page: Page, title: string | RegExp, toast: string) {
+  const panel = page.getByRole('region', { name: title });
+  await panel.getByRole('button', { name: /^Confirm/ }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText(toast).first()).toBeVisible();
 }
 
 test('the Truthcoin tabs open each page', async ({ page }) => {
@@ -42,9 +42,9 @@ test('the Truthcoin tabs open each page', async ({ page }) => {
   await page.goto('/chain?name=truthcoin');
   await expect(page.getByText('In Truthcoin')).toBeVisible();
   for (const [tab, heading] of [
-    ['Markets', 'Prediction markets'],
+    ['Markets', 'Markets'],
     ['Portfolio', 'Portfolio'],
-    ['Voting', 'Oracle voting'],
+    ['Voting', 'Voting'],
   ]) {
     await page.getByRole('link', { name: tab, exact: true }).click();
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
@@ -59,7 +59,7 @@ test('a phone shows the Truthcoin tabs in the tab bar', async ({ page, isMobile 
   const tabs = page.getByRole('navigation', { name: 'Tabs' });
   await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Markets', 'Portfolio', 'Voting', 'Channels', 'More']);
   await tabs.getByRole('link', { name: 'Voting', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Oracle voting', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Voting', exact: true })).toBeVisible();
   await expect(tabs.getByRole('link', { name: 'Voting', exact: true })).toHaveAttribute('aria-current', 'page');
   await noOverflow(page);
 });
@@ -68,31 +68,31 @@ test('a buy and a sell go out after the confirm', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
   await page.goto('/chain?name=truthcoin&tab=markets');
-  await page.locator(`[role="link"]`).first().waitFor();
+  await page.getByRole('list', { name: 'Open Markets' }).waitFor();
   await page.goto(`/chain?name=truthcoin&tab=markets&market=${marketId()}`);
-  await expect(page.getByRole('link', { name: 'Markets' }).first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Trade' })).toBeVisible();
   await noOverflow(page);
 
   await page.getByLabel('Shares to buy').fill('10000');
-  await expect(page.getByText('Total cost')).toBeVisible();
+  await expect(page.getByText('Total Cost')).toBeVisible();
   await page.getByRole('button', { name: /^Buy / }).last().click();
-  await confirm(page, 'Bought shares.');
+  await confirm(page, /^Buy /, 'Bought shares');
   await page.getByRole('tab', { name: 'Sell' }).click();
   await expect(async () => {
     await mineBlock(page);
-    await expect(page.getByText(/you hold [1-9]\d{4,}/)).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText(/You hold [1-9][\d,]{5,} shares/)).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Max' }).click();
-  await expect(page.getByText('You receive')).toBeVisible();
+  await expect(page.getByText('You Receive', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Sell / }).last().click();
-  await confirm(page, 'Sold shares.');
+  await confirm(page, /^Sell /, 'Sold shares');
   await noOverflow(page);
 });
 
 test('the portfolio lists the open positions', async ({ page }) => {
   await signIn(page);
   await page.goto('/chain?name=truthcoin&tab=portfolio');
-  await expect(page.getByText('Portfolio value')).toBeVisible();
+  await expect(page.getByText(/^Pays at most/)).toBeVisible();
   await expect(page.getByText('Positions load')).toHaveCount(0);
   await noOverflow(page);
 });
@@ -110,16 +110,19 @@ test('a Votecoin send goes out after the confirm', async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
   await page.goto('/chain?name=truthcoin&tab=voting');
-  await expect(page.getByRole('heading', { name: 'Send Votecoin' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send Votecoin' }).click();
+  await expect(page.getByRole('region', { name: 'Send Votecoin' })).toBeVisible();
   test.skip(await page.getByText('This wallet holds no Votecoin.').isVisible(), 'the wallet holds no Votecoin');
   await page.goto('/chain?name=truthcoin');
   await page.getByRole('button', { name: 'Receive' }).click();
   await page.getByRole('button', { name: 'Get address' }).click();
   const address = (await page.locator('p.font-mono').innerText()).trim();
   await page.goto('/chain?name=truthcoin&tab=voting');
-  await page.getByLabel('To address').fill(address);
-  await page.getByLabel('Amount (Votecoin)').fill('1');
   await page.getByRole('button', { name: 'Send Votecoin' }).click();
-  await confirm(page, 'Votecoin sent.');
+  const send = page.getByRole('region', { name: 'Send Votecoin' });
+  await send.getByLabel('To Address').fill(address);
+  await send.getByLabel('Amount').fill('1');
+  await send.getByRole('button', { name: 'Send Votecoin' }).click();
+  await confirm(page, 'Send Votecoin', 'Votecoin sent');
   await noOverflow(page);
 });
