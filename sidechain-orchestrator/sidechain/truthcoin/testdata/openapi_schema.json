@@ -5656,6 +5656,117 @@
         }
       }
     },
+    "vote_simulate": {
+      "post": {
+        "description": "Resolve a made-up voting period as a block would, changing\nnothing",
+        "operationId": "vote_simulate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "A made-up voting period. Voter reputations must sum to all votecoin.",
+                "required": [
+                  "voters",
+                  "decisions",
+                  "votes"
+                ],
+                "properties": {
+                  "decisions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DecisionType"
+                    }
+                  },
+                  "voters": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SimulatedVoter"
+                    }
+                  },
+                  "votes": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "format": "double"
+                      }
+                    },
+                    "description": "One row per voter and one value per decision, in real units as\n`vote_submit` takes them. `None` casts no vote."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "decisions",
+                    "score_changes",
+                    "first_loading",
+                    "certainty",
+                    "voter_traces",
+                    "catch_tolerance",
+                    "algorithm_version"
+                  ],
+                  "properties": {
+                    "algorithm_version": {
+                      "type": "string"
+                    },
+                    "catch_tolerance": {
+                      "type": "number",
+                      "format": "double",
+                      "description": "Width of the band around 0.5 in which a binary decision stays\nunresolved"
+                    },
+                    "certainty": {
+                      "type": "number",
+                      "format": "double"
+                    },
+                    "decisions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SimulatedDecision"
+                      }
+                    },
+                    "first_loading": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "format": "double"
+                      }
+                    },
+                    "score_changes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ScoreChange"
+                      },
+                      "description": "One per voter, in request order"
+                    },
+                    "voter_traces": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SimulatedVoterTrace"
+                      },
+                      "description": "One per voter, in request order. Empty when no reputation was scored."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "vote_submit": {
       "post": {
         "description": "Seal the voter's one ballot for a period, voting on every\ndecision in it, paying `fee_rate` sat/byte (default 1).\nThe voter is `voter`, or else the one wallet address that holds\nvotecoin.",
@@ -5706,7 +5817,7 @@
                             "null"
                           ],
                           "format": "double",
-                          "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value \u003c= max`.\nFor binary decisions, use 0.0 (No), 1.0 (Yes) or 0.5 (Inconclusive).\n`None` votes Inconclusive: 0.5 on a binary decision, the range\nmidpoint on a scaled one, and the Inconclusive option on a\ncategorical one. Prefer `None` to typing a scaled midpoint, which\nfloat rounding can push off 0.5."
+                          "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value <= max`.\nFor binary decisions, use 0.0 (No), 1.0 (Yes) or 0.5 (Inconclusive).\n`None` votes Inconclusive: 0.5 on a binary decision, the range\nmidpoint on a scaled one, and the Inconclusive option on a\ncategorical one. Prefer `None` to typing a scaled midpoint, which\nfloat rounding can push off 0.5."
                         }
                       }
                     }
@@ -5954,7 +6065,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value \u003c= max`.\nFor binary decisions, use 0.0 (No), 1.0 (Yes) or 0.5 (Inconclusive).\n`None` votes Inconclusive: 0.5 on a binary decision, the range\nmidpoint on a scaled one, and the Inconclusive option on a\ncategorical one. Prefer `None` to typing a scaled midpoint, which\nfloat rounding can push off 0.5."
+            "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value <= max`.\nFor binary decisions, use 0.0 (No), 1.0 (Yes) or 0.5 (Inconclusive).\n`None` votes Inconclusive: 0.5 on a binary decision, the range\nmidpoint on a scaled one, and the Inconclusive option on a\ncategorical one. Prefer `None` to typing a scaled midpoint, which\nfloat rounding can push off 0.5."
           }
         }
       },
@@ -6411,7 +6522,7 @@
           },
           "outcomes": {
             "type": "object",
-            "description": "Final consensus outcomes for each decision (decision_id_hex -\u003e value).\nFor scaled decisions, values are in real units (e.g., 270 electoral votes).\nFor binary decisions, values are 0.0 or 1.0.",
+            "description": "Final consensus outcomes for each decision (decision_id_hex -> value).\nFor scaled decisions, values are in real units (e.g., 270 electoral votes).\nFor binary decisions, values are 0.0 or 1.0.",
             "additionalProperties": {
               "type": "number",
               "format": "double"
@@ -6736,7 +6847,7 @@
           },
           {
             "type": "object",
-            "description": "Claim a new decision in this same tx.\n`decision_type` is \"binary\", \"scaled\", or \"category\".\nFor \"scaled\", `min`/`max` are required; `increment` defaults to 1.0.\nFor \"category\", `option_labels` (\u003e= 2) are required.",
+            "description": "Claim a new decision in this same tx.\n`decision_type` is \"binary\", \"scaled\", or \"category\".\nFor \"scaled\", `min`/`max` are required; `increment` defaults to 1.0.\nFor \"category\", `option_labels` (>= 2) are required.",
             "required": [
               "period_index",
               "decision_type",
@@ -7789,6 +7900,98 @@
           },
           "offer": {
             "$ref": "#/components/schemas/VotecoinOffer"
+          }
+        }
+      },
+      "SimulatedDecision": {
+        "type": "object",
+        "required": [
+          "outcome",
+          "had_votes",
+          "deadlocked"
+        ],
+        "properties": {
+          "categorical_winner": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int16",
+            "minimum": 0
+          },
+          "certainty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Share of reputation that voted the outcome"
+          },
+          "deadlocked": {
+            "type": "boolean",
+            "description": "Both sides voted and the reputation before the period sat between\nthem"
+          },
+          "had_votes": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": "number",
+            "format": "double",
+            "description": "In real units. 0.5 when the decision took no votes."
+          },
+          "weighted_mean": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Reputation-weighted mean of the votes on the 0 to 1 scale, before it\nis caught to 0, 0.5 or 1. None for a categorical decision."
+          }
+        }
+      },
+      "SimulatedVoter": {
+        "type": "object",
+        "required": [
+          "reputation"
+        ],
+        "properties": {
+          "reputation": {
+            "$ref": "#/components/schemas/Votecoin"
+          },
+          "reveal_height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int32",
+            "description": "Block that the ballot was revealed in. Defaults to 1.",
+            "minimum": 0
+          }
+        }
+      },
+      "SimulatedVoterTrace": {
+        "type": "object",
+        "description": "How the reputation of one voter was made, in shares of all reputation",
+        "required": [
+          "first_score",
+          "raw_reputation",
+          "smooth_reputation"
+        ],
+        "properties": {
+          "first_score": {
+            "type": "number",
+            "format": "double",
+            "description": "Score on the first principal component"
+          },
+          "raw_reputation": {
+            "type": "number",
+            "format": "double",
+            "description": "Reputation from the scores alone"
+          },
+          "smooth_reputation": {
+            "type": "number",
+            "format": "double",
+            "description": "Raw reputation blended with the reputation before the period"
           }
         }
       },
