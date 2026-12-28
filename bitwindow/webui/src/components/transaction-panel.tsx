@@ -19,6 +19,7 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { useMoney } from '@/components/news-parts';
+import { TransactionDiagram } from '@/components/transaction-diagram';
 import { copyText } from '@/components/ui';
 import { type TransactionInput, type TransactionOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
@@ -39,6 +40,7 @@ type Step =
   | { kind: 'inputs' }
   | { kind: 'outputs' }
   | { kind: 'bytes' }
+  | { kind: 'diagram' }
   | { kind: 'input'; input: TransactionInput }
   | { kind: 'output'; output: TransactionOutput };
 
@@ -136,6 +138,13 @@ export function TransactionPanel({
       </Panel>
     );
   }
+  if (tx && step?.kind === 'diagram') {
+    return (
+      <Panel title="Diagram" onClose={onClose} onBack={pop}>
+        <TransactionDiagram tx={tx} />
+      </Panel>
+    );
+  }
   if (tx && step?.kind === 'bytes') {
     return <BytesPanel hex={tx.raw} onBack={pop} onClose={onClose} />;
   }
@@ -170,6 +179,7 @@ export function TransactionPanel({
           <GroupTitle>Contents</GroupTitle>
           <Row icon="arrowDown" title={`Inputs (${tx.inputs.length})`} onClick={() => push({ kind: 'inputs' })} />
           <Row icon="arrowUp" title={`Outputs (${tx.outputs.length})`} onClick={() => push({ kind: 'outputs' })} />
+          <Row icon="split" title="Diagram" onClick={() => push({ kind: 'diagram' })} />
           <Row icon="fileText" title="Bytes" onClick={() => push({ kind: 'bytes' })} />
         </>
       )}
