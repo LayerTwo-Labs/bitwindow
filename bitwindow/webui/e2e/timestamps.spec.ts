@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -116,9 +115,9 @@ test('a timestamp from the API shows in the list', async ({ page }) => {
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 });
 
-test('the gear menu opens a new timestamp', async ({ page }) => {
+test('the create link opens a new timestamp', async ({ page }) => {
   await signIn(page);
-  await openMenuItem(page, 'Timestamp File(s)');
+  await page.goto('/timestamps?create=1');
   await expect(page).toHaveURL(/\/timestamps$/);
   await expect(page.getByRole('dialog', { name: 'Timestamp a File' })).toBeVisible();
 });

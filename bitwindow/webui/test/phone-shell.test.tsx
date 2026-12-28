@@ -3,7 +3,7 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enforcerHeight, MorePage, menuEntries } from '@/components/more';
+import { enforcerHeight, MorePage, moreGroups } from '@/components/more';
 import { pageTitle } from '@/components/phone-shell';
 import { Settings } from '@/components/settings';
 import { Shell } from '@/components/shell';
@@ -20,7 +20,6 @@ import { usePhoneBack } from '@/lib/phone-back';
 import { backPath, chainPages, navPlace, searchPages } from '@/lib/nav';
 import { otherChainRow } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
-import { networkSwapPath } from '@/lib/settings';
 import { railChains } from '@/lib/sidechains';
 import { storeSession } from '@/lib/token';
 
@@ -590,51 +589,20 @@ describe('phone breakpoint', () => {
 });
 
 describe('More page', () => {
-  it('lists every menu item and the network facts', async () => {
+  it('lists the tools in groups, and opens a page or a web page', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderShell('/more', true, <MorePage />);
-    const network = await screen.findByRole('region', { name: 'Network' });
-    expect(await within(network).findByText('eCash')).toBeTruthy();
-    expect(await within(network).findByText('48213')).toBeTruthy();
-    expect(within(network).getByText('13 blocks behind')).toBeTruthy();
-    expect(within(network).getAllByText(/48213/)).toHaveLength(1);
-    expect(await within(network).findByText('Thunder blocks')).toBeTruthy();
-    expect(within(network).getByText('9870')).toBeTruthy();
-    await within(screen.getByRole('region', { name: 'Node' })).findByRole('link', { name: 'Mining' });
-    const rows = ['Wallet', 'Node', 'Tools', 'BitWindow'].flatMap((g) =>
-      Array.from(screen.getByRole('region', { name: g }).querySelectorAll('a, button'), (r) => r.textContent),
+    await within(await screen.findByRole('region', { name: 'Tools' })).findByRole('button', { name: 'Mining' });
+    const groups = ['Wallet', 'Use Bitcoin', 'Tools', 'Help', 'BitWindow'];
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(groups);
+    expect(within(screen.getByRole('region', { name: 'Wallet' })).getAllByRole('button').map((b) => b.textContent)).toEqual(
+      moreGroups[0].items.map((i) => i.label),
     );
-    expect(rows.sort()).toEqual(menuEntries.map((e) => e.label).sort());
-    expect(within(screen.getByRole('region', { name: 'Wallet' })).getAllByRole('link').map((l) => l.textContent)).toEqual([
-      'Address Book',
-      'Deniability',
-      'Multisig Lounge',
-      'Transaction Censorship',
-      'Write a Check',
-      'Consolidate',
-      'PSBT Signer',
-      'M4 Explorer',
-      'Timestamp File(s)',
-      'HD Wallet Explorer',
-      'UTXOs',
-    ]);
-    expect(screen.getByRole('link', { name: 'Telegram' }).getAttribute('target')).toBe('_blank');
-    expect(screen.getByRole('link', { name: 'Address Book' }).getAttribute('href')).toBe('/address-book');
-  });
-
-  it('opens the network sheet from the network row and starts the switch from it', async () => {
-    renderShell('/more', true, <MorePage />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Network/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'Network' });
-    const current = await within(sheet).findByRole('button', { name: 'Regtest' });
-    expect(current.getAttribute('aria-current')).toBe('true');
-    fireEvent.click(current);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Network' })).toBeNull());
-    expect(nav.push).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: /^Network/ }));
-    fireEvent.click(await within(await screen.findByRole('dialog', { name: 'Network' })).findByRole('button', { name: 'Signet' }));
-    expect(nav.push).toHaveBeenCalledWith(networkSwapPath('signet'));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Network' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Address Book' }));
+    expect(nav.push).toHaveBeenCalledWith('/address-book');
+    fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
+    expect(open).toHaveBeenCalledWith('https://t.me/DcInsiders', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
   });
 
   it('shows the enforcer height as a difference to the L1 blocks', () => {
@@ -653,19 +621,22 @@ describe('More page', () => {
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
-  it('lists the old L1 tabs under Wallet and Node', async () => {
+  it('lists the network pages under Tools', async () => {
     renderShell('/more', true, <MorePage />);
-    const node = await screen.findByRole('region', { name: 'Node' });
-    await within(node).findByRole('link', { name: 'Mining' });
-    expect(within(node).getAllByRole('link').map((l) => l.textContent)).toEqual([
-      'Network',
+    const tools = await screen.findByRole('region', { name: 'Tools' });
+    await within(tools).findByRole('button', { name: 'Mining' });
+    expect(within(tools).getAllByRole('button').map((l) => l.textContent)).toEqual([
       'Block Explorer',
-      'Mining',
-      'Pools',
-      'Logs',
       'Console',
+      'HD Wallet Explorer',
+      'Hash Calculator',
+      'Converter',
+      'Mining',
+      'Mining Pools',
+      'Network Statistics',
+      'Debug Window',
+      'View Logs',
     ]);
-    expect(within(screen.getByRole('region', { name: 'Wallet' })).getByRole('link', { name: 'UTXOs' })).toBeTruthy();
   });
 });
 

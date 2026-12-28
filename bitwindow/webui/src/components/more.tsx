@@ -1,23 +1,19 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useCallback, useState } from 'react';
-import { BottomSheet } from '@/components/bottom-sheet';
+import { useState } from 'react';
 import { debugPath } from '@/components/debug-window';
-import { CaretRightIcon, CheckIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { InlineError } from '@/components/ui';
-import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
+import type { ModernIconName } from '@/components/modern/icon';
+import { ToolPage } from '@/components/modern/page';
+import { Card, CardError, Row, RowGrid } from '@/components/modern/parts';
 import { bitdrivePath } from '@/lib/bitdrive';
 import { writeCheckPath } from '@/lib/checks';
 import { learnPath } from '@/lib/learn';
 import { useMiningKind } from '@/lib/mining-queries';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { useBinaries, useNetwork, useSync } from '@/lib/queries';
-import { useClient, useSignOut } from '@/lib/rpc';
-import { networkSwapPath } from '@/lib/settings';
+import { useSignOut } from '@/lib/rpc';
 import { chainTitle, sidechainBinaries, sidechainName } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
 
@@ -58,8 +54,6 @@ export const menuEntries: MenuEntry[] = [
   { label: 'Telegram', group: 'BitWindow', href: telegramUrl, external: true },
   { label: 'Sign out', group: 'BitWindow' },
 ];
-
-const groups: MenuGroup[] = ['Wallet', 'Node', 'Tools', 'BitWindow'];
 
 /** The menu entries of this mode. Mining shows only on a network that can mine. Public mode has no sign out. */
 export function useMenuEntries(): MenuEntry[] {
@@ -117,121 +111,117 @@ export function useNetworkFacts(): { label: string; value: string }[] {
   ];
 }
 
-const rowClass = 'flex min-h-[52px] items-center gap-3 bg-surface px-4 text-left text-[15px] font-medium';
+export const documentationUrl = 'https://drivechain.info';
+export const reportIssueUrl = 'https://github.com/LayerTwo-Labs/drivechain-frontends/issues';
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-[18px] font-semibold">{title}</h2>
-      <div className="flex flex-col gap-px overflow-hidden rounded-[20px] bg-line">{children}</div>
-    </section>
-  );
-}
+/** One tool of the More page: a page of this app, or a web page in a new tab. */
+export type MoreItem = { label: string; icon: ModernIconName } & ({ href: string } | { url: string });
 
-function Chevron() {
-  return <CaretRightIcon size={14} className="ml-auto shrink-0 text-ink-2" />;
-}
+/** The groups of the More page, in order, with the tools that the web app has. */
+export const moreGroups: { title: string; items: MoreItem[] }[] = [
+  {
+    title: 'Wallet',
+    items: [
+      { label: 'UTXOs', icon: 'coins', href: '/utxos' },
+      { label: 'Address Book', icon: 'atSign', href: '/address-book' },
+      { label: 'Checks', icon: 'clipboardPaste', href: '/checks' },
+      { label: 'Deniability', icon: 'eyeOff', href: '/deniability' },
+      { label: 'Consolidate', icon: 'layers', href: '/consolidate' },
+      { label: 'Multisig Lounge', icon: 'shield', href: '/multisig' },
+      { label: 'PSBT Signer', icon: 'iconPen', href: '/psbt-signer' },
+      { label: 'Transaction Censorship', icon: 'eye', href: '/censorship' },
+      { label: 'Chain Merchants', icon: 'landmark', href: '/merchants' },
+    ],
+  },
+  {
+    title: 'Use Bitcoin',
+    items: [
+      { label: 'Timestamps', icon: 'clock', href: '/timestamps' },
+      { label: 'BitDrive', icon: 'folder', href: bitdrivePath },
+      { label: 'OP_RETURN Graffiti', icon: 'messageCircle', href: '/graffiti' },
+      { label: 'Sign / Verify Message', icon: 'iconPen', href: '/message-signer' },
+    ],
+  },
+  {
+    title: 'Tools',
+    items: [
+      { label: 'Block Explorer', icon: 'search', href: '/explorer' },
+      { label: 'Console', icon: 'iconTerminal', href: '/console' },
+      { label: 'HD Wallet Explorer', icon: 'wallet', href: '/hd-wallet' },
+      { label: 'Hash Calculator', icon: 'copy', href: '/hash-calculator' },
+      { label: 'Converter', icon: 'arrowRightLeft', href: '/converter' },
+      { label: 'Mining', icon: 'pickaxe', href: '/mining' },
+      { label: 'Mining Pools', icon: 'boxes', href: '/pools' },
+      { label: 'Network Statistics', icon: 'iconNetwork', href: '/network' },
+      { label: 'Debug Window', icon: 'bug', href: debugPath },
+      { label: 'View Logs', icon: 'menu', href: '/logs' },
+    ],
+  },
+  {
+    title: 'Help',
+    items: [
+      { label: 'Learn', icon: 'bookOpen', href: learnPath },
+      { label: 'Documentation', icon: 'fileText', url: documentationUrl },
+      { label: 'Report Issue', icon: 'triangleAlert', url: reportIssueUrl },
+      { label: 'Telegram', icon: 'telegram', url: telegramUrl },
+    ],
+  },
+];
 
-function EntryRow({ entry, signOut }: { entry: MenuEntry; signOut: () => void }) {
-  if (!entry.href) {
-    return (
-      <button type="button" className={rowClass} onClick={signOut}>
-        {entry.label}
-        <Chevron />
-      </button>
-    );
+/** True when the tool shows in this mode. Mining shows only on a network that can mine. */
+function shows(item: MoreItem, mining: boolean): boolean {
+  if (!('href' in item)) {
+    return true;
   }
-  if (entry.external) {
-    return (
-      <a href={entry.href} target="_blank" rel="noopener noreferrer" className={rowClass}>
-        {entry.label}
-        <Chevron />
-      </a>
-    );
-  }
-  return (
-    <Link href={entry.href} className={rowClass}>
-      {entry.label}
-      <Chevron />
-    </Link>
-  );
+  return pageInMode(item.href.split('?')[0]) && (item.href !== '/mining' || mining);
 }
 
-function NetworkSheet({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
-  const conf = useClient(BitcoinConfService);
-  const networks = useQuery({ queryKey: ['settings', 'networks'], queryFn: () => conf.listNetworks({}) });
-  return (
-    <BottomSheet title="Network" onClose={onClose}>
-      {(close) => (
-        <>
-          {networks.error && <InlineError>{errorText(networks.error)}</InlineError>}
-          {networks.data?.networks.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              aria-current={n.isCurrent ? 'true' : undefined}
-              className="flex min-h-[52px] items-center gap-3 rounded-card px-3 text-left text-[15px] font-medium hover:bg-canvas"
-              onClick={() => {
-                close();
-                if (!n.isCurrent) {
-                  router.push(networkSwapPath(n.id));
-                }
-              }}
-            >
-              <span className="min-w-0 flex-1 truncate">{n.displayName}</span>
-              {n.isCurrent && <CheckIcon size={16} className="shrink-0 text-accent" />}
-            </button>
-          ))}
-        </>
-      )}
-    </BottomSheet>
-  );
-}
-
-/** Every item of the gear menu and the network facts, as a list. The network row opens the network choice. */
+/** Every tool of L1, in groups, under the title More. */
 export function MorePage() {
-  const facts = useNetworkFacts().filter((f) => f.label !== 'Network');
-  const network = useNetwork();
+  const router = useRouter();
   const signOut = useSignOut();
-  const entries = useMenuEntries();
-  const [sheet, setSheet] = useState(false);
-  const closeSheet = useCallback(() => setSheet(false), []);
+  const mining = useMiningKind() != null;
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const open = (item: MoreItem) => {
+    if ('href' in item) {
+      router.push(item.href);
+    } else {
+      window.open(item.url, '_blank', 'noopener,noreferrer');
+    }
+  };
+  const leave = async () => {
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (err) {
+      setSignOutError(`Could not sign out: ${errorText(err)}`);
+    }
+  };
+  const groups = moreGroups
+    .map((g) => ({ ...g, items: g.items.filter((item) => shows(item, mining)) }))
+    .filter((g) => g.items.length > 0);
   return (
-    <div className="flex flex-col gap-5 pt-2">
-      <h1 className="text-[28px] font-semibold">More</h1>
-      <Group title="Network">
-        {publicMode ? (
-          <div className={rowClass}>
-            Network
-            <span className="ml-auto truncate font-normal text-ink-2">{network.name || '…'}</span>
-          </div>
-        ) : (
-          <button type="button" className={rowClass} onClick={() => setSheet(true)}>
-            Network
-            <span className="ml-auto truncate font-normal text-ink-2">{network.name || '…'}</span>
-            <CaretRightIcon size={14} className="shrink-0 text-ink-2" />
-          </button>
-        )}
-        {facts.map((f) => (
-          <div key={f.label} className={rowClass}>
-            {f.label}
-            <span className="ml-auto min-w-0 font-normal [overflow-wrap:anywhere] text-ink-2">{f.value}</span>
-          </div>
-        ))}
-      </Group>
-      {sheet && <NetworkSheet onClose={closeSheet} />}
-      {groups
-        .filter((g) => entries.some((e) => e.group === g))
-        .map((g) => (
-        <Group key={g} title={g}>
-          {entries
-            .filter((e) => e.group === g)
-            .map((e) => (
-              <EntryRow key={e.label} entry={e} signOut={() => void signOut().catch(() => {})} />
-            ))}
-        </Group>
-        ))}
-    </div>
+    <ToolPage title="More" back={false}>
+      {groups.map((g) => (
+        <section key={g.title} aria-label={g.title}>
+          <Card title={g.title}>
+            <RowGrid>
+              {g.items.map((item) => (
+                <Row key={item.label} icon={item.icon} title={item.label} onClick={() => open(item)} />
+              ))}
+            </RowGrid>
+          </Card>
+        </section>
+      ))}
+      <section aria-label="BitWindow">
+        <Card title="BitWindow">
+          <RowGrid>
+            <Row icon="settings" title="Settings" onClick={() => router.push('/settings')} />
+            {!publicMode && <Row icon="x" title="Sign out" onClick={() => void leave()} />}
+          </RowGrid>
+          <CardError error={signOutError} />
+        </Card>
+      </section>
+    </ToolPage>
   );
 }

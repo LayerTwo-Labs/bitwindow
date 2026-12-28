@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openMenuItem, openTab } from './shell';
+import { openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -79,9 +79,9 @@ test('See Withdrawals lists the bundles of Thunder', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Pending Withdrawals' })).toBeVisible();
 });
 
-test('the M4 Explorer opens from the menu and shows the votes of a block', async ({ page }) => {
+test('the M4 Explorer shows the votes of a block', async ({ page }) => {
   await signIn(page);
-  await openMenuItem(page, 'M4 Explorer');
+  await page.goto('/sidechains/withdrawal-admin');
   await expect(page).toHaveURL(/\/sidechains\/withdrawal-admin$/);
   await expect(page.getByText('Select a sidechain from the list')).toBeVisible();
   await noOverflow(page);

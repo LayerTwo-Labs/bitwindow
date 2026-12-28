@@ -55,9 +55,7 @@ test('a phone shows the tab bar on the tab pages and a back button on the other 
   await expectActive(page, 'More');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
-  const network = main.getByRole('region', { name: 'Network' });
-  await expect(network.getByText('L1 blocks')).toBeVisible();
-  await expect(network.getByText(/^\d+$/).first()).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Use Bitcoin' })).toBeVisible();
   await noOverflow(page);
 
   const signOut = main.getByRole('button', { name: 'Sign out' });
@@ -67,7 +65,7 @@ test('a phone shows the tab bar on the tab pages and a back button on the other 
   const bar = await tabBar(page).boundingBox();
   expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
 
-  await main.getByRole('link', { name: 'Address Book', exact: true }).click();
+  await main.getByRole('button', { name: 'Address Book', exact: true }).click();
   await expect(page).toHaveURL(/\/address-book$/);
   await expect(tabBar(page)).toHaveCount(0);
   await expect(page.getByRole('banner').getByText('Address Book', { exact: true })).toBeVisible();
