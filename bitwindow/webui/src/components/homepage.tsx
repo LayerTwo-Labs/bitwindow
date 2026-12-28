@@ -24,6 +24,7 @@ import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/ne
 import { useMoney } from '@/components/news-parts';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
 import { useActivity } from '@/components/sidechain-activity';
+import { MovePanel } from '@/components/sidechain-move';
 import { SidechainsCompact } from '@/components/sidechains';
 import { Button, cx, InlineError } from '@/components/ui';
 import { useWalletPanels } from '@/components/wallet-receipt';
@@ -596,6 +597,7 @@ function AllChainsCard() {
 /** The top of Home: the balance, the round actions and the total of every chain. */
 function HomeHero() {
   const router = useRouter();
+  const panels = useHomePanels();
   const network = useNetwork();
   const { coin, subunits, ticker } = useMoney();
   const balance = useWalletBalance('l1');
@@ -626,7 +628,11 @@ function HomeHero() {
         <ActionRow>
           <Action icon="arrowUp" label="Send" onClick={() => router.push('/send')} />
           <Action icon="arrowDown" label="Receive" onClick={() => router.push('/receive')} />
-          {sidechains && <Action icon="arrowRightLeft" label="Move" onClick={() => router.push(drivechainPath)} />}
+          {sidechains && <Action
+              icon="arrowRightLeft"
+              label="Move"
+              onClick={() => panels.show((close) => <MovePanel slot={null} withdraw={false} onClose={close} />)}
+            />}
           {coins.shown && (
             <div title={coins.error ?? undefined}>
               <Action

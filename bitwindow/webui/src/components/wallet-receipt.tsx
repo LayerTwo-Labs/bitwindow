@@ -13,12 +13,15 @@ import { TransactionPanel } from '@/components/transaction-panel';
 import { copyText } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ActivityItem } from '@/lib/activity';
+import { chainIconName } from '@/lib/chain-icons';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
+import { chainHexColor } from '@/lib/drivechain-events';
 import { formatCoin, formatSignedCoin, formatSubunits, groupThousands, shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
 import { moveReceiptNote, moveReceiptSteps } from '@/lib/moves';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { chainOfSlot } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
 import {
   type ActivityEntry,
@@ -157,6 +160,8 @@ function MoveReceipt({
   const amount = formatCoin(move.amountSats, ticker.symbol);
   const bundle = move.withdrawal?.bundleId ?? null;
   const slot = move.slot;
+  const chain = slot === null ? '' : chainOfSlot(slot);
+  const color = chainHexColor(chain);
   return (
     <Receipt
       onClose={onClose}
@@ -172,7 +177,9 @@ function MoveReceipt({
                 : []),
             ]
       }
-      icon="arrowRightLeft"
+      icon={chain ? chainIconName(chain) : 'arrowRightLeft'}
+      accent={color === undefined}
+      color={color}
       title={`${deposit ? 'Deposit' : 'Withdrawal'} of ${amount}${move.address ? ' to' : ''}`}
       address={move.address}
       rows={
