@@ -1,0 +1,477 @@
+import { create } from '@bufbuild/protobuf';
+import { createClient, type Transport } from '@connectrpc/connect';
+import {
+  type Address,
+  AddressSchema,
+  Chain,
+  ChainService,
+  type ChainState,
+  type Utxo,
+  type WalletState,
+} from '@/gen/web/v1/chain_pb';
+import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
+import { sideFeeSats } from '@/lib/sidechains';
+import { toHex } from '@/lib/wallet/bytes';
+import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
+import { type ChainId, InsufficientFunds, type SendPreview, type Wallet, type WalletBalance, type WalletTx } from '@/lib/wallet/types';
+import type { Vault, VaultWallet } from '@/lib/wallet/vault';
+import {
+  buildDeposit,
+  buildL1Send,
+  type L1Built,
+  type L1Utxo,
+  l1Addresses,
+  loadWalletCore,
+  parseThunderAddress,
+  signL1,
+  signMessage,
+  type ThunderOutPoint,
+  type ThunderUtxo,
+  thunderDepositAddress,
+  thunderTransfer,
+  thunderWithdrawal,
+  type WalletNetwork,
+} from '@/lib/wallet-core';
+
+/** Unused addresses the wallet watches after the last used one, on each branch. */
+export const gapLimit = 20;
+
+type Branch = 'receive' | 'change' | 'thunder';
+const branches: Branch[] = ['receive', 'change', 'thunder'];
+
+interface WalletAddress {
+  branch: Branch;
+  index: number;
+  /** L1 scriptPubKey or the 20 Thunder address bytes. */
+  value: Uint8Array;
+  text: string;
+}
+
+const chainOf = (branch: Branch) => (branch === 'thunder' ? Chain.THUNDER : Chain.L1);
+const chainId = (chain: Chain): ChainId => (chain === Chain.THUNDER ? 'thunder' : 'l1');
+const toChain = (chain: ChainId) => (chain === 'thunder' ? Chain.THUNDER : Chain.L1);
+const addressKey = (chain: Chain, value: Uint8Array) => `${chain}:${toHex(value)}`;
+
+/** Hex txid in display order. L1 txids reverse; Thunder txids do not. */
+export function txidHex(chain: Chain, txid: Uint8Array): string {
+  return toHex(chain === Chain.L1 ? txid.slice().reverse() : txid);
+}
+
+/** The base58 form of 20 Thunder address bytes. */
+export function thunderAddressText(address: Uint8Array): string {
+  // The deposit form is s<slot>_<base58>_<checksum>.
+  return thunderDepositAddress(address).split('_')[1];
+}
+
+function thunderOutPoint(utxo: Utxo): ThunderOutPoint {
+  const kind = utxo.thunderOutpoint?.kind;
+  switch (kind?.case) {
+    case 'regular':
+      return { regular: { txid: kind.value.txid, vout: kind.value.vout } };
+    case 'coinbase':
+      return { coinbase: { txid: kind.value.txid, vout: kind.value.vout } };
+    case 'deposit':
+      return { deposit: { txid: kind.value.txid, vout: kind.value.vout } };
+    case 'unsuccessfulWithdrawal':
+      return {
+        unsuccessfulWithdrawal: { m6id: kind.value.m6id, height: kind.value.height, vout: kind.value.vout },
+      };
+    default:
+      throw new Error('a Thunder output has no outpoint');
+  }
+}
+
+function sum(values: bigint[]): bigint {
+  return values.reduce((a, b) => a + b, 0n);
+}
+
+function preview(built: L1Built): SendPreview {
+  const outputs = built.preview.outputs;
+  const changeSats = sum(outputs.filter((o) => o.change).map((o) => o.valueSats));
+  const sentSats = sum(outputs.filter((o) => !o.change).map((o) => o.valueSats));
+  return { feeSats: built.preview.feeSats, totalSats: sentSats + built.preview.feeSats, changeSats };
+}
+
+/** Called on each change of the watched state, or with the error that closed the stream. */
+export type WalletListener = (err?: Error) => void;
+
+export interface BrowserWalletOptions {
+  vault: Vault;
+  walletId: string;
+  /** Transport to the web API, from `webTransport`. */
+  transport: Transport;
+  /** The wait before the wallet opens the Watch stream again after an error. */
+  reconnectMs?: number;
+}
+
+/** A vault wallet of public mode. Keys stay in the browser; the server sees addresses and signed transactions. */
+export class BrowserWallet implements Wallet {
+  readonly kind = 'browser';
+  private readonly chain;
+  private readonly watcher;
+  private readonly wallet: VaultWallet;
+  private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0 };
+  private readonly addresses: Record<Branch, WalletAddress[]> = { receive: [], change: [], thunder: [] };
+  private readonly byKey = new Map<string, WalletAddress>();
+  private readonly listeners = new Set<WalletListener>();
+  private chains = new Map<Chain, ChainState>();
+  private used = new Set<string>();
+  private closed = false;
+  private abort: AbortController | undefined;
+
+  private constructor(private readonly options: BrowserWalletOptions) {
+    this.chain = createClient(ChainService, options.transport);
+    this.watcher = createClient(WatchService, options.transport);
+    this.wallet = options.vault.wallet(options.walletId);
+  }
+
+  /** Scans the addresses of the wallet and starts to watch them. Call close when done. */
+  static async open(options: BrowserWalletOptions): Promise<BrowserWallet> {
+    await loadWalletCore();
+    const wallet = new BrowserWallet(options);
+    await wallet.scan();
+    void wallet.watch();
+    return wallet;
+  }
+
+  get network(): WalletNetwork {
+    return this.wallet.view.network as WalletNetwork;
+  }
+
+  subscribe(listener: WalletListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Stops the Watch stream. */
+  close(): void {
+    this.closed = true;
+    this.abort?.abort();
+  }
+
+  isUnlocked(): boolean {
+    return true;
+  }
+
+  async balance(chain: ChainId): Promise<WalletBalance> {
+    const state = this.chains.get(toChain(chain));
+    return { confirmedSats: state?.confirmedSats ?? 0n, pendingSats: state?.pendingSats ?? 0n };
+  }
+
+  async transactions(chain: ChainId): Promise<WalletTx[]> {
+    const addresses = this.request().filter((a) => a.chain === toChain(chain));
+    const out: WalletTx[] = [];
+    let pageToken = '';
+    do {
+      const res = await this.chain.listTransactions({ addresses, pageToken, limit: 500 });
+      for (const tx of res.transactions) {
+        out.push({
+          txid: txidHex(tx.chain, tx.txid),
+          chain: chainId(tx.chain),
+          amountSats: tx.netSats,
+          feeSats: tx.feeSats,
+          blockHeight: tx.height,
+          time: tx.time ? Number(tx.time.seconds) : undefined,
+        });
+      }
+      pageToken = res.nextPageToken;
+    } while (pageToken !== '');
+    return out;
+  }
+
+  async receiveAddress(chain: ChainId): Promise<string> {
+    return this.firstUnused(chain === 'thunder' ? 'thunder' : 'receive').text;
+  }
+
+  async previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview> {
+    if (chain === 'thunder') {
+      const coins = this.thunderCoins(amountSats + sideFeeSats);
+      const inSats = sum(coins.map((c) => c.valueSats));
+      return { feeSats: sideFeeSats, totalSats: amountSats + sideFeeSats, changeSats: inSats - amountSats - sideFeeSats };
+    }
+    return preview(await this.buildSend(to, amountSats, feeRateSatVb));
+  }
+
+  async send(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<string> {
+    if (chain === 'thunder') {
+      const recipient = parseThunderAddress(to);
+      const coins = this.thunderCoins(amountSats + sideFeeSats);
+      const change = this.firstUnused('thunder').value;
+      const raw = await this.options.vault.withSeed(this.wallet.id, (seed) =>
+        thunderTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], sideFeeSats, change),
+      );
+      return this.broadcast(Chain.THUNDER, raw);
+    }
+    return this.signAndBroadcast(await this.buildSend(to, amountSats, feeRateSatVb));
+  }
+
+  async previewDeposit(slot: number, sidechainAddress: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview> {
+    return preview(await this.buildDeposit(slot, sidechainAddress, amountSats, feeRateSatVb));
+  }
+
+  async depositToSidechain(slot: number, sidechainAddress: string, amountSats: bigint, feeRateSatVb?: number): Promise<string> {
+    return this.signAndBroadcast(await this.buildDeposit(slot, sidechainAddress, amountSats, feeRateSatVb));
+  }
+
+  async withdrawFromSidechain(
+    _chain: 'thunder',
+    l1Address: string,
+    amountSats: bigint,
+    feeSats: bigint,
+    mainchainFeeSats: bigint,
+  ): Promise<string> {
+    const coins = this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
+    const changeAddress = this.firstUnused('thunder').value;
+    const raw = await this.options.vault.withSeed(this.wallet.id, (seed) =>
+      thunderWithdrawal(seed, this.network, coins, {
+        mainchainAddress: l1Address,
+        amountSats,
+        feeSats,
+        mainchainFeeSats,
+        changeAddress,
+      }),
+    );
+    return this.broadcast(Chain.THUNDER, raw);
+  }
+
+  async signMessage(chain: ChainId, address: string, message: string): Promise<string> {
+    if (chain === 'thunder') {
+      throw new Error('the browser wallet signs messages with L1 addresses only');
+    }
+    const text = address.trim();
+    const own = [...this.addresses.receive, ...this.addresses.change].find((a) => a.text === text);
+    if (own === undefined) {
+      throw new Error('the address is not in this wallet');
+    }
+    return this.options.vault.withSeed(this.wallet.id, (seed) =>
+      signMessage(this.wallet.viewBytes, seed, own.branch === 'change', own.index, message),
+    );
+  }
+
+  /** The addresses of the watched window, as the web API takes them. */
+  private request(): Address[] {
+    return branches.flatMap((b) =>
+      this.addresses[b].slice(0, this.counts[b]).map((a) => create(AddressSchema, { chain: chainOf(b), value: a.value })),
+    );
+  }
+
+  /** Grows each branch to `gapLimit` unused addresses after its last used one. Returns true if one grew. */
+  private grow(): boolean {
+    let grew = false;
+    for (const branch of branches) {
+      const list = this.addresses[branch];
+      let lastUsed = -1;
+      for (let i = 0; i < this.counts[branch]; i++) {
+        if (this.used.has(addressKey(chainOf(branch), list[i].value))) {
+          lastUsed = i;
+        }
+      }
+      const max = branch === 'thunder' ? this.wallet.view.thunderAddresses.length : Number.POSITIVE_INFINITY;
+      const want = Math.min(max, lastUsed + 1 + gapLimit);
+      if (want > this.counts[branch]) {
+        this.derive(branch, want);
+        this.counts[branch] = want;
+        grew = true;
+      }
+    }
+    return grew;
+  }
+
+  private derive(branch: Branch, count: number): void {
+    const list = this.addresses[branch];
+    const start = list.length;
+    if (count <= start) {
+      return;
+    }
+    const made: WalletAddress[] =
+      branch === 'thunder'
+        ? this.wallet.view.thunderAddresses
+            .slice(start, count)
+            .map((value, i) => ({ branch, index: start + i, value, text: thunderAddressText(value) }))
+        : l1Addresses(this.wallet.viewBytes, branch === 'change', start, count - start).map((a) => ({
+            branch,
+            index: a.index,
+            value: a.scriptPubkey,
+            text: a.address,
+          }));
+    for (const a of made) {
+      list.push(a);
+      this.byKey.set(addressKey(chainOf(branch), a.value), a);
+    }
+  }
+
+  private setState(state: WalletState | undefined): void {
+    this.chains = new Map((state?.chains ?? []).map((c) => [c.chain, c]));
+    this.used = new Set();
+    for (const c of this.chains.values()) {
+      this.addUsed(c);
+    }
+  }
+
+  private addUsed(state: ChainState): void {
+    for (const a of state.usedAddresses) {
+      this.used.add(addressKey(a.chain, a.value));
+    }
+  }
+
+  private async scan(): Promise<void> {
+    this.grow();
+    do {
+      this.setState((await this.chain.getWalletState({ addresses: this.request() })).state);
+    } while (this.grow());
+  }
+
+  private apply(event: WatchEvent): void {
+    const e = event.event;
+    switch (e.case) {
+      case 'state':
+        this.setState(e.value);
+        break;
+      case 'tx':
+        if (e.value.chainState) {
+          this.chains.set(e.value.chainState.chain, e.value.chainState);
+          this.addUsed(e.value.chainState);
+        }
+        break;
+      case 'tip': {
+        const state = this.chains.get(e.value.chain);
+        if (state) {
+          state.tip = e.value.tip;
+        }
+        break;
+      }
+    }
+  }
+
+  private notify(err?: Error): void {
+    for (const listener of this.listeners) {
+      listener(err);
+    }
+  }
+
+  private async watch(): Promise<void> {
+    while (!this.closed) {
+      const controller = new AbortController();
+      this.abort = controller;
+      let grew = false;
+      try {
+        for await (const event of this.watcher.watch({ addresses: this.request() }, { signal: controller.signal })) {
+          this.apply(event);
+          grew = this.grow();
+          if (grew) {
+            break;
+          }
+          this.notify();
+        }
+        controller.abort();
+      } catch (err) {
+        if (this.closed) {
+          return;
+        }
+        this.notify(err instanceof Error ? err : new Error(String(err)));
+      }
+      if (!grew && !this.closed) {
+        await new Promise((resolve) => setTimeout(resolve, this.options.reconnectMs ?? 2000));
+      }
+    }
+  }
+
+  private firstUnused(branch: Branch): WalletAddress {
+    const chain = chainOf(branch);
+    const found = this.addresses[branch]
+      .slice(0, this.counts[branch])
+      .find((a) => !this.used.has(addressKey(chain, a.value)));
+    if (found === undefined) {
+      throw new Error(`the wallet has no unused ${branch} address`);
+    }
+    return found;
+  }
+
+  private spendable(chain: Chain): Utxo[] {
+    return (this.chains.get(chain)?.utxos ?? []).filter((u) => u.spentTxid.length === 0);
+  }
+
+  private ownAddress(utxo: Utxo): WalletAddress {
+    const a = utxo.address && this.byKey.get(addressKey(utxo.address.chain, utxo.address.value));
+    if (!a) {
+      throw new Error('an output of the server is not at a wallet address');
+    }
+    return a;
+  }
+
+  private l1Coins(): L1Utxo[] {
+    return this.spendable(Chain.L1).map((u) => {
+      const a = this.ownAddress(u);
+      return { txid: u.txid, vout: u.vout, valueSats: u.valueSats, change: a.branch === 'change', index: a.index };
+    });
+  }
+
+  /** The largest Thunder coins until they pay `neededSats`. */
+  private thunderCoins(neededSats: bigint): ThunderUtxo[] {
+    const coins = this.spendable(Chain.THUNDER)
+      .map((u) => {
+        const a = this.ownAddress(u);
+        return { outpoint: thunderOutPoint(u), address: a.value, valueSats: u.valueSats, addressIndex: a.index };
+      })
+      .sort((a, b) => (a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0));
+    const picked: ThunderUtxo[] = [];
+    let total = 0n;
+    for (const coin of coins) {
+      if (total >= neededSats) {
+        break;
+      }
+      picked.push(coin);
+      total += coin.valueSats;
+    }
+    if (total < neededSats) {
+      throw new InsufficientFunds(neededSats, total);
+    }
+    return picked;
+  }
+
+  private async feeRate(feeRateSatVb?: number): Promise<number> {
+    if (feeRateSatVb !== undefined) {
+      return feeRateSatVb;
+    }
+    const estimates = (await this.chain.getFeeEstimates({})).estimates.sort((a, b) => a.targetBlocks - b.targetBlocks);
+    const estimate = estimates.find((e) => e.targetBlocks >= defaultFeeTarget) ?? estimates.at(-1);
+    if (estimate === undefined) {
+      throw new Error('the server has no fee estimates');
+    }
+    return Math.max(minFeeRate, estimate.satPerVbyte);
+  }
+
+  private async buildSend(to: string, amountSats: bigint, feeRateSatVb?: number): Promise<L1Built> {
+    return buildL1Send(
+      this.wallet.viewBytes,
+      this.l1Coins(),
+      [{ address: to.trim(), valueSats: amountSats }],
+      await this.feeRate(feeRateSatVb),
+      this.firstUnused('change').index,
+    );
+  }
+
+  private async buildDeposit(slot: number, destination: string, amountSats: bigint, feeRateSatVb?: number): Promise<L1Built> {
+    return buildDeposit(
+      this.wallet.viewBytes,
+      this.l1Coins(),
+      slot,
+      destination.trim(),
+      amountSats,
+      await this.feeRate(feeRateSatVb),
+      this.firstUnused('change').index,
+    );
+  }
+
+  /** Gets the raw previous transactions, asks the passkey, signs, drops the seed, then broadcasts. */
+  private async signAndBroadcast(built: L1Built): Promise<string> {
+    const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
+    const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
+    const raw = await this.options.vault.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
+    return this.broadcast(Chain.L1, raw);
+  }
+
+  private async broadcast(chain: Chain, raw: Uint8Array): Promise<string> {
+    return txidHex(chain, (await this.chain.broadcast({ chain, raw })).txid);
+  }
+}
