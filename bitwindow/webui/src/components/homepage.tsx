@@ -11,6 +11,7 @@ import { useGetCoins } from '@/components/faucet';
 import { GraffitiCard } from '@/components/graffiti';
 import { HomePanelsProvider, topicsPanel, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { HomeStatCards, LatestBlocksPanel, MempoolPanel } from '@/components/home-stats';
+import { errorText } from '@/components/l1-overview';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
 import { MempoolCard } from '@/components/mempool-card';
 import { useMiningStore } from '@/components/mining-store';
@@ -18,15 +19,16 @@ import { Hero } from '@/components/modern/hero';
 import { Icon } from '@/components/modern/icon';
 import { Columns, Panel } from '@/components/modern/page';
 import { Action, ActionRow, Button, Card, GroupTitle, Row as ModernRow, PillTabs } from '@/components/modern/parts';
+import { OtherUnit } from '@/components/modern/unit';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
 import { useMoney } from '@/components/news-parts';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
-import { errorText } from '@/components/l1-overview';
 import { useActivity } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
 import { SidechainsCompact } from '@/components/sidechains';
 import { cx } from '@/components/ui';
 import { useWalletPanels } from '@/components/wallet-receipt';
+import { useElementSize } from '@/lib/element-size';
 import {
   addWidget,
   coverIds,
@@ -45,7 +47,6 @@ import {
   type WidgetSize,
   widgetGroups,
 } from '@/lib/homepage';
-import { useElementSize } from '@/lib/element-size';
 import { walletPath } from '@/lib/l1';
 import { drivechainPath } from '@/lib/nav';
 import { notifications } from '@/lib/notifications';
@@ -534,7 +535,7 @@ function HomeHero() {
   const router = useRouter();
   const panels = useHomePanels();
   const network = useNetwork();
-  const { coin, subunits, ticker } = useMoney();
+  const { coin, ticker } = useMoney();
   const balance = useWalletBalance('l1');
   const wallets = useWallets();
   const price = usePrice();
@@ -553,7 +554,7 @@ function HomeHero() {
       placeholder={noWallet ? 'No wallet' : '-'}
       loading={!noWallet && !error && !balance.data}
       error={error}
-      other={b ? subunits(b.confirmedSats) : undefined}
+      other={b ? <OtherUnit sats={b.confirmedSats} ticker={ticker} /> : undefined}
       price={usd}
       notes={[
         ...(b && b.pendingSats > 0n ? [`${coin(b.pendingSats)} unconfirmed`] : []),

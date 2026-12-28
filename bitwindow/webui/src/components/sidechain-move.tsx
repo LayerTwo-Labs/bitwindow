@@ -2,25 +2,26 @@
 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { sendLimits } from '@/components/chain-transfer';
 import { errorText } from '@/components/l1-overview';
 import { EditRow } from '@/components/modern/edit-row';
-import { AmountField, FieldRow } from '@/components/modern/field';
+import { FieldRow } from '@/components/modern/field';
 import { MoveEnd, MoveEnds, SpeedCard } from '@/components/modern/move';
 import { Panel } from '@/components/modern/page';
 import { Button, Done, FormError, Link, SumRow, ValueRow } from '@/components/modern/parts';
+import { CoinAmountField } from '@/components/modern/unit';
 import { useFeeRate } from '@/components/send';
 import { copyText, Menu } from '@/components/ui';
+import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { sendLimits } from '@/components/chain-transfer';
 import { useChainApi } from '@/lib/chain-api';
 import { slotIconName } from '@/lib/chain-icons';
 import { depositFeeSats, depositTxVBytes } from '@/lib/deposit';
-import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
+import { coinInputText, parseCoin, shortId } from '@/lib/format';
 import { slowWithdrawalTime } from '@/lib/moves';
 import { keys, useBalance, useBinaries, useNetwork, useSlots, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
-import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   binaryTypeOf,
   chainColor,
@@ -32,13 +33,14 @@ import {
   fundingWallets,
   sidechainBinaries,
 } from '@/lib/sidechains';
-import { slotLabel } from '@/lib/withdrawal-admin';
+import { formatAmount, useCoinUnit } from '@/lib/unit';
 import {
   useDepositToSidechain,
   useReceiveAddress,
   useWalletBalance,
   useWithdrawFromSidechain,
 } from '@/lib/wallet-hooks';
+import { slotLabel } from '@/lib/withdrawal-admin';
 
 const depositFeeTargets = [1, 3, 6, 24];
 const defaultPayoutFee = '0.0001';
@@ -54,6 +56,8 @@ type Moved = { txid: string; sats: bigint; to: string; arrives: string };
 export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; withdraw: boolean; onClose: () => void }) {
   const network = useNetwork();
   const ticker = network.ticker;
+  const unit = useCoinUnit();
+  const coin = (sats: bigint) => formatAmount(sats, unit, ticker);
   const l1 = ticker.name;
   const slots = useSlots();
   const binaries = useBinaries();
@@ -195,7 +199,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       return 'No wallet can pay for the move.';
     }
     if (overBalance && maxSats !== null) {
-      return `You can move ${formatCoin(maxSats, ticker.symbol)} at most.`;
+      return `You can move ${coin(maxSats)} at most.`;
     }
     return null;
   })();
@@ -275,7 +279,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
   if (moved) {
     return (
       <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
-        <Done title={`${formatCoin(moved.sats, ticker.symbol)} is on the way to ${moved.to}`}>
+        <Done title={`${coin(moved.sats)} is on the way to ${moved.to}`}>
           <ValueRow label="Arrives" value={moved.arrives} />
           <ValueRow label="TXID" value={shortId(moved.txid)} title={moved.txid} onClick={() => void copyText(moved.txid)} />
         </Done>
@@ -283,7 +287,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
     );
   }
 
-  const sats = (value: bigint | null) => (value === null ? '—' : formatCoin(value, ticker.symbol));
+  const sats = (value: bigint | null) => (value === null ? '—' : coin(value));
   const chainEnd = (
     <MoveEnd
       icon={chainSlot === null ? 'layers' : slotIconName(chainSlot)}
@@ -312,7 +316,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
           ? funding.map((w) => {
               const balance = balanceOf(w.id);
               return {
-                label: balance === null ? w.name : `${w.name} · ${formatCoin(balance, ticker.symbol)}`,
+                label: balance === null ? w.name : `${w.name} · ${coin(balance)}`,
                 checked: w.id === walletId,
                 onSelect: () => {
                   setPickedWallet(w.id);
@@ -346,14 +350,13 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
         </>
       }
     >
-      <AmountField
+      <CoinAmountField
         value={amount}
         onChange={(v) => {
           setAmount(v);
           setError(null);
         }}
-        unit={ticker.symbol}
-        other={formatSubunits(amountSats ?? 0n, ticker.subunit)}
+        ticker={ticker}
         onMax={maxSats === null ? null : () => setAmount(coinInputText(maxSats))}
       />
       <MoveEnds
@@ -392,7 +395,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
           }
           setError(null);
         }}
-        shown={mainFeeSats === null ? null : formatCoin(mainFeeSats, ticker.symbol)}
+        shown={mainFeeSats === null ? null : coin(mainFeeSats)}
       />
       {deposit && (
         <Menu

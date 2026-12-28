@@ -23,6 +23,7 @@ import {
   Link as TextLink,
   ValueRow,
 } from '@/components/modern/parts';
+import { CoinAmountField } from '@/components/modern/unit';
 import { useNotifyTx } from '@/components/notifications';
 import { PayFromPanel } from '@/components/pay-from';
 import { cx } from '@/components/ui';
@@ -30,7 +31,7 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { canSaveToBook, receiveLabels, sendEntries, useAddressBook } from '@/lib/address-book';
 import { hasBitcoinScheme, parseBitcoinUri } from '@/lib/bip21';
 import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
-import { coinInputText, formatCoin, formatSubunits, parseCoin, shortAddress, shortId } from '@/lib/format';
+import { coinInputText, parseCoin, shortAddress, shortId } from '@/lib/format';
 import { coinLabel, useCoinLabels } from '@/lib/labels';
 import { keys, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -43,6 +44,7 @@ import {
   sendFeeTargets,
   sendTotals,
 } from '@/lib/send';
+import { formatAmount, useCoinUnit } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
 
@@ -79,6 +81,8 @@ type View =
 export function SendPanel({ onClose }: { onClose: () => void }) {
   const network = useNetwork();
   const ticker = network.ticker;
+  const unit = useCoinUnit();
+  const coin = (sats: bigint) => formatAmount(sats, unit, ticker);
   const balance = useWalletBalance('l1');
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
@@ -350,13 +354,13 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   }, [queued, request, preview.data, preview.error, coinsError]);
 
   if (sent) {
-    return <SentPanel sent={sent} unit={ticker.symbol} onClose={onClose} />;
+    return <SentPanel sent={sent} amount={coin(sent.sats)} onClose={onClose} />;
   }
 
   const back = () => setView({ kind: 'form' });
   const nameOf = (address: string) => bookEntries.find((e) => e.address === address && e.label !== '')?.label;
   const amountField = (r: (typeof parsed)[number]) => (
-    <AmountField
+    <CoinAmountField
       value={r.amount}
       onChange={(amount) => {
         update(r.id, { amount });
@@ -364,8 +368,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
           setMaxId(null);
         }
       }}
-      unit={ticker.symbol}
-      other={formatSubunits(r.sats ?? 0n, ticker.subunit)}
+      ticker={ticker}
       onMax={() => void setMax(r.id)}
     />
   );
@@ -572,10 +575,10 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
       menu={[{ label: 'Clear All', onSelect: clear }]}
       footer={
         <>
-          {notificationSats > 0n && <SumRow label="BIP47 Notification" value={approx + formatCoin(notificationSats, ticker.symbol)} />}
+          {notificationSats > 0n && <SumRow label="BIP47 Notification" value={approx + coin(notificationSats)} />}
           <SumRow
             label="Balance After"
-            value={balanceAfter !== null && knownFee !== null ? formatCoin(balanceAfter, ticker.symbol) : '—'}
+            value={balanceAfter !== null && knownFee !== null ? coin(balanceAfter) : '—'}
           />
           <div className="h-3" />
           <FormError error={shownError} />
@@ -599,7 +602,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="flex justify-center pt-3 pb-5">
           <div className="max-w-full truncate text-[40px] leading-[1.25] font-medium">
-            {formatCoin(amountSats, ticker.symbol)}
+            {coin(amountSats)}
           </div>
         </div>
       )}
@@ -615,7 +618,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
             title={nameOf(r.address) ?? 'To'}
             titleClassName={cx(error !== null && 'text-negative')}
             subtitle={r.address === '' ? 'No address' : shortId(r.address, single ? 10 : 5)}
-            trailing={single ? undefined : <Amount value={formatCoin(r.sats ?? 0n, ticker.symbol)} />}
+            trailing={single ? undefined : <Amount value={coin(r.sats ?? 0n)} />}
             chevron={!single}
             onClick={() => setView({ kind: 'recipient', id: r.id })}
           />
@@ -638,7 +641,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
         title="Fee"
         subtitle={
           knownFee !== null
-            ? approx + formatCoin(knownFee, ticker.symbol)
+            ? approx + coin(knownFee)
             : feeChoiceLabel(target, fee.isPending ? null : rate, ticker.subunitSingular)
         }
         onClick={() => setView({ kind: 'fee' })}
@@ -674,9 +677,8 @@ function PasteLink({ onPaste }: { onPaste: (text: string) => void }) {
   );
 }
 
-function SentPanel({ sent, unit, onClose }: { sent: Sent; unit: string; onClose: () => void }) {
+function SentPanel({ sent, amount, onClose }: { sent: Sent; amount: string; onClose: () => void }) {
   const { copy, error } = useCopy();
-  const amount = formatCoin(sent.sats, unit);
   return (
     <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
       <Done

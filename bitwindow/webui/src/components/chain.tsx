@@ -24,6 +24,8 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Receipt } from '@/components/modern/receipt';
+import { OtherUnit } from '@/components/modern/unit';
+import { useMoney } from '@/components/news-parts';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
@@ -56,7 +58,7 @@ import {
 import { chainHexColor } from '@/lib/drivechain-events';
 import { formatCoin, formatSignedCoin, formatSubunits, shortId } from '@/lib/format';
 import { drivechainPath } from '@/lib/nav';
-import { keys, useBinaries, useNetwork, useWallets } from '@/lib/queries';
+import { keys, useBinaries, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, parsePendingBundle } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
@@ -272,8 +274,7 @@ function EntryReceipt({
 
 /** The Home page of one sidechain: its balance, the round actions, the drivechain events and its activity. */
 export function ChainOverview({ name }: { name: string }) {
-  const network = useNetwork();
-  const ticker = network.ticker;
+  const { ticker, coin } = useMoney();
   const binaries = useBinaries();
   const binary = binaries.data?.find((b) => b.name === name);
   const title = binary ? chainTitle(binary) : name;
@@ -429,12 +430,12 @@ export function ChainOverview({ name }: { name: string }) {
         ) : (
           <>
             <Hero
-              balance={confirmed === null ? null : formatCoin(confirmed, ticker.symbol)}
+              balance={confirmed === null ? null : coin(confirmed)}
               loading={balance.isPending && !balance.error}
               loadingText={`Waiting for ${title}`}
               error={balance.error ? errorText(balance.error) : null}
-              other={confirmed === null ? undefined : formatSubunits(confirmed, ticker.subunit)}
-              notes={pending > 0n ? [`${formatCoin(pending, ticker.symbol)} pending`] : []}
+              other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
+              notes={pending > 0n ? [`${coin(pending)} pending`] : []}
               actions={
                 <ActionRow>
                   <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
