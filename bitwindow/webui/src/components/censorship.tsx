@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
 import { Amount, BigValue, Button, Card, CardError, Empty, Link, Row, ValueRow } from '@/components/modern/parts';
 import { useMoney } from '@/components/news-parts';

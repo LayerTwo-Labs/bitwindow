@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { useDatePicker } from '@/components/modern/date-pick';
 import { Field } from '@/components/modern/field';
 import { ListCard, type MenuItem, Panel, type Pill, ToolPage } from '@/components/modern/page';

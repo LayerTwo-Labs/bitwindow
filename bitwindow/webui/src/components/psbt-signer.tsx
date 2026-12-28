@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { encode } from 'uqr';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy-row';
+import { useCopy } from '@/components/modern/copy';
 import { Field } from '@/components/modern/field';
 import { Panel } from '@/components/modern/page';
 import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
