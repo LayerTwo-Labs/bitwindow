@@ -18,17 +18,27 @@ async function openTruthcoin(page: Page) {
   await page.goto('/chain?name=truthcoin');
 }
 
+/** Opens a Truthcoin page from the More page of the chain. */
+async function openPage(page: Page, name: string) {
+  await page.goto('/chain?name=truthcoin&tab=more');
+  await page.getByRole('region', { name: 'Truthcoin' }).getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+}
+
 async function noOverflow(page: Page) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(wide).toBeLessThanOrEqual(0);
 }
 
-test('a ballot seals after the confirm', async ({ page }, info) => {
+test('a ballot seals after the confirm', async ({ page, isMobile }, info) => {
   test.setTimeout(120_000);
   await openTruthcoin(page);
-  await page.getByRole('link', { name: 'Voting', exact: true }).click();
+  await openPage(page, 'Voting');
   await expect(page).toHaveURL(/tab=voting/);
   const ballot = page.getByRole('region', { name: 'Your Ballot' });
+  if (isMobile) {
+    await page.getByRole('button', { name: /^Your Ballot/ }).click();
+  }
   await expect(ballot).toBeVisible();
   const voter = ballot.getByRole('button', { name: /^Vote as / });
   if (await voter.isVisible()) {
@@ -49,7 +59,7 @@ test('a ballot seals after the confirm', async ({ page }, info) => {
 
 test('a private key import checks the key before it asks the node', async ({ page }) => {
   await openTruthcoin(page);
-  await page.getByRole('link', { name: 'Portfolio', exact: true }).click();
+  await openPage(page, 'Portfolio');
   await page.getByRole('button', { name: /^Import Private Key/ }).click();
   const dialog = page.getByRole('region', { name: 'Import Private Key' });
   await dialog.getByLabel('Private Key').fill('ab');
@@ -59,12 +69,11 @@ test('a private key import checks the key before it asks the node', async ({ pag
 
 test('the create and channel tabs open', async ({ page }) => {
   await openTruthcoin(page);
-  await page.getByRole('link', { name: 'Markets', exact: true }).click();
+  await openPage(page, 'Markets');
   await page.getByRole('button', { name: 'Create market' }).first().click();
   await expect(page).toHaveURL(/tab=create/);
   await expect(page.getByLabel('Title', { exact: true })).toBeVisible();
   await noOverflow(page);
-  await page.getByRole('link', { name: 'Channels', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Channels' })).toBeVisible();
+  await openPage(page, 'Channels');
   await noOverflow(page);
 });

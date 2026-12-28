@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openTab, txRow } from './shell';
+import { openMenuItem, txRow } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -14,7 +14,14 @@ function env(name: string, hint: string): string {
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 
 type Session = { drivechaind: string; bitwindowd: string; bitwindowdUrl: string };
-type Coin = { txid: string; vout?: number; amountSats: string; address: string; confirmations?: number };
+type Coin = {
+  txid: string;
+  vout?: number;
+  amountSats: string;
+  address: string;
+  confirmations?: number;
+  isChange?: boolean;
+};
 
 async function signIn(page: Page): Promise<Session> {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
@@ -94,8 +101,15 @@ async function noOverflow(page: Page) {
   expect(wide).toEqual([]);
 }
 
-const panelOf = (page: Page, title: string) =>
-  page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const utxoRow = (page: Page, coin: Coin) =>
+  page
+    .getByRole('list', { name: 'Your UTXOs' })
+    .getByRole('button')
+    .filter({ hasText: `${shortTxid(coin.txid)}:${coin.vout ?? 0}` })
+    .first();
+
+const utxoPanel = (page: Page) =>
+  page.getByRole('region').filter({ has: page.getByRole('button', { name: 'Send This UTXO' }) });
 
 test('a transaction note saves and shows in the list and the panel', async ({
   page,
@@ -142,14 +156,13 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
   const session = await signIn(page);
   await page.goto('/wallet');
   const entries = (
-    await drivechaind<{ transactions: { txid: string; category: string }[] }>(page, session, 'ListTransactions', {
+    await drivechaind<{ transactions: { txid: string; address: string; category: string }[] }>(page, session, 'ListTransactions', {
       count: 1000,
     })
   ).transactions;
-  const received = new Set(entries.filter((e) => e.category === 'receive').map((e) => e.txid));
-  const sent = new Set(entries.filter((e) => e.category === 'send').map((e) => e.txid));
+  const received = new Set(entries.filter((e) => e.category === 'receive').map((e) => `${e.txid}:${e.address}`));
   const coin = (await coins(page, session)).find(
-    (c) => (c.confirmations ?? 0) > 0 && received.has(c.txid) && !sent.has(c.txid),
+    (c) => (c.confirmations ?? 0) > 0 && received.has(`${c.txid}:${c.address}`) && !c.isChange,
   ) as Coin;
   expect(coin).toBeTruthy();
   const key = outpoint(coin);
@@ -166,25 +179,18 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
     await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: '' });
     await expect(await txRow(page, bookLabel)).toBeVisible();
 
-    await page.getByRole('link', { name: 'UTXOs' }).click();
-    const row = page
-      .getByRole('table')
-      .getByRole('row')
-      .filter({ hasText: `${shortTxid(coin.txid)}:${coin.vout ?? 0}` });
-    await expect(row.first()).toContainText(bookLabel);
-    await row.first().getByRole('button', { name: 'UTXO menu' }).click();
-    await page.getByRole('menuitem', { name: 'Edit Label' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Edit UTXO Label' });
-    await expect(dialog.getByLabel('Label', { exact: true })).toHaveValue(bookLabel);
-    await dialog.getByLabel('Label', { exact: true }).fill(label);
-    await submit(dialog, 'Save');
-    await expect(row.first()).toContainText(label.slice(0, 20));
-    expect((await coinLabels(page, session))[key]?.label).toBe(label);
-    await noOverflow(page);
-
-    await row.first().click();
-    const panel = panelOf(page, label);
-    await expect(panel).toContainText('Label');
+    await openMenuItem(page, 'UTXOs');
+    const row = utxoRow(page, coin);
+    await expect(row).toContainText(bookLabel);
+    await row.click();
+    const panel = utxoPanel(page);
+    const field = panel.getByLabel('Label', { exact: true });
+    await expect(field).toHaveValue(bookLabel);
+    await field.fill(label);
+    await field.press('Enter');
+    await expect(row).toContainText(label.slice(0, 20));
+    await expect.poll(async () => (await coinLabels(page, session))[key]?.label).toBe(label);
+    await expect(panel.getByRole('heading', { name: label })).toBeVisible();
     await noOverflow(page);
   } finally {
     await bitwindowd(
@@ -241,7 +247,9 @@ test('the coin selection strategy saves and picks the inputs', async ({ page }) 
 test('a coin that a saved transaction spends shows the name of that transaction', async ({ page }, info) => {
   const session = await signIn(page);
   const wallet = (await drivechaind<{ activeWalletId: string }>(page, session, 'ListWallets')).activeWalletId;
-  const coin = (await coins(page, session)).find((c) => (c.confirmations ?? 0) > 0) as Coin;
+  const frozen = await drivechaind<{ frozen?: Coin[]; drafts?: Coin[] }>(page, session, 'ListFrozenCoins');
+  const held = new Set([...(frozen.frozen ?? []), ...(frozen.drafts ?? [])].map(outpoint));
+  const coin = (await coins(page, session)).find((c) => (c.confirmations ?? 0) > 0 && !held.has(outpoint(c))) as Coin;
   const address = (await drivechaind<{ address: string }>(page, session, 'GetNewAddress')).address;
   const psbt = await drivechaind<{ psbtBase64: string }>(
     page,
@@ -257,19 +265,15 @@ test('a coin that a saved transaction spends shows the name of that transaction'
     { draft: { walletId: wallet, label: name, psbtBase64: psbt.psbtBase64 } },
   );
   try {
-    await openTab(page, 'Activity');
-    await page.getByRole('link', { name: 'UTXOs' }).click();
-    const row = page
-      .getByRole('table')
-      .getByRole('row')
-      .filter({ hasText: `${shortTxid(coin.txid)}:${coin.vout ?? 0}` });
+    await openMenuItem(page, 'UTXOs');
+    const row = utxoRow(page, coin);
     if (info.project.name === 'desktop') {
-      await expect(row.first()).toContainText('Locked');
+      await expect(row).toContainText('Locked');
     }
-    await row.first().click();
-    const panel = page.locator('section').filter({ has: page.getByRole('button', { name: 'Send this UTXO' }) });
+    await row.click();
+    const panel = utxoPanel(page);
     await expect(panel).toContainText('Locked');
-    await expect(panel.getByText('Locked by')).toBeVisible();
+    await expect(panel.getByText('Locked By')).toBeVisible();
     await expect(panel.getByText(name)).toBeVisible();
     await noOverflow(page);
   } finally {

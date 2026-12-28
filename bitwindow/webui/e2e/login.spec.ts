@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { openMenuItem, openTab, openWalletItem } from './shell';
+import { isPhone, openMenuItem, openTab, openWalletItem } from './shell';
 
 function cookieToken(): string {
   const path = process.env.WEBUI_COOKIE;
@@ -72,10 +72,15 @@ test('the cookie token signs in to the news and the wallet shows the balance', a
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  await openTab(page, 'Activity');
-  await expect(page).toHaveURL(/\/wallet$/);
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^\d+\.\d{4},\d{4} (ECX|BTC)$/).first()).toBeVisible();
+  if (isPhone(page)) {
+    await expect(page.getByRole('main').getByText(/^\d+\.\d{4},\d{4} \w+$/).first()).toBeVisible();
+  } else {
+    await openTab(page, 'Activity');
+    await expect(page).toHaveURL(/\/wallet$/);
+    const balance = page.getByText('Balance', { exact: true });
+    await expect(balance).toBeVisible();
+    await expect(balance.locator('xpath=following-sibling::*[1]')).toHaveText(/^\d+\.\d{4},\d{4} \w+$/);
+  }
   expect(await page.content()).not.toContain(token);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(token);
   expect(console.join('\n')).not.toContain(token);

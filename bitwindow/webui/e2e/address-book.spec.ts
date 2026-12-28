@@ -128,9 +128,8 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
   const label = `Pay ${info.project.name} ${Date.now()}`;
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   try {
-    await openTab(page, 'Activity');
-    await expect(page).toHaveURL(/\/wallet$/);
-    await page.getByRole('link', { name: 'Send', exact: true }).click();
+    await openTab(page, 'Home');
+    await page.getByRole('main').getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page).toHaveURL(/\/send$/);
     const send = page.getByRole('region', { name: 'Send' });
     await send.getByLabel('To', { exact: true }).fill(address);
@@ -174,7 +173,7 @@ test('Receive gives a wallet address a label in the book', async ({ page }, info
   try {
     await page.goto('/receive');
     await page.getByRole('region', { name: 'Receive' }).getByRole('button', { name: /^Addresses/ }).click();
-    await page.getByRole('button', { name: 'Search' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByPlaceholder('Search address or label').fill(address);
     await page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').first().click();
     const panel = page.getByRole('region', { name: 'Receive Address' });

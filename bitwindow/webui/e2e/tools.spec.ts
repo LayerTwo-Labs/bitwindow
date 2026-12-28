@@ -110,7 +110,7 @@ test('graffiti goes on chain and shows in the explorer', async ({ page }, info) 
   await expect(row).toBeVisible({ timeout: 30_000 });
   await expect(row).toContainText(/Block \d/, { timeout: 30_000 });
 
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByPlaceholder('Search by message or txid...').fill(message);
   await expect(list.getByRole('listitem')).toHaveCount(1);
   const today = await page.evaluate(() => {
@@ -123,7 +123,7 @@ test('graffiti goes on chain and shows in the explorer', async ({ page }, info) 
   await expect(row).toBeVisible();
   await page.getByRole('button', { name: /^Clear From / }).click();
   await page.getByRole('button', { name: /^Clear To / }).click();
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByPlaceholder('Search by message or txid...')).toBeHidden();
   await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('menuitem', { name: 'Sort by Message' }).click();

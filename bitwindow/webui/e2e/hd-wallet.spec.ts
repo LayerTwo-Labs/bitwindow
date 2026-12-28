@@ -45,10 +45,13 @@ const seed = (page: Page) => page.getByRole('region', { name: 'Seed' });
 const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-6)}`;
 
 /** The short address of each row: the subtitle up to the first " · ". */
+const rowTitle = 'button > div.text-left div.break-words:not(.text-ink-2)';
+const rowSubtitle = 'button > div.text-left div.break-words.text-ink-2';
+
 async function shownAddresses(page: Page): Promise<string[]> {
   const rows = list(page).getByRole('listitem');
   await expect(rows).toHaveCount(20);
-  return (await rows.locator('button > div.text-left > div:nth-child(2)').allTextContents()).map((t) => t.split(' · ')[0]);
+  return (await rows.locator(rowSubtitle).allTextContents()).map((t) => t.split(' · ')[0]);
 }
 
 async function xprv(page: Page): Promise<string> {
@@ -81,7 +84,7 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
   await openMenuItem(page, 'HD Wallet Explorer');
   await expect(page).toHaveURL(/\/hd-wallet$/);
 
-  await expect(list(page)).toBeVisible();
+  await expect(page.getByText('Enter a mnemonic and derivation path to derive addresses')).toBeVisible();
   await expect(page.getByLabel('Derivation Path')).toHaveValue("m/84'/1'/0'/0");
 
   await seed(page).getByRole('button', { name: 'Use Wallet' }).click();
@@ -126,7 +129,7 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
   await address.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('button', { name: 'Show Private Keys' }).click();
-  const subtitle = (await list(page).getByRole('listitem').first().locator('button > div.text-left > div:nth-child(2)').textContent()) ?? '';
+  const subtitle = (await list(page).getByRole('listitem').first().locator(rowSubtitle).textContent()) ?? '';
   const wif = subtitle.split(' · ')[1] ?? '';
   expect(wif).toMatch(/^c[1-9A-HJ-NP-Za-km-z]{51}$/);
   await page.getByRole('button', { name: 'Hide Private Keys' }).click();
@@ -160,8 +163,12 @@ test('the explorer shows the use of a wallet key after a payment', async ({ page
   await derive(page);
   const rows = list(page).getByRole('listitem');
   const unused = rows.filter({ hasText: 'Not used' }).first();
+  for (let i = 0; i < 20 && (await unused.count()) === 0; i++) {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText(new RegExp(`^Page ${i + 2} · `))).toBeVisible();
+  }
   await expect(unused).toBeVisible();
-  const path = (await unused.locator('button > div.text-left > div:first-child').textContent()) ?? '';
+  const path = (await unused.locator(rowTitle).textContent()) ?? '';
   await unused.getByRole('button').click();
   const panel = page.getByRole('region', { name: path });
   const address = (await panel.getByRole('button').filter({ hasText: /^Address/ }).locator('span').nth(1).textContent()) ?? '';

@@ -118,9 +118,10 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }) =>
     await groupRow(page, name).click();
     await panel(page, name).getByRole('button', { name: 'Fund This Group' }).click();
     let step = panel(page, `Fund ${name}`);
-    const address = ((await step.getByRole('button', { name: 'Copy address' }).textContent()) ?? '').replace(/\s/g, '');
+    const address = ((await step.getByRole('button', { name: 'Copy address' }).locator('.sr-only').textContent()) ?? '').trim();
     expect(address).toMatch(/^bcrt1/);
-    await step.getByRole('button', { name: 'Close' }).click();
+    await step.getByRole('button', { name: 'Back' }).click();
+    await panel(page, name).getByRole('button', { name: 'Close' }).click();
     execFileSync(env('WEBUI_PAY_WALLET', 'a command that pays $1 and prints the txid'), [address]);
     mine();
     await expect(groupRow(page, name)).toContainText('0.1000,0000', { timeout: 30_000 });
@@ -152,7 +153,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }) =>
     await panel(page, 'Export PSBTs').getByRole('button', { name: /^Initial PSBT/ }).click();
     const file = await (await download).path();
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ key_owner: 'Initial', is_initial: true, is_signed: false });
-    await panel(page, 'Export PSBTs').getByRole('button', { name: 'Close' }).click();
+    await panel(page, 'Export PSBTs').getByRole('button', { name: 'Back' }).click();
 
     await call(page, session, 'walletmanager.v1.WalletManagerService/SwitchWallet', { walletId: others[0].id });
     await page.reload();
@@ -191,10 +192,10 @@ test('a group imports from its txid and a key saves to a file', async ({ page })
     data: {},
   });
   expect(res.status()).toBe(200);
-  const groups: { groups: { name: string; txid?: string }[] } = await res.json();
+  const groups: { groups?: { name: string; txid?: string }[] } = await res.json();
   expect(session).not.toBe('');
   await openLounge(page);
-  const published = groups.groups.find((g) => g.txid);
+  const published = (groups.groups ?? []).find((g) => g.txid);
   test.skip(!published, 'No published group: run the 2-of-3 test first.');
   await otherAction(page, 'Import from TXID').click();
   let step = panel(page, 'Import from TXID');

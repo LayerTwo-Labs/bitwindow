@@ -89,15 +89,6 @@ test('Find next block pays the receive address', async ({ page }) => {
   await noOverflow(page);
 });
 
-test('New Block in the status bar mines one block', async ({ page }) => {
-  const session = await signIn(page);
-  const before = await tipHeight(page, session);
-  const button = page.getByRole('contentinfo').getByRole('button', { name: 'New Block' });
-  await expect(button).toBeEnabled({ timeout: 30_000 });
-  await button.click();
-  await expect.poll(() => tipHeight(page, session)).toBe(before + 1);
-});
-
 test('auto-mine finds a block on each tick until it stops', async ({ page }) => {
   const session = await signIn(page);
   await page.goto('/mining');

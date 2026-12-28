@@ -86,7 +86,7 @@ test('a file gets a timestamp, confirms, and verifies', async ({ page }, info) =
 
   const changed = Buffer.concat([content, Buffer.from('changed\n')]);
   await pickFile(page, pick, name, changed);
-  await expect(verify.getByRole('alert')).toContainText('no timestamp found for this file');
+  await expect(verify.getByRole('alert')).toContainText('No timestamp found for this file');
   await expect(verify.getByText('Block', { exact: true })).toBeHidden();
   await verify.getByRole('button', { name: 'Close' }).click();
   await expect(verify).toBeHidden();

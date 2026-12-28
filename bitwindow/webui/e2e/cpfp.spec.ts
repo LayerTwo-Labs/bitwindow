@@ -58,12 +58,10 @@ test('a payment that waits pays for itself with a child', async ({ page }) => {
   const children = await call<{ transactions: { txid: string; confirmations?: number }[] }>(page, session, 'ListTransactions', {
     count: 10,
   });
-  const child = children.transactions.find((t) => t.txid !== parent && !t.confirmations)?.txid ?? '';
-  expect(child).toMatch(/^[0-9a-f]{64}$/);
-
-  const details = await call<{ confirmations?: number; inputs: { prevTxid: string }[] }>(page, session, 'GetTransactionDetails', {
-    txid: child,
-  });
-  expect(details.confirmations ?? 0).toBe(0);
-  expect(details.inputs.map((i) => i.prevTxid)).toContain(parent);
+  type Details = { confirmations?: number; inputs: { prevTxid: string }[] };
+  const waiting = children.transactions.filter((t) => t.txid !== parent && !t.confirmations);
+  const details = await Promise.all(
+    waiting.map((t) => call<Details>(page, session, 'GetTransactionDetails', { txid: t.txid })),
+  );
+  expect(details.some((d) => (d.confirmations ?? 0) === 0 && d.inputs.some((i) => i.prevTxid === parent))).toBe(true);
 });

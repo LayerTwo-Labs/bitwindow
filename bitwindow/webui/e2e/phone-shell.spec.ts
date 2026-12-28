@@ -267,8 +267,11 @@ test('a desktop shows the side nav and the top bar', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Chains' })).toBeVisible();
   await expect(tabBar(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Chains', exact: true })).toHaveCount(0);
-  await page.goto('/address-book');
+  await page.goto('/utxos');
   await expect(page.getByRole('banner').getByRole('button', { name: 'Settings' })).toBeVisible();
+  await page.goto('/address-book');
+  await expect(page.getByRole('navigation', { name: 'Chains' })).toHaveCount(0);
+  await expect(page.getByRole('banner')).toHaveCount(0);
 });
 
 test('a phone fits the Activity list in its card', async ({ page }) => {

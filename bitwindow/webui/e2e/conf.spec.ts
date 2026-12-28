@@ -43,7 +43,7 @@ async function show(page: Page, tab: 'File' | 'Diff') {
 }
 
 async function search(page: Page, text: string) {
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByPlaceholder('Search config options').fill(text);
 }
 
@@ -72,8 +72,8 @@ test('bitcoin.conf opens from the settings', async ({ page }) => {
   await expect(saved(page)).toBeVisible();
   await fits(page);
   await search(page, 'mempool');
-  await expect(page.getByLabel('Max Mempool Size')).toBeVisible();
-  await page.getByLabel('Max Mempool Size').fill('2.5');
+  await expect(page.getByLabel('Max Mempool Size', { exact: true })).toBeVisible();
+  await page.getByLabel('Max Mempool Size', { exact: true }).fill('2.5');
   await expect(page.getByText('Max Mempool Size takes a whole number')).toBeVisible();
   await show(page, 'Diff');
   await expect(page.getByRole('region', { name: 'Diff' })).toContainText('+ maxmempool=2.5');
@@ -92,7 +92,7 @@ test('an applied bitcoin.conf change restarts Bitcoin Core with the new value', 
   await signIn(page);
   await page.goto('/settings/conf?file=bitcoin');
   const before = mempoolBytes();
-  await page.getByLabel('Max Mempool Size').fill('250');
+  await page.getByLabel('Max Mempool Size', { exact: true }).fill('250');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('Apply Changes')).toBeVisible();
   await page.getByRole('button', { name: 'Restart Now' }).click();
@@ -108,8 +108,8 @@ test('an applied bitcoin.conf change restarts Bitcoin Core with the new value', 
   }
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue(/maxmempool=250/);
-  await expect(page.getByLabel('Max Mempool Size')).toHaveValue('250');
-  await page.getByLabel('Max Mempool Size').fill('');
+  await expect(page.getByLabel('Max Mempool Size', { exact: true })).toHaveValue('250');
+  await page.getByLabel('Max Mempool Size', { exact: true }).fill('');
   await page.getByRole('button', { name: 'Apply' }).click();
   await page.getByRole('button', { name: 'Restart Now' }).click();
   await expect(page.getByText('Restart Complete')).toBeVisible({ timeout: 60_000 });

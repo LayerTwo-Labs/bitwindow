@@ -109,8 +109,7 @@ test('a new Truthcoin address shows at once', async ({ page }) => {
   await signIn(page);
   await page.goto('/chain?name=truthcoin');
   await page.getByRole('button', { name: 'Receive' }).click();
-  await page.getByRole('button', { name: 'Get address' }).click();
-  await expect(page.getByRole('img', { name: 'QR code' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Receive' }).getByRole('img', { name: 'QR code' })).toBeVisible();
   await noOverflow(page);
 });
 
@@ -123,8 +122,9 @@ test('a Votecoin send goes out after the confirm', async ({ page }) => {
   test.skip(await page.getByText('This wallet holds no Votecoin.').isVisible(), 'the wallet holds no Votecoin');
   await page.goto('/chain?name=truthcoin');
   await page.getByRole('button', { name: 'Receive' }).click();
-  await page.getByRole('button', { name: 'Get address' }).click();
-  const address = (await page.locator('p.font-mono').innerText()).trim();
+  const copy = page.getByRole('region', { name: 'Receive' }).getByRole('button', { name: 'Copy address' });
+  const address = ((await copy.locator('.sr-only').textContent()) ?? '').trim();
+  expect(address).not.toBe('');
   await page.goto('/chain?name=truthcoin&tab=voting');
   await page.getByRole('button', { name: 'Send Votecoin' }).click();
   const send = page.getByRole('region', { name: 'Send Votecoin' });

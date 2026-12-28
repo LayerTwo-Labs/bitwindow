@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { isPhone } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -87,6 +88,9 @@ test('a send shows a toast and a bell entry, and the stream adds the server even
   const toastLink = toast.getByRole('link', { name: 'View transaction' });
   expect(await toastLink.getAttribute('href')).toMatch(/^https:\/\/[a-z0-9.-]+\/tx\/[0-9a-f]{64}$/);
   await expect(toast).toHaveCount(0, { timeout: 10_000 });
+  if (isPhone(page)) {
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+  }
 
   await openPanel(page);
   const sent = panel(page).getByRole('listitem').filter({ hasText: /Transaction sent/ });

@@ -95,13 +95,13 @@ async function fillDenial(page: Page, panel: Locator, fields: { hops: string; mi
   await delay.getByRole('button', { name: 'Done' }).click();
 }
 
-/** Shows only the UTXO of the denial with this ID. */
-async function findDenial(page: Page, id: string): Promise<Locator> {
+/** Shows only the UTXOs that match the query: a denial ID or an output. */
+async function findDenial(page: Page, query: string): Promise<Locator> {
   const field = page.getByPlaceholder('Search output, status, denial ID');
   if (!(await field.isVisible())) {
-    await page.getByRole('button', { name: 'Search' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
   }
-  await field.fill(id);
+  await field.fill(query);
   return page.getByRole('main').getByRole('listitem').getByRole('button');
 }
 
@@ -114,9 +114,9 @@ test('a denial cancels', async ({ page }) => {
   await fillDenial(page, deny, { hops: '3', minutes: '0', days: '1' });
   await deny.getByRole('button', { name: 'Start' }).click();
   await expect(deny).toBeHidden();
-  const { id, output } = await newDenial(page, before);
+  const { output } = await newDenial(page, before);
 
-  const row = await findDenial(page, id);
+  const row = await findDenial(page, output);
   await expect(row).toContainText('0 of 3 hops');
   await expect(row).toContainText('Active');
   await row.click();

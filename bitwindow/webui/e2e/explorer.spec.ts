@@ -46,7 +46,7 @@ async function tipHeight(page: Page): Promise<number> {
 async function search(page: Page, query: string) {
   const field = page.getByPlaceholder('Enter a block height or hash');
   if (!(await field.isVisible())) {
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
   }
   await field.fill(query);
   await field.press('Enter');
@@ -145,13 +145,14 @@ test('the censorship watcher stops and starts at once', async ({ page }) => {
   await page.goto('/censorship');
   await expect(page.getByRole('heading', { name: 'Transaction Censorship' })).toBeVisible();
   await expect(page.getByText(/^(Watching at height \d+|Not watching)/)).toBeVisible();
-  const toggle = page.getByRole('button', { name: /^(Start|Stop) watching$/ }).first();
+  const toggle = page.getByRole('main').getByRole('button', { name: /^(Start|Stop)( Watching)?$/ });
   const startLabel = (await toggle.textContent()) ?? '';
-  const other = startLabel === 'Start watching' ? 'Stop watching' : 'Start watching';
+  const other = startLabel.startsWith('Start') ? startLabel.replace('Start', 'Stop') : startLabel.replace('Stop', 'Start');
+  const button = (name: string) => page.getByRole('main').getByRole('button', { name, exact: true });
 
-  await page.getByRole('button', { name: startLabel }).first().click();
-  await expect(page.getByRole('button', { name: other }).first()).toBeVisible();
-  await page.getByRole('button', { name: other }).first().click();
-  await expect(page.getByRole('button', { name: startLabel }).first()).toBeVisible();
+  await button(startLabel).click();
+  await expect(button(other)).toBeVisible();
+  await button(other).click();
+  await expect(button(startLabel)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
