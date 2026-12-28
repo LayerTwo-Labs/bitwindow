@@ -130,12 +130,14 @@ describe('SendPanel with coins from the UTXOs tab', () => {
 
   it('stops the send when the picked coin is gone', async () => {
     const previews: string[][] = [];
-    renderSend(() => ({ utxos: [coin(4)] }), previews);
+    const calls = noCalls();
+    renderSend(() => ({ utxos: [coin(4)] }), previews, calls);
     expect(await screen.findByText('A selected UTXO is not in the wallet.')).toBeTruthy();
     fill();
+    fireEvent.click(mainButton());
     await new Promise((r) => setTimeout(r, 50));
     expect(previews).toEqual([]);
-    expect(mainButton().disabled).toBe(true);
+    expect(calls.sends).toEqual([]);
   });
 
   it('stops the send when the UTXOs cannot be read', async () => {
@@ -157,6 +159,14 @@ describe('SendPanel with coins from the UTXOs tab', () => {
 });
 
 describe('SendPanel recipients', () => {
+  it('names the missing address when Send is tapped on an empty form', async () => {
+    const calls = noCalls();
+    renderSend(() => ({ utxos: [coin(3)] }), [], calls);
+    fireEvent.click(mainButton());
+    expect(await within(send()).findByText('Please enter an address for all recipients.')).toBeTruthy();
+    expect(calls.sends).toEqual([]);
+  });
+
   it('picks an address from the address book and saves a new one', async () => {
     renderSend(() => ({ utxos: [coin(3)] }), []);
     fireEvent.click(within(send()).getByRole('button', { name: 'Address Book' }));

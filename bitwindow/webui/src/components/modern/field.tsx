@@ -157,13 +157,14 @@ export function Field({
 }
 
 /** A small icon button at the end of a Field. */
-export function FieldButton({ icon, label, onClick }: { icon: ModernIconName; label: string; onClick: () => void }) {
+export function FieldButton({ icon, label, onClick }: { icon: ModernIconName; label: string; onClick: (() => void) | null }) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      onClick={onClick}
+      disabled={!onClick}
+      onClick={onClick ?? undefined}
       className="flex size-6 shrink-0 items-center justify-center rounded-[12px] text-ink hover:bg-ink/5"
     >
       <Icon name={icon} size={16} />
