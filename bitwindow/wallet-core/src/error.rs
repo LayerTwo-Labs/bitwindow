@@ -1,0 +1,96 @@
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("account key must be an xpub with no derivation steps")]
+    AccountKey,
+    #[error("account xpub is for another network")]
+    AccountKeyNetwork,
+    #[error("address range overflows")]
+    AddressRange,
+    #[error("deposit amount must be positive")]
+    DepositAmount,
+    #[error("failed to add key paths to the PSBT")]
+    PsbtUpdate,
+    #[error("no random bytes")]
+    Random,
+    #[error("invalid Thunder address")]
+    ThunderParseAddress(#[from] thunder_types::error::ParseAddress),
+    #[error("account key path is not m/84'/{coin_type}'/0'")]
+    AccountPath { coin_type: u32 },
+    #[error("invalid account xpub")]
+    AccountXpub(#[source] miniscript::descriptor::DescriptorKeyParseError),
+    #[error("address is for another network")]
+    AddressNetwork(#[source] bitcoin::address::ParseError),
+    #[error("amount overflow")]
+    AmountOverflow,
+    #[error("failed to derive a key")]
+    Bip32(#[from] bitcoin::bip32::Error),
+    #[error("invalid mnemonic")]
+    Bip39(#[from] bip39::Error),
+    #[error("deposit destination is not valid: {reason}")]
+    DepositDestination { reason: String },
+    #[error("a payment of {value_sats} sats is below the relay limit of {dust_sats} sats")]
+    Dust { value_sats: u64, dust_sats: u64 },
+    #[error("failed to derive an address")]
+    DescriptorIndex(#[from] miniscript::descriptor::ConversionError),
+    #[error("failed to derive an address")]
+    Descriptor(#[from] miniscript::Error),
+    #[error("fee rate {sat_per_vb} sat/vB is not valid")]
+    FeeRate { sat_per_vb: f64 },
+    #[error("inputs hold {available_sats} sats, but outputs and fee need {needed_sats} sats")]
+    InsufficientFunds {
+        available_sats: u64,
+        needed_sats: u64,
+    },
+    #[error("input {input} has a key path that is not m/84'/coin'/0'/change/index")]
+    InputKeyPath { input: usize },
+    #[error("input {input} is not signed by this wallet")]
+    InputKeyMismatch { input: usize },
+    #[error("input {input} has no witness UTXO")]
+    MissingWitnessUtxo { input: usize },
+    #[error("no previous transaction for input {input}")]
+    MissingPrevTx { input: usize },
+    #[error("unknown network {0:?}")]
+    Network(String),
+    #[error("no inputs")]
+    NoInputs,
+    #[error("no recipients")]
+    NoRecipients,
+    #[error("invalid address")]
+    ParseAddress(#[from] bitcoin::address::ParseError),
+    #[error("invalid PSBT")]
+    Psbt(#[from] bitcoin::psbt::Error),
+    #[error("failed to sign the PSBT")]
+    PsbtSign(#[from] bitcoin::sighash::P2wpkhError),
+    #[error("input {input} does not match its previous transaction")]
+    PrevoutMismatch { input: usize },
+    #[error("invalid protobuf message")]
+    Proto(#[from] prost::DecodeError),
+    #[error("invalid raw transaction")]
+    RawTx(#[from] bitcoin::consensus::encode::Error),
+    #[error("invalid script")]
+    Script(#[from] bitcoin::script::PushBytesError),
+    #[error("seed does not match the wallet view")]
+    SeedMismatch,
+    #[error("invalid JavaScript value")]
+    Serde(#[from] serde_wasm_bindgen::Error),
+    #[error("failed to authorize the Thunder transaction")]
+    ThunderAuthorization(#[from] thunder_types::error::Authorization),
+    #[error("Thunder address must be 20 bytes, got {0}")]
+    ThunderAddressLength(usize),
+    #[error("Thunder input {input} is not owned by its address index")]
+    ThunderAddressMismatch { input: usize },
+    #[error("Thunder address index {0} is out of range")]
+    ThunderAddressIndex(u32),
+    #[error("failed to derive a Thunder key")]
+    ThunderBip32(#[from] thunder_types::bip32::Error),
+    #[error("invalid Thunder deposit address")]
+    ThunderDepositAddress,
+    #[error("failed to encode the Thunder transaction")]
+    ThunderJson(#[from] serde_json::Error),
+    #[error("{field} must be 32 bytes, got {len}")]
+    HashLength { field: &'static str, len: usize },
+    #[error("mnemonic must have 12 or 24 words, got {0}")]
+    WordCount(u32),
+}
