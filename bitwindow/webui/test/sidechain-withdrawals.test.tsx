@@ -1,11 +1,17 @@
+import { create } from '@bufbuild/protobuf';
 import { createRouterTransport } from '@connectrpc/connect';
+import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ackCount, BundlesPanel } from '@/components/sidechain-withdrawals';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
+import { BinaryStatusMsgSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
+import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
+import { bundleVerdict, judgedBundles } from '@/lib/sidechain-admin';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -18,7 +24,7 @@ afterEach(cleanup);
 const consensus = `${'00'.repeat(31)}ff`;
 const m6id = `ff${'00'.repeat(31)}`;
 
-function transports({ chains = true } = {}) {
+function transports({ chains = true, record = 'null' } = {}) {
   const bitwindowd = createRouterTransport(({ service }) => {
     service(DrivechainService, {
       listSidechains: () => ({
@@ -45,6 +51,12 @@ function transports({ chains = true } = {}) {
       getWithdrawalBundleProposals: () => ({ proposals: [{ m6id: { hex: m6id }, voteCount: 3 }] }),
       getChainInfo: () => ({ bip300Constants: { withdrawalBundleInclusionThreshold: 5 } }),
     });
+    service(ThunderService, {
+      callRaw: (req) => {
+        expect(req).toMatchObject({ method: 'get_withdrawal_bundle', paramsJson: JSON.stringify([consensus]) });
+        return { resultJson: record };
+      },
+    });
   });
   return { bitwindowd, drivechaind };
 }
@@ -54,11 +66,19 @@ function Explorer({ onAck, highlight }: { onAck: (slot: number) => void; highlig
   return <BundlesPanel slot={slot} onSlot={setSlot} onClose={() => {}} onAck={onAck} highlight={highlight} />;
 }
 
-function renderExplorer(ui: React.ReactNode, { chains = true } = {}) {
-  const { bitwindowd, drivechaind } = transports({ chains });
+function ThunderRuns({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() =>
+    queryClient.setQueryData(keys.binaries, [create(BinaryStatusMsgSchema, { name: 'thunder', slot: 9, connected: true })]),
+  );
+  return children;
+}
+
+function renderExplorer(ui: React.ReactNode, { chains = true, record = '' } = {}) {
+  const { bitwindowd, drivechaind } = transports({ chains, record });
   render(
     <RpcProvider transport={drivechaind} bitwindowdTransport={bitwindowd}>
-      {ui}
+      {record ? <ThunderRuns>{ui}</ThunderRuns> : ui}
     </RpcProvider>,
   );
 }
@@ -121,5 +141,48 @@ describe('BundlesPanel', () => {
   it('says when no sidechain is active', async () => {
     renderExplorer(<BundlesPanel slot={null} onSlot={() => {}} onClose={() => {}} onAck={() => {}} />, { chains: false });
     expect(await screen.findByText('No sidechains are active yet')).toBeTruthy();
+  });
+});
+
+describe('bundleVerdict', () => {
+  it('reads the answer of the node', () => {
+    expect(bundleVerdict('null')).toBeNull();
+    expect(bundleVerdict(JSON.stringify({ info: 'Unknown', status: 'Submitted' }))).toBe('attack');
+    expect(bundleVerdict(JSON.stringify({ info: { Known: {} }, status: 'Submitted' }))).toBe('real');
+    expect(bundleVerdict(JSON.stringify({ info: { Known: {} }, status: 'Failed' }))).toBe('abandoned');
+    expect(() => bundleVerdict('[]')).toThrow('not an object');
+  });
+
+  it('lists the judged bundles in txid order, the most votes first', () => {
+    const a = 'aa'.repeat(32);
+    const b = `bb${'00'.repeat(31)}`;
+    const verdicts = new Map([
+      [a, 'attack' as const],
+      [b, 'attack' as const],
+    ]);
+    expect(judgedBundles(verdicts, new Map([[b, 4], [a, 1]]), 'attack')).toEqual([`${'00'.repeat(31)}bb`, a]);
+    expect(judgedBundles(verdicts, new Map(), 'abandoned')).toEqual([]);
+  });
+});
+
+describe('BundlesPanel with a running node', () => {
+  it('warns of a bundle that the node did not build', async () => {
+    renderExplorer(<Explorer onAck={() => {}} />, { record: JSON.stringify({ info: 'Unknown', status: 'Submitted' }) });
+    const card = await screen.findByRole('alert');
+    expect(card.textContent).toContain('Attack: A Withdrawal Bundle This Chain Did Not Build');
+    const list = screen.getByRole('list', { name: 'Withdrawal bundles' });
+    expect(within(list).getAllByRole('button')[0].textContent).toMatch(/^Attack/);
+    fireEvent.click(within(card).getByRole('button', { name: /›$/ }));
+    const bundle = screen.getByRole('region', { name: 'Withdrawal Bundle' });
+    expect(within(bundle).getByText('Attack')).toBeTruthy();
+    expect(within(bundle).getByText(/It is an attack on the sidechain's coins/)).toBeTruthy();
+  });
+
+  it('shows no warning for a bundle that the node built', async () => {
+    renderExplorer(<Explorer onAck={() => {}} />, { record: JSON.stringify({ info: { Known: {} }, status: 'Submitted' }) });
+    const list = await screen.findByRole('list', { name: 'Withdrawal bundles' });
+    await waitFor(() => expect(within(list).getAllByRole('button')[0].textContent).toMatch(/3 of 5/));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(within(list).getAllByRole('button')[0].textContent).toMatch(/^Pending/);
   });
 });

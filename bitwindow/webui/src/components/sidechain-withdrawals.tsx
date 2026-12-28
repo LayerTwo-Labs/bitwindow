@@ -1,19 +1,33 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import type { ModernIconName } from '@/components/modern/icon';
 import { Panel } from '@/components/modern/page';
-import { Amount, Button, CardError, Empty, IconCircle, Row, SkeletonRows, ValueRow } from '@/components/modern/parts';
+import { Amount, Button, CardError, Empty, IconCircle, Row, SkeletonRows, Link as TextLink, ValueRow } from '@/components/modern/parts';
 import { copyText, Menu } from '@/components/ui';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
+import { buildChainApi } from '@/lib/chain-api';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { formatCoin, groupThousands, shortId } from '@/lib/format';
-import { keys, useSlots } from '@/lib/queries';
-import { useBitwindowdClient, useClient } from '@/lib/rpc';
-import { sameWithdrawalHash, sortWithdrawals, txidOrder, type WithdrawalRow, withdrawalRow } from '@/lib/sidechain-admin';
+import { keys, useBinaries, useSlots } from '@/lib/queries';
+import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
+import {
+  abandonedTitle,
+  abandonedWarning,
+  attackTitle,
+  attackWarning,
+  type BundleVerdict,
+  bundleVerdict,
+  judgedBundles,
+  sameWithdrawalHash,
+  sortWithdrawals,
+  txidOrder,
+  type WithdrawalRow,
+  withdrawalRow,
+} from '@/lib/sidechain-admin';
 import { slotLabel } from '@/lib/withdrawal-admin';
 
 /** The withdrawal bundles of one slot, as the mainchain saw them. */
@@ -44,6 +58,34 @@ export function useBundleVotes(slot: number) {
       }
       return { votes, threshold: info.bip300Constants?.withdrawalBundleInclusionThreshold ?? 0 };
     },
+    refetchInterval: 5_000,
+  });
+}
+
+/** What the running node of the chain in slot says of each bundle in votes, by M6ID in the enforcer's order. */
+export function useBundleVerdicts(slot: number, votes: Map<string, number> | null) {
+  const binaries = useBinaries();
+  const transport = useDrivechaindTransport();
+  const name = binaries.data?.find((b) => b.slot === slot && b.connected)?.name ?? null;
+  const callRaw = name === null ? undefined : buildChainApi(name, transport)?.callRaw;
+  const ids = [...(votes?.keys() ?? [])].sort();
+  return useQuery({
+    queryKey: [...keys.bundleVotes(slot), 'verdicts', name, ids],
+    queryFn:
+      callRaw && ids.length > 0
+        ? async () => {
+            const out = new Map<string, BundleVerdict>();
+            await Promise.all(
+              ids.map(async (id) => {
+                const verdict = bundleVerdict(await callRaw('get_withdrawal_bundle', JSON.stringify([txidOrder(id)])));
+                if (verdict) {
+                  out.set(id, verdict);
+                }
+              }),
+            );
+            return out;
+          }
+        : skipToken,
     refetchInterval: 5_000,
   });
 }
@@ -94,18 +136,53 @@ function SlotIcon({ slot }: { slot: number }) {
   return <IconCircle icon={slotIconName(slot)} className={slotTint(slot)} />;
 }
 
+type Warning = 'Attack' | 'Dropped';
+
 /** The bundles of slot with their votes, pending first, then the newest. */
 function useRows(slot: number) {
   const bundles = useBundles(slot);
   const votes = useBundleVotes(slot);
   const known = votes.data && !votes.error ? votes.data : null;
+  const verdicts = useBundleVerdicts(slot, known?.votes ?? null);
   const threshold = known?.threshold ?? 0;
   const votesFor = (m6id: string) => (known ? votesOf(known.votes, m6id) : null);
+  const judged = verdicts.data ?? new Map<string, BundleVerdict>();
+  const attacks = judgedBundles(judged, known?.votes ?? new Map(), 'attack');
+  const abandoned = judgedBundles(judged, known?.votes ?? new Map(), 'abandoned');
+  const isAttack = (m6id: string) => attacks.some((id) => sameWithdrawalHash(id, m6id));
+  const isAbandoned = (m6id: string) => abandoned.some((id) => sameWithdrawalHash(id, m6id));
   const rows = sortWithdrawals(bundles.data ?? []).map((bundle) =>
     withdrawalRow(bundle, votesFor(bundle.m6id), threshold, (sats) => formatCoin(sats)),
   );
-  const failed = bundles.error ?? votes.error;
-  return { rows, votesFor, threshold, loading: bundles.isPending, error: failed ? errorText(failed) : null };
+  /** The word for a pending row that nobody must ACK, or null. */
+  const warningOf = (row: WithdrawalRow): Warning | null =>
+    !pending(row) ? null : isAttack(row.bundle.m6id) ? 'Attack' : isAbandoned(row.bundle.m6id) ? 'Dropped' : null;
+  const failed = bundles.error ?? votes.error ?? verdicts.error;
+  return {
+    rows,
+    votesFor,
+    threshold,
+    attacks,
+    abandoned,
+    isAttack,
+    isAbandoned,
+    warningOf,
+    loading: bundles.isPending,
+    error: failed ? errorText(failed) : null,
+  };
+}
+
+/** Bundles that the mainchain votes on and that nobody must ACK. */
+function WarningCard({ title, text, ids, onOpen }: { title: string; text: string; ids: string[]; onOpen: (m6id: string) => void }) {
+  return (
+    <div role="alert" className="mt-2 flex flex-col items-start gap-2 rounded-[16px] bg-negative/10 p-4">
+      <p className="line-clamp-3 text-[16px] leading-[1.25] font-semibold text-negative">{title}</p>
+      <p className="line-clamp-5 text-[14px] leading-[1.25]">{text}</p>
+      {ids.map((id) => (
+        <TextLink key={id} label={`${shortId(id)} ›`} onClick={() => onOpen(id)} />
+      ))}
+    </div>
+  );
 }
 
 /** The withdrawal bundles of one sidechain, with their votes. slot null shows the first active sidechain. */
@@ -183,7 +260,7 @@ function BundleList({
   onClose: () => void;
   onAck: () => void;
 }) {
-  const { rows, votesFor, threshold, loading, error } = useRows(slot);
+  const { rows, votesFor, threshold, attacks, abandoned, warningOf, loading, error } = useRows(slot);
   return (
     <Panel
       title="Withdrawal Explorer"
@@ -197,6 +274,10 @@ function BundleList({
           <Row leading={<SlotIcon slot={slot} />} title={name} subtitle="Withdrawal bundles" onClick={toggle} />
         )}
       />
+      {attacks.length > 0 && <WarningCard title={attackTitle(attacks.length)} text={attackWarning} ids={attacks} onOpen={onOpen} />}
+      {abandoned.length > 0 && (
+        <WarningCard title={abandonedTitle(abandoned.length)} text={abandonedWarning} ids={abandoned} onOpen={onOpen} />
+      )}
       <div className="h-2" />
       {loading ? (
         <SkeletonRows label="Loading withdrawal bundles" />
@@ -207,12 +288,15 @@ function BundleList({
         <ul aria-label="Withdrawal bundles" className="flex flex-col">
           {rows.map((row) => {
             const ack = acks(row, votesFor(row.bundle.m6id), threshold);
+            const warning = warningOf(row);
             return (
               <li key={row.bundle.m6id}>
                 <Row
+                  leading={warning ? <IconCircle icon="triangleAlert" className="text-negative" /> : undefined}
                   icon={statusIcon(row)}
                   accent={pending(row)}
-                  title={row.status}
+                  title={warning ?? row.status}
+                  titleClassName={warning ? 'text-negative' : undefined}
                   subtitle={`${shortId(txidOrder(row.bundle.m6id))} · block ${groupThousands(row.bundle.blockHeight)}`}
                   trailing={ack === null ? undefined : <Amount value={ack} detail="ACKs" />}
                   onClick={() => onOpen(row.bundle.m6id)}
@@ -242,8 +326,10 @@ function BundlePanel({
   onBack: () => void;
   onAck: () => void;
 }) {
-  const { rows, votesFor, threshold, error } = useRows(slot);
+  const { rows, votesFor, threshold, isAttack, isAbandoned, warningOf, error } = useRows(slot);
   const row = rows.find((r) => sameWithdrawalHash(r.bundle.m6id, m6id));
+  const attack = isAttack(m6id);
+  const abandoned = isAbandoned(m6id);
   const hash = row ? txidOrder(row.bundle.m6id) : m6id;
   const votes = votesFor(m6id);
   const count = ackCount(votes, threshold);
@@ -259,7 +345,7 @@ function BundlePanel({
       <ValueRow label="Withdrawal Hash" value={hash} onClick={() => void copyText(hash)} />
       {row ? (
         <>
-          <ValueRow label="Status" value={row.status} />
+          <ValueRow label="Status" value={warningOf(row) ?? row.status} />
           <ValueRow label="Block" value={groupThousands(row.bundle.blockHeight)} />
           <ValueRow label="Age" value={blocks(row, row.bundle.age)} />
           <ValueRow label="Max Age" value={blocks(row, row.bundle.maxAge)} />
@@ -268,7 +354,14 @@ function BundlePanel({
           <ValueRow label="Paid Out" value={row.paidOut} />
         </>
       ) : (
-        count !== null && <ValueRow label="ACKs" value={count} />
+        <>
+          {attack && <ValueRow label="Status" value={`ATTACK: not built by ${name}`} />}
+          {abandoned && <ValueRow label="Status" value={`DROPPED by ${name}`} />}
+          {count !== null && <ValueRow label="ACKs" value={count} />}
+        </>
+      )}
+      {(attack || abandoned) && (
+        <p className="line-clamp-5 pt-3 text-[14px] leading-[1.25] text-negative">{attack ? attackWarning : abandonedWarning}</p>
       )}
       <CardError error={error} />
     </Panel>
