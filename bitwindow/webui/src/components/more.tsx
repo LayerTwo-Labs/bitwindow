@@ -13,6 +13,8 @@ import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { bitdrivePath } from '@/lib/bitdrive';
 import { writeCheckPath } from '@/lib/checks';
 import { learnPath } from '@/lib/learn';
+import { useMiningKind } from '@/lib/mining-queries';
+import { pageInMode, publicMode } from '@/lib/mode';
 import { useBinaries, useNetwork, useSync } from '@/lib/queries';
 import { useClient, useSignOut } from '@/lib/rpc';
 import { networkSwapPath } from '@/lib/settings';
@@ -21,7 +23,7 @@ import { timestampFilePath } from '@/lib/timestamps';
 
 export const telegramUrl = 'https://t.me/DcInsiders';
 
-type MenuGroup = 'Wallet' | 'Tools' | 'BitWindow';
+type MenuGroup = 'Wallet' | 'Node' | 'Tools' | 'BitWindow';
 
 /** An item of the gear menu and the More page. An item with no href signs out. */
 export type MenuEntry = { label: string; group: MenuGroup; href?: string; external?: boolean };
@@ -44,13 +46,30 @@ export const menuEntries: MenuEntry[] = [
   { label: 'Converter', group: 'Tools', href: '/converter' },
   { label: 'Learn', group: 'Tools', href: learnPath },
   { label: 'HD Wallet Explorer', group: 'Wallet', href: '/hd-wallet' },
+  { label: 'UTXOs', group: 'Wallet', href: '/utxos' },
+  { label: 'Network', group: 'Node', href: '/network' },
+  { label: 'Block Explorer', group: 'Node', href: '/explorer' },
+  { label: 'Mining', group: 'Node', href: '/mining' },
+  { label: 'Pools', group: 'Node', href: '/pools' },
+  { label: 'Logs', group: 'Node', href: '/logs' },
+  { label: 'Console', group: 'Node', href: '/console' },
   { label: 'Debug Window', group: 'Tools', href: debugPath },
   { label: 'Settings', group: 'BitWindow', href: '/settings' },
   { label: 'Telegram', group: 'BitWindow', href: telegramUrl, external: true },
   { label: 'Sign out', group: 'BitWindow' },
 ];
 
-const groups: MenuGroup[] = ['Wallet', 'Tools', 'BitWindow'];
+const groups: MenuGroup[] = ['Wallet', 'Node', 'Tools', 'BitWindow'];
+
+/** The menu entries of this mode. Mining shows only on a network that can mine. Public mode has no sign out. */
+export function useMenuEntries(): MenuEntry[] {
+  const mining = useMiningKind() != null;
+  return menuEntries.filter(
+    (e) =>
+      (e.href === undefined ? !publicMode : e.external || pageInMode(e.href.split('?')[0])) &&
+      (e.href !== '/mining' || mining),
+  );
+}
 
 type Sync = { blocks: number; headers: number; error: string };
 
@@ -175,17 +194,25 @@ export function MorePage() {
   const facts = useNetworkFacts().filter((f) => f.label !== 'Network');
   const network = useNetwork();
   const signOut = useSignOut();
+  const entries = useMenuEntries();
   const [sheet, setSheet] = useState(false);
   const closeSheet = useCallback(() => setSheet(false), []);
   return (
-    <div className="flex flex-col gap-5 px-2 pt-2">
+    <div className="flex flex-col gap-5 pt-2">
       <h1 className="text-[28px] font-semibold">More</h1>
       <Group title="Network">
-        <button type="button" className={rowClass} onClick={() => setSheet(true)}>
-          Network
-          <span className="ml-auto truncate font-normal text-ink-2">{network.name || '…'}</span>
-          <CaretRightIcon size={14} className="shrink-0 text-ink-2" />
-        </button>
+        {publicMode ? (
+          <div className={rowClass}>
+            Network
+            <span className="ml-auto truncate font-normal text-ink-2">{network.name || '…'}</span>
+          </div>
+        ) : (
+          <button type="button" className={rowClass} onClick={() => setSheet(true)}>
+            Network
+            <span className="ml-auto truncate font-normal text-ink-2">{network.name || '…'}</span>
+            <CaretRightIcon size={14} className="shrink-0 text-ink-2" />
+          </button>
+        )}
         {facts.map((f) => (
           <div key={f.label} className={rowClass}>
             {f.label}
@@ -194,15 +221,17 @@ export function MorePage() {
         ))}
       </Group>
       {sheet && <NetworkSheet onClose={closeSheet} />}
-      {groups.map((g) => (
+      {groups
+        .filter((g) => entries.some((e) => e.group === g))
+        .map((g) => (
         <Group key={g} title={g}>
-          {menuEntries
+          {entries
             .filter((e) => e.group === g)
             .map((e) => (
               <EntryRow key={e.label} entry={e} signOut={() => void signOut().catch(() => {})} />
             ))}
         </Group>
-      ))}
+        ))}
     </div>
   );
 }

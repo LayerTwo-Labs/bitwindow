@@ -37,7 +37,7 @@ async function openDebugWindow(page: Page) {
 
 test('Network shows the node statistics and the bandwidth graph', async ({ page }) => {
   await signIn(page);
-  await openTab(page, 'Wallet');
+  await openTab(page, 'Activity');
   await page.getByRole('link', { name: 'Network', exact: true }).click();
   await expect(page).toHaveURL(/\/network$/);
   const main = page.getByRole('main');

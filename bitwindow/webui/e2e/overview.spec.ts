@@ -41,7 +41,7 @@ test('the overview shows the stats, the news and the chain', async ({ page }) =>
   await expect(page.getByText('BIP300301', { exact: true })).toBeVisible();
 });
 
-const menuOrder = [
+const moreOrder = [
   'Address Book',
   'Deniability',
   'Multisig Lounge',
@@ -51,6 +51,13 @@ const menuOrder = [
   'PSBT Signer',
   'M4 Explorer',
   'Timestamp File(s)',
+  'HD Wallet Explorer',
+  'UTXOs',
+  'Block Explorer',
+  'Mining',
+  'Pools',
+  'Logs',
+  'Console',
   'OP_RETURN Graffiti',
   'BitDrive',
   'Sign / Verify Message',
@@ -58,9 +65,9 @@ const menuOrder = [
   'Hash Calculator',
   'Converter',
   'Learn',
-  'HD Wallet Explorer',
   'Debug Window',
   'Settings',
+  'Telegram',
   'Sign out',
 ];
 
@@ -68,11 +75,12 @@ test('the news is the L1 home and the wallet tab has the balance', async ({ page
   await openOverview(page);
   if (isPhone(page)) {
     const tabs = page.getByRole('navigation', { name: 'Tabs' });
-    await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   } else {
-    await expect(page.getByRole('navigation', { name: 'Chains' }).getByRole('link', { name: 'Overview' })).toHaveCount(0);
+    const nav = page.getByRole('navigation', { name: 'Chains' });
+    await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   }
-  await openTab(page, 'Wallet');
+  await openTab(page, 'Activity');
   await expect(page).toHaveURL(/\/wallet$/);
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
@@ -81,31 +89,24 @@ test('the news is the L1 home and the wallet tab has the balance', async ({ page
   await page.goBack();
   await page.getByRole('link', { name: 'Receive', exact: true }).click();
   await expect(page).toHaveURL(/\/receive$/);
-  await openTab(page, 'Overview');
+  await openTab(page, 'Home');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   await page.goto('/overview');
   await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
 });
 
-test('the top nav and the menu are in the order of BitWindow', async ({ page }) => {
+test('the side nav and the More page are in the order of BitWindow', async ({ page }) => {
   await openOverview(page);
-  await openTab(page, 'Wallet');
-  await expect(page).toHaveURL(/\/wallet$/);
-  const tabs = await page.locator('header a').allTextContents();
-  const order = ['Overview', 'Send/Receive', 'UTXOs', 'Sidechains', 'Network', 'Block Explorer', 'Mining', 'Pools', 'Logs', 'Console'];
-  expect(tabs.filter((t) => order.includes(t))).toEqual(order.filter((t) => tabs.includes(t)));
-  expect(tabs.indexOf('Logs')).toBeLessThan(tabs.indexOf('Console'));
-
-  if (isPhone(page)) {
-    await openTab(page, 'More');
-    const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
-    expect(rows.filter((r) => !r.startsWith('Network')).sort()).toEqual([...menuOrder, 'Telegram'].sort());
-    return;
+  if (!isPhone(page)) {
+    const nav = page.getByRole('navigation', { name: 'Chains' });
+    const links = await nav.getByRole('link').allTextContents();
+    expect(links.slice(1, 4)).toEqual(['Home', 'Activity', 'More']);
   }
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('menuitem').first()).toBeVisible();
-  expect(await page.getByRole('menuitem').allTextContents()).toEqual(menuOrder);
+  await openTab(page, 'More');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Mining', exact: true })).toBeVisible();
+  const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
+  expect(rows.filter((r) => !r.startsWith('Network'))).toEqual(moreOrder);
 });
 
 test('a story and a comment go out', async ({ page }) => {

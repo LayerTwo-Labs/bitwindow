@@ -136,7 +136,7 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
   const label = `Pay ${info.project.name} ${Date.now()}`;
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   try {
-    await openTab(page, 'Wallet');
+    await openTab(page, 'Activity');
     await expect(page).toHaveURL(/\/wallet$/);
     await page.getByRole('link', { name: 'Send', exact: true }).click();
     await expect(page).toHaveURL(/\/send$/);

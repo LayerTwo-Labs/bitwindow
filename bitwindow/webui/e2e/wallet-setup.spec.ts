@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openWalletItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -29,8 +30,7 @@ async function call<T>(page: Page, session: string, method: string, data: object
 }
 
 async function pick(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await openWalletItem(page, item);
 }
 
 async function activeWallet(page: Page, session: string): Promise<string> {

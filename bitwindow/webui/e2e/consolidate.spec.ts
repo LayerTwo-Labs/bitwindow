@@ -41,7 +41,7 @@ test('small coins merge into one coin', async ({ page }, info) => {
   ]);
   mine();
 
-  await openTab(page, 'Wallet');
+  await openTab(page, 'Activity');
   await page.getByRole('link', { name: 'UTXOs' }).click();
   await page.getByRole('button', { name: 'Consolidate Small UTXOs' }).click();
   await expect(page).toHaveURL(/\/consolidate$/);

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openWalletItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -28,8 +29,7 @@ async function encrypted(page: Page, session: string): Promise<boolean> {
 }
 
 async function pick(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await openWalletItem(page, item);
 }
 
 async function checkToggle(dialog: Locator, label: string, autocomplete: string) {

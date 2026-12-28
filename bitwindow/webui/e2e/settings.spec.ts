@@ -94,7 +94,7 @@ test('a reset lists the files and asks to confirm', async ({ page }) => {
 
 test('the soft forks card opens the soft forks settings', async ({ page }) => {
   await signIn(page);
-  await openTab(page, 'Overview');
+  await openTab(page, 'Home');
   await page.getByRole('button', { name: 'Manage' }).click();
   await expect(page).toHaveURL(/\/settings\?section=soft-forks$/);
   await expect(page.getByText('BIP300301').first()).toBeVisible();
@@ -102,7 +102,7 @@ test('the soft forks card opens the soft forks settings', async ({ page }) => {
 
 test('the homepage edit removes a widget and stays after a reload', async ({ page }) => {
   await signIn(page);
-  await openTab(page, 'Overview');
+  await openTab(page, 'Home');
   await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit homepage' }).click();
   await page.getByRole('button', { name: 'Remove Soft forks' }).click();
@@ -256,7 +256,7 @@ test('a wallet picture is placed, saved and removed', async ({ page }) => {
 
 test('the homepage adds the sidechains widget', async ({ page }) => {
   await signIn(page);
-  await openTab(page, 'Overview');
+  await openTab(page, 'Home');
   await page.getByRole('button', { name: 'Edit homepage' }).click();
   await page.getByRole('button', { name: 'Add Widget' }).click();
   await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Sidechains' }).click();

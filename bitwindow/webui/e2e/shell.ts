@@ -2,15 +2,17 @@ import { expect, type Page } from '@playwright/test';
 
 export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
 
-type Tab = 'Overview' | 'Wallet' | 'Sidechains' | 'More';
+type Tab = 'Home' | 'Activity' | 'Drivechain' | 'More';
 
-/** Opens a phone tab, or on desktop the L1 rail button and, for Wallet, the Send/Receive tab. */
+/** Opens an L1 tab: a tab of the phone tab bar, or a link of the desktop side nav. */
 export async function openTab(page: Page, tab: Tab) {
   if (!isPhone(page)) {
-    await page.getByRole('navigation', { name: 'Chains' }).getByRole('link', { name: 'L1' }).click();
-    if (tab === 'Wallet') {
-      await page.getByRole('link', { name: 'Send/Receive' }).click();
+    const nav = page.getByRole('navigation', { name: 'Chains' });
+    if (tab !== 'Drivechain') {
+      await nav.getByRole('link').first().click();
     }
+    await nav.getByRole('link', { name: tab, exact: true }).click();
+    await expect(nav.getByRole('link', { name: tab, exact: true })).toHaveAttribute('aria-current', /page|true/);
     return;
   }
   const tabs = page.getByRole('navigation', { name: 'Tabs' });
@@ -21,16 +23,25 @@ export async function openTab(page: Page, tab: Tab) {
   await expect(tabs.getByRole('link', { name: tab, exact: true })).toHaveAttribute('aria-current', 'page');
 }
 
-/** Opens an item of the gear menu, or of the More page on a phone. */
+/** Opens an item of the More page. */
 export async function openMenuItem(page: Page, name: string) {
-  if (!isPhone(page)) {
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitem', { name }).click();
-    return;
-  }
   await openTab(page, 'More');
   const main = page.getByRole('main');
   await main.getByRole('link', { name, exact: true }).or(main.getByRole('button', { name, exact: true })).click();
+}
+
+/** Picks an item of the wallet menu: the top bar menu, or the wallet sheet of the phone chain picker. */
+export async function openWalletItem(page: Page, item: string) {
+  if (!isPhone(page)) {
+    await page.getByRole('button', { name: 'Wallets' }).click();
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Chains' }).click();
+  const rows = page.getByRole('dialog', { name: 'Chains' }).getByRole('button');
+  await expect(rows.last()).toContainText('Node');
+  await rows.nth((await rows.count()) - 2).click();
+  await page.getByRole('dialog', { name: 'Wallets' }).getByRole('button', { name: item, exact: true }).click();
 }
 
 /** Expects that neither the page nor its scroll pane is wider than the screen. */

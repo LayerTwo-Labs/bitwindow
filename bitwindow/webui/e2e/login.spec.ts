@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { openMenuItem, openTab } from './shell';
+import { openMenuItem, openTab, openWalletItem } from './shell';
 
 function cookieToken(): string {
   const path = process.env.WEBUI_COOKIE;
@@ -72,7 +72,7 @@ test('the cookie token signs in to the news and the wallet shows the balance', a
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  await openTab(page, 'Wallet');
+  await openTab(page, 'Activity');
   await expect(page).toHaveURL(/\/wallet$/);
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+\.\d{4},\d{4} (ECX|BTC)$/).first()).toBeVisible();
@@ -176,15 +176,13 @@ test('the wallet menu switches after the confirm', async ({ page }) => {
     throw new Error('no active wallet');
   }
 
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: other.name, exact: true }).click();
+  await openWalletItem(page, other.name);
   const dialog = page.getByRole('dialog', { name: 'Switch wallet' });
   await expect(dialog).toContainText(`BitWindow uses the wallet ${other.name}`);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: other.name, exact: true }).click();
+  await openWalletItem(page, other.name);
   await dialog.getByRole('button', { name: 'Switch wallet' }).click();
   await expect(dialog).toBeHidden();
   const after = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();

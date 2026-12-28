@@ -39,7 +39,7 @@ async function noKeyLeft(page: Page, key: string) {
 test('creates, funds, cashes and deletes a check', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
-  await openTab(page, 'Wallet');
+  await openTab(page, 'Activity');
   await page.getByRole('link', { name: 'Send', exact: true }).click();
   await page.getByRole('link', { name: 'Checks', exact: true }).click();
   await expect(page).toHaveURL(/\/checks$/);
