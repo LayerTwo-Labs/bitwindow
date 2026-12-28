@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { Children, createContext, type ReactNode, useContext } from 'react';
 import { FitText } from '@/components/modern/fit-text';
 import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { cx } from '@/components/ui';
@@ -258,11 +258,11 @@ export function SwitchRow({
 /** The track and knob of a switch. */
 export function Toggle({ on }: { on: boolean }) {
   return (
-    <span className={cx('relative inline-flex h-6 w-10 shrink-0 rounded-full transition-colors', on ? 'bg-accent' : 'bg-sunken')}>
+    <span className={cx('relative inline-flex h-5 w-[30px] shrink-0 rounded-full transition-colors', on ? 'bg-accent' : 'bg-ink-2')}>
       <span
         className={cx(
-          'absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]',
-          on ? 'left-[18px]' : 'left-0.5',
+          'absolute top-0.5 h-4 w-[15px] rounded-full transition-[left]',
+          on ? 'left-[14px] bg-white' : 'left-px bg-canvas',
         )}
       />
     </span>
@@ -651,8 +651,28 @@ export function RowGrid({ children }: { children: ReactNode }) {
 
 /** The round buttons of a Home page, on one line. */
 export function ActionRow({ children }: { children: ReactNode }) {
-  return <div className="flex items-start justify-center gap-1 sm:gap-4">{children}</div>;
+  const count = Math.min(Children.toArray(children).length, roomyAt.length - 1);
+  return (
+    <div className="@container/actions">
+      <div className={cx('flex items-start justify-center gap-1', roomyAt[count].gap)}>
+        <RoomyActions value={roomyAt[count].button}>{children}</RoomyActions>
+      </div>
+    </div>
+  );
 }
+
+/** The classes that give the actions of a row their full size, where the row has room for n cells of 88 px with 16 px between. */
+const roomyAt = [
+  { gap: '', button: '' },
+  { gap: '@min-[88px]/actions:gap-4', button: '@min-[88px]/actions:size-[72px]' },
+  { gap: '@min-[192px]/actions:gap-4', button: '@min-[192px]/actions:size-[72px]' },
+  { gap: '@min-[296px]/actions:gap-4', button: '@min-[296px]/actions:size-[72px]' },
+  { gap: '@min-[400px]/actions:gap-4', button: '@min-[400px]/actions:size-[72px]' },
+  { gap: '@min-[504px]/actions:gap-4', button: '@min-[504px]/actions:size-[72px]' },
+  { gap: '@min-[608px]/actions:gap-4', button: '@min-[608px]/actions:size-[72px]' },
+];
+
+const RoomyActions = createContext('');
 
 /** A large round button with its name under it. */
 export function Action({
@@ -668,6 +688,7 @@ export function Action({
   loading?: boolean;
   onCard?: boolean;
 }) {
+  const roomy = useContext(RoomyActions);
   return (
     <button
       type="button"
@@ -677,7 +698,8 @@ export function Action({
     >
       <span
         className={cx(
-          'flex size-[60px] items-center justify-center rounded-full sm:size-[72px]',
+          'flex size-[60px] items-center justify-center rounded-full',
+          roomy,
           onCard ? 'bg-canvas' : 'bg-surface',
         )}
       >

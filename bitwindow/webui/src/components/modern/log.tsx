@@ -27,7 +27,7 @@ export function LogRow({ message, detail, stderr = false }: { message: string; d
           </span>
         ))}
       </div>
-      {detail && <div className="text-[14px] leading-[1.25] text-ink-2">{detail}</div>}
+      {detail && <div className="text-[14px] leading-[1.25] whitespace-pre-wrap text-ink-2">{detail}</div>}
     </div>
   );
 }

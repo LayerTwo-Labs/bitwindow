@@ -51,7 +51,7 @@ function useAutoFocus(ref: RefObject<HTMLInputElement | HTMLTextAreaElement | nu
 
 function boxClass(onCard: boolean, multiline: boolean, trailing: boolean): string {
   return cx(
-    'flex min-h-[52px] gap-2 rounded-[14px] py-3.5 pl-4 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60',
+    'flex min-h-[52px] gap-2 rounded-[14px] py-3.5 pl-4',
     trailing ? 'pr-2.5' : 'pr-4',
     multiline ? 'items-start' : 'items-center',
     onCard ? 'bg-canvas' : 'bg-surface',
@@ -164,7 +164,7 @@ export function FieldButton({ icon, label, onClick }: { icon: ModernIconName; la
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink hover:bg-ink/5"
+      className="flex size-6 shrink-0 items-center justify-center rounded-[12px] text-ink hover:bg-ink/5"
     >
       <Icon name={icon} size={16} />
     </button>
