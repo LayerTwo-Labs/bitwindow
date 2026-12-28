@@ -28,8 +28,6 @@ function detail(scope: Locator, label: string): Locator {
   return scope.getByText(label, { exact: true }).locator('xpath=following-sibling::*[1]');
 }
 
-const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
-
 async function openDebugWindow(page: Page) {
   await openMenuItem(page, 'Debug Window');
   await expect(page).toHaveURL(/\/debug$/);
@@ -71,39 +69,36 @@ test('the Debug Window shows the node, its peers and its binaries', async ({ pag
 
   await expect(detail(main, 'Chain')).toHaveText('regtest');
   await expect(detail(main, 'Network Activity')).toHaveText('Enabled');
-  await expect(detail(main, 'Client version')).toHaveText(/^\d+$/);
+  await expect(detail(main, 'Client Version')).toHaveText(/^\d+$/);
   await noOverflow(page);
 
   await main.getByRole('tab', { name: 'Processes' }).click();
-  await expect(main.getByRole('table', { name: 'Processes' }).getByRole('row').filter({ hasText: 'Connected' }).first()).toBeVisible();
+  await expect(main.getByRole('list', { name: 'Processes' }).getByRole('listitem').filter({ hasText: 'Connected' }).first()).toBeVisible();
   await noOverflow(page);
 
   await main.getByRole('tab', { name: 'Network' }).click();
-  await expect(main.getByText(/^Bitcoind Process \(PID \d+\)$/)).toBeVisible();
+  await expect(main.getByRole('heading', { name: /^Bitcoind Process \(PID \d+\)$/ })).toBeVisible();
   await main.getByRole('button', { name: 'Refresh' }).click();
   await expect(detail(main, 'Connected Peers')).toHaveText(/^\d+$/);
   await noOverflow(page);
 
   await main.getByRole('tab', { name: 'Peers' }).click();
-  const peers = main.getByRole('table', { name: 'Peers' });
-  const first = peers.getByRole('row').nth(1);
+  const peers = main.getByRole('list', { name: 'Peers' });
+  const first = peers.getByRole('button').first();
   await expect(first).toBeVisible();
   await first.click();
-  await expect(main.getByRole('heading', { name: 'Peer Details' })).toBeVisible();
-  await expect(main.getByText('Transport Protocol', { exact: true })).toBeVisible();
+  const peer = page.getByRole('region', { name: /^Peer \d+$/ });
+  await expect(peer).toBeVisible();
+  await expect(peer.getByText('Transport Protocol', { exact: true })).toBeVisible();
   await noOverflow(page);
-  await main.getByRole('button', { name: 'Close' }).click();
-  await expect(main.getByRole('heading', { name: 'Peer Details' })).toBeHidden();
-  if (phone(page)) {
-    await expect(peers).toBeVisible();
-  }
+  await peer.getByRole('button', { name: 'Close' }).click();
+  await expect(peer).toBeHidden();
 
   await main.getByRole('tab', { name: 'Binaries' }).click();
-  const hashes = main.getByRole('table', { name: 'Binary hashes' });
-  const hash = hashes.getByRole('button', { name: /^[0-9a-f]{64}$/ }).first();
-  await expect(hash).toBeVisible();
-  await hash.click();
-  await expect(hashes.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await main.getByRole('list', { name: 'Binary Hashes' }).getByRole('button', { name: /Bitcoin Core/ }).click();
+  const binary = page.getByRole('region', { name: 'Bitcoin Core' });
+  await expect(detail(binary, 'SHA256 Hash')).toHaveText(/^[0-9a-f]{64}$/);
+  await expect(binary.getByRole('button', { name: 'Copy Hash' })).toBeVisible();
   await noOverflow(page);
 
   await main.getByRole('tab', { name: 'Console' }).click();
