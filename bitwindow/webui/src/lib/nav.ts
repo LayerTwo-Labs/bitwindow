@@ -110,3 +110,24 @@ export function searchPages(entries: SearchEntry[], text: string): SearchEntry[]
     .filter((s) => s.score >= 0);
   return scored.sort((a, b) => a.score - b.score).map((s) => s.e);
 }
+
+const walletPages = new Set([
+  '/wallet',
+  '/send',
+  '/receive',
+  '/addresses',
+  '/utxos',
+  '/checks',
+  '/timestamps',
+  '/deniability',
+  '/consolidate',
+  '/bitdrive',
+  '/multisig',
+  '/psbt-signer',
+  '/wallet/create',
+]);
+
+/** True for a page that shows the no wallet card while the node has no wallet. */
+export function needsWallet(path: string): boolean {
+  return walletPages.has(path);
+}

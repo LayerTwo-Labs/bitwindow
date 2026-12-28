@@ -148,8 +148,8 @@ describe('WalletGate', () => {
     expect(screen.queryByText('page')).toBeNull();
   });
 
-  it('shows the no wallet card, but not on the setup pages', async () => {
-    setup(<WalletGate path="/">page</WalletGate>, 'pass', WalletState.NO_WALLET);
+  it('shows the no wallet card on a wallet page, but not on Home or the setup pages', async () => {
+    setup(<WalletGate path="/send">page</WalletGate>, 'pass', WalletState.NO_WALLET);
     expect(await screen.findByText('You Need a Wallet to Send and Receive')).toBeTruthy();
     press('Generate Wallet New seed phrase');
     expect(push).toHaveBeenLastCalledWith('/wallet/generate');
@@ -157,6 +157,9 @@ describe('WalletGate', () => {
     expect(push).toHaveBeenLastCalledWith('/wallet/paste-seed');
     cleanup();
     setup(<WalletGate path="/wallet/generate">page</WalletGate>, 'pass', WalletState.NO_WALLET);
+    expect(await screen.findByText('page')).toBeTruthy();
+    cleanup();
+    setup(<WalletGate path="/">page</WalletGate>, 'pass', WalletState.NO_WALLET);
     expect(await screen.findByText('page')).toBeTruthy();
   });
 });

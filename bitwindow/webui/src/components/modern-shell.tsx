@@ -415,19 +415,6 @@ export function WalletTrigger({ name, avatar, onClick }: { name: string; avatar:
   );
 }
 
-/** The avatar of a wallet with no picture: a wallet icon on the accent colour. */
-export function PlainWalletAvatar({ size }: { size: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-accent text-surface"
-    >
-      <WalletIcon size={size / 2} />
-    </span>
-  );
-}
-
 const tabClass =
   'flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] text-[11px] text-ink';
 const floating = 'bg-surface shadow-[0_6px_24px_rgba(0,0,0,0.10)]';
@@ -660,7 +647,7 @@ export function ChainPickerSheet({
             ))}
           <SheetDivider />
           <PickerRow
-            leading={walletAvatar}
+            leading={walletAvatar ?? <WalletIcon size={18} />}
             title={walletName}
             subtitle={l1.data && (thunder.data || thunder.error) ? formatCoin(l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n), network.ticker.symbol) : undefined}
             chevron
