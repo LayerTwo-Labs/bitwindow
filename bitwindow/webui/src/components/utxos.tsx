@@ -295,6 +295,7 @@ function Distribution({
   onConsolidate: () => void;
 }) {
   const phone = usePhone();
+  const { ticker } = useNetwork();
   const buckets = utxoBuckets(failed ? [] : utxos, phone ? phoneBucketLabels : bucketLabels);
   const most = buckets.reduce((max, b) => Math.max(max, b.count), 0);
   const largest = utxos.reduce((max, u) => (u.amountSats > max ? u.amountSats : max), 0n);
@@ -352,7 +353,7 @@ function Distribution({
       <div className="mt-2">
         <SumRow label="UTXOs" value={value(`${utxos.length}`)} />
         <SumRow label="Frozen" value={value(`${frozen}`)} />
-        <SumRow label="Largest" value={utxos.length === 0 ? '-' : value(formatCoin(largest))} />
+        <SumRow label="Largest" value={utxos.length === 0 ? '-' : value(formatCoin(largest, ticker.symbol))} />
       </div>
     </Card>
   );
