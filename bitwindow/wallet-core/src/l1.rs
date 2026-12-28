@@ -8,7 +8,6 @@ use bitcoin::hashes::Hash as _;
 use bitcoin::{
     Amount, EcdsaSighashType, OutPoint, Psbt, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Txid,
     Witness,
-    absolute::LockTime,
     bip32::{ChildNumber, DerivationPath},
     consensus::{deserialize, serialize},
     ecdsa,
@@ -227,7 +226,7 @@ pub fn build(
     }
     let tx = Transaction {
         version: Version::TWO,
-        lock_time: LockTime::ZERO,
+        lock_time: account.network.lock_time(),
         input: selected
             .iter()
             .map(|&i| {

@@ -141,7 +141,7 @@ fn mnemonics() -> anyhow::Result<()> {
 /// Vectors from `M8TreasuryScript`, `depositDestination` and `opReturnScript` in sidechain-orchestrator.
 #[test]
 fn deposit_matches_orchestrator() -> anyhow::Result<()> {
-    anyhow::ensure!(deposit::treasury_script(Network::Signet, 9).to_hex_string() == "b4010951");
+    anyhow::ensure!(deposit::treasury_script(Network::Signet, 9).to_hex_string() == "b7010951");
     anyhow::ensure!(deposit::treasury_script(Network::Regtest, 9).to_hex_string() == "b4010951");
     anyhow::ensure!(deposit::treasury_script(Network::ECash, 255).to_hex_string() == "b701ff51");
 
@@ -155,7 +155,7 @@ fn deposit_matches_orchestrator() -> anyhow::Result<()> {
     ] {
         anyhow::ensure!(deposit::destination(9, &destination)? == address);
         let outputs = deposit::outputs(Network::Signet, 9, &destination, 1_000)?;
-        anyhow::ensure!(outputs[0].script_pubkey.to_hex_string() == "b4010951");
+        anyhow::ensure!(outputs[0].script_pubkey.to_hex_string() == "b7010951");
         anyhow::ensure!(outputs[0].value.to_sat() == 1_000);
         anyhow::ensure!(outputs[1].script_pubkey.to_hex_string() == op_return);
         anyhow::ensure!(outputs[1].value.to_sat() == 0);
@@ -372,6 +372,84 @@ fn deposit_signs_with_orchestrator_layout() -> anyhow::Result<()> {
     );
     anyhow::ensure!(tx.output[2].script_pubkey == account.address(true, 2)?.script_pubkey());
     anyhow::ensure!(built.preview.outputs[1].address.is_none());
+    Ok(())
+}
+
+/// `replay.ApplyLockTime` in sidechain-orchestrator.
+fn go_apply_lock_time(tx: &mut Transaction, lock_time: u32) {
+    tx.lock_time = LockTime::from_consensus(lock_time);
+    for input in &mut tx.input {
+        if input.sequence == Sequence::MAX {
+            input.sequence = Sequence(Sequence::MAX.0 - 1);
+        }
+    }
+}
+
+/// Unsigned tx of `built`, and the same tx stamped as the node wallet does on `network`.
+fn node_wallet_tx(
+    network: Network,
+    built: &l1::Built,
+) -> anyhow::Result<(Transaction, Transaction)> {
+    let tx = bitcoin::Psbt::deserialize(&built.psbt)?.unsigned_tx;
+    let mut want = tx.clone();
+    want.lock_time = LockTime::ZERO;
+    if network == Network::ECash {
+        go_apply_lock_time(&mut want, 499_999_998);
+    }
+    Ok((tx, want))
+}
+
+#[test]
+fn l1_lock_time_matches_node_wallet() -> anyhow::Result<()> {
+    let cases = [
+        (
+            Network::ECash,
+            "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+            499_999_998,
+        ),
+        (
+            Network::Signet,
+            "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+            0,
+        ),
+        (
+            Network::Regtest,
+            "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080",
+            0,
+        ),
+    ];
+    for (network, recipient, lock_time) in cases {
+        let account = account(network);
+        let funding = funding_tx(&account, &[30_000, 50_000]);
+        let send = l1::build_send(
+            &account,
+            &utxos(&funding),
+            &[l1::Recipient {
+                address: recipient.to_owned(),
+                value_sats: 60_000,
+            }],
+            2.0,
+            5,
+        )?;
+        let deposit = deposit::build(
+            &account,
+            &utxos(&funding),
+            9,
+            "2oc4iJyBmMLn9max1ceg3Qdjdm1g",
+            40_000,
+            1.0,
+            2,
+        )?;
+        for built in [send, deposit] {
+            let (tx, want) = node_wallet_tx(network, &built)?;
+            anyhow::ensure!(tx == want, "{network:?}: {tx:?} != {want:?}");
+            anyhow::ensure!(tx.lock_time.to_consensus_u32() == lock_time);
+            anyhow::ensure!(tx.input.iter().all(|input| input.sequence != Sequence::MAX));
+            let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+            let signed = verify_consensus(&raw, &funding)?;
+            anyhow::ensure!(signed.lock_time.to_consensus_u32() == lock_time);
+        }
+    }
     Ok(())
 }
 

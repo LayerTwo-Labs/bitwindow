@@ -6,6 +6,7 @@ on:
     paths:
       - "bitwindow/webui/**"
       - "bitwindow/wallet-core/**"
+      - "sidechain-orchestrator/config/netcatalog/networks.json"
       - ".github/workflows/webui.yml"
   pull_request:
     branches: [master]
@@ -13,6 +14,7 @@ on:
     paths:
       - "bitwindow/webui/**"
       - "bitwindow/wallet-core/**"
+      - "sidechain-orchestrator/config/netcatalog/networks.json"
       - ".github/workflows/webui.yml"
 
 permissions:

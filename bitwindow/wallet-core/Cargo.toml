@@ -30,6 +30,9 @@ zeroize = "1.8"
 git = "https://github.com/clankerino/thunder-rust"
 rev = "25b03cc3c8d9c38c7b690fba930c328ae4e29fe4"
 
+[build-dependencies]
+serde_json = "1.0.113"
+
 [dev-dependencies]
 anyhow = "1.0.72"
 js-sys = "0.3"

@@ -86,7 +86,7 @@ describe('wallet-core', () => {
     expect(() => signL1(send.psbt, walletSeed, [])).toThrow(/previous transaction/);
 
     const deposit = buildDeposit(view, utxos, 9, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1, 0);
-    expect(Array.from(deposit.preview.outputs[0].scriptPubkey)).toEqual([0xb4, 0x01, 9, 0x51]);
+    expect(Array.from(deposit.preview.outputs[0].scriptPubkey)).toEqual([0xb7, 0x01, 9, 0x51]);
     expect(deposit.preview.outputs[1].address).toBeUndefined();
     expect(signL1(deposit.psbt, walletSeed, [prev]).length).toBeGreaterThan(0);
   });
