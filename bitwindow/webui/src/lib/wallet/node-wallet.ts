@@ -5,7 +5,7 @@ import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/wallet
 import { parseThunderCoins } from '@/lib/chain-coins';
 import { depositFeeSats } from '@/lib/deposit';
 import { groupTransactions } from '@/lib/l1';
-import { sideFeeSats } from '@/lib/sidechains';
+import { sidechainConfirmations, sideFeeSats } from '@/lib/sidechains';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
 import type { ChainCoin, ChainId, SendPreview, Wallet, WalletBalance, WalletTx } from '@/lib/wallet/types';
 
@@ -55,13 +55,16 @@ export class NodeWallet implements Wallet {
 
   async transactions(chain: ChainId): Promise<WalletTx[]> {
     if (chain === 'thunder') {
-      return (await this.thunder.listWalletTransactions({})).transactions.map((tx) => ({
+      const res = await this.thunder.listWalletTransactions({});
+      return res.transactions.map((tx) => ({
         txid: tx.txid,
         chain,
         amountSats: tx.valueSats,
         feeSats: tx.feeSats,
         blockHeight: tx.blockHeight > 0 ? tx.blockHeight : undefined,
         time: tx.blockTime > 0n ? Number(tx.blockTime) : undefined,
+        confirmed: tx.confirmed,
+        confirmations: sidechainConfirmations(tx, res.tipHeight),
       }));
     }
     const entries = (await this.manager.listTransactions({ count: 0x7fffffff })).transactions;
@@ -72,6 +75,8 @@ export class NodeWallet implements Wallet {
       feeSats: tx.feeSats,
       blockHeight: tx.blockHeight > 0 ? tx.blockHeight : undefined,
       time: Math.floor(tx.time.getTime() / 1000) || undefined,
+      confirmed: tx.confirmations > 0,
+      confirmations: Math.max(tx.confirmations, 0),
     }));
   }
 

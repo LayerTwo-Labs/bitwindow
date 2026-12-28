@@ -85,15 +85,11 @@ function useSidechainHistories(chains: BinaryStatusMsg[]) {
           name: chainTitle(binary),
           slot: binary.slot,
           live: txs !== null,
-          transactions: (txs?.transactions ?? []).map((tx) => ({
+          transactions: (txs ?? []).map((tx) => ({
             txid: tx.txid,
             amountSats: tx.valueSats,
             feeSats: tx.feeSats,
-            confirmations: !tx.confirmed
-              ? 0
-              : txs && txs.tipHeight > 0 && tx.blockHeight > 0
-                ? txs.tipHeight - tx.blockHeight + 1
-                : 1,
+            confirmations: tx.confirmations ?? 1,
             time: tx.blockTime > 0n ? new Date(Number(tx.blockTime) * 1000) : null,
           })),
           withdrawals: withdrawalFacts({

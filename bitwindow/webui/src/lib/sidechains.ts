@@ -112,6 +112,17 @@ export function parsePendingBundle(json: string): PendingBundle {
 /** Default sidechain fee of a withdrawal, in sats. */
 export const sideFeeSats = 1000n;
 
+/** The confirmations of a sidechain wallet transaction at tipHeight: 0 in the mempool, unset when the block or the tip is not known. */
+export function sidechainConfirmations(
+  tx: { confirmed: boolean; blockHeight: number },
+  tipHeight: number,
+): number | undefined {
+  if (!tx.confirmed) {
+    return 0;
+  }
+  return tipHeight > 0 && tx.blockHeight > 0 && tipHeight >= tx.blockHeight ? tipHeight - tx.blockHeight + 1 : undefined;
+}
+
 /** The binary type of a binary name, such as THUNDER for "thunder". */
 export function binaryTypeOf(name: string): BinaryType | null {
   const type = BinaryType[name.toUpperCase() as keyof typeof BinaryType];

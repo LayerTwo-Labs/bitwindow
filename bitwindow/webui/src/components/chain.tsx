@@ -1,31 +1,27 @@
 'use client';
 
-import { Code, ConnectError } from '@connectrpc/connect';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AllChainsCard } from '@/components/all-chains';
-import { useChainCoins, UtxoPanel, UtxosPanel, YourUtxosCard } from '@/components/chain-coins';
+import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
+import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
 import { Hero } from '@/components/modern/hero';
-import { Columns, Panel } from '@/components/modern/page';
+import { Columns, } from '@/components/modern/page';
 import {
   Action,
   ActionRow,
-  Amount,
   Card,
   CardError,
   Empty,
-  GroupTitle,
-  Row,
+  Note,
   SectionHead,
   SkeletonRows,
   Link as TextLink,
-  ValueRow,
 } from '@/components/modern/parts';
-import { Receipt } from '@/components/modern/receipt';
 import { OtherUnit } from '@/components/modern/unit';
 import { useMoney } from '@/components/news-parts';
 import { MovePanel } from '@/components/sidechain-move';
@@ -34,85 +30,43 @@ import { MarketCreate } from '@/components/truthcoin-create';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
 import { TruthcoinMore, useTruthcoinOpen } from '@/components/truthcoin-more';
-import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Portfolio } from '@/components/truthcoin-portfolio';
+import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
-import { copyText } from '@/components/ui';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
-import type { ChainCoin } from '@/lib/wallet';
-import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { type ChainApi, type ChainWalletTx, useChainApi } from '@/lib/chain-api';
+import { useChainApi } from '@/lib/chain-api';
 import {
   type ChainEntry,
-  chainEntries,
-  chainEntryDetail,
-  chainEntryIcon,
-  chainEntryPending,
-  chainEntryTitle,
-  chainReceiptSteps,
-  chainReceiptTitle,
   firstChainEntries,
   groupChainEntries,
-  ownFeeSats,
-  paidSats,
 } from '@/lib/chain-home';
-import { chainHexColor } from '@/lib/drivechain-events';
-import { formatCoin, formatSignedCoin, formatSubunits, shortId } from '@/lib/format';
-import { drivechainPath } from '@/lib/nav';
-import { keys, useBinaries, useWallets } from '@/lib/queries';
+import { chainActivityPath, drivechainPath } from '@/lib/nav';
+import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { binaryTypeOf, chainTitle, parsePendingBundle } from '@/lib/sidechains';
+import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
+import type { ChainCoin } from '@/lib/wallet';
 import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 
 type Open =
   | { kind: 'send' }
   | { kind: 'receive' }
   | { kind: 'move' }
-  | { kind: 'activity' }
-  | { kind: 'entry'; txid: string; back: boolean }
+  | { kind: 'entry'; txid: string }
   | { kind: 'event'; event: DrivechainEvent }
   | { kind: 'coins' }
   | { kind: 'coin'; coin: ChainCoin; back: boolean }
   | null;
 
-function useChain(name: string, api: ChainApi | null, walletId: string, slot: number | null, nodeBalance: boolean) {
-  const orchestrator = useClient(OrchestratorService);
-  const explorer = useClient(ExplorerService);
-  const wallet = useClient(WalletManagerService);
-  const type = binaryTypeOf(name);
-  const key = keys.chain(name);
-  const balance = useQuery({
-    queryKey: [...key, 'balance'],
-    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
-    enabled: type !== null && nodeBalance,
-  });
-  const overview = useQuery({ queryKey: [...key, 'overview'], queryFn: () => explorer.getOverview({ chain: name }) });
-  const bundle = useQuery({
-    queryKey: [...key, 'bundle'],
-    queryFn: async () => parsePendingBundle(api?.pendingBundleJson ? await api.pendingBundleJson() : ''),
-    enabled: api !== null,
-  });
-  const txs = useQuery({
-    queryKey: [...key, 'txs'],
-    queryFn: async () => (api?.walletTransactions ? await api.walletTransactions() : null),
-    enabled: api !== null,
-  });
-  const deposits = useQuery({
-    queryKey: [...key, 'deposits', walletId, slot],
-    queryFn: async () => (await wallet.listSidechainDeposits({ slot: slot ?? 0, walletId })).deposits,
-    enabled: slot !== null && walletId !== '',
-  });
-  return { balance, overview, bundle, txs, deposits };
-}
-
 /** The page of the sidechain that the "name" search parameter names. Truthcoin has more tabs. */
 export function ChainPage() {
   const params = useSearchParams();
   const name = params.get('name') ?? '';
+  if (params.get('tab') === 'activity') {
+    return <ChainActivityPage key={name} name={name} />;
+  }
   if (name !== 'truthcoin') {
     return <ChainOverview key={name} name={name} />;
   }
@@ -153,44 +107,6 @@ function TruthcoinSimulatorPage() {
   return <VoteSimulator onBack={() => openPage('voting')} />;
 }
 
-/** The rows of the Activity of a chain under their group headings. */
-function EntryGroups({
-  groups,
-  l1,
-  ticker,
-  now,
-  onOpen,
-}: {
-  groups: [string, ChainEntry[]][];
-  l1: string;
-  ticker: Ticker;
-  now: Date;
-  onOpen: (txid: string) => void;
-}) {
-  return groups.map(([heading, rows]) => (
-    <section key={heading} aria-label={heading}>
-      <GroupTitle>{heading}</GroupTitle>
-      <ul className="flex flex-col">
-        {rows.map((e) => (
-          <li key={e.txid}>
-            <Row
-              icon={chainEntryIcon(e)}
-              accent={chainEntryPending(e)}
-              title={chainEntryTitle(e, l1)}
-              titleClassName={e.dropped ? 'text-ink-2' : undefined}
-              subtitle={chainEntryDetail(e, now)}
-              trailing={
-                <Amount value={formatSignedCoin(e.sats)} detail={ticker.symbol} className={e.dropped ? 'text-ink-2' : undefined} />
-              }
-              onClick={() => onOpen(e.txid)}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  ));
-}
-
 const activityRows = 6;
 
 /** The last rows of the chain wallet, for the Home page. */
@@ -198,6 +114,7 @@ function ActivityCard({
   entries,
   loading,
   error,
+  note,
   l1,
   ticker,
   onOpen,
@@ -206,6 +123,7 @@ function ActivityCard({
   entries: ChainEntry[];
   loading: boolean;
   error: string | null;
+  note: string | null;
   l1: string;
   ticker: Ticker;
   onOpen: (txid: string) => void;
@@ -224,56 +142,8 @@ function ActivityCard({
       ) : (
         <EntryGroups groups={groups} l1={l1} ticker={ticker} now={now} onOpen={onOpen} />
       )}
+      {note && <Note>{note}</Note>}
     </Card>
-  );
-}
-
-/** The receipt of one transaction of a sidechain wallet. */
-function EntryReceipt({
-  entry: e,
-  chain,
-  ticker,
-  onClose,
-  onBack,
-}: {
-  entry: ChainEntry;
-  chain: string;
-  ticker: Ticker;
-  onClose: () => void;
-  onBack?: () => void;
-}) {
-  const now = new Date();
-  const incoming = e.sats >= 0n;
-  const fee = ownFeeSats(e);
-  const paid = paidSats(e);
-  const feeOnly = !incoming && -e.sats <= fee;
-  const color = chainHexColor(chain);
-  return (
-    <Receipt
-      onClose={onClose}
-      onBack={onBack}
-      menu={[
-        { label: 'Copy TXID', onSelect: () => void copyText(e.txid) },
-        { label: 'Copy Amount', onSelect: () => void copyText(formatSignedCoin(e.sats)) },
-      ]}
-      icon={incoming ? 'arrowDown' : 'arrowUp'}
-      accent={color === undefined}
-      color={color}
-      title={chainReceiptTitle(e, formatCoin(paid, ticker.symbol))}
-      address={e.address}
-      rows={
-        <>
-          <ValueRow label="Amount" value={formatSubunits(paid, ticker.subunit)} />
-          {fee > 0n && !feeOnly ? (
-            <ValueRow label="Fee" value={formatCoin(fee, ticker.symbol)} />
-          ) : (
-            !incoming && !feeOnly && <ValueRow label="Fee" value="Part of the amount" />
-          )}
-          <ValueRow label="TXID" value={shortId(e.txid)} title={e.txid} onClick={() => void copyText(e.txid)} />
-        </>
-      }
-      steps={chainReceiptSteps(e, now)}
-    />
   );
 }
 
@@ -285,61 +155,25 @@ export function ChainOverview({ name }: { name: string }) {
   const title = binary ? chainTitle(binary) : name;
   const slot = binary && binary.slot > 0 ? binary.slot : null;
   const api = useChainApi(name);
-  const wallets = useWallets();
-  const walletId = wallets.data?.activeWalletId ?? '';
   const thunder = name === 'thunder';
-  const data = useChain(name, api, walletId, slot, !thunder);
+  const type = binaryTypeOf(name);
+  const orchestrator = useClient(OrchestratorService);
+  const nodeBalance = useQuery({
+    queryKey: [...keys.chain(name), 'balance'],
+    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
+    enabled: type !== null && !thunder,
+  });
+  const history = useChainHistory(name);
   const walletBalance = useWalletBalance('thunder');
-  const explorer = useClient(ExplorerService);
   const queryClient = useQueryClient();
   const walletSend = useWalletSend('thunder');
   const walletAddress = useReceiveAddress('thunder');
   const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
   const router = useRouter();
+  const entries = history.entries;
 
-  const txList = useMemo<ChainWalletTx[]>(() => data.txs.data?.transactions ?? [], [data.txs.data]);
-  const lookups = useQueries({
-    queries: txList.map((tx) => ({
-      queryKey: [...keys.chain(name), 'tx', tx.txid, tx.confirmed],
-      queryFn: async () => {
-        try {
-          return (await explorer.getTransaction({ chain: name, txid: tx.txid })).transaction ?? null;
-        } catch (e) {
-          // The node keeps no transaction index, so an old transaction has no details.
-          if (ConnectError.from(e).code === Code.NotFound) {
-            return null;
-          }
-          throw e;
-        }
-      },
-      staleTime: tx.confirmed ? Infinity : 0,
-    })),
-  });
-  const blockTimes = useMemo(() => {
-    const out = new Map<number, Date>();
-    for (const b of data.overview.data?.blocks ?? []) {
-      if (b.blockTime > 0n) {
-        out.set(b.height, new Date(Number(b.blockTime) * 1000));
-      }
-    }
-    return out;
-  }, [data.overview.data]);
-  const hasHistory = api?.walletTransactions !== undefined;
-  const entries = chainEntries({
-    txs: txList,
-    lookups: lookups.map((l) => l.data ?? null),
-    deposits: data.deposits.data ?? [],
-    bundleTxids: data.bundle.data?.txids ?? new Set(),
-    tipHeight: data.txs.data?.tipHeight ?? 0,
-    blockTimes,
-    hasHistory,
-  });
-  const lookupError = lookups.find((l) => l.error)?.error;
-  const historyError = data.txs.error ?? data.deposits.error ?? lookupError;
-  const historyLoading = hasHistory ? data.txs.isPending : data.deposits.isPending && slot !== null && walletId !== '';
-
-  const balance = thunder ? walletBalance : data.balance;
+  const balance = thunder ? walletBalance : nodeBalance;
   const confirmed = balance.data?.confirmedSats ?? null;
   const pending = balance.data?.pendingSats ?? 0n;
   const missing = binaries.data !== undefined && !binary;
@@ -381,32 +215,9 @@ export function ChainOverview({ name }: { name: string }) {
     );
   } else if (open?.kind === 'move' && slot !== null) {
     panel = <MovePanel slot={slot} withdraw onClose={close} />;
-  } else if (open?.kind === 'activity') {
-    panel = (
-      <Panel title="Activity" onClose={close}>
-        <CardError error={historyError ? errorText(historyError) : null} />
-        {entries.length === 0 && !historyLoading ? (
-          <Empty>No activity yet</Empty>
-        ) : (
-          <EntryGroups
-            groups={groupChainEntries(entries, new Date())}
-            l1={ticker.name}
-            ticker={ticker}
-            now={new Date()}
-            onOpen={(txid) => setOpen({ kind: 'entry', txid, back: true })}
-          />
-        )}
-      </Panel>
-    );
   } else if (open?.kind === 'entry' && selected) {
     panel = (
-      <EntryReceipt
-        entry={selected}
-        chain={name}
-        ticker={ticker}
-        onClose={close}
-        onBack={open.back ? () => setOpen({ kind: 'activity' }) : undefined}
-      />
+      <EntryReceipt entry={selected} chain={name} ticker={ticker} onClose={close} />
     );
   } else if (open?.kind === 'event') {
     panel = <DrivechainEventReceipt event={open.event} ticker={ticker} onClose={close} />;
@@ -430,12 +241,13 @@ export function ChainOverview({ name }: { name: string }) {
       side={
         <ActivityCard
           entries={entries}
-          loading={historyLoading}
-          error={historyError ? errorText(historyError) : null}
+          loading={history.loading}
+          error={history.error}
+          note={history.note}
           l1={ticker.name}
           ticker={ticker}
-          onOpen={(txid) => setOpen({ kind: 'entry', txid, back: false })}
-          onSeeAll={() => setOpen({ kind: 'activity' })}
+          onOpen={(txid) => setOpen({ kind: 'entry', txid })}
+          onSeeAll={() => router.push(chainActivityPath(name))}
         />
       }
     >

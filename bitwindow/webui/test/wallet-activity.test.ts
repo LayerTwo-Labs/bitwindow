@@ -42,6 +42,7 @@ function wtx(txid: string, amountSats: bigint, time: Date | null): WalletTx {
     amountSats,
     blockHeight: time ? 100 : undefined,
     time: time ? Math.floor(time.getTime() / 1000) : undefined,
+    confirmed: time !== null,
   };
 }
 
