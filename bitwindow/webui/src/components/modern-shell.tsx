@@ -18,8 +18,9 @@ import {
   SearchIcon,
   WalletIcon,
 } from '@/components/icons';
+import { PanelLayer } from '@/components/modern/layer';
 import { useMenuEntries } from '@/components/more';
-import { NodePanel, NodeSheet } from '@/components/node-panel';
+import { NodePanel } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
 import { cx, StatusDot } from '@/components/ui';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -333,11 +334,6 @@ function SearchField({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** The node rows in the sheet of a phone. onLeave closes the sheet before a row opens a page. */
-export function NodeFacts({ onLeave }: { onLeave: () => void }) {
-  return <NodeSheet onLeave={onLeave} />;
-}
-
 /** The state of the node as a pill. A click opens or closes the node panel at the right of the page. */
 function NodePill({ state, open, onClick }: { state: NodeState; open: boolean; onClick: () => void }) {
   return (
@@ -591,21 +587,14 @@ export function ChainPickerSheet({
   const closeNode = useCallback(() => setNode(false), []);
   if (node) {
     return (
-      <BottomSheet title="Node" onClose={() => {
-        closeNode();
-        onClose();
-      }}>
-        {(close) => (
-          <div>
-            <NodeFacts
-              onLeave={() => {
-                close();
-                onClose();
-              }}
-            />
-          </div>
-        )}
-      </BottomSheet>
+      <PanelLayer>
+        <NodePanel
+          onClose={() => {
+            closeNode();
+            onClose();
+          }}
+        />
+      </PanelLayer>
     );
   }
   return (

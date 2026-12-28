@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ChainIcon } from '@/components/chain-icon';
 import { errorText } from '@/components/l1-overview';
 import { Panel } from '@/components/modern/page';
-import { Button, FactRow, GroupTitle, IconCircle, Row, Spinner } from '@/components/modern/parts';
+import { Button, FactRow, GroupTitle, Row, Spinner } from '@/components/modern/parts';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { type BinaryStatusMsg, type ChainSync, ChainSyncSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -282,26 +282,5 @@ function DaemonPanel({ program, onBack, onLeave }: { program: NodeProgram; onBac
     <Panel title={title} onClose={null} onBack={onBack} footer={footer}>
       {body}
     </Panel>
-  );
-}
-
-/** The node panel in a sheet, which has its own title: the node rows, or one program with a way back. */
-export function NodeSheet({ onLeave }: { onLeave: () => void }) {
-  const [program, setProgram] = useState<NodeProgram | null>(null);
-  return program ? (
-    <SheetProgram program={program} onBack={() => setProgram(null)} onLeave={onLeave} />
-  ) : (
-    <NodeRows onProgram={setProgram} onLeave={onLeave} />
-  );
-}
-
-function SheetProgram({ program, onBack, onLeave }: { program: NodeProgram; onBack: () => void; onLeave: () => void }) {
-  const { title, footer, body } = useDaemonPanel(program, onLeave);
-  return (
-    <>
-      <Row leading={<IconCircle icon="arrowLeft" />} title={title} trailing={<span />} label="Back" onClick={onBack} />
-      {body}
-      {footer && <div className="pt-4">{footer}</div>}
-    </>
   );
 }
