@@ -12,16 +12,13 @@ import {
   filterActivity,
   groupActivity,
   mergeActivity,
-  moveSteps,
   outpointId,
   paidWithdrawals,
   type SidechainHistory,
-  shortMiddle,
   unpaidWithdrawals,
   type Withdrawal,
   withdrawalFacts,
 } from '@/lib/activity';
-import { shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
 
 const consensus = `${'00'.repeat(31)}ff`;
@@ -219,12 +216,6 @@ describe('mergeActivity', () => {
     });
     expect(item).toMatchObject({ kind: 'withdrawal', status: 'In bundle', statusDetail: '3 / 5 votes', toAccount: null });
     expect(activityTitle(item)).toBe('Withdrawal');
-    expect(moveSteps(item).map((s) => [s.title, s.state])).toEqual([
-      ['Requested on Thunder', 'current'],
-      [`In bundle ${shortId(m6id)}`, 'done'],
-      ['Votes: 3 of 5', 'current'],
-      ['Paid out to bc1other', 'next'],
-    ]);
   });
 
   it('matches a paid bundle with the payout to the wallet', () => {
@@ -309,10 +300,5 @@ describe('groups, filters and CSV', () => {
     expect(activityCsvRows([out])).toEqual([
       ['2026-12-17 10:00:00', 'Withdrawal', 'Bitcoin', 'Paid out', 'w', 's9_x', '-100', '1', ''],
     ]);
-  });
-
-  it('shortens a long address in the middle', () => {
-    expect(shortMiddle('short')).toBe('short');
-    expect(shortMiddle('bc1qxyzxyzxyzxyzxyzxyz1234')).toBe('bc1qxyzxyz…1234');
   });
 });

@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NodeDialog, NodeSettingsDialog } from '@/components/sidechain-node';
+import { NodeActionPanel, NodeSettingsPanel } from '@/components/sidechain-node';
 import { nodeMenu } from '@/components/sidechains';
 import { BinaryStatusMsgSchema, BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -71,18 +71,18 @@ describe('nodeMenu', () => {
   });
 });
 
-describe('NodeDialog', () => {
+describe('NodeActionPanel', () => {
   it('warns before a download of a chain that Layer Two Labs did not make', async () => {
     const calls: Call[] = [];
     const onClose = vi.fn();
     render(
       <RpcProvider transport={orchestrator(calls)}>
-        <NodeDialog binary={binary({ name: 'sidepot', displayName: 'Sidepot' })} kind="download" downloads={new Map()} onClose={onClose} />
+        <NodeActionPanel binary={binary({ name: 'sidepot', displayName: 'Sidepot' })} kind="download" downloads={new Map()} onClose={onClose} />
       </RpcProvider>,
     );
-    expect(screen.getByText('Download Sidepot?')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Download Sidepot?' })).toBeTruthy();
     expect(screen.getByText(/has not been audited for security issues/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Download anyway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Anyway' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls).toEqual([{ method: 'download', name: 'sidepot' }]);
   });
@@ -91,7 +91,7 @@ describe('NodeDialog', () => {
     const calls: Call[] = [];
     render(
       <RpcProvider transport={orchestrator(calls)}>
-        <NodeDialog binary={binary({ downloaded: true })} kind="start" downloads={new Map()} onClose={() => {}} />
+        <NodeActionPanel binary={binary({ downloaded: true })} kind="start" downloads={new Map()} onClose={() => {}} />
       </RpcProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -101,10 +101,10 @@ describe('NodeDialog', () => {
   it('downloads a Layer Two Labs chain with no warning', () => {
     render(
       <RpcProvider transport={orchestrator([])}>
-        <NodeDialog binary={binary({ downloadable: true })} kind="download" downloads={new Map()} onClose={() => {}} />
+        <NodeActionPanel binary={binary({ downloadable: true })} kind="download" downloads={new Map()} onClose={() => {}} />
       </RpcProvider>,
     );
-    expect(screen.getByText('Download Thunder')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Download Thunder' })).toBeTruthy();
     expect(screen.queryByText(/has not been audited/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
@@ -115,7 +115,7 @@ describe('NodeDialog', () => {
     const running = binary({ downloaded: true, connected: true, updateAvailable: true, downloadedTimestampUnix: 100n });
     const view = (downloads: Map<number, DownloadProgress>, node = running) => (
       <RpcProvider transport={orchestrator(calls)}>
-        <NodeDialog binary={node} kind="update" downloads={downloads} onClose={onClose} />
+        <NodeActionPanel binary={node} kind="update" downloads={downloads} onClose={onClose} />
       </RpcProvider>
     );
     const { rerender } = render(view(new Map()));
@@ -142,7 +142,7 @@ describe('NodeDialog', () => {
       const onClose = vi.fn();
       render(
         <RpcProvider transport={orchestrator(calls)}>
-          <NodeDialog
+          <NodeActionPanel
             binary={binary({ downloaded: true, running: true, initializing: true, updateAvailable: true })}
             kind="update"
             downloads={new Map()}
@@ -162,12 +162,12 @@ describe('NodeDialog', () => {
   });
 });
 
-describe('NodeSettingsDialog', () => {
+describe('NodeSettingsPanel', () => {
   it('shows the version, the dates, the hash and the paths', async () => {
     const onUpdate = vi.fn();
     render(
       <RpcProvider transport={orchestrator([])}>
-        <NodeSettingsDialog
+        <NodeSettingsPanel
           binary={binary({
             downloaded: true,
             updateAvailable: true,
@@ -180,12 +180,16 @@ describe('NodeSettingsDialog', () => {
         />
       </RpcProvider>,
     );
-    expect(await screen.findByText('Layer 2 · 127.0.0.1:6009 · version 0.14.2')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Thunder' })).toBeTruthy();
+    expect(screen.getByText('Layer 2 · 127.0.0.1:6009')).toBeTruthy();
+    expect(await screen.findByText('0.14.2')).toBeTruthy();
     expect(screen.getByText('https://github.com/LayerTwo-Labs/thunder-rust')).toBeTruthy();
     expect(screen.getAllByText('N/A')).toHaveLength(2);
-    expect(screen.getByText(`${'a'.repeat(16)}...${'b'.repeat(16)}`)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Hash Verification' })).toBeTruthy();
+    expect(screen.getByText('a'.repeat(32) + 'b'.repeat(32))).toBeTruthy();
     expect(screen.getByText('Not compared — one of the two hashes is missing.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Paths' }));
+    expect(screen.getByRole('heading', { name: 'Paths' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy Binary Asset Path' })).toBeTruthy();
     expect(screen.getByText('/data/assets/bin/thunder')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
     expect(onUpdate).toHaveBeenCalled();
@@ -194,10 +198,24 @@ describe('NodeSettingsDialog', () => {
   it('asks for a download when the node has no hash', () => {
     render(
       <RpcProvider transport={orchestrator([])}>
-        <NodeSettingsDialog binary={binary({ version: 'latest' })} progress={undefined} onUpdate={() => {}} onClose={() => {}} />
+        <NodeSettingsPanel binary={binary({ version: 'latest' })} progress={undefined} onUpdate={() => {}} onClose={() => {}} />
       </RpcProvider>,
     );
     expect(screen.getByText('No hash data available (re-download to verify)')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+  });
+
+  it('shows the update while it downloads', () => {
+    render(
+      <RpcProvider transport={orchestrator([])}>
+        <NodeSettingsPanel
+          binary={binary({ version: 'latest' })}
+          progress={{ mbDownloaded: 1, mbTotal: 4 }}
+          onUpdate={() => {}}
+          onClose={() => {}}
+        />
+      </RpcProvider>,
+    );
+    expect(screen.getByText('Updating')).toBeTruthy();
   });
 });
