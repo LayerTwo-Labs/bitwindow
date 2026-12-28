@@ -2,7 +2,7 @@ import { createRouterTransport } from '@connectrpc/connect';
 import { describe, expect, it } from 'vitest';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { depositFeeSats } from '@/lib/deposit';
-import { NodeWallet } from '@/lib/wallet';
+import { connectNodeWallet } from '@/lib/wallet';
 
 describe('node wallet', () => {
   it('prices a deposit by its fee rate', async () => {
@@ -17,7 +17,7 @@ describe('node wallet', () => {
         },
       });
     });
-    const wallet = await NodeWallet.connect({ drivechaind, bitwindowd: drivechaind });
+    const wallet = await connectNodeWallet({ drivechaind, bitwindowd: drivechaind });
     expect(wallet.isUnlocked()).toBe(true);
     expect(await wallet.previewDeposit(9, 's9_x', 10_000n, 2)).toEqual({
       feeSats: depositFeeSats(2),

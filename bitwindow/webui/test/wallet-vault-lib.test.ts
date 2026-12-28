@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { WalletKind } from '@/gen/web/v1/wallet_data_pb';
 import { DecryptError, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
-import { userDataKind, Vault, type VaultDeps } from '@/lib/wallet/vault';
+import { createAccount, reopen, signIn, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
 import { PasskeyCancelled, PrfUnsupported } from '@/lib/wallet/webauthn';
 import { loadWalletCore } from '@/lib/wallet-core';
 import { FakeAuthenticator, WebApiDouble } from './web-api-double';
@@ -36,7 +36,7 @@ describe('vault', () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
     const deps = device(server, auth);
-    const vault = await Vault.createAccount(deps, 'Laptop', firstWallet);
+    const vault = await createAccount(deps, 'Laptop', firstWallet);
     expect(auth.prompts).toBe(1);
     const [wallet] = vault.wallets();
     expect(wallet.view.name).toBe('Main');
@@ -45,7 +45,7 @@ describe('vault', () => {
     expect(wallet.view.thunderAddresses).toHaveLength(1000);
     expect(wallet.watchOnly).toBe(false);
 
-    const again = await Vault.reopen(deps);
+    const again = await reopen(deps);
     expect(auth.prompts).toBe(1);
     expect(again?.accountId).toBe(vault.accountId);
     expect(again?.wallets().map((w) => w.id)).toEqual([wallet.id]);
@@ -55,7 +55,7 @@ describe('vault', () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
     auth.prfAtCreate = false;
-    const vault = await Vault.createAccount(device(server, auth), 'Laptop', firstWallet);
+    const vault = await createAccount(device(server, auth), 'Laptop', firstWallet);
     expect(auth.prompts).toBe(2);
     expect(vault.wallets()).toHaveLength(1);
   });
@@ -63,17 +63,17 @@ describe('vault', () => {
   it('refuses a passkey with no PRF, and a closed prompt', async () => {
     const auth = new FakeAuthenticator();
     auth.prfSupported = false;
-    await expect(Vault.createAccount(device(new WebApiDouble(), auth), 'x', firstWallet)).rejects.toThrow(PrfUnsupported);
+    await expect(createAccount(device(new WebApiDouble(), auth), 'x', firstWallet)).rejects.toThrow(PrfUnsupported);
     const other = new FakeAuthenticator();
     other.cancelNext = true;
-    await expect(Vault.createAccount(device(new WebApiDouble(), other), 'x', firstWallet)).rejects.toThrow(
+    await expect(createAccount(device(new WebApiDouble(), other), 'x', firstWallet)).rejects.toThrow(
       PasskeyCancelled,
     );
   });
 
   it('restores a wallet and shows its words after a prompt', async () => {
     const auth = new FakeAuthenticator();
-    const vault = await Vault.createAccount(device(new WebApiDouble(), auth), 'Laptop', firstWallet);
+    const vault = await createAccount(device(new WebApiDouble(), auth), 'Laptop', firstWallet);
     const restored = await vault.createWallet({ name: 'Old', network: 'signet', mnemonic });
     expect(restored.position).toBe(1);
     const before = auth.prompts;
@@ -86,28 +86,28 @@ describe('vault', () => {
   it('signs in on a new device, adds a passkey and uses it', async () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
-    const laptop = await Vault.createAccount(device(server, auth), 'Laptop', { ...firstWallet, mnemonic });
+    const laptop = await createAccount(device(server, auth), 'Laptop', { ...firstWallet, mnemonic });
 
     const phoneDeps = device(server, auth);
-    expect(await Vault.reopen(phoneDeps)).toBeNull();
-    const phone = await Vault.signIn(phoneDeps);
+    expect(await reopen(phoneDeps)).toBeNull();
+    const phone = await signIn(phoneDeps);
     expect(phone.accountId).toBe(laptop.accountId);
     expect(phone.wallets()[0].view.name).toBe('Main');
-    expect((await Vault.reopen(phoneDeps))?.accountId).toBe(laptop.accountId);
+    expect((await reopen(phoneDeps))?.accountId).toBe(laptop.accountId);
 
     await phone.addPasskey('Phone');
     expect(server.accounts.get(laptop.accountId)?.vaultKeys.size).toBe(2);
 
     const tablet = device(server, auth);
     auth.pick = auth.credentials[1].id;
-    const viaNew = await Vault.signIn(tablet);
+    const viaNew = await signIn(tablet);
     expect(viaNew.credentialId).toEqual(auth.credentials[1].id);
     expect(await viaNew.revealMnemonic(viaNew.wallets()[0].id)).toBe(mnemonic);
   });
 
   it('encrypts user data and refuses rows the server swapped', async () => {
     const server = new WebApiDouble();
-    const vault = await Vault.createAccount(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
+    const vault = await createAccount(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
     const walletId = vault.wallets()[0].id;
     const a = await vault.putUserData(note('rent'), { walletId });
     const b = await vault.putUserData(note('food'), { walletId });
@@ -132,7 +132,7 @@ describe('vault', () => {
 
   it('refuses a wallet view that the server moved to another row', async () => {
     const server = new WebApiDouble();
-    const vault = await Vault.createAccount(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
+    const vault = await createAccount(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
     await vault.createWallet({ name: 'Second', network: 'signet' });
     const [one, two] = [...(server.accounts.get(vault.accountId)?.wallets.values() ?? [])];
     [one.viewCiphertext, two.viewCiphertext] = [two.viewCiphertext, one.viewCiphertext];
@@ -143,13 +143,13 @@ describe('vault', () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
     const deps = device(server, auth);
-    const vault = await Vault.createAccount(deps, 'Laptop', firstWallet);
+    const vault = await createAccount(deps, 'Laptop', firstWallet);
     const second = await vault.createWallet({ name: 'Second', network: 'signet' });
     await vault.deleteWallet(second.id);
     expect(vault.wallets()).toHaveLength(1);
 
     const phoneDeps = device(server, auth);
-    await Vault.signIn(phoneDeps);
+    await signIn(phoneDeps);
     const sessions = await vault.sessions();
     expect(sessions).toHaveLength(2);
     const phoneSession = sessions.find((s) => !s.current);
@@ -157,10 +157,10 @@ describe('vault', () => {
       throw new Error('no phone session');
     }
     await vault.revokeSession(phoneSession);
-    expect(await Vault.reopen(phoneDeps)).toBeNull();
+    expect(await reopen(phoneDeps)).toBeNull();
 
     await vault.signOut();
-    expect(await Vault.reopen(deps)).toBeNull();
+    expect(await reopen(deps)).toBeNull();
     expect(await deps.deviceKeys?.get(vault.accountId)).toBeUndefined();
   });
 });

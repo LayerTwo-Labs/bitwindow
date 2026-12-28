@@ -49,6 +49,19 @@ export interface Wallet {
   signMessage(chain: ChainId, address: string, message: string): Promise<string>;
 }
 
+/** Called on each change of the watched state, or with the error that closed the stream. */
+export type WalletListener = (err?: Error) => void;
+
+/** A live feed of wallet changes. */
+export interface WatchStream {
+  /** Returns the unsubscribe function. */
+  subscribe(listener: WalletListener): () => void;
+  close(): void;
+}
+
+/** A browser wallet with its Watch stream. */
+export type WatchedWallet = Wallet & WatchStream;
+
 /** A send the wallet coins cannot pay for. */
 export class InsufficientFunds extends Error {
   constructor(

@@ -13,8 +13,17 @@ import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
 import { sideFeeSats } from '@/lib/sidechains';
 import { toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
-import { type ChainId, InsufficientFunds, type SendPreview, type Wallet, type WalletBalance, type WalletTx } from '@/lib/wallet/types';
-import type { Vault, VaultWallet } from '@/lib/wallet/vault';
+import {
+  type ChainId,
+  InsufficientFunds,
+  type SendPreview,
+  type Wallet,
+  type WalletBalance,
+  type WalletListener,
+  type WalletTx,
+  type WatchStream,
+} from '@/lib/wallet/types';
+import type { SeedSource, VaultWallet } from '@/lib/wallet/vault';
 import {
   buildDeposit,
   buildL1Send,
@@ -93,12 +102,9 @@ function preview(built: L1Built): SendPreview {
   return { feeSats: built.preview.feeSats, totalSats: sentSats + built.preview.feeSats, changeSats };
 }
 
-/** Called on each change of the watched state, or with the error that closed the stream. */
-export type WalletListener = (err?: Error) => void;
-
 export interface BrowserWalletOptions {
-  vault: Vault;
-  walletId: string;
+  seeds: SeedSource;
+  wallet: VaultWallet;
   /** Transport to the web API, from `webTransport`. */
   transport: Transport;
   /** The wait before the wallet opens the Watch stream again after an error. */
@@ -106,7 +112,7 @@ export interface BrowserWalletOptions {
 }
 
 /** A vault wallet of public mode. Keys stay in the browser; the server sees addresses and signed transactions. */
-export class BrowserWallet implements Wallet {
+export class BrowserWallet implements Wallet, WatchStream {
   readonly kind = 'browser';
   private readonly chain;
   private readonly watcher;
@@ -125,7 +131,7 @@ export class BrowserWallet implements Wallet {
   private constructor(private readonly options: BrowserWalletOptions) {
     this.chain = createClient(ChainService, options.transport);
     this.watcher = createClient(WatchService, options.transport);
-    this.wallet = options.vault.wallet(options.walletId);
+    this.wallet = options.wallet;
   }
 
   /** Scans the addresses of the wallet and starts to watch them. Call close when done. */
@@ -200,7 +206,7 @@ export class BrowserWallet implements Wallet {
       const recipient = parseThunderAddress(to);
       const { coins, keys } = this.thunderCoins(amountSats + sideFeeSats);
       const change = this.firstUnused('thunder').value;
-      const raw = await this.options.vault.withSeed(this.wallet.id, (seed) =>
+      const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
         thunderTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], sideFeeSats, change),
       );
       return this.broadcast(Chain.THUNDER, raw, keys);
@@ -225,7 +231,7 @@ export class BrowserWallet implements Wallet {
   ): Promise<string> {
     const { coins, keys } = this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
     const changeAddress = this.firstUnused('thunder').value;
-    const raw = await this.options.vault.withSeed(this.wallet.id, (seed) =>
+    const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
       thunderWithdrawal(seed, this.network, coins, {
         mainchainAddress: l1Address,
         amountSats,
@@ -246,7 +252,7 @@ export class BrowserWallet implements Wallet {
     if (own === undefined) {
       throw new Error('the address is not in this wallet');
     }
-    return this.options.vault.withSeed(this.wallet.id, (seed) =>
+    return this.options.seeds.withSeed(this.wallet.id, (seed) =>
       signMessage(this.wallet.viewBytes, seed, own.branch === 'change', own.index, message),
     );
   }
@@ -486,7 +492,7 @@ export class BrowserWallet implements Wallet {
   private async signAndBroadcast(built: L1Built): Promise<string> {
     const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
     const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
-    const raw = await this.options.vault.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
+    const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
     return this.broadcast(
       Chain.L1,
       raw,

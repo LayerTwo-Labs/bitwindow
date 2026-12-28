@@ -5,6 +5,7 @@ import { AuthService, type Session } from '@/gen/web/v1/auth_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { type VaultKey, VaultService, type Wallet as WalletRow } from '@/gen/web/v1/vault_pb';
 import { WalletKind, WalletSeedSchema, type WalletView, WalletViewSchema } from '@/gen/web/v1/wallet_data_pb';
+import { BrowserWallet } from '@/lib/wallet/browser-wallet';
 import { equalBytes, own, toBase64Url, wipe } from '@/lib/wallet/bytes';
 import {
   aad,
@@ -17,6 +18,7 @@ import {
   randomKeyBytes,
   seal,
 } from '@/lib/wallet/crypto';
+import type { WatchedWallet } from '@/lib/wallet/types';
 import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf } from '@/lib/wallet/webauthn';
 import { loadWalletCore, mnemonicGenerate, mnemonicValidate, type WalletNetwork, walletViewFromSeed } from '@/lib/wallet-core';
 
@@ -47,6 +49,12 @@ export interface VaultWallet {
   /** The `WalletView` message bytes, as the wallet core takes them. */
   viewBytes: Uint8Array;
   watchOnly: boolean;
+}
+
+/** Opens the seed of a wallet for one use. Only the wallet signers get it. */
+export interface SeedSource {
+  /** Asks the passkey and gives the `WalletSeed` bytes to `use`. It overwrites them when `use` ends. */
+  withSeed<T>(walletId: string, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T>;
 }
 
 export interface VaultUserData {
@@ -132,8 +140,52 @@ async function storeDeviceKey(ctx: Context, accountId: string, viewRaw: Uint8Arr
   await ctx.deviceKeys.put(accountId, deviceKey);
 }
 
+/** The opened vault of one account. Every method that needs the seed asks the passkey first. */
+export interface Vault {
+  readonly accountId: string;
+  /** The passkey of this session. */
+  readonly credentialId: Uint8Array;
+  /** Reads and opens all rows of the account again. */
+  refresh(): Promise<void>;
+  wallets(): VaultWallet[];
+  wallet(walletId: string): VaultWallet;
+  /** Makes or restores a wallet. It asks the passkey. */
+  createWallet(wallet: NewWallet): Promise<VaultWallet>;
+  deleteWallet(walletId: string): Promise<void>;
+  /** Scans and watches a wallet. Close it when done. */
+  openWallet(walletId: string): Promise<WatchedWallet>;
+  userData(walletId?: string): VaultUserData[];
+  /** Inserts or replaces a user data row. Returns its id. */
+  putUserData(item: UserDataItem, options?: { id?: string; walletId?: string }): Promise<string>;
+  deleteUserData(id: string): Promise<void>;
+  /** The BIP39 words of a wallet. It asks the passkey. */
+  revealMnemonic(walletId: string): Promise<string>;
+  /** Adds a new passkey to the account. It asks the current passkey, then makes the new one. */
+  addPasskey(credentialName: string): Promise<void>;
+  sessions(): Promise<Session[]>;
+  /** Ends a session. The current session also loses its device key. */
+  revokeSession(session: Session): Promise<void>;
+  /** Ends the session and deletes the device key of this account. */
+  signOut(): Promise<void>;
+}
+
+/** Makes an account with a new passkey and its first wallet. */
+export function createAccount(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<Vault> {
+  return PasskeyVault.createAccount(deps, credentialName, wallet);
+}
+
+/** Signs in with a discoverable passkey, on a new device or after a sign-out. */
+export function signIn(deps: VaultDeps): Promise<Vault> {
+  return PasskeyVault.signIn(deps);
+}
+
+/** Opens the vault of the session cookie with the device key, with no prompt. Null when a sign-in is necessary. */
+export function reopen(deps: VaultDeps): Promise<Vault | null> {
+  return PasskeyVault.reopen(deps);
+}
+
 /** The encrypted wallets and user data of one account, opened with the view key. No seed or seed key stays in it. */
-export class Vault {
+class PasskeyVault implements Vault, SeedSource {
   private walletRows: WalletRow[] = [];
   private openWallets: VaultWallet[] = [];
   private openUserData: VaultUserData[] = [];
@@ -147,15 +199,14 @@ export class Vault {
     private readonly viewKey: CryptoKey,
   ) {}
 
-  /** Makes an account with a new passkey and its first wallet. */
-  static async createAccount(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<Vault> {
+  static async createAccount(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<PasskeyVault> {
     const ctx = context(deps);
     const viewRaw = randomKeyBytes();
     const seedRaw = randomKeyBytes();
     try {
       const { accountId, credentialId } = await register(ctx, credentialName, viewRaw, seedRaw);
       await storeDeviceKey(ctx, accountId, viewRaw);
-      const vault = new Vault(ctx, accountId, credentialId, await importKey(own(viewRaw)));
+      const vault = new PasskeyVault(ctx, accountId, credentialId, await importKey(own(viewRaw)));
       await vault.putWallet(wallet, await importKey(own(seedRaw)));
       await vault.refresh();
       return vault;
@@ -165,8 +216,7 @@ export class Vault {
     }
   }
 
-  /** Signs in with a discoverable passkey, on a new device or after a sign-out. */
-  static async signIn(deps: VaultDeps): Promise<Vault> {
+  static async signIn(deps: VaultDeps): Promise<PasskeyVault> {
     const ctx = context(deps);
     const begin = await ctx.clients.auth.beginLogin({});
     const got = await getPasskey(ctx.passkeys(), begin.optionsJson);
@@ -186,7 +236,7 @@ export class Vault {
     try {
       const session = await ctx.clients.auth.getSession({});
       await storeDeviceKey(ctx, session.accountId, viewRaw);
-      const vault = new Vault(ctx, session.accountId, finish.credentialId, await importKey(own(viewRaw)));
+      const vault = new PasskeyVault(ctx, session.accountId, finish.credentialId, await importKey(own(viewRaw)));
       await vault.refresh();
       return vault;
     } finally {
@@ -194,8 +244,7 @@ export class Vault {
     }
   }
 
-  /** Opens the vault of the session cookie with the device key, with no prompt. Null when a sign-in is necessary. */
-  static async reopen(deps: VaultDeps): Promise<Vault | null> {
+  static async reopen(deps: VaultDeps): Promise<PasskeyVault | null> {
     const ctx = context(deps);
     let session: Awaited<ReturnType<typeof ctx.clients.auth.getSession>>;
     try {
@@ -214,12 +263,11 @@ export class Vault {
       return null;
     }
     const viewRaw = await open(deviceKey, session.deviceWrappedViewKey, deviceAad(session.accountId), 'sessions');
-    const vault = new Vault(ctx, session.accountId, session.credentialId, await importKey(viewRaw));
+    const vault = new PasskeyVault(ctx, session.accountId, session.credentialId, await importKey(viewRaw));
     await vault.refresh();
     return vault;
   }
 
-  /** Reads and opens all rows of the account again. */
   async refresh(): Promise<void> {
     const res = await this.ctx.clients.vault.getVault({});
     const wallets: VaultWallet[] = [];
@@ -256,11 +304,14 @@ export class Vault {
     return wallet;
   }
 
-  /** Makes or restores a wallet. It asks the passkey, to encrypt the seed. */
   async createWallet(wallet: NewWallet): Promise<VaultWallet> {
     const id = await this.putWallet(wallet, await this.seedKey());
     await this.refresh();
     return this.wallet(id);
+  }
+
+  openWallet(walletId: string): Promise<WatchedWallet> {
+    return BrowserWallet.open({ seeds: this, wallet: this.wallet(walletId), transport: this.ctx.deps.transport });
   }
 
   async deleteWallet(walletId: string): Promise<void> {
@@ -273,7 +324,6 @@ export class Vault {
     return this.openUserData.filter((d) => d.walletId === walletId);
   }
 
-  /** Inserts or replaces a user data row. Returns its id. */
   async putUserData(item: UserDataItem, options: { id?: string; walletId?: string } = {}): Promise<string> {
     const id = options.id ?? crypto.randomUUID();
     const kind = userDataKind(item);
@@ -288,15 +338,10 @@ export class Vault {
     await this.refresh();
   }
 
-  /** The BIP39 words of a wallet, after a passkey prompt. */
   async revealMnemonic(walletId: string): Promise<string> {
     return this.withSeed(walletId, (seed) => fromBinary(WalletSeedSchema, seed).mnemonic);
   }
 
-  /**
-   * Asks the passkey, opens the `WalletSeed` bytes of a wallet and gives them to `use`.
-   * It overwrites the bytes when `use` returns or throws.
-   */
   async withSeed<T>(walletId: string, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T> {
     const row = this.walletRows.find((w) => w.id === walletId);
     if (row === undefined) {
@@ -314,7 +359,6 @@ export class Vault {
     }
   }
 
-  /** Adds a new passkey to the account. It asks the current passkey, then makes the new one. */
   async addPasskey(credentialName: string): Promise<void> {
     const kek = await this.kek();
     const row = this.ownVaultKey();
@@ -336,7 +380,6 @@ export class Vault {
     return (await this.ctx.clients.auth.listSessions({})).sessions;
   }
 
-  /** Ends a session. The current session also loses its device key. */
   async revokeSession(session: Session): Promise<void> {
     if (session.current) {
       await this.signOut();
@@ -345,7 +388,6 @@ export class Vault {
     await this.ctx.clients.auth.revokeSession({ idHash: session.idHash });
   }
 
-  /** Ends the session and deletes the device key of this account. */
   async signOut(): Promise<void> {
     await this.ctx.clients.auth.logout({});
     await this.ctx.deviceKeys.delete(this.accountId);
