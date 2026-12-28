@@ -1,4 +1,20 @@
 import init, * as wasm from '@/gen/wallet-core/wallet_core';
+import { InsufficientFunds } from '@/lib/wallet/types';
+
+const shortfall = /^inputs hold (\d+) sats, but outputs and fee need (\d+) sats/;
+
+/** Runs build, with the coin shortfall of the wallet core as InsufficientFunds. */
+function withFunds<T>(build: () => T): T {
+  try {
+    return build();
+  } catch (err) {
+    const m = err instanceof Error ? shortfall.exec(err.message) : null;
+    if (m) {
+      throw new InsufficientFunds(BigInt(m[2]), BigInt(m[1]));
+    }
+    throw err;
+  }
+}
 
 /** Catalog network id the wallet core supports. */
 export type WalletNetwork = 'signet' | 'regtest' | 'ecash';
@@ -114,7 +130,7 @@ export function buildL1Send(
   feeRateSatVb: number,
   changeIndex: number,
 ): L1Built {
-  return wasm.buildL1Send(view, utxos, recipients, feeRateSatVb, changeIndex);
+  return withFunds(() => wasm.buildL1Send(view, utxos, recipients, feeRateSatVb, changeIndex));
 }
 
 /** The current treasury output (CTIP) of a sidechain. */
@@ -140,7 +156,9 @@ export function buildDeposit(
   feeRateSatVb: number,
   changeIndex: number,
 ): L1Built {
-  return wasm.buildDeposit(view, utxos, slot, ctip, destination, amountSats, feeRateSatVb, changeIndex);
+  return withFunds(() =>
+    wasm.buildDeposit(view, utxos, slot, ctip, destination, amountSats, feeRateSatVb, changeIndex),
+  );
 }
 
 /** Raw signed transaction. Throws if an input does not match its raw previous transaction in `prevTxs`. */
