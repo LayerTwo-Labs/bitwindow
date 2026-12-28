@@ -2,11 +2,27 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { FeeQuoteText, useFeeQuote, useMoney } from '@/components/news-parts';
-import { Button, copyText, cx, DotsMenu, FieldLabel, InlineError, RowMenu, TextInput } from '@/components/ui';
+import { Field, FieldButton, Fields } from '@/components/modern/field';
+import { Panel } from '@/components/modern/page';
+import {
+  Button,
+  CardError,
+  Empty,
+  FactRow,
+  FormError,
+  GroupTitle,
+  Link,
+  Note,
+  Row,
+  SumRow,
+  ValueRow,
+} from '@/components/modern/parts';
+import { type FeeQuote, useFeeQuote, useMoney } from '@/components/news-parts';
+import { TransactionPanel } from '@/components/transaction-panel';
+import { copyText } from '@/components/ui';
 import { type EstimateNewsFeeResponse, MiscService, NewsAction, type Topic } from '@/gen/misc/v1/misc_pb';
+import { shortId } from '@/lib/format';
 import {
   defaultTopics,
   type ImportLine,
@@ -20,37 +36,78 @@ import {
   type TopicLine,
   topicDaysText,
   topicError,
+  topicLabel,
   topicLineFormatError,
   topicLineText,
 } from '@/lib/news';
+import { notifications } from '@/lib/notifications';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
-import { usePhone } from '@/lib/phone';
 import { useBitwindowdClient } from '@/lib/rpc';
 
-const tabs = ['Your Topics', 'Subscribe', 'Create Topic'] as const;
-
 type NewTopic = { line: TopicLine; estimate: EstimateNewsFeeResponse | null; error: string | null };
-type Confirm = { topics: NewTopic[]; plan: TopicImport; done: (password: { headers?: Record<string, string> } | null) => void };
+type Confirm = { topics: NewTopic[]; plan: TopicImport; done: (create: boolean) => void };
+type Step = { kind: 'topic'; topic: string } | { kind: 'create' } | { kind: 'add' } | { kind: 'transaction'; txid: string };
+type Result = { added: number; refused: { where: string; reason: string }[] };
 
-/** Lists, subscribes to and creates news topics. */
-export function ManageTopicsDialog({ onClose }: { onClose: () => void }) {
+function toast(title: string) {
+  notifications.add({ title, content: '', kind: 'success' });
+}
+
+/** "Forever", "1 day" or "7 days". */
+export function retentionText(days: number): string {
+  return days <= 0 ? 'Forever' : days === 1 ? '1 day' : `${days} days`;
+}
+
+/** The network fee of a quote, or null while it has none. */
+function quoteText(quote: FeeQuote, coin: (sats: bigint) => string): string | null {
+  if (quote.pending) {
+    return 'Checking the fee…';
+  }
+  return quote.estimate ? `≈ ${coin(quote.estimate.feeSats)}` : null;
+}
+
+function FeeLine({ value }: { value: string | null }) {
+  return value === null ? null : (
+    <div className="pt-2">
+      <ValueRow label="Network Fee" value={value} />
+    </div>
+  );
+}
+
+/** The topics that the user reads, and the other topics on the chain. Its rows open a step in the same panel. */
+export function TopicsPanel({ onClose }: { onClose: () => void }) {
   const misc = useBitwindowdClient(MiscService);
   const queryClient = useQueryClient();
   const news = useNews();
-  const [tab, setTab] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [steps, setSteps] = useState<Step[]>([]);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [subscribeError, setSubscribeError] = useState<string | null>(null);
   const reload = () => queryClient.invalidateQueries({ queryKey: overviewKeys.topics });
   const listed = (id: string | undefined) => news.topics.find((t) => t.topic.toLowerCase() === id);
   const onChain = (id: string | undefined) => news.chainTopics.find((t) => t.topic.toLowerCase() === id);
+  const others = news.chainTopics.filter((t) => !listed(t.topic.toLowerCase()));
+  const push = (step: Step) => setSteps([...steps, step]);
+  const pop = () => setSteps(steps.slice(0, -1));
 
   const estimateTopic = (line: TopicLine) =>
     misc.estimateNewsFee({ action: NewsAction.TOPIC, topicName: line.name, retentionDays: line.retentionDays });
 
+  const subscribe = async (topic: Topic): Promise<boolean> => {
+    setSubscribeError(null);
+    try {
+      await misc.setTopicSubscribed({ topic: topic.topic, subscribed: true });
+    } catch (err) {
+      setSubscribeError(errorText(err));
+      return false;
+    }
+    await reload();
+    toast(`Subscribed to "${topic.name}"`);
+    return true;
+  };
+
   /** Subscribes to the free topics of plan, and creates its new topics after the user accepts the fees. */
-  const runImport = async (plan: TopicImport): Promise<{ added: number; refused: { where: string; reason: string }[] } | null> => {
-    let password: { headers?: Record<string, string> } | null = {};
+  const runImport = async (plan: TopicImport): Promise<Result | null> => {
     if (plan.toCreate.length > 0) {
       const priced = await Promise.all(
         plan.toCreate.map(({ line }) =>
@@ -60,9 +117,9 @@ export function ManageTopicsDialog({ onClose }: { onClose: () => void }) {
           ),
         ),
       );
-      password = await new Promise((done) => setConfirm({ topics: priced, plan, done }));
+      const create = await new Promise<boolean>((done) => setConfirm({ topics: priced, plan, done }));
       setConfirm(null);
-      if (password === null) {
+      if (!create) {
         return null;
       }
     }
@@ -78,7 +135,7 @@ export function ManageTopicsDialog({ onClose }: { onClose: () => void }) {
     }
     for (const { where, line } of plan.toCreate) {
       try {
-        await misc.createTopic({ topic: line.topic, name: line.name, retentionDays: line.retentionDays }, password);
+        await misc.createTopic({ topic: line.topic, name: line.name, retentionDays: line.retentionDays });
         added++;
       } catch (err) {
         refused.push({ where, reason: errorText(err) });
@@ -88,35 +145,34 @@ export function ManageTopicsDialog({ onClose }: { onClose: () => void }) {
     return { added, refused };
   };
 
-  const report = (result: { added: number; refused: { where: string; reason: string }[] }, head: string, added: string, none: string) => {
+  const report = (result: Result, head: string, added: string, none: string) => {
     if (result.refused.length > 0) {
       setImportError([head, ...refusedLineTexts(result.refused)].join('\n'));
     }
     if (result.added > 0) {
-      setNotice(added);
+      toast(added);
     } else if (result.refused.length === 0) {
-      setNotice(none);
+      toast(none);
     }
   };
 
   const exportTopics = async () => {
-    setNotice(null);
     try {
       await copyText(news.topics.map(topicLineText).join('\n'));
-      setNotice('Topics exported to clipboard');
     } catch (err) {
       setImportError(errorText(err));
+      return;
     }
+    toast('Topics exported to clipboard');
   };
 
   const importTopics = async () => {
     setImportError(null);
-    setNotice(null);
     let text: string;
     try {
       text = await navigator.clipboard.readText();
     } catch (err) {
-      setImportError(`Could not read the clipboard: ${(err as Error).message}`);
+      setImportError(`Could not read the clipboard: ${errorText(err)}`);
       return;
     }
     if (text.trim() === '') {
@@ -132,7 +188,6 @@ export function ManageTopicsDialog({ onClose }: { onClose: () => void }) {
 
   const restoreDefaults = async () => {
     setImportError(null);
-    setNotice(null);
     const lines: ImportLine[] = defaultTopics.map((line) => ({ where: `${line.name} (${line.topic})`, line }));
     const result = await runImport(sortImport(lines, (t) => listed(t) !== undefined, onChain));
     if (result) {
@@ -144,178 +199,186 @@ export function ManageTopicsDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  return (
-    <>
-      <Dialog
-        title="Manage News Subscriptions"
-        subtitle="View, subscribe to, and create news topics"
-        className="w-[700px]"
-        onClose={onClose}
-        onSubmit={() => {}}
-      >
-        <div className="flex items-center gap-2">
-          <div role="tablist" className="flex min-w-0 rounded-card bg-sunken p-[3px]">
-            {tabs.map((label, i) => (
-              <button
-                key={label}
-                type="button"
-                role="tab"
-                aria-selected={tab === i}
-                onClick={() => {
-                  setTab(i);
-                  setNotice(null);
-                }}
-                className={cx(
-                  'flex h-[27px] items-center rounded-control px-3 text-[14px] whitespace-nowrap',
-                  tab === i ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex-1" />
-          {tab === 0 && (
-            <DotsMenu
-              label="Your Topics menu"
-              items={[
-                { label: 'Export', onSelect: () => void exportTopics() },
-                { label: 'Restore Defaults', onSelect: () => void restoreDefaults() },
-              ]}
-            />
-          )}
-        </div>
-        <div className="flex min-h-[400px] flex-col gap-4">
-          {tab === 0 && (
-            <YourTopics
-              topics={news.topics}
-              readError={news.topicReadError}
-              importError={importError}
-              onImport={importTopics}
-              onChanged={reload}
-            />
-          )}
-          {tab === 1 && (
-            <SubscribeTab listed={listed} onChain={onChain} estimate={estimateTopic} onChanged={reload} setNotice={setNotice} />
-          )}
-          {tab === 2 && <CreateTopicTab listed={listed} onChain={onChain} estimate={estimateTopic} onChanged={reload} setNotice={setNotice} />}
-          {notice && <div className="text-[13px] text-ink-2">{notice}</div>}
-        </div>
-      </Dialog>
-      {confirm && <ConfirmNewTopics confirm={confirm} />}
-    </>
-  );
-}
+  if (confirm) {
+    return <ImportPanel confirm={confirm} />;
+  }
+  const step = steps[steps.length - 1];
+  if (step?.kind === 'transaction') {
+    return <TransactionPanel txid={step.txid} onClose={onClose} onBack={pop} />;
+  }
+  if (step?.kind === 'topic') {
+    const topic = news.topics.find((t) => t.topic === step.topic);
+    if (topic) {
+      return (
+        <TopicPanel
+          topic={topic}
+          onBack={pop}
+          onLeft={async () => {
+            await reload();
+            pop();
+          }}
+          onTransaction={() => push({ kind: 'transaction', txid: topic.txid })}
+        />
+      );
+    }
+  }
+  if (step?.kind === 'add') {
+    return (
+      <AddTopicPanel
+        listed={listed}
+        onChain={onChain}
+        estimate={estimateTopic}
+        subscribe={subscribe}
+        subscribeError={subscribeError}
+        onAdded={async (name, txid) => {
+          await reload();
+          toast(`Subscribed to "${name}"! txid: ${txid.slice(0, 8)}...`);
+          pop();
+        }}
+        onBack={pop}
+      />
+    );
+  }
+  if (step?.kind === 'create') {
+    return (
+      <CreateTopicPanel
+        listed={listed}
+        onChain={onChain}
+        estimate={estimateTopic}
+        onCreated={async (txid) => {
+          await reload();
+          toast(`Topic created! txid: ${txid.slice(0, 8)}...`);
+          pop();
+        }}
+        onBack={pop}
+      />
+    );
+  }
 
-function StatusText({ topic }: { topic: Topic }) {
   return (
-    <span className={cx('text-[13px]', topic.confirmed ? 'text-positive' : 'text-warning')}>
-      {topic.confirmed ? 'Confirmed' : 'Pending'}
-    </span>
-  );
-}
-
-function TopicTable({
-  label,
-  topics,
-  empty,
-  action,
-}: {
-  label: string;
-  topics: Topic[];
-  empty?: string;
-  action: { label: string; run: (topic: Topic) => void };
-}) {
-  const phone = usePhone();
-  const columns = phone
-    ? 'grid grid-cols-[minmax(0,1fr)_90px_30px] items-center gap-x-3'
-    : 'grid grid-cols-[minmax(0,1fr)_110px_90px_30px] items-center gap-x-3';
-  return (
-    <div role="table" aria-label={label} className="flex min-h-0 flex-1 flex-col overflow-auto">
-      <div role="row" className={cx(columns, 'sticky top-0 h-[30px] shrink-0 border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2')}>
-        <span>Name</span>
-        {!phone && <span>Identifier</span>}
-        <span>Status</span>
-        <span />
-      </div>
-      {topics.length === 0 && empty && <div className="py-4 text-center text-[13px] text-ink-2">{empty}</div>}
-      {topics.map((topic) => (
-        <div key={topic.topic} role="row" className={cx(columns, 'h-[40px] shrink-0 border-b border-sunken px-[10px]')}>
-          <span className="truncate text-[13px]" title={topic.name}>
-            {topic.name}
-          </span>
-          {!phone && <span className="font-mono text-[13px]">{topic.topic}</span>}
-          <StatusText topic={topic} />
-          <RowMenu label={`${topic.name} menu`} items={[{ label: action.label, onSelect: () => action.run(topic) }]} />
+    <Panel
+      title="Topics"
+      onClose={onClose}
+      menu={[
+        { label: 'Import', onSelect: () => void importTopics() },
+        { label: 'Export', onSelect: () => void exportTopics() },
+        { label: 'Restore Defaults', onSelect: () => void restoreDefaults() },
+      ]}
+      footer={
+        <div className="flex flex-col gap-3">
+          <Button label="Create Topic" onClick={() => push({ kind: 'create' })} />
+          <Button label="Add by URL" secondary onClick={() => push({ kind: 'add' })} />
         </div>
+      }
+    >
+      <CardError error={news.topicReadError} />
+      {importError && (
+        <div className="whitespace-pre-line">
+          <FormError error={importError} />
+        </div>
+      )}
+      {news.topics.length === 0 && <Empty>No topics subscribed</Empty>}
+      {news.topics.map((topic) => (
+        <Row
+          key={topic.topic}
+          icon="layers"
+          accent={!topic.confirmed}
+          title={topicLabel(topic, news.topics)}
+          subtitle={`${topic.topic} · ${topic.confirmed ? retentionText(topic.retentionDays) : 'Pending'}`}
+          onClick={() => push({ kind: 'topic', topic: topic.topic })}
+        />
       ))}
-    </div>
+      {others.length > 0 && (
+        <>
+          <GroupTitle>Other Topics on the Chain</GroupTitle>
+          <CardError error={subscribeError} />
+          {others.map((topic) => (
+            <FactRow
+              key={topic.topic}
+              icon="layers"
+              title={topicLabel(topic, others)}
+              subtitle={topic.topic}
+              trailing={<Link label="Subscribe" onClick={() => void subscribe(topic)} />}
+            />
+          ))}
+        </>
+      )}
+    </Panel>
   );
 }
 
-function YourTopics({
-  topics,
-  readError,
-  importError,
-  onImport,
-  onChanged,
+/** One topic of the user. */
+function TopicPanel({
+  topic,
+  onBack,
+  onLeft,
+  onTransaction,
 }: {
-  topics: Topic[];
-  readError: string | null;
-  importError: string | null;
-  onImport: () => Promise<void>;
-  onChanged: () => Promise<void>;
+  topic: Topic;
+  onBack: () => void;
+  onLeft: () => Promise<void>;
+  onTransaction: () => void;
 }) {
   const misc = useBitwindowdClient(MiscService);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
-  const leave = async (topic: Topic) => {
-    setActionError(null);
+  const [error, setError] = useState<string | null>(null);
+  const leave = async () => {
+    setError(null);
     try {
       await misc.setTopicSubscribed({ topic: topic.topic, subscribed: false });
     } catch (err) {
-      setActionError(errorText(err));
+      setError(errorText(err));
       return;
     }
-    await onChanged();
+    await onLeft();
   };
   return (
-    <>
-      {readError && <InlineError>{readError}</InlineError>}
-      <TopicTable label="Your Topics" topics={topics} empty="No topics subscribed" action={{ label: 'Leave', run: (t) => void leave(t) }} />
-      {actionError && <InlineError>{actionError}</InlineError>}
-      {importError && <div className="whitespace-pre-wrap"><InlineError>{importError}</InlineError></div>}
-      <Button
-        variant="secondary"
-        busy={importing}
-        className="w-full"
-        onClick={async () => {
-          setImporting(true);
-          try {
-            await onImport();
-          } finally {
-            setImporting(false);
-          }
-        }}
-      >
-        Import
-      </Button>
-    </>
+    <Panel
+      title={topic.name}
+      onClose={onBack}
+      onBack={onBack}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Leave" secondary onClick={() => void leave()} />
+        </>
+      }
+    >
+      <ValueRow label="Identifier" value={topic.topic} onClick={() => void copyText(topic.topic)} />
+      <ValueRow label="Retention" value={retentionText(topic.retentionDays)} />
+      <ValueRow label="Status" value={topic.confirmed ? 'Confirmed' : 'Pending'} />
+      {topic.txid !== '' && (
+        <>
+          <ValueRow label="Transaction" value={shortId(topic.txid)} title={topic.txid} onClick={() => void copyText(topic.txid)} />
+          <GroupTitle>Other Actions</GroupTitle>
+          <Row icon="arrowRightLeft" title="Show Transaction" onClick={onTransaction} />
+        </>
+      )}
+    </Panel>
   );
 }
 
-type TabProps = {
-  listed: (id: string | undefined) => Topic | undefined;
-  onChain: (id: string | undefined) => Topic | undefined;
-  estimate: (line: TopicLine) => Promise<EstimateNewsFeeResponse>;
-  onChanged: () => Promise<void>;
-  setNotice: (notice: string | null) => void;
-};
+type Lookup = (id: string | undefined) => Topic | undefined;
 
-function SubscribeTab({ listed, onChain, estimate, onChanged, setNotice }: TabProps) {
+/** Adds a topic by its URL. A topic that is not on the chain costs a fee. */
+function AddTopicPanel({
+  listed,
+  onChain,
+  estimate,
+  subscribe,
+  subscribeError,
+  onAdded,
+  onBack,
+}: {
+  listed: Lookup;
+  onChain: Lookup;
+  estimate: (line: TopicLine) => Promise<EstimateNewsFeeResponse>;
+  subscribe: (topic: Topic) => Promise<boolean>;
+  subscribeError: string | null;
+  onAdded: (name: string, txid: string) => Promise<void>;
+  onBack: () => void;
+}) {
   const misc = useBitwindowdClient(MiscService);
-  const news = useNews();
-  const phone = usePhone();
+  const { coin } = useMoney();
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -326,109 +389,105 @@ function SubscribeTab({ listed, onChain, estimate, onChanged, setNotice }: TabPr
   if (url.trim() !== '') {
     urlError = line ? (!listedTopic && !chainTopic ? lineError(line) : null) : topicLineFormatError;
   }
-  const others = news.chainTopics.filter((t) => !listed(t.topic.toLowerCase()));
-  const quoteKey = line && !urlError && !listedTopic && !chainTopic ? topicLineText(line) : null;
-  const quote = useFeeQuote(quoteKey, () => estimate(line as TopicLine));
-  const canAdd = url.trim() !== '' && !listedTopic;
-
-  const subscribe = async (topic: Topic) => {
-    setError(null);
-    try {
-      await misc.setTopicSubscribed({ topic: topic.topic, subscribed: true });
-    } catch (err) {
-      setError(errorText(err));
-      return;
-    }
-    await onChanged();
-    if (line?.topic === topic.topic.toLowerCase()) {
-      setUrl('');
-    }
-    setNotice(`Subscribed to "${topic.name}"`);
-  };
+  const quote = useFeeQuote(line && !urlError && !listedTopic && !chainTopic ? topicLineText(line) : null, () =>
+    estimate(line as TopicLine),
+  );
+  const canAdd = url.trim() !== '' && !listedTopic && urlError === null;
+  let state: string | undefined;
+  if (listedTopic) {
+    state = `${listedTopic.name} (${listedTopic.topic}) is already in Your Topics. It costs nothing.`;
+  } else if (chainTopic) {
+    state = `${chainTopic.name} (${chainTopic.topic}) is on the chain. Add subscribes to it at no cost.`;
+  } else if (line && urlError === null) {
+    state = `No topic ${line.topic} is on the chain. Add creates it.`;
+  }
 
   const add = async () => {
     if (!line || urlError || listedTopic) {
       return;
     }
     setBusy(true);
-    try {
-      if (chainTopic) {
-        await subscribe(chainTopic);
-        return;
+    setError(null);
+    if (chainTopic) {
+      const done = await subscribe(chainTopic);
+      setBusy(false);
+      if (done) {
+        onBack();
       }
-      const response = await misc.createTopic(
-        { topic: line.topic, name: line.name, retentionDays: line.retentionDays },
-      );
-      await onChanged();
-      setNotice(`Subscribed to "${line.name}"! txid: ${response.txid.slice(0, 8)}...`);
-      setUrl('');
+      return;
+    }
+    let txid: string;
+    try {
+      txid = (await misc.createTopic({ topic: line.topic, name: line.name, retentionDays: line.retentionDays })).txid;
     } catch (err) {
       setError(errorText(err));
-    } finally {
       setBusy(false);
+      return;
     }
+    setBusy(false);
+    await onAdded(line.name, txid);
   };
 
   const paste = async () => {
     try {
       setUrl(await navigator.clipboard.readText());
-      setError(null);
     } catch (err) {
-      setError(`Could not read the clipboard: ${(err as Error).message}`);
+      setError(`Could not read the clipboard: ${errorText(err)}`);
     }
   };
 
-  let status: React.ReactNode = null;
-  if (error ?? urlError) {
-    status = <InlineError>{error ?? urlError}</InlineError>;
-  } else if (listedTopic) {
-    status = <div className="text-[12px] text-ink-2">{`${listedTopic.name} (${listedTopic.topic}) is already in Your Topics. It costs nothing.`}</div>;
-  } else if (chainTopic) {
-    status = <div className="text-[12px] text-ink-2">{`${chainTopic.name} (${chainTopic.topic}) is on the chain. Add subscribes to it at no cost.`}</div>;
-  } else if (line) {
-    status = <FeeQuoteText quote={quote} lead={`No topic ${line.topic} is on the chain. Add creates it.  `} />;
-  }
-
   return (
-    <>
-      {news.topicReadError && <InlineError>{news.topicReadError}</InlineError>}
-      <label htmlFor="topic-url" className="text-[13px] text-ink-2">
-        Add news topic by URL:
-      </label>
-      <TextInput
-        id="topic-url"
+    <Panel
+      title="Add by URL"
+      onClose={onBack}
+      onBack={onBack}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error ?? subscribeError ?? urlError ?? quote.error} />
+          <Button label="Add" loading={busy} onClick={canAdd ? () => void add() : null} />
+        </>
+      }
+    >
+      <Field
+        label="Topic URL"
         value={url}
-        onChange={(e) => {
-          setUrl(e.target.value);
+        onChange={(v) => {
+          setUrl(v);
           setError(null);
         }}
-        placeholder={phone ? 'e.g. 7{a1a1a1a1}US Weekly' : 'Enter URL e.g. 7{a1a1a1a1}US Weekly'}
-        trailing={
-          <button type="button" className="text-[13px] font-semibold hover:text-accent" onClick={paste}>
-            Paste
-          </button>
-        }
+        placeholder="7{a1a1a1a1}US Weekly"
+        detail={state}
+        trailing={<FieldButton icon="clipboardPaste" label="Paste" onClick={() => void paste()} />}
       />
-      {status}
-      {others.length > 0 && (
-        <>
-          <div className="text-[13px] text-ink-2">Other topics on the chain:</div>
-          <TopicTable label="Other topics on the chain" topics={others} action={{ label: 'Subscribe', run: (t) => void subscribe(t) }} />
-        </>
-      )}
-      <div className="text-[12px] whitespace-pre-wrap text-ink-2">
-        {'URL format: {days}{identifier}Name\nExample: 7{a1a1a1a1}US Weekly means a topic named "US Weekly" with identifier a1a1a1a1 and 7 day retention'}
-      </div>
-      <Button busy={busy} disabled={!canAdd} className="w-full" onClick={add}>
-        Add
-      </Button>
-    </>
+      <FeeLine value={quoteText(quote, coin)} />
+      <Note>
+        <span className="whitespace-pre-line">
+          {
+            'URL format: {days}{identifier}Name\nExample: 7{a1a1a1a1}US Weekly means a topic named "US Weekly" with identifier a1a1a1a1 and 7 day retention'
+          }
+        </span>
+      </Note>
+    </Panel>
   );
 }
 
-function CreateTopicTab({ listed, onChain, estimate, onChanged, setNotice }: TabProps) {
+/** Creates a topic on the chain. */
+function CreateTopicPanel({
+  listed,
+  onChain,
+  estimate,
+  onCreated,
+  onBack,
+}: {
+  listed: Lookup;
+  onChain: Lookup;
+  estimate: (line: TopicLine) => Promise<EstimateNewsFeeResponse>;
+  onCreated: (txid: string) => Promise<void>;
+  onBack: () => void;
+}) {
   const misc = useBitwindowdClient(MiscService);
-  const news = useNews();
+  const { coin } = useMoney();
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [days, setDays] = useState('7');
@@ -437,125 +496,113 @@ function CreateTopicTab({ listed, onChain, estimate, onChanged, setNotice }: Tab
   const retention = retentionDays(days);
   const id = identifier.trim().toLowerCase();
   const existing = listed(id) ?? onChain(id);
-  let existingText: string | null = null;
+  let note: string | undefined;
   if (existing) {
-    existingText = listed(existing.topic.toLowerCase())
+    note = listed(existing.topic.toLowerCase())
       ? `${existing.name} (${existing.topic}) is already in Your Topics. It costs nothing.`
-      : `${existing.name} (${existing.topic}) is on the chain. Subscribe to it on the Subscribe tab at no cost.`;
+      : `${existing.name} (${existing.topic}) is on the chain. Subscribe to it at no cost.`;
   }
   const inputError = identifier === '' && name === '' ? null : topicError(identifier, name, retention);
-  const canCreate = (identifier !== '' || name !== '') && !existing;
-  const quoteKey = inputError === null && !existing && identifier !== '' ? JSON.stringify([name, retention]) : null;
-  const quote = useFeeQuote(quoteKey, () => estimate({ topic: '', name, retentionDays: retention ?? 7 }));
-  const pending = news.topics.filter((t) => !t.confirmed);
-  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    set(e.target.value);
+  const canCreate = (identifier !== '' || name !== '') && !existing && inputError === null;
+  const quote = useFeeQuote(
+    inputError === null && !existing && identifier !== '' ? JSON.stringify([name, retention]) : null,
+    () => estimate({ topic: '', name, retentionDays: retention ?? 7 }),
+  );
+  const edit = (set: (v: string) => void) => (v: string) => {
+    set(v);
     setError(null);
   };
 
   const create = async () => {
-    if (!canCreate || inputError !== null || retention === null) {
+    if (!canCreate || retention === null) {
       return;
     }
     setBusy(true);
     setError(null);
+    let txid: string;
     try {
-      const response = await misc.createTopic({ topic: identifier, name, retentionDays: retention });
-      await onChanged();
-      setNotice(`Topic created! txid: ${response.txid.slice(0, 8)}...`);
-      setIdentifier('');
-      setName('');
-      setDays('7');
+      txid = (await misc.createTopic({ topic: identifier, name, retentionDays: retention })).txid;
     } catch (err) {
       setError(errorText(err));
-    } finally {
       setBusy(false);
+      return;
     }
+    setBusy(false);
+    await onCreated(txid);
   };
 
   return (
-    <>
-      <div>
-        <FieldLabel htmlFor="topic-name">Title</FieldLabel>
-        <TextInput id="topic-name" value={name} onChange={edit(setName)} placeholder='Enter title (e.g. "US Weekly")' />
-      </div>
-      <div>
-        <FieldLabel htmlFor="topic-id">Header Bytes (8 hex chars to identify this news type)</FieldLabel>
-        <TextInput id="topic-id" value={identifier} onChange={edit(setIdentifier)} placeholder="Enter header bytes e.g. A1A1A1A1" />
-      </div>
-      <div>
-        <FieldLabel htmlFor="topic-days">Retention Days (0 = infinite, max 255)</FieldLabel>
-        <TextInput id="topic-days" inputMode="numeric" value={days} onChange={edit(setDays)} placeholder="7" />
-      </div>
-      <Button busy={busy} disabled={!canCreate} className="w-full" onClick={create}>
-        Create Topic
-      </Button>
-      {error ? (
-        <InlineError>{error}</InlineError>
-      ) : existingText ? (
-        <div className="text-[12px] text-ink-2">{existingText}</div>
-      ) : inputError ? (
-        <InlineError>{inputError}</InlineError>
-      ) : (
-        <FeeQuoteText quote={quote} />
-      )}
-      {pending.length > 0 && (
-        <div className="mt-2 flex flex-col gap-2">
-          <div className="text-[13px] text-ink-2">Pending Topics (awaiting confirmation)</div>
-          {pending.map((topic) => (
-            <div key={topic.topic} className="flex items-center gap-2 rounded-control bg-sunken px-3 py-2">
-              <span className="text-[13px]">{topic.name}</span>
-              <span className="text-[12px] text-ink-2">{`(${topic.topic})`}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </>
+    <Panel
+      title="Create Topic"
+      onClose={onBack}
+      onBack={onBack}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error ?? (note === undefined ? (inputError ?? quote.error) : null)} />
+          <Button label="Create Topic" loading={busy} onClick={canCreate ? () => void create() : null} />
+        </>
+      }
+    >
+      <Fields>
+        <Field label="Title" value={name} onChange={edit(setName)} placeholder="US Weekly" />
+        <Field
+          label="Header Bytes (8 Hex Characters)"
+          value={identifier}
+          onChange={edit(setIdentifier)}
+          placeholder="A1A1A1A1"
+          detail={note}
+        />
+        <Field
+          label="Retention Days (0 = Infinite, Max 255)"
+          value={days}
+          onChange={edit(setDays)}
+          placeholder="7"
+          inputMode="numeric"
+        />
+      </Fields>
+      <FeeLine value={quoteText(quote, coin)} />
+    </Panel>
   );
 }
 
-/** Lists the new topics of an import with the fee of each, and asks before the app creates them. */
-function ConfirmNewTopics({ confirm }: { confirm: Confirm }) {
-  const { subunits } = useMoney();
+/** Lists the topics of an import with the fee of each, and asks before the app creates them. */
+function ImportPanel({ confirm }: { confirm: Confirm }) {
+  const { coin } = useMoney();
   const { topics, plan, done } = confirm;
-  const count = topics.length === 1 ? '1 topic' : `${topics.length} topics`;
+  const count = topics.length === 1 ? '1 Topic' : `${topics.length} Topics`;
   const fees = topics.map((t) => t.estimate?.feeSats ?? null);
-  const total = fees.includes(null)
-    ? 'Network fee: unknown.'
-    : `Network fee: ≈ ${subunits(fees.reduce<bigint>((sum, fee) => sum + (fee ?? 0n), 0n))}.`;
-  const listedText = plan.listed === 1 ? '1 topic is already in Your Topics.' : plan.listed > 1 ? `${plan.listed} topics are already in Your Topics.` : null;
+  const total = fees.includes(null) ? 'Unknown' : `≈ ${coin(fees.reduce<bigint>((sum, fee) => sum + (fee ?? 0n), 0n))}`;
+  const listedText =
+    plan.listed === 1 ? '1 topic is already in Your Topics.' : plan.listed > 1 ? `${plan.listed} topics are already in Your Topics.` : null;
   return (
-    <Dialog
+    <Panel
       title={`Create ${count}?`}
-      subtitle="These topics are not on the chain. Each one costs a fee."
-      className="w-[520px]"
-      onClose={() => done(null)}
-      onSubmit={() => done({})}
+      onClose={() => done(false)}
+      onBack={() => done(false)}
+      footer={<Button label={`Create ${count}`} onClick={() => done(true)} />}
     >
-      <div className="flex flex-col gap-3 text-[13px]">
-        {topics.map(({ line, estimate, error }) =>
-          estimate ? (
-            <div key={line.topic}>{`${line.name} (${line.topic}), ${topicDaysText(line)}  ·  ≈ ${subunits(estimate.feeSats)}`}</div>
-          ) : (
-            <div key={line.topic} className="text-negative">{`${line.name} (${line.topic}): ${error}`}</div>
-          ),
-        )}
-        {plan.free.map(({ topic }) => (
-          <div key={topic.topic}>{`${topic.name} (${topic.topic}) is on the chain. It costs nothing.`}</div>
-        ))}
-        {refusedLineTexts(plan.refused).map((text) => (
-          <div key={text} className="text-negative">
-            {text}
-          </div>
-        ))}
-        <div className="text-[12px] text-ink-2">{[total, listedText].filter(Boolean).join(' ')}</div>
-      </div>
-      <div className="flex justify-end gap-1.5">
-        <Button variant="ghost" onClick={() => done(null)}>
-          Cancel
-        </Button>
-        <Button type="submit">{`Create ${count}`}</Button>
-      </div>
-    </Dialog>
+      <p className="pb-2 text-[16px] leading-[1.25]">These topics are not on the chain. Each one costs a fee.</p>
+      {topics.map(({ line, estimate, error }) => (
+        <FactRow
+          key={line.topic}
+          icon="layers"
+          title={line.name}
+          subtitle={`${line.topic} · ${topicDaysText(line)}`}
+          detail={error && <div className="line-clamp-4 text-[14px] leading-[1.25] text-negative">{error}</div>}
+          trailing={estimate && <span className="shrink-0 text-[16px]">{`≈ ${coin(estimate.feeSats)}`}</span>}
+        />
+      ))}
+      {plan.free.map(({ topic }) => (
+        <FactRow key={topic.topic} icon="layers" title={topic.name} subtitle={`${topic.topic} · On the chain, no fee`} />
+      ))}
+      {plan.refused.length > 0 && (
+        <div className="whitespace-pre-line">
+          <FormError error={refusedLineTexts(plan.refused).join('\n')} />
+        </div>
+      )}
+      {listedText && <Note>{listedText}</Note>}
+      <SumRow label="Network Fee" value={total} />
+    </Panel>
   );
 }

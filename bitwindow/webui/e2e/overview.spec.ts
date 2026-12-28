@@ -147,15 +147,18 @@ test('manage topics lists the topics on the chain', async ({ page }) => {
   await expect(page).toHaveURL(/\?view=news$/);
   await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('menuitem', { name: 'Manage Topics' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Manage News Subscriptions' });
-  await expect(dialog.getByRole('table', { name: 'Your Topics' }).getByText('US Weekly')).toBeVisible();
-  await dialog.getByRole('tab', { name: 'Subscribe' }).click();
-  await dialog.getByLabel('Add news topic by URL:').fill('7{a1a1a1a1}US Weekly');
-  await expect(dialog.getByText('US Weekly (a1a1a1a1) is already in Your Topics. It costs nothing.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
-  await dialog.getByRole('tab', { name: 'Create Topic' }).click();
-  await dialog.getByLabel('Header Bytes (8 hex chars to identify this news type)').fill('zz');
-  await expect(dialog.getByText('Identifier must be exactly 8 hex characters')).toBeVisible();
+  const topics = page.getByRole('region', { name: 'Topics' });
+  await expect(topics.getByRole('button', { name: /US Weekly/ })).toBeVisible();
+  await topics.getByRole('button', { name: 'Add by URL' }).click();
+  const add = page.getByRole('region', { name: 'Add by URL' });
+  await add.getByLabel('Topic URL').fill('7{a1a1a1a1}US Weekly');
+  await expect(add.getByText('US Weekly (a1a1a1a1) is already in Your Topics. It costs nothing.')).toBeVisible();
+  await expect(add.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await add.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('region', { name: 'Topics' }).getByRole('button', { name: 'Create Topic' }).click();
+  const create = page.getByRole('region', { name: 'Create Topic' });
+  await create.getByLabel('Header Bytes (8 Hex Characters)').fill('zz');
+  await expect(create.getByText('Identifier must be exactly 8 hex characters')).toBeVisible();
 });
 
 test('a session that bitwindowd ends ends on drivechaind too', async ({ page }) => {

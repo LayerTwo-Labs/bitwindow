@@ -178,6 +178,9 @@ function Story({
   };
 
   const error = refusal ?? postError;
+  if (warn) {
+    return <StoryLinkWarning link={warn} onClose={() => setWarn(null)} />;
+  }
   return (
     <Panel
       title="Story"
@@ -257,7 +260,6 @@ function Story({
           <NewsFeeRow value={fee} onChange={(v) => setFee(satsField(v))} unit={ticker.subunit} />
         </div>
       )}
-      {warn && <StoryLinkWarning link={warn} onClose={() => setWarn(null)} />}
     </Panel>
   );
 }

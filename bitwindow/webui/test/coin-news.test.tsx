@@ -16,18 +16,21 @@ afterEach(() => {
 });
 
 const topics = [{ topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7 }];
+const chainTopics = [...topics, { topic: 'b2b2b2b2', name: 'Japan Weekly', confirmed: true, retentionDays: 7 }];
 
 function setup() {
   const broadcasts: { topic: string; headline: string; content: string }[] = [];
+  const subscribed: string[] = [];
   const bitwindowd = createRouterTransport(({ service }) => {
     service(MiscService, {
       listTopics: () => ({ topics }),
-      listChainTopics: () => ({ topics }),
+      listChainTopics: () => ({ topics: chainTopics }),
       listCoinNews: () => ({
         coinNews: [
           {
             topic: 'a1a1a1a1',
             headline: 'A story on chain',
+            url: 'https://example.com/a',
             feeSats: 3000n,
             itemId: 'item',
             txid: 'ab'.repeat(32),
@@ -35,6 +38,10 @@ function setup() {
           },
         ],
       }),
+      setTopicSubscribed(req) {
+        subscribed.push(req.topic);
+        return {};
+      },
       estimateNewsFee: () => ({ feeSats: 2000n, vsize: 100n, feeSatPerVbyte: 20 }),
       broadcastNews(req) {
         broadcasts.push({ topic: req.topic, headline: req.headline, content: req.content });
@@ -53,7 +60,7 @@ function setup() {
       <CoinNewsPage />
     </RpcProvider>,
   );
-  return { broadcasts };
+  return { broadcasts, subscribed };
 }
 
 describe('CoinNewsPage', () => {
@@ -86,5 +93,45 @@ describe('CoinNewsPage', () => {
     expect(broadcasts[0]).toEqual({ topic: 'a1a1a1a1', headline: 'Headline', content: 'The body' });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Broadcast News' })).toBeNull());
     expect(localStorage.getItem('bitwindow.coinNews.lastBroadcastTopic')).toBe('a1a1a1a1');
+  });
+
+  it('opens the topics panel from the filter, and subscribes to a topic on the chain', async () => {
+    const { subscribed } = setup();
+    await screen.findByText('A story on chain');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Manage Topics' }));
+    const panel = await screen.findByRole('region', { name: 'Topics' });
+    expect(within(panel).getByText('a1a1a1a1 · 7 days')).toBeTruthy();
+    expect(within(panel).getByText('Other Topics on the Chain')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Subscribe' }));
+    await waitFor(() => expect(subscribed).toEqual(['b2b2b2b2']));
+  });
+
+  it('opens a topic and goes back to the list', async () => {
+    setup();
+    await screen.findByText('A story on chain');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Manage Topics' }));
+    const panel = await screen.findByRole('region', { name: 'Topics' });
+    fireEvent.click(within(panel).getByRole('button', { name: /US Weekly/ }));
+    const topic = await screen.findByRole('region', { name: 'US Weekly' });
+    expect(within(topic).getByText('Confirmed')).toBeTruthy();
+    fireEvent.click(within(topic).getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('region', { name: 'Topics' })).toBeTruthy();
+  });
+
+  it('asks in a panel before a story link opens, and can stop asking', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    setup();
+    fireEvent.click(await screen.findByText('A story on chain'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Link' }));
+    const warning = await screen.findByRole('region', { name: 'Open Link?' });
+    expect(within(warning).getByText('https://example.com/a')).toBeTruthy();
+    fireEvent.click(within(warning).getByText('Do Not Warn Me Again'));
+    fireEvent.click(within(warning).getByRole('button', { name: 'Open Link' }));
+    expect(open).toHaveBeenCalledWith('https://example.com/a', '_blank', 'noopener,noreferrer');
+    expect(localStorage.getItem('bitwindow.coinNews.linkWarningOff')).toBe('true');
+    expect(await screen.findByRole('region', { name: 'Story' })).toBeTruthy();
+    open.mockRestore();
   });
 });

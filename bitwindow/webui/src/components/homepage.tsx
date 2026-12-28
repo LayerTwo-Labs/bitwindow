@@ -10,7 +10,7 @@ import { Dialog } from '@/components/dialog';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { useGetCoins } from '@/components/faucet';
 import { GraffitiCard } from '@/components/graffiti';
-import { HomePanelsProvider, useHomePanelState, useHomePanels } from '@/components/home-panels';
+import { HomePanelsProvider, topicsPanel, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { HomeStatCards, LatestBlocksPanel, MempoolPanel } from '@/components/home-stats';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
@@ -705,7 +705,7 @@ export function Home({ panel }: { panel?: ReactNode }) {
     state.panels.show(render);
   };
   return (
-    <HomePanelsProvider value={{ ...state.panels, show: open }}>
+    <HomePanelsProvider value={{ show: open, manageTopics: () => open(topicsPanel) }}>
       <Columns
         side={
           draft || noWallet ? undefined : (
@@ -727,7 +727,6 @@ export function Home({ panel }: { panel?: ReactNode }) {
           footer={<HomeFooter quote={widgets.some((w) => w.widgetId === quoteId)} onEdit={() => setDraft([...saved])} />}
         />
       </Columns>
-      {state.dialog}
       {receipts.dialog}
     </HomePanelsProvider>
   );

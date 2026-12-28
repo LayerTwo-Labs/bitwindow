@@ -230,7 +230,6 @@ export function CoinNewsPage() {
   return (
     <HomePanelsProvider value={state.panels}>
       <CoinNewsList panel={state.panel} />
-      {state.dialog}
     </HomePanelsProvider>
   );
 }
