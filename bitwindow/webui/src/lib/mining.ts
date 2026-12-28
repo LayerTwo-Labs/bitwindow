@@ -429,7 +429,7 @@ export function hashrateInfo(hashrate: number, networkHashrate: number, networkD
   if (networkHashrate <= 0 || expected === null) {
     return `${opening} ${spelled}`;
   }
-  return `${opening} ${spelled} The whole network makes ${formatHashrate(networkHashrate)}, so your miner is expected to find a block every ${compactDuration(expected)}.`;
+  return `${opening} ${spelled} The whole network makes ${networkHashrateText(networkHashrate)}, so your miner is expected to find a block every ${compactDuration(expected)}.`;
 }
 
 /** How close the best share came to a block, in zeros. */

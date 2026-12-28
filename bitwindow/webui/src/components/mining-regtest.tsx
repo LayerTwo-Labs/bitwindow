@@ -1,104 +1,118 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MiningStat, MiningStrip } from '@/components/mining-parts';
 import { useMiningStore } from '@/components/mining-store';
-import { Button, Card, InlineError, TextInput } from '@/components/ui';
+import { Field } from '@/components/modern/field';
+import { Panel, ToolPage } from '@/components/modern/page';
+import { Amount, BigValue, Button, Card, Empty, FormError, Note, Row, SwitchRow } from '@/components/modern/parts';
+import { groupThousands } from '@/lib/format';
 import { parseInterval } from '@/lib/mining';
 
 const intervalPauseMs = 800;
 
-/** Regtest mining: the user is the only miner. */
+/** The Mining page on regtest, where the user is the only miner. */
 export function RegtestMiningTab() {
-  const { miner, state, ready, requestBlock } = useMiningStore();
-  const [interval, setIntervalText] = useState(`${state.intervalSeconds}`);
+  const { state, ready, requestBlock } = useMiningStore();
+  const [autoMine, setAutoMine] = useState(false);
+  const seconds = state.intervalSeconds;
+  return (
+    <ToolPage title="Mining" panel={autoMine ? <AutoMinePanel onClose={() => setAutoMine(false)} /> : undefined}>
+      <Card title="Regtest Mining">
+        <BigValue value={groupThousands(state.blocksFound)} detail="Blocks Found" />
+        <Note>You are in regtest mode, so you are the only miner.</Note>
+        <Row
+          icon="refreshCw"
+          title="Find a Block Automatically"
+          subtitle={`Every ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`}
+          trailing={<Amount value={state.autoMine ? 'On' : 'Off'} />}
+          chevron
+          onClick={() => setAutoMine(!autoMine)}
+        />
+        {!ready && <Empty>Waiting for the enforcer</Empty>}
+        <FormError error={state.error} />
+        <div className="pt-2">
+          <Button label="Find Next Block" loading={state.mining} onClick={ready ? requestBlock : null} />
+        </div>
+      </Card>
+    </ToolPage>
+  );
+}
+
+/** The switch and the interval of the automatic blocks. */
+function AutoMinePanel({ onClose }: { onClose: () => void }) {
+  const { miner, state } = useMiningStore();
+  const [text, setText] = useState(`${state.intervalSeconds}`);
+  const [shown, setShown] = useState(state.intervalSeconds);
   const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waiting = useRef<string | null>(null);
+
+  if (state.intervalSeconds !== shown) {
+    setShown(state.intervalSeconds);
+    setText(`${state.intervalSeconds}`);
+  }
+
+  const apply = (value: string) => {
+    if (pause.current) {
+      clearTimeout(pause.current);
+      pause.current = null;
+    }
+    waiting.current = null;
+    const seconds = parseInterval(value);
+    if (seconds !== null) {
+      miner.setIntervalSeconds(seconds);
+    }
+  };
 
   useEffect(
     () => () => {
       if (pause.current) {
         clearTimeout(pause.current);
       }
+      const seconds = waiting.current === null ? null : parseInterval(waiting.current);
+      if (seconds !== null) {
+        miner.setIntervalSeconds(seconds);
+      }
     },
-    [],
+    [miner],
   );
 
-  const apply = (text: string) => {
-    if (pause.current) {
-      clearTimeout(pause.current);
-      pause.current = null;
-    }
-    const seconds = parseInterval(text);
-    if (seconds !== null) {
-      miner.setIntervalSeconds(seconds);
-    }
-  };
-
-  // Waits for typing to pause, so a half-typed "120" never runs a 1 s timer.
-  const onIntervalChange = (text: string) => {
-    const digits = text.replace(/\D/g, '');
-    setIntervalText(digits);
-    if (pause.current) {
-      clearTimeout(pause.current);
-    }
-    pause.current = setTimeout(() => apply(digits), intervalPauseMs);
-  };
-
   return (
-    <>
-      <MiningStrip
-        title="Regtest"
-        subtitle="You are in regtest mode, so you are the only miner."
-        stats={<MiningStat label="Blocks found" value={`${state.blocksFound}`} />}
-        actions={
-          <Button disabled={!ready || state.mining} onClick={requestBlock}>
-            {state.mining ? 'Mining' : 'Find next block'}
-          </Button>
-        }
+    <Panel title="Automatic Blocks" onClose={onClose}>
+      <SwitchRow
+        icon="refreshCw"
+        title="Find a Block Automatically"
+        value={state.autoMine}
+        onChange={(on) => {
+          apply(text);
+          if (on) {
+            miner.startAutoMine();
+          } else {
+            miner.stopAutoMine();
+          }
+        }}
       />
-      <Card className="flex shrink-0 flex-col gap-2 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <label htmlFor="auto-mine" className="flex cursor-pointer items-center gap-2">
-            <input
-              id="auto-mine"
-              type="checkbox"
-              checked={state.autoMine}
-              onChange={(e) => {
-                apply(interval);
-                if (e.target.checked) {
-                  miner.startAutoMine();
-                } else {
-                  miner.stopAutoMine();
-                }
-              }}
-              className="h-4 w-4 shrink-0 accent-accent"
-            />
-            Automatically find a new block every
-          </label>
-          <TextInput
-            aria-label="Seconds between blocks"
-            inputMode="numeric"
-            placeholder="60"
-            value={interval}
-            onChange={(e) => onIntervalChange(e.target.value)}
-            onBlur={() => {
-              apply(interval);
-              setIntervalText(`${parseInterval(interval) ?? state.intervalSeconds}`);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                apply(interval);
-                setIntervalText(`${parseInterval(interval) ?? state.intervalSeconds}`);
-              }
-            }}
-            className="h-8 w-[72px]"
-          />
-          <span>seconds</span>
-        </div>
-        {!ready && <p className="text-[12px] text-ink-2">Waiting for the enforcer</p>}
-        <InlineError>{state.error}</InlineError>
-      </Card>
-    </>
+      <div className="pt-2">
+        <Field
+          label="Seconds Between Two Blocks"
+          placeholder="60"
+          inputMode="numeric"
+          value={text}
+          onChange={(value) => {
+            const digits = value.replace(/\D/g, '');
+            setText(digits);
+            waiting.current = digits;
+            if (pause.current) {
+              clearTimeout(pause.current);
+            }
+            pause.current = setTimeout(() => apply(digits), intervalPauseMs);
+          }}
+          onSubmit={() => {
+            apply(text);
+            setText(`${parseInterval(text) ?? state.intervalSeconds}`);
+          }}
+        />
+      </div>
+    </Panel>
   );
 }
 
