@@ -30,7 +30,7 @@ describe('Hero', () => {
 
     rerender(<Hero balance={null} error="node is down" price="BTC $1" actions={null} />);
     expect(screen.queryByRole('status')).toBeNull();
-    expect(screen.getByText('-').parentElement?.title).toBe('Could not read the balance: node is down');
+    expect(screen.getByText('-').closest('[title]')?.getAttribute('title')).toBe('Could not read the balance: node is down');
     expect(screen.getByText('BTC $1')).toBeTruthy();
   });
 });
