@@ -27,6 +27,8 @@ inputs:
       - ../server/proto/bitwindowd/v1/bitwindowd.proto
       - ../server/proto/drivechain/v1/drivechain.proto
       - ../server/proto/m4/v1/m4.proto
+      - ../server/proto/sidechain/v1/sidechain.proto
+      - ../server/proto/health/v1/health.proto
       - ../server/proto/wallet/v1/wallet.proto
       - ../server/proto/utils/v1/utils.proto
       - ../server/proto/multisig/v1/multisig.proto
