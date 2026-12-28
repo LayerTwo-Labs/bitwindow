@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,6 @@ import {
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { backPath, chainPages, navPlace, phonePushed, searchPages } from '@/lib/nav';
-import { otherChainRow } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
 import { railChains } from '@/lib/sidechains';
 import { storeSession } from '@/lib/token';
@@ -128,6 +127,8 @@ describe('nav lib', () => {
   it('shows the pushed tool pages over the whole phone screen', () => {
     expect(phonePushed('/censorship', null)).toBe(true);
     expect(phonePushed('/address-book', null)).toBe(true);
+    expect(phonePushed('/wallet/create', null)).toBe(true);
+    expect(phonePushed('/wallet', null)).toBe(false);
     expect(phonePushed('/sidechains', 'activation')).toBe(true);
     expect(phonePushed('/sidechains', null)).toBe(false);
     expect(phonePushed('/utxos', null)).toBe(false);
@@ -178,6 +179,7 @@ describe('nav lib', () => {
 
   it('splits the sidechains as the rail does, by slot, with only active slots as the others', () => {
     const names = (bs: { name: string }[]) => bs.map((b) => b.name);
+    expect(names(railChains([{ ...photon, downloaded: true }], '', new Set<number>()).yours)).toEqual(['photon']);
     const all = [zside, bitcoind, thunder, enforcer, bitnames, photon];
     const active = new Set([2, 9]);
     expect(names(railChains(all, '', active).yours)).toEqual(['thunder', 'zside']);
@@ -185,7 +187,7 @@ describe('nav lib', () => {
     expect(names(railChains(all, 'bitnames', active).yours)).toEqual(['bitnames', 'thunder', 'zside']);
     expect(railChains(all, 'bitnames', active).others).toEqual([]);
     expect(names(railChains(all, 'photon', active).yours)).toEqual(['thunder', 'zside', 'photon']);
-    expect(railChains(all, '', null).others).toEqual([]);
+    expect(names(railChains(all, '', null).others)).toEqual(['bitnames', 'photon']);
     expect(railChains(null, '', active)).toEqual({ yours: [], others: [] });
   });
 
@@ -277,96 +279,6 @@ describe('search', () => {
   });
 });
 
-describe('chain sheet row', () => {
-  const chain = (fields: {
-    downloadable?: boolean;
-    downloaded?: boolean;
-    initializing?: boolean;
-    running?: boolean;
-    connected?: boolean;
-  }) =>
-    create(BinaryStatusMsgSchema, { name: 'bitnames', chainLayer: 2, slot: 2, ...fields });
-
-  it('offers a download for a binary that is not downloaded', () => {
-    expect(otherChainRow(chain({ downloadable: true }))).toEqual({ detail: 'Slot 2 · Not downloaded', action: 'download' });
-    expect(otherChainRow(chain({}))).toEqual({ detail: 'Slot 2 · Not downloaded', action: null });
-  });
-
-  it('shows the live progress and no button while it downloads', () => {
-    expect(otherChainRow(chain({ downloadable: true }), { mbDownloaded: 42, mbTotal: 100 })).toEqual({
-      detail: 'Slot 2 · Downloading 42 %',
-      action: null,
-    });
-  });
-
-  it('offers a start for a downloaded binary that does not run', () => {
-    expect(otherChainRow(chain({ downloaded: true }))).toEqual({ detail: 'Slot 2 · Not running', action: 'start' });
-    expect(otherChainRow(chain({ downloaded: true, initializing: true })).action).toBeNull();
-  });
-
-  it('offers no button for a running binary', () => {
-    expect(otherChainRow(chain({ downloaded: true, running: true })).action).toBeNull();
-    expect(otherChainRow(chain({ downloaded: true, connected: true })).action).toBeNull();
-  });
-});
-
-describe('chain sheet actions', () => {
-  const calls: string[] = [];
-  const stopped = create(BinaryStatusMsgSchema, {
-    name: 'bitnames',
-    displayName: 'BitNames',
-    chainLayer: 2,
-    slot: 2,
-    downloaded: true,
-  });
-  const missing = create(BinaryStatusMsgSchema, {
-    name: 'bitassets',
-    displayName: 'BitAssets',
-    chainLayer: 2,
-    slot: 4,
-    downloadable: true,
-  });
-  const actionTransport = createRouterTransport(({ service }) => {
-    service(OrchestratorService, {
-      getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
-      async *watchBinaries() {
-        yield { binaries: [bitcoind, enforcer, thunder, stopped, missing] };
-        await new Promise(() => {});
-      },
-      downloadBinary: (req) => {
-        calls.push(`download ${req.name}`);
-        return {};
-      },
-      startBinary: (req) => {
-        calls.push(`start ${req.name}${req.forceBackend ? ' backend' : ''}`);
-        throw new ConnectError('bitwindowd is busy', Code.Unavailable);
-      },
-    });
-    service(DrivechainService, {
-      listSidechains: () => ({ sidechains: [{ slot: 2, title: 'BitNames' }, { slot: 4, title: 'BitAssets' }, { slot: 9, title: 'Thunder' }] }),
-    });
-    service(WalletManagerService, {
-      getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
-      listWallets: () => ({ wallets: [{ id: 'w1', name: 'wallet1' }], activeWalletId: 'w1' }),
-    });
-  });
-
-  it('downloads and starts a sidechain from its row, with the error in the row and the sheet open', async () => {
-    calls.length = 0;
-    renderShell('/', true, <p>page</p>, actionTransport);
-    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
-    const sheet = screen.getByRole('dialog', { name: 'Chains' });
-    expect(within(sheet).queryByRole('link', { name: /BitNames|BitAssets/ })).toBeNull();
-    fireEvent.click(await within(sheet).findByRole('button', { name: 'Download BitAssets' }));
-    await waitFor(() => expect(calls).toEqual(['download bitassets']));
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Start BitNames' }));
-    expect(await within(sheet).findByText(/bitwindowd is busy/)).toBeTruthy();
-    expect(calls).toEqual(['download bitassets', 'start bitnames backend']);
-    expect(screen.getByRole('dialog', { name: 'Chains' })).toBeTruthy();
-    expect(nav.push).not.toHaveBeenCalled();
-  });
-});
-
 describe('phone chain picker', () => {
   it('opens a sheet with L1 first, then your sidechains, the others, the wallet and the node', async () => {
     renderShell('/', true);
@@ -376,10 +288,8 @@ describe('phone chain picker', () => {
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
     expect(await within(sheet).findByText('BitNames')).toBeTruthy();
     const rows = within(sheet).getAllByRole('link');
-    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside']);
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside', '/chain?name=bitnames']);
     expect(within(sheet).queryByText('Photon')).toBeNull();
-    expect(within(sheet).getByText('Slot 9 · Running')).toBeTruthy();
-    expect(within(sheet).getByText('Slot 2 · Not downloaded')).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: /wallet1/ })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: /^Node/ })).toBeTruthy();
     expect(rows[0].getAttribute('aria-current')).toBe('page');

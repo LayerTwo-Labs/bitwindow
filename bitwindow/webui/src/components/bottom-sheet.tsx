@@ -2,6 +2,8 @@
 
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { RoundButton } from '@/components/modern/parts';
+import { cx } from '@/components/ui';
 import { SHEET_CLOSE_MS, SHEET_EASE, SHEET_OPEN_MS, SheetDrag, shouldClose } from '@/lib/sheet-drag';
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -17,10 +19,13 @@ const onListButton = (list: HTMLElement | null, target: EventTarget | null) =>
  */
 export function BottomSheet({
   title,
+  panelHead = true,
   onClose,
   children,
 }: {
   title: string;
+  /** False names the sheet for a screen reader only. True shows a close button and the title over the children. */
+  panelHead?: boolean;
   onClose: () => void;
   children: (close: () => void) => ReactNode;
 }) {
@@ -170,14 +175,14 @@ export function BottomSheet({
 
   return createPortal(
     <div ref={root} className="fixed inset-0 z-50 flex flex-col justify-end overscroll-none">
-      <div ref={scrim} aria-hidden className="absolute inset-0 bg-scrim/30" onMouseDown={() => close()} />
+      <div ref={scrim} aria-hidden className="absolute inset-0 bg-black/55 backdrop-blur-[6px]" onMouseDown={() => close()} />
       <div
         ref={sheet}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative flex max-h-[85vh] flex-col rounded-t-[24px] border border-b-0 border-line bg-surface pb-[calc(16px+env(safe-area-inset-bottom))] outline-none will-change-transform"
+        className="relative flex max-h-[calc(100dvh-32px-env(safe-area-inset-top))] flex-col rounded-t-[20px] bg-surface pb-[env(safe-area-inset-bottom)] outline-none will-change-transform"
         onDragStart={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           dragged.current = false;
@@ -230,18 +235,29 @@ export function BottomSheet({
           }
         }}
       >
-        <button
-          type="button"
-          aria-label="Close"
-          className="flex h-6 shrink-0 items-center justify-center"
-          onClick={close}
-        >
-          <span className="h-1 w-9 rounded-full bg-line" />
-        </button>
-        <h2 id={titleId} className="shrink-0 px-4 pb-2 text-[18px] font-semibold">
-          {title}
-        </h2>
-        <div ref={list} className="flex min-h-0 flex-col overflow-y-auto overscroll-none px-2">
+        {panelHead ? (
+          <div aria-hidden className="flex shrink-0 justify-center pt-2">
+            <span className="h-[5px] w-9 rounded-[3px] bg-line" />
+          </div>
+        ) : (
+          <button type="button" aria-label="Close" className="flex shrink-0 justify-center pt-2" onClick={close}>
+            <span className="h-[5px] w-9 rounded-[3px] bg-line" />
+          </button>
+        )}
+        {panelHead ? (
+          <div className="flex shrink-0 items-center px-5 py-4">
+            <RoundButton icon="x" label="Close" iconSize={16} onCard onClick={close} />
+            <h2 id={titleId} className="line-clamp-3 min-w-0 flex-1 px-3 text-center text-[18px] leading-[1.25] font-medium">
+              {title}
+            </h2>
+            <span className="size-11 shrink-0" />
+          </div>
+        ) : (
+          <h2 id={titleId} className="sr-only">
+            {title}
+          </h2>
+        )}
+        <div ref={list} className={cx('flex min-h-0 flex-col overflow-y-auto overscroll-none', panelHead ? 'px-5 pb-5' : 'px-5 py-3')}>
           {children(close)}
         </div>
       </div>
