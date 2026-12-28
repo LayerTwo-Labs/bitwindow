@@ -158,3 +158,8 @@ export class NodeWallet implements Wallet {
     return Math.max(minFeeRate, estimate.satPerVbyte);
   }
 }
+
+/** The node wallet as a `Wallet`, with its lock state read once. */
+export function connectNodeWallet(transports: NodeTransports): Promise<Wallet> {
+  return NodeWallet.connect(transports);
+}

@@ -7,7 +7,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
-import { BrowserWallet, InsufficientFunds, indexedDbDeviceKeys, thunderAddressText, Vault, type VaultDeps } from '@/lib/wallet';
+import {
+  createAccount,
+  InsufficientFunds,
+  indexedDbDeviceKeys,
+  signIn,
+  type VaultDeps,
+} from '@/lib/wallet';
+import { thunderAddressText } from '@/lib/wallet/browser-wallet';
 import { toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { aad, deriveKek, open } from '@/lib/wallet/crypto';
 import { l1Addresses, loadWalletCore } from '@/lib/wallet-core';
@@ -52,7 +59,7 @@ async function setup() {
     passkeys: auth,
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
   };
-  const vault = await Vault.createAccount(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
+  const vault = await createAccount(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
   const view = vault.wallets()[0];
   return { server, auth, deps, vault, view };
 }
@@ -96,10 +103,10 @@ const until = async (check: () => boolean) => {
 
 describe('browser wallet', () => {
   it('scans the gap, reads balances and gives the first unused address', async () => {
-    const { server, deps, vault, view } = await setup();
+    const { server, vault, view } = await setup();
     await fundL1(server, view.viewBytes, 0, 100_000n);
     await fundL1(server, view.viewBytes, 15, 5_000n);
-    const wallet = await BrowserWallet.open({ vault, walletId: view.id, transport: deps.transport });
+    const wallet = await vault.openWallet(view.id);
     try {
       expect(await wallet.balance('l1')).toEqual({ confirmedSats: 105_000n, pendingSats: 0n });
       expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 0n, pendingSats: 0n });
@@ -115,8 +122,8 @@ describe('browser wallet', () => {
   });
 
   it('reopens the Watch stream with more addresses when a new one gets used', async () => {
-    const { server, deps, vault, view } = await setup();
-    const wallet = await BrowserWallet.open({ vault, walletId: view.id, transport: deps.transport });
+    const { server, vault, view } = await setup();
+    const wallet = await vault.openWallet(view.id);
     try {
       const changes: number[] = [];
       wallet.subscribe(() => changes.push(1));
@@ -142,12 +149,12 @@ describe('browser wallet', () => {
   });
 
   it('sends on L1 and Thunder, deposits and withdraws, with one prompt each', async () => {
-    const { server, auth, deps, vault, view } = await setup();
+    const { server, auth, vault, view } = await setup();
     await fundL1(server, view.viewBytes, 0, 100_000n);
     await fundL1(server, view.viewBytes, 1, 100_000n);
     fundThunder(server, view.view.thunderAddresses[0], 50_000n, 1);
     fundThunder(server, view.view.thunderAddresses[1], 30_000n, 2);
-    const wallet = await BrowserWallet.open({ vault, walletId: view.id, transport: deps.transport });
+    const wallet = await vault.openWallet(view.id);
     try {
       const preview = await wallet.previewSend('l1', otherL1, 25_000n, 1);
       expect(preview.totalSats).toBe(25_000n + preview.feeSats);
@@ -193,7 +200,7 @@ describe('browser wallet', () => {
     fundThunder(server, view.view.thunderAddresses[0], 50_000n, 1);
     const made = await vault.createWallet({ name: 'New', network: 'signet' });
     const words = await vault.revealMnemonic(made.id);
-    const wallet = await BrowserWallet.open({ vault, walletId: view.id, transport: deps.transport });
+    const wallet = await vault.openWallet(view.id);
     try {
       await wallet.send('l1', otherL1, 25_000n, 1);
       await wallet.send('thunder', thunderAddressText(new Uint8Array(20).fill(9)), 10_000n);
@@ -202,7 +209,7 @@ describe('browser wallet', () => {
       wallet.close();
     }
     await vault.addPasskey('Phone');
-    await Vault.signIn({ ...deps, transport: deps.transport });
+    await signIn({ ...deps, transport: deps.transport });
 
     const secrets: Uint8Array[] = [];
     for (const phrase of [mnemonic, words]) {
