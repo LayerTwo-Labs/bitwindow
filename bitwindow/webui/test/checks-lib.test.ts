@@ -4,15 +4,15 @@ import { ChequeSchema, PreviewSweepResponseSchema } from '@/gen/wallet/v1/wallet
 import {
   checkAmount,
   checkMissingSats,
-  checkStatusLabel,
-  checkStatusTone,
-  checkTableStatus,
+  checkDay,
+  checkStatus,
   explorerAddressUrl,
   explorerBlockUrl,
   explorerTxUrl,
   formatCheckDate,
   fundProblem,
   holdsCoins,
+  needsFunds,
   serialQueue,
   sweepProblem,
 } from '@/lib/checks';
@@ -41,14 +41,8 @@ describe('check status', () => {
     const partly = cheque({ fundedTxids: ['a'], actualAmountSats: 40_000n, onCheckSats: 40_000n });
     const funded = cheque({ fundedTxids: ['a'], funded: true, actualAmountSats: 100_000n, onCheckSats: 100_000n });
     const swept = cheque({ fundedTxids: ['a'], funded: true, sweptTxid: 'b' });
-    expect([awaiting, partly, funded, swept].map(checkStatusLabel)).toEqual([
-      'Awaiting funding',
-      'Partially Funded',
-      'Funded',
-      'Swept',
-    ]);
-    expect(checkTableStatus(awaiting)).toBe('Unfunded');
-    expect([awaiting, funded, swept].map(checkStatusTone)).toEqual(['warning', 'success', 'neutral']);
+    expect([awaiting, partly, funded, swept].map(checkStatus)).toEqual(['Unfunded', 'Partly funded', 'Funded', 'Swept']);
+    expect([awaiting, partly, funded, swept].map(needsFunds)).toEqual([true, true, false, false]);
     expect(checkMissingSats(partly)).toBe(60_000n);
     expect(checkMissingSats(funded)).toBe(0n);
   });
@@ -57,6 +51,13 @@ describe('check status', () => {
     expect(holdsCoins(cheque({ onCheckSats: 5n }))).toBe(true);
     expect(holdsCoins(cheque({ onCheckSats: 0n }))).toBe(false);
     expect(holdsCoins(cheque({ onCheckSats: 5n, sweptTxid: 'b' }))).toBe(false);
+  });
+});
+
+describe('checkDay', () => {
+  it('gives the day of the check, or null for an unset time', () => {
+    expect(checkDay(cheque())).toBeNull();
+    expect(checkDay(cheque({ createdAt: { seconds: BigInt(new Date(2026, 11, 12, 12).getTime() / 1000) } }))).toBe('12 Dec');
   });
 });
 

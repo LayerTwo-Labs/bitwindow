@@ -9,6 +9,7 @@ import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type Cheque, ChequeSchema, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { UnspentOutputSchema, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { notifications } from '@/lib/notifications';
 import { RpcProvider } from '@/lib/rpc';
 
 const replace = vi.fn();
@@ -181,98 +182,94 @@ function renderPage(start: Cheque[]) {
 }
 
 function openChecks() {
-  return screen.findByRole('table', { name: 'Your Checks' });
+  return screen.findByRole('list', { name: 'Your Checks' });
 }
 
-function panel() {
-  return screen.getByRole('heading', { name: /Check for/ }).closest('section') as HTMLElement;
+function panel(name = 'Check') {
+  return screen.getByRole('region', { name });
 }
 
-async function revealKey() {
-  fireEvent.click(screen.getByText('Funded'));
-  await waitFor(() => panel());
-  fireEvent.click(within(panel()).getByRole('button', { name: 'Show Private Key' }));
-  await screen.findByText(checkKey);
+function rowOf(status: RegExp) {
+  return within(screen.getByRole('list', { name: 'Your Checks' })).getByRole('button', { name: status });
 }
 
-function dialog() {
-  return screen.getByRole('dialog');
+function toasts() {
+  return notifications.snapshot().toasts.map((t) => t.title);
 }
 
 describe('Checks', () => {
   it('lists the checks', async () => {
     const fake = renderPage([awaiting, funded]);
     await openChecks();
-    expect(screen.getByText('Unfunded')).toBeTruthy();
+    expect(rowOf(/Unfunded/)).toBeTruthy();
+    expect(rowOf(/Funded ·/)).toBeTruthy();
     const lists = fake.calls.filter((c) => c.method === 'listChequeStates');
     expect(lists[0].request.scan).toBe(true);
   });
 
-  it('shows how checks work when the wallet has none', async () => {
+  it('says what checks are when the wallet has none', async () => {
     renderPage([]);
-    expect(await screen.findByText('Send coins without Internet')).toBeTruthy();
-    expect(screen.getByText('How It Works')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Create Your First Check' })).toBeTruthy();
+    expect(
+      await screen.findByText('Checks let you transfer eCash to anyone. The recipient can cash a check later.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Write a Check' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cash a Check' })).toBeTruthy();
   });
 
-  it('creates a check after a failure and shows its address to fund', async () => {
+  it('writes a check after a failure and shows its address to fund', async () => {
     const fake = renderPage([]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Create Your First Check' }));
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Create' }));
-    expect(await within(dialog()).findByText('Please enter an amount')).toBeTruthy();
-    fireEvent.change(within(dialog()).getByLabelText('How much should the check be for?'), {
-      target: { value: '0.000001' },
-    });
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Create' }));
-    expect(await within(dialog()).findByText('Please enter a valid amount')).toBeTruthy();
-    fireEvent.change(within(dialog()).getByLabelText('How much should the check be for?'), {
-      target: { value: '0.001' },
-    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a Check' }));
+    const write = () => panel('Write a Check');
+    fireEvent.click(within(write()).getByRole('button', { name: 'Create' }));
+    expect(await within(write()).findByText('Please enter an amount')).toBeTruthy();
+    fireEvent.change(within(write()).getByLabelText('Amount'), { target: { value: '0.000001' } });
+    fireEvent.click(within(write()).getByRole('button', { name: 'Create' }));
+    expect(await within(write()).findByText('Please enter a valid amount')).toBeTruthy();
+    fireEvent.change(within(write()).getByLabelText('Amount'), { target: { value: '0.001' } });
     failNext = true;
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Create' }));
-    expect(await within(dialog()).findByText('wallet is locked')).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Create' }));
-    expect(await screen.findByRole('heading', { name: /Check for 0\.0010,0000/ })).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getAllByText('bcrt1qnew10')).toHaveLength(3);
-    expect(screen.getByRole('img', { name: 'QR code' })).toBeTruthy();
+    fireEvent.click(within(write()).getByRole('button', { name: 'Create' }));
+    expect(await within(write()).findByText('Wallet is locked')).toBeTruthy();
+    fireEvent.click(within(write()).getByRole('button', { name: 'Create' }));
+    await waitFor(() => panel());
+    expect(within(panel()).getByText('0.0010,0000 ECX')).toBeTruthy();
+    expect(within(panel()).getByRole('img', { name: 'QR code' })).toBeTruthy();
+    expect(within(panel()).getByText('bcrt1qnew10')).toBeTruthy();
     const created = fake.calls.filter((c) => c.method === 'createCheque');
     expect(created.map((c) => c.request.expectedAmountSats)).toEqual([100_000n, 100_000n]);
-    await waitFor(() => expect(screen.getByText('To the check')).toBeTruthy());
+    await waitFor(() => expect(within(panel()).getByText('0.0010,0420 ECX')).toBeTruthy());
     expect(fake.calls.find((c) => c.method === 'previewSend')?.request.destinations).toEqual({ bcrt1qnew10: 100_000n });
   });
 
   it('funds a check with the coins of the preview', async () => {
     const fake = renderPage([awaiting]);
     await openChecks();
-    fireEvent.click(screen.getByText('Unfunded'));
-    await screen.findByText('From your wallet');
+    fireEvent.click(rowOf(/Unfunded/));
+    await within(panel()).findByText('0.0010,0420 ECX');
     failNext = true;
     fireEvent.click(within(panel()).getByRole('button', { name: 'Fund with Wallet' }));
     expect(await within(panel()).findByText('Failed to fund check: wallet is locked')).toBeTruthy();
-    await within(panel()).findByText('From your wallet');
-    expect(within(panel()).getByText('Failed to fund check: wallet is locked')).toBeTruthy();
+    await within(panel()).findByText('0.0010,0420 ECX');
     fireEvent.click(within(panel()).getByRole('button', { name: 'Fund with Wallet' }));
-    expect(await screen.findByText(/Transaction sent\. TXID/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Check' })).toBeNull());
     const sent = fake.calls.filter((c) => c.method === 'sendTransaction').at(-1);
     expect(sent?.request.destinations).toEqual({ bcrt1qawaiting: 100_000n });
     expect(sent?.request.feeRateSatPerVbyte).toBe(3);
     expect((sent?.request.requiredInputs as { txid: string }[])[0].txid).toBe('cc'.repeat(32));
   });
 
-  it('shows the key of a funded check and forgets it when the page closes', async () => {
+  it('shows the key of a funded check only on request and forgets it when the page closes', async () => {
     const fake = renderPage([funded]);
     await openChecks();
-    fireEvent.click(screen.getByText('Funded'));
-    await waitFor(() => panel());
-    expect(document.body.textContent).not.toContain(checkKey);
     failNext = true;
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Show Private Key' }));
+    fireEvent.click(rowOf(/Funded/));
     expect(await within(panel()).findByText('Failed to read the private key: wallet is locked')).toBeTruthy();
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Sweep to Wallet' }));
+    await within(panel()).findByRole('button', { name: 'Show Private Key' });
+    expect(document.body.textContent).not.toContain(checkKey);
     fireEvent.click(within(panel()).getByRole('button', { name: 'Show Private Key' }));
-    expect(await screen.findByText(checkKey)).toBeTruthy();
-    expect(await screen.findByText('You receive')).toBeTruthy();
+    expect(within(panel('Private Key')).getByText(checkKey)).toBeTruthy();
+    fireEvent.click(within(panel('Private Key')).getByRole('button', { name: 'Back' }));
+    expect(await within(panel()).findByText('0.0004,9700 ECX')).toBeTruthy();
     expect(fake.calls.filter((c) => c.method === 'getChequePrivateKey')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
     expect(document.body.textContent).not.toContain(checkKey);
@@ -285,20 +282,15 @@ describe('Checks', () => {
         .getAll()
         .map((q) => q.state.data) ?? [];
     expect(JSON.stringify(cached, (_k, v) => (typeof v === 'bigint' ? `${v}` : v))).not.toContain(checkKey);
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
-    await openChecks();
-    fireEvent.click(screen.getByText('Funded'));
-    expect(await within(panel()).findByRole('button', { name: 'Show Private Key' })).toBeTruthy();
-    expect(document.body.textContent).not.toContain(checkKey);
   });
 
   it('sweeps an own check to the wallet', async () => {
     const fake = renderPage([funded]);
     await openChecks();
-    await revealKey();
-    await screen.findByText('You receive');
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Sweep Check to Wallet' }));
-    expect(await screen.findByText(`Check swept! TXID: ${'ab'.repeat(5)}...`)).toBeTruthy();
+    fireEvent.click(rowOf(/Funded/));
+    await within(panel()).findByText('0.0004,9700 ECX');
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Sweep to Wallet' }));
+    await waitFor(() => expect(toasts()).toContain(`Check swept! TXID: ${'ab'.repeat(5)}...`));
     const sweep = fake.calls.find((c) => c.method === 'sweepCheque');
     expect(sweep?.request).toMatchObject({
       privateKeyWif: checkKey,
@@ -310,52 +302,51 @@ describe('Checks', () => {
   it('cashes a check one time and refuses the second time', async () => {
     renderPage([awaiting]);
     await openChecks();
-    fireEvent.click(screen.getByRole('button', { name: 'Cash Check' }));
-    fireEvent.change(within(dialog()).getByPlaceholderText('Private key (WIF format)'), {
-      target: { value: foreignKey },
-    });
-    expect(await within(dialog()).findByText('You receive:')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cash a Check' }));
+    const cash = () => panel('Cash a Check');
+    fireEvent.change(within(cash()).getByPlaceholderText('Private key (WIF format)'), { target: { value: foreignKey } });
+    expect(await within(cash()).findByText('0.0004,9700 ECX')).toBeTruthy();
     failNext = true;
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cash Check' }));
-    expect(await within(dialog()).findByText('Failed to cash check: wallet is locked')).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cash Check' }));
-    expect(await screen.findByText('Your Check was Cashed')).toBeTruthy();
-    expect(within(dialog()).getByText('0.0004,9700 ECX')).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Done' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cash Check' }));
-    fireEvent.change(within(dialog()).getByPlaceholderText('Private key (WIF format)'), {
-      target: { value: foreignKey },
-    });
-    expect(await within(dialog()).findByText('This key holds no coins.')).toBeTruthy();
-    expect(within(dialog()).getByRole('button', { name: 'Cash Check' })).toHaveProperty('disabled', true);
+    fireEvent.click(within(cash()).getByRole('button', { name: 'Cash Check' }));
+    expect(await within(cash()).findByText('Failed to cash check: wallet is locked')).toBeTruthy();
+    await waitFor(() => expect(within(cash()).getByRole('button', { name: 'Cash Check' })).toHaveProperty('disabled', false));
+    fireEvent.click(within(cash()).getByRole('button', { name: 'Cash Check' }));
+    expect(await within(cash()).findByText('Your Check Was Cashed')).toBeTruthy();
+    expect(within(cash()).getByText('0.0004,9700 ECX')).toBeTruthy();
+    fireEvent.click(within(cash()).getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cash a Check' }));
+    fireEvent.change(within(cash()).getByPlaceholderText('Private key (WIF format)'), { target: { value: foreignKey } });
+    expect(await within(cash()).findByText('This key holds no coins.')).toBeTruthy();
+    expect(within(cash()).getByRole('button', { name: 'Cash Check' })).toHaveProperty('disabled', true);
   });
 
   it('refuses to delete a funded check and deletes an empty one', async () => {
     const fake = renderPage([awaiting, funded]);
     await openChecks();
-    const rowOf = (status: string) => screen.getByText(status).closest('[role="row"]') as HTMLElement;
-    fireEvent.click(within(rowOf('Funded')).getByRole('button', { name: 'Row menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-    expect(await screen.findByText('Cannot delete funded check. Sweep the funds first.')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(within(rowOf('Unfunded')).getByRole('button', { name: 'Row menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    fireEvent.click(rowOf(/Funded ·/));
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Delete' }));
+    expect(toasts()).toContain('Cannot delete funded check. Sweep the funds first.');
+    expect(screen.queryByRole('region', { name: 'Delete Check' })).toBeNull();
+    fireEvent.click(rowOf(/Unfunded/));
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Delete' }));
+    const ask = () => panel('Delete Check');
     expect(
-      within(dialog()).getByText('Make sure you have backed up the private key if funds were sent to this address.'),
+      within(ask()).getByText('Make sure you have backed up the private key if funds were sent to this address.'),
     ).toBeTruthy();
     failNext = true;
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete' }));
-    expect(await within(dialog()).findByText('Could not delete the check: wallet is locked')).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText('Check deleted successfully')).toBeTruthy();
-    expect(screen.queryByText('Unfunded')).toBeNull();
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Delete' }));
+    expect(await within(ask()).findByText('Could not delete the check: wallet is locked')).toBeTruthy();
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(toasts()).toContain('Check deleted successfully'));
+    expect(screen.queryByRole('region', { name: 'Delete Check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Unfunded/ })).toBeNull();
     expect(fake.calls.filter((c) => c.method === 'deleteCheque').map((c) => c.request.id)).toEqual([1n, 1n]);
   });
 
-  it('opens Create Check from the Write a Check link and drops the flag', async () => {
+  it('opens Write a Check from the link and drops the flag', async () => {
     search = new URLSearchParams('create=1');
     renderPage([awaiting]);
-    expect(await screen.findByRole('dialog', { name: 'Create Check' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Write a Check' })).toBeTruthy();
     expect(replace).toHaveBeenCalledWith('/checks');
   });
 
@@ -370,7 +361,7 @@ describe('Checks', () => {
         true,
         false,
       ]);
-      } finally {
+    } finally {
       vi.useRealTimers();
     }
   });
