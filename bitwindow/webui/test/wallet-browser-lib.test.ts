@@ -144,12 +144,13 @@ describe('browser wallet', () => {
   it('sends on L1 and Thunder, deposits and withdraws, with one prompt each', async () => {
     const { server, auth, deps, vault, view } = await setup();
     await fundL1(server, view.viewBytes, 0, 100_000n);
+    await fundL1(server, view.viewBytes, 1, 100_000n);
     fundThunder(server, view.view.thunderAddresses[0], 50_000n, 1);
+    fundThunder(server, view.view.thunderAddresses[1], 30_000n, 2);
     const wallet = await BrowserWallet.open({ vault, walletId: view.id, transport: deps.transport });
     try {
       const preview = await wallet.previewSend('l1', otherL1, 25_000n, 1);
       expect(preview.totalSats).toBe(25_000n + preview.feeSats);
-      expect(preview.changeSats + preview.totalSats).toBe(100_000n);
 
       let prompts = auth.prompts;
       const txid = await wallet.send('l1', otherL1, 25_000n);
@@ -161,6 +162,7 @@ describe('browser wallet', () => {
       expect(deposit.totalSats).toBe(40_000n + deposit.feeSats);
       await wallet.depositToSidechain(9, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1);
       expect(server.broadcasts).toHaveLength(2);
+      await expect(wallet.send('l1', otherL1, 25_000n, 1)).rejects.toThrow();
 
       const thunderTo = thunderAddressText(new Uint8Array(20).fill(9));
       expect(await wallet.previewSend('thunder', thunderTo, 10_000n)).toEqual({
@@ -176,7 +178,7 @@ describe('browser wallet', () => {
 
       await wallet.withdrawFromSidechain('thunder', otherL1, 20_000n, 1000n, 1000n);
       expect(server.broadcasts.at(-1)?.chain).toBe(Chain.THUNDER);
-      await expect(wallet.send('thunder', thunderTo, 60_000n)).rejects.toThrow(InsufficientFunds);
+      await expect(wallet.send('thunder', thunderTo, 1_000n)).rejects.toThrow(InsufficientFunds);
 
       const signature = await wallet.signMessage('l1', l1Addresses(view.viewBytes, false, 0, 1)[0].address, 'hi');
       expect(signature.length).toBeGreaterThan(80);

@@ -51,6 +51,7 @@ const chainOf = (branch: Branch) => (branch === 'thunder' ? Chain.THUNDER : Chai
 const chainId = (chain: Chain): ChainId => (chain === Chain.THUNDER ? 'thunder' : 'l1');
 const toChain = (chain: ChainId) => (chain === 'thunder' ? Chain.THUNDER : Chain.L1);
 const addressKey = (chain: Chain, value: Uint8Array) => `${chain}:${toHex(value)}`;
+const outputKey = (chain: Chain, txid: Uint8Array, vout: number) => `${chain}:${toHex(txid)}:${vout}`;
 
 /** Hex txid in display order. L1 txids reverse; Thunder txids do not. */
 export function txidHex(chain: Chain, txid: Uint8Array): string {
@@ -116,6 +117,8 @@ export class BrowserWallet implements Wallet {
   private readonly listeners = new Set<WalletListener>();
   private chains = new Map<Chain, ChainState>();
   private used = new Set<string>();
+  /** Outputs this wallet spent in a broadcast that the server state does not show yet. */
+  private sent = new Set<string>();
   private closed = false;
   private abort: AbortController | undefined;
 
@@ -185,7 +188,7 @@ export class BrowserWallet implements Wallet {
 
   async previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview> {
     if (chain === 'thunder') {
-      const coins = this.thunderCoins(amountSats + sideFeeSats);
+      const { coins } = this.thunderCoins(amountSats + sideFeeSats);
       const inSats = sum(coins.map((c) => c.valueSats));
       return { feeSats: sideFeeSats, totalSats: amountSats + sideFeeSats, changeSats: inSats - amountSats - sideFeeSats };
     }
@@ -195,12 +198,12 @@ export class BrowserWallet implements Wallet {
   async send(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<string> {
     if (chain === 'thunder') {
       const recipient = parseThunderAddress(to);
-      const coins = this.thunderCoins(amountSats + sideFeeSats);
+      const { coins, keys } = this.thunderCoins(amountSats + sideFeeSats);
       const change = this.firstUnused('thunder').value;
       const raw = await this.options.vault.withSeed(this.wallet.id, (seed) =>
         thunderTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], sideFeeSats, change),
       );
-      return this.broadcast(Chain.THUNDER, raw);
+      return this.broadcast(Chain.THUNDER, raw, keys);
     }
     return this.signAndBroadcast(await this.buildSend(to, amountSats, feeRateSatVb));
   }
@@ -220,7 +223,7 @@ export class BrowserWallet implements Wallet {
     feeSats: bigint,
     mainchainFeeSats: bigint,
   ): Promise<string> {
-    const coins = this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
+    const { coins, keys } = this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
     const changeAddress = this.firstUnused('thunder').value;
     const raw = await this.options.vault.withSeed(this.wallet.id, (seed) =>
       thunderWithdrawal(seed, this.network, coins, {
@@ -231,7 +234,7 @@ export class BrowserWallet implements Wallet {
         changeAddress,
       }),
     );
-    return this.broadcast(Chain.THUNDER, raw);
+    return this.broadcast(Chain.THUNDER, raw, keys);
   }
 
   async signMessage(chain: ChainId, address: string, message: string): Promise<string> {
@@ -341,6 +344,20 @@ export class BrowserWallet implements Wallet {
         break;
       }
     }
+    this.dropSeenSends();
+  }
+
+  private dropSeenSends(): void {
+    const unspent = new Set(
+      [...this.chains.values()].flatMap((c) =>
+        c.utxos.filter((u) => u.spentTxid.length === 0).map((u) => outputKey(c.chain, u.txid, u.vout)),
+      ),
+    );
+    for (const key of this.sent) {
+      if (!unspent.has(key)) {
+        this.sent.delete(key);
+      }
+    }
   }
 
   private notify(err?: Error): void {
@@ -388,7 +405,9 @@ export class BrowserWallet implements Wallet {
   }
 
   private spendable(chain: Chain): Utxo[] {
-    return (this.chains.get(chain)?.utxos ?? []).filter((u) => u.spentTxid.length === 0);
+    return (this.chains.get(chain)?.utxos ?? []).filter(
+      (u) => u.spentTxid.length === 0 && !this.sent.has(outputKey(chain, u.txid, u.vout)),
+    );
   }
 
   private ownAddress(utxo: Utxo): WalletAddress {
@@ -407,26 +426,26 @@ export class BrowserWallet implements Wallet {
   }
 
   /** The largest Thunder coins until they pay `neededSats`. */
-  private thunderCoins(neededSats: bigint): ThunderUtxo[] {
-    const coins = this.spendable(Chain.THUNDER)
-      .map((u) => {
-        const a = this.ownAddress(u);
-        return { outpoint: thunderOutPoint(u), address: a.value, valueSats: u.valueSats, addressIndex: a.index };
-      })
-      .sort((a, b) => (a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0));
-    const picked: ThunderUtxo[] = [];
+  private thunderCoins(neededSats: bigint): { coins: ThunderUtxo[]; keys: string[] } {
+    const utxos = this.spendable(Chain.THUNDER).sort((a, b) =>
+      a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0,
+    );
+    const coins: ThunderUtxo[] = [];
+    const keys: string[] = [];
     let total = 0n;
-    for (const coin of coins) {
+    for (const u of utxos) {
       if (total >= neededSats) {
         break;
       }
-      picked.push(coin);
-      total += coin.valueSats;
+      const a = this.ownAddress(u);
+      coins.push({ outpoint: thunderOutPoint(u), address: a.value, valueSats: u.valueSats, addressIndex: a.index });
+      keys.push(outputKey(Chain.THUNDER, u.txid, u.vout));
+      total += u.valueSats;
     }
     if (total < neededSats) {
       throw new InsufficientFunds(neededSats, total);
     }
-    return picked;
+    return { coins, keys };
   }
 
   private async feeRate(feeRateSatVb?: number): Promise<number> {
@@ -468,10 +487,18 @@ export class BrowserWallet implements Wallet {
     const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
     const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
     const raw = await this.options.vault.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
-    return this.broadcast(Chain.L1, raw);
+    return this.broadcast(
+      Chain.L1,
+      raw,
+      built.preview.inputs.map((i) => outputKey(Chain.L1, i.txid, i.vout)),
+    );
   }
 
-  private async broadcast(chain: Chain, raw: Uint8Array): Promise<string> {
-    return txidHex(chain, (await this.chain.broadcast({ chain, raw })).txid);
+  private async broadcast(chain: Chain, raw: Uint8Array, inputs: string[]): Promise<string> {
+    const txid = (await this.chain.broadcast({ chain, raw })).txid;
+    for (const key of inputs) {
+      this.sent.add(key);
+    }
+    return txidHex(chain, txid);
   }
 }
