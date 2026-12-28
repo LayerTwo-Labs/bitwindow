@@ -6,27 +6,26 @@ import { ActivityCard, useL1Activity } from '@/components/activity-card';
 import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsSection } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
-import { Dialog } from '@/components/dialog';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { useGetCoins } from '@/components/faucet';
 import { GraffitiCard } from '@/components/graffiti';
 import { HomePanelsProvider, topicsPanel, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { HomeStatCards, LatestBlocksPanel, MempoolPanel } from '@/components/home-stats';
-import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
 import { MempoolCard } from '@/components/mempool-card';
 import { useMiningStore } from '@/components/mining-store';
 import { Hero } from '@/components/modern/hero';
 import { Icon } from '@/components/modern/icon';
-import { Columns } from '@/components/modern/page';
-import { Action, ActionRow, Card, Row as ModernRow } from '@/components/modern/parts';
+import { Columns, Panel } from '@/components/modern/page';
+import { Action, ActionRow, Button, Card, GroupTitle, Row as ModernRow, PillTabs } from '@/components/modern/parts';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
 import { useMoney } from '@/components/news-parts';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
+import { errorText } from '@/components/l1-overview';
 import { useActivity } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
 import { SidechainsCompact } from '@/components/sidechains';
-import { Button, cx, InlineError } from '@/components/ui';
+import { cx } from '@/components/ui';
 import { useWalletPanels } from '@/components/wallet-receipt';
 import {
   addWidget,
@@ -46,8 +45,10 @@ import {
   type WidgetSize,
   widgetGroups,
 } from '@/lib/homepage';
+import { useElementSize } from '@/lib/element-size';
 import { walletPath } from '@/lib/l1';
 import { drivechainPath } from '@/lib/nav';
+import { notifications } from '@/lib/notifications';
 import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { formatUsd } from '@/lib/price';
@@ -128,14 +129,16 @@ function HomepageWidget({ id, size }: { id: string; size: WidgetSize }) {
 }
 
 function DrivechainWidget() {
+  const router = useRouter();
   const panels = useHomePanels();
+  const network = useNetwork();
   const { ticker } = useMoney();
   return (
     <DrivechainActivitySection
       slot={null}
       ticker={ticker}
       onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
-      onSeeAll={null}
+      onSeeAll={sidechainsOnNetwork(network.id) ? () => router.push(drivechainPath) : null}
     />
   );
 }
@@ -148,20 +151,17 @@ function Preview({ id, size }: { id: string; size: WidgetSize }) {
   );
 }
 
-function RoundBadge({ icon, light, label, onClick }: { icon: ReactNode; light?: boolean; label?: string; onClick?: () => void }) {
-  const look = cx('flex size-6 items-center justify-center rounded-full', light ? 'bg-sunken text-ink' : 'bg-ink text-surface');
-  if (!onClick) {
-    return <span className={cx('absolute -top-2 -left-2', look)}>{icon}</span>;
-  }
+/** The round remove badge on the corner of a widget in edit mode. */
+function RemoveBadge({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       aria-label={label}
       data-no-drag
       onClick={onClick}
-      className={cx('absolute -top-2 -left-2 z-10 before:absolute before:-inset-2.5 before:content-[""]', look)}
+      className='absolute -top-3.5 -left-3.5 z-10 flex size-6 items-center justify-center rounded-full bg-ink text-surface before:absolute before:-inset-2.5 before:content-[""]'
     >
-      {icon}
+      <Icon name="minus" size={14} />
     </button>
   );
 }
@@ -187,18 +187,19 @@ export function useHomepage(): WidgetConfig[] {
 export function HomepageView({
   draft,
   onDraft,
+  onAddWidget,
   header,
   footer,
 }: {
   draft: WidgetConfig[] | null;
   onDraft: (draft: WidgetConfig[] | null) => void;
+  /** Opens the widget library. */
+  onAddWidget: () => void;
   header?: ReactNode;
   footer?: ReactNode;
 }) {
   const phone = usePhone();
   const saved = useHomepage();
-  const [library, setLibrary] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const grab = useRef({ x: 0, y: 0, width: 0 });
@@ -264,10 +265,9 @@ export function HomepageView({
     try {
       storeHomepage(draft);
     } catch (e) {
-      setSaveError(`Could not save the homepage: ${e instanceof Error ? e.message : String(e)}`);
+      notifications.add({ title: `Could not save the homepage: ${errorText(e)}`, content: '', kind: 'error' });
       return;
     }
-    setSaveError(null);
     onDraft(null);
   };
 
@@ -293,41 +293,29 @@ export function HomepageView({
 
   return (
     <div className="flex flex-col gap-4">
-      {!draft && header}
+      {draft ? <div /> : header}
       {rows.map((entries) => (
         <Row key={entries.map((e) => e.info.id).join('+')} entries={entries} render={render} />
       ))}
       {!draft && footer}
       {draft && (
-        <div className="sticky -bottom-3 z-20 -mx-3 -mb-3 flex shrink-0 flex-col gap-2 border-t border-line bg-canvas px-3 py-2.5">
-          {saveError && <InlineError>{saveError}</InlineError>}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setLibrary(true)}>
-              Add Widget
-            </Button>
-            <Button onClick={done}>Done</Button>
-          </div>
+        <div className="sticky bottom-0 z-20 -mt-4 bg-canvas py-4">
+          <Card>
+            <div className="flex gap-2 [&>*]:flex-1">
+              <Button label="Add Widget" secondary onClick={onAddWidget} />
+              <Button label="Done" onClick={done} />
+            </div>
+          </Card>
         </div>
       )}
       {draggedEntry && (
         <div
           ref={feedback}
           inert
-          className="pointer-events-none fixed top-0 left-0 z-50 grid origin-top-left rounded-card shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+          className="pointer-events-none fixed top-0 left-0 z-50 grid origin-top-left rounded-[20px] shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
         >
           <HomepageWidget id={draggedEntry.info.id} size={draggedEntry.size} />
         </div>
-      )}
-      {library && draft && (
-        <WidgetLibrary
-          widgets={draft}
-          phone={phone}
-          onAdd={(id, size) => {
-            onDraft(addWidget(draft, id, size));
-            setLibrary(false);
-          }}
-          onClose={() => setLibrary(false)}
-        />
       )}
     </div>
   );
@@ -407,169 +395,116 @@ function EditableCell({
         {children}
       </div>
       {dragging ? (
-        <div className="absolute inset-0 rounded-card bg-sunken" />
+        <div className="absolute inset-0 rounded-[12px] bg-sunken" />
       ) : (
         <>
-          <div className="pointer-events-none absolute inset-0 rounded-card border border-dashed border-ink-2" />
-          <RoundBadge icon={<MinusIcon size={14} />} label={`Remove ${info.name}`} onClick={onRemove} />
+          <DashedOutline />
+          <RemoveBadge label={`Remove ${info.name}`} onClick={onRemove} />
         </>
       )}
     </div>
   );
 }
 
-/** Lists every widget of the catalog. A pick opens the size dialog. */
-function WidgetLibrary({
+/** The dashed frame of a widget in edit mode, 6 px out of the widget. */
+function DashedOutline() {
+  return (
+    <svg aria-hidden="true" className="pointer-events-none absolute -inset-1.5 size-[calc(100%+12px)] overflow-visible text-ink-2">
+      <rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc(100% - 1px)" rx="25.5" fill="none" stroke="currentColor" strokeDasharray="6 4" />
+    </svg>
+  );
+}
+
+/** A preview of a widget at the width of the page, scaled down to the width of its box. */
+function ScaledPreview({ id, size }: { id: string; size: WidgetSize }) {
+  const [box, { width }] = useElementSize<HTMLDivElement>();
+  const [inner, { height }] = useElementSize<HTMLDivElement>();
+  const natural = size === 'half' ? 560 : 1120;
+  const scale = width > 0 ? Math.min(1, width / natural) : 0;
+  return (
+    <div ref={box} className="overflow-hidden" style={{ height: height * scale }}>
+      <div ref={inner} className="origin-top-left" style={{ width: natural, transform: `scale(${scale})` }}>
+        <Preview id={id} size={size} />
+      </div>
+    </div>
+  );
+}
+
+/** The panel that adds a widget to the homepage, or changes its size. A pick opens the size step. */
+export function WidgetLibraryPanel({
   widgets,
-  phone,
   onAdd,
   onClose,
 }: {
   widgets: WidgetConfig[];
-  phone: boolean;
   onAdd: (id: string, size: WidgetSize) => void;
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<WidgetInfo | null>(null);
-  const canPick = (info: WidgetInfo) => currentSize(widgets, info) === null || info.sizes.length > 1;
-
-  const cell = (info: WidgetInfo) => {
-    const onHomepage = currentSize(widgets, info) !== null;
+  if (picked) {
     return (
-      <button
-        key={info.id}
-        type="button"
-        aria-label={info.name}
-        disabled={!canPick(info)}
-        onClick={() => setPicked(info)}
-        className="relative block min-w-0 text-left enabled:cursor-pointer"
-      >
-        <div className={cx(onHomepage && 'opacity-45')}>
-          <Preview id={info.id} size={info.sizes[info.sizes.length - 1]} />
-        </div>
-        <RoundBadge icon={onHomepage ? <CheckIcon size={14} /> : <PlusIcon size={14} />} light={onHomepage} />
-      </button>
+      <WidgetSizePanel
+        info={picked}
+        current={currentSize(widgets, picked)}
+        onPick={(size) => onAdd(picked.id, size)}
+        onBack={() => setPicked(null)}
+      />
     );
-  };
-
-  const phoneRow = (info: WidgetInfo) => {
-    const onHomepage = currentSize(widgets, info) !== null;
-    return (
-      <button
-        key={info.id}
-        type="button"
-        disabled={!canPick(info)}
-        onClick={() => setPicked(info)}
-        className="flex min-h-11 items-center gap-3 border-b border-sunken py-3 text-left last:border-b-0"
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[13px] font-semibold">{info.name}</span>
-          {info.subtitle && <span className="text-[12px] text-ink-2">{info.subtitle}</span>}
-        </span>
-        {onHomepage ? <CheckIcon size={14} className="text-ink-2" /> : <PlusIcon size={14} className="text-ink-2" />}
-      </button>
-    );
-  };
-
-  const desktopRows = (infos: WidgetInfo[]) => {
-    const rows: ReactNode[] = [];
-    let waiting: WidgetInfo | null = null;
-    const flush = (second: WidgetInfo | null) => {
-      if (!waiting) {
-        return;
-      }
-      rows.push(
-        <div key={waiting.id} className="grid grid-cols-2 items-start gap-4">
-          {cell(waiting)}
-          {second ? cell(second) : <span />}
-        </div>,
-      );
-      waiting = null;
-    };
-    for (const info of infos) {
-      if (info.sizes[0] !== 'half') {
-        flush(null);
-        rows.push(cell(info));
-      } else if (!waiting) {
-        waiting = info;
-      } else {
-        flush(info);
-      }
-    }
-    flush(null);
-    return rows;
-  };
-
+  }
   return (
-    <>
-      <Dialog title="Add Widget" className="w-[1000px]" onClose={onClose} onSubmit={() => {}}>
-        <div className={cx('flex flex-col', phone ? 'gap-2' : 'gap-4 p-2')}>
-          {widgetGroups().map(({ group, widgets: infos }) =>
-            phone ? (
-              <div key={group} className="flex flex-col">
-                <h3 className="text-[16px] font-semibold">{group}</h3>
-                {infos.map(phoneRow)}
-              </div>
-            ) : (
-              <div key={group} className="flex flex-col gap-4">
-                <h3 className="text-[15px] font-semibold">{group}</h3>
-                {desktopRows(infos)}
-              </div>
-            ),
-          )}
+    <Panel title="Add Widget" onClose={onClose}>
+      {widgetGroups().map(({ group, widgets: infos }) => (
+        <div key={group} className="flex flex-col">
+          <GroupTitle>{group}</GroupTitle>
+          {infos.map((info) => {
+            const size = currentSize(widgets, info);
+            return (
+              <ModernRow
+                key={info.id}
+                label={info.name}
+                title={info.name}
+                subtitle={info.subtitle}
+                subtitleLines={3}
+                trailing={<Icon name={size === null ? 'plus' : 'check'} size={16} className="shrink-0" />}
+                onClick={size !== null && info.sizes.length < 2 ? null : () => setPicked(info)}
+              />
+            );
+          })}
         </div>
-      </Dialog>
-      {picked && (
-        <WidgetSizeDialog
-          info={picked}
-          current={currentSize(widgets, picked)}
-          onPick={(size) => onAdd(picked.id, size)}
-          onClose={() => setPicked(null)}
-        />
-      )}
-    </>
+      ))}
+    </Panel>
   );
 }
 
 /** Shows a widget in each size it has, and adds it in the size the user picks. */
-function WidgetSizeDialog({
+function WidgetSizePanel({
   info,
   current,
   onPick,
-  onClose,
+  onBack,
 }: {
   info: WidgetInfo;
   current: WidgetSize | null;
   onPick: (size: WidgetSize) => void;
-  onClose: () => void;
+  onBack: () => void;
 }) {
   const [size, setSize] = useState<WidgetSize>(current ?? info.sizes[0]);
   return (
-    <Dialog title={info.name} className="w-[1000px]" onClose={onClose} onSubmit={() => onPick(size)}>
+    <Panel
+      title={info.name}
+      onClose={onBack}
+      onBack={onBack}
+      footer={<Button label={current === null ? 'Add' : 'Save'} onClick={() => onPick(size)} />}
+    >
       {info.sizes.length > 1 && (
-        <div role="tablist" className="flex self-start rounded-card bg-sunken p-[3px]">
-          {info.sizes.map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="tab"
-              aria-selected={s === size}
-              onClick={() => setSize(s)}
-              className={cx(
-                'flex h-[27px] items-center rounded-control px-3 text-[14px] whitespace-nowrap',
-                s === size ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-              )}
-            >
-              {sizeLabel[s]}
-            </button>
-          ))}
+        <div className="pb-3">
+          <PillTabs tabs={info.sizes.map((s) => ({ id: s, label: sizeLabel[s] }))} selected={size} onChange={setSize} />
         </div>
       )}
-      <div className={cx(size === 'half' && 'sm:w-[calc(50%-8px)]')}>
-        <Preview id={info.id} size={size} />
+      <div className="rounded-[14px] bg-canvas p-3">
+        <ScaledPreview id={info.id} size={size} />
       </div>
-      <Button type="submit">{current === null ? 'Add' : 'Save'}</Button>
-    </Dialog>
+    </Panel>
   );
 }
 
@@ -704,6 +639,7 @@ export function Home({ panel }: { panel?: ReactNode }) {
   const activity = useL1Activity();
   const receipts = useWalletPanels(activity.entries, activity.walletId);
   const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
+  const [library, setLibrary] = useState(false);
   const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
   const widgets = draft ?? saved;
   const open = (render: Parameters<typeof state.panels.show>[0]) => {
@@ -724,13 +660,41 @@ export function Home({ panel }: { panel?: ReactNode }) {
             />
           )
         }
-        panel={panel ?? receipts.panel ?? state.panel}
+        panel={
+          library && draft ? (
+            <WidgetLibraryPanel
+              widgets={draft}
+              onAdd={(id, size) => {
+                setDraft(addWidget(draft, id, size));
+                setLibrary(false);
+              }}
+              onClose={() => setLibrary(false)}
+            />
+          ) : (
+            (panel ?? receipts.panel ?? state.panel)
+          )
+        }
       >
         <HomepageView
           draft={draft}
-          onDraft={setDraft}
+          onDraft={(next) => {
+            setDraft(next);
+            if (next === null) {
+              setLibrary(false);
+            }
+          }}
+          onAddWidget={() => setLibrary(true)}
           header={<HomeHero />}
-          footer={<HomeFooter quote={widgets.some((w) => w.widgetId === quoteId)} onEdit={() => setDraft([...saved])} />}
+          footer={
+            <HomeFooter
+              quote={widgets.some((w) => w.widgetId === quoteId)}
+              onEdit={() => {
+                receipts.close();
+                state.close();
+                setDraft([...saved]);
+              }}
+            />
+          }
         />
       </Columns>
       {receipts.dialog}

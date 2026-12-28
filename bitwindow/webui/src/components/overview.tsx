@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ArrowsLeftRightIcon, CaretLeftIcon, CaretRightIcon, StackIcon } from '@/components/icons';
+import { ArrowsLeftRightIcon, StackIcon } from '@/components/icons';
+import { Icon } from '@/components/modern/icon';
 import { RemoteEnforcerDialog, useSoftForkStatuses } from '@/components/settings-soft-forks';
 import { SmallButton } from '@/components/settings-ui';
 import { TransactionDialog } from '@/components/transaction-dialog';
@@ -38,19 +39,24 @@ export function QuoteBar() {
   }, [index]);
   const step = (delta: number) => setIndex((index + delta + quotes.length) % quotes.length);
   const quote = quotes[index];
-  const arrow = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-ink-2 hover:bg-canvas hover:text-ink';
+  const arrow = (label: string, icon: 'chevronLeft' | 'chevronRight', delta: number) => (
+    <button
+      type="button"
+      aria-label={label}
+      className="flex size-7 shrink-0 items-center justify-center rounded-[14px] text-ink-2 hover:bg-ink/[0.03]"
+      onClick={() => step(delta)}
+    >
+      <Icon name={icon} size={14} />
+    </button>
+  );
   return (
-    <div className="flex min-h-14 shrink-0 items-center rounded-card border border-line bg-sunken p-2">
-      <button type="button" aria-label="Previous quote" className={arrow} onClick={() => step(-1)}>
-        <CaretLeftIcon size={10} />
-      </button>
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-3 text-center text-[12px]">
-        <div className="line-clamp-2 italic">{quote.quote}</div>
-        <div className="truncate text-ink-2">{`— ${quote.author}`}</div>
+    <div className="flex shrink-0 items-center gap-3">
+      {arrow('Previous quote', 'chevronLeft', -1)}
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center text-[13px] text-ink-2">
+        <div>{quote.quote}</div>
+        <div>{`— ${quote.author}`}</div>
       </div>
-      <button type="button" aria-label="Next quote" className={arrow} onClick={() => step(1)}>
-        <CaretRightIcon size={10} />
-      </button>
+      {arrow('Next quote', 'chevronRight', 1)}
     </div>
   );
 }
