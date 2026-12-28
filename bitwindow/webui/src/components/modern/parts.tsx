@@ -261,7 +261,7 @@ export function Toggle({ on }: { on: boolean }) {
     <span className={cx('relative inline-flex h-5 w-[30px] shrink-0 rounded-full transition-colors', on ? 'bg-accent' : 'bg-ink-2')}>
       <span
         className={cx(
-          'absolute top-0.5 h-4 w-[15px] rounded-full transition-[left]',
+          'absolute top-[2.5px] size-[15px] rounded-full transition-[left]',
           on ? 'left-[14px] bg-white' : 'left-px bg-canvas',
         )}
       />

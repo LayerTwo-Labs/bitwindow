@@ -89,7 +89,7 @@ export function TransactionDialog({ txid, blockHash = '', onClose }: { txid?: st
               placeholder="txid / transaction hex / base64 PSBT"
               rows={3}
               spellCheck={false}
-              className="w-full resize-none rounded-control bg-sunken px-4 py-[10px] text-[16px] break-all text-ink outline-none placeholder:text-ink-2 focus:outline-2 focus:outline-offset-1 focus:outline-accent/60"
+              className="w-full resize-none rounded-control bg-sunken px-4 py-[10px] text-[16px] break-all text-ink outline-none placeholder:text-ink-2"
             />
           ) : (
             <TextInput
