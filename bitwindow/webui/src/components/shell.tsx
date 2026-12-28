@@ -5,9 +5,9 @@ import { type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } f
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { createWalletPath } from '@/components/create-wallet';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
-import { PanelLayer, StepLayer } from '@/components/modern/layer';
 import { errorText } from '@/components/l1-overview';
 import { MiningProvider } from '@/components/mining-store';
+import { PanelLayer, StepLayer } from '@/components/modern/layer';
 import {
   ActionSheet,
   ChainPickerButton,
@@ -24,9 +24,9 @@ import {
 } from '@/components/modern-shell';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
+import { WalletAvatar } from '@/components/settings-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu } from '@/components/ui';
-import { WalletAvatar } from '@/components/settings-wallet';
 import {
   ChangePasswordPanel,
   EncryptWalletPanel,
@@ -36,8 +36,8 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { morePath, type NavPlace, navPlace, needsWallet, phonePushed } from '@/lib/nav';
 import { useTrackHistory } from '@/lib/history-depth';
+import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 import {
   useBalanceStream,
@@ -99,7 +99,8 @@ export type WalletItem = { label: string; checked?: boolean; onSelect: () => voi
 
 /**
  * The Modern frame of every page: the side nav and the top bar on a desktop, the header and the floating tab bar
- * on a phone. The page keeps one place in the tree, so it stays mounted when the width crosses the phone breakpoint.
+ * on a phone. A pushed page that covers the window has no frame. The page keeps one place in the tree, so it stays
+ * mounted when the width crosses the phone breakpoint.
  */
 export function ModernLayout({
   path,
@@ -122,7 +123,7 @@ export function ModernLayout({
   const chainName = path === '/chain' ? (params.get('name') ?? '') : '';
   const place = navPlace(path, chainName, params.get(path === '/chain' ? 'tab' : 'view'));
   const phone = usePhone();
-  const pushed = phone && phonePushed(path, params.get('view'));
+  const full = coversWindow(pushedPage(path, params.get('view')), phone);
   useTrackHistory(path);
   const network = useNetwork();
   const sidechains = sidechainsOnNetwork(network.id);
@@ -140,10 +141,10 @@ export function ModernLayout({
   );
   return (
     <div className="flex h-dvh overflow-hidden bg-canvas">
-      {!phone && <SideNav place={place} binaries={binaries} sidechains={sidechains} />}
+      {!phone && !full && <SideNav place={place} binaries={binaries} sidechains={sidechains} />}
       <div className="mx-auto flex w-full max-w-[1584px] min-w-0 flex-1 flex-col">
-        {pushed ? (
-          <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
+        {full ? (
+          phone && <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
         ) : phone ? (
           <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={() => setPicker(true)} />
         ) : (
@@ -158,18 +159,19 @@ export function ModernLayout({
         <div className="relative flex min-h-0 flex-1">
           <main
             className={cx(
-              'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:px-6 sm:pt-0',
-              node && !phone && 'sm:pr-4',
+              'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:px-6',
+              full ? 'sm:pt-6' : 'sm:pt-0',
+              node && !phone && !full && 'sm:pr-4',
             )}
           >
             {children}
           </main>
-          {node && !phone && <NodeColumn onClose={() => setNode(false)} />}
+          {node && !phone && !full && <NodeColumn onClose={() => setNode(false)} />}
           {phone && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent" />
           )}
         </div>
-        {phone && !pushed && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
+        {phone && !full && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
       </div>
       {search && <SearchDialog entries={entries} onClose={() => setSearch(false)} />}
       {picker && (
@@ -208,7 +210,7 @@ function PhoneHeader({
   );
 }
 
-/** Shows the unlock page while the wallet is locked, and the no wallet card on a wallet page while drivechaind has none. */
+/** Shows the unlock step over the whole window while the wallet is locked, and the no wallet card on a wallet page while drivechaind has none. */
 export function WalletGate({ path, children }: { path: string; children: ReactNode }) {
   const status = useWalletStatus();
   const state = status.data?.state;
@@ -222,7 +224,11 @@ export function WalletGate({ path, children }: { path: string; children: ReactNo
     return children;
   }
   if (state === WalletState.LOCKED) {
-    return <UnlockWallet />;
+    return (
+      <StepLayer>
+        <UnlockWallet />
+      </StepLayer>
+    );
   }
   if (state === WalletState.NO_WALLET && needsWallet(path)) {
     return <NoWalletCard />;

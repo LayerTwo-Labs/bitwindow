@@ -62,8 +62,8 @@ export function Scrim({ className }: { className?: string }) {
 }
 
 /**
- * A page of one main column with a column at its right. A panel shows in place of the right column. A narrow
- * page leaves out the right column, and the panel covers the page. A phone shows the panel as a sheet, or over the
+ * A page of one main column with a column at its right, which stays empty while it has no side and no panel. A
+ * panel shows in place of the right column. A narrow page leaves out the right column, and the panel covers the page. A phone shows the panel as a sheet, or over the
  * whole screen with phonePage.
  */
 export function Columns({
@@ -80,7 +80,7 @@ export function Columns({
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 items-start gap-4">
-        <div className="flex w-full max-w-[760px] min-w-0 flex-1 flex-col">{children}</div>
+        <div className="flex w-full min-w-0 flex-1 flex-col">{children}</div>
         {panel ? (
           <>
             {!phonePage && <Scrim />}
@@ -96,15 +96,15 @@ export function Columns({
               <PlaceOfPanel value={phonePage ? 'page' : 'sheet'}>{panel}</PlaceOfPanel>
             </aside>
           </>
+        ) : side ? (
+          <aside
+            aria-label="Side"
+            className="sticky top-0 hidden max-h-[calc(100dvh-100px)] w-[clamp(384px,calc((100%-16px)/3),480px)] shrink-0 flex-col @min-[820px]:flex"
+          >
+            {side}
+          </aside>
         ) : (
-          side && (
-            <aside
-              aria-label="Side"
-              className="sticky top-0 hidden max-h-[calc(100dvh-100px)] w-[clamp(384px,calc((100%-16px)/3),480px)] shrink-0 flex-col @min-[820px]:flex"
-            >
-              {side}
-            </aside>
-          )
+          <div aria-hidden="true" className="hidden w-[clamp(384px,calc((100%-16px)/3),480px)] shrink-0 @min-[820px]:block" />
         )}
       </div>
     </div>
