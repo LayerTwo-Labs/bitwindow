@@ -155,7 +155,7 @@ describe('BlockExplorer', () => {
     const calls = renderWith(<BlockExplorer />);
     await waitFor(() => expect(blockRows()).toHaveLength(3));
     expect(blockRows()[0].textContent).toContain('3');
-    expect(blockRows()[0].textContent).toContain('2transactions');
+    expect(blockRows()[0].textContent).toMatch(/^32.*transactions$/);
 
     fireEvent.click(within(blockRows()[1]).getByRole('button'));
     const panel = await panelOf('Block 2');

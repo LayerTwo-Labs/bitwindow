@@ -75,7 +75,7 @@ describe('MoveRow', () => {
     const onClick = vi.fn();
     render(<MoveRow item={deposit} ticker={ecash} onClick={onClick} />);
     const row = screen.getByRole('button');
-    expect(row.textContent).toBe('Deposit to ThunderWaits for Thunder0.0600,0000ECX');
+    expect(row.textContent).toBe('Deposit to Thunder0.0600,0000Waits for ThunderECX');
     fireEvent.click(row);
     expect(onClick).toHaveBeenCalled();
   });

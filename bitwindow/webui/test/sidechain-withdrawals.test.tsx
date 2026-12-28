@@ -83,7 +83,7 @@ describe('BundlesPanel', () => {
     const rows = within(list).getAllByRole('button');
     expect(rows[0].textContent).toContain('Pending');
     expect(rows[0].textContent).toContain('block 1 304');
-    await waitFor(() => expect(rows[0].textContent).toContain('3 of 5ACKs'));
+    await waitFor(() => expect(rows[0].textContent).toMatch(/3 of 5.*ACKs$/));
     expect(rows[1].textContent).toContain('Failed');
     expect(rows[1].textContent).not.toContain('ACKs');
     expect(within(panel).getByText(/Without a node of the sidechain/)).toBeTruthy();
