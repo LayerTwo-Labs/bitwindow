@@ -8,9 +8,6 @@ import { remoteEnforcerEditable, softForks } from '@/lib/overview';
 import {
   activeWalletNeedsCore,
   dataDirDescription,
-  restartSubtitle,
-  restartTitle,
-  showsDataDir,
   deleteBlockedReason,
   deleteWalletSubtitle,
   firstBootMode,
@@ -22,14 +19,18 @@ import {
   resetRequest,
   resetStatusText,
   resetTitle,
+  restartSubtitle,
+  restartTitle,
   sectionFromQuery,
   settingsPath,
+  showsDataDir,
   snapshotSource,
   snapshotStatusText,
   swapSubtitle,
   usesEnforcer,
   walletAvatarBackground,
 } from '@/lib/settings';
+import { pictureSideFor } from '@/lib/wallet-picture';
 
 afterEach(() => window.localStorage.clear());
 
@@ -39,7 +40,8 @@ const wallet = (id: string, extra: Partial<{ isStarter: boolean; walletType: Wal
 describe('settings sections', () => {
   it('reads a known section from the query and builds its path', () => {
     expect(sectionFromQuery('network')).toBe('network');
-    expect(sectionFromQuery('about')).toBeNull();
+    expect(sectionFromQuery('about')).toBe('about');
+    expect(sectionFromQuery('help')).toBeNull();
     expect(sectionFromQuery(null)).toBeNull();
     expect(settingsPath('soft-forks')).toBe('/settings?section=soft-forks');
   });
@@ -130,8 +132,8 @@ describe('reset', () => {
 
   it('names the steps of the reset page', () => {
     const items = [
-      { path: '/a', isWallet: false, status: 'success' as const },
-      { path: '/w', isWallet: true, status: 'error' as const },
+      { path: '/a', isDirectory: false, isWallet: false, status: 'success' as const },
+      { path: '/w', isDirectory: true, isWallet: true, status: 'error' as const },
     ];
     expect(resetTitle(false, 0)).toBe('Confirm Deletion');
     expect(resetTitle(true, 1)).toBe('Reset Partially Complete');
@@ -199,5 +201,14 @@ describe('data directory', () => {
     expect(restartSubtitle('running', 'why', null)).toContain('Stopping Enforcer and Bitcoin Core');
     expect(restartSubtitle('failed', 'why', 'boom')).toBe('boom');
     expect(restartSubtitle('done', 'why', null)).toBe('Bitcoin Core and Enforcer have been restarted.');
+  });
+});
+
+describe('wallet picture window', () => {
+  it('fills the step card on a big window and keeps the step on a low or narrow one', () => {
+    expect(pictureSideFor({ width: 1440, height: 900 })).toBe(432);
+    expect(pictureSideFor({ width: 390, height: 844 })).toBe(294);
+    expect(pictureSideFor({ width: 1440, height: 600 })).toBe(220);
+    expect(pictureSideFor({ width: 150, height: 300 })).toBe(120);
   });
 });

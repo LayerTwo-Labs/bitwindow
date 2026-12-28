@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Icon } from '@/components/modern/icon';
 import { Button } from '@/components/modern/parts';
+import { PathTree } from '@/components/modern/path-tree';
 import { Step } from '@/components/modern/step';
 import { useSettingsPage } from '@/components/settings';
 import { CheckRow, SettingsGroup } from '@/components/settings-ui';
@@ -46,7 +47,12 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
     queryKey: ['settings', 'resetFiles', JSON.stringify(choice)],
     queryFn: async () =>
       (await orchestrator.gatherFilesToDelete({ items: request })).files.map(
-        (f): DeleteItem => ({ path: f.path, isWallet: f.deletionType === DeletionType.WALLET, status: 'pending' }),
+        (f): DeleteItem => ({
+          path: f.path,
+          isDirectory: f.isDirectory,
+          isWallet: f.deletionType === DeletionType.WALLET,
+          status: 'pending',
+        }),
       ),
     staleTime: Infinity,
     gcTime: 0,
@@ -149,11 +155,12 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
         )
       }
     >
-      {ready && (
+      {ready && !deleting && <PathTree entries={shown} />}
+      {ready && deleting && (
         <ul className="flex flex-col">
           {shown.map((item) => (
             <li key={item.path} className="flex items-start gap-2 py-0.5">
-              {deleting && <ItemMark item={item} />}
+              <ItemMark item={item} />
               <span
                 className={cx(
                   'min-w-0 font-mono text-[12px] leading-[1.35] break-all',

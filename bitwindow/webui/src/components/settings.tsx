@@ -3,8 +3,10 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from 'react';
 import type { ModernIconName } from '@/components/modern/icon';
+import { StepLayer } from '@/components/modern/layer';
 import { Columns, Panel } from '@/components/modern/page';
 import { Card, Row } from '@/components/modern/parts';
+import { SettingsAbout } from '@/components/settings-about';
 import { SettingsAdvanced } from '@/components/settings-advanced';
 import { SettingsAppearance, useAppearance } from '@/components/settings-appearance';
 import { NetworkSwapFromQuery, SettingsNetwork } from '@/components/settings-network';
@@ -25,7 +27,7 @@ type PageControl = { open: (page: ReactNode) => void; close: () => void };
 
 const PageContext = createContext<PageControl | null>(null);
 
-/** Opens a full page, such as the network switch, in place of the settings. */
+/** Opens a full page, such as the network switch, over the whole window. */
 export function useSettingsPage(): PageControl {
   const control = useContext(PageContext);
   if (!control) {
@@ -55,6 +57,7 @@ const icons: Record<SettingsSectionId, ModernIconName> = {
   appearance: 'darkMode',
   advanced: 'settings',
   reset: 'refreshCw',
+  about: 'info',
 };
 
 function SectionBody({ id }: { id: SettingsSectionId }) {
@@ -73,6 +76,8 @@ function SectionBody({ id }: { id: SettingsSectionId }) {
       return <SettingsAdvanced />;
     case 'reset':
       return <SettingsReset />;
+    case 'about':
+      return <SettingsAbout />;
   }
 }
 
@@ -111,6 +116,7 @@ function useSummaries(): Record<SettingsSectionId, string> {
     appearance: `Modern · ${mode}`,
     advanced: 'Developer options',
     reset: 'Choose what to delete',
+    about: 'BitWindow',
   };
 }
 
@@ -162,7 +168,9 @@ export function Settings() {
   return (
     <PageContext.Provider value={pageControl}>
       <AskContext.Provider value={askControl}>
-        {page ?? (
+        {page ? (
+          <StepLayer>{page}</StepLayer>
+        ) : (
           <Columns panel={panel} phonePage={section !== undefined}>
             <Card>
               <h1 className="pb-2 text-[28px] leading-[1.25]">Settings</h1>

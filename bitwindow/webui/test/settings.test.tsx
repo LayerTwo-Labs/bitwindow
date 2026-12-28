@@ -144,7 +144,7 @@ function setup(ui: ReactNode, o: Options = {}) {
       gatherFilesToDelete: (req) =>
         check('gatherFilesToDelete', { binaries: req.items.map((i) => i.binary) }, {
           files: [
-            { path: '/node/regtest', deletionType: DeletionType.DATA },
+            { path: '/node/regtest', deletionType: DeletionType.DATA, isDirectory: true },
             { path: '/node/wallet.db', deletionType: DeletionType.WALLET },
           ],
         }),
@@ -193,6 +193,7 @@ describe('Settings', () => {
       'Appearance',
       'Advanced',
       'Reset',
+      'About',
     ]);
     fireEvent.click(sections.getByRole('button', { name: 'Reset' }));
     expect(replaced).toEqual(['/settings?section=reset']);
@@ -473,6 +474,51 @@ describe('Wallet', () => {
   });
 });
 
+describe('Backup folder', () => {
+  afterEach(() => {
+    delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  });
+
+  it('writes the backup to the folder the user picks, and waits for a folder', async () => {
+    nav.section = 'wallet';
+    const written: unknown[] = [];
+    const names: string[] = [];
+    const folder = {
+      name: 'Backups',
+      getFileHandle: async (name: string) => {
+        names.push(name);
+        return { createWritable: async () => ({ write: async (d: unknown) => void written.push(d), close: async () => {} }) };
+      },
+    };
+    (window as unknown as { showDirectoryPicker: () => Promise<unknown> }).showDirectoryPicker = async () => folder;
+    setup(<Settings />);
+    expect(await screen.findByText(/^Active · 1\./)).toBeTruthy();
+    press('Create Backup');
+    const create = () => screen.getAllByRole('button', { name: 'Create Backup' }).at(-1) as HTMLButtonElement;
+    expect(create().disabled).toBe(true);
+    expect(screen.getByText('Select a folder')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Save Location/ })));
+    expect(screen.getByText('Backups')).toBeTruthy();
+    expect(create().disabled).toBe(false);
+    fireEvent.click(create());
+    expect(await screen.findByText('Backup Complete!')).toBeTruthy();
+    expect(names[0]).toMatch(/^bitwindow-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$/);
+    expect(screen.getByText(`Backups/${names[0]}`)).toBeTruthy();
+    expect(written).toEqual([new Uint8Array([1, 2])]);
+  });
+});
+
+describe('About', () => {
+  it('shows the build of the app', async () => {
+    nav.section = 'about';
+    setup(<Settings />);
+    const panel = screen.getByRole('region', { name: 'About' });
+    for (const label of ['Application', 'Version', 'Build Date', 'Commit']) {
+      expect(within(panel).getByText(label)).toBeTruthy();
+    }
+  });
+});
+
 describe('Appearance', () => {
   it('selects the theme and the font', async () => {
     nav.section = 'appearance';
@@ -500,7 +546,13 @@ describe('Reset', () => {
     fireEvent.click(within(screen.getByRole('switch', { name: 'Blockchain Data' })).getByRole('button'));
     fireEvent.click(within(screen.getByRole('switch', { name: 'BitWindow Settings' })).getByRole('button'));
     press('Reset Selected');
-    expect(await screen.findByText('/node/regtest')).toBeTruthy();
+    const tree = await screen.findByRole('list', { name: 'Paths' });
+    expect(within(tree).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      '└── /',
+      '    └── node/',
+      '        ├── regtest/',
+      '        └── wallet.db',
+    ]);
     expect(screen.getByText('The following 2 items will be deleted or moved:')).toBeTruthy();
     expect(signed(calls, 'gatherFilesToDelete')).toEqual([
       {
