@@ -1,14 +1,18 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { CaretLeftIcon, CheckCircleIcon, CheckIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { GroupTitle, Toggle as ModernToggle, Row } from '@/components/modern/parts';
 import { Button, cx, InlineError } from '@/components/ui';
 import { usePhone } from '@/lib/phone';
 import { usePhoneBack } from '@/lib/phone-back';
 
-/** A titled panel of settings rows, divided by 1 px lines. */
+/** The title of the panel that shows the settings, so a group with the same title leaves out its heading. */
+export const SettingsPanelTitle = createContext<string | null>(null);
+
+/** A group of settings rows: a heading, a grey line, and the rows. */
 export function SettingsGroup({
   title,
   description,
@@ -18,13 +22,13 @@ export function SettingsGroup({
   description?: string;
   children: ReactNode;
 }) {
+  const panel = useContext(SettingsPanelTitle);
+  const heading = title && title !== panel ? title : undefined;
   return (
-    <section className="flex flex-col">
-      {title && <h3 className="mb-1 text-[13px] font-semibold">{title}</h3>}
-      {description && <p className="mb-2 text-[12px] text-ink-2">{description}</p>}
-      <div className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-        {children}
-      </div>
+    <section aria-label={heading} className="flex flex-col">
+      {heading && <GroupTitle>{heading}</GroupTitle>}
+      {description && <p className="line-clamp-[8] text-[14px] leading-[1.25] text-ink-2">{description}</p>}
+      {children}
     </section>
   );
 }
@@ -51,17 +55,17 @@ export function SettingsRow({
 }) {
   return (
     <div
-      className={cx('flex flex-col gap-2 px-4 py-3', onClick && 'cursor-pointer hover:bg-canvas')}
+      className={cx('flex flex-col gap-3 rounded-[12px] py-2.5', onClick && 'cursor-pointer hover:bg-ink/[0.03]')}
       onClick={onClick}
     >
       <div className="flex items-center gap-3">
         {leading}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className={cx('text-[13px]', destructive && 'text-negative')}>{label}</div>
+          <div className={cx('line-clamp-2 text-[16px] leading-[1.25]', destructive && 'text-negative')}>{label}</div>
           {description && (
             <div
               className={cx(
-                'text-[12px] break-words whitespace-pre-line',
+                'line-clamp-[12] text-[14px] leading-[1.25] break-words whitespace-pre-line',
                 descriptionTone === 'error' ? 'text-negative' : descriptionTone === 'success' ? 'text-positive' : 'text-ink-2',
               )}
             >
@@ -69,9 +73,37 @@ export function SettingsRow({
             </div>
           )}
         </div>
-        {trailing && <div className="ml-1 flex shrink-0 items-center gap-2">{trailing}</div>}
+        {trailing && <div className="flex shrink-0 items-center gap-2">{trailing}</div>}
       </div>
       {children}
+    </div>
+  );
+}
+
+/** One of the options that the user selects together, with a switch. A destructive one has a red label. */
+export function CheckRow({
+  label,
+  description,
+  destructive = false,
+  value,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  destructive?: boolean;
+  value: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div role="switch" aria-checked={value} aria-label={label}>
+      <Row
+        title={label}
+        titleClassName={destructive ? 'text-negative' : undefined}
+        subtitle={description}
+        subtitleLines={6}
+        onClick={() => onChange(!value)}
+        trailing={<ModernToggle on={value} />}
+      />
     </div>
   );
 }

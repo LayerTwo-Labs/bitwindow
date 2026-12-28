@@ -2,10 +2,13 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { SettingsGroup, SettingsRow, Toggle } from '@/components/settings-ui';
-import { Button, FieldLabel, InlineError, TextInput } from '@/components/ui';
+import { ConfirmPanel } from '@/components/modern/ask';
+import { Field } from '@/components/modern/field';
+import { Panel } from '@/components/modern/page';
+import { Button, FormError, SwitchRow } from '@/components/modern/parts';
+import { useSettingsAsk } from '@/components/settings';
+import { SettingsGroup, SettingsRow } from '@/components/settings-ui';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -21,9 +24,7 @@ import {
   usesEnforcer,
 } from '@/lib/settings';
 
-const submitClass = 'h-[52px] w-full rounded-full text-[16px]';
-
-/** The path field and Continue of the data directory step. */
+/** The text and the path field of the data directory step. */
 export function DataDirFields({
   networkName,
   path,
@@ -37,38 +38,24 @@ export function DataDirFields({
 }) {
   return (
     <>
-      <p className="text-[13px] whitespace-pre-line text-ink-2">{dataDirPrompt(networkName)}</p>
-      <div>
-        <FieldLabel htmlFor="data-dir">Data directory</FieldLabel>
-        <TextInput id="data-dir" value={path} readOnly={busy} onChange={(e) => onPath(e.target.value)} />
-      </div>
+      <p className="text-[16px] leading-[1.25] whitespace-pre-line">{dataDirPrompt(networkName)}</p>
+      <div className="h-3" />
+      <Field label="Data Directory" placeholder="/path/to/bitcoin-data" value={path} readOnly={busy} onChange={onPath} />
     </>
   );
 }
 
-function SwitchModeDialog({
-  toFull,
-  remoteEnforcerAvailable,
-  onClose,
-  onFailed,
-}: {
-  toFull: boolean;
-  remoteEnforcerAvailable: boolean;
-  onClose: () => void;
-  onFailed: (message: string) => void;
-}) {
+type Chosen = { network: string; path: string };
+
+/** Switches the node mode, with the data directory that full mode asks for first. */
+function useNodeModeSwitch(remoteEnforcerAvailable: boolean) {
   const wallet = useClient(WalletManagerService);
   const conf = useClient(BitcoinConfService);
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
-  const network = useNetwork();
-  const [dataDir, setDataDir] = useState<{ network: string; path: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const confirm = nodeModeConfirm(toFull, remoteEnforcerAvailable);
-  const next = toFull ? NodeMode.FULL : NodeMode.LIGHT;
-
-  const run = async (chosenDir: { network: string; path: string } | null) => {
+  /** Null when the switch is done. Else the data directory that full mode needs first. */
+  return async (toFull: boolean, chosenDir: Chosen | null): Promise<Chosen | null> => {
+    const next = toFull ? NodeMode.FULL : NodeMode.LIGHT;
     if (toFull) {
       if (chosenDir) {
         await conf.setBitcoinConfigDataDir({ dataDir: chosenDir.path.trim(), network: chosenDir.network });
@@ -85,69 +72,66 @@ function SwitchModeDialog({
         await orchestrator.startWithL1({ target: 'enforcer' });
       }
     }
+    await queryClient.invalidateQueries({ queryKey: keys.nodeMode });
     return null;
   };
+}
 
+function DataDirPanel({
+  start,
+  networkName,
+  run,
+  onClose,
+}: {
+  start: Chosen;
+  networkName: string;
+  run: (dir: Chosen) => Promise<Chosen | null>;
+  onClose: () => void;
+}) {
+  const [dir, setDir] = useState(start);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const submit = async () => {
-    if (busy) {
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
-      const needDir = await run(dataDir);
-      if (needDir) {
-        setDataDir(needDir);
-        setBusy(false);
+      if ((await run(dir)) === null) {
+        onClose();
         return;
       }
     } catch (err) {
-      setBusy(false);
-      if (dataDir) {
-        setError(errorText(err));
-        return;
-      }
-      onClose();
-      onFailed(errorText(err));
-      return;
+      setError(errorText(err));
     }
-    await queryClient.invalidateQueries({ queryKey: keys.nodeMode });
-    onClose();
+    setBusy(false);
   };
-
-  if (dataDir) {
-    return (
-      <Dialog title="Configure Data Directory" onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[440px]">
-        <DataDirFields networkName={network.name} path={dataDir.path} onPath={(path) => setDataDir({ ...dataDir, path })} busy={busy} />
-        <InlineError>{error}</InlineError>
-        <Button type="submit" busy={busy} disabled={dataDir.path.trim() === ''} className={submitClass}>
-          Continue
-        </Button>
-      </Dialog>
-    );
-  }
-
   return (
-    <Dialog title={confirm.title} onClose={onClose} onSubmit={() => void submit()} closable={!busy}>
-      <p className="text-[13px] text-ink-2">{confirm.text}</p>
-      <p className="text-[13px] text-ink-2">No wallet and no key is deleted.</p>
-      <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} className={submitClass}>
-        Switch
-      </Button>
-    </Dialog>
+    <Panel
+      title="Configure Data Directory"
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Continue" loading={busy} onClick={dir.path.trim() === '' ? null : () => void submit()} />
+        </>
+      }
+    >
+      <DataDirFields networkName={networkName} path={dir.path} onPath={(path) => setDir({ ...dir, path })} busy={busy} />
+    </Panel>
   );
 }
 
 export function SettingsNodeMode() {
   const nodeMode = useNodeMode();
   const wallets = useWallets();
+  const network = useNetwork();
+  const ask = useSettingsAsk();
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ toFull: boolean } | null>(null);
   const mode = nodeMode.data?.mode ?? NodeMode.UNSPECIFIED;
   const isFull = mode === NodeMode.FULL;
   const remote = nodeMode.data?.remoteEnforcerAvailable ?? false;
   const lightAvailable = nodeMode.data?.lightModeAvailable ?? true;
+  const run = useNodeModeSwitch(remote);
 
   const switchTo = (toFull: boolean) => {
     if (!toFull && activeWalletNeedsCore(wallets.data?.wallets ?? [], wallets.data?.activeWalletId)) {
@@ -155,43 +139,48 @@ export function SettingsNodeMode() {
       return;
     }
     setError(null);
-    setDialog({ toFull });
+    const confirm = nodeModeConfirm(toFull, remote);
+    let needDir: Chosen | null = null;
+    ask.ask(
+      <ConfirmPanel
+        title={confirm.title}
+        text={confirm.text}
+        action="Switch"
+        onClose={ask.close}
+        onConfirm={async () => {
+          needDir = await run(toFull, null);
+        }}
+        onDone={() =>
+          ask.ask(
+            needDir && (
+              <DataDirPanel start={needDir} networkName={network.name} run={(dir) => run(true, dir)} onClose={ask.close} />
+            ),
+          )
+        }
+      >
+        <p className="text-[16px] leading-[1.25]">No wallet and no key is deleted.</p>
+      </ConfirmPanel>,
+    );
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsGroup title="Node mode" description={nodeModeDescription(remote)}>
+    <SettingsGroup title="Node Mode" description={nodeModeDescription(remote)}>
+      <SwitchRow
+        title="Full Node"
+        subtitle="Runs Bitcoin Core and the enforcer locally. Uses about 1 TB of disk."
+        value={isFull}
+        onChange={nodeMode.data && lightAvailable ? switchTo : null}
+      />
+      {!lightAvailable && (
         <SettingsRow
-          label="Full mode"
-          description="Runs Bitcoin Core and the enforcer locally. Uses about 1 TB of disk."
-          trailing={
-            <Toggle
-              label="Full mode"
-              checked={isFull}
-              disabled={!nodeMode.data || !lightAvailable || dialog !== null}
-              onChange={switchTo}
-            />
-          }
-        />
-        {!lightAvailable && (
-          <SettingsRow
-            label="Light mode is unavailable here"
-            description="This network has no remote enforcer or Bitcoin wallet server, so it uses full mode."
-          />
-        )}
-        {nodeMode.error && (
-          <SettingsRow label="Could not switch" description={errorText(nodeMode.error)} descriptionTone="error" />
-        )}
-        {error && <SettingsRow label="Could not switch" description={error} descriptionTone="error" />}
-      </SettingsGroup>
-      {dialog && (
-        <SwitchModeDialog
-          toFull={dialog.toFull}
-          remoteEnforcerAvailable={remote}
-          onClose={() => setDialog(null)}
-          onFailed={setError}
+          label="Light Mode Is Unavailable Here"
+          description="This network has no remote enforcer or Bitcoin wallet server, so it uses full mode."
         />
       )}
-    </div>
+      {nodeMode.error && (
+        <SettingsRow label="Could not switch" description={errorText(nodeMode.error)} descriptionTone="error" />
+      )}
+      {error && <SettingsRow label="Could not switch" description={error} descriptionTone="error" />}
+    </SettingsGroup>
   );
 }

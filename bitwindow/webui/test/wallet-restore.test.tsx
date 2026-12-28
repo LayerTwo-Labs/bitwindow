@@ -108,7 +108,7 @@ function setup(o: Options = {}) {
 const of = (calls: Call[], method: string) => calls.filter((c) => c.method === method);
 
 async function openRestore() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore from Backup' }));
   expect(screen.getByRole('heading', { name: 'Restore from backup' })).toBeTruthy();
 }
 

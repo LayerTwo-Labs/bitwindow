@@ -9,9 +9,9 @@ import {
 import { NodeMode, type WalletMetadata, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 
 export const settingsSections = [
-  { id: 'node-mode', label: 'Node mode' },
+  { id: 'node-mode', label: 'Node Mode' },
   { id: 'network', label: 'Network' },
-  { id: 'soft-forks', label: 'Soft forks' },
+  { id: 'soft-forks', label: 'Soft Forks' },
   { id: 'wallet', label: 'Wallet' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'advanced', label: 'Advanced' },
@@ -19,8 +19,6 @@ export const settingsSections = [
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
-
-export const settingsSubtitle = 'Manage your BitWindow settings';
 
 export function sectionFromQuery(value: string | null): SettingsSectionId | null {
   return settingsSections.find((s) => s.id === value)?.id ?? null;
@@ -42,18 +40,18 @@ export function nodeModeDescription(remoteEnforcerAvailable: boolean): string {
 }
 
 export const lightModeStopsCore =
-  'Your active wallet is served by Bitcoin Core, which light mode stops. Switch to an electrum wallet first.';
+  'Your active wallet is served by Bitcoin Core, which light mode stops. Switch to an Electrum wallet first.';
 
 /** The title and text of the dialog that confirms a node mode switch. */
 export function nodeModeConfirm(toFull: boolean, remoteEnforcerAvailable: boolean): { title: string; text: string } {
   if (toFull) {
     return {
-      title: 'Switch to full mode',
+      title: 'Switch to Full Node',
       text: 'BitWindow downloads Bitcoin Core and the enforcer, then syncs the chain. That takes hours and hundreds of gigabytes. You can leave this page while it runs.',
     };
   }
   return {
-    title: 'Switch to light mode',
+    title: 'Switch to Light Mode',
     text: remoteEnforcerAvailable
       ? 'BitWindow stops Bitcoin Core and the local enforcer. Local sidechains use the remote enforcer. Your Bitcoin wallet uses Electrum. Your chain data stays on disk.'
       : 'BitWindow stops Bitcoin Core and the local enforcer. Your Bitcoin wallet uses Electrum. Your chain data stays on disk.',
