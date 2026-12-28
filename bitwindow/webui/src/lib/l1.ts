@@ -114,7 +114,7 @@ export function txStatus(tx: L1Tx): { label: string; detail: string; tone: Tone 
   if (isImmature(tx)) {
     const left = tx.maturity - tx.confirmations;
     return {
-      label: `Maturing ${tx.confirmations}/${tx.maturity}`,
+      label: `Maturing (${tx.confirmations}/${tx.maturity})`,
       detail: `${left} block${left === 1 ? '' : 's'} left`,
       tone: 'info',
     };

@@ -143,7 +143,7 @@ test('a story and a comment go out', async ({ page }) => {
 
 test('manage topics lists the topics on the chain', async ({ page }) => {
   await openOverview(page);
-  await page.getByRole('region', { name: 'Coin News' }).getByRole('button', { name: 'See all ›' }).click();
+  await page.getByRole('region', { name: 'Coin News' }).getByRole('button', { name: 'See All ›' }).click();
   await expect(page).toHaveURL(/\?view=news$/);
   await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('menuitem', { name: 'Manage Topics' }).click();
