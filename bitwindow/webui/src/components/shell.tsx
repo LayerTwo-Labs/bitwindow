@@ -246,12 +246,16 @@ function useNodeWallet(): {
       }
     },
   }));
-  if (unlocked && encrypted) {
+  if (unlocked) {
     items.push(
       { label: 'Create new wallet', onSelect: () => router.push(createWalletPath) },
       { label: 'Generate wallet', onSelect: () => router.push(generateWalletPath) },
       { label: 'Paste seed phrase', onSelect: () => router.push(pasteSeedPath) },
       { label: 'Import descriptor', onSelect: () => setDialog('import') },
+    );
+  }
+  if (unlocked && encrypted) {
+    items.push(
       { label: 'Lock Wallet', onSelect: () => void lock() },
       { label: 'Change Password', onSelect: () => setDialog('change') },
       { label: 'Remove Encryption', onSelect: () => setDialog('remove') },
