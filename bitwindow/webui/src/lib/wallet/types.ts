@@ -1,0 +1,61 @@
+export type ChainId = 'l1' | 'thunder';
+
+export interface WalletBalance {
+  confirmedSats: bigint;
+  /** Mempool receives minus mempool spends. Can be negative. */
+  pendingSats: bigint;
+}
+
+export interface WalletTx {
+  /** Hex in display order. */
+  txid: string;
+  chain: ChainId;
+  /** Received minus sent. */
+  amountSats: bigint;
+  feeSats?: bigint;
+  /** Unset for a mempool transaction. */
+  blockHeight?: number;
+  /** Unix seconds. */
+  time?: number;
+}
+
+export interface SendPreview {
+  feeSats: bigint;
+  totalSats: bigint;
+  changeSats: bigint;
+}
+
+/** One wallet, of the node in node mode or of the browser vault in public mode. */
+export interface Wallet {
+  readonly kind: 'node' | 'browser';
+  isUnlocked(): boolean;
+  balance(chain: ChainId): Promise<WalletBalance>;
+  transactions(chain: ChainId): Promise<WalletTx[]>;
+  receiveAddress(chain: ChainId): Promise<string>;
+  previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview>;
+  /** Returns the txid. */
+  send(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<string>;
+  previewDeposit(slot: number, sidechainAddress: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview>;
+  /** Returns the L1 txid. */
+  depositToSidechain(slot: number, sidechainAddress: string, amountSats: bigint, feeRateSatVb?: number): Promise<string>;
+  /** Returns the sidechain txid. */
+  withdrawFromSidechain(
+    chain: Exclude<ChainId, 'l1'>,
+    l1Address: string,
+    amountSats: bigint,
+    feeSats: bigint,
+    mainchainFeeSats: bigint,
+  ): Promise<string>;
+  signMessage(chain: ChainId, address: string, message: string): Promise<string>;
+}
+
+/** A send the wallet coins cannot pay for. */
+export class InsufficientFunds extends Error {
+  constructor(
+    readonly neededSats: bigint,
+    readonly availableSats: bigint,
+  ) {
+    super(`the wallet holds ${availableSats} sats, the send needs ${neededSats} sats`);
+    this.name = 'InsufficientFunds';
+  }
+}
