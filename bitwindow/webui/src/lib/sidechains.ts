@@ -123,6 +123,41 @@ export function sidechainName(type: SidechainType): string {
   return (SidechainType[type] ?? '').toLowerCase();
 }
 
+/** The sidechains that BitWindow hosts, in the order of its chain lists, each with the name it shows. */
+export const hostedChains: readonly { type: BinaryType; title: string }[] = [
+  { type: BinaryType.THUNDER, title: 'Thunder' },
+  { type: BinaryType.BITNAMES, title: 'BitNames' },
+  { type: BinaryType.BITASSETS, title: 'BitAssets' },
+  { type: BinaryType.TRUTHCOIN, title: 'Truthcoin' },
+  { type: BinaryType.ZSIDE, title: 'ZSide' },
+  { type: BinaryType.PHOTON, title: 'Photon' },
+  { type: BinaryType.COINSHIFT, title: 'CoinShift' },
+  { type: BinaryType.SIDEPOT, title: 'Sidepot' },
+];
+
+/** The sidechain binaries that BitWindow manages, in the order of its binary lists. */
+export const managedSidechains: readonly BinaryType[] = [
+  BinaryType.THUNDER,
+  BinaryType.TRUTHCOIN,
+  BinaryType.PHOTON,
+  BinaryType.BITNAMES,
+  BinaryType.BITASSETS,
+  BinaryType.COINSHIFT,
+  BinaryType.ZSIDE,
+  BinaryType.BBC,
+  BinaryType.SIDEPOT,
+];
+
+/** The binaries of the given types, in the order of the types. */
+function binariesInOrder(binaries: BinaryStatusMsg[], types: readonly BinaryType[]): BinaryStatusMsg[] {
+  return types.flatMap((type) => binaries.filter((b) => b.chainLayer === 2 && binaryTypeOf(b.name) === type));
+}
+
+/** The layer 2 binaries that BitWindow manages, in the order of its binary lists. */
+export function managedSidechainBinaries(binaries: BinaryStatusMsg[]): BinaryStatusMsg[] {
+  return binariesInOrder(binaries, managedSidechains);
+}
+
 /** The sidechain binaries, by slot. */
 export function sidechainBinaries(binaries: BinaryStatusMsg[]): BinaryStatusMsg[] {
   return binaries.filter((b) => b.chainLayer === 2 && b.slot > 0).sort((a, b) => a.slot - b.slot);
@@ -135,15 +170,15 @@ export function l1Connected(binaries: BinaryStatusMsg[] | null): boolean {
 }
 
 /**
- * The sidechains in the rail: the ones that are downloaded, run or start, and the open one. The others are the rest
- * whose slot is active, or all of the rest when active is null. Both by slot.
+ * The hosted sidechains in the rail: the ones that are downloaded, run or start, and the open one. The others are the
+ * rest whose slot is active, or all of the rest when active is null. Both in the order of hostedChains.
  */
 export function railChains(
   binaries: BinaryStatusMsg[] | null,
   open: string,
   active: ReadonlySet<number> | null,
 ): { yours: BinaryStatusMsg[]; others: BinaryStatusMsg[] } {
-  const all = sidechainBinaries(binaries ?? []);
+  const all = binariesInOrder(binaries ?? [], hostedChains.map((c) => c.type));
   const yours = all.filter((b) => b.downloaded || b.connected || b.initializing || b.running || b.name === open);
   return { yours, others: all.filter((b) => !yours.includes(b) && (active?.has(b.slot) ?? true)) };
 }
@@ -158,9 +193,10 @@ export function chainPath(name: string): string {
   return `/chain?name=${encodeURIComponent(name)}`;
 }
 
-/** The name a sidechain binary shows. */
+/** The name a sidechain binary shows: its hosted name, else the name of the binary. */
 export function chainTitle(binary: BinaryStatusMsg): string {
-  return binary.displayName || binary.name;
+  const type = binaryTypeOf(binary.name);
+  return hostedChains.find((c) => c.type === type)?.title ?? (binary.displayName || binary.name);
 }
 
 /** True when the network runs BIP300 sidechains. */

@@ -143,6 +143,9 @@ describe('starters', () => {
     create(BinaryStatusMsgSchema, { name: 'bitcoind', displayName: 'Bitcoin Core', chainLayer: 1 }),
     create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', chainLayer: 2, slot: 9 }),
     create(BinaryStatusMsgSchema, { name: 'zside', displayName: 'zSide', chainLayer: 2, slot: 98 }),
+    create(BinaryStatusMsgSchema, { name: 'solana', displayName: 'Solana', chainLayer: 2, slot: 8 }),
+    create(BinaryStatusMsgSchema, { name: 'bbc', displayName: 'Big Block Covenant', chainLayer: 2, slot: 1 }),
+    create(BinaryStatusMsgSchema, { name: 'truthcoin', displayName: 'Truthcoin', chainLayer: 2, slot: 13 }),
   ];
   const wallet = create(WalletMetadataSchema, {
     masterMnemonic: 'master words',
@@ -151,12 +154,14 @@ describe('starters', () => {
     sidechains: [{ slot: 9, mnemonic: 'thunder words' }],
   });
 
-  it('lists Master, the L1 starter and one starter per layer 2 binary', () => {
+  it('lists Master, the L1 starter and one starter per managed sidechain, in the managed order', () => {
     expect(startersOf(wallet, binaries, true)).toEqual([
       { name: 'Master', mnemonic: 'master words', layer: null, slot: null, hasPassphrase: true },
       { name: 'Bitcoin Core', mnemonic: 'l1 words', layer: 1, slot: null, hasPassphrase: true },
       { name: 'Thunder', mnemonic: 'thunder words', layer: 2, slot: 9, hasPassphrase: false },
-      { name: 'zSide', mnemonic: null, layer: 2, slot: 98, hasPassphrase: false },
+      { name: 'Truthcoin', mnemonic: null, layer: 2, slot: 13, hasPassphrase: false },
+      { name: 'ZSide', mnemonic: null, layer: 2, slot: 98, hasPassphrase: false },
+      { name: 'Big Block Covenant', mnemonic: null, layer: 2, slot: 1, hasPassphrase: false },
     ]);
   });
 
@@ -165,7 +170,7 @@ describe('starters', () => {
   });
 
   it('hides the words until a reveal', () => {
-    const [master, , thunder, zside] = startersOf(wallet, binaries, true);
+    const [master, , thunder, , zside] = startersOf(wallet, binaries, true);
     expect(starterMnemonicText(master, false)).toBe('•••••••••••• + passphrase');
     expect(starterMnemonicText(master, true)).toBe('master words + passphrase');
     expect(starterMnemonicText(thunder, true)).toBe('thunder words');

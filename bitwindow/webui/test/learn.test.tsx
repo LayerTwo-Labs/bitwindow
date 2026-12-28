@@ -6,15 +6,19 @@ import { RpcProvider } from '@/lib/rpc';
 import type { Article, ArticleGroup } from '@/lib/learn';
 
 const push = vi.fn();
+const back = vi.fn();
+let search = '';
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ back: vi.fn(), push, replace: vi.fn() }),
+  useRouter: () => ({ back, push, replace: vi.fn() }),
   usePathname: () => '/learn',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search),
 }));
 
 afterEach(() => {
   cleanup();
   push.mockReset();
+  back.mockReset();
+  search = '';
 });
 
 function article(n: number, extra: Partial<Article> = {}): Article {
@@ -71,8 +75,18 @@ describe('learn page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hash Calculator' }));
     expect(push).toHaveBeenCalledWith('/hash-calculator');
     fireEvent.click(screen.getByRole('button', { name: 'Merkle Tree' }));
+    expect(push).toHaveBeenCalledWith('/learn?tool=merkle-tree');
+  });
+
+  it('shows the Merkle Tree for its URL, and goes back from it', () => {
+    search = 'tool=merkle-tree';
+    render(
+      <RpcProvider transport={createRouterTransport(() => {})}>
+        <Learn groups={[group]} />
+      </RpcProvider>,
+    );
     expect(screen.getByRole('heading', { name: 'Merkle Tree' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('heading', { name: 'Learn' })).toBeTruthy();
+    expect(back).toHaveBeenCalled();
   });
 });

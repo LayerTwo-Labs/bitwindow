@@ -1,6 +1,7 @@
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { chainTitle, managedSidechainBinaries } from '@/lib/sidechains';
 
 /** The error of the slot of a new proposal, or null when it is fine. */
 export function proposalSlotError(value: string, proposals: { slot: number }[]): string | null {
@@ -208,7 +209,7 @@ export type Starter = {
   hasPassphrase: boolean;
 };
 
-/** The starters of the starter wallet: Master, the L1 starter, and one per layer 2 binary. */
+/** The starters of the starter wallet: Master, the L1 starter, and one per managed sidechain binary. */
 export function startersOf(wallet: WalletMetadata | undefined, binaries: BinaryStatusMsg[], l2: boolean): Starter[] {
   const words = (text: string | undefined) => (text ? text : null);
   const passphrase = wallet?.seedHasPassphrase === true;
@@ -219,10 +220,10 @@ export function startersOf(wallet: WalletMetadata | undefined, binaries: BinaryS
   if (!l2) {
     return out;
   }
-  for (const binary of binaries.filter((b) => b.chainLayer === 2 && b.slot > 0)) {
+  for (const binary of managedSidechainBinaries(binaries)) {
     const starter = wallet?.sidechains.find((s) => s.slot === binary.slot);
     out.push({
-      name: binary.displayName || binary.name,
+      name: chainTitle(binary),
       mnemonic: words(starter?.mnemonic),
       layer: 2,
       slot: binary.slot,

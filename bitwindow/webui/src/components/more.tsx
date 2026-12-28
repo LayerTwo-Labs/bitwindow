@@ -9,10 +9,13 @@ import { ToolPage } from '@/components/modern/page';
 import { Card, CardError, Row, RowGrid } from '@/components/modern/parts';
 import { bitdrivePath } from '@/lib/bitdrive';
 import { writeCheckPath } from '@/lib/checks';
-import { learnPath } from '@/lib/learn';
+import { learnPath, merkleTreePath } from '@/lib/learn';
 import { useMiningKind } from '@/lib/mining-queries';
 import { pageInMode, publicMode } from '@/lib/mode';
+import { drivechainPath } from '@/lib/nav';
+import { useNetwork } from '@/lib/queries';
 import { useSignOut } from '@/lib/rpc';
+import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
 
 export const telegramUrl = 'https://t.me/DcInsiders';
@@ -66,8 +69,8 @@ export function useMenuEntries(): MenuEntry[] {
 export const documentationUrl = 'https://drivechain.info';
 export const reportIssueUrl = 'https://github.com/LayerTwo-Labs/drivechain-frontends/issues';
 
-/** One tool of the More page: a page of this app, or a web page in a new tab. */
-export type MoreItem = { label: string; icon: ModernIconName } & ({ href: string } | { url: string });
+/** One tool of the More page: a page of this app, or a web page in a new tab. needs: shows only with sidechains, or only in node mode. */
+export type MoreItem = { label: string; icon: ModernIconName; needs?: 'sidechains' | 'node' } & ({ href: string } | { url: string });
 
 /** The groups of the More page, in order, with the tools that the web app has. */
 export const moreGroups: { title: string; items: MoreItem[] }[] = [
@@ -83,6 +86,7 @@ export const moreGroups: { title: string; items: MoreItem[] }[] = [
       { label: 'PSBT Signer', icon: 'iconPen', href: '/psbt-signer' },
       { label: 'Transaction Censorship', icon: 'eye', href: '/censorship' },
       { label: 'Chain Merchants', icon: 'landmark', href: '/merchants' },
+      { label: 'Starters', icon: 'key', href: `${drivechainPath}?view=starters`, needs: 'sidechains' },
     ],
   },
   {
@@ -101,12 +105,14 @@ export const moreGroups: { title: string; items: MoreItem[] }[] = [
       { label: 'Console', icon: 'iconTerminal', href: '/console' },
       { label: 'HD Wallet Explorer', icon: 'wallet', href: '/hd-wallet' },
       { label: 'Hash Calculator', icon: 'copy', href: '/hash-calculator' },
+      { label: 'Merkle Tree', icon: 'split', href: merkleTreePath, needs: 'node' },
       { label: 'Converter', icon: 'arrowRightLeft', href: '/converter' },
       { label: 'Mining', icon: 'pickaxe', href: '/mining' },
       { label: 'Mining Pools', icon: 'boxes', href: '/pools' },
       { label: 'Network Statistics', icon: 'iconNetwork', href: '/network' },
       { label: 'Debug Window', icon: 'bug', href: debugPath },
       { label: 'View Logs', icon: 'menu', href: '/logs' },
+      { label: 'Sidechain Activation', icon: 'badgeCheck', href: `${drivechainPath}?view=activation`, needs: 'sidechains' },
     ],
   },
   {
@@ -121,7 +127,10 @@ export const moreGroups: { title: string; items: MoreItem[] }[] = [
 ];
 
 /** True when the tool shows in this mode. Mining shows only on a network that can mine. */
-function shows(item: MoreItem, mining: boolean): boolean {
+function shows(item: MoreItem, mining: boolean, sidechains: boolean): boolean {
+  if ((item.needs === 'sidechains' && !sidechains) || (item.needs === 'node' && publicMode)) {
+    return false;
+  }
   if (!('href' in item)) {
     return true;
   }
@@ -133,6 +142,7 @@ export function MorePage({ panel, phonePage = false }: { panel?: ReactNode; phon
   const router = useRouter();
   const signOut = useSignOut();
   const mining = useMiningKind() != null;
+  const sidechains = sidechainsOnNetwork(useNetwork().id);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const open = (item: MoreItem) => {
     if ('href' in item) {
@@ -150,7 +160,7 @@ export function MorePage({ panel, phonePage = false }: { panel?: ReactNode; phon
     }
   };
   const groups = moreGroups
-    .map((g) => ({ ...g, items: g.items.filter((item) => shows(item, mining)) }))
+    .map((g) => ({ ...g, items: g.items.filter((item) => shows(item, mining, sidechains)) }))
     .filter((g) => g.items.length > 0);
   return (
     <ToolPage title="More" back={false} panel={panel} phonePage={phonePage}>

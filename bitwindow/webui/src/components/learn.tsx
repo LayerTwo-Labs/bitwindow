@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, type ReactNode, useState } from 'react';
 import { MerkleTree } from '@/components/merkle-tree';
 import type { ModernIconName } from '@/components/modern/icon';
@@ -14,6 +14,7 @@ import {
   type Block,
   imageUrl,
   type Inline,
+  merkleTreePath,
   type ListBlock,
   parseMarkdown,
   readTimeText,
@@ -32,9 +33,10 @@ const tools: { label: string; icon: ModernIconName; href: string }[] = [
 export function Learn({ groups }: { groups: ArticleGroup[] }) {
   const router = useRouter();
   const [open, setOpen] = useState<{ article: Article; group: string } | null>(null);
-  const [tool, setTool] = useState<'merkle' | 'decode' | null>(null);
-  if (tool === 'merkle') {
-    return <MerkleTree txids={[]} onBack={() => setTool(null)} />;
+  const tool = useSearchParams().get('tool');
+  const [decode, setDecode] = useState(false);
+  if (tool === 'merkle-tree' && !publicMode) {
+    return <MerkleTree txids={[]} onBack={() => router.back()} />;
   }
   const row = ({ label, icon, href }: (typeof tools)[number]) =>
     pageInMode(href) && <Row key={label} icon={icon} title={label} onClick={() => router.push(href)} />;
@@ -80,12 +82,12 @@ export function Learn({ groups }: { groups: ArticleGroup[] }) {
         ))}
       <Card title="Tools">
         {row(tools[0])}
-        {!publicMode && <Row icon="layers" title="Merkle Tree" onClick={() => setTool('merkle')} />}
+        {!publicMode && <Row icon="layers" title="Merkle Tree" onClick={() => router.push(merkleTreePath)} />}
         {row(tools[1])}
         {row(tools[2])}
-        {!publicMode && <Row icon="iconInfo" title="Decode Transaction" onClick={() => setTool('decode')} />}
+        {!publicMode && <Row icon="iconInfo" title="Decode Transaction" onClick={() => setDecode(true)} />}
       </Card>
-      {tool === 'decode' && <TransactionDialog onClose={() => setTool(null)} />}
+      {decode && <TransactionDialog onClose={() => setDecode(false)} />}
     </ToolPage>
   );
 }

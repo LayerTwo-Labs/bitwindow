@@ -132,7 +132,8 @@ test('Your History lists the sidechain moves of the wallet', async ({ page }) =>
 });
 
 test('a starter shows its words', async ({ page }) => {
-  await openSidechains(page);
+  await signIn(page);
+  await openTab(page, 'More');
   await openTool(page, 'Starters');
   await expect(page).toHaveURL(/\/sidechains\?view=starters$/);
   const thunder = page.getByRole('list', { name: 'Layer 2' }).getByRole('button', { name: /^Thunder/ });
