@@ -1,7 +1,7 @@
 'use client';
 
 import { Code, ConnectError } from '@connectrpc/connect';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogRow } from '@/components/modern/log';
 import { ListCard, ToolPage } from '@/components/modern/page';
@@ -12,7 +12,6 @@ import {
   maxLogLines,
   addProcessLines,
   bitwindowLog,
-  logsPath,
   logTargets,
   logTime,
   type LogTarget,
@@ -287,11 +286,9 @@ const logTabs: { id: LogTab; label: string }[] = [
 
 /** The file log and the process output of one binary, picked by the "name" search parameter. */
 export function LogsPage() {
-  const router = useRouter();
   const name = useSearchParams().get('name') ?? bitwindowLog;
   const binaries = useBinaries().data ?? [];
-  const targets = logTargets(binaries);
-  const target = targets.find((t) => t.name === name) ?? { name, title: `${name} Logs` };
+  const target = logTargets(binaries).find((t) => t.name === name) ?? { name, title: `${name} Logs` };
   const processNames =
     name === bitwindowLog
       ? binaries
@@ -304,7 +301,6 @@ export function LogsPage() {
   return (
     <ToolPage
       title="Logs"
-      filter={targets.map((t) => ({ label: t.title, checked: t.name === target.name, onSelect: () => router.replace(logsPath(t.name)) }))}
       tabs={<PillTabs tabs={logTabs} selected={tab} onChange={setTab} onCard={false} />}
     >
       {tab === 'file' ? (
