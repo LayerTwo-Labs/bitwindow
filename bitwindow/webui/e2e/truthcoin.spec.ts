@@ -55,12 +55,12 @@ test('the Truthcoin pages open from Home and from More', async ({ page, isMobile
   await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
 });
 
-test('a phone shows Home, Drivechain and More in the Truthcoin tab bar', async ({ page, isMobile }) => {
+test('a phone shows Home, Activity, Drivechain and More in the Truthcoin tab bar', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the tab bar is for phones');
   await signIn(page);
   await page.goto('/chain?name=truthcoin&tab=voting');
   const tabs = page.getByRole('navigation', { name: 'Tabs' });
-  await expect(tabs.getByRole('link')).toHaveText(['Home', 'Drivechain', 'More']);
+  await expect(tabs.getByRole('link')).toHaveText(['Home', 'Activity', 'Drivechain', 'More']);
   await expect(tabs.getByRole('link', { name: 'More', exact: true })).toHaveAttribute('aria-current', 'page');
   await tabs.getByRole('link', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'Voting', exact: true }).click();

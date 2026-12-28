@@ -206,6 +206,7 @@ export class BrowserWallet implements Wallet, WatchStream {
           feeSats: tx.feeSats,
           blockHeight: tx.height,
           time: tx.time ? Number(tx.time.seconds) : undefined,
+          confirmed: tx.height !== undefined,
         });
       }
       pageToken = res.nextPageToken;

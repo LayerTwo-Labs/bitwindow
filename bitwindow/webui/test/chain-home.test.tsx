@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChainOverview } from '@/components/chain';
+import { ChainActivityPage } from '@/components/chain-history';
 import { DrivechainEventKind, DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -48,7 +49,8 @@ function renderHome({
   sendFails = false,
   lookup = 'found',
   utxosJson = coinsJson,
-}: { sendFails?: boolean; lookup?: 'found' | 'missing' | 'fails'; utxosJson?: string } = {}) {
+  page = <ChainOverview name="thunder" />,
+}: { sendFails?: boolean; lookup?: 'found' | 'missing' | 'fails'; utxosJson?: string; page?: ReactNode } = {}) {
   const transfers: { address: string; amountSats: bigint }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
@@ -100,9 +102,7 @@ function renderHome({
   });
   render(
     <RpcProvider transport={transport} bitwindowdTransport={transport}>
-      <Binaries>
-        <ChainOverview name="thunder" />
-      </Binaries>
+      <Binaries>{page}</Binaries>
     </RpcProvider>,
   );
   return transfers;
@@ -201,5 +201,35 @@ describe('ChainOverview', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Move' }));
     expect(screen.getByRole('region', { name: 'Move' }).textContent).toBe('slot 9 withdraw');
+  });
+});
+
+describe('ChainActivityPage', () => {
+  it('lists every row of the wallet under day headings, and filters them', async () => {
+    renderHome({ page: <ChainActivityPage name="thunder" /> });
+    const card = screen.getByRole('region', { name: 'Activity' });
+    expect(within(card).getByRole('heading', { level: 1, name: 'Activity' })).toBeTruthy();
+    await waitFor(() => expect(within(card).getByText('Received')).toBeTruthy());
+    expect(within(card).getByText('Pending')).toBeTruthy();
+    expect(within(card).getByText('Sent')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Search' }));
+    fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'bbbb' } });
+    await waitFor(() => expect(within(card).queryByText('Received')).toBeNull());
+    expect(within(card).getByText('Sent')).toBeTruthy();
+  });
+
+  it('opens the receipt of a row beside the list', async () => {
+    renderHome({ page: <ChainActivityPage name="thunder" /> });
+    fireEvent.click(await screen.findByText('Sent'));
+    const panel = screen.getByRole('complementary', { name: 'Panel' });
+    expect(within(panel).getByRole('heading', { name: 'Sent 0.0200,0000 ECX' })).toBeTruthy();
+  });
+
+  it('opens from See All of the Home page', async () => {
+    renderHome();
+    const side = screen.getByRole('complementary', { name: 'Side' });
+    await within(side).findByText('Received');
+    fireEvent.click(within(side).getByRole('button', { name: 'See All ›' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=thunder&tab=activity');
   });
 });

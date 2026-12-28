@@ -16,7 +16,7 @@ const json = JSON.stringify([
 
 describe('chain coins', () => {
   const coins = parseThunderCoins(json);
-  const sent = sentTxids([{ txid: t('a'), chain: 'thunder', amountSats: -40n }]);
+  const sent = sentTxids([{ txid: t('a'), chain: 'thunder', amountSats: -40n, confirmed: true }]);
   const title = (c: (typeof coins)[number]) => coinTitle(c, sent, 'eCash');
 
   it('reads the coins of a Thunder node', () => {

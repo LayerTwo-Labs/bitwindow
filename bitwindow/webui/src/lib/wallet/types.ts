@@ -13,10 +13,14 @@ export interface WalletTx {
   /** Received minus sent. */
   amountSats: bigint;
   feeSats?: bigint;
-  /** Unset for a mempool transaction. */
+  /** Unset for a mempool transaction, and for a block the wallet does not name. */
   blockHeight?: number;
   /** Unix seconds. */
   time?: number;
+  /** False while no block holds the transaction. */
+  confirmed: boolean;
+  /** Unset when the wallet does not know the tip. */
+  confirmations?: number;
 }
 
 /** Where a sidechain coin came from. */

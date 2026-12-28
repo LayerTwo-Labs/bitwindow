@@ -2,8 +2,10 @@ import type { ModernIconName } from '@/components/modern/icon';
 import { type ReceiptStep, receiptTime } from '@/components/modern/receipt';
 import { Kind, type Transaction } from '@/gen/explorer/v1/explorer_pb';
 import type { SidechainDeposit } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { activityGroup, activityTime, blocksText } from '@/lib/activity';
+import { activityGroup, activityTime, blocksText, csvTime } from '@/lib/activity';
 import type { ChainWalletTx } from '@/lib/chain-api';
+import { inPeriod, type Period } from '@/lib/l1';
+import type { ActivityEntryType, ActivitySort } from '@/lib/wallet-activity';
 
 export type ChainEntryKind = 'deposit' | 'withdrawal' | 'in' | 'out';
 
@@ -30,7 +32,6 @@ export function chainEntries({
   lookups,
   deposits,
   bundleTxids,
-  tipHeight,
   blockTimes,
   hasHistory,
 }: {
@@ -39,7 +40,6 @@ export function chainEntries({
   lookups: (Transaction | null)[];
   deposits: SidechainDeposit[];
   bundleTxids: Set<string>;
-  tipHeight: number;
   blockTimes: Map<number, Date>;
   hasHistory: boolean;
 }): ChainEntry[] {
@@ -66,7 +66,7 @@ export function chainEntries({
           sats: tx.valueSats,
           feeSats: tx.feeSats || info?.feeSats || 0n,
           time,
-          confirmations: tx.confirmed && height > 0 && tipHeight >= height ? tipHeight - height + 1 : null,
+          confirmations: tx.confirmed ? tx.confirmations : null,
           confirmed: tx.confirmed,
           address,
           dropped: false,
@@ -198,5 +198,96 @@ export function chainReceiptSteps(e: ChainEntry, now: Date): ReceiptStep[] {
     e.confirmed
       ? { title: 'Confirmed', detail: e.confirmations === null ? '' : blocksText(e.confirmations), state: 'done' }
       : { title: 'Confirmed', detail: 'Waits for the next block', state: 'current' },
+  ];
+}
+
+/** The filter type of e. */
+export function chainEntryType(e: ChainEntry): ActivityEntryType {
+  switch (e.kind) {
+    case 'deposit':
+      return 'deposit';
+    case 'withdrawal':
+      return 'withdrawal';
+    default:
+      return e.sats < 0n ? 'sent' : 'received';
+  }
+}
+
+/** True when query finds e by its title, txid, address or amount. A query that starts with + or - finds only that way. */
+export function chainEntryMatches(e: ChainEntry, query: string, l1: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return true;
+  }
+  const amount = q.replace(/[\s,]/g, '').replace(/^[-−+]/, '');
+  const sats = e.sats < 0n ? -e.sats : e.sats;
+  const holdsAmount =
+    /^\d*\.?\d+$/.test(amount) && (sats.toString().includes(amount) || (Number(sats) / 1e8).toFixed(8).includes(amount));
+  if (/^[-−+][\d\s.,]*\d/.test(q)) {
+    return q.startsWith('+') === e.sats > 0n && holdsAmount;
+  }
+  return [chainEntryTitle(e, l1), e.txid, e.address].some((f) => f.toLowerCase().includes(q)) || holdsAmount;
+}
+
+/** The rows that pass the type, period and search filters. */
+export function filterChainEntries(
+  entries: ChainEntry[],
+  { query, type, period, now, l1 }: { query: string; type: ActivityEntryType | null; period: Period; now: Date; l1: string },
+): ChainEntry[] {
+  return entries.filter(
+    (e) =>
+      (type === null || chainEntryType(e) === type) &&
+      (period === 'all' || (e.time !== null && inPeriod(e.time, period, now))) &&
+      chainEntryMatches(e, query, l1),
+  );
+}
+
+/** A row with no time counts as the newest, as it waits for a block. */
+function byTime(a: ChainEntry, b: ChainEntry): number {
+  return (a.time?.getTime() ?? Infinity) - (b.time?.getTime() ?? Infinity);
+}
+
+const compareBig = (a: bigint, b: bigint) => (a < b ? -1 : a > b ? 1 : 0);
+const absSats = (n: bigint) => (n < 0n ? -n : n);
+
+/** entries in the order of sort. Equal rows stand newest first. */
+export function sortChainEntries(entries: ChainEntry[], sort: ActivitySort, ascending: boolean, l1: string): ChainEntry[] {
+  const order = (a: ChainEntry, b: ChainEntry): number => {
+    switch (sort) {
+      case 'date':
+        return byTime(a, b);
+      case 'title':
+        return chainEntryTitle(a, l1).toLowerCase().localeCompare(chainEntryTitle(b, l1).toLowerCase());
+      case 'status':
+        return (a.confirmations ?? 0) - (b.confirmations ?? 0);
+      case 'txid':
+        return a.txid.localeCompare(b.txid);
+      case 'address':
+        return a.address.localeCompare(b.address);
+      case 'amount':
+        return compareBig(absSats(a.sats), absSats(b.sats));
+    }
+  };
+  return [...entries].sort((a, b) => {
+    const compared = ascending ? order(a, b) : order(b, a);
+    return compared === 0 ? byTime(b, a) : compared;
+  });
+}
+
+/** The rows as CSV rows, with a header. */
+export function chainEntriesCsvRows(entries: ChainEntry[], l1: string, now: Date): string[][] {
+  return [
+    ['Date', 'Activity', 'Status', 'TXID', 'Address', 'Amount (sats)', 'Fee (sats)', 'Mainchain fee (sats)', 'Note'],
+    ...entries.map((e) => [
+      e.time ? csvTime(e.time) : '',
+      chainEntryTitle(e, l1),
+      e.confirmed ? 'Confirmed' : chainEntryDetail(e, now),
+      e.txid,
+      e.address,
+      e.sats.toString(),
+      ownFeeSats(e) > 0n ? ownFeeSats(e).toString() : '',
+      '',
+      '',
+    ]),
   ];
 }

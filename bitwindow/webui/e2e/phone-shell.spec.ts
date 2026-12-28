@@ -129,7 +129,7 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await running.click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${href.replace('?', '\\?')}$`));
-  await expect(tabBar(page).getByRole('link')).toHaveText(['Home', 'Drivechain', 'More']);
+  await expect(tabBar(page).getByRole('link')).toHaveText(['Home', 'Activity', 'Drivechain', 'More']);
   await expectActive(page, 'Home');
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   await noOverflow(page);

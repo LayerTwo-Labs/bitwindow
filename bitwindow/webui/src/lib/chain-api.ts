@@ -13,7 +13,7 @@ import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { ZSideService } from '@/gen/zside/v1/zside_pb';
 import { useDrivechaindTransport } from '@/lib/rpc';
-import { sideFeeSats } from '@/lib/sidechains';
+import { sidechainConfirmations, sideFeeSats } from '@/lib/sidechains';
 
 /** One wallet transaction of a sidechain node. A zero height or time is unknown. */
 export type ChainWalletTx = {
@@ -23,6 +23,8 @@ export type ChainWalletTx = {
   blockHeight: number;
   blockTime: bigint;
   confirmed: boolean;
+  /** 0 in the mempool. Null when the block or the tip is not known. */
+  confirmations: number | null;
 };
 
 export type WithdrawFee = { kind: 'fixed'; sats: bigint } | { kind: 'rate'; satPerByte: number; reserveSats: bigint };
@@ -36,7 +38,9 @@ export type ChainApi = {
   pendingBundleJson?: () => Promise<string>;
   walletUtxosJson?: () => Promise<string>;
   walletStxosJson?: () => Promise<string>;
-  walletTransactions?: () => Promise<{ transactions: ChainWalletTx[]; tipHeight: number }>;
+  walletTransactions?: () => Promise<ChainWalletTx[]>;
+  /** The JSON result of a raw RPC call to the node. */
+  callRaw?: (method: string, paramsJson: string) => Promise<string>;
 };
 
 const fixedSideFee: WithdrawFee = { kind: 'fixed', sats: sideFeeSats };
@@ -64,11 +68,20 @@ function thunderFamily(
     pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
     walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
     walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
+    callRaw: async (method, paramsJson) => (await client.callRaw({ method, paramsJson })).resultJson,
   };
   if (service === ThunderService) {
     api.walletTransactions = async () => {
       const res = await client.listWalletTransactions({});
-      return { transactions: res.transactions, tipHeight: res.tipHeight };
+      return res.transactions.map((tx) => ({
+        txid: tx.txid,
+        valueSats: tx.valueSats,
+        feeSats: tx.feeSats,
+        blockHeight: tx.blockHeight,
+        blockTime: tx.blockTime,
+        confirmed: tx.confirmed,
+        confirmations: sidechainConfirmations(tx, res.tipHeight) ?? null,
+      }));
     };
   }
   return api;
@@ -100,6 +113,7 @@ export function buildChainApi(name: string, transport: Transport): ChainApi | nu
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
         walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
         walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
+        callRaw: async (method, paramsJson) => (await client.callRaw({ method, paramsJson })).resultJson,
       };
     }
     case 'zside': {
@@ -112,17 +126,17 @@ export function buildChainApi(name: string, transport: Transport): ChainApi | nu
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
         walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
         walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
-        walletTransactions: async () => ({
-          transactions: (await client.listWalletTransactions({})).transactions.map((tx) => ({
+        walletTransactions: async () =>
+          (await client.listWalletTransactions({})).transactions.map((tx) => ({
             txid: tx.txid,
             valueSats: tx.valueSats,
             feeSats: 0n,
             blockHeight: 0,
             blockTime: 0n,
             confirmed: tx.confirmed,
+            confirmations: tx.confirmed ? null : 0,
           })),
-          tipHeight: 0,
-        }),
+        callRaw: async (method, paramsJson) => (await client.callRaw({ method, paramsJson })).resultJson,
       };
     }
     case 'bbc': {

@@ -6,15 +6,20 @@ import type { ChainWalletTx } from '@/lib/chain-api';
 import {
   type ChainEntry,
   chainEntries,
+  chainEntriesCsvRows,
   chainEntryDetail,
   chainEntryIcon,
   chainEntryTitle,
   chainReceiptSteps,
   chainReceiptTitle,
+  chainEntryType,
+  filterChainEntries,
   firstChainEntries,
   groupChainEntries,
   paidSats,
+  sortChainEntries,
 } from '@/lib/chain-home';
+import { sidechainConfirmations } from '@/lib/sidechains';
 
 const now = new Date(2026, 11, 28, 15, 0);
 const tx = (over: Partial<ChainWalletTx>): ChainWalletTx => ({
@@ -24,6 +29,7 @@ const tx = (over: Partial<ChainWalletTx>): ChainWalletTx => ({
   blockHeight: 0,
   blockTime: 0n,
   confirmed: false,
+  confirmations: 0,
   ...over,
 });
 const entry = (over: Partial<ChainEntry>): ChainEntry => ({
@@ -38,15 +44,15 @@ const entry = (over: Partial<ChainEntry>): ChainEntry => ({
   dropped: false,
   ...over,
 });
-const base = { deposits: [], bundleTxids: new Set<string>(), tipHeight: 0, blockTimes: new Map(), hasHistory: true };
+const base = { deposits: [], bundleTxids: new Set<string>(), blockTimes: new Map(), hasHistory: true };
 
 describe('chainEntries', () => {
   it('marks a deposit, a withdrawal and a payment, newest first', () => {
     const rows = chainEntries({
       ...base,
       txs: [
-        tx({ txid: 'd', confirmed: true, blockHeight: 10, blockTime: 100n }),
-        tx({ txid: 'w', valueSats: -5000n, confirmed: true, blockHeight: 11, blockTime: 200n }),
+        tx({ txid: 'd', confirmed: true, blockHeight: 10, blockTime: 100n, confirmations: 3 }),
+        tx({ txid: 'w', valueSats: -5000n, confirmed: true, blockHeight: 11, blockTime: 200n, confirmations: 2 }),
         tx({ txid: 's', valueSats: -2000n, feeSats: 100n }),
       ],
       lookups: [
@@ -55,7 +61,6 @@ describe('chainEntries', () => {
         null,
       ],
       deposits: [create(SidechainDepositSchema, { txid: 'd', destination: 's9_x' })],
-      tipHeight: 12,
     });
     expect(rows.map((r) => [r.txid, r.kind, r.address, r.confirmations])).toEqual([
       ['s', 'out', '', null],
@@ -123,5 +128,51 @@ describe('chain entry text', () => {
       ['Confirmed', 'Waits for the next block', 'current'],
     ]);
     expect(chainReceiptSteps(entry({ dropped: true, confirmed: false }), now)[1].title).toBe('No Longer in This Wallet');
+  });
+});
+
+describe('sidechainConfirmations', () => {
+  it('counts from the tip, and is unset without a block or a tip', () => {
+    expect(sidechainConfirmations({ confirmed: false, blockHeight: 0 }, 9)).toBe(0);
+    expect(sidechainConfirmations({ confirmed: true, blockHeight: 8 }, 9)).toBe(2);
+    expect(sidechainConfirmations({ confirmed: true, blockHeight: 0 }, 9)).toBeUndefined();
+    expect(sidechainConfirmations({ confirmed: true, blockHeight: 8 }, 0)).toBeUndefined();
+  });
+});
+
+describe('the Activity page rows', () => {
+  const rows = [
+    entry({ txid: 'dep', kind: 'deposit', sats: 5000n, address: 's9_dest', time: new Date(2026, 11, 28, 10) }),
+    entry({ txid: 'out', kind: 'out', sats: -2100n, feeSats: 100n, address: 'tx1to', time: new Date(2026, 11, 20) }),
+    entry({ txid: 'in', kind: 'in', sats: 300n, time: null, confirmed: false, confirmations: null }),
+  ];
+
+  it('gives each row its filter type', () => {
+    expect(rows.map(chainEntryType)).toEqual(['deposit', 'sent', 'received']);
+  });
+
+  it('filters by type, period and search', () => {
+    const f = (over: Partial<Parameters<typeof filterChainEntries>[1]>) =>
+      filterChainEntries(rows, { query: '', type: null, period: 'all', now, l1: 'eCash', ...over }).map((e) => e.txid);
+    expect(f({ type: 'sent' })).toEqual(['out']);
+    expect(f({ period: '7d' })).toEqual(['dep']);
+    expect(f({ query: 'deposit from' })).toEqual(['dep']);
+    expect(f({ query: 'tx1' })).toEqual(['out']);
+    expect(f({ query: '-2100' })).toEqual(['out']);
+    expect(f({ query: '+2100' })).toEqual([]);
+  });
+
+  it('sorts by a column, newest first on a tie', () => {
+    expect(sortChainEntries(rows, 'date', false, 'eCash').map((e) => e.txid)).toEqual(['in', 'dep', 'out']);
+    expect(sortChainEntries(rows, 'amount', true, 'eCash').map((e) => e.txid)).toEqual(['in', 'out', 'dep']);
+    expect(sortChainEntries(rows, 'title', true, 'eCash').map((e) => e.txid)).toEqual(['dep', 'in', 'out']);
+  });
+
+  it('writes the rows as CSV', () => {
+    const [header, dep, out, pending] = chainEntriesCsvRows(rows, 'eCash', now);
+    expect(header[0]).toBe('Date');
+    expect(dep.slice(1, 6)).toEqual(['Deposit from eCash', 'Confirmed', 'dep', 's9_dest', '5000']);
+    expect(out[6]).toBe('100');
+    expect(pending[2]).toBe('Unconfirmed');
   });
 });
