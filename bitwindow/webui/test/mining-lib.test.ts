@@ -14,6 +14,7 @@ import {
   formatAgo,
   formatDifficulty,
   formatHashrate,
+  networkHashrateText,
   formatPoolFee,
   formatShare,
   hashOf,
@@ -132,6 +133,11 @@ describe('number formats', () => {
     expect(formatHashrate(500)).toBe('500 H/s');
     expect(formatHashrate(999.6)).toBe('1.00 KH/s');
     expect(formatHashrate(6.02e12)).toBe('6.02 TH/s');
+  });
+
+  it('formats a network hashrate in ZH/s from 1000 EH/s', () => {
+    expect(networkHashrateText(6.02e18)).toBe('6.02 EH/s');
+    expect(networkHashrateText(1.2e21)).toBe('1.20 ZH/s');
   });
 
   it('formats a difficulty', () => {

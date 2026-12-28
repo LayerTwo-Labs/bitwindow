@@ -127,25 +127,26 @@ function line(label: string, scope: HTMLElement = document.body) {
 }
 
 describe('NetworkStatisticsPage', () => {
-  it('shows the chain, network, traffic and process groups', async () => {
+  it('shows the bandwidth, chain, network and process cards', async () => {
     renderWith(<NetworkStatisticsPage />, transports());
     await screen.findByText('Blockchain');
     expect(line('Block Height').textContent).toContain('321');
     expect(line('Average Block Time').textContent).toContain('10m');
+    expect(line('Difficulty').textContent).toBe('Difficulty5');
     expect(line('Network Hashrate').textContent).toContain('2.50 GH/s');
+    expect(line('Peers').textContent).toContain('1 out, 1 in');
     expect(line('Subversion').textContent).toContain('/Satoshi:28.0.0/');
-    expect(line('Total Received').textContent).toContain('3.00 MB');
-    expect(line('Total Sent').textContent).toContain('2.00 KB');
-    expect(line('bitcoind PID').textContent).toContain('4242');
-    expect(screen.queryByText('enforcer PID')).toBeNull();
+    expect(line('Received').textContent).toContain('3.00 MB');
+    expect(line('Sent').textContent).toContain('2.00 KB');
+    expect(line('Bitcoin Core').textContent).toContain('PID 4242 · 3 connections');
+    expect(screen.queryByText('Enforcer')).toBeNull();
     expect(screen.getByText('Auto-refreshing every 5s')).toBeTruthy();
   });
 
   it('shows the read error with a Retry button', async () => {
     const t = transports(NodeMode.FULL, true);
     renderWith(<NetworkStatisticsPage />, t);
-    await screen.findByText('Error loading network statistics');
-    expect(screen.getByText('bitcoind is down')).toBeTruthy();
+    expect(await screen.findByText('Error loading network statistics. Bitcoind is down')).toBeTruthy();
     const before = t.calls.stats;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(t.calls.stats).toBeGreaterThan(before));
@@ -154,7 +155,7 @@ describe('NetworkStatisticsPage', () => {
   it('reads nothing in light mode', async () => {
     const t = transports(NodeMode.LIGHT);
     renderWith(<NetworkStatisticsPage />, t);
-    await screen.findByText('Network stats need full mode, which runs a local Bitcoin node');
+    await screen.findByText('Error loading network statistics. Network stats need full mode, which runs a local Bitcoin node');
     expect(t.calls.stats).toBe(0);
   });
 });

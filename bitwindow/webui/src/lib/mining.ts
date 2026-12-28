@@ -446,3 +446,8 @@ export function bestShareInfo(bestShare: number, won: boolean, networkDifficulty
   }
   return `${opening}. Your best guess started with ${reached}.`;
 }
+
+/** The hashrate of a network, in ZH/s from 1000 EH/s. */
+export function networkHashrateText(hashesPerSecond: number): string {
+  return hashesPerSecond < 999.5e18 ? formatHashrate(hashesPerSecond) : `${(hashesPerSecond / 1e21).toPrecision(3)} ZH/s`;
+}

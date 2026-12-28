@@ -4,8 +4,11 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { SignalIcon } from '@/components/icons';
+import { barGroups, Bars } from '@/components/modern/bars';
+import { ToolPage } from '@/components/modern/page';
+import { Card as ModernCard, Button as ModernButton, CardError, plainError, SkeletonRows, SumRow } from '@/components/modern/parts';
 import { SmallButton } from '@/components/settings-ui';
-import { Button, Card, cx, DetailGroup, DetailLine, InlineError } from '@/components/ui';
+import { Card, cx, InlineError } from '@/components/ui';
 import type { Peer } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import type { GetNetworkStatsResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
@@ -14,7 +17,6 @@ import {
   durationMicros,
   formatBandwidth,
   formatBytes,
-  formatHashrate,
   formatPing,
   graphMaxY,
   peerConnectedFor,
@@ -23,6 +25,8 @@ import {
   peerSortValue,
   sampleMs,
 } from '@/lib/network';
+import { formatDifficulty, networkHashrateText } from '@/lib/mining';
+import { groupThousands } from '@/lib/format';
 import { useNetworkStats, useNow, usePeerCount, usePeers } from '@/lib/network-queries';
 import { usePhone } from '@/lib/phone';
 
@@ -37,16 +41,6 @@ function CardHeader({ title, subtitle, end }: { title: string; subtitle?: string
       </div>
       {end}
     </div>
-  );
-}
-
-function Group({ title, rows }: { title: string; rows: [string, string][] }) {
-  return (
-    <DetailGroup title={title}>
-      {rows.map(([label, value]) => (
-        <DetailLine key={label} label={label} value={value} />
-      ))}
-    </DetailGroup>
   );
 }
 
@@ -158,7 +152,7 @@ export function BandwidthChart({
 
 const rx = 'var(--color-accent)';
 const tx = 'var(--color-info)';
-const graphSeries: Series[] = [
+const _graphSeries: Series[] = [
   { label: 'Received', color: rx, value: (s) => s.rxRate },
   { label: 'Sent', color: tx, value: (s) => s.txRate },
 ];
@@ -182,107 +176,103 @@ function Legend({ items, end }: { items: { label: string; color: string; value?:
   );
 }
 
-function BandwidthGraph({ history }: { history: BandwidthSample[] }) {
+const none = 'N/A';
+
+/** A label and its value. Null leaves the row out. */
+type Fact = readonly [string, string] | null;
+
+function FactsCard({ title, facts }: { title: string; facts: Fact[] }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-line p-4">
-      <div className="flex items-center gap-2">
-        <h3 className="min-w-0 flex-1 text-[13px] font-semibold">Bandwidth Graph</h3>
-        <span className="text-[12px] text-ink-2">{`Last ${compactDuration((history.length * sampleMs) / 1000)}`}</span>
-      </div>
-      <BandwidthChart history={history} series={graphSeries} className="h-[150px] sm:h-[200px]" />
-      <Legend items={graphSeries.map(({ label, color }) => ({ label, color }))} end={refreshText} />
-    </section>
+    <ModernCard title={title}>
+      {facts.map((fact) => fact && <SumRow key={fact[0]} label={fact[0]} value={fact[1]} />)}
+    </ModernCard>
   );
 }
 
-function statsGroups(stats: GetNetworkStatsResponse) {
-  const bitcoind = stats.bitcoindBandwidth;
-  const enforcer = stats.enforcerBandwidth;
-  const blockchain: [string, string][] = [
-    ['Block Height', `${stats.blockHeight}`],
-    ['Average Block Time', compactDuration(stats.avgBlockTime)],
-    ['Difficulty', stats.difficulty > 0 ? `${stats.difficulty}` : 'N/A'],
-    ['Network Hashrate', stats.networkHashrate > 0 ? formatHashrate(stats.networkHashrate) : 'N/A'],
-  ];
-  const network: [string, string][] = [
-    ['Total Peers', `${stats.peerCount}`],
-    ['Inbound Connections', `${stats.connectionsIn}`],
-    ['Outbound Connections', `${stats.connectionsOut}`],
-    ['Network Version', stats.networkVersion > 0 ? `${stats.networkVersion}` : 'N/A'],
-    ...(stats.subversion ? [['Subversion', stats.subversion] as [string, string]] : []),
-  ];
-  const transfer: [string, string][] = [
-    ['Total Received', stats.totalBytesReceived > 0n ? formatBytes(Number(stats.totalBytesReceived)) : 'N/A'],
-    ['Total Sent', stats.totalBytesSent > 0n ? formatBytes(Number(stats.totalBytesSent)) : 'N/A'],
-  ];
-  const processes: [string, string][] = [
-    ...(bitcoind
-      ? ([
-          ['bitcoind PID', `${bitcoind.pid}`],
-          ['bitcoind Connections', `${bitcoind.connectionCount}`],
-        ] as [string, string][])
-      : []),
-    ...(enforcer
-      ? ([
-          ['enforcer PID', `${enforcer.pid}`],
-          ['enforcer Connections', `${enforcer.connectionCount}`],
-        ] as [string, string][])
-      : []),
-  ];
-  return { blockchain, network, transfer, processes };
+/** The traffic rate as bars, and the totals since the node started. */
+function BandwidthCard({ stats, history }: { stats: GetNetworkStatsResponse; history: BandwidthSample[] }) {
+  const rates = history.slice(1);
+  const total = (bytes: bigint) => (bytes > 0n ? formatBytes(Number(bytes)) : none);
+  const average = (group: BandwidthSample[], rate: (s: BandwidthSample) => number) =>
+    group.reduce((sum, s) => sum + rate(s), 0) / group.length;
+  const bars = barGroups(rates).map((group) => {
+    const received = average(group, (s) => s.rxRate);
+    const sent = average(group, (s) => s.txRate);
+    return { value: received + sent, tip: `Received ${formatBandwidth(received, 1)}\nSent ${formatBandwidth(sent, 1)}` };
+  });
+  const first = history[0];
+  const last = history.at(-1);
+  return (
+    <ModernCard
+      title="Bandwidth"
+      trailing={
+        <span className="text-[14px] text-ink-2">
+          {rates.length === 0 || !first || !last ? refreshText : `Last ${compactDuration((last.time - first.time) / 1000)}`}
+        </span>
+      }
+    >
+      {bars.length > 0 && (
+        <div className="pt-2 pb-3">
+          <Bars bars={bars} />
+        </div>
+      )}
+      <SumRow label="Received" value={total(stats.totalBytesReceived)} />
+      <SumRow label="Sent" value={total(stats.totalBytesSent)} />
+    </ModernCard>
+  );
 }
 
-/** Network Statistics: the chain, the connections, the traffic and a bandwidth graph, read every 5 s. */
+const processText = (p: { pid: number; connectionCount: number }) => `PID ${p.pid} · ${p.connectionCount} connections`;
+
+/** The Network Statistics page: the bandwidth, the chain, the peers and the processes. */
 export function NetworkStatisticsPage() {
   const { stats, history, error, refetch } = useNetworkStats();
-  const phone = usePhone();
-  let body: ReactNode;
-  if (error) {
-    body = (
-      <div className="flex flex-col items-center gap-2 p-10 text-center">
-        <span className="text-[15px] font-semibold">Error loading network statistics</span>
-        <span className="text-[13px] break-words text-ink-2">{error}</span>
-        <Button variant="secondary" className="mt-4" onClick={() => void refetch()}>
-          Retry
-        </Button>
-      </div>
-    );
-  } else if (!stats) {
-    body = <div className="p-10 text-center text-[13px] text-ink-2">Loading network statistics…</div>;
-  } else {
-    const g = statsGroups(stats);
-    const graph = history.length > 1 ? <BandwidthGraph history={history} /> : null;
-    const processes = g.processes.length > 0 ? <Group title="Processes" rows={g.processes} /> : null;
-    body = phone ? (
-      <div className="flex flex-col gap-3 px-4 pb-4">
-        <Group title="Blockchain" rows={g.blockchain} />
-        <Group title="Network" rows={g.network} />
-        <Group title="Data Transfer" rows={g.transfer} />
-        {graph}
-        {processes}
-        <span className="text-[12px] text-ink-2">{refreshText}</span>
-      </div>
-    ) : (
-      <div className="flex flex-col gap-3 px-4 pb-4">
-        <div className="grid grid-cols-2 items-start gap-3">
-          <div className="flex flex-col gap-3">
-            <Group title="Blockchain" rows={g.blockchain} />
-            <Group title="Network" rows={g.network} />
-          </div>
-          <div className="flex flex-col gap-3">
-            <Group title="Data Transfer" rows={g.transfer} />
-            {processes}
-          </div>
-        </div>
-        {graph ?? <span className="self-end text-[12px] text-ink-2">{refreshText}</span>}
-      </div>
-    );
-  }
+  const bitcoind = stats?.bitcoindBandwidth;
+  const enforcer = stats?.enforcerBandwidth;
   return (
-    <Card className="flex shrink-0 flex-col">
-      <CardHeader title="Network Statistics" subtitle="Real-time Bitcoin network metrics with bandwidth graph" />
-      {body}
-    </Card>
+    <ToolPage title="Network Statistics">
+      {error && (
+        <ModernCard>
+          <CardError error={`Error loading network statistics. ${plainError(error)}`} />
+          <div className="w-fit pt-4">
+            <ModernButton label="Retry" secondary onClick={() => void refetch()} />
+          </div>
+        </ModernCard>
+      )}
+      {!stats && !error && (
+        <ModernCard>
+          <SkeletonRows label="Loading network statistics" />
+        </ModernCard>
+      )}
+      {stats && (
+        <>
+          <BandwidthCard stats={stats} history={history} />
+          <FactsCard
+            title="Blockchain"
+            facts={[
+              ['Block Height', groupThousands(stats.blockHeight)],
+              ['Average Block Time', compactDuration(stats.avgBlockTime)],
+              ['Difficulty', stats.difficulty > 0 ? formatDifficulty(stats.difficulty) : none],
+              ['Network Hashrate', stats.networkHashrate > 0 ? networkHashrateText(stats.networkHashrate) : none],
+            ]}
+          />
+          <FactsCard
+            title="Network"
+            facts={[
+              ['Peers', `${stats.connectionsOut} out, ${stats.connectionsIn} in`],
+              ['Network Version', stats.networkVersion > 0 ? `${stats.networkVersion}` : none],
+              stats.subversion ? ['Subversion', stats.subversion] : null,
+            ]}
+          />
+          {(bitcoind || enforcer) && (
+            <FactsCard
+              title="Processes"
+              facts={[bitcoind ? ['Bitcoin Core', processText(bitcoind)] : null, enforcer ? ['Enforcer', processText(enforcer)] : null]}
+            />
+          )}
+        </>
+      )}
+    </ToolPage>
   );
 }
 
