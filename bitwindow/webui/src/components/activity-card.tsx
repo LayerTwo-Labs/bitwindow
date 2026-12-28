@@ -1,0 +1,111 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { errorText } from '@/components/l1-overview';
+import { Amount, CardError, Empty, GroupTitle, Link, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { useActivity } from '@/components/sidechain-activity';
+import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { formatSignedCoin } from '@/lib/format';
+import { useL1History } from '@/lib/labels';
+import { useNetwork } from '@/lib/queries';
+import { useBitwindowdClient } from '@/lib/rpc';
+import { type ActivityEntry, entryDetail, groupEntries, l1Entries } from '@/lib/wallet-activity';
+import { useWalletTransactions } from '@/lib/wallet-hooks';
+
+/** The txids of the transactions that timestamp a file. */
+function useTimestampTxids() {
+  const misc = useBitwindowdClient(MiscService);
+  return useQuery({
+    queryKey: ['timestamps'],
+    queryFn: async () => (await misc.listTimestamps({})).timestamps,
+    select: (list) => new Set(list.flatMap((t) => (t.txid ? [t.txid] : []))),
+  });
+}
+
+/** The rows of the Activity of the L1 wallet: the wallet transactions, with notes, labels, deposits and withdrawals. */
+export function useL1Activity() {
+  const txs = useWalletTransactions('l1');
+  const history = useL1History();
+  const moves = useActivity();
+  const timestamps = useTimestampTxids();
+  const entries = useMemo(
+    () =>
+      l1Entries(
+        txs.data ?? [],
+        new Map((history.data ?? []).map((tx) => [tx.txid, tx])),
+        moves.items,
+        timestamps.data ?? new Set(),
+      ),
+    [txs.data, history.data, moves.items, timestamps.data],
+  );
+  const failed = txs.error ?? history.error;
+  return {
+    entries,
+    loading: (txs.isPending || history.isPending) && !failed,
+    error: failed
+      ? errorText(failed)
+      : history.labelsError
+        ? `Could not read the notes and labels: ${errorText(history.labelsError)}`
+        : moves.error,
+    walletId: history.walletId,
+  };
+}
+
+/** One row of an Activity list. */
+export function ActivityRow({ entry, now, onClick }: { entry: ActivityEntry; now: Date; onClick: () => void }) {
+  const { ticker } = useNetwork();
+  const muted = entry.muted ? 'text-ink-2' : undefined;
+  return (
+    <Row
+      icon={entry.timestamp ? 'clock' : entry.crossChain ? 'arrowRightLeft' : entry.sats > 0n ? 'arrowDown' : 'arrowUp'}
+      accent={entry.pending}
+      title={entry.title}
+      titleClassName={muted}
+      subtitle={entryDetail(entry, now)}
+      trailing={<Amount value={formatSignedCoin(entry.sats)} detail={ticker.symbol} className={muted} />}
+      onClick={onClick}
+    />
+  );
+}
+
+const maxRows = 6;
+
+/** The last rows of the wallet, for the Home page. */
+export function ActivityCard({ onOpen, onSeeAll }: { onOpen: (entry: ActivityEntry) => void; onSeeAll: () => void }) {
+  const { entries, loading, error } = useL1Activity();
+  const now = new Date();
+  let left = maxRows;
+  const groups: [string, ActivityEntry[]][] = [];
+  for (const [heading, rows] of groupEntries(entries, now)) {
+    if (left === 0) {
+      break;
+    }
+    groups.push([heading, rows.slice(0, left)]);
+    left -= Math.min(left, rows.length);
+  }
+  return (
+    <section aria-label="Activity" className="rounded-[20px] bg-surface p-5">
+      <SectionHead title="Activity" actions={<Link label="See all ›" onClick={onSeeAll} />} />
+      <CardError error={error} />
+      {loading ? (
+        <SkeletonRows label="Waiting for the wallet history" />
+      ) : groups.length === 0 ? (
+        <Empty>No activity yet</Empty>
+      ) : (
+        groups.map(([heading, rows]) => (
+          <div key={heading}>
+            <GroupTitle>{heading}</GroupTitle>
+            <ul aria-label={heading} className="flex flex-col">
+              {rows.map((entry) => (
+                <li key={entry.id}>
+                  <ActivityRow entry={entry} now={now} onClick={() => onOpen(entry)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}

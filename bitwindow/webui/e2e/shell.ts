@@ -57,7 +57,11 @@ export async function noOverflow(page: Page) {
 }
 
 /** The wallet history row of txid. The phone row shows no txid, so the search picks the row. */
-export async function txRow(page: Page, txid: string) {
-  await page.getByLabel('Search transactions').fill(txid);
-  return page.getByRole('table').getByRole('row').nth(1);
+export async function txRow(page: Page, text: string) {
+  const search = page.getByPlaceholder('Search txid, address, amount, note or name');
+  if (!(await search.isVisible())) {
+    await page.getByRole('region', { name: 'Activity' }).getByRole('button', { name: 'Search' }).click();
+  }
+  await search.fill(text);
+  return page.getByRole('list', { name: 'Activity' }).getByRole('button').first();
 }
