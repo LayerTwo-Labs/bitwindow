@@ -98,7 +98,7 @@ export function PoolsPage() {
     );
 
   return (
-    <ToolPage title="Mining Pools" panel={panel}>
+    <ToolPage title="Mining Pools" panel={panel} phonePage>
       {light ? (
         <Card>
           <Empty>Pools needs a full node.</Empty>

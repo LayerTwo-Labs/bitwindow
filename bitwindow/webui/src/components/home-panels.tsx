@@ -5,8 +5,8 @@ import { TopicsPanel } from '@/components/news-topics';
 
 type Render = (close: () => void) => ReactNode;
 
-/** Opens a panel in the right column of the page, or the topics panel. */
-export type HomePanels = { show: (render: Render) => void; manageTopics: () => void };
+/** Opens a panel in the right column of the page, or the topics panel. A phone shows a phonePage panel over the whole screen. */
+export type HomePanels = { show: (render: Render, phonePage?: boolean) => void; manageTopics: () => void };
 
 const PanelsContext = createContext<HomePanels | null>(null);
 
@@ -25,9 +25,9 @@ export const topicsPanel: Render = (close) => <TopicsPanel onClose={close} />;
 
 /** The open panel of a page and the functions that open one. */
 export function useHomePanelState() {
-  const [render, setRender] = useState<{ draw: Render } | null>(null);
+  const [render, setRender] = useState<{ draw: Render; phonePage: boolean } | null>(null);
   const close = () => setRender(null);
-  const show = (draw: Render) => setRender({ draw });
+  const show = (draw: Render, phonePage = false) => setRender({ draw, phonePage });
   const panels: HomePanels = { show, manageTopics: () => show(topicsPanel) };
-  return { panels, panel: render ? render.draw(close) : null, close };
+  return { panels, panel: render ? render.draw(close) : null, phonePage: render?.phonePage ?? false, close };
 }

@@ -172,6 +172,7 @@ export function SidechainActivationPage() {
         <RoundButton icon="plus" label="Propose New Sidechain" onClick={() => setShown({ kind: 'propose', help: false })} />
       }
       panel={panel}
+      phonePage={shown?.kind === 'propose'}
     >
       <ListCard
         title="Pending Sidechain Proposals"

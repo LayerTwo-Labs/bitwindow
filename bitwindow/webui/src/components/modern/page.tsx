@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { isValidElement, type ReactNode, useEffect, useRef, useState } from 'react';
+import { createContext, isValidElement, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Field } from '@/components/modern/field';
 import { CardError, CardHead, Empty, FilterPill, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
 import { cx, Menu } from '@/components/ui';
@@ -46,23 +46,41 @@ export function MenuButton({
   );
 }
 
+const PhonePage = createContext(false);
+
 /**
  * A page of one main column with a column at its right. A panel shows in place of the right column. A narrow
- * page leaves out the right column, and the panel covers the page.
+ * page leaves out the right column, and the panel covers the page. A phone shows the panel as a sheet, or over the
+ * whole screen with phonePage.
  */
-export function Columns({ side, panel, children }: { side?: ReactNode; panel?: ReactNode; children: ReactNode }) {
+export function Columns({
+  side,
+  panel,
+  phonePage = false,
+  children,
+}: {
+  side?: ReactNode;
+  panel?: ReactNode;
+  phonePage?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 items-start gap-4">
         <div className="flex w-full max-w-[760px] min-w-0 flex-1 flex-col">{children}</div>
         {panel ? (
           <>
-            <div aria-hidden="true" className="fixed inset-0 z-40 bg-scrim/40 @min-[820px]:hidden" />
+            <div aria-hidden="true" className={cx('fixed inset-0 z-40 bg-scrim/40 @min-[820px]:hidden', phonePage && 'max-sm:hidden')} />
             <aside
               aria-label="Panel"
-              className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-32px)] flex-col sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[384px] @min-[820px]:sticky @min-[820px]:inset-auto @min-[820px]:top-0 @min-[820px]:z-auto @min-[820px]:max-h-[calc(100dvh-100px)] @min-[820px]:w-[clamp(384px,calc((100%-16px)/3),480px)] @min-[820px]:shrink-0"
+              className={cx(
+                'fixed inset-x-0 bottom-0 z-50 flex flex-col sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:max-h-[calc(100dvh-32px)] sm:w-[384px] @min-[820px]:sticky @min-[820px]:inset-auto @min-[820px]:top-0 @min-[820px]:z-auto @min-[820px]:max-h-[calc(100dvh-100px)] @min-[820px]:w-[clamp(384px,calc((100%-16px)/3),480px)] @min-[820px]:shrink-0',
+                phonePage
+                  ? 'max-sm:top-0 max-sm:bg-surface max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]'
+                  : 'max-h-[calc(100dvh-32px)]',
+              )}
             >
-              {panel}
+              <PhonePage value={phonePage}>{panel}</PhonePage>
             </aside>
           </>
         ) : (
@@ -112,10 +130,14 @@ export function Panel({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [leave, busy]);
+  const phonePage = useContext(PhonePage);
   return (
     <section
       aria-label={title}
-      className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-t-[20px] bg-surface sm:rounded-[20px]"
+      className={cx(
+        'flex max-h-full min-h-0 flex-col overflow-hidden rounded-t-[20px] bg-surface sm:rounded-[20px]',
+        phonePage && 'max-sm:flex-1 max-sm:rounded-none',
+      )}
     >
       <div className="flex shrink-0 items-center px-5 py-4">
         {leave ? (
@@ -153,6 +175,7 @@ export function ToolPage({
   tabs,
   side,
   panel,
+  phonePage,
   children,
 }: {
   title: string;
@@ -169,12 +192,14 @@ export function ToolPage({
   /** The right column while no panel is open. */
   side?: ReactNode;
   panel?: ReactNode;
+  /** A phone shows the panel over the whole screen, not as a sheet. */
+  phonePage?: boolean;
   children: ReactNode;
 }) {
   const onBack = useBack();
   const [searching, setSearching] = useState(search !== undefined && search.query !== '');
   return (
-    <Columns side={side} panel={panel}>
+    <Columns side={side} panel={panel} phonePage={phonePage}>
       <PageHead
         title={title}
         onBack={back ? onBack : undefined}

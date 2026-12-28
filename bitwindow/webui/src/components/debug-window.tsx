@@ -59,6 +59,7 @@ function ReadTab({
   loading,
   onRefresh,
   panel,
+  phonePage,
   children,
 }: {
   tabs: ReactNode;
@@ -66,6 +67,7 @@ function ReadTab({
   loading: boolean;
   onRefresh: () => void;
   panel?: ReactNode;
+  phonePage?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -73,6 +75,7 @@ function ReadTab({
       title={title}
       tabs={tabs}
       panel={panel}
+      phonePage={phonePage}
       actions={<RoundButton icon="refreshCw" label="Refresh" onClick={onRefresh} />}
     >
       {error && (
@@ -193,6 +196,7 @@ function PeersTab({ tabs }: { tabs: ReactNode }) {
       loading={loading}
       onRefresh={() => void queryClient.invalidateQueries({ queryKey: networkKeys.peers })}
       panel={peer && <PeerPanel key={peer.id} peer={peer} onClose={() => setSelected(null)} />}
+      phonePage
     >
       <ListCard title="Peers" empty="No peers connected">
         {peers.map((p) => (

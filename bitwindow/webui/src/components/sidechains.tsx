@@ -235,6 +235,9 @@ type Open =
   | { kind: 'settings'; name: string; slot: number }
   | { kind: 'node'; name: string; action: NodeActionKind; slot: number };
 
+/** The panels that a phone shows as a sheet. The others cover the whole screen. */
+const sheetPanels: ReadonlySet<Open['kind']> = new Set(['event', 'move', 'history']);
+
 function DrivechainPage() {
   const router = useRouter();
   const params = useSearchParams();
@@ -374,6 +377,7 @@ function DrivechainPage() {
         }
         side={tools}
         panel={panel}
+        phonePage={open !== null && !sheetPanels.has(open.kind)}
       >
         {(pending.length > 0 || activity.error) && (
           <ListCard title="Yours, on the Way" error={activity.error} empty="">

@@ -118,6 +118,7 @@ export function TimestampsPage() {
       title="Timestamps"
       search={{ query, onQuery: setQuery, placeholder: 'Search filename, hash, transaction' }}
       panel={panel}
+      phonePage={shown?.kind === 'timestamp'}
     >
       <ActionRow>
         <Action icon="clock" label="Timestamp File" onClick={() => setShown({ kind: 'create' })} />

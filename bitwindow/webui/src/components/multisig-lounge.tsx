@@ -264,7 +264,7 @@ export function MultisigLoungePage() {
     ) : null;
 
   return (
-    <ToolPage title="Multisig Lounge" filter={filter} panel={panel}>
+    <ToolPage title="Multisig Lounge" filter={filter} panel={panel} phonePage>
       <ActionRow>
         <Action icon="plus" label="New Group" onClick={() => setOpen({ kind: 'new' })} />
         <Action icon="arrowDown" label="Fund" onClick={views.length === 0 ? null : () => setOpen({ kind: 'fund' })} />

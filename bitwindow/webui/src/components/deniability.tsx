@@ -195,6 +195,7 @@ export function DeniabilityPage() {
       search={{ query, onQuery: setQuery, placeholder: 'Search output, status, denial ID' }}
       filter={filter}
       panel={shownPanel}
+      phonePage
     >
       {control.error && (
         <Card>

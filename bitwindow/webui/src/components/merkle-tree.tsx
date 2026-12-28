@@ -141,6 +141,7 @@ export function MerkleTree({ txids, expectedRoot, onBack }: { txids: string[]; e
 
   return (
     <Columns
+      phonePage
       panel={
         showHelp && (
           <Panel title="Help" onClose={() => setShowHelp(false)}>

@@ -566,7 +566,7 @@ function HomeHero() {
           {sidechains && <Action
               icon="arrowRightLeft"
               label="Move"
-              onClick={() => panels.show((close) => <MovePanel slot={null} withdraw={false} onClose={close} />)}
+              onClick={() => panels.show((close) => <MovePanel slot={null} withdraw={false} onClose={close} />, true)}
             />}
           {coins.shown && (
             <div title={coins.error ?? undefined}>
@@ -630,7 +630,10 @@ function HomeFooter({ quote, onEdit }: { quote: boolean; onEdit: () => void }) {
   );
 }
 
-/** The Home page of L1: the balance, the widgets of the user, and the last activity beside them. panel shows in the right column. */
+/**
+ * The Home page of L1: the balance, the widgets of the user, and the last activity beside them. panel shows in the
+ * right column, and a phone shows it over the whole screen.
+ */
 export function Home({ panel }: { panel?: ReactNode }) {
   const router = useRouter();
   const state = useHomePanelState();
@@ -642,9 +645,9 @@ export function Home({ panel }: { panel?: ReactNode }) {
   const [library, setLibrary] = useState(false);
   const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
   const widgets = draft ?? saved;
-  const open = (render: Parameters<typeof state.panels.show>[0]) => {
+  const open: typeof state.panels.show = (render, phonePage) => {
     receipts.close();
-    state.panels.show(render);
+    state.panels.show(render, phonePage);
   };
   return (
     <HomePanelsProvider value={{ show: open, manageTopics: () => open(topicsPanel) }}>
@@ -674,6 +677,7 @@ export function Home({ panel }: { panel?: ReactNode }) {
             (panel ?? receipts.panel ?? state.panel)
           )
         }
+        phonePage={!(library && draft) && (panel !== undefined || (receipts.panel === null && state.phonePage))}
       >
         <HomepageView
           draft={draft}

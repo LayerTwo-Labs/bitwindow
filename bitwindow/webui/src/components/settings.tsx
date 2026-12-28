@@ -163,7 +163,7 @@ export function Settings() {
     <PageContext.Provider value={pageControl}>
       <AskContext.Provider value={askControl}>
         {page ?? (
-          <Columns panel={panel}>
+          <Columns panel={panel} phonePage={section !== undefined}>
             <Card>
               <h1 className="pb-2 text-[28px] leading-[1.25]">Settings</h1>
               <nav aria-label="Settings sections" className="flex flex-col">

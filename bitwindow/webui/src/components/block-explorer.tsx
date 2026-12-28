@@ -213,6 +213,7 @@ export function BlockExplorer({ embedded = false }: { embedded?: boolean }) {
       search={{ query, onQuery: setQuery, placeholder: 'Enter a block height or hash', onSubmit: () => void find(query) }}
       filter={[{ label: 'Load Transaction', onSelect: () => setDialog({ kind: 'load' }) }]}
       panel={panel}
+      phonePage
     >
       {blocks}
       <NearEnd onNearEnd={loadMore} />

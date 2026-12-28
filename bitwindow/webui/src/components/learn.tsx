@@ -41,6 +41,7 @@ export function Learn({ groups }: { groups: ArticleGroup[] }) {
   return (
     <ToolPage
       title="Learn"
+      phonePage
       panel={
         open && (
           <Panel title={open.group} onClose={() => setOpen(null)}>

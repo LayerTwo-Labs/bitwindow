@@ -423,6 +423,7 @@ export function ChainOverview({ name }: { name: string }) {
   return (
     <Columns
       panel={panel}
+      phonePage={open?.kind === 'move'}
       side={
         <ActivityCard
           entries={entries}

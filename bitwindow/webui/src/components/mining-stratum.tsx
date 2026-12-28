@@ -110,6 +110,9 @@ type Shown =
   | { kind: 'custom' }
   | { kind: 'settings' };
 
+/** The panels that a phone shows over the whole screen, with the panels that they open. */
+const pagePanels: ReadonlySet<Shown['kind']> = new Set(['miner', 'stratum', 'pools', 'custom', 'settings']);
+
 const ago = (t: Timestamp | undefined) => (t ? formatAgo(timestampDate(t), new Date()) : none);
 
 function foundView(block: FoundBlock): BlockView {
@@ -397,6 +400,7 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
       title="Mining"
       filter={filter}
       panel={panel}
+      phonePage={stack[0] !== undefined && pagePanels.has(stack[0].kind)}
       side={
         <Card
           title="Stratum Server"

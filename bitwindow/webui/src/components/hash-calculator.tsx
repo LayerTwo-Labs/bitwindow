@@ -84,6 +84,7 @@ export function HashCalculator() {
     <ToolPage
       title="Hash Calculator"
       panel={side}
+      phonePage
       actions={
         <>
           <RoundButton icon="info" label="Help" onClick={() => setPanel('help')} />

@@ -181,6 +181,7 @@ function WithdrawalAdmin() {
         <RoundButton icon="settings" label="Default Vote for All Sidechains" onClick={() => show({ kind: 'policy' })} />
       }
       panel={panel}
+      phonePage={open?.kind === 'chain'}
     >
       <ListCard
         title="Active Sidechains"
