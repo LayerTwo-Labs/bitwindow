@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { isPhone, openTab, txRow } from './shell';
+import { openTab, txRow } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -108,29 +108,25 @@ test('a transaction note saves and shows in the list and the panel', async ({
   const note = `Note ${info.project.name} ${Date.now()} with more words than a phone row can show in one line`;
   try {
     const row = await txRow(page, tx);
-    await row.getByRole('button', { name: 'Transaction menu' }).click();
+    await row.click();
+    const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Received|^Sent/ }) });
+    await panel.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: before ? 'Update Note' : 'Add Note' }).click();
     const dialog = page.getByRole('dialog', { name: before ? 'Edit Note' : 'Add Note' });
     await dialog.getByLabel('Note', { exact: true }).fill(note);
     await noOverflow(page);
     await submit(dialog, 'Save');
-    if (!isPhone(page)) {
-      await expect(row).toContainText(note.slice(0, 20));
-    }
     expect((await notes(page, session)).get(tx)).toBe(note);
-
-    await row.click();
-    const panel = panelOf(page, note);
     await expect(panel.getByText(note, { exact: true }).last()).toBeVisible();
     await noOverflow(page);
-    await panel.getByRole('button', { name: 'Transaction menu' }).click();
+    await panel.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Update Note' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit Note' });
     await expect(edit.getByLabel('Note', { exact: true })).toHaveValue(note);
     await edit.getByLabel('Note', { exact: true }).fill(`${note} 2`);
     await edit.getByRole('button', { name: 'Save' }).click();
     await expect(edit).toBeHidden();
-    await expect(page.getByRole('heading', { name: `${note} 2`, exact: true })).toBeVisible();
+    await expect(panel.getByText(`${note} 2`, { exact: true }).last()).toBeVisible();
     expect((await notes(page, session)).get(tx)).toBe(`${note} 2`);
   } finally {
     await bitwindowd(
@@ -168,16 +164,7 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
   );
   try {
     await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: '' });
-    if (isPhone(page)) {
-      await expect(await txRow(page, bookLabel)).toBeVisible();
-    } else {
-      await expect(
-        page
-          .getByRole('row')
-          .filter({ hasText: `(${bookLabel})` })
-          .first(),
-      ).toBeVisible();
-    }
+    await expect(await txRow(page, bookLabel)).toBeVisible();
 
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const row = page

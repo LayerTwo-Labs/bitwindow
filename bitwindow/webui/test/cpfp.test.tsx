@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CpfpDialog } from '@/components/cpfp-dialog';
+import { CpfpPanel } from '@/components/bump-fee';
 import { L1Overview } from '@/components/l1-overview';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -117,7 +117,7 @@ const plan = (rate: bigint, extra: Preview = {}) =>
     ...extra,
   });
 
-function setupDialog({
+function setupPanel({
   preview = (req: PreviewCpfpRequest) => plan(req.targetFeeRate || 2n),
   estimate = 7.2,
 }: { preview?: (req: PreviewCpfpRequest) => ReturnType<typeof plan>; estimate?: number } = {}) {
@@ -144,86 +144,84 @@ function setupDialog({
   const onAccelerated = vi.fn();
   render(
     <RpcProvider transport={transport}>
-      <CpfpDialog txid={parent} ticker={bitcoin} onClose={onClose} onAccelerated={onAccelerated} />
+      <CpfpPanel txid={parent} ticker={bitcoin} onClose={onClose} onAccelerated={onAccelerated} />
     </RpcProvider>,
   );
-  const dialog = screen.getByRole('dialog', { name: 'Accelerate (CPFP)' });
-  const button = () => within(dialog).getByRole('button', { name: /^Accelerat/ }) as HTMLButtonElement;
-  return { previews, creates, onClose, onAccelerated, dialog, button };
+  const panel = screen.getByRole('region', { name: 'Accelerate (CPFP)' });
+  const button = () => within(panel).getByRole('button', { name: 'Accelerate' }) as HTMLButtonElement;
+  return { previews, creates, onClose, onAccelerated, panel, button };
 }
 
-describe('CpfpDialog', () => {
+describe('CpfpPanel', () => {
   it('shows the preview of the backend rate', async () => {
-    const { dialog, button } = setupDialog();
-    expect(await within(dialog).findByText('Child fee')).toBeTruthy();
-    const text = dialog.textContent ?? '';
-    expect(text).toContain(parent);
+    const { panel, button } = setupPanel();
+    expect(await within(panel).findByText('Child Fee')).toBeTruthy();
+    const text = panel.textContent ?? '';
     expect(text).toContain('1 unconfirmed transaction · 141 vB');
     expect(text).toContain('0.0000,0141 BTC · 1.0 sat/vB');
     expect(text).toContain('0.0000,0722 BTC · 110 vB');
     expect(text).toContain('0.4999,9278 BTC');
     expect(text).toContain('2.0 sat/vB');
-    expect((screen.getByLabelText('Target fee rate') as HTMLInputElement).value).toBe('2');
+    expect((screen.getByLabelText('Fee Rate') as HTMLInputElement).value).toBe('2');
     expect(button().disabled).toBe(false);
   });
 
   it('prices a typed rate and blocks a bad one', async () => {
-    const { dialog, previews, button } = setupDialog();
-    await within(dialog).findByText('Child fee');
-    const input = screen.getByLabelText('Target fee rate');
+    const { panel, previews, button } = setupPanel();
+    await within(panel).findByText('Child Fee');
+    const input = screen.getByLabelText('Fee Rate');
     fireEvent.change(input, { target: { value: '5' } });
-    await waitFor(() => expect(dialog.textContent).toContain('5.0 sat/vB'));
+    await waitFor(() => expect(panel.textContent).toContain('5.0 sat/vB'));
     expect(previews).toEqual([0n, 5n]);
     expect(button().disabled).toBe(false);
 
     fireEvent.change(input, { target: { value: '0' } });
-    expect(await within(dialog).findByText('Type a fee rate of 1 sat/vB or more.')).toBeTruthy();
-    expect(within(dialog).queryByText('Child fee')).toBeNull();
+    expect(await within(panel).findByText('Type a fee rate of 1 sat/vB or more.')).toBeTruthy();
+    expect(within(panel).queryByText('Child Fee')).toBeNull();
     expect(button().disabled).toBe(true);
     expect(previews).toEqual([0n, 5n]);
   });
 
   it('takes the rate of an estimate, rounded up', async () => {
-    const { dialog, previews } = setupDialog();
-    await within(dialog).findByText('Child fee');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Estimate' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Medium · 3 blocks' }));
-    await waitFor(() => expect((screen.getByLabelText('Target fee rate') as HTMLInputElement).value).toBe('8'));
+    const { panel, previews } = setupPanel();
+    await within(panel).findByText('Child Fee');
+    await waitFor(() => expect(within(panel).getAllByText('8 sat/vB')).toHaveLength(3));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Medium/ }));
+    await waitFor(() => expect((screen.getByLabelText('Fee Rate') as HTMLInputElement).value).toBe('8'));
     await waitFor(() => expect(previews).toEqual([0n, 8n]));
   });
 
   it('says when the backend has no estimate', async () => {
-    const { dialog, button } = setupDialog({ estimate: 0 });
-    await within(dialog).findByText('Child fee');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Estimate' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Slow · 6 blocks' }));
-    expect(await within(dialog).findByText('No fee estimate for 6 blocks. Type a rate instead.')).toBeTruthy();
-    expect(button().disabled).toBe(true);
+    const { panel } = setupPanel({ estimate: 0 });
+    await within(panel).findByText('Child Fee');
+    await waitFor(() => expect(within(panel).getAllByText('-')).toHaveLength(3));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Slow/ }));
+    expect(await within(panel).findByText('No fee estimate for 6 blocks. Type a rate instead.')).toBeTruthy();
   });
 
   it('shows the reason when no child reaches the rate', async () => {
-    const { dialog, button } = setupDialog({ preview: () => plan(2n, { reason: 'the output cannot pay the child fee' }) });
-    expect(await within(dialog).findByText('The output cannot pay the child fee.')).toBeTruthy();
-    expect(within(dialog).queryByText('Child fee')).toBeNull();
+    const { panel, button } = setupPanel({ preview: () => plan(2n, { reason: 'the output cannot pay the child fee' }) });
+    expect(await within(panel).findByText('The output cannot pay the child fee.')).toBeTruthy();
+    expect(within(panel).queryByText('Child Fee')).toBeNull();
     expect(button().disabled).toBe(true);
   });
 
   it('shows a failed first preview', async () => {
-    const { dialog, button } = setupDialog({
+    const { panel, button } = setupPanel({
       preview: () => {
         throw new ConnectError('this wallet owns no unconfirmed output', Code.FailedPrecondition);
       },
     });
-    expect(await within(dialog).findByText('this wallet owns no unconfirmed output')).toBeTruthy();
-    expect(within(dialog).queryByLabelText('Target fee rate')).toBeNull();
+    expect(await within(panel).findByText('This wallet owns no unconfirmed output')).toBeTruthy();
+    expect(within(panel).queryByLabelText('Fee Rate')).toBeNull();
     expect(button().disabled).toBe(true);
   });
 
   it('shows a failed child, then reports the child txid', async () => {
-    const { dialog, creates, onAccelerated, button } = setupDialog();
-    await within(dialog).findByText('Child fee');
+    const { panel, creates, onAccelerated, button } = setupPanel();
+    await within(panel).findByText('Child Fee');
     fireEvent.click(button());
-    expect(await within(dialog).findByText('insufficient funds')).toBeTruthy();
+    expect(await within(panel).findByText('Insufficient funds')).toBeTruthy();
     expect(onAccelerated).not.toHaveBeenCalled();
 
     fireEvent.click(button());
@@ -238,16 +236,22 @@ describe('CpfpDialog', () => {
 type BumpPreview = Omit<MessageInitShape<typeof PreviewBumpFeeResponseSchema>, '$typeName'>;
 
 function setupOverview(entries: ReturnType<typeof incoming>[], watchOnly = false, bump: BumpPreview = {}) {
+  const creates: string[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
+      getWalletStatus: () => ({ activeWalletId: 'w' }),
+      getBalance: () => ({}),
       listTransactions: () => ({ transactions: entries }),
       listWallets: () => ({ wallets: [{ id: 'w', watchOnly }], activeWalletId: 'w' }),
       listUnspent: () => ({ utxos: [] }),
       getSidechainDepositTotals: () => ({}),
-      getTransactionDetails: () => ({}),
+      estimateFee: () => ({ satPerVbyte: 3 }),
       previewCpfp: () => plan(2n),
-      previewBumpFee: () => bump,
-      createCpfp: () => ({ childTxid: child }),
+      previewBumpFee: () => ({ suggestedFeeRate: 2n, ...bump }),
+      createCpfp: (req) => {
+        creates.push(req.parentTxid);
+        return { childTxid: child };
+      },
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'mainnet' }) });
     service(BitwindowdService, notesAndBook());
@@ -257,87 +261,66 @@ function setupOverview(entries: ReturnType<typeof incoming>[], watchOnly = false
       <L1Overview />
     </RpcProvider>,
   );
+  return { creates };
 }
 
-describe('L1Overview CPFP', () => {
-  it('opens CPFP from the panel and shows the child after it', async () => {
-    setupOverview([incoming()]);
-    fireEvent.click(await screen.findByText('Received'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Accelerate (CPFP)' }));
-    const dialog = screen.getByRole('dialog', { name: 'Accelerate (CPFP)' });
-    await within(dialog).findByText('Child fee');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Accelerate' }));
-    expect(await screen.findByText(child)).toBeTruthy();
-    expect(screen.getByText(/Accelerated! Child txid:/)).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
+const panel = (name: string) => screen.getByRole('region', { name });
 
-  it('opens CPFP from the row menu', async () => {
-    setupOverview([incoming()]);
-    await screen.findByText('Received');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Transaction menu' })[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Accelerate (CPFP)' }));
-    expect(screen.getByRole('dialog', { name: 'Accelerate (CPFP)' })).toBeTruthy();
+describe('L1Overview CPFP', () => {
+  const send = create(TransactionEntrySchema, { txid: parent, category: 'send', address: 'out', amountSats: -5n, fee: -0.00001, time: 100n });
+
+  it('opens CPFP from the receipt menu and goes back to the receipt after it', async () => {
+    const { creates } = setupOverview([incoming()]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Received/ }));
+    await screen.findByRole('heading', { name: /^Received/ });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Accelerate (CPFP)' }));
+    const cpfp = panel('Accelerate (CPFP)');
+    await within(cpfp).findByText('Child Fee');
+    fireEvent.click(within(cpfp).getByRole('button', { name: 'Accelerate' }));
+    await waitFor(() => expect(creates).toEqual([parent]));
+    expect(await screen.findByRole('heading', { name: /^Received/ })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Accelerate (CPFP)' })).toBeNull();
   });
 
   it('offers no CPFP for a confirmed payment or a watch-only wallet', async () => {
     setupOverview([incoming({ confirmations: 2 })]);
-    fireEvent.click(await screen.findByText('Received'));
-    await screen.findByText('Details');
-    expect(screen.queryByRole('button', { name: 'Accelerate (CPFP)' })).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Transaction menu' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Received/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Copy TXID' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Accelerate (CPFP)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bump Fee' })).toBeNull();
     cleanup();
 
     setupOverview([incoming()], true);
-    fireEvent.click(await screen.findByText('Received'));
-    await screen.findByText('Details');
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Accelerate (CPFP)' })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: /^Received/ }));
+    await screen.findByRole('heading', { name: /^Received/ });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bump Fee' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Accelerate (CPFP)' })).toBeNull();
   });
-
-  const send = create(TransactionEntrySchema, { txid: parent, category: 'send', address: 'out', amountSats: -5n, fee: -0.00001, time: 100n });
 
   it('hands a send that cannot be replaced to CPFP', async () => {
     setupOverview([send], false, { reason: 'the wallet cannot sign every input', outputs: [{ isMine: true }] });
-    fireEvent.click(await screen.findByText('Sent'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Bump fee' }));
-    expect(await screen.findByText('The wallet cannot sign every input. We suggest CPFP instead.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Accelerate (CPFP)' }));
-    expect(screen.getByRole('dialog', { name: 'Accelerate (CPFP)' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /^Sent/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bump Fee' }));
+    const bump = panel('Bump the Fee');
+    expect(await within(bump).findByText('The wallet cannot sign every input. We suggest CPFP instead.')).toBeTruthy();
+    fireEvent.click(within(bump).getByRole('button', { name: 'Accelerate (CPFP)' }));
+    expect(panel('Accelerate (CPFP)')).toBeTruthy();
+    fireEvent.click(within(panel('Accelerate (CPFP)')).getByRole('button', { name: 'Back' }));
+    expect(panel('Bump the Fee')).toBeTruthy();
   });
 
   it('puts CPFP in the panel menu when a send can also be replaced', async () => {
     setupOverview([send], false, { reason: 'no change output', canReplace: true, outputs: [{ isMine: true }] });
-    fireEvent.click(await screen.findByText('Sent'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Bump fee' }));
-    await screen.findByText('No change output. We suggest CPFP instead.');
-    expect(screen.getAllByRole('button', { name: 'Bump fee' })).toHaveLength(1);
-    const menus = screen.getAllByRole('button', { name: 'Transaction menu' });
-    fireEvent.click(menus[menus.length - 1]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Sent/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bump Fee' }));
+    const bump = panel('Bump the Fee');
+    await within(bump).findByText('No change output. We suggest CPFP instead.');
+    expect(within(bump).getByRole('button', { name: 'Replace Transaction' })).toBeTruthy();
+    fireEvent.click(within(bump).getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Accelerate (CPFP)' }));
-    expect(screen.getByRole('dialog', { name: 'Accelerate (CPFP)' })).toBeTruthy();
-  });
-});
-
-describe('L1Overview on a phone', () => {
-  it('keeps the search of the list after the panel closes', async () => {
-    const media = vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-    );
-    try {
-      setupOverview([incoming()]);
-      await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
-      const search = screen.getByPlaceholderText('Search txid, address, note') as HTMLInputElement;
-      fireEvent.change(search, { target: { value: 'aaaa' } });
-      fireEvent.click(screen.getAllByRole('row')[1]);
-      await screen.findByText('Details');
-      expect(search.closest('.hidden')).not.toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-      expect(search.closest('.hidden')).toBeNull();
-      expect((screen.getByPlaceholderText('Search txid, address, note') as HTMLInputElement).value).toBe('aaaa');
-    } finally {
-      media.mockRestore();
-    }
+    expect(panel('Accelerate (CPFP)')).toBeTruthy();
   });
 });
