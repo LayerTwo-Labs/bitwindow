@@ -52,7 +52,16 @@ export function navPlace(path: string, chainName: string): NavPlace {
   return { chain: '', drivechain: false, page: homePaths.includes(path) ? 'home' : 'more' };
 }
 
-const pushedPaths = ['/address-book', '/censorship', '/debug', '/settings/conf', `${drivechainPath}/withdrawal-admin`];
+const pushedPaths = [
+  '/address-book',
+  '/censorship',
+  '/debug',
+  '/settings/conf',
+  `${drivechainPath}/withdrawal-admin`,
+  `${walletPath}/create`,
+  `${walletPath}/generate`,
+  `${walletPath}/paste-seed`,
+];
 
 /** True for a page that a phone shows over the whole screen, with no header and no tab bar. */
 export function phonePushed(path: string, view: string | null): boolean {

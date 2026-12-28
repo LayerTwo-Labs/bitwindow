@@ -135,8 +135,8 @@ export function l1Connected(binaries: BinaryStatusMsg[] | null): boolean {
 }
 
 /**
- * The sidechains in the rail: the ones that run or start, and the open one. The others are the rest whose slot is
- * active; none while the active slots are unknown. Both by slot.
+ * The sidechains in the rail: the ones that are downloaded, run or start, and the open one. The others are the rest
+ * whose slot is active, or all of the rest when active is null. Both by slot.
  */
 export function railChains(
   binaries: BinaryStatusMsg[] | null,
@@ -144,8 +144,13 @@ export function railChains(
   active: ReadonlySet<number> | null,
 ): { yours: BinaryStatusMsg[]; others: BinaryStatusMsg[] } {
   const all = sidechainBinaries(binaries ?? []);
-  const yours = all.filter((b) => b.connected || b.initializing || b.running || b.name === open);
-  return { yours, others: all.filter((b) => !yours.includes(b) && (active?.has(b.slot) ?? false)) };
+  const yours = all.filter((b) => b.downloaded || b.connected || b.initializing || b.running || b.name === open);
+  return { yours, others: all.filter((b) => !yours.includes(b) && (active?.has(b.slot) ?? true)) };
+}
+
+/** The active slots that the rail filters by: null on regtest, which shows every sidechain, and while they load. */
+export function railFilter(networkId: string, slots: ReadonlyMap<number, unknown> | undefined): ReadonlySet<number> | null {
+  return slots && networkId !== 'regtest' ? new Set(slots.keys()) : null;
 }
 
 /** The path of the page of a sidechain binary. */

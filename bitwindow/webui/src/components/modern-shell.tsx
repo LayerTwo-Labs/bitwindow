@@ -18,27 +18,26 @@ import {
   SearchIcon,
   WalletIcon,
 } from '@/components/icons';
-import { errorText } from '@/components/l1-overview';
 import { useMenuEntries } from '@/components/more';
 import { NodePanel, NodeSheet } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
-import { Button, cx, StatusDot } from '@/components/ui';
-import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { cx, StatusDot } from '@/components/ui';
+import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
-import { otherChainRow } from '@/lib/phone-shell';
-import { useDownloadsStream, useNetwork, useSlots } from '@/lib/queries';
-import { useClient } from '@/lib/rpc';
+import { formatCoin } from '@/lib/format';
+import type { WalletBalance } from '@/lib/wallet/types';
+import { useWalletBalance } from '@/lib/wallet-hooks';
+import { useNetwork, useSlots } from '@/lib/queries';
 import {
-  binaryTypeOf,
   chainPath,
   chainTitle,
-  type DownloadProgress,
   l1Connected,
   nodeStatus as chainNodeStatus,
   railChains,
+  railFilter,
 } from '@/lib/sidechains';
 
 const pageIcons: Record<ShellPage, typeof HouseIcon> = { home: HouseIcon, activity: ClockIcon, more: DotsIcon };
@@ -179,7 +178,7 @@ export function SideNav({
 }) {
   const network = useNetwork();
   const slots = useSlots().data;
-  const { yours, others } = railChains(binaries, place.chain, slots ? new Set(slots.keys()) : null);
+  const { yours, others } = railChains(binaries, place.chain, railFilter(network.id, slots));
   const l1Open = place.chain === '' && !place.drivechain;
   const pages = (chain: string) =>
     chainPages(chain).map((p) => {
@@ -507,12 +506,15 @@ function PickerRow({
   muted,
   chevron,
   trailing,
+  value,
   onClick,
 }: {
   href?: string;
   leading: ReactNode;
   title: string;
   subtitle?: string;
+  /** Shows at the right of the title, such as a balance. */
+  value?: string | null;
   selected?: boolean;
   muted?: boolean;
   chevron?: boolean;
@@ -523,7 +525,10 @@ function PickerRow({
     <>
       <span className="flex w-10 shrink-0 justify-center">{leading}</span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cx('truncate text-[16px]', selected && 'font-semibold', muted && 'text-ink-2')}>{title}</span>
+        <span className="flex flex-wrap items-center justify-between gap-x-3">
+          <span className={cx('truncate text-[16px]', selected && 'font-semibold', muted && 'text-ink-2')}>{title}</span>
+          {value && <span className="truncate text-[16px]">{value}</span>}
+        </span>
         {subtitle && <span className="truncate text-[14px] text-ink-2">{subtitle}</span>}
       </span>
       {trailing}
@@ -547,52 +552,6 @@ function PickerRow({
     );
   }
   return <div className={className}>{body}</div>;
-}
-
-function OtherChainRow({ binary, download }: { binary: BinaryStatusMsg; download?: DownloadProgress }) {
-  const orchestrator = useClient(OrchestratorService);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { detail, action } = otherChainRow(binary, download);
-  const run = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      if (action === 'download') {
-        await orchestrator.downloadBinary({ name: binary.name });
-      } else {
-        await orchestrator.startBinary({ name: binary.name, forceBackend: binary.chainLayer === 2 });
-      }
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const name = chainTitle(binary);
-  return (
-    <PickerRow
-      leading={<ChainTile selected={false} icon={<ChainIcon name={binary.name} size={18} className="text-ink-2" />} />}
-      title={name}
-      subtitle={error ?? detail}
-      muted
-      trailing={
-        action ? (
-          <Button
-            variant="secondary"
-            className="h-8 shrink-0 px-3"
-            busy={busy}
-            aria-label={`${action === 'download' ? 'Download' : 'Start'} ${name}`}
-            onClick={() => void run()}
-          >
-            {action === 'download' ? 'Download' : 'Start'}
-          </Button>
-        ) : (
-          <span className="w-7" />
-        )
-      }
-    />
-  );
 }
 
 function SheetDivider() {
@@ -620,14 +579,12 @@ export function ChainPickerSheet({
   onClose: () => void;
 }) {
   const network = useNetwork();
-  const downloads = useDownloadsStream();
   const slots = useSlots().data;
+  const l1 = useWalletBalance('l1');
+  const thunder = useWalletBalance('thunder');
   const [node, setNode] = useState(false);
-  const { yours, others } = railChains(binaries, place.chain, slots ? new Set(slots.keys()) : null);
-  const download = (b: BinaryStatusMsg) => {
-    const type = binaryTypeOf(b.name);
-    return type === null ? undefined : downloads.get(type);
-  };
+  const { yours, others } = railChains(binaries, place.chain, railFilter(network.id, slots));
+  const balanceText = (b: WalletBalance | undefined) => (b ? formatCoin(b.confirmedSats) : null);
   const closeNode = useCallback(() => setNode(false), []);
   if (node) {
     return (
@@ -636,7 +593,7 @@ export function ChainPickerSheet({
         onClose();
       }}>
         {(close) => (
-          <div className="px-3 pb-3">
+          <div>
             <NodeFacts
               onLeave={() => {
                 close();
@@ -649,13 +606,14 @@ export function ChainPickerSheet({
     );
   }
   return (
-    <BottomSheet title="Chains" onClose={onClose}>
+    <BottomSheet title="Chains" panelHead={false} onClose={onClose}>
       {(close) => (
-        <div className="flex flex-col px-2">
+        <div className="flex flex-col">
           <PickerRow
             href="/"
             leading={<L1Tile selected={place.chain === ''} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
             title={network.ticker.name}
+            value={balanceText(l1.data)}
             selected={place.chain === '' && !place.drivechain}
             onClick={close}
           />
@@ -667,17 +625,28 @@ export function ChainPickerSheet({
                 href={chainPath(b.name)}
                 leading={<ChainTile selected={b.name === place.chain} tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
                 title={chainTitle(b)}
-                subtitle={`Slot ${b.slot} · ${chainNodeStatus(b, undefined, download(b)).label}`}
+                value={b.name === 'thunder' ? balanceText(thunder.data) : null}
                 selected={b.name === place.chain}
                 onClick={close}
               />
             ))}
           {sidechains && others.length > 0 && <SheetDivider />}
-          {sidechains && others.map((b) => <OtherChainRow key={b.name} binary={b} download={download(b)} />)}
+          {sidechains &&
+            others.map((b) => (
+              <PickerRow
+                key={b.name}
+                href={chainPath(b.name)}
+                leading={<ChainTile selected={false} icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
+                title={chainTitle(b)}
+                muted
+                onClick={close}
+              />
+            ))}
           <SheetDivider />
           <PickerRow
             leading={walletAvatar}
             title={walletName}
+            subtitle={l1.data && (thunder.data || thunder.error) ? formatCoin(l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n), network.ticker.symbol) : undefined}
             chevron
             onClick={() => {
               close();
@@ -710,12 +679,12 @@ export function ActionSheet({
   return (
     <BottomSheet title={title} onClose={onClose}>
       {(close) => (
-        <div className="flex flex-col px-2">
+        <div className="flex flex-col">
           {items.map((item) => (
             <button
               key={item.label}
               type="button"
-              className="flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] px-3 text-left text-[16px] hover:bg-canvas"
+              className="flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] text-left text-[16px] hover:bg-canvas"
               onClick={() => {
                 close();
                 item.onSelect();
