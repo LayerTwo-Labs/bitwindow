@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useConsolidationRuns } from '@/components/consolidation-store';
+import { DenyPanel } from '@/components/deniability';
 import { errorText } from '@/components/l1-overview';
 import { Fields, SavedRow } from '@/components/modern/field';
 import { ListCard, type MenuItem, Panel, type Pill, ToolPage } from '@/components/modern/page';
@@ -81,6 +82,7 @@ export function UtxosPage() {
   const drafts = useDrafts();
   const book = useAddressBook();
   const [selected, setSelected] = useState<string | null>(null);
+  const [denying, setDenying] = useState(false);
   const [help, setHelp] = useState(false);
   const [query, setQuery] = useState('');
   const [period, setPeriod] = useState<Period>('all');
@@ -186,6 +188,18 @@ export function UtxosPage() {
         ))}
       </Fields>
     </Panel>
+  ) : selectedUtxo && denying ? (
+    <DenyPanel
+      key={utxoKey(selectedUtxo)}
+      coins={[denialCoin(selectedUtxo, denials.data ?? new Map())]}
+      batch={false}
+      ticker={ticker}
+      onBack={() => setDenying(false)}
+      onClose={() => {
+        setDenying(false);
+        setSelected(null);
+      }}
+    />
   ) : selectedUtxo ? (
     <UtxoPanel
       key={utxoKey(selectedUtxo)}
@@ -202,6 +216,7 @@ export function UtxosPage() {
       labelsReady={coinLabels.isSuccess && book.isSuccess}
       lockedBy={lockingDraftName(drafts.data ?? [], utxoKey(selectedUtxo))}
       onSend={() => sendCoins([utxoKey(selectedUtxo)])}
+      onDeny={() => setDenying(true)}
       onTransaction={() => showTransaction(selectedUtxo.txid)}
       onClose={() => setSelected(null)}
     />
@@ -246,7 +261,10 @@ export function UtxosPage() {
               subtitle={[shortOutput(key), detail].filter(Boolean).join(' · ')}
               trailing={<Amount value={formatCoin(utxo.amountSats)} detail={ticker.symbol} />}
               chevron
-              onClick={() => setSelected(key === selected ? null : key)}
+              onClick={() => {
+                setDenying(false);
+                setSelected(key === selected ? null : key);
+              }}
             />
           );
         })}
@@ -352,6 +370,7 @@ export function UtxoPanel({
   labelsReady,
   lockedBy,
   onSend,
+  onDeny,
   onTransaction,
   onClose,
 }: {
@@ -367,6 +386,7 @@ export function UtxoPanel({
   labelsReady: boolean;
   lockedBy: string | null;
   onSend: () => void;
+  onDeny: () => void;
   onTransaction: () => void;
   onClose: () => void;
 }) {
@@ -417,6 +437,7 @@ export function UtxoPanel({
       <GroupTitle>Other Actions</GroupTitle>
       {labelsReady && <SavedRow label="Label" placeholder="No label" value={label} onSave={saveLabel} />}
       <Row icon="snowflake" title={freezeTitle} onClick={onFreeze} />
+      {denial === null && <Row icon="eyeOff" title="Deny" onClick={hold === 'none' ? onDeny : null} />}
       <Row icon="arrowRightLeft" title="Show Transaction" onClick={onTransaction} />
       <CardError error={freezeError} />
     </Panel>

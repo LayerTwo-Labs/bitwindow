@@ -6,6 +6,8 @@ import { UnspentOutputSchema as BitwindowdUtxoSchema } from '@/gen/wallet/v1/wal
 import { UnspentOutputSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
   coinsWithoutDenial,
+  defaultsText,
+  delayText,
   type DenialCoin,
   delaySeconds,
   denialCanControl,
@@ -14,19 +16,25 @@ import {
   denialHopsLabel,
   denialHopTxids,
   denialInputError,
+  denialMatches,
   denialNextLabel,
   denialPrimaryAction,
+  denialRuns,
   denialSortValue,
+  denialStateText,
   denialStatus,
   denialStatusWithHops,
   denialsByOutput,
   denyAllState,
   hopsOf,
   maxHops,
+  normalDefaults,
+  paranoidDefaults,
   minValueSats,
   payingCoins,
   spreadTargetSizes,
   targetSizes,
+  usesDefaults,
 } from '@/lib/deniability';
 
 const now = new Date(2026, 11, 18, 12, 0, 0);
@@ -193,5 +201,33 @@ describe('denial dialog input', () => {
     expect(spread).toHaveLength(4);
     expect(spread?.filter((s) => s !== 0n).sort()).toEqual([5_000n, 7_000n]);
     expect(spreadTargetSizes([5_000], 1)).toEqual([5_000n]);
+  });
+});
+
+describe('Modern denial text', () => {
+  it('names the state and tells which denials run', () => {
+    const none = coin(1);
+    const active = coin(1, ongoing);
+    const paused = coin(1, { ...ongoing, pausedAt: later(0) });
+    const done = coin(1, { numHops: 3, hopsCompleted: 3 });
+    expect([none, active, paused, done].map(denialStateText)).toEqual(['No deniability', 'Active', 'Paused', 'Completed']);
+    expect([none, active, paused, done].map(denialRuns)).toEqual([false, true, true, false]);
+  });
+
+  it('matches by output, state and exact denial ID', () => {
+    const active = coin(1, ongoing);
+    expect(denialMatches(active, 'aaaa')).toBe(true);
+    expect(denialMatches(active, 'active')).toBe(true);
+    expect(denialMatches(active, '7')).toBe(true);
+    expect(denialMatches(active, '77')).toBe(false);
+  });
+
+  it('writes delays and defaults', () => {
+    expect(delayText({ hops: '3', minutes: '0', hours: '0', days: '0' })).toBe('0 min');
+    expect(delayText({ hops: '3', minutes: '5', hours: '3', days: '1' })).toBe('1 day 3 hr 5 min');
+    expect(defaultsText(normalDefaults)).toBe('3 hops, up to 15 min');
+    expect(defaultsText(paranoidDefaults)).toBe('6 hops, up to 2 days');
+    expect(usesDefaults({ ...normalDefaults }, normalDefaults)).toBe(true);
+    expect(usesDefaults({ ...normalDefaults, hops: '4' }, normalDefaults)).toBe(false);
   });
 });

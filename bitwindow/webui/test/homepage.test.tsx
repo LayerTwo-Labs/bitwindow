@@ -32,7 +32,7 @@ vi.mock('@/components/latest-chain', () => ({
 vi.mock('@/components/mempool-card', () => ({ MempoolCard: () => <div>mempool widget</div> }));
 vi.mock('@/components/block-explorer', () => ({ BlockExplorer: () => <div>explorer widget</div> }));
 vi.mock('@/components/graffiti', () => ({ GraffitiExplorer: () => <div>graffiti widget</div> }));
-vi.mock('@/components/deniability', () => ({ DeniabilityPage: () => <div>deniability widget</div> }));
+vi.mock('@/components/deniability', () => ({ DeniabilityCard: () => <div>deniability widget</div> }));
 vi.mock('@/components/sidechains', () => ({ SidechainsCompact: () => <div>sidechains widget</div> }));
 vi.mock('@/components/network', () => ({
   NetworkTrafficCard: () => <div>traffic widget</div>,

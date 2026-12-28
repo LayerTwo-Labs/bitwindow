@@ -33,7 +33,7 @@ async function signIn(page: Page) {
 async function openDeniability(page: Page) {
   await openMenuItem(page, 'Deniability');
   await expect(page).toHaveURL(/\/deniability$/);
-  await expect(page.getByText('Your UTXOs with denial info')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your UTXOs' })).toBeVisible();
 }
 
 /** The UTXOs with their denials, as bitwindowd lists them to the web session. */
@@ -70,111 +70,85 @@ async function newDenial(page: Page, before: Set<string>): Promise<{ id: string;
   return { id: found?.denialInfo?.id ?? '', output: found?.output ?? '' };
 }
 
-async function fillDenial(dialog: Locator, fields: { hops: string; minutes: string; days: string }) {
-  await dialog.getByLabel('Hops', { exact: true }).fill(fields.hops);
-  await dialog.getByLabel('Minutes').fill(fields.minutes);
-  await dialog.getByLabel('Hours').fill('0');
-  await dialog.getByLabel('Days').fill(fields.days);
+/** Opens the Deny panel of a whole-coin UTXO that has no running denial. */
+async function denyPanel(page: Page): Promise<Locator> {
+  await page
+    .getByRole('list', { name: 'Your UTXOs' })
+    .getByRole('button')
+    .filter({ hasText: wholeCoins })
+    .filter({ hasText: 'Deny' })
+    .first()
+    .click();
+  return page.getByRole('region', { name: 'Deny', exact: true });
+}
+
+async function fillDenial(page: Page, panel: Locator, fields: { hops: string; minutes: string; days: string }) {
+  await panel.getByRole('button', { name: /^Stop After/ }).click();
+  const hops = page.getByRole('region', { name: 'Stop After' });
+  await hops.getByLabel('Hops', { exact: true }).fill(fields.hops);
+  await hops.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: /^Random Delay Up To/ }).click();
+  const delay = page.getByRole('region', { name: 'Random Delay Up To' });
+  await delay.getByLabel('Minutes').fill(fields.minutes);
+  await delay.getByLabel('Hours').fill('0');
+  await delay.getByLabel('Days').fill(fields.days);
+  await delay.getByRole('button', { name: 'Done' }).click();
+}
+
+/** Shows only the UTXO of the denial with this ID. */
+async function findDenial(page: Page, id: string): Promise<Locator> {
+  const field = page.getByPlaceholder('Search output, status, denial ID');
+  if (!(await field.isVisible())) {
+    await page.getByRole('button', { name: 'Search' }).click();
+  }
+  await field.fill(id);
+  return page.getByRole('main').getByRole('listitem').getByRole('button');
 }
 
 test('a denial cancels', async ({ page }) => {
   await signIn(page);
   await openDeniability(page);
   const before = runningOutputs(await denialUtxos(page));
-  const phone = test.info().project.name !== 'desktop';
 
-  if (phone) {
-    const list = page.getByRole('list', { name: 'UTXOs with denial info' });
-    await list
-      .getByRole('listitem')
-      .filter({ hasText: wholeCoins })
-      .filter({ has: page.getByRole('button', { name: 'Deny' }) })
-      .first()
-      .getByRole('button', { name: 'Deny' })
-      .click();
-  } else {
-    const table = page.getByRole('table', { name: 'UTXOs with denial info' });
-    const row = table
-      .getByRole('row')
-      .filter({ hasText: wholeCoins })
-      .filter({ hasNotText: 'Ongoing' })
-      .filter({ hasNotText: 'Paused' })
-      .first();
-    await row.getByRole('button', { name: 'Row menu' }).click();
-    await page.getByRole('menuitem', { name: 'Deny' }).click();
-  }
-  const dialog = page.getByRole('dialog', { name: 'Start Automatic Denial' });
-  await fillDenial(dialog, { hops: '3', minutes: '0', days: '1' });
-  await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(dialog).toBeHidden();
+  const deny = await denyPanel(page);
+  await fillDenial(page, deny, { hops: '3', minutes: '0', days: '1' });
+  await deny.getByRole('button', { name: 'Start' }).click();
+  await expect(deny).toBeHidden();
   const { id, output } = await newDenial(page, before);
-  const idRows = page.getByRole('row').filter({ has: page.getByRole('cell', { name: id, exact: true }) });
-  const runningItems = page
-    .getByRole('listitem')
-    .filter({ hasText: new RegExp(`Denial ID ${id}(\\D|$)`) })
-    .filter({ has: page.getByRole('button', { name: 'Cancel' }) });
 
-  if (phone) {
-    await expect(runningItems.getByRole('button', { name: 'Pause' })).toBeVisible();
-    await runningItems.getByRole('button', { name: 'Cancel' }).click();
-  } else {
-    const row = idRows.filter({ hasText: 'Ongoing' });
-    await expect(row).toContainText('0/3');
-    await row.click();
-    const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'UTXO Details' }) });
-    await expect(panel.getByText('Ongoing (0/3 hops)').first()).toBeVisible();
-    await panel.getByRole('button', { name: 'Denial menu' }).click();
-    await page.getByRole('menuitem', { name: 'Cancel' }).click();
-  }
-  const cancel = page.getByRole('dialog', { name: 'Cancel Denial' });
-  await cancel.getByRole('button', { name: 'Cancel Denial' }).click();
-  await expect(cancel).toBeHidden();
-
-  if (phone) {
-    await expect(runningItems).toHaveCount(0);
-  } else {
-    await expect(idRows.filter({ hasText: 'Cancelled' })).toBeVisible();
-  }
+  const row = await findDenial(page, id);
+  await expect(row).toContainText('0 of 3 hops');
+  await expect(row).toContainText('Active');
+  await row.click();
+  const panel = page.getByRole('region', { name: 'Deniability', exact: true });
+  await expect(panel.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(row).toContainText('Cancelled');
   const cancelled = (await denialUtxos(page)).find((u) => u.output === output);
   expect(cancelled?.denialInfo?.cancelTime).toBeTruthy();
 });
 
 test('a denial runs each hop and shows the hop transactions', async ({ page }) => {
-  test.skip(test.info().project.name !== 'desktop', 'the phone list shows no hops');
   test.setTimeout(6 * 60_000);
   await signIn(page);
   await openDeniability(page);
   const before = runningOutputs(await denialUtxos(page));
 
-  const table = page.getByRole('table', { name: 'UTXOs with denial info' });
-  const row = table
-    .getByRole('row')
-    .filter({ hasText: wholeCoins })
-    .filter({ hasNotText: 'Ongoing' })
-    .filter({ hasNotText: 'Paused' })
-    .first();
-  await row.getByRole('button', { name: 'Row menu' }).click();
-  await page.getByRole('menuitem', { name: 'Deny' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Start Automatic Denial' });
-  await fillDenial(dialog, { hops: '2', minutes: '1', days: '0' });
-  await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(dialog).toBeHidden();
+  const deny = await denyPanel(page);
+  await fillDenial(page, deny, { hops: '2', minutes: '1', days: '0' });
+  await deny.getByRole('button', { name: 'Start' }).click();
+  await expect(deny).toBeHidden();
   const { id } = await newDenial(page, before);
 
-  const hopRow = (hops: string) =>
-    table
-      .getByRole('row')
-      .filter({ has: page.getByRole('cell', { name: id, exact: true }) })
-      .filter({ hasText: hops });
-  const done = hopRow('2/2').filter({ hasText: 'Completed' }).first();
-  await expect(done).toBeVisible({ timeout: 240_000 });
-  await done.click();
-  const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'UTXO Details' }) });
+  const row = (await findDenial(page, id)).filter({ hasText: 'Completed' }).filter({ hasText: '2 hops' }).first();
+  await expect(row).toBeVisible({ timeout: 240_000 });
+  await row.click();
+  const panel = page.getByRole('region', { name: 'Deniability', exact: true });
   await expect(panel.getByText('Completed Hops')).toBeVisible();
-  await expect(panel.getByText('Deniability Transactions:')).toBeVisible();
-  const hops = panel.getByRole('button', { name: /^[0-9a-f]{8}…[0-9a-f]{8}$/ });
+  await expect(panel.getByText('Deniability Transactions')).toBeVisible();
+  const hops = panel.getByRole('button', { name: /^[0-9a-f]{64}$/ });
   await expect(hops).toHaveCount(2);
-  const txid = (await hops.first().getAttribute('title')) ?? '';
+  const txid = (await hops.first().getAttribute('aria-label')) ?? '';
   await hops.first().click();
   await expect(page).toHaveURL(new RegExp(`/wallet\\?tx=${txid}$`));
 });
