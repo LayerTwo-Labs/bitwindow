@@ -7,6 +7,12 @@ import type {
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { compactDuration, durationSeconds, formatBytes, peerDetails } from '@/lib/network';
 
+/** A local time as Dart DateTime.toString prints it: 2026-12-28 09:15:49.000. */
+export function dartTime(d: Date): string {
+  const p = (n: number, w = 2) => String(n).padStart(w, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+}
+
 /** A title, and its values by label. */
 export type DebugSection = { title: string; rows: [string, string][] };
 
@@ -44,7 +50,7 @@ export function nodeSections({ chain, network, mempool }: NodeInfo, datadir: str
         ['Verification Progress', `${(chain.verificationProgress * 100).toFixed(0)}%`],
         ['Difficulty', `${chain.difficulty}`],
         ['Size on Disk', `${chain.sizeOnDisk} bytes`],
-        ['Last Block Time', chain.time > 0n ? new Date(Number(chain.time) * 1000).toLocaleString() : 'Loading...'],
+        ['Last Block Time', chain.time > 0n ? dartTime(new Date(Number(chain.time) * 1000)) : 'Loading...'],
       ],
     },
     {

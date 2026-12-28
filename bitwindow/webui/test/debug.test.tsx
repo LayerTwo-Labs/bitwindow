@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DebugWindowPage } from '@/components/debug-window';
+import { dartTime } from '@/lib/debug';
 import { BitcoinService, Peer_Network, PeerSchema } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
@@ -184,5 +185,11 @@ describe('DebugWindowPage', () => {
     renderPage();
     tab('Console');
     expect(screen.getByRole('textbox', { name: 'Command' })).toBeTruthy();
+  });
+});
+
+describe('dartTime', () => {
+  it('prints a local time as the Flutter debug window does', () => {
+    expect(dartTime(new Date(2026, 11, 28, 9, 5, 4, 7))).toBe('2026-12-28 09:05:04.007');
   });
 });
