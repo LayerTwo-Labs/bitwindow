@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+// Passkey sign-in. The server never sees a PRF output or an unwrapped key.
+service AuthService {
+  // Starts a passkey registration. With a session cookie, the new passkey
+  // goes on the account of that session. Without one, it makes a new account.
+  rpc BeginRegistration(BeginRegistrationRequest) returns (BeginRegistrationResponse);
+  // Stores the passkey and its wrapped keys, and sets the session cookie.
+  rpc FinishRegistration(FinishRegistrationRequest) returns (FinishRegistrationResponse);
+  // Starts a sign-in with a discoverable passkey.
+  rpc BeginLogin(BeginLoginRequest) returns (BeginLoginResponse);
+  // Checks the assertion, sets the session cookie and returns the wrapped keys.
+  rpc FinishLogin(FinishLoginRequest) returns (FinishLoginResponse);
+  // Returns the session of the cookie.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  // Stores the view key, wrapped by the device key, on the current session.
+  rpc SetDeviceKey(SetDeviceKeyRequest) returns (SetDeviceKeyResponse);
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  // Ends the current session and clears the cookie.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+}
+
+message BeginRegistrationRequest {}
+
+message BeginRegistrationResponse {
+  // PublicKeyCredentialCreationOptions as JSON, for navigator.credentials.create().
+  string options_json = 1;
+}
+
+message FinishRegistrationRequest {
+  // The PublicKeyCredential from navigator.credentials.create(), as JSON.
+  string credential_json = 1 [(buf.validate.field).string.min_len = 1];
+  // nonce(12) || AES-256-GCM of the view key under the KEK of this passkey.
+  bytes wrapped_view_key = 2 [(buf.validate.field).bytes.min_len = 1];
+  // nonce(12) || AES-256-GCM of the seed key under the KEK of this passkey.
+  bytes wrapped_seed_key = 3 [(buf.validate.field).bytes.min_len = 1];
+  string credential_name = 4 [(buf.validate.field).string.max_len = 100];
+}
+
+message FinishRegistrationResponse {
+  string account_id = 1;
+  bytes credential_id = 2;
+}
+
+message BeginLoginRequest {}
+
+message BeginLoginResponse {
+  // PublicKeyCredentialRequestOptions as JSON, for navigator.credentials.get().
+  string options_json = 1;
+}
+
+message FinishLoginRequest {
+  // The PublicKeyCredential from navigator.credentials.get(), as JSON.
+  string credential_json = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message FinishLoginResponse {
+  bytes credential_id = 1;
+  bytes wrapped_view_key = 2;
+  bytes wrapped_seed_key = 3;
+}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  string account_id = 1;
+  bytes credential_id = 2;
+  // Empty when the device key of this session is not set.
+  bytes device_wrapped_view_key = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message SetDeviceKeyRequest {
+  // nonce(12) || AES-256-GCM of the view key under the device key.
+  bytes device_wrapped_view_key = 1 [(buf.validate.field).bytes.min_len = 1];
+}
+
+message SetDeviceKeyResponse {}
+
+message Session {
+  // SHA-256 of the session id. The session id itself never leaves the cookie.
+  bytes id_hash = 1;
+  bytes credential_id = 2;
+  string credential_name = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // True for the session of the cookie of this request.
+  bool current = 6;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message RevokeSessionRequest {
+  bytes id_hash = 1 [(buf.validate.field).bytes.len = 32];
+}
+
+message RevokeSessionResponse {}
+
+message LogoutRequest {}
+
+message LogoutResponse {}

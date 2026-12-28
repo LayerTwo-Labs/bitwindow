@@ -1,0 +1,180 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+service ChainService {
+  // Balances, UTXOs, used addresses and tips for a set of addresses.
+  rpc GetWalletState(GetWalletStateRequest) returns (GetWalletStateResponse);
+  // Transactions that touch a set of addresses, newest first.
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse);
+  // Raw transactions, so the wallet core can check each input before it signs.
+  rpc GetTransactions(GetTransactionsRequest) returns (GetTransactionsResponse);
+  // L1 fee rates, cached once per block.
+  rpc GetFeeEstimates(GetFeeEstimatesRequest) returns (GetFeeEstimatesResponse);
+  rpc Broadcast(BroadcastRequest) returns (BroadcastResponse);
+}
+
+enum Chain {
+  CHAIN_UNSPECIFIED = 0;
+  CHAIN_L1 = 1;
+  CHAIN_THUNDER = 2;
+}
+
+message Address {
+  Chain chain = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // L1: the scriptPubKey. Thunder: the 20 address bytes.
+  bytes value = 2 [(buf.validate.field).bytes.min_len = 1];
+}
+
+message Tip {
+  uint32 height = 1;
+  // Block hash in internal byte order.
+  bytes hash = 2;
+  google.protobuf.Timestamp time = 3;
+}
+
+message Utxo {
+  Address address = 1;
+  // Txid in internal byte order.
+  bytes txid = 2;
+  uint32 vout = 3;
+  uint64 value_sats = 4;
+  // Unset for a mempool output.
+  optional uint32 height = 5;
+  // Set when a mempool transaction spends this output.
+  bytes spent_txid = 6;
+  // Set for Thunder. A Thunder input spends this outpoint, not txid and vout.
+  ThunderOutPoint thunder_outpoint = 7;
+}
+
+message ThunderOutPoint {
+  message Ref {
+    // Txid in internal byte order.
+    bytes txid = 1;
+    uint32 vout = 2;
+  }
+
+  message UnsuccessfulWithdrawal {
+    bytes m6id = 1;
+    // Thunder height where the outputs came back.
+    uint32 height = 2;
+    uint32 vout = 3;
+  }
+
+  oneof kind {
+    Ref regular = 1;
+    Ref coinbase = 2;
+    // The L1 deposit outpoint.
+    Ref deposit = 3;
+    UnsuccessfulWithdrawal unsuccessful_withdrawal = 4;
+  }
+}
+
+message ChainState {
+  Chain chain = 1;
+  uint64 confirmed_sats = 2;
+  // Mempool receives minus mempool spends. Can be negative.
+  int64 pending_sats = 3;
+  repeated Utxo utxos = 4;
+  // The addresses of the request that have at least one output.
+  repeated Address used_addresses = 5;
+  Tip tip = 6;
+}
+
+message WalletState {
+  repeated ChainState chains = 1;
+}
+
+message WalletTransaction {
+  Chain chain = 1;
+  // Txid in internal byte order.
+  bytes txid = 2;
+  // Unset for a mempool transaction.
+  optional uint32 height = 3;
+  // Block time, or the first-seen time for a mempool transaction.
+  google.protobuf.Timestamp time = 4;
+  // Received minus sent, for the addresses of the request.
+  int64 net_sats = 5;
+  uint64 fee_sats = 6;
+}
+
+message GetWalletStateRequest {
+  repeated Address addresses = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 1000
+  }];
+}
+
+message GetWalletStateResponse {
+  WalletState state = 1;
+}
+
+message ListTransactionsRequest {
+  repeated Address addresses = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 1000
+  }];
+  // Empty for the first page.
+  string page_token = 2;
+  uint32 limit = 3 [(buf.validate.field).uint32.lte = 500];
+}
+
+message ListTransactionsResponse {
+  repeated WalletTransaction transactions = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetTransactionsRequest {
+  Chain chain = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Txids in internal byte order.
+  repeated bytes txids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 1000
+  }];
+}
+
+message RawTransaction {
+  bytes txid = 1;
+  bytes raw = 2;
+}
+
+message GetTransactionsResponse {
+  repeated RawTransaction transactions = 1;
+}
+
+message GetFeeEstimatesRequest {}
+
+message FeeEstimate {
+  // Confirmation target in blocks.
+  uint32 target_blocks = 1;
+  double sat_per_vbyte = 2;
+}
+
+message GetFeeEstimatesResponse {
+  repeated FeeEstimate estimates = 1;
+  // The tip that the estimates are for.
+  Tip tip = 2;
+}
+
+message BroadcastRequest {
+  Chain chain = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Signed raw transaction.
+  bytes raw = 2 [(buf.validate.field).bytes.min_len = 1];
+}
+
+message BroadcastResponse {
+  bytes txid = 1;
+}
