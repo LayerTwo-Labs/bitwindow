@@ -46,7 +46,20 @@ export function MenuButton({
   );
 }
 
-const PhonePage = createContext(false);
+/** Where a phone shows a Panel: in the page, in a sheet at the bottom, or over the whole screen. */
+type PanelPlace = 'inline' | 'sheet' | 'page';
+
+const PlaceOfPanel = createContext<PanelPlace>('inline');
+
+/** Shows a Panel in a phone sheet, with a grab handle on top. */
+export function InSheet({ children }: { children: ReactNode }) {
+  return <PlaceOfPanel value="sheet">{children}</PlaceOfPanel>;
+}
+
+/** The dim and blur under a phone sheet. A wider window shows its panels with no dim. */
+export function Scrim({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cx('fixed inset-0 z-40 bg-black/55 backdrop-blur-[6px] sm:hidden', className)} />;
+}
 
 /**
  * A page of one main column with a column at its right. A panel shows in place of the right column. A narrow
@@ -70,7 +83,7 @@ export function Columns({
         <div className="flex w-full max-w-[760px] min-w-0 flex-1 flex-col">{children}</div>
         {panel ? (
           <>
-            <div aria-hidden="true" className={cx('fixed inset-0 z-40 bg-scrim/40 @min-[820px]:hidden', phonePage && 'max-sm:hidden')} />
+            {!phonePage && <Scrim />}
             <aside
               aria-label="Panel"
               className={cx(
@@ -80,7 +93,7 @@ export function Columns({
                   : 'max-h-[calc(100dvh-32px)]',
               )}
             >
-              <PhonePage value={phonePage}>{panel}</PhonePage>
+              <PlaceOfPanel value={phonePage ? 'page' : 'sheet'}>{panel}</PlaceOfPanel>
             </aside>
           </>
         ) : (
@@ -130,15 +143,16 @@ export function Panel({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [leave, busy]);
-  const phonePage = useContext(PhonePage);
+  const place = useContext(PlaceOfPanel);
   return (
     <section
       aria-label={title}
       className={cx(
         'flex max-h-full min-h-0 flex-col overflow-hidden rounded-t-[20px] bg-surface sm:rounded-[20px]',
-        phonePage && 'max-sm:flex-1 max-sm:rounded-none',
+        place === 'page' && 'max-sm:flex-1 max-sm:rounded-none',
       )}
     >
+      {place === 'sheet' && <div className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-[3px] bg-line sm:hidden" />}
       <div className="flex shrink-0 items-center px-5 py-4">
         {leave ? (
           <div className={cx(busy && 'opacity-45')}>

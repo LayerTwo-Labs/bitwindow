@@ -15,7 +15,7 @@ import {
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { backPath, chainPages, navPlace, searchPages } from '@/lib/nav';
+import { backPath, chainPages, navPlace, phonePushed, searchPages } from '@/lib/nav';
 import { otherChainRow } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
 import { railChains } from '@/lib/sidechains';
@@ -125,6 +125,14 @@ afterEach(() => {
 });
 
 describe('nav lib', () => {
+  it('shows the pushed tool pages over the whole phone screen', () => {
+    expect(phonePushed('/censorship', null)).toBe(true);
+    expect(phonePushed('/address-book', null)).toBe(true);
+    expect(phonePushed('/sidechains', 'activation')).toBe(true);
+    expect(phonePushed('/sidechains', null)).toBe(false);
+    expect(phonePushed('/utxos', null)).toBe(false);
+  });
+
   it('places a path in the nav', () => {
     expect(navPlace('/', '')).toEqual({ chain: '', drivechain: false, page: 'home' });
     expect(navPlace('/wallet', '')).toEqual({ chain: '', drivechain: false, page: 'activity' });
@@ -212,10 +220,17 @@ describe('phone tab bar', () => {
   });
 
   it('stays on a page that is not a tab, under the chain picker, and leaves the title to the page', async () => {
-    renderShell('/address-book', true);
+    renderShell('/utxos', true);
     await screen.findByRole('navigation', { name: 'Tabs' });
     expect(screen.getByRole('button', { name: 'Chains' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+
+  it('shows a pushed tool page with no header and no tabs', async () => {
+    renderShell('/address-book', true);
+    await screen.findByText('page');
+    expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chains' })).toBeNull();
   });
 });
 

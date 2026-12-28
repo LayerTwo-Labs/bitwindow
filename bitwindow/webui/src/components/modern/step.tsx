@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { InSheet, Scrim } from '@/components/modern/page';
 import { DoneMark, FormError, RoundButton } from '@/components/modern/parts';
 import { cx } from '@/components/ui';
 
@@ -79,12 +80,12 @@ export function Step({
       </div>
       {panel && (
         <>
-          <div aria-hidden="true" className="fixed inset-0 z-40 bg-scrim/40 @min-[820px]:hidden" />
+          <Scrim />
           <aside
             aria-label="Panel"
             className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-32px)] flex-col sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[384px] @min-[820px]:sticky @min-[820px]:inset-auto @min-[820px]:top-0 @min-[820px]:z-auto @min-[820px]:max-h-[calc(100dvh-100px)] @min-[820px]:w-[clamp(384px,calc((100%-16px)/3),480px)] @min-[820px]:shrink-0"
           >
-            {panel}
+            <InSheet>{panel}</InSheet>
           </aside>
         </>
       )}

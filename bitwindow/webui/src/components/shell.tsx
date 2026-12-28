@@ -36,7 +36,7 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { morePath, type NavPlace, navPlace } from '@/lib/nav';
+import { morePath, type NavPlace, navPlace, phonePushed } from '@/lib/nav';
 import { useTrackHistory } from '@/lib/history-depth';
 import { usePhone } from '@/lib/phone';
 import {
@@ -122,6 +122,7 @@ export function ModernLayout({
   const chainName = path === '/chain' ? (params.get('name') ?? '') : '';
   const place = navPlace(path, chainName);
   const phone = usePhone();
+  const pushed = phone && phonePushed(path, params.get('view'));
   useTrackHistory(path);
   const network = useNetwork();
   const sidechains = sidechainsOnNetwork(network.id);
@@ -140,7 +141,9 @@ export function ModernLayout({
     <div className="flex h-dvh overflow-hidden bg-canvas">
       {!phone && <SideNav place={place} binaries={binaries} sidechains={sidechains} />}
       <div className="mx-auto flex w-full max-w-[1584px] min-w-0 flex-1 flex-col">
-        {phone ? (
+        {pushed ? (
+          <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
+        ) : phone ? (
           <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={() => setPicker(true)} />
         ) : (
           <TopBar state={state} wallet={walletMenu} onSearch={() => setSearch(true)} />
@@ -153,7 +156,7 @@ export function ModernLayout({
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent" />
           )}
         </div>
-        {phone && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
+        {phone && !pushed && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
       </div>
       {search && <SearchDialog entries={entries} onClose={() => setSearch(false)} />}
       {picker && (
