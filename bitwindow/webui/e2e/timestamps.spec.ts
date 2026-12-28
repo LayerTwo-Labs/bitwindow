@@ -41,7 +41,6 @@ async function openTimestamps(page: Page) {
 
 test('a file gets a timestamp, confirms, and verifies', async ({ page }, info) => {
   test.setTimeout(120_000);
-  const phone = info.project.name !== 'desktop';
   await signIn(page);
   await openTimestamps(page);
 
@@ -49,50 +48,46 @@ test('a file gets a timestamp, confirms, and verifies', async ({ page }, info) =
   const content = Buffer.from(`BitWindow timestamp ${name}\n`);
   const hash = sha256(content);
 
-  await page.getByRole('button', { name: /^Timestamp (New|Your First) File$/ }).click();
-  const create = page.getByRole('dialog', { name: 'Timestamp a File' });
+  await page.getByRole('button', { name: 'Timestamp File' }).click();
+  const create = page.getByRole('region', { name: 'Timestamp a File' });
+  const chooseFile = create.getByRole('button', { name: /^Choose File/ });
   await expect(create.getByText('No file selected')).toBeVisible();
   await expect(create.getByRole('button', { name: 'Timestamp File' })).toBeDisabled();
 
-  await pickFile(page, create.getByRole('button', { name: 'Choose File' }), 'big.bin', Buffer.alloc(1024 * 1024 + 1));
+  await pickFile(page, chooseFile, 'big.bin', Buffer.alloc(1024 * 1024 + 1));
   await expect(create.getByText('File too large. Maximum size: 1MB')).toBeVisible();
   await expect(create.getByText('No file selected')).toBeVisible();
 
-  await pickFile(page, create.getByRole('button', { name: 'Choose File' }), name, content);
+  await pickFile(page, chooseFile, name, content);
   await expect(create.getByText(name)).toBeVisible();
-  await expect(create.getByText(`Size: ${(content.length / 1024).toFixed(1)} KB`)).toBeVisible();
+  await expect(create.getByText(`${(content.length / 1024).toFixed(1)} KB`)).toBeVisible();
 
   await create.getByRole('button', { name: 'Timestamp File' }).click();
   await expect(create).toBeHidden();
 
-  const panel = page.getByRole('heading', { name: 'Timestamp Details' }).locator('xpath=../..');
-  await expect(panel.getByText(name, { exact: true })).toBeVisible();
-  await expect(panel.getByText(hash, { exact: true })).toBeVisible();
-  await expect(panel.getByText('CONFIRMING', { exact: true })).toBeVisible();
+  const panel = page.getByRole('region', { name });
+  await expect(panel.locator(`[title="${hash}"]`)).toBeVisible();
+  await expect(panel.getByText('Confirming', { exact: true })).toBeVisible();
 
   mineBlock();
-  await expect(panel.getByText('CONFIRMED', { exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(panel.getByText('Block Height', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Timestamped', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByText('Block', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Close' }).click();
 
-  if (phone) {
-    await expect(page.getByRole('list', { name: 'File Timestamps' }).getByText(name, { exact: true })).toBeVisible();
-  } else {
-    const row = page.getByRole('table', { name: 'File Timestamps' }).getByRole('row').filter({ hasText: name });
-    await expect(row).toContainText(`${hash.slice(0, 10)}...${hash.slice(-10)}`);
-    await expect(row).toContainText(/Confirmed \(1\)/);
-  }
+  const row = page.getByRole('list', { name: 'File Timestamps' }).getByRole('listitem').filter({ hasText: name });
+  await expect(row).toContainText(/Block \d/);
 
   await page.getByRole('button', { name: 'Verify File' }).click();
-  const verify = page.getByRole('dialog', { name: 'Verify a Timestamp' });
-  await pickFile(page, verify.getByRole('button', { name: 'Choose File' }), name, content);
-  await expect(verify.getByText(new RegExp(`^${name.replace(/\./g, '\\.')} was timestamped at `))).toBeVisible();
-  await expect(verify.getByText('Block:', { exact: true })).toBeVisible();
+  const verify = page.getByRole('region', { name: 'Verify a Timestamp' });
+  const pick = verify.getByRole('button', { name: 'Choose File' });
+  await pickFile(page, pick, name, content);
+  await expect(verify.getByText(/^Timestamped/)).toBeVisible();
+  await expect(verify.getByText('Block', { exact: true })).toBeVisible();
 
   const changed = Buffer.concat([content, Buffer.from('changed\n')]);
-  await pickFile(page, verify.getByRole('button', { name: 'Choose File' }), name, changed);
+  await pickFile(page, pick, name, changed);
   await expect(verify.getByRole('alert')).toContainText('no timestamp found for this file');
-  await expect(verify.getByText('Block:', { exact: true })).toBeHidden();
+  await expect(verify.getByText('Block', { exact: true })).toBeHidden();
   await verify.getByRole('button', { name: 'Close' }).click();
   await expect(verify).toBeHidden();
 });
@@ -119,5 +114,5 @@ test('the create link opens a new timestamp', async ({ page }) => {
   await signIn(page);
   await page.goto('/timestamps?create=1');
   await expect(page).toHaveURL(/\/timestamps$/);
-  await expect(page.getByRole('dialog', { name: 'Timestamp a File' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Timestamp a File' })).toBeVisible();
 });
