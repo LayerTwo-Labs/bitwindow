@@ -35,17 +35,17 @@ async function openDebugWindow(page: Page) {
   await expect(page).toHaveURL(/\/debug$/);
 }
 
-test('Network shows the node statistics and the bandwidth graph', async ({ page }) => {
+test('Network shows the node statistics and the bandwidth bars', async ({ page }) => {
   await signIn(page);
   await openTab(page, 'Activity');
   await page.getByRole('link', { name: 'Network', exact: true }).click();
   await expect(page).toHaveURL(/\/network$/);
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Network Statistics' })).toBeVisible();
-  await expect(detail(main, 'Total Peers')).toHaveText(/^\d+$/);
-  await expect(detail(main, 'Block Height')).toHaveText(/^\d+$/);
-  await expect(detail(main, 'bitcoind PID')).toHaveText(/^\d+$/);
-  await expect(main.getByRole('img', { name: 'Bandwidth graph' })).toBeVisible({ timeout: 20_000 });
+  await expect(detail(main, 'Peers')).toHaveText(/^\d+ out, \d+ in$/);
+  await expect(detail(main, 'Block Height')).toHaveText(/^[\d ]+$/);
+  await expect(detail(main, 'Bitcoin Core')).toHaveText(/^PID \d+ · \d+ connections$/);
+  await expect(main.getByRole('list', { name: 'Bars' })).toBeVisible({ timeout: 20_000 });
   await noOverflow(page);
 });
 
