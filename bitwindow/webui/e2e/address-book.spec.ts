@@ -173,16 +173,17 @@ test('Receive gives a wallet address a label in the book', async ({ page }, info
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_RECEIVE');
   try {
     await page.goto('/receive');
-    const row = page.getByRole('row').filter({ has: page.locator(`[title="${address}"]`) });
-    await row.getByRole('button', { name: 'Address menu' }).click();
-    await page.getByRole('menuitem', { name: /^(Add|Update) Label$/ }).click();
-    const dialog = page.getByRole('dialog', { name: /^(Add|Edit) Label$/ });
-    await dialog.getByLabel('Label', { exact: true }).fill(label);
-    await submit(dialog, 'Save');
-    await expect(row).toContainText(label);
-    expect(
-      (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label,
-    ).toBe(label);
+    await page.getByRole('region', { name: 'Receive' }).getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Search' }).click();
+    await page.getByPlaceholder('Search address or label').fill(address);
+    await page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').first().click();
+    const panel = page.getByRole('region', { name: 'Receive Address' });
+    await panel.getByLabel('Label', { exact: true }).fill(label);
+    await panel.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('list', { name: 'Addresses' })).toContainText(label);
+    await expect
+      .poll(async () => (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label)
+      .toBe(label);
 
     await openBook(page);
     await page.getByRole('tab', { name: 'Receive' }).click();
