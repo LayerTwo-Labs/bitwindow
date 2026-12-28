@@ -25,7 +25,6 @@ import {
   SkeletonRows,
   SumRow,
 } from '@/components/modern/parts';
-import { useMoney } from '@/components/news-parts';
 import { useNotifyTx } from '@/components/notifications';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -48,6 +47,7 @@ import {
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import type { Sort } from '@/lib/sidechain-admin';
 import { useStream } from '@/lib/stream';
+import { useMoney } from '@/lib/unit';
 
 const graffitiKeys = {
   list: (request: unknown) => ['tools-graffiti', 'list', request],

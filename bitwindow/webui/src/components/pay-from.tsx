@@ -3,15 +3,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import type { ModernIconName } from '@/components/modern/icon';
 import { FieldRow } from '@/components/modern/field';
+import type { ModernIconName } from '@/components/modern/icon';
 import { Panel } from '@/components/modern/page';
 import { Button, CardError, ChoiceRow, Empty, FormError, GroupTitle, Link, shortOutput } from '@/components/modern/parts';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { strategies, strategyKey, strategyOf } from '@/lib/coin-selection';
-import { formatCoin, formatDateTime, formatDay } from '@/lib/format';
+import { formatDateTime, formatDay } from '@/lib/format';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 import { utxoKey, utxoMatchesSearch, utxoTime } from '@/lib/utxos';
 
 const page = 50;
@@ -36,7 +37,6 @@ export function PayFromPanel({
   coinsError,
   selected,
   strategy,
-  unit,
   labelOf,
   sendError,
   onSelect,
@@ -48,7 +48,6 @@ export function PayFromPanel({
   coinsError: string | null;
   selected: UnspentOutput[];
   strategy: CoinSelectionStrategy;
-  unit: string;
   labelOf: (coin: UnspentOutput) => string;
   sendError: string | null;
   onSelect: (keys: string[]) => void;
@@ -62,7 +61,8 @@ export function PayFromPanel({
   const [error, setError] = useState<string | null>(null);
   const picked = new Set(selected.map(utxoKey));
   const needle = query.trim().toLowerCase();
-  const amount = (coin: UnspentOutput) => formatCoin(coin.amountSats, unit);
+  const money = useMoney();
+  const amount = (coin: UnspentOutput) => money.coin(coin.amountSats);
   const found = coins.filter((coin) => {
     const time = utxoTime(coin);
     return (

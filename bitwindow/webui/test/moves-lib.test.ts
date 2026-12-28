@@ -12,6 +12,10 @@ import {
   withdrawalDuration,
   withdrawalVoteThreshold,
 } from '@/lib/moves';
+import { ecash } from '@/lib/ticker';
+import { moneyOf } from '@/lib/unit';
+
+const ecx = moneyOf('coin', ecash);
 
 const now = new Date(2026, 11, 28, 12, 0);
 
@@ -105,8 +109,8 @@ describe('move rows', () => {
   });
 
   it('shows a withdrawal out of the wallet as negative', () => {
-    expect(moveAmountText(move())).toBe('1.5000,0000');
-    expect(moveAmountText(withdrawal({}, { toAccount: null }))).toBe('-1.5000,0000');
+    expect(moveAmountText(move(), ecx)).toBe('1.5000,0000');
+    expect(moveAmountText(withdrawal({}, { toAccount: null }), ecx)).toBe('-1.5000,0000');
   });
 
   it('shows the votes of a bundle', () => {

@@ -109,7 +109,7 @@ describe('ChainActivityCard', () => {
 describe('DrivechainActivitySection', () => {
   it('opens the event', async () => {
     const open = vi.fn();
-    view(<DrivechainActivitySection slot={null} ticker={bitcoin} onOpen={open} onSeeAll={null} />);
+    view(<DrivechainActivitySection slot={null} onOpen={open} onSeeAll={null} />);
     fireEvent.click(await screen.findByText('Deposit'));
     expect(open).toHaveBeenCalledWith(thunderDeposit);
     expect(screen.queryByText('See All ›')).toBeNull();

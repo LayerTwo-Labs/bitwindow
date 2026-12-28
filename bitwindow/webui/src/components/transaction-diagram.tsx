@@ -1,13 +1,12 @@
 'use client';
 
 import { type ReactNode, useId, useState } from 'react';
-import { useMoney } from '@/components/news-parts';
 import type { DecodeTransactionResponse } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useElementSize } from '@/lib/element-size';
 import { decodedFeeRateText, decodedFeeText, inputAmountText } from '@/lib/explorer';
 import {
-  type DiagramHover,
   curvePath,
+  type DiagramHover,
   diagramAddress,
   diagramHeight,
   diagramHit,
@@ -18,6 +17,7 @@ import {
   outputCurve,
   strokeWidth,
 } from '@/lib/tx-diagram';
+import { useMoney } from '@/lib/unit';
 
 function Tip({ title, lines }: { title: string; lines: ReactNode[] }) {
   return (

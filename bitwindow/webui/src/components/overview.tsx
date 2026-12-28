@@ -10,7 +10,7 @@ import { TransactionDialog } from '@/components/transaction-dialog';
 import { Card, cx, InlineError, StatusCell, } from '@/components/ui';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { blockPath } from '@/lib/explorer';
-import { formatTime, } from '@/lib/format';
+import { formatTime } from '@/lib/format';
 import { useNow } from '@/lib/network-queries';
 import {
   activityDetail,

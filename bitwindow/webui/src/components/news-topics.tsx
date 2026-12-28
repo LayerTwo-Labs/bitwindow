@@ -18,7 +18,7 @@ import {
   SumRow,
   ValueRow,
 } from '@/components/modern/parts';
-import { type FeeQuote, useFeeQuote, useMoney } from '@/components/news-parts';
+import { type FeeQuote, useFeeQuote } from '@/components/news-parts';
 import { TransactionPanel } from '@/components/transaction-panel';
 import { copyText } from '@/components/ui';
 import { type EstimateNewsFeeResponse, MiscService, NewsAction, type Topic } from '@/gen/misc/v1/misc_pb';
@@ -43,6 +43,7 @@ import {
 import { notifications } from '@/lib/notifications';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 type NewTopic = { line: TopicLine; estimate: EstimateNewsFeeResponse | null; error: string | null };
 type Confirm = { topics: NewTopic[]; plan: TopicImport; done: (create: boolean) => void };

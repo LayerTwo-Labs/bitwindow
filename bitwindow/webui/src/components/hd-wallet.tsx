@@ -9,7 +9,7 @@ import { Amount, Button, CardError, Empty, GroupTitle, Link, RoundButton, Row, V
 import { useWide } from '@/components/modern/wide';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { middleEllipsis } from '@/lib/explorer';
-import { formatCoin, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import {
   defaultDerivationPath,
   entriesPerPage,
@@ -24,6 +24,7 @@ import {
 import { usePhone } from '@/lib/phone';
 import { useBalance, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 const dots = '••••••';
 
@@ -31,6 +32,7 @@ type Shown = { mnemonic: string; path: string };
 
 /** The HD Wallet Explorer. It forgets every key when it closes. */
 export function HdWalletPage() {
+  const money = useMoney();
   const manager = useClient(WalletManagerService);
   const network = useNetwork();
   const wallets = useWallets();
@@ -230,7 +232,7 @@ export function HdWalletPage() {
   const canGoNext = entries.length > 0;
   const togglePrivateKeys = () => setHidePrivateKeys(!hidePrivateKeys);
   const privateKeysLabel = hidePrivateKeys ? 'Show Private Keys' : 'Hide Private Keys';
-  const balanceText = (e: HdEntry) => (e.balanceSats === null ? '—' : formatCoin(e.balanceSats, network.ticker.symbol));
+  const balanceText = (e: HdEntry) => (e.balanceSats === null ? '—' : money.coin(e.balanceSats));
 
   const pages = (
     <div className="flex shrink-0 items-center gap-2.5">

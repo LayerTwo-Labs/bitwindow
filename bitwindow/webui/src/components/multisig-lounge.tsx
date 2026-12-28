@@ -12,7 +12,6 @@ import {
   Action,
   ActionRow,
   Address,
-  Amount,
   BigValue,
   Button,
   Card,
@@ -27,6 +26,7 @@ import {
   Row,
   ValueRow,
 } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import {
   copyValue,
   FundGroupPanel,
@@ -42,7 +42,7 @@ import { type MultisigGroup, MultisigGroupSchema, type MultisigTransaction, TxSt
 import { MultisigLoungeService } from '@/gen/multisiglounge/v1/multisiglounge_pb';
 import { downloadFile } from '@/lib/csv';
 import { middleEllipsis } from '@/lib/explorer';
-import { formatCoin, formatTime, shortId } from '@/lib/format';
+import { formatTime, shortId } from '@/lib/format';
 import {
   canSign,
   type GroupSort,
@@ -76,9 +76,9 @@ import {
   useMultisig,
   useMultisigClients,
 } from '@/lib/multisig-queries';
-import { keys, useNetwork, useWallets } from '@/lib/queries';
+import { keys, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import type { Ticker } from '@/lib/ticker';
+import { useMoney } from '@/lib/unit';
 
 type Open =
   | { kind: 'new' }
@@ -124,7 +124,6 @@ const ready = (tx: MultisigTransaction) =>
 
 export function MultisigLoungePage() {
   const state = useMultisig();
-  const network = useNetwork();
   const queryClient = useQueryClient();
   const lounge = useClient(MultisigLoungeService);
   const [open, setOpen] = useState<Open>(null);
@@ -133,7 +132,6 @@ export function MultisigLoungePage() {
   const [txSort, setTxSort] = useState<TransactionSort>('date');
   const [txsUp, setTxsUp] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const ticker = network.ticker;
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: keys.l1 });
   const close = () => setOpen(null);
@@ -229,14 +227,13 @@ export function MultisigLoungePage() {
         transactions={rows}
         groups={views.map((g) => g.group)}
         transactionId={null}
-        ticker={ticker}
         onClose={close}
         onDone={close}
         onRefresh={refresh}
       />
     ) : open?.kind === 'group' ? (
       openView ? (
-        <GroupPanel key={openView.group.id} view={openView} transactions={allTxs} ticker={ticker} onClose={close} onRefresh={refresh} />
+        <GroupPanel key={openView.group.id} view={openView} transactions={allTxs} onClose={close} onRefresh={refresh} />
       ) : (
         <Panel title="Group" onClose={close}>
           <Empty>Not in this wallet</Empty>
@@ -250,7 +247,6 @@ export function MultisigLoungePage() {
           group={groupOf(openTx)}
           rows={rows}
           groups={views.map((g) => g.group)}
-          ticker={ticker}
           exportError={exportError}
           onExport={(psbt, owner, signed, initial) => void exportPsbt(openTx, psbt, owner, signed, initial)}
           onClose={close}
@@ -288,7 +284,7 @@ export function MultisigLoungePage() {
             accent={v.pendingSats !== 0n}
             title={v.group.name}
             subtitle={[groupLine(v.group.m, v.group.n, v.utxos), ...(v.pendingSats !== 0n ? ['Pending'] : [])].join(' · ')}
-            trailing={<Amount value={formatCoin(v.balanceSats)} detail={ticker.symbol} />}
+            trailing={<CoinAmount sats={v.balanceSats} />}
             chevron
             onClick={() => toggle({ kind: 'group', id: v.group.id })}
           />
@@ -306,7 +302,7 @@ export function MultisigLoungePage() {
             accent={txWaits(tx.status)}
             title={groupOf(tx).name}
             subtitle={txStatusText(tx)}
-            trailing={<Amount value={formatCoin(sats(tx.amount))} detail={ticker.symbol} />}
+            trailing={<CoinAmount sats={sats(tx.amount)} />}
             chevron
             onClick={() => toggle({ kind: 'tx', id: tx.id })}
           />
@@ -330,16 +326,15 @@ export function MultisigLoungePage() {
 function GroupPanel({
   view,
   transactions,
-  ticker,
   onClose,
   onRefresh,
 }: {
   view: GroupView;
   transactions: MultisigTransaction[];
-  ticker: Ticker;
   onClose: () => void;
   onRefresh: () => void;
 }) {
+  const money = useMoney();
   const [step, setStep] = useState<'home' | 'fund' | 'spend'>('home');
   const home = () => setStep('home');
   const { group } = view;
@@ -373,8 +368,8 @@ function GroupPanel({
   const id = group.id.toUpperCase();
   return (
     <Panel title={group.name} onClose={onClose} footer={<Button label="Fund This Group" onClick={() => setStep('fund')} />}>
-      <BigValue value={formatCoin(view.balanceSats, ticker.symbol)} detail={groupLine(group.m, group.n, view.utxos)} />
-      <ValueRow label="Pending" value={formatCoin(view.pendingSats, ticker.symbol)} />
+      <BigValue value={money.coin(view.balanceSats)} detail={groupLine(group.m, group.n, view.utxos)} />
+      <ValueRow label="Pending" value={money.coin(view.pendingSats)} />
       <ValueRow label="ID" value={id} onClick={() => copyValue('ID', id)} />
       <ValueRow label="Type" value="xPub" />
       {group.txid !== '' && <ValueRow label="TXID" value={shortId(group.txid, 6)} onClick={() => copyValue('TXID', group.txid)} />}
@@ -394,7 +389,6 @@ function TransactionPanel({
   group,
   rows,
   groups,
-  ticker,
   exportError,
   onExport,
   onClose,
@@ -404,21 +398,21 @@ function TransactionPanel({
   group: MultisigGroup;
   rows: MultisigTransaction[];
   groups: MultisigGroup[];
-  ticker: Ticker;
   exportError: string | null;
   onExport: ExportFn;
   onClose: () => void;
   onRefresh: () => void;
 }) {
+  const money = useMoney();
   const clients = useMultisigClients();
   const [step, setStep] = useState<'home' | 'sign' | 'export' | 'combine'>('home');
   const [error, setError] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
-  const coin = (value: bigint) => formatCoin(value, ticker.symbol);
+  const coin = (value: bigint) => money.coin(value);
   const home = () => setStep('home');
 
   if (step === 'sign') {
-    return <SignStep tx={tx} group={group} groups={groups} ticker={ticker} onBack={home} onRefresh={onRefresh} />;
+    return <SignStep tx={tx} group={group} groups={groups} onBack={home} onRefresh={onRefresh} />;
   }
   if (step === 'export') {
     return (
@@ -452,7 +446,6 @@ function TransactionPanel({
         transactions={rows}
         groups={groups}
         transactionId={tx.id}
-        ticker={ticker}
         onClose={onClose}
         onBack={home}
         onDone={home}
@@ -544,17 +537,16 @@ function SignStep({
   tx,
   group,
   groups,
-  ticker,
   onBack,
   onRefresh,
 }: {
   tx: MultisigTransaction;
   group: MultisigGroup;
   groups: MultisigGroup[];
-  ticker: Ticker;
   onBack: () => void;
   onRefresh: () => void;
 }) {
+  const money = useMoney();
   const clients = useMultisigClients();
   const walletId = useWallets().data?.activeWalletId ?? '';
   const [error, setError] = useState<string | null>(null);
@@ -616,12 +608,12 @@ function SignStep({
         </>
       }
     >
-      <BigValue value={formatCoin(sats(tx.amount), ticker.symbol)} detail={group.name} />
+      <BigValue value={money.coin(sats(tx.amount))} detail={group.name} />
       <Labelled label="Destination">
         <Address address={tx.destination} />
       </Labelled>
       <div className="h-2" />
-      <ValueRow label="Fee" value={formatCoin(sats(tx.fee), ticker.symbol)} />
+      <ValueRow label="Fee" value={money.coin(sats(tx.fee))} />
       <ValueRow label="Transaction ID" value={shortId(tx.id)} />
       <ValueRow label="Current Signatures" value={`${signatureCount(tx)}/${group.m}`} />
       <ValueRow label="Wallet Keys Available" value={unsigned.length} />
@@ -647,7 +639,6 @@ function CombineBroadcastPanel({
   transactions,
   groups,
   transactionId,
-  ticker,
   onClose,
   onBack,
   onDone,
@@ -657,12 +648,12 @@ function CombineBroadcastPanel({
   groups: MultisigGroup[];
   /** Null selects the first transaction that is ready. */
   transactionId: string | null;
-  ticker: Ticker;
   onClose: () => void;
   onBack?: () => void;
   onDone: () => void;
   onRefresh: () => void;
 }) {
+  const money = useMoney();
   const clients = useMultisigClients();
   const eligible = transactions.filter(ready);
   const [selectedId, setSelectedId] = useState<string | null>(transactionId);
@@ -670,7 +661,7 @@ function CombineBroadcastPanel({
   const [busy, setBusy] = useState(false);
   const selected = eligible.find((t) => t.id === selectedId) ?? eligible[0];
   const groupOf = (tx: MultisigTransaction) => groups.find((g) => g.id === tx.groupId);
-  const coin = (value: bigint) => formatCoin(value, ticker.symbol);
+  const coin = (value: bigint) => money.coin(value);
 
   const run = async () => {
     if (!selected) {

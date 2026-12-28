@@ -2,8 +2,9 @@ import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 import type { DenialInfo } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import type { UnspentOutput as BitwindowdUtxo } from '@/gen/wallet/v1/wallet_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { formatCoin, parseCoin } from '@/lib/format';
+import { parseCoin } from '@/lib/format';
 import { compactDuration } from '@/lib/network';
+import type { Money } from '@/lib/unit';
 import { outpointKey, utxoKey, utxoTime } from '@/lib/utxos';
 
 /** The fee of one hop, in sats. It matches server/engines/deniability_engine.go. */
@@ -315,7 +316,7 @@ export function denialInputError(input: {
   batch: DenialCoin[] | null;
   valueSats: number | null;
   sizes: number[];
-  symbol: string;
+  money: Money;
 }): string | null {
   const { hops, batch, sizes } = input;
   if (hops < 1) {
@@ -336,7 +337,7 @@ export function denialInputError(input: {
       : `This UTXO can pay for ${most} ${hopWord(most)} at most.`;
   }
   if (sizes.some((s) => s < dustSats)) {
-    return `Enter a target size of ${formatCoin(dustSats, input.symbol)} or more.`;
+    return `Enter a target size of ${input.money.coin(dustSats)} or more.`;
   }
   if (value !== null && value < minValueSats(hops, sizes)) {
     return 'Target sizes sum exceeds available balance after fees';

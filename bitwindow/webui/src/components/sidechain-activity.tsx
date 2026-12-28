@@ -2,6 +2,7 @@
 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';
 import type { MenuItem } from '@/components/modern/page';
 import { Panel } from '@/components/modern/page';
@@ -17,7 +18,6 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Receipt } from '@/components/modern/receipt';
-import { errorText } from '@/components/l1-overview';
 import { votesOf } from '@/components/sidechain-withdrawals';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { copyText } from '@/components/ui';
@@ -44,13 +44,14 @@ import { buildChainApi } from '@/lib/chain-api';
 import { slotIconName } from '@/lib/chain-icons';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { chainHexColor } from '@/lib/drivechain-events';
-import { formatCoin, formatSubunits, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import { useL1History } from '@/lib/labels';
 import { moveAmountText, moveReceiptNote, moveReceiptSteps, moveState, moveTitle } from '@/lib/moves';
 import { keys, useBinaries, useSidechains } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
 import { chainOfSlot, chainTitle, sidechainBinaries } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
+import { useMoney, useMoneyOf } from '@/lib/unit';
 
 /** The withdrawal history of every running sidechain wallet. */
 function useSidechainHistories(chains: BinaryStatusMsg[]) {
@@ -141,14 +142,15 @@ const kinds: { value: ActivityKind | null; label: string }[] = [
 ];
 
 /** A deposit or a withdrawal of the user as a row. */
-export function MoveRow({ item, ticker, onClick }: { item: ActivityItem; ticker: Ticker; onClick: () => void }) {
+export function MoveRow({ item, onClick }: { item: ActivityItem; onClick: () => void }) {
+  const money = useMoney();
   return (
     <Row
       icon="arrowRightLeft"
       accent={item.pending}
       title={moveTitle(item)}
       subtitle={moveState(item)}
-      trailing={<Amount value={moveAmountText(item)} detail={ticker.symbol} />}
+      trailing={<Amount value={moveAmountText(item, money)} detail={money.symbol} />}
       chevron
       onClick={onClick}
     />
@@ -160,14 +162,12 @@ export function MovesPanel({
   items,
   loaded,
   error,
-  ticker,
   onOpen,
   onClose,
 }: {
   items: ActivityItem[];
   loaded: boolean;
   error: string | null;
-  ticker: Ticker;
   onOpen: (item: ActivityItem) => void;
   onClose: () => void;
 }) {
@@ -210,7 +210,7 @@ export function MovesPanel({
       ) : (
         groupActivity(shown, now).map((line) =>
           line.item ? (
-            <MoveRow key={line.item.id} item={line.item} ticker={ticker} onClick={() => onOpen(line.item)} />
+            <MoveRow key={line.item.id} item={line.item} onClick={() => onOpen(line.item)} />
           ) : (
             <GroupTitle key={`group:${line.heading}`}>{line.heading}</GroupTitle>
           ),
@@ -238,12 +238,13 @@ export function MoveReceipt({
   onBack?: () => void;
   onBundle: (slot: number, m6id: string) => void;
 }) {
+  const money = useMoneyOf(ticker);
   const [explore, setExplore] = useState(false);
   const deposit = item.kind === 'deposit';
   const slot = item.slot;
   const bundle = item.withdrawal?.bundleId ?? null;
   const color = slot === null ? undefined : chainHexColor(chainOfSlot(slot));
-  const coin = (sats: bigint) => formatCoin(sats, ticker.symbol);
+  const coin = (sats: bigint) => money.coin(sats);
   const openBundle = slot !== null && bundle !== null ? () => onBundle(slot, bundle) : null;
   return (
     <>
@@ -251,7 +252,7 @@ export function MoveReceipt({
         onClose={onClose}
         onBack={onBack}
         menu={[
-          { label: 'Copy Amount', onSelect: () => void copyText(moveAmountText(item)) },
+          { label: 'Copy Amount', onSelect: () => void copyText(moveAmountText(item, money)) },
           { label: 'Copy TXID', onSelect: () => void copyText(item.txid) },
           ...(item.withdrawal
             ? [{ label: 'Copy Outpoint', onSelect: () => void copyText(item.withdrawal?.outpoint ?? '') }]
@@ -264,7 +265,7 @@ export function MoveReceipt({
         address={item.address}
         rows={
           <>
-            <ValueRow label="Amount" value={formatSubunits(item.amountSats, ticker.subunit)} />
+            <ValueRow label="Amount" value={money.other(item.amountSats)} />
             {deposit ? (
               <ValueRow label="To" value={item.toAccountName ?? `Slot ${slot}`} />
             ) : (

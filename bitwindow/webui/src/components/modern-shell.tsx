@@ -28,18 +28,18 @@ import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
-import { formatCoin } from '@/lib/format';
-import type { WalletBalance } from '@/lib/wallet/types';
-import { useWalletBalance } from '@/lib/wallet-hooks';
 import { useNetwork, useSlots } from '@/lib/queries';
 import {
+  nodeStatus as chainNodeStatus,
   chainPath,
   chainTitle,
   l1Connected,
-  nodeStatus as chainNodeStatus,
   railChains,
   railFilter,
 } from '@/lib/sidechains';
+import { useMoney } from '@/lib/unit';
+import type { WalletBalance } from '@/lib/wallet/types';
+import { useWalletBalance } from '@/lib/wallet-hooks';
 
 const pageIcons: Record<ShellPage, typeof HouseIcon> = { home: HouseIcon, activity: ClockIcon, more: DotsIcon };
 
@@ -577,13 +577,14 @@ export function ChainPickerSheet({
   onWallet: () => void;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const network = useNetwork();
   const slots = useSlots().data;
   const l1 = useWalletBalance('l1');
   const thunder = useWalletBalance('thunder');
   const [node, setNode] = useState(false);
   const { yours, others } = railChains(binaries, place.chain, railFilter(network.id, slots));
-  const balanceText = (b: WalletBalance | undefined) => (b ? formatCoin(b.confirmedSats) : null);
+  const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(b.confirmedSats) : null);
   const closeNode = useCallback(() => setNode(false), []);
   if (node) {
     return (
@@ -638,7 +639,7 @@ export function ChainPickerSheet({
           <PickerRow
             leading={walletAvatar ?? <WalletIcon size={18} />}
             title={walletName}
-            subtitle={l1.data && (thunder.data || thunder.error) ? formatCoin(l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n), network.ticker.symbol) : undefined}
+            subtitle={l1.data && (thunder.data || thunder.error) ? money.coin(l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n)) : undefined}
             chevron
             onClick={() => {
               close();

@@ -7,7 +7,8 @@ import { errorText } from '@/components/l1-overview';
 import { ListCard, type MenuItem, type Pill, ToolPage } from '@/components/modern/page';
 import { Amount, Card, Row } from '@/components/modern/parts';
 import { MessageCard, plural } from '@/components/modern/trade';
-import { CoinAmount, marketScale, useCoinText } from '@/components/truthcoin-parts';
+import { CoinAmount } from '@/components/modern/unit';
+import { marketScale } from '@/components/truthcoin-parts';
 import { Menu } from '@/components/ui';
 import { useNow } from '@/lib/network-queries';
 import {
@@ -19,10 +20,10 @@ import {
   formatScaleValue,
   leadOutcome,
   type Market,
-  marketMenuItems,
   type MarketFilter,
   type MarketSort,
   type MarketSummary,
+  marketMenuItems,
   marketStates,
   readSealedBallots,
   scaleValue,
@@ -41,6 +42,7 @@ import {
   useSlotStatus,
   useWalletAddresses,
 } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
 /** The page reads the chain price series of this many markets. */
 const maxCharts = 24;
@@ -55,7 +57,7 @@ const sortLabels: { value: MarketSort; label: string }[] = [
 export function MarketExplorer() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const coin = useCoinText();
+  const { coin } = useMoney();
   const markets = useMarkets();
   const all = markets.data ?? [];
   const { details, error: priceError, loading: pricesLoading } = useMarketDetails(all.map((m) => m.marketId));
@@ -171,7 +173,7 @@ function MarketRow({
   dayChange: number | null;
   onOpen: (id: string, outcome?: number) => void;
 }) {
-  const coin = useCoinText();
+  const { coin } = useMoney();
   const lead = leadOutcome(sortedOutcomes(detail));
   const scale = marketScale(detail);
   const expected = lead && scale ? scaleValue(scale, lead.price) : null;

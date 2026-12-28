@@ -25,10 +25,11 @@ import {
   WalletManagerService,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { bumpFeeChoices, estimateFailedText, feePreviewErrorDelay, noEstimateText, reasonSentence, typedFeeRate } from '@/lib/cpfp';
-import { formatCoin, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import { keys } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
+import { useMoneyOf } from '@/lib/unit';
 
 const speeds = [
   { target: 1, title: 'Fast', blocks: '1 block', icon: 'zap' },
@@ -225,6 +226,7 @@ export function BumpFeePanel({
   onDone: () => void;
   onClose: () => void;
 }) {
+  const money = useMoneyOf(ticker);
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const unit = `${ticker.subunitSingular}/vB`;
@@ -244,7 +246,7 @@ export function BumpFeePanel({
   const rateFails = fee.rateError !== null || fee.stale;
   const plan = rateFails ? undefined : preview?.plan;
   const reason = rateFails ? '' : (choices?.reason ?? '');
-  const sats = (n: bigint) => formatCoin(n, ticker.symbol);
+  const sats = (n: bigint) => money.coin(n);
 
   const send = async (action: () => Promise<unknown>) => {
     setSending(true);
@@ -397,6 +399,7 @@ export function CpfpPanel({
   onAccelerated: (childTxid: string) => void;
   onClose: () => void;
 }) {
+  const money = useMoneyOf(ticker);
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const unit = `${ticker.subunitSingular}/vB`;
@@ -415,7 +418,7 @@ export function CpfpPanel({
     !fee.stale &&
     !fee.loading &&
     (fee.rate === null || Number(preview.targetFeeRate) === fee.rate);
-  const sats = (n: bigint) => formatCoin(n, ticker.symbol);
+  const sats = (n: bigint) => money.coin(n);
   const shown = fee.rateError === null && !fee.stale;
 
   const accelerate = async (plan: PreviewCpfpResponse) => {

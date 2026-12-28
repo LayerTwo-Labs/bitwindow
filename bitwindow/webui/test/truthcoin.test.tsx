@@ -13,6 +13,7 @@ import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
+import { storeUnit, unitKey } from '@/lib/unit';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -24,6 +25,7 @@ vi.mock('next/navigation', () => ({
 afterEach(() => {
   cleanup();
   push.mockReset();
+  window.localStorage.removeItem(unitKey);
 });
 
 const market = {
@@ -187,6 +189,7 @@ describe('MarketExplorer', () => {
 
 describe('MarketDetail', () => {
   it('quotes a buy, and buys after a failed try', async () => {
+    storeUnit('subunit');
     const calls = renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.change(await screen.findByLabelText('Shares to buy'), { target: { value: '1000' } });
     expect(await screen.findByText('660 szats')).toBeTruthy();
@@ -205,12 +208,14 @@ describe('MarketDetail', () => {
   });
 
   it('takes the miner fee out of the profit of a buy', async () => {
+    storeUnit('subunit');
     renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.change(await screen.findByLabelText('Shares to buy'), { target: { value: '10000' } });
     expect(await screen.findByText(/^\+2\D?400 szats$/)).toBeTruthy();
   });
 
   it('sells the shares the address holds with a floor under the quote', async () => {
+    storeUnit('subunit');
     const calls = renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Sell' }));
     expect(await screen.findByText('You hold 1,000 shares')).toBeTruthy();
@@ -230,6 +235,7 @@ describe('MarketDetail', () => {
 
 describe('Portfolio', () => {
   it('shows the value and the most the positions pay', async () => {
+    storeUnit('subunit');
     renderWith(<Portfolio />);
     expect(await screen.findByRole('list', { name: 'Open Positions' })).toBeTruthy();
     expect(screen.getByText('650 szats')).toBeTruthy();

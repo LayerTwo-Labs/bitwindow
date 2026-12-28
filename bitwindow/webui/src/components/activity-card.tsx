@@ -3,12 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { Amount, CardError, Empty, GroupTitle, Link, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { CardError, Empty, GroupTitle, Link, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { useActivity } from '@/components/sidechain-activity';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
-import { formatSignedCoin } from '@/lib/format';
 import { useL1History } from '@/lib/labels';
-import { useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { type ActivityEntry, entryDetail, groupEntries, l1Entries } from '@/lib/wallet-activity';
 import { useWalletTransactions } from '@/lib/wallet-hooks';
@@ -54,7 +53,6 @@ export function useL1Activity() {
 
 /** One row of an Activity list. */
 export function ActivityRow({ entry, now, onClick }: { entry: ActivityEntry; now: Date; onClick: () => void }) {
-  const { ticker } = useNetwork();
   const muted = entry.muted ? 'text-ink-2' : undefined;
   return (
     <Row
@@ -63,7 +61,7 @@ export function ActivityRow({ entry, now, onClick }: { entry: ActivityEntry; now
       title={entry.title}
       titleClassName={muted}
       subtitle={entryDetail(entry, now)}
-      trailing={<Amount value={formatSignedCoin(entry.sats)} detail={ticker.symbol} className={muted} />}
+      trailing={<CoinAmount sats={entry.sats} signed className={muted} />}
       onClick={onClick}
     />
   );

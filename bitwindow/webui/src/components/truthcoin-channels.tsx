@@ -6,7 +6,6 @@ import { errorText } from '@/components/l1-overview';
 import { Field, FieldPair, Fields, Select } from '@/components/modern/field';
 import { ListCard, MenuButton, Panel, ToolPage } from '@/components/modern/page';
 import {
-  Amount,
   BigValue,
   Button,
   Card,
@@ -23,10 +22,11 @@ import {
   SwitchRow,
   ValueRow,
 } from '@/components/modern/parts';
-import { TradeConfirm, GreyText, MessageCard, noValue, plural } from '@/components/modern/trade';
+import { GreyText, MessageCard, noValue, plural, TradeConfirm } from '@/components/modern/trade';
+import { CoinAmount } from '@/components/modern/unit';
 import { useTruthcoinOpen } from '@/components/truthcoin-more';
 import { copyText, cx } from '@/components/ui';
-import { formatSubunits, groupThousands, shortAddress } from '@/lib/format';
+import { shortAddress } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { formatChance, formatCount, type Market, type MarketSummary, parseCount } from '@/lib/truthcoin';
 import {
@@ -49,6 +49,7 @@ import {
   readMessage,
 } from '@/lib/truthcoin-channels';
 import { truthcoinKey, useMarketDetails, useMarkets, useTruthcoin, useWalletAddresses } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
 const channelsHelp = 'Trade the shares of one market with one other party. Only the open and the close go on chain.';
 const messagesHelp = 'The two of you pass each step as text, over any chat you trust.';
@@ -70,7 +71,6 @@ const closingTitle = (c: OwnChannel) => (c.postedByMe ? 'You Closed Alone' : 'Th
 const closingText = (c: OwnChannel) =>
   c.windowEnd === null ? 'The close waits out its window.' : `It pays out from block ${c.windowEnd}. Keep the app running until then.`;
 
-const sats = (value: number) => formatSubunits(value, 'sats');
 const short = (address: string) => shortAddress(address, 8, 4);
 const digits = (text: string) => text.replace(/\D/g, '');
 const waits = (status: ChannelStatus) => status === 'opening' || status === 'unconfirmed' || status === 'closing';
@@ -121,6 +121,7 @@ async function pasted(): Promise<string> {
 
 /** Channels: trade the shares of one market with one other party, off chain. */
 export function Channels() {
+  const sats = useMoney().coin;
   const openPage = useTruthcoinOpen();
   const client = useTruthcoin();
   const queryClient = useQueryClient();
@@ -561,7 +562,7 @@ export function Channels() {
               ...(c.otherParty ? [`with ${short(c.otherParty).replace('…', '…⁠')}`] : []),
             ].join(' · ')}
             subtitleLines={phone ? 3 : 2}
-            trailing={c.mine ? <Amount value={groupThousands(c.mine.sats)} detail="sats" /> : undefined}
+            trailing={c.mine ? <CoinAmount sats={c.mine.sats} /> : undefined}
             chevron
             onClick={() => showChannel(c.channelId)}
           />
@@ -726,6 +727,7 @@ function ChannelPanel({
   onCloseTogether: (c: OwnChannel) => void;
   onCloseAlone: (c: OwnChannel) => void;
 }) {
+  const sats = useMoney().coin;
   if (!channel) {
     return (
       <Panel title="Channel" onClose={onClose}>

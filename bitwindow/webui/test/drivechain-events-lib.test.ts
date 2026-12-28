@@ -1,6 +1,6 @@
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
-import type { MessageInitShape } from '@bufbuild/protobuf';
 import { DrivechainEventKind, DrivechainEventSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import {
   chainHexColor,
@@ -11,6 +11,10 @@ import {
   drivechainReceiptTitle,
   drivechainRowValue,
 } from '@/lib/drivechain-events';
+import { ecash } from '@/lib/ticker';
+import { moneyOf } from '@/lib/unit';
+
+const ecx = moneyOf('coin', ecash);
 
 const now = new Date(2026, 11, 28, 15, 0);
 const event = (over: MessageInitShape<typeof DrivechainEventSchema>) =>
@@ -24,20 +28,20 @@ describe('drivechain event text', () => {
   });
 
   it('gives the row value and the line under it', () => {
-    expect(drivechainRowValue(event({ kind: DrivechainEventKind.DEPOSIT, amountSatoshi: 75_000_000n }), 'ECX')).toEqual([
+    expect(drivechainRowValue(event({ kind: DrivechainEventKind.DEPOSIT, amountSatoshi: 75_000_000n }), ecx)).toEqual([
       '0.7500,0000',
       'ECX',
     ]);
-    expect(drivechainRowValue(event({ kind: DrivechainEventKind.WITHDRAWAL_VOTE, acks: 1506, ackThreshold: 6048, blocksLeft: 10_590 }), 'ECX')).toEqual([
+    expect(drivechainRowValue(event({ kind: DrivechainEventKind.WITHDRAWAL_VOTE, acks: 1506, ackThreshold: 6048, blocksLeft: 10_590 }), ecx)).toEqual([
       '1 506 of 6 048 votes',
       '10 590 blocks left',
     ]);
-    expect(drivechainRowValue(event({ kind: DrivechainEventKind.WITHDRAWAL_PAID, amountSatoshi: 510_000_000n, payoutCount: 22 }), 'ECX')).toEqual([
+    expect(drivechainRowValue(event({ kind: DrivechainEventKind.WITHDRAWAL_PAID, amountSatoshi: 510_000_000n, payoutCount: 22 }), ecx)).toEqual([
       '5.1000,0000',
       'ECX · 22 payouts',
     ]);
-    expect(drivechainRowValue(event({ kind: DrivechainEventKind.BMM_BLOCK, bmmFeeSats: 80_000n }), 'ECX')).toEqual(['0.0008,0000', 'ECX fee']);
-    expect(drivechainRowValue(event({ kind: DrivechainEventKind.SIDECHAIN_PROPOSAL, slot: 13, age: 312 }), 'ECX')).toEqual(['Slot 13', '312 blocks old']);
+    expect(drivechainRowValue(event({ kind: DrivechainEventKind.BMM_BLOCK, bmmFeeSats: 80_000n }), ecx)).toEqual(['0.0008,0000', 'ECX fee']);
+    expect(drivechainRowValue(event({ kind: DrivechainEventKind.SIDECHAIN_PROPOSAL, slot: 13, age: 312 }), ecx)).toEqual(['Slot 13', '312 blocks old']);
   });
 
   it('names a new sidechain by its proposal', () => {
@@ -46,10 +50,10 @@ describe('drivechain event text', () => {
   });
 
   it('titles a receipt', () => {
-    expect(drivechainReceiptTitle(event({ kind: DrivechainEventKind.DEPOSIT, amountSatoshi: 100_000_000n, address: 's9_x' }), 'ECX')).toBe(
+    expect(drivechainReceiptTitle(event({ kind: DrivechainEventKind.DEPOSIT, amountSatoshi: 100_000_000n, address: 's9_x' }), ecx)).toBe(
       'Deposit of 1.0000,0000 ECX to',
     );
-    expect(drivechainReceiptTitle(event({ kind: DrivechainEventKind.SIDECHAIN_ACTIVATED, title: 'Photon', slot: 13 }), 'ECX')).toBe(
+    expect(drivechainReceiptTitle(event({ kind: DrivechainEventKind.SIDECHAIN_ACTIVATED, title: 'Photon', slot: 13 }), ecx)).toBe(
       'Photon activated in slot 13',
     );
   });

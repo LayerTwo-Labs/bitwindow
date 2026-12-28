@@ -9,7 +9,6 @@ import { errorText } from '@/components/l1-overview';
 import { Fields, SavedRow } from '@/components/modern/field';
 import { ListCard, type MenuItem, Panel, type Pill, ToolPage } from '@/components/modern/page';
 import {
-  Amount,
   BigValue,
   Button,
   Card,
@@ -21,19 +20,20 @@ import {
   shortOutput,
   ValueRow,
 } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { copyText, cx, Menu } from '@/components/ui';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type UnspentOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { receiveLabels, useAddressBook } from '@/lib/address-book';
 import { denialCoin, denialStatus, denialStatusWithHops } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
-import { confirmationsText, formatCoin, formatDateTime, formatDay, shortAddress } from '@/lib/format';
+import { confirmationsText, formatDateTime, formatDay, shortAddress } from '@/lib/format';
 import { inPeriod, type Period, periods, walletPath } from '@/lib/l1';
 import { coinLabel, labelKeys, lockingDraftName, useCoinLabels, useDrafts } from '@/lib/labels';
 import { usePhone } from '@/lib/phone';
-import { keys, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
+import { keys, useFrozenCoins, useUtxos } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
-import type { Ticker } from '@/lib/ticker';
+import { useMoney } from '@/lib/unit';
 import {
   bucketLabels,
   type CoinHolds,
@@ -73,7 +73,6 @@ function titleOf(utxo: UnspentOutput, label: string): string {
 
 export function UtxosPage() {
   const router = useRouter();
-  const network = useNetwork();
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
   const denials = useDenials();
@@ -89,7 +88,6 @@ export function UtxosPage() {
   const [hideFrozen, setHideFrozen] = useState(false);
   const [sort, setSort] = useState<Sort>({ column: 'date', ascending: false });
   const [now] = useState(() => new Date());
-  const ticker = network.ticker;
   const list = utxos.data ?? [];
   const holds = useMemo(() => coinHolds(frozen.data?.frozen ?? [], frozen.data?.drafts ?? []), [frozen.data]);
   const receive = useMemo(() => receiveLabels(book.data ?? []), [book.data]);
@@ -193,7 +191,6 @@ export function UtxosPage() {
       key={utxoKey(selectedUtxo)}
       coins={[denialCoin(selectedUtxo, denials.data ?? new Map())]}
       batch={false}
-      ticker={ticker}
       onBack={() => setDenying(false)}
       onClose={() => {
         setDenying(false);
@@ -211,7 +208,6 @@ export function UtxosPage() {
       }
       freezeError={freeze.error}
       denial={denialTexts.get(utxoKey(selectedUtxo)) ?? null}
-      ticker={ticker}
       label={labelOf(selectedUtxo)}
       labelsReady={coinLabels.isSuccess && book.isSuccess}
       lockedBy={lockingDraftName(drafts.data ?? [], utxoKey(selectedUtxo))}
@@ -260,7 +256,7 @@ export function UtxosPage() {
               accent={pending && !held}
               title={titleOf(utxo, labelOf(utxo))}
               subtitle={[shortOutput(key), detail].filter(Boolean).join(' · ')}
-              trailing={<Amount value={formatCoin(utxo.amountSats)} detail={ticker.symbol} />}
+              trailing={<CoinAmount sats={utxo.amountSats} />}
               chevron
               onClick={() => {
                 setDenying(false);
@@ -294,8 +290,8 @@ function Distribution({
   bucketMenu: (bucket: UtxoBucket) => MenuItem[];
   onConsolidate: () => void;
 }) {
+  const money = useMoney();
   const phone = usePhone();
-  const { ticker } = useNetwork();
   const buckets = utxoBuckets(failed ? [] : utxos, phone ? phoneBucketLabels : bucketLabels);
   const most = buckets.reduce((max, b) => Math.max(max, b.count), 0);
   const largest = utxos.reduce((max, u) => (u.amountSats > max ? u.amountSats : max), 0n);
@@ -353,7 +349,7 @@ function Distribution({
       <div className="mt-2">
         <SumRow label="UTXOs" value={value(`${utxos.length}`)} />
         <SumRow label="Frozen" value={value(`${frozen}`)} />
-        <SumRow label="Largest" value={utxos.length === 0 ? '-' : value(formatCoin(largest, ticker.symbol))} />
+        <SumRow label="Largest" value={utxos.length === 0 ? '-' : value(money.coin(largest))} />
       </div>
     </Card>
   );
@@ -367,7 +363,6 @@ export function UtxoPanel({
   onFreeze,
   freezeError,
   denial,
-  ticker,
   label,
   labelsReady,
   lockedBy,
@@ -383,7 +378,6 @@ export function UtxoPanel({
   onFreeze: (() => void) | null;
   freezeError: string | null;
   denial: string | null;
-  ticker: Ticker;
   label: string;
   labelsReady: boolean;
   lockedBy: string | null;
@@ -392,6 +386,7 @@ export function UtxoPanel({
   onTransaction: () => void;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const labels = useBitwindowdClient(WalletService);
   const queryClient = useQueryClient();
   const key = utxoKey(utxo);
@@ -415,7 +410,7 @@ export function UtxoPanel({
       footer={<Button label="Send This UTXO" onClick={hold === 'none' ? onSend : null} />}
     >
       <BigValue
-        value={formatCoin(utxo.amountSats, ticker.symbol)}
+        value={money.coin(utxo.amountSats)}
         detail={`${status} · ${confirmationsText(utxo.confirmations)}`}
       />
       <ValueRow label="Output" value={shortOutput(key)} title={key} onClick={() => void copyText(key)} />

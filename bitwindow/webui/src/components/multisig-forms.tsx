@@ -36,7 +36,7 @@ import {
 } from '@/gen/multisig/v1/multisig_pb';
 import { downloadFile } from '@/lib/csv';
 import { middleEllipsis } from '@/lib/explorer';
-import { coinInputText, formatCoin, parseCoin } from '@/lib/format';
+import { coinInputText, parseCoin } from '@/lib/format';
 import {
   btc,
   changeIndexes,
@@ -73,6 +73,7 @@ import {
 import { notifications } from '@/lib/notifications';
 import { useNetwork, useWallets } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney, useMoneyOf } from '@/lib/unit';
 
 const feeNote = 'The fee comes from change. If you spend the full balance, it comes from the payment.';
 const importTxidNote =
@@ -664,9 +665,9 @@ export function FundGroupPanel({
   onClose: () => void;
   onBack?: () => void;
 }) {
+  const money = useMoney();
   const clients = useMultisigClients();
   const walletId = useWalletId();
-  const { ticker } = useNetwork();
   const [picked, setPicked] = useState<MultisigGroup | null>(null);
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -724,7 +725,7 @@ export function FundGroupPanel({
           key={v.group.id}
           icon="shield"
           title={v.group.name}
-          subtitle={`${v.group.m} of ${v.group.n} · ${formatCoin(v.balanceSats, ticker.symbol)}`}
+          subtitle={`${v.group.m} of ${v.group.n} · ${money.coin(v.balanceSats)}`}
           trailing={busy && v.group.id === picked?.id ? <Spinner size={16} /> : undefined}
           onClick={busy ? null : () => void fund(v.group)}
         />
@@ -745,7 +746,7 @@ export function MultisigSpendPanel({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { ticker } = useNetwork();
+  const money = useMoney();
   const funded = groups.filter((v) => v.balanceSats > 0n);
   const [picked, setPicked] = useState<GroupView | null>(funded.length === 1 ? funded[0] : null);
   if (picked) {
@@ -770,7 +771,7 @@ export function MultisigSpendPanel({
           key={v.group.id}
           icon="shield"
           title={v.group.name}
-          subtitle={`${v.group.m} of ${v.group.n} · ${formatCoin(v.balanceSats, ticker.symbol)} · ${v.utxos} UTXOs`}
+          subtitle={`${v.group.m} of ${v.group.n} · ${money.coin(v.balanceSats)} · ${v.utxos} UTXOs`}
           onClick={() => setPicked(v)}
         />
       ))}
@@ -795,6 +796,7 @@ export function SpendPanel({
   const clients = useMultisigClients();
   const walletId = useWalletId();
   const { ticker } = useNetwork();
+  const money = useMoneyOf(ticker);
   const { group } = view;
   const coins = spendableCoins(
     view.coins,
@@ -872,7 +874,7 @@ export function SpendPanel({
         </>
       }
     >
-      <BigValue value={formatCoin(coins.freeSats, ticker.symbol)} detail={`Available in ${group.name}`} />
+      <BigValue value={money.coin(coins.freeSats)} detail={`Available in ${group.name}`} />
       <Fields>
         <Field
           label="Destination Address"
@@ -900,7 +902,7 @@ export function SpendPanel({
       <div className="h-2" />
       <ValueRow label="Spends From" value={`${group.m} of ${group.n} · ${coins.freeCount} UTXOs`} />
       {coins.heldSats > 0n && (
-        <Note>{`Open drafts hold ${formatCoin(coins.heldSats, ticker.symbol)}. Void a draft to spend it.`}</Note>
+        <Note>{`Open drafts hold ${money.coin(coins.heldSats)}. Void a draft to spend it.`}</Note>
       )}
       <Note>{feeNote}</Note>
     </Panel>

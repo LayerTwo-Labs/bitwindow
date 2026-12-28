@@ -22,7 +22,6 @@ import { Columns, Panel } from '@/components/modern/page';
 import { Action, ActionRow, Button, Card, GroupTitle, Row as ModernRow, PillTabs } from '@/components/modern/parts';
 import { OtherUnit } from '@/components/modern/unit';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
-import { useMoney } from '@/components/news-parts';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
 import { useActivity } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
@@ -58,6 +57,7 @@ import { useNetwork, useWallets } from '@/lib/queries';
 import quotes from '@/lib/quotes.json';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
+import { useMoney } from '@/lib/unit';
 import { withdrawalsOnTheWayIn } from '@/lib/wallet-activity';
 import { useWalletBalance } from '@/lib/wallet-hooks';
 
@@ -78,7 +78,6 @@ function HomeOverview() {
       <div className="h-6" />
       <DrivechainActivitySection
         slot={null}
-        ticker={ticker}
         onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
         onSeeAll={sidechainsOnNetwork(network.id) ? () => router.push(drivechainPath) : null}
       />
@@ -138,7 +137,6 @@ function DrivechainWidget() {
   return (
     <DrivechainActivitySection
       slot={null}
-      ticker={ticker}
       onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
       onSeeAll={sidechainsOnNetwork(network.id) ? () => router.push(drivechainPath) : null}
     />

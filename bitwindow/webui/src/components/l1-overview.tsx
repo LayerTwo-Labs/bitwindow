@@ -11,10 +11,11 @@ import { Card, GroupTitle, RoundButton, ValueRow } from '@/components/modern/par
 import { useWalletPanels } from '@/components/wallet-receipt';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadCsv, toCsv } from '@/lib/csv';
-import { formatCoin, timeAgo } from '@/lib/format';
+import { timeAgo } from '@/lib/format';
 import { type Period, periods } from '@/lib/l1';
 import { keys, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 import {
   type ActivityEntryType,
   type ActivitySort,
@@ -33,6 +34,7 @@ export function errorText(err: unknown): string {
 
 /** The stats of the L1 wallet. */
 function WalletSummary() {
+  const money = useMoney();
   const balance = useWalletBalance('l1');
   const txs = useWalletTransactions('l1');
   const utxos = useUtxos();
@@ -43,7 +45,7 @@ function WalletSummary() {
     queryFn: () => wallet.getSidechainDepositTotals({ sinceUnix: since }),
   });
   const [now] = useState(() => new Date());
-  const coin = (failed: unknown, sats: bigint | undefined) => (failed ? '-' : sats === undefined ? '…' : formatCoin(sats));
+  const coin = (failed: unknown, sats: bigint | undefined) => (failed ? '-' : sats === undefined ? '…' : money.coin(sats));
   const fees = txs.data?.filter((tx) => tx.amountSats < 0n).reduce((sum, tx) => sum + (tx.feeSats ?? 0n), 0n);
   const addresses = new Set((utxos.data ?? []).map((u) => u.address)).size;
   const newest = txs.data?.find((tx) => tx.time !== undefined)?.time;

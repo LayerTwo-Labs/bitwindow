@@ -21,13 +21,13 @@ import {
   SkeletonRows,
   ValueRow,
 } from '@/components/modern/parts';
-import { Choices, TradeConfirm, CountField, GreyText, MessageCard, noValue } from '@/components/modern/trade';
+import { Choices, CountField, GreyText, MessageCard, noValue, TradeConfirm } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
 import { PriceChart } from '@/components/truthcoin-chart';
 import { useTruthcoinOpen } from '@/components/truthcoin-more';
-import { marketScale, useCoinText } from '@/components/truthcoin-parts';
+import { marketScale } from '@/components/truthcoin-parts';
 import { copyText, cx } from '@/components/ui';
-import { formatClock, formatDay, formatSubunits, shortAddress, shortId } from '@/lib/format';
+import { formatClock, formatDay, shortAddress, shortId } from '@/lib/format';
 import { useNow } from '@/lib/network-queries';
 import { usePhone } from '@/lib/phone';
 import { useNetwork } from '@/lib/queries';
@@ -72,6 +72,7 @@ import {
   useTruthcoinTip,
   useWalletAddresses,
 } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
 /** The way a trade panel trades. */
 export type TradeMode = 'buy' | 'sell';
@@ -79,12 +80,6 @@ export type TradeMode = 'buy' | 'sell';
 type Selection = { index: number | null; picks: (number | null)[] };
 
 type MarketPanel = 'trade' | 'liquidity' | null;
-
-/** Writes sats in the subunit of the network, such as "65 sats". */
-function useSubunits(): (sats: number) => string {
-  const subunit = useNetwork().ticker.subunit;
-  return (sats) => formatSubunits(Math.round(sats), subunit);
-}
 
 /** The price of one share, such as "0.63 sats". */
 function useSharePrice(): (price: number) => string {
@@ -153,7 +148,7 @@ export function MarketDetail({ marketId, initialOutcome }: { marketId: string; i
 function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; initialOutcome: number | null; onRefresh: () => void }) {
   const phone = usePhone();
   const openPage = useTruthcoinOpen();
-  const coin = useCoinText();
+  const { coin } = useMoney();
   const [selection, setSelection] = useState<Selection>(() => initialSelection(market, initialOutcome));
   const [panel, setPanel] = useState<MarketPanel>(() => (!phone || initialOutcome !== null ? 'trade' : null));
   const [mode, setMode] = useState<TradeMode>('buy');
@@ -271,7 +266,7 @@ function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; ini
 
 /** The price of the selected outcome, with the line of its history. */
 function PriceCard({ market, selected }: { market: Market; selected: Outcome | null }) {
-  const coin = useCoinText();
+  const { coin } = useMoney();
   const [range, setRange] = useState<PriceRange>('1W');
   const [hovered, setHovered] = useState<PricePoint | null>(null);
   const now = useNow(60_000);
@@ -336,7 +331,7 @@ function PositionsCard({
   addressError: Error | null;
   onSell: (holder: AddressPosition) => void;
 }) {
-  const coin = useCoinText();
+  const { coin } = useMoney();
   const sharePrice = useSharePrice();
   const phone = usePhone();
   const positions = usePositions(addresses, market.marketId);
@@ -386,7 +381,7 @@ function Profit({ value, profit, gain }: { value: string; profit: string; gain: 
 }
 
 function FactsCard({ market }: { market: Market }) {
-  const coin = useCoinText();
+  const { coin } = useMoney();
   return (
     <Card title="About This Market">
       <GreyText>A share pays 1 sat if its outcome wins, so its price is the chance.</GreyText>
@@ -502,8 +497,8 @@ function BuyPanel({
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const notifyTx = useNotifyTx();
-  const coin = useCoinText();
-  const sats = useSubunits();
+  const { coin } = useMoney();
+  const sats = coin;
   const sharePrice = useSharePrice();
   const balance = useTruthcoinBalance();
   const [text, setText] = useState('');
@@ -603,7 +598,7 @@ function SellPanel({
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const notifyTx = useNotifyTx();
-  const sats = useSubunits();
+  const sats = useMoney().coin;
   const addressesQuery = useWalletAddresses();
   const addresses = addressesQuery.data ?? [];
   const [text, setText] = useState('');
@@ -760,7 +755,7 @@ function LiquidityPanel({ market, onClose }: { market: Market; onClose: () => vo
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const notifyTx = useNotifyTx();
-  const coin = useCoinText();
+  const { coin } = useMoney();
   const subunit = useNetwork().ticker.subunit;
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);

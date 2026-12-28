@@ -16,13 +16,14 @@ import type { ActivityItem } from '@/lib/activity';
 import { chainIconName } from '@/lib/chain-icons';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { chainHexColor } from '@/lib/drivechain-events';
-import { formatCoin, formatSignedCoin, formatSubunits, groupThousands, shortId } from '@/lib/format';
+import { groupThousands, shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
 import { moveReceiptNote, moveReceiptSteps } from '@/lib/moves';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { chainOfSlot } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
+import { type Money, useMoney, useMoneyOf } from '@/lib/unit';
 import {
   type ActivityEntry,
   abandonedHint,
@@ -52,10 +53,10 @@ function txidRow(txid: string) {
   return <ValueRow label="TXID" value={shortId(txid)} title={txid} onClick={() => void copyText(txid)} />;
 }
 
-function txMenu(tx: L1Tx, entry: ActivityEntry, actions: ReceiptActions): MenuItem[] {
+function txMenu(tx: L1Tx, entry: ActivityEntry, actions: ReceiptActions, money: Money): MenuItem[] {
   const primary = transactionPrimary(tx, actions.walletSigns);
   return [
-    { label: 'Copy Amount', onSelect: () => void copyText(formatSignedCoin(entry.sats)) },
+    { label: 'Copy Amount', onSelect: () => void copyText(money.signed(entry.sats)) },
     { label: 'Copy TXID', onSelect: () => void copyText(tx.txid) },
     { label: 'Show Details', onSelect: () => actions.onTransaction(tx.txid) },
     ...(actions.onNote ? [{ label: tx.note ? 'Update Note' : 'Add Note', onSelect: () => actions.onNote?.(tx) }] : []),
@@ -86,20 +87,19 @@ function txButtons(tx: L1Tx, actions: ReceiptActions) {
 function TransactionReceipt({
   entry,
   tx,
-  ticker,
   actions,
   onClose,
 }: {
   entry: ActivityEntry;
   tx: L1Tx;
-  ticker: Ticker;
   actions: ReceiptActions;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const net = tx.netSats;
   const incoming = net > 0n;
   const paid = paidSats(net, tx.feeSats);
-  const amount = formatCoin(paid, ticker.symbol);
+  const amount = money.coin(paid);
   const feeOnly = net < 0n && -net <= tx.feeSats;
   const address = feeOnly || !tx.address ? null : tx.address;
   const plain = entry.title === 'Sent' || entry.title === 'Received' || entry.title === tx.note;
@@ -117,17 +117,17 @@ function TransactionReceipt({
   return (
     <Receipt
       onClose={onClose}
-      menu={txMenu(tx, entry, actions)}
+      menu={txMenu(tx, entry, actions, money)}
       icon={incoming ? 'arrowDown' : 'arrowUp'}
       title={title}
       address={address}
       rows={
         <>
-          <ValueRow label="Amount" value={formatSubunits(paid, ticker.subunit)} />
+          <ValueRow label="Amount" value={money.other(paid)} />
           {feeOnly && tx.address && <ValueRow label="To" value={tx.address} onClick={() => void copyText(tx.address)} />}
           {tx.label && <ValueRow label="Address Label" value={tx.label} />}
           {tx.note && <ValueRow label="Note" value={tx.note} />}
-          {tx.feeSats > 0n && <ValueRow label="Fee" value={formatCoin(tx.feeSats, ticker.symbol)} />}
+          {tx.feeSats > 0n && <ValueRow label="Fee" value={money.coin(tx.feeSats)} />}
           {tx.confirmations > 0 && <ValueRow label="Block" value={groupThousands(tx.blockHeight)} />}
           {txidRow(tx.txid)}
         </>
@@ -156,8 +156,9 @@ function MoveReceipt({
   actions: ReceiptActions;
   onClose: () => void;
 }) {
+  const money = useMoneyOf(ticker);
   const deposit = move.kind === 'deposit';
-  const amount = formatCoin(move.amountSats, ticker.symbol);
+  const amount = money.coin(move.amountSats);
   const bundle = move.withdrawal?.bundleId ?? null;
   const slot = move.slot;
   const chain = slot === null ? '' : chainOfSlot(slot);
@@ -167,9 +168,9 @@ function MoveReceipt({
       onClose={onClose}
       menu={
         tx
-          ? txMenu(tx, entry, actions)
+          ? txMenu(tx, entry, actions, money)
           : [
-              { label: 'Copy Amount', onSelect: () => void copyText(formatSignedCoin(entry.sats)) },
+              { label: 'Copy Amount', onSelect: () => void copyText(money.signed(entry.sats)) },
               { label: 'Copy TXID', onSelect: () => void copyText(move.txid) },
               ...(move.address ? [{ label: 'Copy Address', onSelect: () => void copyText(move.address ?? '') }] : []),
               ...(move.withdrawal
@@ -184,17 +185,17 @@ function MoveReceipt({
       address={move.address}
       rows={
         <>
-          <ValueRow label="Amount" value={formatSubunits(move.amountSats, ticker.subunit)} />
+          <ValueRow label="Amount" value={money.other(move.amountSats)} />
           {deposit ? (
             <ValueRow label="To" value={move.toAccountName ?? `Slot ${slot}`} />
           ) : (
             <ValueRow label="From" value={move.accountName} />
           )}
           {move.feeSats > 0n && (
-            <ValueRow label={deposit ? 'Deposit Fee' : 'Sidechain Fee'} value={formatCoin(move.feeSats, ticker.symbol)} />
+            <ValueRow label={deposit ? 'Deposit Fee' : 'Sidechain Fee'} value={money.coin(move.feeSats)} />
           )}
           {move.mainchainFeeSats > 0n && (
-            <ValueRow label="Mainchain Fee" value={formatCoin(move.mainchainFeeSats, ticker.symbol)} />
+            <ValueRow label="Mainchain Fee" value={money.coin(move.mainchainFeeSats)} />
           )}
           {move.note && <ValueRow label="Note" value={move.note} />}
           {bundle !== null && slot !== null && (
@@ -235,7 +236,7 @@ export function EntryReceipt({
     return <MoveReceipt entry={entry} move={entry.move} tx={entry.tx} ticker={ticker} actions={actions} onClose={onClose} />;
   }
   if (entry.tx) {
-    return <TransactionReceipt entry={entry} tx={entry.tx} ticker={ticker} actions={actions} onClose={onClose} />;
+    return <TransactionReceipt entry={entry} tx={entry.tx} actions={actions} onClose={onClose} />;
   }
   return null;
 }

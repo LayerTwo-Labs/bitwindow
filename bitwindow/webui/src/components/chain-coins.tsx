@@ -15,13 +15,12 @@ import {
   Link,
   Row,
   SectionHead,
-  shortOutput,
   Spinner,
+  shortOutput,
   ValueRow,
 } from '@/components/modern/parts';
-import { useMoney } from '@/components/news-parts';
 import { type CoinSort, coinSats, coinSorts, coinState, coinTitle, sentTxids, sortCoins } from '@/lib/chain-coins';
-import { formatCoin, groupThousands } from '@/lib/format';
+import { useMoney } from '@/lib/unit';
 import type { ChainCoin, ChainId } from '@/lib/wallet';
 import { useWalletCoins, useWalletTransactions } from '@/lib/wallet-hooks';
 
@@ -51,15 +50,10 @@ export function useChainCoins(chain: Exclude<ChainId, 'l1'>): ChainCoins {
 
 /** The amount of coin and its unit, in the unit of the app. Empty for an output with no amount. */
 function useCoinAmount(): (coin: ChainCoin) => { value: string; unit: string } {
-  const { ticker, unit } = useMoney();
+  const money = useMoney();
   return (coin) => {
     const sats = coinSats(coin);
-    if (sats === null) {
-      return { value: '', unit: '' };
-    }
-    return unit === 'coin'
-      ? { value: formatCoin(sats), unit: ticker.symbol }
-      : { value: groupThousands(sats), unit: ticker.subunit };
+    return sats === null ? { value: '', unit: '' } : { value: money.bare(sats), unit: money.symbol };
   };
 }
 

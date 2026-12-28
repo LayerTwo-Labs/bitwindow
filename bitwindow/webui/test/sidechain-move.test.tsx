@@ -13,6 +13,7 @@ import { depositFeeSats } from '@/lib/deposit';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 import { formatDepositAddress } from '@/lib/sidechains';
+import { storeUnit, unitKey } from '@/lib/unit';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -20,7 +21,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem(unitKey);
+});
 
 type Calls = { deposits: unknown[]; withdrawals: unknown[] };
 
@@ -84,6 +88,19 @@ describe('MovePanel', () => {
     expect(await screen.findByText('0.0100,0000 ECX is on the way to Thunder')).toBeTruthy();
     expect(screen.getByText('After about 2 blocks')).toBeTruthy();
     expect(calls.deposits).toEqual([{ slot: 9, destination: address, amountSats: 1_000_000n, feeSats: depositFeeSats(2) }]);
+  });
+
+  it('takes the amount in szats and keeps the mainchain fee in the coin', async () => {
+    storeUnit('subunit');
+    const calls = renderMove({ withdraw: false });
+    const fee = await screen.findByRole('button', { name: 'Edit Mainchain Fee' });
+    await waitFor(() => expect(fee.textContent).toMatch(/\d\.\d{4},\d{4} ECX/));
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1000000' } });
+    const move = screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement;
+    await waitFor(() => expect(move.disabled).toBe(false));
+    fireEvent.click(move);
+    expect(await screen.findByText('1 000 000 szats is on the way to Thunder')).toBeTruthy();
+    expect(calls.deposits).toMatchObject([{ amountSats: 1_000_000n }]);
   });
 
   it('withdraws from Thunder to an address of the wallet with both fees', async () => {

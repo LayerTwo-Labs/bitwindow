@@ -5,7 +5,6 @@ import { DataTable } from '@/components/data-table';
 import { Dialog } from '@/components/dialog';
 import { CopyValue, monoClass, Tabs, WarningAlert } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
-import { useMoney } from '@/components/news-parts';
 import { Button, copyText, cx, DetailGroup, DetailLine, InlineError, TextInput } from '@/components/ui';
 import { type DecodeTransactionResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
@@ -23,6 +22,7 @@ import {
 import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import { fieldBytes, type ParsedTransaction, parseTransactionHex, TxParseError } from '@/lib/tx-bytes';
+import { useMoney } from '@/lib/unit';
 
 /**
  * With a txid, it opens on that transaction, owned by the wallet or not. blockHash names its block
