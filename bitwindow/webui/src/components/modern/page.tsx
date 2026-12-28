@@ -5,6 +5,7 @@ import { isValidElement, type ReactNode, useEffect, useRef, useState } from 'rea
 import { Field } from '@/components/modern/field';
 import { CardError, CardHead, Empty, FilterPill, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
 import { cx, Menu } from '@/components/ui';
+import { historyDepth } from '@/lib/history-depth';
 import { backPath } from '@/lib/nav';
 
 /** One item of a filter or "…" menu. */
@@ -20,7 +21,7 @@ export type Pill = { label: string; onClear: () => void };
 export function useBack(): () => void {
   const router = useRouter();
   return () => {
-    if (window.history.length > 1) {
+    if (historyDepth() > 0) {
       router.back();
     } else {
       router.push(backPath(window.location.pathname));

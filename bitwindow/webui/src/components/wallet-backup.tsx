@@ -12,8 +12,6 @@ import { Panel, useBack } from '@/components/modern/page';
 import { Button, RoundButton, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
 import { copyText, cx } from '@/components/ui';
-import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
 import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -314,7 +312,6 @@ export function WalletBackupPage({
     }
     goBack();
   };
-  usePhoneBack(usePhone(), null, back);
 
   const startReenter = () => {
     setAskSkip(false);

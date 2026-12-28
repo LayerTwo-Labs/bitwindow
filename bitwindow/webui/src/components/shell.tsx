@@ -24,7 +24,6 @@ import {
 } from '@/components/modern-shell';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
-import { BackBar, pageTitle, useHistoryDepth } from '@/components/phone-shell';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { InlineError, Menu } from '@/components/ui';
 import { WalletAvatar } from '@/components/settings-wallet';
@@ -38,6 +37,7 @@ import {
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { morePath, type NavPlace, navPlace } from '@/lib/nav';
+import { useTrackHistory } from '@/lib/history-depth';
 import { usePhone } from '@/lib/phone';
 import {
   useBalanceStream,
@@ -47,7 +47,7 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
-import { chainTitle, sidechainsOnNetwork } from '@/lib/sidechains';
+import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -122,15 +122,13 @@ export function ModernLayout({
   const chainName = path === '/chain' ? (params.get('name') ?? '') : '';
   const place = navPlace(path, chainName);
   const phone = usePhone();
-  const depth = useHistoryDepth(path);
+  useTrackHistory(path);
   const network = useNetwork();
   const sidechains = sidechainsOnNetwork(network.id);
   const entries = useSearchEntries(binaries, sidechains);
   const [search, setSearch] = useState(false);
   const [picker, setPicker] = useState(false);
   const [walletSheet, setWalletSheet] = useState(false);
-  const chainBinary = binaries?.find((b) => b.name === chainName);
-  const title = path === '/chain' ? (chainBinary ? chainTitle(chainBinary) : chainName) : pageTitle(path);
   const walletMenu = (
     <Menu
       align="right"
@@ -143,16 +141,7 @@ export function ModernLayout({
       {!phone && <SideNav place={place} binaries={binaries} sidechains={sidechains} />}
       <div className="mx-auto flex w-full max-w-[1584px] min-w-0 flex-1 flex-col">
         {phone ? (
-          place.tab ? (
-            <PhoneHeader
-              place={place}
-              binaries={binaries}
-              walletName={walletName}
-              onPicker={() => setPicker(true)}
-            />
-          ) : (
-            <BackBar path={path} title={title} depth={depth} />
-          )
+          <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={() => setPicker(true)} />
         ) : (
           <TopBar state={state} wallet={walletMenu} onSearch={() => setSearch(true)} />
         )}
@@ -160,11 +149,11 @@ export function ModernLayout({
           <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:px-6 sm:pt-0">
             {children}
           </main>
-          {phone && place.tab && (
+          {phone && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent" />
           )}
         </div>
-        {phone && place.tab && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
+        {phone && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
       </div>
       {search && <SearchDialog entries={entries} onClose={() => setSearch(false)} />}
       {picker && (
