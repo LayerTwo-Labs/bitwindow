@@ -3,11 +3,24 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { type Column, DataTable } from '@/components/data-table';
 import { Dialog } from '@/components/dialog';
-import { BookIcon, CopyIcon, SearchIcon } from '@/components/icons';
+import { BookIcon, CopyIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { Button, Card, DotsMenu, FieldLabel, InlineError, RowMenu, TextInput, copyText, cx } from '@/components/ui';
+import { CopyRow, useCopy } from '@/components/modern/copy';
+import { Field, Fields } from '@/components/modern/field';
+import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
+import {
+  Address,
+  Button as ModernButton,
+  CardError,
+  FormError,
+  IconCircle,
+  Note,
+  PillTabs,
+  RoundButton,
+  Row,
+} from '@/components/modern/parts';
+import { Button, FieldLabel, InlineError, TextInput, copyText, cx } from '@/components/ui';
 import { type AddressBookEntry, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   addressBookKey,
@@ -20,7 +33,6 @@ import {
   useAddressBook,
 } from '@/lib/address-book';
 import { downloadFile } from '@/lib/csv';
-import { usePhone } from '@/lib/phone';
 import { useBitwindowdClient } from '@/lib/rpc';
 
 /** A form that sends one address book change. */
@@ -81,122 +93,13 @@ function BookDialog({
   );
 }
 
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+function DialogField({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children(id)}
     </div>
-  );
-}
-
-function CreateEntryDialog({ direction, onClose }: { direction: Direction; onClose: () => void }) {
-  const bitwindowd = useBitwindowdClient(BitwindowdService);
-  const [address, setAddress] = useState('');
-  const [label, setLabel] = useState('');
-  return (
-    <BookDialog
-      title={direction === Direction.SEND ? 'New Sending Address' : 'New Receiving Address'}
-      button="Create"
-      disabled={label === '' || address === ''}
-      run={async () => {
-        await bitwindowd.createAddressBookEntry({ label, address: address.trim(), direction });
-      }}
-      onClose={onClose}
-    >
-      <Field label="Address">
-        {(id) => (
-          <TextInput
-            id={id}
-            autoFocus
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Enter a Bitcoin address"
-          />
-        )}
-      </Field>
-      <Field label="Label">
-        {(id) => (
-          <TextInput
-            id={id}
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Enter a label for this address"
-          />
-        )}
-      </Field>
-    </BookDialog>
-  );
-}
-
-function EditLabelDialog({ entry, onClose }: { entry: AddressBookEntry; onClose: () => void }) {
-  const bitwindowd = useBitwindowdClient(BitwindowdService);
-  const [label, setLabel] = useState(entry.label);
-  return (
-    <BookDialog
-      title="Edit Label"
-      button="Update"
-      disabled={label === ''}
-      run={async () => {
-        await bitwindowd.updateAddressBookEntry({ id: entry.id, label });
-      }}
-      onClose={onClose}
-    >
-      <Field label="Label">
-        {(id) => (
-          <TextInput
-            id={id}
-            autoFocus
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Enter a new label"
-          />
-        )}
-      </Field>
-    </BookDialog>
-  );
-}
-
-function DeleteEntryDialog({ entry, onClose }: { entry: AddressBookEntry; onClose: () => void }) {
-  const bitwindowd = useBitwindowdClient(BitwindowdService);
-  return (
-    <BookDialog
-      title="Delete Address"
-      button="Delete"
-      danger
-      run={async () => {
-        await bitwindowd.deleteAddressBookEntry({ id: entry.id });
-      }}
-      onClose={onClose}
-    >
-      <p className="text-[13px] break-all text-ink-2">{`Are you sure you want to delete "${entryName(entry)}"?`}</p>
-    </BookDialog>
-  );
-}
-
-function ImportLabelsDialog({
-  file,
-  onDone,
-  onClose,
-}: {
-  file: { name: string; text: string };
-  onDone: (summary: string) => void;
-  onClose: () => void;
-}) {
-  const bitwindowd = useBitwindowdClient(BitwindowdService);
-  return (
-    <BookDialog
-      title="Import Labels (BIP329)"
-      button="Import"
-      failed="Import failed"
-      run={async () => {
-        onDone(importSummary(await bitwindowd.importLabels({ jsonl: file.text })));
-      }}
-      onClose={onClose}
-    >
-      <p className="text-[13px] break-all">{file.name}</p>
-    </BookDialog>
   );
 }
 
@@ -215,7 +118,7 @@ export function SaveToBookDialog({ address, onClose }: { address: string; onClos
       }}
       onClose={onClose}
     >
-      <Field label="Address">
+      <DialogField label="Address">
         {(id) => (
           <TextInput
             id={id}
@@ -233,8 +136,8 @@ export function SaveToBookDialog({ address, onClose }: { address: string; onClos
             }
           />
         )}
-      </Field>
-      <Field label="Label">
+      </DialogField>
+      <DialogField label="Label">
         {(id) => (
           <TextInput
             id={id}
@@ -244,7 +147,7 @@ export function SaveToBookDialog({ address, onClose }: { address: string; onClos
             placeholder="Enter a label for this address"
           />
         )}
-      </Field>
+      </DialogField>
     </BookDialog>
   );
 }
@@ -298,9 +201,9 @@ export function ReceiveLabelDialog({
       }}
       onClose={onClose}
     >
-      <Field label="Label">
+      <DialogField label="Label">
         {(id) => <TextInput id={id} autoFocus value={label} onChange={(e) => setLabel(e.target.value)} />}
-      </Field>
+      </DialogField>
     </BookDialog>
   );
 }
@@ -443,33 +346,46 @@ export function AddressBookButton({
   );
 }
 
-type BookDialogState =
-  | { kind: 'create' }
-  | { kind: 'edit'; entry: AddressBookEntry }
-  | { kind: 'delete'; entry: AddressBookEntry }
-  | { kind: 'import'; file: { name: string; text: string } };
 
-const tabs = [
-  { direction: Direction.SEND, label: 'Send', title: 'Sending Addresses' },
-  { direction: Direction.RECEIVE, label: 'Receive', title: 'Receiving Addresses' },
+/** The name of an entry in a row or a panel title. */
+export function bookLabel(entry: AddressBookEntry): string {
+  return entry.label === '' ? '(no label)' : entry.label;
+}
+
+const sortLabels: { column: BookSort['column']; label: string }[] = [
+  { column: 'label', label: 'Label' },
+  { column: 'address', label: 'Address' },
 ];
+
+const bookTabs = [
+  { id: 'send', label: 'Send' },
+  { id: 'receive', label: 'Receive' },
+] as const;
+
+type BookTab = (typeof bookTabs)[number]['id'];
+
+/** The panel of the address book page. */
+type BookPanelState =
+  | { kind: 'create' }
+  | { kind: 'entry'; id: bigint }
+  | { kind: 'edit'; id: bigint }
+  | { kind: 'delete'; id: bigint }
+  | { kind: 'import'; file: { name: string; text: string } };
 
 /** The send and receive entries of the address book. */
 export function AddressBookPage() {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const book = useAddressBook();
-  const phone = usePhone();
-  const [direction, setDirection] = useState(Direction.SEND);
-  const [search, setSearch] = useState('');
-  const [dialog, setDialog] = useState<BookDialogState | null>(null);
+  const [tab, setTab] = useState<BookTab>('send');
+  const [sort, setSort] = useState<BookSort>({ column: 'label', ascending: true });
+  const [panel, setPanel] = useState<BookPanelState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [labelsError, setLabelsError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const tab = tabs.find((t) => t.direction === direction) ?? tabs[0];
-  const sort: BookSort = { column: 'label', ascending: true };
+  const sends = tab === 'send';
   const all = book.data ?? [];
-  const rows = bookRows(all, direction, search, sort);
-  const hasRows = all.some((e) => e.direction === direction);
+  const rows = bookRows(all, sends ? Direction.SEND : Direction.RECEIVE, '', sort);
+  const close = () => setPanel(null);
 
   const exportLabels = async () => {
     setNotice(null);
@@ -489,147 +405,284 @@ export function AddressBookPage() {
     setNotice(null);
     setLabelsError(null);
     try {
-      setDialog({ kind: 'import', file: { name: file.name, text: await file.text() } });
+      setPanel({ kind: 'import', file: { name: file.name, text: await file.text() } });
     } catch (err) {
       setLabelsError(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
-  const menu = (entry: AddressBookEntry) => [
-    { label: 'Copy address', onSelect: () => void copyText(entry.address) },
-    { label: 'Edit Label', onSelect: () => setDialog({ kind: 'edit', entry }) },
-    { label: 'Delete', onSelect: () => setDialog({ kind: 'delete', entry }) },
-  ];
-  const labelCell = (entry: AddressBookEntry) =>
-    entry.label === '' ? <span className="text-ink-2 italic">(no label)</span> : entry.label;
-  const empty = hasRows ? 'No address matches' : 'No addresses yet';
-  const columns: Column<AddressBookEntry>[] = [
-    {
-      key: 'label',
-      label: 'Label',
-      width: 'minmax(0,1fr)',
-      cell: (e) => <span title={e.label}>{labelCell(e)}</span>,
-      sort: (e) => e.label,
-    },
-    {
-      key: 'address',
-      label: 'Address',
-      width: 'minmax(0,2fr)',
-      cell: (e) => <span title={e.address}>{e.address}</span>,
-      sort: (e) => e.address,
-    },
+  const filter: MenuItem[] = [
+    ...sortLabels.map(({ column, label }) => ({
+      label: column === sort.column ? `Sort by ${label} ${sort.ascending ? '↑' : '↓'}` : `Sort by ${label}`,
+      checked: column === sort.column,
+      onSelect: () => setSort({ column, ascending: column !== sort.column || !sort.ascending }),
+    })),
+    { label: 'Import', onSelect: () => fileInput.current?.click() },
+    { label: 'Export', onSelect: () => void exportLabels() },
   ];
 
+  const open = panel && panel.kind !== 'create' && panel.kind !== 'import' ? all.find((e) => e.id === panel.id) : undefined;
+  const shown =
+    panel?.kind === 'create' ? (
+      <CreateEntryPanel onClose={close} />
+    ) : panel?.kind === 'import' ? (
+      <ImportLabelsPanel file={panel.file} onDone={setNotice} onClose={close} />
+    ) : !open ? undefined : panel?.kind === 'edit' ? (
+      <EditLabelPanel entry={open} onBack={() => setPanel({ kind: 'entry', id: open.id })} onClose={close} />
+    ) : panel?.kind === 'delete' ? (
+      <DeleteEntryPanel entry={open} onBack={() => setPanel({ kind: 'entry', id: open.id })} onClose={close} />
+    ) : (
+      <EntryPanel
+        key={`${open.id}`}
+        entry={open}
+        onEdit={() => setPanel({ kind: 'edit', id: open.id })}
+        onDelete={() => setPanel({ kind: 'delete', id: open.id })}
+        onClose={close}
+      />
+    );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <h1 className="text-[20px] font-semibold max-sm:sr-only">Address Book</h1>
-      <div role="tablist" className="flex shrink-0 self-start rounded-card bg-sunken p-[3px]">
-        {tabs.map((t) => (
-          <button
-            key={t.label}
-            type="button"
-            role="tab"
-            aria-selected={t.direction === direction}
-            onClick={() => setDirection(t.direction)}
-            className={cx(
-              'flex h-[27px] items-center rounded-control px-3 text-[14px]',
-              t.direction === direction ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-            )}
-          >
-            {t.label}
-          </button>
+    <ToolPage
+      title="Address Book"
+      tabs={<PillTabs tabs={bookTabs} selected={tab} onChange={setTab} onCard={false} />}
+      filter={filter}
+      actions={sends && <RoundButton icon="plus" label="Add Address" onClick={() => setPanel({ kind: 'create' })} />}
+      panel={shown}
+    >
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".jsonl"
+        aria-label="Labels file"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) {
+            void readFile(file);
+          }
+        }}
+      />
+      <ListCard
+        title={sends ? 'Sending Addresses' : 'Receiving Addresses'}
+        top={notice && <Note>{notice}</Note>}
+        error={labelsError ?? (book.error ? errorText(book.error) : null)}
+        loading={book.isPending ? 'Loading addresses' : null}
+        empty="No addresses yet"
+      >
+        {rows.map((entry) => (
+          <Row
+            key={`${entry.id}`}
+            icon="atSign"
+            title={bookLabel(entry)}
+            subtitle={entry.address}
+            subtitleLines={2}
+            onClick={() => setPanel({ kind: 'entry', id: entry.id })}
+          />
         ))}
-      </div>
-      <Card className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
-          <h2 className="flex-1 text-[16px] font-semibold">{tab.title}</h2>
-          <label className="order-last flex h-8 w-full items-center gap-2 rounded-control bg-sunken px-[10px] text-ink-2 sm:order-none sm:w-[220px]">
-            <SearchIcon size={14} />
-            <input
-              aria-label="Search addresses"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search address or label"
-              spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none sm:text-[13px]"
-            />
-          </label>
-          {direction === Direction.SEND && (
-            <Button className="h-8 px-3" onClick={() => setDialog({ kind: 'create' })}>
-              Add Address
-            </Button>
-          )}
-          <DotsMenu
-            label="Address book menu"
-            items={[
-              { label: 'Import', onSelect: () => fileInput.current?.click() },
-              { label: 'Export', onSelect: () => void exportLabels() },
-            ]}
-          />
-        </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".jsonl"
-          aria-label="Labels file"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
-            if (file) {
-              void readFile(file);
-            }
-          }}
-        />
-        {(notice || labelsError || book.error) && (
-          <div className="flex flex-col gap-1 px-4 pb-2">
-            {notice && (
-              <div role="status" className="text-[13px] text-ink-2">
-                {notice}
-              </div>
-            )}
-            <InlineError>{labelsError}</InlineError>
-            <InlineError>{book.error ? errorText(book.error) : null}</InlineError>
-          </div>
-        )}
-        {book.isPending ? (
-          <div className="px-[18px] py-4 text-[13px] text-ink-2">Loading addresses</div>
-        ) : phone ? (
-          <ul aria-label={tab.title} className="flex min-h-0 flex-1 flex-col overflow-auto px-4 pb-2">
-            {rows.length === 0 ? (
-              <li className="py-4 text-[13px] text-ink-2">{empty}</li>
-            ) : (
-              rows.map((entry) => (
-                <li key={`${entry.id}`} className="flex shrink-0 items-center gap-2 border-b border-sunken py-[10px]">
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-[13px] font-semibold">{labelCell(entry)}</span>
-                    <span className="truncate text-[12px] text-ink-2">{entry.address}</span>
-                  </div>
-                  <RowMenu label="Row menu" items={menu(entry)} />
-                </li>
-              ))
-            )}
-          </ul>
-        ) : (
-          <DataTable
-            label={tab.title}
-            columns={columns}
-            rows={rows}
-            rowId={(e) => `${e.id}`}
-            empty={empty}
-            initialSort={sort}
-            menu={menu}
-            fit
-            className="mx-2 pb-2"
-          />
-        )}
-      </Card>
-      {dialog?.kind === 'create' && <CreateEntryDialog direction={direction} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'edit' && <EditLabelDialog entry={dialog.entry} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'delete' && <DeleteEntryDialog entry={dialog.entry} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'import' && (
-        <ImportLabelsDialog file={dialog.file} onDone={setNotice} onClose={() => setDialog(null)} />
-      )}
-    </div>
+      </ListCard>
+    </ToolPage>
+  );
+}
+
+/** One address of the book: a copy, a new label, and its removal. */
+function EntryPanel({
+  entry,
+  onEdit,
+  onDelete,
+  onClose,
+}: {
+  entry: AddressBookEntry;
+  onEdit: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const { copy, error } = useCopy();
+  return (
+    <Panel title={bookLabel(entry)} onClose={onClose}>
+      <Address address={entry.address} />
+      <div className="h-2" />
+      <Row icon="iconCopy" title="Copy Address" trailing={<span />} onClick={() => copy(entry.address)} />
+      <Row icon="iconPen" title="Edit Label" onClick={onEdit} />
+      <Row
+        leading={<IconCircle icon="iconDelete" className="[&>svg]:text-negative" />}
+        title="Delete"
+        titleClassName="text-negative"
+        onClick={onDelete}
+      />
+      <CardError error={error} />
+    </Panel>
+  );
+}
+
+/** A change of the book. It closes when the change is saved, and shows why it failed. */
+function FormPanel({
+  title,
+  text,
+  action,
+  destructive = false,
+  ready = true,
+  failed,
+  run,
+  onBack,
+  onClose,
+  children,
+}: {
+  title: string;
+  text?: string;
+  action: string;
+  destructive?: boolean;
+  /** False dims the action until each field has a text. */
+  ready?: boolean;
+  /** The start of the error text. */
+  failed?: string;
+  run: () => Promise<void>;
+  onBack?: () => void;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await run();
+      await queryClient.invalidateQueries({ queryKey: addressBookKey });
+      onClose();
+    } catch (err) {
+      setError(failed ? `${failed}: ${errorText(err)}` : errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel
+      title={title}
+      onBack={onBack}
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <ModernButton label={action} destructive={destructive} loading={busy} onClick={ready ? () => void save() : null} />
+        </>
+      }
+    >
+      {text && <p className="text-[16px] leading-[1.25] break-words">{text}</p>}
+      {children && <Fields>{children}</Fields>}
+    </Panel>
+  );
+}
+
+function CreateEntryPanel({ onClose }: { onClose: () => void }) {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const [address, setAddress] = useState('');
+  const [label, setLabel] = useState('');
+  return (
+    <FormPanel
+      title="New Sending Address"
+      action="Create"
+      ready={label !== '' && address !== ''}
+      run={async () => {
+        await bitwindowd.createAddressBookEntry({ label, address: address.trim(), direction: Direction.SEND });
+      }}
+      onClose={onClose}
+    >
+      <Field label="Address" value={address} onChange={setAddress} placeholder="Enter a Bitcoin address" autoFocus />
+      <Field label="Label" value={label} onChange={setLabel} placeholder="Enter a label for this address" />
+    </FormPanel>
+  );
+}
+
+function EditLabelPanel({ entry, onBack, onClose }: { entry: AddressBookEntry; onBack: () => void; onClose: () => void }) {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const [label, setLabel] = useState(entry.label);
+  return (
+    <FormPanel
+      title="Edit Label"
+      action="Update"
+      ready={label !== ''}
+      run={async () => {
+        await bitwindowd.updateAddressBookEntry({ id: entry.id, label });
+      }}
+      onBack={onBack}
+      onClose={onClose}
+    >
+      <Field label="Label" value={label} onChange={setLabel} placeholder="Enter a new label" autoFocus />
+    </FormPanel>
+  );
+}
+
+function DeleteEntryPanel({ entry, onBack, onClose }: { entry: AddressBookEntry; onBack: () => void; onClose: () => void }) {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  return (
+    <FormPanel
+      title="Delete Address"
+      text={`Are you sure you want to delete "${entryName(entry)}"?`}
+      action="Delete"
+      destructive
+      run={async () => {
+        await bitwindowd.deleteAddressBookEntry({ id: entry.id });
+      }}
+      onBack={onBack}
+      onClose={onClose}
+    />
+  );
+}
+
+function ImportLabelsPanel({
+  file,
+  onDone,
+  onClose,
+}: {
+  file: { name: string; text: string };
+  onDone: (summary: string) => void;
+  onClose: () => void;
+}) {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  return (
+    <FormPanel
+      title="Import Labels (BIP329)"
+      text={file.name}
+      action="Import"
+      failed="Import failed"
+      run={async () => {
+        onDone(importSummary(await bitwindowd.importLabels({ jsonl: file.text })));
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Saves address as a send entry. */
+export function SaveToBookPanel({
+  address,
+  initialLabel = '',
+  onBack,
+  onClose,
+}: {
+  address: string;
+  initialLabel?: string;
+  onBack?: () => void;
+  onClose: () => void;
+}) {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const [label, setLabel] = useState(initialLabel);
+  return (
+    <FormPanel
+      title="Save to Address Book"
+      action="Save"
+      failed="Failed to save address"
+      ready={label !== ''}
+      run={async () => {
+        await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.SEND });
+      }}
+      onBack={onBack}
+      onClose={onBack ?? onClose}
+    >
+      <CopyRow label="Address" value={address} lines={4} />
+      <Field label="Label" value={label} onChange={setLabel} placeholder="Enter a label for this address" autoFocus />
+    </FormPanel>
   );
 }
