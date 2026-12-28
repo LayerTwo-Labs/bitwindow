@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TimestampsPage } from '@/components/timestamps';
 import { type FileTimestamp, FileTimestampSchema, MiscService } from '@/gen/misc/v1/misc_pb';
-import { formatTime } from '@/lib/format';
+import { formatDay, formatTime } from '@/lib/format';
 import { RpcProvider } from '@/lib/rpc';
 import { sha256 } from '@/lib/sha256';
 import {
@@ -77,17 +77,17 @@ function renderPage(list: FileTimestamp[] = []) {
   return fake;
 }
 
-function fileInput(dialog: HTMLElement): HTMLInputElement {
-  const input = dialog.ownerDocument.querySelector<HTMLInputElement>('input[type=file]');
+function fileInput(panel: HTMLElement): HTMLInputElement {
+  const input = panel.ownerDocument.querySelector<HTMLInputElement>('input[type=file]');
   if (!input) {
     throw new Error('no file input');
   }
   return input;
 }
 
-async function pick(dialog: HTMLElement, file: File) {
+async function pick(panel: HTMLElement, file: File) {
   await act(async () => {
-    fireEvent.change(fileInput(dialog), { target: { files: [file] } });
+    fireEvent.change(fileInput(panel), { target: { files: [file] } });
   });
 }
 
@@ -140,11 +140,11 @@ describe('TimestampsPage', () => {
   it('shows the empty state', async () => {
     renderPage();
     expect(await screen.findByText('No timestamps yet')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Verify a File' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Timestamp Your First File' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Verify File' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Timestamp File' })).toBeTruthy();
   });
 
-  it('lists timestamps and opens the details', async () => {
+  it('lists timestamps, searches and opens the details', async () => {
     renderPage([
       stamp({
         id: 7n,
@@ -156,49 +156,65 @@ describe('TimestampsPage', () => {
         blockHeight: 140n,
         confirmedAt: timestampFromDate(blockTime),
       }),
+      stamp({ id: 8n, filename: 'wait.txt', status: 'pending' }),
     ]);
-    const table = await screen.findByRole('table', { name: 'File Timestamps' });
-    const row = within(table).getByText('deed.pdf').closest('[role=row]') as HTMLElement;
-    expect(row.textContent).toContain('0123456789...6789abcdef');
-    expect(row.textContent).toContain('Confirmed (2)');
-    expect(row.textContent).toContain('140');
-    expect(row.textContent).toContain(formatTime(blockTime));
+    const list = await screen.findByRole('list', { name: 'File Timestamps' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+    const [deed, wait] = within(list).getAllByRole('listitem');
+    expect(deed.textContent).toContain('deed.pdf');
+    expect(deed.textContent).toContain(`Block 140 · ${formatDay(blockTime)}`);
+    expect(wait.textContent).toContain('Waits for a block');
 
-    fireEvent.click(row);
-    expect(screen.getByRole('heading', { name: 'Timestamp Details' })).toBeTruthy();
-    expect(screen.getByText('CONFIRMED')).toBeTruthy();
-    expect(screen.getByText('0123456789abcdef'.repeat(4))).toBeTruthy();
-    expect(screen.getByText('ef'.repeat(32))).toBeTruthy();
-    expect(screen.getByText('Confirmations')).toBeTruthy();
+    fireEvent.click(within(deed).getByRole('button'));
+    const panel = screen.getByRole('region', { name: 'deed.pdf' });
+    expect(within(panel).getByText('Timestamped')).toBeTruthy();
+    expect(within(panel).getByText(formatTime(blockTime))).toBeTruthy();
+    expect(within(panel).getByTitle('0123456789abcdef'.repeat(4))).toBeTruthy();
+    expect(within(panel).getByTitle('ef'.repeat(32))).toBeTruthy();
+    expect(within(panel).getByText('Confirmations')).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'View in Explorer' })).toBeTruthy();
+  });
+
+  it('filters the list with the search', async () => {
+    renderPage([stamp({ id: 1n, filename: 'deed.pdf' }), stamp({ id: 2n, filename: 'note.txt', fileHash: 'cd'.repeat(32) })]);
+    const list = await screen.findByRole('list', { name: 'File Timestamps' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByPlaceholderText('Search filename, hash, transaction'), { target: { value: 'cdcd' } });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
+    expect(within(list).getByText('note.txt')).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText('Search filename, hash, transaction'), { target: { value: 'zzz' } });
+    expect(await screen.findByText('No timestamps match')).toBeTruthy();
   });
 
   it('timestamps a file after a failed try and selects it', async () => {
     const fake = renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Timestamp Your First File' }));
-    const dialog = screen.getByRole('dialog', { name: 'Timestamp a File' });
-    expect(within(dialog).getByText('No file selected')).toBeTruthy();
-    expect((within(dialog).getByRole('button', { name: 'Timestamp File' }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByText('No timestamps yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Timestamp File' }));
+    const panel = screen.getByRole('region', { name: 'Timestamp a File' });
+    expect(within(panel).getByText('No file selected')).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Timestamp File' }).hasAttribute('disabled')).toBe(true);
 
-    await pick(dialog, new File([new Uint8Array(1024 * 1024 + 1)], 'big.bin'));
-    expect(within(dialog).getByRole('alert').textContent).toBe('File too large. Maximum size: 1MB');
+    await pick(panel, new File([new Uint8Array(1024 * 1024 + 1)], 'big.bin'));
+    expect(within(panel).getByRole('alert').textContent).toBe('File too large. Maximum size: 1MB');
 
-    await pick(dialog, new File(['hello from api\n'], 'api.txt'));
-    expect(within(dialog).getByText('api.txt')).toBeTruthy();
-    expect(within(dialog).getByText('Size: 0.0 KB')).toBeTruthy();
-    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await pick(panel, new File(['hello from api\n'], 'api.txt'));
+    expect(within(panel).getByText('api.txt')).toBeTruthy();
+    expect(within(panel).getByText('0.0 KB')).toBeTruthy();
+    expect(within(panel).queryByRole('alert')).toBeNull();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Timestamp File' }));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('insufficient funds');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Timestamp File' }));
+    expect((await within(panel).findByRole('alert')).textContent).toBe('Insufficient funds');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Timestamp File' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(within(panel).getByRole('button', { name: 'Timestamp File' }));
+    const details = await screen.findByRole('region', { name: 'api.txt' });
+    expect(screen.queryByRole('region', { name: 'Timestamp a File' })).toBeNull();
 
     expect(fake.stamped).toHaveLength(2);
     expect(new TextDecoder().decode(fake.stamped[1].data)).toBe('hello from api\n');
     expect(fake.stamped[1].filename).toBe('api.txt');
-    expect(screen.getByRole('heading', { name: 'Timestamp Details' })).toBeTruthy();
-    expect(screen.getByText('9bd31aa5439de6f0b5499cea109c38ddc8e0bcd146d9f7b06cef05778d14e79e')).toBeTruthy();
-    expect(screen.getByText('CONFIRMING')).toBeTruthy();
+    expect(within(details).getByTitle('9bd31aa5439de6f0b5499cea109c38ddc8e0bcd146d9f7b06cef05778d14e79e')).toBeTruthy();
+    expect(within(details).getByText('Confirming')).toBeTruthy();
   });
 
   it('verifies a file and reports a changed one', async () => {
@@ -215,23 +231,24 @@ describe('TimestampsPage', () => {
       }),
     ]);
     fireEvent.click(await screen.findByRole('button', { name: 'Verify File' }));
-    const dialog = screen.getByRole('dialog', { name: 'Verify a Timestamp' });
+    const panel = screen.getByRole('region', { name: 'Verify a Timestamp' });
 
-    await pick(dialog, new File([content], 'contract.txt'));
-    expect(await within(dialog).findByText(`contract.txt was timestamped at ${formatTime(blockTime)}`)).toBeTruthy();
-    expect(within(dialog).getByText('201')).toBeTruthy();
-    expect(within(dialog).getByText('aa'.repeat(32))).toBeTruthy();
+    await pick(panel, new File([content], 'contract.txt'));
+    expect(await within(panel).findByText(`Timestamped ${formatTime(blockTime)}`)).toBeTruthy();
+    expect(within(panel).getByText('contract.txt')).toBeTruthy();
+    expect(within(panel).getByText('201')).toBeTruthy();
+    expect(within(panel).getByTitle('aa'.repeat(32))).toBeTruthy();
 
-    await pick(dialog, new File([`${content}changed`], 'contract.txt'));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('no timestamp found for this file');
-    expect(within(dialog).getByText('contract.txt')).toBeTruthy();
-    expect(within(dialog).queryByText(/was timestamped at/)).toBeNull();
+    await pick(panel, new File([`${content}changed`], 'contract.txt'));
+    expect((await within(panel).findByRole('alert')).textContent).toBe('No timestamp found for this file');
+    expect(within(panel).getByText('contract.txt')).toBeTruthy();
+    expect(within(panel).queryByText(/^Timestamped /)).toBeNull();
   });
 
   it('opens a new timestamp from the menu link', async () => {
     nav.params = new URLSearchParams('create=1');
     renderPage();
-    expect(await screen.findByRole('dialog', { name: 'Timestamp a File' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Timestamp a File' })).toBeTruthy();
     expect(nav.replace).toHaveBeenCalledWith('/timestamps');
   });
 });
