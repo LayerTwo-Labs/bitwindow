@@ -6,19 +6,20 @@ import { encode } from 'uqr';
 import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { Field } from '@/components/modern/field';
-import { MorePage } from '@/components/more';
 import { Panel, useBack } from '@/components/modern/page';
 import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
+import { MorePage } from '@/components/more';
 import { useNotifyTx } from '@/components/notifications';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
 import { type DecodeTransactionResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadFile } from '@/lib/csv';
 import { middleEllipsis } from '@/lib/explorer';
-import { formatCoin, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import { base64ToBytes, broadcastSignedPsbt, compactPsbt, feeRateText, isBase64Psbt, psbtFileText, SignedPsbtError } from '@/lib/psbt';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
+import { useMoneyOf } from '@/lib/unit';
 import { encodePsbtFrames } from '@/lib/ur';
 
 /** The decoded PSBT of the active wallet, or null for text that is no PSBT. */
@@ -141,9 +142,10 @@ export function PsbtSignerPanel({ onClose }: { onClose: () => void }) {
 
 /** What the PSBT pays, where its change goes, and what it costs. */
 function Review({ decoded, ticker, onCopy }: { decoded: DecodeTransactionResponse; ticker: Ticker; onCopy: (text: string) => void }) {
+  const money = useMoneyOf(ticker);
   const pays = decoded.outputs.filter((o) => !o.isChange);
   const change = decoded.outputs.filter((o) => o.isChange);
-  const amount = (sats: bigint) => formatCoin(sats, ticker.symbol);
+  const amount = (sats: bigint) => money.coin(sats);
   const address = (a: string) => (a === '' ? 'An unknown script' : a);
   return (
     <>

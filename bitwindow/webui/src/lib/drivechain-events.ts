@@ -1,10 +1,11 @@
 import type { ReceiptStep } from '@/components/modern/receipt';
 import { receiptTime } from '@/components/modern/receipt';
 import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
-import { formatCoin, groupThousands, shortId } from '@/lib/format';
+import { groupThousands, shortId } from '@/lib/format';
 import { payoutEstimate, voteProgress } from '@/lib/moves';
 import { txidOrder } from '@/lib/sidechain-admin';
 import { chainColor, chainOfSlot } from '@/lib/sidechains';
+import type { Money } from '@/lib/unit';
 
 /** The colour of a sidechain binary as a CSS colour. Undefined for a chain with no colour. */
 export function chainHexColor(name: string): string | undefined {
@@ -66,9 +67,10 @@ export function drivechainEventChain(e: DrivechainEvent): string {
 }
 
 /** The value of e and the line under it, at the end of its row. */
-export function drivechainRowValue(e: DrivechainEvent, unit: string): [string, string] {
+export function drivechainRowValue(e: DrivechainEvent, money: Money): [string, string] {
+  const unit = money.symbol;
   const payouts = `${e.payoutCount} payout${e.payoutCount === 1 ? '' : 's'}`;
-  const amount = e.amountSatoshi === 0n ? null : formatCoin(e.amountSatoshi);
+  const amount = e.amountSatoshi === 0n ? null : money.bare(e.amountSatoshi);
   switch (e.kind) {
     case DrivechainEventKind.DEPOSIT:
       return amount === null ? ['—', ''] : [amount, unit];
@@ -80,7 +82,7 @@ export function drivechainRowValue(e: DrivechainEvent, unit: string): [string, s
     case DrivechainEventKind.WITHDRAWAL_FAILED:
       return [shortId(txidOrder(e.m6id)), 'bundle'];
     case DrivechainEventKind.BMM_BLOCK:
-      return e.bmmFeeSats !== undefined ? [formatCoin(e.bmmFeeSats), `${unit} fee`] : [shortId(e.bmmCommitment), 'h*'];
+      return e.bmmFeeSats !== undefined ? [money.bare(e.bmmFeeSats), `${unit} fee`] : [shortId(e.bmmCommitment), 'h*'];
     case DrivechainEventKind.SIDECHAIN_PROPOSAL:
       return [`Slot ${e.slot}`, `${blocks(e.age)} old`];
     case DrivechainEventKind.SIDECHAIN_ACTIVATED:
@@ -91,9 +93,9 @@ export function drivechainRowValue(e: DrivechainEvent, unit: string): [string, s
 }
 
 /** The large title of the receipt of e. */
-export function drivechainReceiptTitle(e: DrivechainEvent, unit: string): string {
+export function drivechainReceiptTitle(e: DrivechainEvent, money: Money): string {
   const name = drivechainEventName(e);
-  const amount = e.amountSatoshi === 0n ? null : formatCoin(e.amountSatoshi, unit);
+  const amount = e.amountSatoshi === 0n ? null : money.coin(e.amountSatoshi);
   switch (e.kind) {
     case DrivechainEventKind.DEPOSIT:
       return `Deposit${amount === null ? '' : ` of ${amount}`}${e.address === '' ? '' : ' to'}`;

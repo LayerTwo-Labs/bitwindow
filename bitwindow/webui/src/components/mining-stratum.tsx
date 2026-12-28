@@ -5,11 +5,11 @@ import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { barGroups, Bars } from '@/components/modern/bars';
+import { Bars, barGroups } from '@/components/modern/bars';
 import { Field, Fields } from '@/components/modern/field';
 import { Icon } from '@/components/modern/icon';
 import { InfoRow } from '@/components/modern/info-row';
-import { ListCard, type MenuItem, MenuButton, Panel, ToolPage } from '@/components/modern/page';
+import { ListCard, MenuButton, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
 import {
   Amount,
   BigValue,
@@ -40,11 +40,11 @@ import {
   type TargetSchema,
   WorkMode,
 } from '@/gen/stratum/v1/stratum_pb';
-import { formatCoin, formatTime, groupThousands } from '@/lib/format';
+import { formatTime, groupThousands } from '@/lib/format';
 import {
   bestShareInfo,
-  blocksFoundInfo,
   blockStatus,
+  blocksFoundInfo,
   chartLabels,
   chartPoints,
   customKey,
@@ -79,8 +79,8 @@ import {
   useStratumTargets,
 } from '@/lib/mining-queries';
 import { compactDuration } from '@/lib/network';
-import { useNetwork } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 const none = '—';
 
@@ -145,7 +145,6 @@ function poolView(block: PoolBlock): BlockView {
 export function StratumMiningTab({ requestedPool }: { requestedPool: string | null }) {
   const stratum = useClient(StratumService);
   const queryClient = useQueryClient();
-  const ticker = useNetwork().ticker;
   const status = useStratumStatus();
   const targets = useStratumTargets();
   const [window] = usePoolWindow();
@@ -347,7 +346,7 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
       case 'share':
         return <SharePanel share={top.share} onClose={close} />;
       case 'block':
-        return <BlockPanel block={top.block} unit={ticker.symbol} onClose={close} />;
+        return <BlockPanel block={top.block} onClose={close} />;
       case 'stratum':
         return (
           <Panel title="Stratum Server" onClose={close} menu={stratumMenu} footer={stratumButton}>
@@ -495,7 +494,7 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
       {solo ? (
         <ListCard title="Blocks Found" empty="No block found">
           {(s?.blocksFound ?? []).map((block) => (
-            <BlockRow key={block.hash} block={foundView(block)} unit={ticker.symbol} onOpen={open} />
+            <BlockRow key={block.hash} block={foundView(block)} onOpen={open} />
           ))}
         </ListCard>
       ) : (
@@ -509,7 +508,7 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
           empty={unavailable || 'No block found'}
         >
           {pooled.map((block) => (
-            <BlockRow key={block.hash} block={poolView(block)} unit={ticker.symbol} onOpen={open} />
+            <BlockRow key={block.hash} block={poolView(block)} onOpen={open} />
           ))}
         </ListCard>
       )}
@@ -559,26 +558,28 @@ function SessionCard({
   );
 }
 
-function BlockRow({ block, unit, onOpen }: { block: BlockView; unit: string; onOpen: (shown: Shown) => void }) {
+function BlockRow({ block, onOpen }: { block: BlockView; onOpen: (shown: Shown) => void }) {
+  const money = useMoney();
   return (
     <Row
       icon="layers"
       title={groupThousands(block.height)}
       subtitle={`${block.status} · ${block.age}`}
-      trailing={<Amount value={formatCoin(block.sats, unit)} detail={block.finder} />}
+      trailing={<Amount value={money.coin(block.sats)} detail={block.finder} />}
       chevron
       onClick={() => onOpen({ kind: 'block', block })}
     />
   );
 }
 
-function BlockPanel({ block, unit, onClose }: { block: BlockView; unit: string; onClose: () => void }) {
+function BlockPanel({ block, onClose }: { block: BlockView; onClose: () => void }) {
+  const money = useMoney();
   return (
     <Panel title={`Block ${groupThousands(block.height)}`} onClose={onClose}>
-      <BigValue value={formatCoin(block.sats, unit)} detail={block.ofPool ? 'Pool Reward' : 'Reward'} />
+      <BigValue value={money.coin(block.sats)} detail={block.ofPool ? 'Pool Reward' : 'Reward'} />
       <ValueRow label="Block Hash" value={truncateMiddle(block.hash)} title={block.hash} onClick={() => void copyText(block.hash)} />
       <ValueRow label="Found By" value={block.finder} />
-      {block.ofPool && <ValueRow label="My Payout" value={block.payout === null ? none : formatCoin(block.payout, unit)} />}
+      {block.ofPool && <ValueRow label="My Payout" value={block.payout === null ? none : money.coin(block.payout)} />}
       <ValueRow label="Time" value={block.age} />
       <ValueRow label="Status" value={block.status} />
     </Panel>

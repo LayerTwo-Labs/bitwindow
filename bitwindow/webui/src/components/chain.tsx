@@ -23,7 +23,6 @@ import {
   Link as TextLink,
 } from '@/components/modern/parts';
 import { OtherUnit } from '@/components/modern/unit';
-import { useMoney } from '@/components/news-parts';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
@@ -45,9 +44,9 @@ import { chainActivityPath, drivechainPath } from '@/lib/nav';
 import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
-import type { Ticker } from '@/lib/ticker';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
 import type { ChainCoin } from '@/lib/wallet';
+import { useMoney } from '@/lib/unit';
 import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 
 type Open =
@@ -116,7 +115,6 @@ function ActivityCard({
   error,
   note,
   l1,
-  ticker,
   onOpen,
   onSeeAll,
 }: {
@@ -125,7 +123,6 @@ function ActivityCard({
   error: string | null;
   note: string | null;
   l1: string;
-  ticker: Ticker;
   onOpen: (txid: string) => void;
   onSeeAll: () => void;
 }) {
@@ -140,7 +137,7 @@ function ActivityCard({
       ) : groups.length === 0 ? (
         !error && <Empty>No activity yet</Empty>
       ) : (
-        <EntryGroups groups={groups} l1={l1} ticker={ticker} now={now} onOpen={onOpen} />
+        <EntryGroups groups={groups} l1={l1} now={now} onOpen={onOpen} />
       )}
       {note && <Note>{note}</Note>}
     </Card>
@@ -217,7 +214,7 @@ export function ChainOverview({ name }: { name: string }) {
     panel = <MovePanel slot={slot} withdraw onClose={close} />;
   } else if (open?.kind === 'entry' && selected) {
     panel = (
-      <EntryReceipt entry={selected} chain={name} ticker={ticker} onClose={close} />
+      <EntryReceipt entry={selected} chain={name} onClose={close} />
     );
   } else if (open?.kind === 'event') {
     panel = <DrivechainEventReceipt event={open.event} ticker={ticker} onClose={close} />;
@@ -245,7 +242,6 @@ export function ChainOverview({ name }: { name: string }) {
           error={history.error}
           note={history.note}
           l1={ticker.name}
-          ticker={ticker}
           onOpen={(txid) => setOpen({ kind: 'entry', txid })}
           onSeeAll={() => router.push(chainActivityPath(name))}
         />
@@ -283,7 +279,6 @@ export function ChainOverview({ name }: { name: string }) {
             {slot !== null && (
               <DrivechainActivitySection
                 slot={slot}
-                ticker={ticker}
                 onOpen={(event) => setOpen({ kind: 'event', event })}
                 onSeeAll={() => router.push(`${drivechainPath}?slot=${slot}`)}
               />

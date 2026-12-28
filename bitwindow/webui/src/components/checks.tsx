@@ -10,7 +10,6 @@ import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
   Action,
   ActionRow,
-  Amount,
   BigValue,
   Button,
   CardError,
@@ -25,7 +24,7 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
-import { CoinAmountField } from '@/components/modern/unit';
+import { CoinAmount, CoinAmountField } from '@/components/modern/unit';
 import { useNotifyTx } from '@/components/notifications';
 import { copyText } from '@/components/ui';
 import { type Cheque, type PreviewSweepResponse, WalletService } from '@/gen/wallet/v1/wallet_pb';
@@ -47,11 +46,12 @@ import {
   sweptOutsideTxid,
 } from '@/lib/checks';
 import { useExplorer } from '@/lib/core-network';
-import { formatCoin, shortAddress, shortId } from '@/lib/format';
+import { shortAddress, shortId } from '@/lib/format';
 import { notifications } from '@/lib/notifications';
 import { useNetwork, useSync, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
+import { type Money, useMoney } from '@/lib/unit';
 
 const pollMs = 5000;
 const cashDebounceMs = 400;
@@ -66,8 +66,8 @@ function toast(title: string, kind: 'info' | 'success' | 'error' = 'info') {
 }
 
 /** "…" while a quote loads, "-" when it has none. */
-function quoted(sats: bigint | null | undefined, reading: boolean, ticker: Ticker): string {
-  return sats === null || sats === undefined ? (reading ? '…' : '-') : formatCoin(sats, ticker.symbol);
+function quoted(sats: bigint | null | undefined, reading: boolean, money: Money): string {
+  return sats === null || sats === undefined ? (reading ? '…' : '-') : money.coin(sats);
 }
 
 /** The Checks page of the L1 wallet. The page forgets a shown check key when it closes. */
@@ -180,7 +180,7 @@ function ChecksView({ walletId }: { walletId: string }) {
         onClose={close}
       />
     ) : panel?.kind === 'cash' ? (
-      <CashCheckPanel walletId={walletId} ticker={ticker} onSwept={() => void fetchChecks(false)} onClose={close} />
+      <CashCheckPanel walletId={walletId} onSwept={() => void fetchChecks(false)} onClose={close} />
     ) : panel?.kind === 'check' ? (
       <CheckPanel
         key={`${panel.id}`}
@@ -188,7 +188,6 @@ function ChecksView({ walletId }: { walletId: string }) {
         loading={loaded === null}
         readError={error}
         walletId={walletId}
-        ticker={ticker}
         run={run}
         onExplorer={explorer ? (address) => window.open(explorer.address(address), '_blank', 'noopener,noreferrer') : null}
         onDeleted={(id) => {
@@ -219,7 +218,7 @@ function ChecksView({ walletId }: { walletId: string }) {
             accent={needsFunds(check)}
             title={shortId(check.address)}
             subtitle={[checkStatus(check), checkDay(check)].filter(Boolean).join(' · ')}
-            trailing={<Amount value={formatCoin(check.expectedAmountSats)} detail={ticker.symbol} />}
+            trailing={<CoinAmount sats={check.expectedAmountSats} />}
             chevron
             onClick={() => setPanel(openId === check.id ? null : { kind: 'check', id: check.id })}
           />
@@ -329,7 +328,6 @@ function CheckPanel({
   loading,
   readError,
   walletId,
-  ticker,
   run,
   onExplorer,
   onDeleted,
@@ -340,13 +338,13 @@ function CheckPanel({
   loading: boolean;
   readError: string | null;
   walletId: string;
-  ticker: Ticker;
   run: Run;
   onExplorer: ((address: string) => void) | null;
   onDeleted: (id: bigint) => void;
   onRefresh: () => Promise<void>;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const wallet = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
   const notifyTx = useNotifyTx();
@@ -396,7 +394,7 @@ function CheckPanel({
     );
   }
 
-  const coin = (sats: bigint) => formatCoin(sats, ticker.symbol);
+  const coin = (sats: bigint) => money.coin(sats);
   const swept = isSwept(check);
   const needs = needsFunds(check);
   const awaits = awaitsFunding(check);
@@ -483,10 +481,10 @@ function CheckPanel({
   );
   const fundRows = (
     <>
-      <ValueRow label="Network Fee" value={quoted(fund.quote?.preview.feeSats, fund.quoting, ticker)} />
+      <ValueRow label="Network Fee" value={quoted(fund.quote?.preview.feeSats, fund.quoting, money)} />
       <ValueRow
         label="From Your Wallet"
-        value={quoted(fund.quote ? fund.quote.amountSats + fund.quote.preview.feeSats : null, fund.quoting, ticker)}
+        value={quoted(fund.quote ? fund.quote.amountSats + fund.quote.preview.feeSats : null, fund.quoting, money)}
       />
     </>
   );
@@ -589,8 +587,8 @@ function CheckPanel({
       {key !== '' && <ValueRow label="Private Key" value={hiddenKey} onClick={() => void copyText(key)} />}
       {holding ? (
         <>
-          <ValueRow label="Network Fee" value={quoted(sweepPreview?.feeSats, sweep.quoting, ticker)} />
-          <ValueRow label="You Receive" value={quoted(sweepPreview?.receiveSats, sweep.quoting, ticker)} />
+          <ValueRow label="Network Fee" value={quoted(sweepPreview?.feeSats, sweep.quoting, money)} />
+          <ValueRow label="You Receive" value={quoted(sweepPreview?.receiveSats, sweep.quoting, money)} />
         </>
       ) : (
         needs && fundRows
@@ -673,15 +671,14 @@ function WriteCheckPanel({
 /** Sweeps the private key of a check to the wallet. */
 function CashCheckPanel({
   walletId,
-  ticker,
   onSwept,
   onClose,
 }: {
   walletId: string;
-  ticker: Ticker;
   onSwept: () => void;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const wallet = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
   const [text, setText] = useState('');
@@ -765,7 +762,7 @@ function CashCheckPanel({
         <Done title="Your Check Was Cashed">
           <p className="line-clamp-2 text-[16px] leading-[1.25] text-ink-2">Funds are on their way to your wallet</p>
           <div className="h-3" />
-          <SumRow label="Amount" value={formatCoin(result.sats, ticker.symbol)} />
+          <SumRow label="Amount" value={money.coin(result.sats)} />
           <SumRow
             label="Transaction"
             value={
@@ -806,9 +803,9 @@ function CashCheckPanel({
         trailing={<FieldButton icon="clipboardPaste" label="Paste" onClick={() => void paste()} />}
       />
       <div className="h-3" />
-      <SumRow label="Amount" value={quoted(preview?.amountSats, checking, ticker)} />
-      <SumRow label="Network Fee" value={quoted(preview?.feeSats, checking, ticker)} />
-      <SumRow label="You Receive" value={quoted(preview?.receiveSats, checking, ticker)} />
+      <SumRow label="Amount" value={quoted(preview?.amountSats, checking, money)} />
+      <SumRow label="Network Fee" value={quoted(preview?.feeSats, checking, money)} />
+      <SumRow label="You Receive" value={quoted(preview?.receiveSats, checking, money)} />
     </Panel>
   );
 }

@@ -6,10 +6,10 @@ import { UnspentOutputSchema as BitwindowdUtxoSchema } from '@/gen/wallet/v1/wal
 import { UnspentOutputSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
   coinsWithoutDenial,
-  defaultsText,
-  delayText,
   type DenialCoin,
+  defaultsText,
   delaySeconds,
+  delayText,
   denialCanControl,
   denialCoin,
   denialHopTxids,
@@ -26,14 +26,16 @@ import {
   denyAllState,
   hopsOf,
   maxHops,
+  minValueSats,
   normalDefaults,
   paranoidDefaults,
-  minValueSats,
   payingCoins,
   spreadTargetSizes,
   targetSizes,
   usesDefaults,
 } from '@/lib/deniability';
+import { ecash } from '@/lib/ticker';
+import { moneyOf } from '@/lib/unit';
 
 const now = new Date(2026, 11, 18, 12, 0, 0);
 const later = (seconds: number) => timestampFromDate(new Date(now.getTime() + seconds * 1000));
@@ -154,7 +156,7 @@ describe('denial state', () => {
 });
 
 describe('denial dialog input', () => {
-  const base = { hops: 3, delaySeconds: 900, batch: null, valueSats: 1_000_000, sizes: [], symbol: 'ECX' };
+  const base = { hops: 3, delaySeconds: 900, batch: null, valueSats: 1_000_000, sizes: [], money: moneyOf('coin', ecash) };
 
   it('reads the fields as Flutter does', () => {
     expect(hopsOf('')).toBe(3);

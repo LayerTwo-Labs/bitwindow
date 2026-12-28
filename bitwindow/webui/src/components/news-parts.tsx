@@ -5,22 +5,6 @@ import { errorText } from '@/components/l1-overview';
 import { Panel } from '@/components/modern/page';
 import { Button, SwitchRow } from '@/components/modern/parts';
 import type { EstimateNewsFeeResponse } from '@/gen/misc/v1/misc_pb';
-import { formatSubunits } from '@/lib/format';
-import { useNetwork } from '@/lib/queries';
-import { formatAmount, otherUnit, useCoinUnit } from '@/lib/unit';
-
-/** Amounts of the active network: coin in the unit of the app, other in the other unit, subunits always in the subunit. */
-export function useMoney() {
-  const { ticker } = useNetwork();
-  const unit = useCoinUnit();
-  return {
-    ticker,
-    unit,
-    coin: (sats: bigint | number) => formatAmount(sats, unit, ticker),
-    other: (sats: bigint | number) => formatAmount(sats, otherUnit(unit), ticker),
-    subunits: (sats: bigint | number) => formatSubunits(sats, ticker.subunit),
-  };
-}
 
 export type FeeQuote = { pending: boolean; estimate: EstimateNewsFeeResponse | null; error: string | null };
 

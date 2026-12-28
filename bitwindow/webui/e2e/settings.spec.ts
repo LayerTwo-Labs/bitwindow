@@ -69,6 +69,22 @@ test('the theme changes and stays after a reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
 });
 
+test('the unit stays after a reload and a route change', async ({ page }) => {
+  await signIn(page);
+  await openSection(page, 'Appearance');
+  const unit = page.getByRole('button', { name: 'Unit', exact: true });
+  await unit.click();
+  await page.getByRole('menuitem', { name: 'Szats' }).click();
+  await page.reload();
+  await expect(unit).toHaveText('Szats');
+  await page.goto('/wallet');
+  await expect(page.getByText('szats', { exact: true }).first()).toBeVisible();
+  await openSection(page, 'Appearance');
+  await unit.click();
+  await page.getByRole('menuitem', { name: 'ECX' }).click();
+  await expect(unit).toHaveText('ECX');
+});
+
 test('a wallet rename saves at once', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Wallet');

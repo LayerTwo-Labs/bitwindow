@@ -24,12 +24,13 @@ import { useBundles, useBundleVotes, votesOf } from '@/components/sidechain-with
 import { copyText } from '@/components/ui';
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
 import { type M4HistoryEntry, M4Service, type M4Vote, type VotePolicy } from '@/gen/m4/v1/m4_pb';
-import { formatCoin, groupThousands, shortId } from '@/lib/format';
 import { slotIconName } from '@/lib/chain-icons';
+import { groupThousands, shortId } from '@/lib/format';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { txidOrder } from '@/lib/sidechain-admin';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
+import { useMoney } from '@/lib/unit';
 import {
   bundleStatusLabel,
   bundleTotalSats,
@@ -313,10 +314,10 @@ function ChainPanel({
 }
 
 function useAmount() {
-  const { ticker } = useNetwork();
+  const money = useMoney();
   return (b: WithdrawalBundle) => {
     const sats = bundleTotalSats(b);
-    return sats === null ? null : formatCoin(sats, ticker.symbol);
+    return sats === null ? null : money.coin(sats);
   };
 }
 

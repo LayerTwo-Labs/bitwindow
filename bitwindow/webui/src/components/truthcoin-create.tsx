@@ -7,8 +7,8 @@ import { Field, FieldButton, FieldPair, Fields, Labelled, Select } from '@/compo
 import { OptionFields } from '@/components/modern/option-fields';
 import { Panel, ToolPage, useBack } from '@/components/modern/page';
 import { Button, Card, CardError, Done, FactRow, FormError, GroupTitle, Note, RoundButton, Row, ValueRow } from '@/components/modern/parts';
-import { TradeConfirm, GreyText, noValue } from '@/components/modern/trade';
-import { formatSubunits } from '@/lib/format';
+import { GreyText, noValue, TradeConfirm } from '@/components/modern/trade';
+
 import { usePhone } from '@/lib/phone';
 import { type Slot, slotLabel } from '@/lib/truthcoin';
 import {
@@ -39,8 +39,8 @@ import {
   usedDrafts,
 } from '@/lib/truthcoin-create';
 import { truthcoinKey, useSlots, useTruthcoin } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
-const sats = (value: number | null) => (value === null ? noValue : formatSubunits(value, 'sats'));
 
 const questionHint = 'Will the coin price close above 200,000 dollars on 31 December 2027?';
 const resolutionHint = 'State the source and the exact condition a voter reads.';
@@ -88,6 +88,8 @@ type Shown =
 
 /** The Create a Market page: question, decisions, liquidity, and a panel with the cost. */
 export function MarketCreate() {
+  const { coin, ticker } = useMoney();
+  const sats = (value: number | null) => (value === null ? noValue : coin(value));
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const back = useBack();
@@ -360,7 +362,7 @@ export function MarketCreate() {
           <FieldPair>
             {method === 'initial' ? (
               <Field
-                label="Initial Liquidity (sats)"
+                label={`Initial Liquidity (${ticker.subunit})`}
                 value={liquidity}
                 onChange={(text) => {
                   setLiquidity(text.replace(/\D/g, ''));

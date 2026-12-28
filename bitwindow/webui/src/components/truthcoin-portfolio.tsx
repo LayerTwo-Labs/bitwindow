@@ -7,11 +7,10 @@ import { errorText } from '@/components/l1-overview';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Amount, BigValue, Button, Card, Empty, RoundButton, Row, SkeletonRows, ValueRow } from '@/components/modern/parts';
 import { MessageCard } from '@/components/modern/trade';
+import { CoinAmount } from '@/components/modern/unit';
 import { ImportKeyPanel } from '@/components/truthcoin-import-key';
 import { type TradeMode, TradePanel } from '@/components/truthcoin-market';
 import { copyText } from '@/components/ui';
-import { formatSubunits } from '@/lib/format';
-import { useNetwork } from '@/lib/queries';
 import {
   type AddressPosition,
   formatCount,
@@ -23,6 +22,7 @@ import {
   truthcoinPath,
 } from '@/lib/truthcoin';
 import { truthcoinKey, useMarket, useMarketDetails, useMarkets, usePositions, useWalletAddresses } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
 const positionId = (h: AddressPosition) => `${h.address}-${h.position.marketId}-${h.position.outcomeIndex}`;
 
@@ -35,9 +35,8 @@ type PortfolioPanel = { kind: 'position'; id: string } | { kind: 'import' } | nu
 export function Portfolio() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const network = useNetwork();
-  const subunit = network.ticker.subunit;
-  const sats = (value: number) => formatSubunits(Math.round(value), subunit);
+  const money = useMoney();
+  const sats = money.coin;
   const [panel, setPanel] = useState<PortfolioPanel>(null);
   const addresses = useWalletAddresses();
   const positions = usePositions(addresses.data);
@@ -100,7 +99,7 @@ export function Portfolio() {
                 icon="scale"
                 title={titleOf(h.position.marketId)}
                 subtitle={`${outcomeOf(h)} · ${formatCount(h.position.shares)} shares`}
-                trailing={<Amount value={formatCount(Math.round(h.position.currentValue))} detail={subunit} />}
+                trailing={<CoinAmount sats={h.position.currentValue} />}
                 chevron
                 onClick={() => setPanel({ kind: 'position', id: positionId(h) })}
               />
@@ -119,7 +118,7 @@ export function Portfolio() {
             icon="scale"
             title={m.title}
             subtitle={[stateNames[m.state], `${tradingFeePercent(m.tradingFee)} fee`, `Liquidity ${sats(m.liquiditySats)}`].join(' · ')}
-            trailing={<Amount value={formatCount(m.totalVolumeSats)} detail={`${subunit} volume`} />}
+            trailing={<Amount value={money.bare(m.totalVolumeSats)} detail={`${money.symbol} volume`} />}
             chevron
             onClick={() => openMarket(m.marketId)}
           />
@@ -145,7 +144,8 @@ function PositionPanel({
   onShowMarket: (holder: AddressPosition) => void;
   onClose: () => void;
 }) {
-  const subunit = useNetwork().ticker.subunit;
+  const money = useMoney();
+  const subunit = money.ticker.subunit;
   const [selling, setSelling] = useState<AddressPosition | null>(null);
   if (selling) {
     return <SellPanel holder={selling} onClose={onClose} />;
@@ -169,9 +169,9 @@ function PositionPanel({
         </div>
       }
     >
-      <BigValue value={formatSubunits(Math.round(p.currentValue), subunit)} detail={`${formatCount(p.shares)} shares of ${outcome}`} />
+      <BigValue value={money.coin(p.currentValue)} detail={`${formatCount(p.shares)} shares of ${outcome}`} />
       <ValueRow label="Price" value={`${p.currentPrice.toFixed(2)} ${subunit}`} />
-      <ValueRow label="Pays If It Wins" value={formatSubunits(p.shares, subunit)} />
+      <ValueRow label="Pays If It Wins" value={money.coin(p.shares)} />
       <ValueRow label="Address" value={short(holder.address)} title={holder.address} onClick={() => void copyText(holder.address)} />
     </Panel>
   );

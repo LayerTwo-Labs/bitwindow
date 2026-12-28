@@ -11,6 +11,8 @@ import {
   subscribeAppearance,
   type ThemeMode,
 } from '@/lib/appearance';
+import { useNetwork } from '@/lib/queries';
+import { type CoinUnit, storeUnit, useCoinUnit } from '@/lib/unit';
 
 export function useAppearance() {
   return useSyncExternalStore(subscribeAppearance, readAppearance, () => defaultAppearance);
@@ -29,6 +31,8 @@ const fonts: { value: FontChoice; label: string }[] = [
 
 export function SettingsAppearance() {
   const appearance = useAppearance();
+  const { ticker } = useNetwork();
+  const unit = useCoinUnit();
   return (
     <>
       <SettingsGroup title="Theme">
@@ -49,6 +53,20 @@ export function SettingsAppearance() {
             options={fonts}
             selected={appearance.font}
             onChange={(font) => storeAppearance({ ...appearance, font })}
+          />
+        </div>
+      </SettingsGroup>
+      <SettingsGroup title="Amounts">
+        <div className="py-2">
+          <Select<CoinUnit>
+            label="Unit"
+            detail="How the app shows amounts"
+            options={[
+              { value: 'coin', label: ticker.symbol },
+              { value: 'subunit', label: ticker.subunitLabel },
+            ]}
+            selected={unit}
+            onChange={storeUnit}
           />
         </div>
       </SettingsGroup>

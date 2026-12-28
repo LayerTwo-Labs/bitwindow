@@ -18,6 +18,8 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { RpcProvider } from '@/lib/rpc';
+import { ecash } from '@/lib/ticker';
+import { moneyOf } from '@/lib/unit';
 import { coinHolds, parseOutpoints, payFromLabel, sortUtxos, utxoBuckets, utxoStatus, withFrozen } from '@/lib/utxos';
 import { notesAndBook } from './label-services';
 
@@ -106,8 +108,8 @@ describe('utxo logic', () => {
       { txid: txA, vout: 0 },
       { txid: txB, vout: 1 },
     ]);
-    expect(payFromLabel([], 'ECX', 'Largest First')).toBe('Largest First');
-    expect(payFromLabel([coins[0], coins[2]], 'ECX', 'Largest First')).toBe('2 UTXOs · 0.0005,2000 ECX');
+    expect(payFromLabel([], moneyOf('coin', ecash), 'Largest First')).toBe('Largest First');
+    expect(payFromLabel([coins[0], coins[2]], moneyOf('coin', ecash), 'Largest First')).toBe('2 UTXOs · 0.0005,2000 ECX');
   });
 });
 

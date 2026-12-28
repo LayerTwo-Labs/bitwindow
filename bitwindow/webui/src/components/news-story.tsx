@@ -17,7 +17,7 @@ import {
   SumRow,
 } from '@/components/modern/parts';
 import { ReceiptButtons } from '@/components/modern/receipt';
-import { openStoryLink, StoryLinkWarning, useMoney } from '@/components/news-parts';
+import { openStoryLink, StoryLinkWarning } from '@/components/news-parts';
 import { cx } from '@/components/ui';
 import { type CoinNews, type Comment, MiscService, NewsAction, type Reaction } from '@/gen/misc/v1/misc_pb';
 import { useExplorer } from '@/lib/core-network';
@@ -25,6 +25,7 @@ import { formatTime, groupThousands, shortId } from '@/lib/format';
 import { commentThread, parseSats, reactionEmoji, storyKey, storyMeta, storyTime, topicLabel, webLink } from '@/lib/news';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 const maxReplyIndent = 4;
 

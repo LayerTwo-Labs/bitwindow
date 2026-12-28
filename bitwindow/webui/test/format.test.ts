@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   coinInputText,
-  formatCoin,
-  formatSignedCoin,
-  formatSubunits,
   parseCoin,
   shortAddress,
   shortId,
@@ -11,19 +8,6 @@ import {
 } from '@/lib/format';
 
 describe('format', () => {
-  it('formats coins with a 4,4 split', () => {
-    expect(formatCoin(150_000_000n)).toBe('1.5000,0000');
-    expect(formatCoin(12_345n, 'ECX')).toBe('0.0001,2345 ECX');
-    expect(formatCoin(-25_000_000n)).toBe('-0.2500,0000');
-    expect(formatSignedCoin(1n)).toBe('+0.0000,0001');
-    expect(formatSignedCoin(0n)).toBe('0.0000,0000');
-  });
-
-  it('groups subunits', () => {
-    expect(formatSubunits(150_000_000n, 'szats')).toBe('150 000 000 szats');
-    expect(formatSubunits(-1234, 'sats')).toBe('-1 234 sats');
-  });
-
   it('parses typed amounts', () => {
     expect(parseCoin('0.25')).toBe(25_000_000n);
     expect(parseCoin(' 1 ')).toBe(100_000_000n);

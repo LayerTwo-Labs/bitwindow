@@ -1,6 +1,7 @@
 import { type ReceiptStep, receiptTime } from '@/components/modern/receipt';
 import { type ActivityItem, blocksText, leavesWallet } from '@/lib/activity';
-import { confirmationsText, formatCoin, groupThousands, shortId } from '@/lib/format';
+import { confirmationsText, groupThousands, shortId } from '@/lib/format';
+import type { Money } from '@/lib/unit';
 
 /** The votes a withdrawal bundle must exceed on the network, as the enforcer counts them. */
 export function withdrawalVoteThreshold(networkId: string): number {
@@ -58,8 +59,8 @@ export function moveTitle(move: ActivityItem): string {
 }
 
 /** The amount of a move row. A withdrawal out of the wallet is negative. */
-export function moveAmountText(move: ActivityItem): string {
-  const text = formatCoin(move.amountSats);
+export function moveAmountText(move: ActivityItem, money: Money): string {
+  const text = money.bare(move.amountSats);
   return leavesWallet(move) ? `-${text}` : text;
 }
 

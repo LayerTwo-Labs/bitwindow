@@ -1,5 +1,5 @@
 import type { FrozenOutpoint, UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { formatCoin } from '@/lib/format';
+import type { Money } from '@/lib/unit';
 
 /** "txid:vout", with the txid in lower case. */
 export function outpointKey(txid: string, vout: number): string {
@@ -163,10 +163,10 @@ export function hasSmallUtxos(buckets: UtxoBucket[]): boolean {
 }
 
 /** What "Pay from" shows: the coin selection strategy, or the coins the user picked by hand. */
-export function payFromLabel(selected: UnspentOutput[], unit: string, strategy: string): string {
+export function payFromLabel(selected: UnspentOutput[], money: Money, strategy: string): string {
   if (selected.length === 0) {
     return strategy;
   }
   const total = selected.reduce((sum, u) => sum + u.amountSats, 0n);
-  return `${selected.length} ${selected.length === 1 ? 'UTXO' : 'UTXOs'} · ${formatCoin(total, unit)}`;
+  return `${selected.length} ${selected.length === 1 ? 'UTXO' : 'UTXOs'} · ${money.coin(total)}`;
 }

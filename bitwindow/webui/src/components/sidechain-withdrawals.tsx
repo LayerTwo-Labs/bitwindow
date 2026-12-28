@@ -11,7 +11,8 @@ import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { buildChainApi } from '@/lib/chain-api';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
-import { formatCoin, groupThousands, shortId } from '@/lib/format';
+import { groupThousands, shortId } from '@/lib/format';
+import { useMoney } from '@/lib/unit';
 import { keys, useBinaries, useSlots } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
 import {
@@ -140,6 +141,7 @@ type Warning = 'Attack' | 'Dropped';
 
 /** The bundles of slot with their votes, pending first, then the newest. */
 function useRows(slot: number) {
+  const money = useMoney();
   const bundles = useBundles(slot);
   const votes = useBundleVotes(slot);
   const known = votes.data && !votes.error ? votes.data : null;
@@ -152,7 +154,7 @@ function useRows(slot: number) {
   const isAttack = (m6id: string) => attacks.some((id) => sameWithdrawalHash(id, m6id));
   const isAbandoned = (m6id: string) => abandoned.some((id) => sameWithdrawalHash(id, m6id));
   const rows = sortWithdrawals(bundles.data ?? []).map((bundle) =>
-    withdrawalRow(bundle, votesFor(bundle.m6id), threshold, (sats) => formatCoin(sats)),
+    withdrawalRow(bundle, votesFor(bundle.m6id), threshold, money.coin),
   );
   /** The word for a pending row that nobody must ACK, or null. */
   const warningOf = (row: WithdrawalRow): Warning | null =>

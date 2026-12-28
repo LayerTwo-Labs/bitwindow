@@ -11,6 +11,7 @@ import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { appearanceKey } from '@/lib/appearance';
 import { RpcProvider } from '@/lib/rpc';
+import { unitKey } from '@/lib/unit';
 
 const nav = vi.hoisted(() => ({ section: 'node-mode', extra: '', replace: (_: string) => {}, back: () => {} }));
 
@@ -531,6 +532,17 @@ describe('Appearance', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Font' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'IBM Plex Mono' }));
     expect(document.documentElement.dataset.font).toBe('mono');
+  });
+
+  it('selects the unit of the amounts', () => {
+    nav.section = 'appearance';
+    setup(<Settings />);
+    expect(screen.getByRole('button', { name: 'Unit' }).textContent).toBe('ECX');
+    fireEvent.click(screen.getByRole('button', { name: 'Unit' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Szats' }));
+    expect(window.localStorage.getItem(unitKey)).toBe('subunit');
+    expect(screen.getByRole('button', { name: 'Unit' }).textContent).toBe('Szats');
+    window.localStorage.removeItem(unitKey);
   });
 });
 

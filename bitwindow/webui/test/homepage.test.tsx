@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HomepageView, useHomepage, WidgetLibraryPanel } from '@/components/homepage';
@@ -15,10 +15,11 @@ import {
   readHomepage,
   removeWidget,
   storeHomepage,
-  widgetCatalog,
   type WidgetConfig,
+  widgetCatalog,
   widgetGroups,
 } from '@/lib/homepage';
+import { ecash } from '@/lib/ticker';
 
 vi.mock('@/components/overview', () => ({
   QuoteBar: () => <div>quote widget</div>,
@@ -44,7 +45,7 @@ vi.mock('@/components/home-panels', () => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
 vi.mock('@/lib/queries', async (original) => ({
   ...(await original<typeof import('@/lib/queries')>()),
-  useNetwork: () => ({ id: 'regtest' }),
+  useNetwork: () => ({ id: 'regtest', ticker: ecash }),
 }));
 vi.mock('@/components/latest-chain', () => ({
   LatestBlocksCard: () => <div>latest blocks widget</div>,

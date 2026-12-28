@@ -10,8 +10,9 @@ import { ReceiptButtons } from '@/components/modern/receipt';
 import { CoinAmountField } from '@/components/modern/unit';
 import { copyText } from '@/components/ui';
 import type { WithdrawFee } from '@/lib/chain-api';
-import { coinInputText, formatCoin, parseCoin, shortId } from '@/lib/format';
+import { coinInputText, parseCoin, shortId } from '@/lib/format';
 import type { Ticker } from '@/lib/ticker';
+import { useMoneyOf } from '@/lib/unit';
 
 /** The address of the sidechain wallet as a QR code, with a button for a new one. */
 export function ReceivePanel({
@@ -73,6 +74,7 @@ export function SendPanel({
   onSend: (to: string, amountSats: bigint) => Promise<string>;
   onClose: () => void;
 }) {
+  const money = useMoneyOf(ticker);
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -101,7 +103,7 @@ export function SendPanel({
   if (sent) {
     return (
       <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
-        <Done title={`Sent ${formatCoin(sent.sats, ticker.symbol)} to`} address={sent.address}>
+        <Done title={`Sent ${money.coin(sent.sats)} to`} address={sent.address}>
           <ValueRow label="TXID" value={shortId(sent.txid)} title={sent.txid} onClick={() => void copyText(sent.txid)} />
         </Done>
       </Panel>
@@ -116,11 +118,11 @@ export function SendPanel({
         <>
           <SumRow
             label={fee.kind === 'rate' ? 'Balance Before the Fee' : 'Balance After'}
-            value={after === null ? '—' : formatCoin(after, ticker.symbol)}
+            value={after === null ? '—' : money.coin(after)}
           />
           <div className="h-3" />
           <FormError error={error} />
-          {overBalance && limits && <FormError error={`You can send ${formatCoin(limits.maxSats, ticker.symbol)} at most.`} />}
+          {overBalance && limits && <FormError error={`You can send ${money.coin(limits.maxSats)} at most.`} />}
           <Button label="Send" loading={busy} onClick={after !== null && to !== '' ? () => void send() : null} />
         </>
       }
@@ -135,7 +137,7 @@ export function SendPanel({
       <FactRow
         icon="clock"
         title="Fee"
-        subtitle={fee.kind === 'rate' ? `${fee.satPerByte} sat/byte` : formatCoin(fee.sats, ticker.symbol)}
+        subtitle={fee.kind === 'rate' ? `${fee.satPerByte} sat/byte` : money.coin(fee.sats)}
       />
     </Panel>
   );

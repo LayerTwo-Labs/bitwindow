@@ -7,6 +7,7 @@ import { errorText } from '@/components/l1-overview';
 import { MerkleTree } from '@/components/merkle-tree';
 import { ListCard, NearEnd, Panel, ToolPage } from '@/components/modern/page';
 import { Amount, Button, Empty, GroupTitle, Link, Row, Spinner, ValueRow } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { copyText, Menu } from '@/components/ui';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
@@ -24,11 +25,10 @@ import {
   nextBlockHashText,
   txidTableEmptyText,
 } from '@/lib/explorer';
-import { formatCoin, groupThousands, shortId } from '@/lib/format';
+import { groupThousands, shortId } from '@/lib/format';
 import { logTime } from '@/lib/logs';
 import { formatDifficulty } from '@/lib/mining';
 import { useNow } from '@/lib/network-queries';
-import { useNetwork } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 
 export const explorerKeys = {
@@ -288,7 +288,6 @@ const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 /** A transaction of a block, with its counts and its value once the node gives them. */
 function TransactionRow({ txid, blockHash, onClick }: { txid: string; blockHash: string; onClick: () => void }) {
   const wallet = useClient(WalletManagerService);
-  const { ticker } = useNetwork();
   const decoded = useQuery({
     queryKey: explorerKeys.transaction(txid),
     queryFn: () => wallet.decodeTransaction({ input: txid, blockHash }),
@@ -302,7 +301,7 @@ function TransactionRow({ txid, blockHash, onClick }: { txid: string; blockHash:
       icon="arrowRightLeft"
       title={shortId(txid)}
       subtitle={tx ? `${count(tx.inputs.length, 'input')} · ${count(tx.outputs.length, 'output')}` : decoded.error ? errorText(decoded.error) : ' '}
-      trailing={tx ? <Amount value={formatCoin(total)} detail={ticker.symbol} /> : undefined}
+      trailing={tx ? <CoinAmount sats={total} /> : undefined}
       chevron={tx !== undefined}
       onClick={onClick}
     />

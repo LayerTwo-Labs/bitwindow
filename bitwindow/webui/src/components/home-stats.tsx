@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useMempool } from '@/components/mempool-card';
 import { Panel } from '@/components/modern/page';
 import { Amount, Button, CardError, CardGrid, Empty, GroupTitle, Row, StatCard, ValueRow } from '@/components/modern/parts';
-import { useMoney } from '@/components/news-parts';
 import { useSoftForkStatuses } from '@/components/settings-soft-forks';
 import { TransactionPanel } from '@/components/transaction-panel';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -19,6 +18,7 @@ import { formatVsize } from '@/lib/mempool';
 import { feeText, shortHash, softForks } from '@/lib/overview';
 import { useChainActivity } from '@/lib/overview-queries';
 import { settingsPath } from '@/lib/settings';
+import { useMoney } from '@/lib/unit';
 
 const unread = '—';
 

@@ -33,7 +33,7 @@ import {
   fundingWallets,
   sidechainBinaries,
 } from '@/lib/sidechains';
-import { formatAmount, useCoinUnit } from '@/lib/unit';
+import { useMoney } from '@/lib/unit';
 import {
   useDepositToSidechain,
   useReceiveAddress,
@@ -56,8 +56,8 @@ type Moved = { txid: string; sats: bigint; to: string; arrives: string };
 export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; withdraw: boolean; onClose: () => void }) {
   const network = useNetwork();
   const ticker = network.ticker;
-  const unit = useCoinUnit();
-  const coin = (sats: bigint) => formatAmount(sats, unit, ticker);
+  const money = useMoney();
+  const coin = money.coin;
   const l1 = ticker.name;
   const slots = useSlots();
   const binaries = useBinaries();
@@ -395,7 +395,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
           }
           setError(null);
         }}
-        shown={mainFeeSats === null ? null : coin(mainFeeSats)}
+        shown={mainFeeSats === null ? null : money.fixedCoin(mainFeeSats)}
       />
       {deposit && (
         <Menu

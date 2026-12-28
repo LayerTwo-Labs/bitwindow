@@ -5,6 +5,7 @@ import { Channels } from '@/components/truthcoin-channels';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
+import { storeUnit, unitKey } from '@/lib/unit';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -12,7 +13,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('name=truthcoin&tab=channels'),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem(unitKey);
+});
 
 const market = {
   market_id: 'm1',
@@ -124,19 +128,21 @@ async function fillTrade() {
 
 describe('Channels', () => {
   it('lists a channel with its status and side', async () => {
+    storeUnit('subunit');
     const calls = renderChannels();
     const list = await screen.findByRole('list', { name: 'Your Channels' });
     const row = within(list).getByRole('button', { name: /Will it rain\?/ });
     expect(within(row).getByText('Open · 1 trade · with tc1b')).toBeTruthy();
     expect(within(row).getByText('1 000')).toBeTruthy();
-    expect(screen.getByText('1 open · 1 000 sats')).toBeTruthy();
+    expect(screen.getByText('1 open · 1 000 szats')).toBeTruthy();
     expect(calls.reads).toBeGreaterThan(0);
   });
 
   it('shows both sides in the channel panel', async () => {
+    storeUnit('subunit');
     renderChannels();
     const panel = await openChannel();
-    expect(within(panel).getByText('1 000 sats')).toBeTruthy();
+    expect(within(panel).getByText('1 000 szats')).toBeTruthy();
     expect(within(panel).getByText('You hold · 10 Yes')).toBeTruthy();
     expect(within(panel).getByText('500 sats · 5 No')).toBeTruthy();
     expect(within(panel).getByRole('button', { name: /Close Together/ })).toBeTruthy();

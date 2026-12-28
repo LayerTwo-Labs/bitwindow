@@ -25,6 +25,7 @@ import {
   shortOutput,
   ValueRow,
 } from '@/components/modern/parts';
+import { unitInput } from '@/components/modern/unit';
 import { copyText } from '@/components/ui';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
@@ -61,11 +62,11 @@ import {
   usesDefaults,
 } from '@/lib/deniability';
 import { useDenialCoins } from '@/lib/deniability-queries';
-import { formatCoin, formatDay, formatTime, shortId } from '@/lib/format';
+import { formatDay, formatTime, shortId } from '@/lib/format';
 import { walletPath } from '@/lib/l1';
-import { keys, useNetwork } from '@/lib/queries';
+import { keys, } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
-import type { Ticker } from '@/lib/ticker';
+import { useMoney } from '@/lib/unit';
 
 const clockMs = 30_000;
 
@@ -134,7 +135,6 @@ type PanelState = { kind: 'deny'; outputs: string[] | null; batch: boolean } | {
 
 /** The Deniability page of the L1 wallet. */
 export function DeniabilityPage() {
-  const ticker = useNetwork().ticker;
   const now = useNow();
   const { coins, coinsRead, readError } = useDenialCoins();
   const control = useDenialControl();
@@ -167,14 +167,13 @@ export function DeniabilityPage() {
           ? null
           : { kind: 'coin', output: coin.output },
     );
-  const row = (coin: DenialCoin) => <CoinRow key={coin.output} coin={coin} ticker={ticker} now={now} onClick={() => open(coin)} />;
+  const row = (coin: DenialCoin) => <CoinRow key={coin.output} coin={coin} now={now} onClick={() => open(coin)} />;
 
   const shownPanel =
     panel?.kind === 'coin' ? (
       <DenialPanel
         key={panel.output}
         coin={coins.find((c) => c.output === panel.output) ?? null}
-        ticker={ticker}
         now={now}
         control={control}
         onClose={close}
@@ -184,7 +183,6 @@ export function DeniabilityPage() {
         key={panel.outputs?.join(',') ?? 'all'}
         coins={panel.outputs ? coins.filter((c) => panel.outputs?.includes(c.output)) : without}
         batch={panel.batch}
-        ticker={ticker}
         onClose={close}
       />
     ) : undefined;
@@ -228,7 +226,6 @@ export function DeniabilityPage() {
 /** The coins that deniability moves next, for the Home page. */
 export function DeniabilityCard({ className }: { className?: string }) {
   const router = useRouter();
-  const ticker = useNetwork().ticker;
   const now = useNow();
   const { coins, coinsRead, readError } = useDenialCoins();
   const shown = [...coins.filter(denialRuns), ...coins.filter((c) => !denialRuns(c))].slice(0, 4);
@@ -248,7 +245,6 @@ export function DeniabilityCard({ className }: { className?: string }) {
           <CoinRow
             key={coin.output}
             coin={coin}
-            ticker={ticker}
             now={now}
             onClick={() => router.push('/deniability')}
           />
@@ -258,7 +254,8 @@ export function DeniabilityCard({ className }: { className?: string }) {
   );
 }
 
-function CoinRow({ coin, ticker, now, onClick }: { coin: DenialCoin; ticker: Ticker; now: Date; onClick: () => void }) {
+function CoinRow({ coin, now, onClick }: { coin: DenialCoin; now: Date; onClick: () => void }) {
+  const money = useMoney();
   const info = coin.denial;
   const status = denialStatus(coin);
   const running = denialRuns(coin);
@@ -279,7 +276,7 @@ function CoinRow({ coin, ticker, now, onClick }: { coin: DenialCoin; ticker: Tic
   return (
     <Row
       icon={running ? 'eyeOff' : 'coins'}
-      title={formatCoin(coin.valueSats, ticker.symbol)}
+      title={money.coin(coin.valueSats)}
       subtitle={subtitle}
       trailing={trailing}
       chevron
@@ -291,17 +288,16 @@ function CoinRow({ coin, ticker, now, onClick }: { coin: DenialCoin; ticker: Tic
 /** One coin with a denial: its state, its hops, and the buttons that control it. */
 function DenialPanel({
   coin,
-  ticker,
   now,
   control,
   onClose,
 }: {
   coin: DenialCoin | null;
-  ticker: Ticker;
   now: Date;
   control: { run: (action: ControlAction, coin: DenialCoin) => void; error: string | null };
   onClose: () => void;
 }) {
+  const money = useMoney();
   const router = useRouter();
   const [denying, setDenying] = useState(false);
   if (!coin) {
@@ -312,7 +308,7 @@ function DenialPanel({
     );
   }
   if (denying) {
-    return <DenyPanel coins={[coin]} batch={false} ticker={ticker} onClose={onClose} onBack={() => setDenying(false)} />;
+    return <DenyPanel coins={[coin]} batch={false} onClose={onClose} onBack={() => setDenying(false)} />;
   }
   const info = coin.denial;
   const txids = info ? denialHopTxids(info) : [];
@@ -333,7 +329,7 @@ function DenialPanel({
         </>
       }
     >
-      <BigValue value={formatCoin(coin.valueSats, ticker.symbol)} detail={denialStateText(coin)} />
+      <BigValue value={money.coin(coin.valueSats)} detail={denialStateText(coin)} />
       <ValueRow label="Output" value={shortOutput(coin.output)} title={coin.output} onClick={() => void copyText(coin.output)} />
       {coin.receivedAt && <ValueRow label="Date" value={formatTime(coin.receivedAt)} />}
       {info && info.id !== 0n && <ValueRow label="Denial ID" value={`${info.id}`} />}
@@ -379,17 +375,16 @@ function digits(text: string): string {
 export function DenyPanel({
   coins,
   batch,
-  ticker,
   onClose,
   onBack,
 }: {
   coins: DenialCoin[];
   batch: boolean;
-  ticker: Ticker;
   onClose: () => void;
   /** Shows a back arrow, and goes back after the start. */
   onBack?: () => void;
 }) {
+  const money = useMoney();
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
   const [fields, setFields] = useState<DenialFields>(normalDefaults);
@@ -421,7 +416,7 @@ export function DenyPanel({
       batch: batch ? coins : null,
       valueSats: batch ? null : (coin?.valueSats ?? 0),
       sizes: sizeSats,
-      symbol: ticker.symbol,
+      money,
     });
     if (blocked) {
       setError(blocked);
@@ -484,19 +479,24 @@ export function DenyPanel({
       'Target Sizes',
       <>
         <Note>With at least one UTXO of size:</Note>
-        {activeSizes.map((size, i) => (
+        {activeSizes.map((size, i) => {
+          const input = unitInput(money, size.text, (text) =>
+            setSizes(sizes.map((s) => (s.id === size.id ? { ...s, text } : s))),
+          );
+          return (
           <Field
             key={size.id}
-            label={`Size ${i + 1}, ${ticker.symbol}`}
-            value={size.text}
+            label={`Size ${i + 1}, ${input.symbol}`}
+            value={input.value}
             placeholder="0"
-            inputMode="decimal"
-            onChange={(text) => setSizes(sizes.map((s) => (s.id === size.id ? { ...s, text } : s)))}
+            inputMode={input.inputMode}
+            onChange={input.onChange}
             trailing={
               <FieldButton icon="x" label="Remove" onClick={() => setSizes(sizes.filter((s) => s.id !== size.id))} />
             }
           />
-        ))}
+          );
+        })}
         {sizes.length < maxSizes && (
           <Row
             icon="plus"
@@ -513,7 +513,7 @@ export function DenyPanel({
     hops,
   );
   const sizesText =
-    entered.length === 0 ? 'Add' : entered.length === 1 ? formatCoin(entered[0], ticker.symbol) : `${entered.length} sizes`;
+    entered.length === 0 ? 'Add' : entered.length === 1 ? money.coin(entered[0]) : `${entered.length} sizes`;
   const label = processing
     ? batch
       ? `Processing (${processed}/${utxoCount})...`
@@ -543,15 +543,15 @@ export function DenyPanel({
         </Note>
       ) : (
         coin && (
-          <FactRow icon="coins" title={formatCoin(coin.valueSats, ticker.symbol)} subtitle={shortOutput(coin.output)} />
+          <FactRow icon="coins" title={money.coin(coin.valueSats)} subtitle={shortOutput(coin.output)} />
         )
       )}
       <GroupTitle>Send Coins to Yourself</GroupTitle>
       <SumRow label="Random Delay Up To" value={delayText(fields)} onClick={() => setStep('delay')} />
       <SumRow label="Stop After" value={hopsText(hops)} onClick={() => setStep('hops')} />
       <SumRow label="Target Sizes" value={sizesText} onClick={() => setStep('sizes')} />
-      <SumRow label="Fee per Hop" value={formatCoin(feePerHopSats, ticker.symbol)} />
-      <SumRow label="Total Fee" value={formatCoin(maxSizes * feePerHopSats * utxoCount, ticker.symbol)} />
+      <SumRow label="Fee per Hop" value={money.coin(feePerHopSats)} />
+      <SumRow label="Total Fee" value={money.coin(maxSizes * feePerHopSats * utxoCount)} />
       <GroupTitle>Defaults</GroupTitle>
       <ChoiceRow
         icon="clock"

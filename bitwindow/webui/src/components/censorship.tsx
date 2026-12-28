@@ -6,7 +6,6 @@ import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
 import { Amount, BigValue, Button, Card, CardError, Empty, Link, Row, ValueRow } from '@/components/modern/parts';
-import { useMoney } from '@/components/news-parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { BitwindowdService, type MempoolTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -34,6 +33,7 @@ import { compactDuration } from '@/lib/network';
 import { usePhone } from '@/lib/phone';
 import { useNodeMode } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 const title = 'Transaction Censorship';
 const subtitle = 'Every transaction in the mempool and how long it has waited to be mined.';

@@ -11,7 +11,6 @@ import { Field } from '@/components/modern/field';
 import { BulletLines } from '@/components/modern/lines';
 import { Button, CardError, GroupTitle, IconCircle, Row, Spinner } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
-import { useMoney } from '@/components/news-parts';
 import { generateWalletPath } from '@/components/no-wallet';
 import { useSettingsAsk, useSettingsPage } from '@/components/settings';
 import { cx } from '@/components/ui';
@@ -25,6 +24,7 @@ import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { folderPicker, type SaveFolder, saveInFolder } from '@/lib/save-folder';
 import { deleteBlockedReason, deleteWalletSubtitle, walletAvatarBackground } from '@/lib/settings';
+import { useMoney } from '@/lib/unit';
 import { picturePathOf } from '@/lib/wallet-picture';
 
 function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; picture: string | null; size: number }) {
@@ -50,7 +50,7 @@ export function WalletAvatar({ wallet, size }: { wallet: WalletMetadata; size: n
 /** Asks to delete the wallet. Delete stays off until the balance shows. */
 function DeleteWalletPanel({ wallet, onClose, onDeleted }: { wallet: WalletMetadata; onClose: () => void; onDeleted: () => void }) {
   const manager = useClient(WalletManagerService);
-  const { coin } = useMoney();
+  const { fixedCoin } = useMoney();
   const queryClient = useQueryClient();
   const balance = useQuery({
     queryKey: ['settings', 'walletBalance', wallet.id],
@@ -63,7 +63,7 @@ function DeleteWalletPanel({ wallet, onClose, onDeleted }: { wallet: WalletMetad
   if (balance.error) {
     text = `Could not read the balance of ${wallet.name}: ${errorText(balance.error)}. Delete is off until the balance shows.`;
   } else if (balance.data !== undefined) {
-    text = deleteWalletSubtitle(wallet.name, balance.data > 0 ? coin(balance.data) : null);
+    text = deleteWalletSubtitle(wallet.name, balance.data > 0 ? fixedCoin(balance.data) : null);
   }
   return (
     <ConfirmPanel

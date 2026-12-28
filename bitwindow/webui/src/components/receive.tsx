@@ -11,7 +11,6 @@ import { SearchListCard } from '@/components/modern/list-card';
 import { Columns, type MenuItem, Panel, type Pill, useBack } from '@/components/modern/page';
 import {
   Address,
-  Amount,
   Button,
   CardError,
   ChoiceRow,
@@ -21,12 +20,14 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
+import { CoinAmount, unitInput } from '@/components/modern/unit';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { AddressType, type ReceiveAddress, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addressBookKey, receiveLabels, useAddressBook } from '@/lib/address-book';
 import { paymentRequest } from '@/lib/bip21';
 import { useExplorer } from '@/lib/core-network';
-import { formatCoin, formatDateTime, formatDay, shortAddress } from '@/lib/format';
+import { formatDateTime, formatDay, shortAddress } from '@/lib/format';
+import { usePhone } from '@/lib/phone';
 import { keys, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import {
   type AddressKind,
@@ -40,8 +41,8 @@ import {
   sortReceiveAddresses,
   useReceiveAddresses,
 } from '@/lib/receive';
-import { usePhone } from '@/lib/phone';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 import { receiveAddressKey, useReceiveAddress } from '@/lib/wallet-hooks';
 
 /** The address a payment goes to, its type, the payment request and the label. */
@@ -50,6 +51,7 @@ function useReceive() {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
   const network = useNetwork();
+  const money = useMoney();
   const wallets = useWallets();
   const active = wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId);
   const types = active?.receiveAddressTypes.length ? active.receiveAddressTypes : [AddressType.SEGWIT];
@@ -123,7 +125,7 @@ function useReceive() {
     form,
     setForm: (change: Partial<typeof form>) => setForm({ ...form, ...change }),
     request,
-    unit: network.ticker.symbol,
+    amount: unitInput(money, form.amount, (amount) => setForm({ ...form, amount })),
     busy,
     newAddress: () => void newAddress(),
     labelError,
@@ -187,10 +189,10 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
       >
         <FieldRow
           icon="coins"
-          label={`Amount, ${model.unit}`}
+          label={`Amount, ${model.amount.symbol}`}
           placeholder="Optional"
-          value={model.form.amount}
-          onChange={(amount) => model.setForm({ amount })}
+          value={model.amount.value}
+          onChange={model.amount.onChange}
           error={model.request.amountError}
           trailing={<span />}
         />
@@ -308,7 +310,6 @@ function labelText(address: ReceiveAddress): string {
 
 /** The Addresses list of the wallet, with one address in the panel. */
 export function AddressesList({ onOpen }: { onOpen: (address: string) => void }) {
-  const network = useNetwork();
   const wallets = useWallets();
   const list = useReceiveAddresses(wallets.data?.activeWalletId ?? '');
   const balances = useBalances();
@@ -355,7 +356,7 @@ export function AddressesList({ onOpen }: { onOpen: (address: string) => void })
           icon={a.isChange ? 'arrowRightLeft' : 'arrowDown'}
           title={labelText(a)}
           subtitle={`${shortAddress(a.address, keep, keep)} · ${usedText(a, formatDay)}`}
-          trailing={<Amount value={formatCoin(balances.data.get(a.address) ?? 0n)} detail={network.ticker.symbol} />}
+          trailing={<CoinAmount sats={balances.data.get(a.address) ?? 0n} />}
           chevron
           onClick={() => onOpen(a.address)}
         />
@@ -379,9 +380,9 @@ function useBalances() {
 
 /** One address of the wallet, with its label. */
 export function AddressPanel({ address, onClose }: { address: string; onClose: () => void }) {
+  const money = useMoney();
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
-  const network = useNetwork();
   const wallets = useWallets();
   const list = useReceiveAddresses(wallets.data?.activeWalletId ?? '');
   const balances = useBalances();
@@ -425,7 +426,7 @@ export function AddressPanel({ address, onClose }: { address: string; onClose: (
       {book.isSuccess && <SavedRow label="Label" placeholder="No label" value={label} onSave={saveLabel} />}
       <ValueRow
         label="Balance"
-        value={balances.error ? '-' : formatCoin(balances.data.get(address) ?? 0n, network.ticker.symbol)}
+        value={balances.error ? '-' : money.coin(balances.data.get(address) ?? 0n)}
       />
       <ValueRow label="Last Used" value={usedText(entry, formatDateTime)} />
       {type !== AddressType.UNSPECIFIED && <ValueRow label="Type" value={addressTypeText(type, address).name} />}

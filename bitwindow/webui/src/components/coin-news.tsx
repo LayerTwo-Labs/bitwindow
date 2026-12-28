@@ -3,14 +3,13 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { HomePanelsProvider, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { ListCard, type MenuItem, ToolPage } from '@/components/modern/page';
-import { Amount, CardError, Empty, Link, PillTabs, RoundButton, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { CardError, Empty, Link, PillTabs, RoundButton, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { BroadcastNewsPanel } from '@/components/news-broadcast';
-import { useMoney } from '@/components/news-parts';
 import { StoryPanel } from '@/components/news-story';
 import { cx } from '@/components/ui';
 import type { CoinNews, Topic } from '@/gen/misc/v1/misc_pb';
 import { eventTime } from '@/lib/activity';
-import { groupThousands } from '@/lib/format';
 import {
   decodeHiddenTopics,
   noStoriesText,
@@ -198,7 +197,6 @@ function StoryRow({
   read: boolean;
   onOpen: () => void;
 }) {
-  const { ticker } = useMoney();
   const host = webLink(story.url)?.host;
   return (
     <Row
@@ -207,7 +205,7 @@ function StoryRow({
       title={story.headline}
       titleClassName={read ? 'text-ink-2' : undefined}
       subtitle={[storyMeta(story, topic, storyAge(story, new Date())), host].filter(Boolean).join(' · ')}
-      trailing={<Amount value={groupThousands(story.feeSats)} detail={ticker.subunit} />}
+      trailing={<CoinAmount sats={story.feeSats} />}
       chevron
       onClick={onOpen}
     />

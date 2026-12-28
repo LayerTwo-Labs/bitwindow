@@ -8,7 +8,6 @@ import { errorText } from '@/components/l1-overview';
 import { MenuPill } from '@/components/modern/menu-pill';
 import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
 import {
-  Amount,
   Button,
   Card,
   CardError,
@@ -21,6 +20,7 @@ import {
   SkeletonRows,
   ValueRow,
 } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { MoveReceipt, MoveRow, MovesPanel, useActivity } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
 import { type NodeActionKind, NodeActionPanel, NodeSettingsPanel } from '@/components/sidechain-node';
@@ -35,11 +35,11 @@ import type { ActivityItem } from '@/lib/activity';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { confPath, hasSidechainConf } from '@/lib/conf';
 import { type DrivechainActivityTab, drivechainActivityTabs, drivechainEventId, drivechainEventsOf } from '@/lib/drivechain-events';
-import { formatCoin, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
 import { useDrivechainActivity } from '@/lib/overview-queries';
-import { keys, useBinaries, useDownloadsStream, useNetwork, useSlots, useSync } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
+import { keys, useBinaries, useDownloadsStream, useNetwork, useSlots, useSync } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
   binaryTypeOf,
@@ -53,6 +53,7 @@ import {
   sidechainsOnNetwork,
 } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
+import { useMoneyOf } from '@/lib/unit';
 import { slotLabel } from '@/lib/withdrawal-admin';
 
 export const sidechainsPath = '/sidechains';
@@ -281,7 +282,6 @@ function DrivechainPage() {
         items={activity.items.filter((m) => slot === null || m.slot === slot)}
         loaded={activity.loaded}
         error={activity.error}
-        ticker={ticker}
         onOpen={(item) => setOpen({ kind: 'move', item, back: true })}
         onClose={close}
       />
@@ -306,7 +306,6 @@ function DrivechainPage() {
         loaded={slots.isSuccess}
         error={slots.error ? errorText(slots.error) : null}
         nodes={nodes}
-        ticker={ticker}
         onOpen={(s) => setOpen({ kind: 'sidechain', slot: s, back: true })}
         onClose={close}
       />
@@ -385,11 +384,11 @@ function DrivechainPage() {
         {(pending.length > 0 || activity.error) && (
           <ListCard title="Yours, on the Way" error={activity.error} empty="">
             {pending.map((m) => (
-              <MoveRow key={m.id} item={m} ticker={ticker} onClick={() => setOpen({ kind: 'move', item: m, back: false })} />
+              <MoveRow key={m.id} item={m} onClick={() => setOpen({ kind: 'move', item: m, back: false })} />
             ))}
           </ListCard>
         )}
-        <DrivechainEvents slot={slot} ticker={ticker} onOpen={(event) => setOpen({ kind: 'event', event })} />
+        <DrivechainEvents slot={slot} onOpen={(event) => setOpen({ kind: 'event', event })} />
         <div className="@min-[820px]:hidden">{tools}</div>
       </ToolPage>
       {chaintip && <TransactionDialog txid={chaintip} onClose={() => setChaintip(null)} />}
@@ -400,11 +399,9 @@ function DrivechainPage() {
 /** The drivechain events, one tab for each kind. */
 function DrivechainEvents({
   slot,
-  ticker,
   onOpen,
 }: {
   slot: number | null;
-  ticker: Ticker;
   onOpen: (event: DrivechainEvent) => void;
 }) {
   const activity = useDrivechainActivity();
@@ -427,7 +424,6 @@ function DrivechainEvents({
         <DrivechainEventRow
           key={drivechainEventId(e)}
           event={e}
-          ticker={ticker}
           now={now}
           showChain={slot === null}
           onClick={() => onOpen(e)}
@@ -468,12 +464,10 @@ function DrivechainTools({
 function SidechainRow({
   info,
   status,
-  ticker,
   onClick,
 }: {
   info: ListSidechainsResponse_Sidechain;
   status: NodeStatus | null;
-  ticker: Ticker;
   onClick: () => void;
 }) {
   return (
@@ -481,7 +475,7 @@ function SidechainRow({
       leading={<IconCircle icon={slotIconName(info.slot)} className={slotTint(info.slot)} />}
       title={info.title}
       subtitle={[`Slot ${info.slot}`, status?.label].filter((s) => s).join(' · ')}
-      trailing={<Amount value={formatCoin(info.balanceSatoshi)} detail={ticker.symbol} />}
+      trailing={<CoinAmount sats={info.balanceSatoshi} />}
       chevron
       onClick={onClick}
     />
@@ -494,7 +488,6 @@ function SidechainList({
   loaded,
   error,
   nodes,
-  ticker,
   onOpen,
   onClose,
 }: {
@@ -502,7 +495,6 @@ function SidechainList({
   loaded: boolean;
   error: string | null;
   nodes: Nodes;
-  ticker: Ticker;
   onOpen: (slot: number) => void;
   onClose: () => void;
 }) {
@@ -520,7 +512,7 @@ function SidechainList({
         <ul aria-label="All Sidechains" className="flex flex-col">
           {active.map((info) => (
             <li key={info.slot}>
-              <SidechainRow info={info} status={status(info.slot)} ticker={ticker} onClick={() => onOpen(info.slot)} />
+              <SidechainRow info={info} status={status(info.slot)} onClick={() => onOpen(info.slot)} />
             </li>
           ))}
         </ul>
@@ -559,6 +551,7 @@ function SidechainPanel({
   onChaintip: (txid: string) => void;
   onPath: (path: string) => void;
 }) {
+  const money = useMoneyOf(ticker);
   const binary = nodes.bySlot.get(slot);
   const balance = useChainBalance(binary);
   const name = slotLabel(slot, info?.title);
@@ -609,8 +602,8 @@ function SidechainPanel({
         <FactRow icon={slotIconName(slot)} title={`Slot ${slot}`} />
       )}
       <div className="h-2 shrink-0" />
-      {balance.data && <ValueRow label="Your Balance" value={formatCoin(balance.data.confirmedSats, ticker.symbol)} />}
-      <ValueRow label={`Coins on ${ticker.name}`} value={formatCoin(info.balanceSatoshi, ticker.symbol)} />
+      {balance.data && <ValueRow label="Your Balance" value={money.coin(balance.data.confirmedSats)} />}
+      <ValueRow label={`Coins on ${ticker.name}`} value={money.coin(info.balanceSatoshi)} />
       {balance.error && <CardError error={errorText(balance.error)} />}
       {info.chaintipTxid !== '' && (
         <ValueRow
@@ -675,7 +668,6 @@ function SidechainFooter({
 export function SidechainsCompact() {
   const slots = useSlots();
   const nodes = useNodeStatus();
-  const network = useNetwork();
   const router = useRouter();
   const active = [...(slots.data?.values() ?? [])].sort((a, b) => a.slot - b.slot);
   const status = (slot: number) => {
@@ -696,7 +688,6 @@ export function SidechainsCompact() {
           key={info.slot}
           info={info}
           status={status(info.slot)}
-          ticker={network.ticker}
           onClick={() => router.push(`${sidechainsPath}?sidechain=${info.slot}`)}
         />
       ))}

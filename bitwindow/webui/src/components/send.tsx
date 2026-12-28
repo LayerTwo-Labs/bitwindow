@@ -44,7 +44,7 @@ import {
   sendFeeTargets,
   sendTotals,
 } from '@/lib/send';
-import { formatAmount, useCoinUnit } from '@/lib/unit';
+import { useMoney } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
 
@@ -81,8 +81,8 @@ type View =
 export function SendPanel({ onClose }: { onClose: () => void }) {
   const network = useNetwork();
   const ticker = network.ticker;
-  const unit = useCoinUnit();
-  const coin = (sats: bigint) => formatAmount(sats, unit, ticker);
+  const money = useMoney();
+  const coin = money.coin;
   const balance = useWalletBalance('l1');
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
@@ -546,7 +546,6 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
         coinsError={utxos.error ? `Could not read the UTXOs: ${errorText(utxos.error)}` : frozen.error ? errorText(frozen.error) : null}
         selected={requiredInputs}
         strategy={strategy.data?.value ?? 0}
-        unit={ticker.symbol}
         labelOf={labelOf}
         sendError={sendError}
         onSelect={(keys) => setCoins(keys.join(','))}
@@ -632,7 +631,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
             ? '-'
             : requiredInputs.length === 0
               ? 'Any UTXO'
-              : payFromLabel(requiredInputs, ticker.symbol, '')
+              : payFromLabel(requiredInputs, money, '')
         }
         onClick={() => setView({ kind: 'payFrom' })}
       />

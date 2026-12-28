@@ -8,11 +8,11 @@ import { BulletLines } from '@/components/modern/lines';
 import { Button, CardError, ChoiceRow, Empty, GroupTitle, SkeletonRows } from '@/components/modern/parts';
 import { ProgressStep } from '@/components/modern/progress-step';
 import { Step } from '@/components/modern/step';
-import { useMoney } from '@/components/news-parts';
 import { useSettingsPage } from '@/components/settings';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type WalletBackup, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 import {
   applyStatus,
   backendPlan,
@@ -64,7 +64,7 @@ function BackupPasswordStep({ ask }: { ask: PasswordAsk }) {
 
 function LocalBackups({ selected, onSelect }: { selected: WalletBackup | null; onSelect: (backup: WalletBackup) => void }) {
   const manager = useClient(WalletManagerService);
-  const { coin } = useMoney();
+  const { fixedCoin } = useMoney();
   const backups = useQuery({ queryKey: localBackupsKey, queryFn: () => manager.listWalletBackups({}) });
   if (backups.isPending) {
     return <SkeletonRows label="Loading local wallet backups..." count={2} />;
@@ -82,7 +82,7 @@ function LocalBackups({ selected, onSelect }: { selected: WalletBackup | null; o
           key={b.backupId}
           icon={b.encrypted ? 'lock' : 'wallet'}
           title={backupLabel(b)}
-          subtitle={backupLine(b, coin)}
+          subtitle={backupLine(b, fixedCoin)}
           selected={selected?.backupId === b.backupId}
           onClick={b.valid ? () => onSelect(b) : null}
         />

@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createRouterTransport } from '@connectrpc/connect';
+import { cleanup, fireEvent, render as renderUi, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MoveReceipt, MoveRow, MovesPanel } from '@/components/sidechain-activity';
 import type { ActivityItem } from '@/lib/activity';
+import { RpcProvider } from '@/lib/rpc';
 import { ecash } from '@/lib/ticker';
 
 vi.mock('next/navigation', () => ({
@@ -14,6 +17,8 @@ vi.mock('@/components/transaction-dialog', () => ({
 }));
 
 afterEach(cleanup);
+
+const render = (ui: ReactNode) => renderUi(<RpcProvider transport={createRouterTransport(() => {})}>{ui}</RpcProvider>);
 
 const deposit: ActivityItem = {
   id: 'deposit:a',
@@ -73,7 +78,7 @@ const withdrawal: ActivityItem = {
 describe('MoveRow', () => {
   it('shows the chain, the state and the amount', () => {
     const onClick = vi.fn();
-    render(<MoveRow item={deposit} ticker={ecash} onClick={onClick} />);
+    render(<MoveRow item={deposit} onClick={onClick} />);
     const row = screen.getByRole('button');
     expect(row.textContent).toBe('Deposit to Thunder0.0600,0000Waits for ThunderECX');
     fireEvent.click(row);
@@ -83,7 +88,7 @@ describe('MoveRow', () => {
 
 describe('MovesPanel', () => {
   const panel = (items: ActivityItem[], onOpen = vi.fn()) =>
-    render(<MovesPanel items={items} loaded error={null} ticker={ecash} onOpen={onOpen} onClose={vi.fn()} />);
+    render(<MovesPanel items={items} loaded error={null} onOpen={onOpen} onClose={vi.fn()} />);
 
   it('lists the moves under their groups and opens one', () => {
     const onOpen = vi.fn();
@@ -124,7 +129,7 @@ describe('MovesPanel', () => {
   });
 
   it('shows skeleton rows while it loads', () => {
-    render(<MovesPanel items={[]} loaded={false} error="no node" ticker={ecash} onOpen={vi.fn()} onClose={vi.fn()} />);
+    render(<MovesPanel items={[]} loaded={false} error="no node" onOpen={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole('status', { name: 'Loading deposits and withdrawals' })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('No node');
   });

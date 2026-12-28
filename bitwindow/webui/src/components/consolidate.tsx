@@ -40,10 +40,11 @@ import {
   transactionCountText,
 } from '@/lib/consolidation';
 import type { ConsolidationRun, ConsolidationRuns } from '@/lib/consolidation-runs';
-import { formatCoin, formatDay, shortId } from '@/lib/format';
+import { formatDay, shortId } from '@/lib/format';
 import { walletPath } from '@/lib/l1';
 import { useFrozenCoins, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import type { Ticker } from '@/lib/ticker';
+import { useMoney, useMoneyOf } from '@/lib/unit';
 import { coinHolds, holdOf, isHeld, utxoKey, utxoTime } from '@/lib/utxos';
 
 function statusLabel(store: ConsolidationRuns, run: ConsolidationRun): string {
@@ -74,6 +75,7 @@ type PanelState = { kind: 'plan' } | { kind: 'run'; index: number };
 
 /** Merges many small coins into one, in transactions the standard size limit caps. */
 export function ConsolidatePage() {
+  const money = useMoney();
   const store = useConsolidationRuns();
   const wallets = useWallets();
   const network = useNetwork();
@@ -82,7 +84,7 @@ export function ConsolidatePage() {
   const router = useRouter();
   useTransactionEntries(true);
   const ticker = network.ticker;
-  const coin = (sats: number) => formatCoin(sats, ticker.symbol);
+  const coin = (sats: number) => money.coin(sats);
 
   const [limitIndex, setLimitIndex] = useState(4);
   const [feeRate, setFeeRate] = useState(feeRates[0]);
@@ -178,7 +180,6 @@ export function ConsolidatePage() {
         key={openRun.index}
         run={openRun}
         store={store}
-        ticker={ticker}
         onShow={(txid) => router.push(`${walletPath}?tx=${txid}`)}
         onClose={() => setPanel(null)}
       />
@@ -257,7 +258,7 @@ export function ConsolidatePage() {
         })}
       </ListCard>
       {store.runs.length > 0 && (
-        <RunsCard store={store} ticker={ticker} onOpen={(run) => setPanel({ kind: 'run', index: run.index })} />
+        <RunsCard store={store} onOpen={(run) => setPanel({ kind: 'run', index: run.index })} />
       )}
     </ToolPage>
   );
@@ -288,6 +289,7 @@ function PlanPanel({
   onStart: (() => void) | null;
   onClose: () => void;
 }) {
+  const money = useMoneyOf(ticker);
   const [about, setAbout] = useState(false);
   const unit = `${ticker.subunitSingular}/vB`;
   if (about) {
@@ -319,7 +321,7 @@ function PlanPanel({
         </>
       }
     >
-      <BigValue value={formatCoin(plan.totalOutputSats, ticker.symbol)} detail="You Get" />
+      <BigValue value={money.coin(plan.totalOutputSats)} detail="You Get" />
       <SumRow label="Coins" value={`${plan.coinCount}`} />
       <SumRow label="Transactions" value={`${plan.transactionCount}`} />
       <SumRow label="Largest Transaction" value={`${plan.largestVbytes} vB`} />
@@ -327,7 +329,7 @@ function PlanPanel({
         items={feeRates.map((rate) => ({ label: `${rate} ${unit}`, checked: rate === feeRate, onSelect: () => onFeeRate(rate) }))}
         trigger={(toggle) => <SumRow label="Fee Rate" value={`${feeRate} ${unit}`} onClick={toggle} />}
       />
-      <SumRow label="Total Fee" value={formatCoin(plan.totalFeeSats, ticker.symbol)} />
+      <SumRow label="Total Fee" value={money.coin(plan.totalFeeSats)} />
       <Note>BitWindow freezes each coin until its transaction confirms.</Note>
       {waitReason && <Note>{waitReason}</Note>}
       {consolidationSkipNotes(plan).map((note) => (
@@ -339,13 +341,12 @@ function PlanPanel({
 
 function RunsCard({
   store,
-  ticker,
   onOpen,
 }: {
   store: ConsolidationRuns;
-  ticker: Ticker;
   onOpen: (run: ConsolidationRun) => void;
 }) {
+  const money = useMoney();
   const [error, setError] = useState<string | null>(null);
   const clear = async () => {
     setError(null);
@@ -372,7 +373,7 @@ function RunsCard({
             icon="layers"
             accent={run.status === RunStatus.QUEUED || run.status === RunStatus.SENDING || run.status === RunStatus.PENDING}
             title={`${runTitle(store, run)} · ${coinCountText(run.coinCount)}`}
-            subtitle={`${formatCoin(run.outputSats, ticker.symbol)} · ${statusLabel(store, run)}`}
+            subtitle={`${money.coin(run.outputSats)} · ${statusLabel(store, run)}`}
             onClick={() => onOpen(run)}
           />
           {run.error && (
@@ -390,16 +391,15 @@ function RunsCard({
 function RunPanel({
   run,
   store,
-  ticker,
   onShow,
   onClose,
 }: {
   run: ConsolidationRun;
   store: ConsolidationRuns;
-  ticker: Ticker;
   onShow: (txid: string) => void;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const act = async (action: () => Promise<string | null>) => {
@@ -423,7 +423,7 @@ function RunPanel({
         ) : undefined
       }
     >
-      <BigValue value={formatCoin(run.outputSats, ticker.symbol)} detail={statusLabel(store, run)} />
+      <BigValue value={money.coin(run.outputSats)} detail={statusLabel(store, run)} />
       <ValueRow label="Coins" value={`${run.coinCount}`} />
       <ValueRow label="Size" value={`${run.vbytes} vB`} />
       {txid && <ValueRow label="Transaction" value={shortId(txid)} title={txid} onClick={() => void copyText(txid)} />}

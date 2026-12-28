@@ -6,9 +6,9 @@ import { useMemo, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { SearchListCard } from '@/components/modern/list-card';
 import { Columns, type MenuItem, type Pill } from '@/components/modern/page';
-import { Amount, GroupTitle, RoundButton, Row, ValueRow } from '@/components/modern/parts';
+import { GroupTitle, RoundButton, Row, ValueRow } from '@/components/modern/parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { Receipt } from '@/components/modern/receipt';
-import { useMoney } from '@/components/news-parts';
 import { copyText } from '@/components/ui';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -31,12 +31,12 @@ import {
 } from '@/lib/chain-home';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { chainHexColor } from '@/lib/drivechain-events';
-import { formatCoin, formatSignedCoin, formatSubunits, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
+import { useMoney } from '@/lib/unit';
 import { type Period, periods } from '@/lib/l1';
 import { keys, useBinaries, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { parsePendingBundle } from '@/lib/sidechains';
-import type { Ticker } from '@/lib/ticker';
 import type { WalletTx } from '@/lib/wallet';
 import { type ActivityEntryType, type ActivitySort, activitySorts, entryTypes } from '@/lib/wallet-activity';
 import { useWalletTransactions } from '@/lib/wallet-hooks';
@@ -130,7 +130,7 @@ export function useChainHistory(name: string) {
 }
 
 /** One row of the Activity of a chain. */
-export function EntryRow({ entry: e, l1, ticker, now, onOpen }: { entry: ChainEntry; l1: string; ticker: Ticker; now: Date; onOpen: () => void }) {
+export function EntryRow({ entry: e, l1, now, onOpen }: { entry: ChainEntry; l1: string; now: Date; onOpen: () => void }) {
   return (
     <Row
       icon={chainEntryIcon(e)}
@@ -138,7 +138,7 @@ export function EntryRow({ entry: e, l1, ticker, now, onOpen }: { entry: ChainEn
       title={chainEntryTitle(e, l1)}
       titleClassName={e.dropped ? 'text-ink-2' : undefined}
       subtitle={chainEntryDetail(e, now)}
-      trailing={<Amount value={formatSignedCoin(e.sats)} detail={ticker.symbol} className={e.dropped ? 'text-ink-2' : undefined} />}
+      trailing={<CoinAmount sats={e.sats} signed className={e.dropped ? 'text-ink-2' : undefined} />}
       onClick={onOpen}
     />
   );
@@ -148,13 +148,11 @@ export function EntryRow({ entry: e, l1, ticker, now, onOpen }: { entry: ChainEn
 export function EntryGroups({
   groups,
   l1,
-  ticker,
   now,
   onOpen,
 }: {
   groups: [string, ChainEntry[]][];
   l1: string;
-  ticker: Ticker;
   now: Date;
   onOpen: (txid: string) => void;
 }) {
@@ -164,7 +162,7 @@ export function EntryGroups({
       <ul className="flex flex-col">
         {rows.map((e) => (
           <li key={e.txid}>
-            <EntryRow entry={e} l1={l1} ticker={ticker} now={now} onOpen={() => onOpen(e.txid)} />
+            <EntryRow entry={e} l1={l1} now={now} onOpen={() => onOpen(e.txid)} />
           </li>
         ))}
       </ul>
@@ -176,14 +174,13 @@ export function EntryGroups({
 export function EntryReceipt({
   entry: e,
   chain,
-  ticker,
   onClose,
 }: {
   entry: ChainEntry;
   chain: string;
-  ticker: Ticker;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const now = new Date();
   const incoming = e.sats >= 0n;
   const fee = ownFeeSats(e);
@@ -195,18 +192,18 @@ export function EntryReceipt({
       onClose={onClose}
       menu={[
         { label: 'Copy TXID', onSelect: () => void copyText(e.txid) },
-        { label: 'Copy Amount', onSelect: () => void copyText(formatSignedCoin(e.sats)) },
+        { label: 'Copy Amount', onSelect: () => void copyText(money.signed(e.sats)) },
       ]}
       icon={incoming ? 'arrowDown' : 'arrowUp'}
       accent={color === undefined}
       color={color}
-      title={chainReceiptTitle(e, formatCoin(paid, ticker.symbol))}
+      title={chainReceiptTitle(e, money.coin(paid))}
       address={e.address}
       rows={
         <>
-          <ValueRow label="Amount" value={formatSubunits(paid, ticker.subunit)} />
+          <ValueRow label="Amount" value={money.other(paid)} />
           {fee > 0n && !feeOnly ? (
-            <ValueRow label="Fee" value={formatCoin(fee, ticker.symbol)} />
+            <ValueRow label="Fee" value={money.coin(fee)} />
           ) : (
             !incoming && !feeOnly && <ValueRow label="Fee" value="Part of the amount" />
           )}
@@ -249,7 +246,7 @@ export function ChainActivityPage({ name }: { name: string }) {
       : []),
   ];
   const row = (e: ChainEntry) => (
-    <EntryRow key={e.txid} entry={e} l1={l1} ticker={ticker} now={now} onOpen={() => setOpen(e.txid)} />
+    <EntryRow key={e.txid} entry={e} l1={l1} now={now} onOpen={() => setOpen(e.txid)} />
   );
   const lines = grouped
     ? groupChainEntries(shown, now).flatMap(([heading, rows]) => [
@@ -265,7 +262,7 @@ export function ChainActivityPage({ name }: { name: string }) {
 
   return (
     <Columns
-      panel={selected && <EntryReceipt entry={selected} chain={name} ticker={ticker} onClose={() => setOpen(null)} />}
+      panel={selected && <EntryReceipt entry={selected} chain={name} onClose={() => setOpen(null)} />}
     >
       <SearchListCard
         title="Activity"

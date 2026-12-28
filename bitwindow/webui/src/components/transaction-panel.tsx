@@ -18,7 +18,7 @@ import {
   shortOutput,
   ValueRow,
 } from '@/components/modern/parts';
-import { useMoney } from '@/components/news-parts';
+import { CoinAmount } from '@/components/modern/unit';
 import { TransactionDiagram } from '@/components/transaction-diagram';
 import { copyText } from '@/components/ui';
 import { type TransactionInput, type TransactionOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -32,9 +32,10 @@ import {
   middleEllipsis,
   signedInputsText,
 } from '@/lib/explorer';
-import { formatCoin, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import { useClient } from '@/lib/rpc';
 import { fieldBytes, type ParsedTransaction, parseTransactionHex, TxParseError } from '@/lib/tx-bytes';
+import { useMoney } from '@/lib/unit';
 
 type Step =
   | { kind: 'inputs' }
@@ -108,7 +109,7 @@ export function TransactionPanel({
               input.isCoinbase || (input.valueSats === 0n && input.address === '') ? (
                 <Amount value={inputAmountText(input, coin)} />
               ) : (
-                <Amount value={formatCoin(input.valueSats)} detail={ticker.symbol} />
+                <CoinAmount sats={input.valueSats} />
               )
             }
             chevron
@@ -130,7 +131,7 @@ export function TransactionPanel({
             subtitle={[output.isMine ? (output.isChange ? 'Your change' : 'Your wallet') : null, output.scriptType]
               .filter(Boolean)
               .join(' · ')}
-            trailing={<Amount value={formatCoin(output.valueSats)} detail={ticker.symbol} />}
+            trailing={<CoinAmount sats={output.valueSats} />}
             chevron
             onClick={() => push({ kind: 'output', output })}
           />

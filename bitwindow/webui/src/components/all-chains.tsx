@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/modern/icon';
-import { useMoney } from '@/components/news-parts';
 import { drivechainPath } from '@/lib/nav';
 import { useWallets } from '@/lib/queries';
+import { useMoney } from '@/lib/unit';
 import { useWalletBalance } from '@/lib/wallet-hooks';
 
 /** The total of the wallet on L1 and Thunder. A tap opens Drivechain. Nothing while the node has no wallet. */
