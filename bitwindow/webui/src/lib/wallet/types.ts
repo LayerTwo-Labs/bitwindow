@@ -89,6 +89,53 @@ export interface WatchStream {
 /** A browser wallet with its Watch stream. */
 export type WatchedWallet = Wallet & WatchStream;
 
+/** An output of the wallet. */
+export interface WalletUtxo {
+  /** Hex in display order. */
+  txid: string;
+  vout: number;
+  address: string;
+  valueSats: bigint;
+  /** Unset for a mempool output. */
+  blockHeight?: number;
+  change: boolean;
+  /** Set when a mempool transaction of the wallet spends it. */
+  spent: boolean;
+}
+
+/** An L1 send with any number of recipients, from the coins `inputs` or from all coins. */
+export interface L1SendRequest {
+  recipients: { address: string; valueSats: bigint }[];
+  feeRateSatVb: number;
+  inputs?: { txid: string; vout: number }[];
+  /** The coins the wallet tries first. Unset finds the set with the lowest fee. */
+  order?: 'largest' | 'smallest' | 'random';
+  /** The recipient address that pays the fee from its amount. */
+  feeFrom?: string;
+}
+
+export interface L1SendPreview {
+  feeSats: bigint;
+  vsize: bigint;
+  inputs: { txid: string; vout: number; valueSats: bigint }[];
+  outputs: { address?: string; valueSats: bigint; change: boolean }[];
+}
+
+/** The browser wallet of public mode, with the reads and sends that only it gives. */
+export interface BrowserWalletApi extends WatchedWallet {
+  readonly network: string;
+  /** The L1 or Thunder tip height the server knows. 0 before the first state. */
+  tipHeight(chain: ChainId): number;
+  utxos(chain: ChainId): WalletUtxo[];
+  /** The L1 receive and change addresses the wallet watches, by branch and index. */
+  l1Addresses(): { address: string; change: boolean; index: number }[];
+  /** The fee rate for a confirmation target, from the server estimates, in sat/vB. */
+  feeRate(targetBlocks?: number): Promise<number>;
+  previewL1(request: L1SendRequest): Promise<L1SendPreview>;
+  /** Asks the passkey, signs and broadcasts. Returns the txid. */
+  sendL1(request: L1SendRequest): Promise<string>;
+}
+
 /** A send the wallet coins cannot pay for. */
 export class InsufficientFunds extends Error {
   constructor(

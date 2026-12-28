@@ -15,16 +15,18 @@ import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import {
+  type BrowserWalletApi,
   type ChainCoin,
   type ChainId,
   type CoinOrigin,
   InsufficientFunds,
+  type L1SendPreview,
+  type L1SendRequest,
   type SendPreview,
-  type Wallet,
   type WalletBalance,
   type WalletListener,
   type WalletTx,
-  type WatchStream,
+  type WalletUtxo,
 } from '@/lib/wallet/types';
 import type { SeedSource, VaultWallet } from '@/lib/wallet/vault';
 import {
@@ -102,6 +104,23 @@ function thunderOutPoint(utxo: Utxo): ThunderOutPoint {
   }
 }
 
+/** The coins in the order a send tries them. */
+export function orderCoins(coins: L1Utxo[], order: NonNullable<L1SendRequest['order']>): L1Utxo[] {
+  if (order === 'random') {
+    const out = [...coins];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+  const sign = order === 'largest' ? -1 : 1;
+  return [...coins].sort((a, b) => (a.valueSats === b.valueSats ? 0 : a.valueSats < b.valueSats ? -sign : sign));
+}
+
+// The size of one P2WPKH input, the step of the fee guess when the core gives no shortfall.
+const inputVBytes = 68;
+
 function sum(values: bigint[]): bigint {
   return values.reduce((a, b) => a + b, 0n);
 }
@@ -123,7 +142,7 @@ export interface BrowserWalletOptions {
 }
 
 /** A vault wallet of public mode. Keys stay in the browser; the server sees addresses and signed transactions. */
-export class BrowserWallet implements Wallet, WatchStream {
+export class BrowserWallet implements BrowserWalletApi {
   readonly kind = 'browser';
   private readonly chain;
   private readonly drivechain;
@@ -158,6 +177,59 @@ export class BrowserWallet implements Wallet, WatchStream {
 
   get network(): WalletNetwork {
     return this.wallet.view.network as WalletNetwork;
+  }
+
+  tipHeight(chain: ChainId): number {
+    return this.chains.get(toChain(chain))?.tip?.height ?? 0;
+  }
+
+  utxos(chain: ChainId): WalletUtxo[] {
+    const c = toChain(chain);
+    return (this.chains.get(c)?.utxos ?? []).map((u) => {
+      const a = this.ownAddress(u);
+      return {
+        txid: txidHex(c, u.txid),
+        vout: u.vout,
+        address: a.text,
+        valueSats: u.valueSats,
+        blockHeight: u.height,
+        change: a.branch === 'change',
+        spent: u.spentTxid.length > 0 || this.sent.has(outputKey(c, u.txid, u.vout)),
+      };
+    });
+  }
+
+  l1Addresses(): { address: string; change: boolean; index: number }[] {
+    return (['receive', 'change'] as const).flatMap((branch) =>
+      this.addresses[branch].slice(0, this.counts[branch]).map((a) => ({
+        address: a.text,
+        change: branch === 'change',
+        index: a.index,
+      })),
+    );
+  }
+
+  async feeRate(targetBlocks = defaultFeeTarget): Promise<number> {
+    const estimates = (await this.chain.getFeeEstimates({})).estimates.sort((a, b) => a.targetBlocks - b.targetBlocks);
+    const estimate = estimates.find((e) => e.targetBlocks >= targetBlocks) ?? estimates.at(-1);
+    if (estimate === undefined) {
+      throw new Error('the server has no fee estimates');
+    }
+    return Math.max(minFeeRate, estimate.satPerVbyte);
+  }
+
+  async previewL1(request: L1SendRequest): Promise<L1SendPreview> {
+    const { preview } = this.buildRequest(request);
+    return {
+      feeSats: preview.feeSats,
+      vsize: preview.vsize,
+      inputs: preview.inputs.map((i) => ({ txid: txidHex(Chain.L1, i.txid), vout: i.vout, valueSats: i.valueSats })),
+      outputs: preview.outputs.map((o) => ({ address: o.address, valueSats: o.valueSats, change: o.change })),
+    };
+  }
+
+  async sendL1(request: L1SendRequest): Promise<string> {
+    return this.signAndBroadcast(this.buildRequest(request));
   }
 
   subscribe(listener: WalletListener): () => void {
@@ -480,26 +552,86 @@ export class BrowserWallet implements Wallet, WatchStream {
     return { coins, keys };
   }
 
-  private async feeRate(feeRateSatVb?: number): Promise<number> {
-    if (feeRateSatVb !== undefined) {
-      return feeRateSatVb;
-    }
-    const estimates = (await this.chain.getFeeEstimates({})).estimates.sort((a, b) => a.targetBlocks - b.targetBlocks);
-    const estimate = estimates.find((e) => e.targetBlocks >= defaultFeeTarget) ?? estimates.at(-1);
-    if (estimate === undefined) {
-      throw new Error('the server has no fee estimates');
-    }
-    return Math.max(minFeeRate, estimate.satPerVbyte);
+  private rate(feeRateSatVb?: number): Promise<number> {
+    return feeRateSatVb === undefined ? this.feeRate() : Promise.resolve(feeRateSatVb);
   }
 
   private async buildSend(to: string, amountSats: bigint, feeRateSatVb?: number): Promise<L1Built> {
-    return buildL1Send(
-      this.wallet.viewBytes,
-      this.l1Coins(),
-      [{ address: to.trim(), valueSats: amountSats }],
-      await this.feeRate(feeRateSatVb),
-      this.firstUnused('change').index,
-    );
+    return this.buildRequest({ recipients: [{ address: to, valueSats: amountSats }], feeRateSatVb: await this.rate(feeRateSatVb) });
+  }
+
+  /** Builds from the coins of `request.inputs`, or picks from all coins when it has none. */
+  private buildRequest(request: L1SendRequest): L1Built {
+    let coins = this.l1Coins();
+    if (request.inputs && request.inputs.length > 0) {
+      const wanted = new Set(request.inputs.map((i) => `${i.txid}:${i.vout}`));
+      coins = coins.filter((c) => wanted.delete(`${txidHex(Chain.L1, c.txid)}:${c.vout}`));
+      if (wanted.size > 0) {
+        throw new Error('a selected coin is not a spendable coin of the wallet');
+      }
+    }
+    const select = (recipients: L1SendRequest['recipients']): L1Built => {
+      const build = (from: L1Utxo[]) =>
+        buildL1Send(
+          this.wallet.viewBytes,
+          from,
+          recipients.map((r) => ({ address: r.address.trim(), valueSats: r.valueSats })),
+          request.feeRateSatVb,
+          this.firstUnused('change').index,
+        );
+      if (request.order === undefined) {
+        return build(coins);
+      }
+      const ordered = orderCoins(coins, request.order);
+      for (let n = 1; n < ordered.length; n++) {
+        try {
+          return build(ordered.slice(0, n));
+        } catch (err) {
+          if (!(err instanceof InsufficientFunds)) {
+            throw err;
+          }
+        }
+      }
+      return build(ordered);
+    };
+    const payer = request.feeFrom?.trim();
+    if (payer === undefined) {
+      return select(request.recipients);
+    }
+    const paying = request.recipients.find((r) => r.address.trim() === payer);
+    if (paying === undefined) {
+      throw new Error('the fee payer is not a recipient of the send');
+    }
+    // The fee depends on the coins, and the coins on the amount: try until the fee holds.
+    let fee = 0n;
+    let fit: L1Built | undefined;
+    for (let i = 0; i < 16; i++) {
+      if (paying.valueSats <= fee) {
+        throw new InsufficientFunds(fee, paying.valueSats);
+      }
+      let built: L1Built;
+      try {
+        built = select(request.recipients.map((r) => (r === paying ? { ...r, valueSats: r.valueSats - fee } : r)));
+      } catch (err) {
+        if (!(err instanceof InsufficientFunds)) {
+          throw err;
+        }
+        const short = err.neededSats - err.availableSats;
+        fee += short > 0n ? short : BigInt(Math.ceil(request.feeRateSatVb * inputVBytes));
+        continue;
+      }
+      if (built.preview.feeSats === fee) {
+        return built;
+      }
+      if (built.preview.feeSats < fee) {
+        fit = built;
+      }
+      fee = built.preview.feeSats;
+    }
+    if (fit === undefined) {
+      throw new Error('could not find a fee that the recipient pays');
+    }
+    return fit;
   }
 
   /** The CTIP of sidechain `slot`. Its opcode is the one that the enforcer reads. */
@@ -528,7 +660,7 @@ export class BrowserWallet implements Wallet, WatchStream {
       ctip,
       destination.trim(),
       amountSats,
-      await this.feeRate(feeRateSatVb),
+      await this.rate(feeRateSatVb),
       this.firstUnused('change').index,
     );
   }

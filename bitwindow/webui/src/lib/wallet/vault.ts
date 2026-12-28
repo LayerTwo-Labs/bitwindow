@@ -18,7 +18,7 @@ import {
   randomKeyBytes,
   seal,
 } from '@/lib/wallet/crypto';
-import type { WatchedWallet } from '@/lib/wallet/types';
+import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf } from '@/lib/wallet/webauthn';
 import { loadWalletCore, mnemonicGenerate, mnemonicValidate, type WalletNetwork, walletViewFromSeed } from '@/lib/wallet-core';
 
@@ -153,7 +153,7 @@ export interface Vault {
   createWallet(wallet: NewWallet): Promise<VaultWallet>;
   deleteWallet(walletId: string): Promise<void>;
   /** Scans and watches a wallet. Close it when done. */
-  openWallet(walletId: string): Promise<WatchedWallet>;
+  openWallet(walletId: string): Promise<BrowserWalletApi>;
   userData(walletId?: string): VaultUserData[];
   /** Inserts or replaces a user data row. Returns its id. */
   putUserData(item: UserDataItem, options?: { id?: string; walletId?: string }): Promise<string>;
@@ -310,7 +310,7 @@ class PasskeyVault implements Vault, SeedSource {
     return this.wallet(id);
   }
 
-  openWallet(walletId: string): Promise<WatchedWallet> {
+  openWallet(walletId: string): Promise<BrowserWalletApi> {
     return BrowserWallet.open({ seeds: this, wallet: this.wallet(walletId), transport: this.ctx.deps.transport });
   }
 
