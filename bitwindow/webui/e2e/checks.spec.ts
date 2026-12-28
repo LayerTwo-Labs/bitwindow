@@ -25,8 +25,8 @@ async function press(scope: Locator, button: string) {
   await scope.getByRole('button', { name: button, exact: true }).click();
 }
 
-function panel(page: Page): Locator {
-  return page.getByRole('heading', { name: /^Check for / }).locator('xpath=../..');
+function panel(page: Page, name = 'Check'): Locator {
+  return page.getByRole('region', { name, exact: true });
 }
 
 async function noKeyLeft(page: Page, key: string) {
@@ -43,68 +43,56 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   await page.getByRole('link', { name: 'Send', exact: true }).click();
   await page.getByRole('link', { name: 'Checks', exact: true }).click();
   await expect(page).toHaveURL(/\/checks$/);
-  const create = page.getByRole('button', { name: /^Create (New Check|Your First Check)$/ });
-  await expect(create).toBeVisible({ timeout: 30_000 });
+  const write = page.getByRole('button', { name: 'Write a Check', exact: true });
+  await expect(write).toBeVisible({ timeout: 30_000 });
 
-  await create.click();
-  const createDialog = page.getByRole('dialog', { name: 'Create Check' });
-  await createDialog.getByLabel('How much should the check be for?').fill('0.00123');
-  await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(createDialog).toBeHidden();
+  await write.click();
+  const writePanel = panel(page, 'Write a Check');
+  await writePanel.getByLabel('Amount').fill('0.00123');
+  await press(writePanel, 'Create');
+  await expect(writePanel).toBeHidden();
 
   const check = panel(page);
-  await expect(check.getByRole('heading', { name: 'Check for 0.0012,3000 ECX' })).toBeVisible();
-  await expect(check.getByText('Awaiting funding')).toBeVisible();
+  await expect(check.getByText('0.0012,3000 ECX', { exact: true })).toBeVisible();
+  await expect(check.getByText('Unfunded', { exact: true })).toBeVisible();
   await expect(check.getByRole('img', { name: 'QR code' })).toBeVisible();
-  await expect(check.getByText('From your wallet')).toBeVisible();
-  await check.getByRole('button', { name: 'Fund with Wallet' }).click();
-  await expect(page.getByText(/Transaction sent\. TXID/)).toBeVisible();
-  mine();
-
-  const rows = page.locator('main [role="row"], main li').filter({ hasText: '0.0012,3000 ECX' });
-  await expect(rows.first()).toBeVisible();
-  const phone = (page.viewportSize()?.width ?? 1280) < 640;
-  if (phone) {
-    await rows.first().getByRole('button', { name: 'View Details' }).click({ timeout: 30_000 });
-  } else {
-    await expect(rows.first().getByText('Funded', { exact: true })).toBeVisible({ timeout: 30_000 });
-    await rows.first().click();
-  }
-  await expect(check.getByRole('button', { name: 'Show Private Key' })).toBeVisible({ timeout: 30_000 });
-  await expect(check.getByText('Private Key (WIF)')).toBeHidden();
-  await press(check, 'Show Private Key');
-  await expect(check.getByText('Private Key (WIF)')).toBeVisible();
-  const key = (await check.locator('.font-mono').innerText()).trim();
-  expect(key).toMatch(/^[cKL5][1-9A-HJ-NP-Za-km-z]{50,51}$/);
-  await expect(check.getByText('You receive')).toBeVisible();
-  await check.getByRole('button', { name: 'Close' }).click();
+  await expect(check.getByText('From Your Wallet')).toBeVisible();
+  await press(check, 'Fund with Wallet');
   await expect(check).toBeHidden();
-
-  await page.getByRole('button', { name: 'Cash Check', exact: true }).click();
-  const cash = page.getByRole('dialog', { name: 'Cash Check' });
-  await cash.getByPlaceholder('Private key (WIF format)').fill(key);
-  await expect(cash.getByText('You receive:')).toBeVisible();
-  await press(cash, 'Cash Check');
-  const cashed = page.getByRole('dialog', { name: 'Your Check was Cashed' });
-  await expect(cashed.getByText('Funds are on their way to your wallet')).toBeVisible();
-  await cashed.getByRole('button', { name: 'Done' }).click();
   mine();
 
-  await page.getByRole('button', { name: 'Cash Check', exact: true }).click();
+  const rows = page.getByRole('list', { name: 'Your Checks' }).getByRole('button').filter({ hasText: '0.0012,3000' });
+  await expect(rows.first()).toContainText('Funded ·', { timeout: 30_000 });
+  await rows.first().click();
+  await expect(check.getByRole('button', { name: 'Show Private Key' })).toBeVisible({ timeout: 30_000 });
+  await expect(check.getByText('You Receive')).toBeVisible();
+  await press(check, 'Show Private Key');
+  const keyPanel = panel(page, 'Private Key');
+  const key = (await keyPanel.locator('.sr-only').innerText()).trim();
+  expect(key).toMatch(/^[cKL5][1-9A-HJ-NP-Za-km-z]{50,51}$/);
+  await keyPanel.getByRole('button', { name: 'Close' }).click();
+  await expect(keyPanel).toBeHidden();
+
+  await page.getByRole('button', { name: 'Cash a Check', exact: true }).click();
+  const cash = panel(page, 'Cash a Check');
+  await cash.getByPlaceholder('Private key (WIF format)').fill(key);
+  await expect(cash.getByRole('button', { name: 'Cash Check' })).toBeEnabled({ timeout: 30_000 });
+  await press(cash, 'Cash Check');
+  await expect(cash.getByText('Funds are on their way to your wallet')).toBeVisible();
+  await press(cash, 'Done');
+  mine();
+
+  await page.getByRole('button', { name: 'Cash a Check', exact: true }).click();
   await cash.getByPlaceholder('Private key (WIF format)').fill(key);
   await expect(cash.getByText('This key holds no coins.')).toBeVisible({ timeout: 30_000 });
   await expect(cash.getByRole('button', { name: 'Cash Check' })).toBeDisabled();
   await cash.getByRole('button', { name: 'Close' }).click();
 
-  const swept = page.locator('main [role="row"], main li').filter({ hasText: /Swept/ }).first();
+  const swept = page.getByRole('list', { name: 'Your Checks' }).getByRole('button').filter({ hasText: 'Swept' }).first();
   await expect(swept).toBeVisible({ timeout: 30_000 });
-  if (phone) {
-    await swept.getByRole('button', { name: 'Delete check' }).click();
-  } else {
-    await swept.getByRole('button', { name: 'Row menu' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-  }
-  const remove = page.getByRole('dialog', { name: 'Delete Check' });
+  await swept.click();
+  await press(check, 'Delete');
+  const remove = panel(page, 'Delete Check');
   await press(remove, 'Delete');
   await expect(remove).toBeHidden();
   await expect(page.getByText('Check deleted successfully')).toBeVisible();
@@ -113,13 +101,13 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   await expect(page).toHaveURL(/\/receive$/);
   await noKeyLeft(page, key);
   await page.goBack();
-  await expect(create).toBeVisible({ timeout: 30_000 });
+  await expect(write).toBeVisible({ timeout: 30_000 });
   await noKeyLeft(page, key);
 });
 
-test('the create link opens Create Check', async ({ page }) => {
+test('the create link opens the Write a Check panel', async ({ page }) => {
   await signIn(page);
   await page.goto('/checks?create=1');
-  await expect(page.getByRole('dialog', { name: 'Create Check' })).toBeVisible();
+  await expect(panel(page, 'Write a Check')).toBeVisible();
   await expect(page).toHaveURL(/\/checks$/);
 });
