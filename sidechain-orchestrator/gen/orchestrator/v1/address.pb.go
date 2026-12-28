@@ -742,6 +742,281 @@ func (x *GetTransactionHexResponse) GetTxHex() string {
 	return ""
 }
 
+type ListThunderUtxosRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 200 Thunder addresses.
+	Addresses     []string `protobuf:"bytes,1,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListThunderUtxosRequest) Reset() {
+	*x = ListThunderUtxosRequest{}
+	mi := &file_orchestrator_v1_address_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListThunderUtxosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListThunderUtxosRequest) ProtoMessage() {}
+
+func (x *ListThunderUtxosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_address_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListThunderUtxosRequest.ProtoReflect.Descriptor instead.
+func (*ListThunderUtxosRequest) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_address_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListThunderUtxosRequest) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+type ThunderUtxo struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The PointedOutput exactly as the Thunder node sends it.
+	Json string `protobuf:"bytes,1,opt,name=json,proto3" json:"json,omitempty"`
+	// The OutPoint variant: Regular, Coinbase, Deposit or UnsuccessfulWithdrawal.
+	OutpointKind string `protobuf:"bytes,2,opt,name=outpoint_kind,json=outpointKind,proto3" json:"outpoint_kind,omitempty"`
+	// For a deposit, the mainchain txid. For an unsuccessful withdrawal, the m6id.
+	Txid string `protobuf:"bytes,3,opt,name=txid,proto3" json:"txid,omitempty"`
+	Vout uint32 `protobuf:"varint,4,opt,name=vout,proto3" json:"vout,omitempty"`
+	// Zero for a withdrawal output.
+	ValueSats uint64 `protobuf:"varint,5,opt,name=value_sats,json=valueSats,proto3" json:"value_sats,omitempty"`
+	Address   string `protobuf:"bytes,6,opt,name=address,proto3" json:"address,omitempty"`
+	// True for a deposit that is not mature yet, so a wallet cannot spend it.
+	Immature      bool `protobuf:"varint,7,opt,name=immature,proto3" json:"immature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ThunderUtxo) Reset() {
+	*x = ThunderUtxo{}
+	mi := &file_orchestrator_v1_address_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ThunderUtxo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ThunderUtxo) ProtoMessage() {}
+
+func (x *ThunderUtxo) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_address_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ThunderUtxo.ProtoReflect.Descriptor instead.
+func (*ThunderUtxo) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_address_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ThunderUtxo) GetJson() string {
+	if x != nil {
+		return x.Json
+	}
+	return ""
+}
+
+func (x *ThunderUtxo) GetOutpointKind() string {
+	if x != nil {
+		return x.OutpointKind
+	}
+	return ""
+}
+
+func (x *ThunderUtxo) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
+func (x *ThunderUtxo) GetVout() uint32 {
+	if x != nil {
+		return x.Vout
+	}
+	return 0
+}
+
+func (x *ThunderUtxo) GetValueSats() uint64 {
+	if x != nil {
+		return x.ValueSats
+	}
+	return 0
+}
+
+func (x *ThunderUtxo) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *ThunderUtxo) GetImmature() bool {
+	if x != nil {
+		return x.Immature
+	}
+	return false
+}
+
+type ListThunderUtxosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Utxos         []*ThunderUtxo         `protobuf:"bytes,1,rep,name=utxos,proto3" json:"utxos,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListThunderUtxosResponse) Reset() {
+	*x = ListThunderUtxosResponse{}
+	mi := &file_orchestrator_v1_address_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListThunderUtxosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListThunderUtxosResponse) ProtoMessage() {}
+
+func (x *ListThunderUtxosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_address_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListThunderUtxosResponse.ProtoReflect.Descriptor instead.
+func (*ListThunderUtxosResponse) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_address_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListThunderUtxosResponse) GetUtxos() []*ThunderUtxo {
+	if x != nil {
+		return x.Utxos
+	}
+	return nil
+}
+
+type SubmitThunderTransactionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An Authorized<Transaction> as JSON. The node gets it unchanged.
+	TransactionJson string `protobuf:"bytes,1,opt,name=transaction_json,json=transactionJson,proto3" json:"transaction_json,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SubmitThunderTransactionRequest) Reset() {
+	*x = SubmitThunderTransactionRequest{}
+	mi := &file_orchestrator_v1_address_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitThunderTransactionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitThunderTransactionRequest) ProtoMessage() {}
+
+func (x *SubmitThunderTransactionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_address_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitThunderTransactionRequest.ProtoReflect.Descriptor instead.
+func (*SubmitThunderTransactionRequest) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_address_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SubmitThunderTransactionRequest) GetTransactionJson() string {
+	if x != nil {
+		return x.TransactionJson
+	}
+	return ""
+}
+
+type SubmitThunderTransactionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Txid          string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitThunderTransactionResponse) Reset() {
+	*x = SubmitThunderTransactionResponse{}
+	mi := &file_orchestrator_v1_address_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitThunderTransactionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitThunderTransactionResponse) ProtoMessage() {}
+
+func (x *SubmitThunderTransactionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_address_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitThunderTransactionResponse.ProtoReflect.Descriptor instead.
+func (*SubmitThunderTransactionResponse) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_address_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SubmitThunderTransactionResponse) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
 var File_orchestrator_v1_address_proto protoreflect.FileDescriptor
 
 const file_orchestrator_v1_address_proto_rawDesc = "" +
@@ -788,13 +1063,32 @@ const file_orchestrator_v1_address_proto_rawDesc = "" +
 	"\x18GetTransactionHexRequest\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"2\n" +
 	"\x19GetTransactionHexResponse\x12\x15\n" +
-	"\x06tx_hex\x18\x01 \x01(\tR\x05txHex2\x94\x04\n" +
+	"\x06tx_hex\x18\x01 \x01(\tR\x05txHex\"7\n" +
+	"\x17ListThunderUtxosRequest\x12\x1c\n" +
+	"\taddresses\x18\x01 \x03(\tR\taddresses\"\xc3\x01\n" +
+	"\vThunderUtxo\x12\x12\n" +
+	"\x04json\x18\x01 \x01(\tR\x04json\x12#\n" +
+	"\routpoint_kind\x18\x02 \x01(\tR\foutpointKind\x12\x12\n" +
+	"\x04txid\x18\x03 \x01(\tR\x04txid\x12\x12\n" +
+	"\x04vout\x18\x04 \x01(\rR\x04vout\x12\x1d\n" +
+	"\n" +
+	"value_sats\x18\x05 \x01(\x04R\tvalueSats\x12\x18\n" +
+	"\aaddress\x18\x06 \x01(\tR\aaddress\x12\x1a\n" +
+	"\bimmature\x18\a \x01(\bR\bimmature\"N\n" +
+	"\x18ListThunderUtxosResponse\x122\n" +
+	"\x05utxos\x18\x01 \x03(\v2\x1c.orchestrator.v1.ThunderUtxoR\x05utxos\"L\n" +
+	"\x1fSubmitThunderTransactionRequest\x12)\n" +
+	"\x10transaction_json\x18\x01 \x01(\tR\x0ftransactionJson\"6\n" +
+	" SubmitThunderTransactionResponse\x12\x12\n" +
+	"\x04txid\x18\x01 \x01(\tR\x04txid2\xfe\x05\n" +
 	"\x0eAddressService\x12R\n" +
 	"\tListUtxos\x12!.orchestrator.v1.ListUtxosRequest\x1a\".orchestrator.v1.ListUtxosResponse\x12g\n" +
 	"\x10ListTransactions\x12(.orchestrator.v1.ListTransactionsRequest\x1a).orchestrator.v1.ListTransactionsResponse\x12d\n" +
 	"\x0fGetFeeEstimates\x12'.orchestrator.v1.GetFeeEstimatesRequest\x1a(.orchestrator.v1.GetFeeEstimatesResponse\x12s\n" +
 	"\x14BroadcastTransaction\x12,.orchestrator.v1.BroadcastTransactionRequest\x1a-.orchestrator.v1.BroadcastTransactionResponse\x12j\n" +
-	"\x11GetTransactionHex\x12).orchestrator.v1.GetTransactionHexRequest\x1a*.orchestrator.v1.GetTransactionHexResponseB\xdd\x01\n" +
+	"\x11GetTransactionHex\x12).orchestrator.v1.GetTransactionHexRequest\x1a*.orchestrator.v1.GetTransactionHexResponse\x12g\n" +
+	"\x10ListThunderUtxos\x12(.orchestrator.v1.ListThunderUtxosRequest\x1a).orchestrator.v1.ListThunderUtxosResponse\x12\x7f\n" +
+	"\x18SubmitThunderTransaction\x120.orchestrator.v1.SubmitThunderTransactionRequest\x1a1.orchestrator.v1.SubmitThunderTransactionResponseB\xdd\x01\n" +
 	"\x13com.orchestrator.v1B\fAddressProtoP\x01Z[github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1;orchestratorv1\xa2\x02\x03OXX\xaa\x02\x0fOrchestrator.V1\xca\x02\x0fOrchestrator\\V1\xe2\x02\x1bOrchestrator\\V1\\GPBMetadata\xea\x02\x10Orchestrator::V1b\x06proto3"
 
 var (
@@ -809,43 +1103,53 @@ func file_orchestrator_v1_address_proto_rawDescGZIP() []byte {
 	return file_orchestrator_v1_address_proto_rawDescData
 }
 
-var file_orchestrator_v1_address_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_orchestrator_v1_address_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_orchestrator_v1_address_proto_goTypes = []any{
-	(*ListUtxosRequest)(nil),             // 0: orchestrator.v1.ListUtxosRequest
-	(*AddressUtxo)(nil),                  // 1: orchestrator.v1.AddressUtxo
-	(*ListUtxosResponse)(nil),            // 2: orchestrator.v1.ListUtxosResponse
-	(*ListTransactionsRequest)(nil),      // 3: orchestrator.v1.ListTransactionsRequest
-	(*AddressAmount)(nil),                // 4: orchestrator.v1.AddressAmount
-	(*AddressTransaction)(nil),           // 5: orchestrator.v1.AddressTransaction
-	(*ListTransactionsResponse)(nil),     // 6: orchestrator.v1.ListTransactionsResponse
-	(*GetFeeEstimatesRequest)(nil),       // 7: orchestrator.v1.GetFeeEstimatesRequest
-	(*FeeEstimate)(nil),                  // 8: orchestrator.v1.FeeEstimate
-	(*GetFeeEstimatesResponse)(nil),      // 9: orchestrator.v1.GetFeeEstimatesResponse
-	(*BroadcastTransactionRequest)(nil),  // 10: orchestrator.v1.BroadcastTransactionRequest
-	(*BroadcastTransactionResponse)(nil), // 11: orchestrator.v1.BroadcastTransactionResponse
-	(*GetTransactionHexRequest)(nil),     // 12: orchestrator.v1.GetTransactionHexRequest
-	(*GetTransactionHexResponse)(nil),    // 13: orchestrator.v1.GetTransactionHexResponse
+	(*ListUtxosRequest)(nil),                 // 0: orchestrator.v1.ListUtxosRequest
+	(*AddressUtxo)(nil),                      // 1: orchestrator.v1.AddressUtxo
+	(*ListUtxosResponse)(nil),                // 2: orchestrator.v1.ListUtxosResponse
+	(*ListTransactionsRequest)(nil),          // 3: orchestrator.v1.ListTransactionsRequest
+	(*AddressAmount)(nil),                    // 4: orchestrator.v1.AddressAmount
+	(*AddressTransaction)(nil),               // 5: orchestrator.v1.AddressTransaction
+	(*ListTransactionsResponse)(nil),         // 6: orchestrator.v1.ListTransactionsResponse
+	(*GetFeeEstimatesRequest)(nil),           // 7: orchestrator.v1.GetFeeEstimatesRequest
+	(*FeeEstimate)(nil),                      // 8: orchestrator.v1.FeeEstimate
+	(*GetFeeEstimatesResponse)(nil),          // 9: orchestrator.v1.GetFeeEstimatesResponse
+	(*BroadcastTransactionRequest)(nil),      // 10: orchestrator.v1.BroadcastTransactionRequest
+	(*BroadcastTransactionResponse)(nil),     // 11: orchestrator.v1.BroadcastTransactionResponse
+	(*GetTransactionHexRequest)(nil),         // 12: orchestrator.v1.GetTransactionHexRequest
+	(*GetTransactionHexResponse)(nil),        // 13: orchestrator.v1.GetTransactionHexResponse
+	(*ListThunderUtxosRequest)(nil),          // 14: orchestrator.v1.ListThunderUtxosRequest
+	(*ThunderUtxo)(nil),                      // 15: orchestrator.v1.ThunderUtxo
+	(*ListThunderUtxosResponse)(nil),         // 16: orchestrator.v1.ListThunderUtxosResponse
+	(*SubmitThunderTransactionRequest)(nil),  // 17: orchestrator.v1.SubmitThunderTransactionRequest
+	(*SubmitThunderTransactionResponse)(nil), // 18: orchestrator.v1.SubmitThunderTransactionResponse
 }
 var file_orchestrator_v1_address_proto_depIdxs = []int32{
 	1,  // 0: orchestrator.v1.ListUtxosResponse.utxos:type_name -> orchestrator.v1.AddressUtxo
 	4,  // 1: orchestrator.v1.AddressTransaction.amounts:type_name -> orchestrator.v1.AddressAmount
 	5,  // 2: orchestrator.v1.ListTransactionsResponse.transactions:type_name -> orchestrator.v1.AddressTransaction
 	8,  // 3: orchestrator.v1.GetFeeEstimatesResponse.estimates:type_name -> orchestrator.v1.FeeEstimate
-	0,  // 4: orchestrator.v1.AddressService.ListUtxos:input_type -> orchestrator.v1.ListUtxosRequest
-	3,  // 5: orchestrator.v1.AddressService.ListTransactions:input_type -> orchestrator.v1.ListTransactionsRequest
-	7,  // 6: orchestrator.v1.AddressService.GetFeeEstimates:input_type -> orchestrator.v1.GetFeeEstimatesRequest
-	10, // 7: orchestrator.v1.AddressService.BroadcastTransaction:input_type -> orchestrator.v1.BroadcastTransactionRequest
-	12, // 8: orchestrator.v1.AddressService.GetTransactionHex:input_type -> orchestrator.v1.GetTransactionHexRequest
-	2,  // 9: orchestrator.v1.AddressService.ListUtxos:output_type -> orchestrator.v1.ListUtxosResponse
-	6,  // 10: orchestrator.v1.AddressService.ListTransactions:output_type -> orchestrator.v1.ListTransactionsResponse
-	9,  // 11: orchestrator.v1.AddressService.GetFeeEstimates:output_type -> orchestrator.v1.GetFeeEstimatesResponse
-	11, // 12: orchestrator.v1.AddressService.BroadcastTransaction:output_type -> orchestrator.v1.BroadcastTransactionResponse
-	13, // 13: orchestrator.v1.AddressService.GetTransactionHex:output_type -> orchestrator.v1.GetTransactionHexResponse
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	15, // 4: orchestrator.v1.ListThunderUtxosResponse.utxos:type_name -> orchestrator.v1.ThunderUtxo
+	0,  // 5: orchestrator.v1.AddressService.ListUtxos:input_type -> orchestrator.v1.ListUtxosRequest
+	3,  // 6: orchestrator.v1.AddressService.ListTransactions:input_type -> orchestrator.v1.ListTransactionsRequest
+	7,  // 7: orchestrator.v1.AddressService.GetFeeEstimates:input_type -> orchestrator.v1.GetFeeEstimatesRequest
+	10, // 8: orchestrator.v1.AddressService.BroadcastTransaction:input_type -> orchestrator.v1.BroadcastTransactionRequest
+	12, // 9: orchestrator.v1.AddressService.GetTransactionHex:input_type -> orchestrator.v1.GetTransactionHexRequest
+	14, // 10: orchestrator.v1.AddressService.ListThunderUtxos:input_type -> orchestrator.v1.ListThunderUtxosRequest
+	17, // 11: orchestrator.v1.AddressService.SubmitThunderTransaction:input_type -> orchestrator.v1.SubmitThunderTransactionRequest
+	2,  // 12: orchestrator.v1.AddressService.ListUtxos:output_type -> orchestrator.v1.ListUtxosResponse
+	6,  // 13: orchestrator.v1.AddressService.ListTransactions:output_type -> orchestrator.v1.ListTransactionsResponse
+	9,  // 14: orchestrator.v1.AddressService.GetFeeEstimates:output_type -> orchestrator.v1.GetFeeEstimatesResponse
+	11, // 15: orchestrator.v1.AddressService.BroadcastTransaction:output_type -> orchestrator.v1.BroadcastTransactionResponse
+	13, // 16: orchestrator.v1.AddressService.GetTransactionHex:output_type -> orchestrator.v1.GetTransactionHexResponse
+	16, // 17: orchestrator.v1.AddressService.ListThunderUtxos:output_type -> orchestrator.v1.ListThunderUtxosResponse
+	18, // 18: orchestrator.v1.AddressService.SubmitThunderTransaction:output_type -> orchestrator.v1.SubmitThunderTransactionResponse
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_orchestrator_v1_address_proto_init() }
@@ -859,7 +1163,7 @@ func file_orchestrator_v1_address_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchestrator_v1_address_proto_rawDesc), len(file_orchestrator_v1_address_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -38,6 +38,12 @@ const (
 	// AddressServiceGetTransactionHexProcedure is the procedure name of the AddressService's
 	// GetTransactionHex RPC.
 	AddressServiceGetTransactionHexProcedure = "/orchestrator.v1.AddressService/GetTransactionHex"
+	// AddressServiceListThunderUtxosProcedure is the procedure name of the AddressService's
+	// ListThunderUtxos RPC.
+	AddressServiceListThunderUtxosProcedure = "/orchestrator.v1.AddressService/ListThunderUtxos"
+	// AddressServiceSubmitThunderTransactionProcedure is the procedure name of the AddressService's
+	// SubmitThunderTransaction RPC.
+	AddressServiceSubmitThunderTransactionProcedure = "/orchestrator.v1.AddressService/SubmitThunderTransaction"
 )
 
 var (
@@ -76,6 +82,20 @@ var (
 			Procedure:  AddressServiceGetTransactionHexProcedure,
 		}
 	})
+	addressServiceListThunderUtxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_address_proto.Services().ByName("AddressService").Methods().ByName("ListThunderUtxos"),
+			Procedure:  AddressServiceListThunderUtxosProcedure,
+		}
+	})
+	addressServiceSubmitThunderTransactionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_address_proto.Services().ByName("AddressService").Methods().ByName("SubmitThunderTransaction"),
+			Procedure:  AddressServiceSubmitThunderTransactionProcedure,
+		}
+	})
 )
 
 // AddressServiceClient is a client for the orchestrator.v1.AddressService service.
@@ -91,6 +111,10 @@ type AddressServiceClient interface {
 	BroadcastTransaction(context.Context, *v1.BroadcastTransactionRequest) (*v1.BroadcastTransactionResponse, error)
 	// GetTransactionHex gives the raw transaction, for the non-witness UTXO of a PSBT.
 	GetTransactionHex(context.Context, *v1.GetTransactionHexRequest) (*v1.GetTransactionHexResponse, error)
+	// ListThunderUtxos gives the Thunder UTXOs of the addresses from the Thunder node.
+	ListThunderUtxos(context.Context, *v1.ListThunderUtxosRequest) (*v1.ListThunderUtxosResponse, error)
+	// SubmitThunderTransaction sends a signed Thunder transaction to the Thunder node.
+	SubmitThunderTransaction(context.Context, *v1.SubmitThunderTransactionRequest) (*v1.SubmitThunderTransactionResponse, error)
 }
 
 // NewAddressServiceClient constructs a client for the orchestrator.v1.AddressService service.
@@ -112,6 +136,10 @@ type AddressServiceHandler interface {
 	BroadcastTransaction(context.Context, *v1.BroadcastTransactionRequest) (*v1.BroadcastTransactionResponse, error)
 	// GetTransactionHex gives the raw transaction, for the non-witness UTXO of a PSBT.
 	GetTransactionHex(context.Context, *v1.GetTransactionHexRequest) (*v1.GetTransactionHexResponse, error)
+	// ListThunderUtxos gives the Thunder UTXOs of the addresses from the Thunder node.
+	ListThunderUtxos(context.Context, *v1.ListThunderUtxosRequest) (*v1.ListThunderUtxosResponse, error)
+	// SubmitThunderTransaction sends a signed Thunder transaction to the Thunder node.
+	SubmitThunderTransaction(context.Context, *v1.SubmitThunderTransactionRequest) (*v1.SubmitThunderTransactionResponse, error)
 }
 
 // RegisterAddressServiceHandler registers svc as the orchestrator.v1.AddressService implementation
@@ -124,6 +152,8 @@ func RegisterAddressServiceHandler(server *connect.Server, svc AddressServiceHan
 		connect.Method{Spec: addressServiceGetFeeEstimatesSpec(), Handler: adapter.getFeeEstimates},
 		connect.Method{Spec: addressServiceBroadcastTransactionSpec(), Handler: adapter.broadcastTransaction},
 		connect.Method{Spec: addressServiceGetTransactionHexSpec(), Handler: adapter.getTransactionHex},
+		connect.Method{Spec: addressServiceListThunderUtxosSpec(), Handler: adapter.listThunderUtxos},
+		connect.Method{Spec: addressServiceSubmitThunderTransactionSpec(), Handler: adapter.submitThunderTransaction},
 	)
 }
 
@@ -148,6 +178,14 @@ func (UnimplementedAddressServiceHandler) BroadcastTransaction(context.Context, 
 
 func (UnimplementedAddressServiceHandler) GetTransactionHex(context.Context, *v1.GetTransactionHexRequest) (*v1.GetTransactionHexResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.AddressService.GetTransactionHex is not implemented")
+}
+
+func (UnimplementedAddressServiceHandler) ListThunderUtxos(context.Context, *v1.ListThunderUtxosRequest) (*v1.ListThunderUtxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.AddressService.ListThunderUtxos is not implemented")
+}
+
+func (UnimplementedAddressServiceHandler) SubmitThunderTransaction(context.Context, *v1.SubmitThunderTransactionRequest) (*v1.SubmitThunderTransactionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.AddressService.SubmitThunderTransaction is not implemented")
 }
 
 type addressServiceClient struct {
@@ -189,6 +227,22 @@ func (c *addressServiceClient) BroadcastTransaction(ctx context.Context, req *v1
 func (c *addressServiceClient) GetTransactionHex(ctx context.Context, req *v1.GetTransactionHexRequest) (*v1.GetTransactionHexResponse, error) {
 	var res v1.GetTransactionHexResponse
 	if err := c.client.CallUnary(ctx, addressServiceGetTransactionHexSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *addressServiceClient) ListThunderUtxos(ctx context.Context, req *v1.ListThunderUtxosRequest) (*v1.ListThunderUtxosResponse, error) {
+	var res v1.ListThunderUtxosResponse
+	if err := c.client.CallUnary(ctx, addressServiceListThunderUtxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *addressServiceClient) SubmitThunderTransaction(ctx context.Context, req *v1.SubmitThunderTransactionRequest) (*v1.SubmitThunderTransactionResponse, error) {
+	var res v1.SubmitThunderTransactionResponse
+	if err := c.client.CallUnary(ctx, addressServiceSubmitThunderTransactionSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -250,6 +304,30 @@ func (h addressServiceHandler) getTransactionHex(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.GetTransactionHex(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h addressServiceHandler) listThunderUtxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListThunderUtxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListThunderUtxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h addressServiceHandler) submitThunderTransaction(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SubmitThunderTransactionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SubmitThunderTransaction(ctx, &req)
 	if err != nil {
 		return err
 	}

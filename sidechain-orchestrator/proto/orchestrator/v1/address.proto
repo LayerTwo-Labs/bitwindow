@@ -16,6 +16,10 @@ service AddressService {
   rpc BroadcastTransaction(BroadcastTransactionRequest) returns (BroadcastTransactionResponse);
   // GetTransactionHex gives the raw transaction, for the non-witness UTXO of a PSBT.
   rpc GetTransactionHex(GetTransactionHexRequest) returns (GetTransactionHexResponse);
+  // ListThunderUtxos gives the Thunder UTXOs of the addresses from the Thunder node.
+  rpc ListThunderUtxos(ListThunderUtxosRequest) returns (ListThunderUtxosResponse);
+  // SubmitThunderTransaction sends a signed Thunder transaction to the Thunder node.
+  rpc SubmitThunderTransaction(SubmitThunderTransactionRequest) returns (SubmitThunderTransactionResponse);
 }
 
 message ListUtxosRequest {
@@ -93,4 +97,37 @@ message GetTransactionHexRequest {
 
 message GetTransactionHexResponse {
   string tx_hex = 1;
+}
+
+message ListThunderUtxosRequest {
+  // At most 200 Thunder addresses.
+  repeated string addresses = 1;
+}
+
+message ThunderUtxo {
+  // The PointedOutput exactly as the Thunder node sends it.
+  string json = 1;
+  // The OutPoint variant: Regular, Coinbase, Deposit or UnsuccessfulWithdrawal.
+  string outpoint_kind = 2;
+  // For a deposit, the mainchain txid. For an unsuccessful withdrawal, the m6id.
+  string txid = 3;
+  uint32 vout = 4;
+  // Zero for a withdrawal output.
+  uint64 value_sats = 5;
+  string address = 6;
+  // True for a deposit that is not mature yet, so a wallet cannot spend it.
+  bool immature = 7;
+}
+
+message ListThunderUtxosResponse {
+  repeated ThunderUtxo utxos = 1;
+}
+
+message SubmitThunderTransactionRequest {
+  // An Authorized<Transaction> as JSON. The node gets it unchanged.
+  string transaction_json = 1;
+}
+
+message SubmitThunderTransactionResponse {
+  string txid = 1;
 }
