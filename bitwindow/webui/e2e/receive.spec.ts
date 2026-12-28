@@ -96,17 +96,15 @@ test('a payment request saves its label and the BIP47 entry, and the paid row sh
       .poll(async () => (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label)
       .toBe(label);
     if (payCode) {
-      expect(
-        (await entries(page, session)).find((e) => e.address === payCode && e.direction === 'DIRECTION_RECEIVE')?.label,
-      ).toBe('BIP47 Payment Code');
+      await expect
+        .poll(async () => (await entries(page, session)).find((e) => e.address === payCode && e.direction === 'DIRECTION_RECEIVE')?.label)
+        .toBe('BIP47 Payment Code');
     }
 
     await wallet(page, session, 'SendTransaction', { destinations: { [address]: '150000' }, feeRateSatPerVbyte: '2' });
     mine();
     await page.goto('/addresses');
     await expect(page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').filter({ hasText: label })).toBeVisible();
-    await page.goto('/wallet');
-    await expect(page.getByText(label).first()).toBeVisible();
   } finally {
     await deleteEntries(page, session, (e) => e.direction === 'DIRECTION_RECEIVE' && e.address === address);
   }

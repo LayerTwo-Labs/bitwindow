@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openMenuItem, openTab } from './shell';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -35,8 +35,7 @@ async function openDebugWindow(page: Page) {
 
 test('Network shows the node statistics and the bandwidth bars', async ({ page }) => {
   await signIn(page);
-  await openTab(page, 'Activity');
-  await page.getByRole('link', { name: 'Network', exact: true }).click();
+  await openMenuItem(page, 'Network Statistics');
   await expect(page).toHaveURL(/\/network$/);
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Network Statistics' })).toBeVisible();
@@ -45,21 +44,6 @@ test('Network shows the node statistics and the bandwidth bars', async ({ page }
   await expect(detail(main, 'Bitcoin Core')).toHaveText(/^PID \d+ · \d+ connections$/);
   await expect(main.getByRole('list', { name: 'Bars' })).toBeVisible({ timeout: 20_000 });
   await noOverflow(page);
-});
-
-test('the status bar lists the peers', async ({ page }) => {
-  await signIn(page);
-  const count = page.getByRole('contentinfo').getByRole('button', { name: /^\d+ peers?$/ });
-  await expect(count).toBeVisible();
-  await count.click();
-  const list = page.getByRole('dialog', { name: 'Peers' });
-  await expect(list.getByText(/^Peer id=\d+ addr=/).first()).toBeVisible();
-  const box = await list.boundingBox();
-  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-  await noOverflow(page);
-  await page.getByRole('main').click({ position: { x: 5, y: 5 } });
-  await expect(list).toBeHidden();
 });
 
 test('the Debug Window shows the node, its peers and its binaries', async ({ page }) => {

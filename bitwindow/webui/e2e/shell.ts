@@ -15,12 +15,16 @@ export async function openTab(page: Page, tab: Tab) {
     await expect(nav.getByRole('link', { name: tab, exact: true })).toHaveAttribute('aria-current', /page|true/);
     return;
   }
-  const tabs = page.getByRole('navigation', { name: 'Tabs' });
-  for (let i = 0; i < 5 && !(await tabs.isVisible()); i++) {
-    await page.getByRole('button', { name: 'Back' }).click();
+  const link = page.getByRole('navigation', { name: 'Tabs' }).getByRole('link', { name: tab, exact: true });
+  const reachable = () => link.click({ trial: true, timeout: 2000 }).then(
+    () => true,
+    () => false,
+  );
+  for (let i = 0; i < 5 && !(await reachable()); i++) {
+    await page.getByRole('button', { name: /^(Back|Close)$/ }).last().click();
   }
-  await tabs.getByRole('link', { name: tab, exact: true }).click();
-  await expect(tabs.getByRole('link', { name: tab, exact: true })).toHaveAttribute('aria-current', 'page');
+  await link.click();
+  await expect(link).toHaveAttribute('aria-current', 'page');
 }
 
 /** Opens an item of the More page. */
@@ -37,7 +41,7 @@ export async function openWalletItem(page: Page, item: string) {
     await page.getByRole('menuitem', { name: item, exact: true }).click();
     return;
   }
-  await page.getByRole('button', { name: 'Chains' }).click();
+  await page.getByRole('button', { name: 'Chains', exact: true }).click();
   const rows = page.getByRole('dialog', { name: 'Chains' }).getByRole('button');
   await expect(rows.last()).toContainText('Node');
   await rows.nth((await rows.count()) - 2).click();

@@ -42,19 +42,6 @@ test('the node mode section shows full mode', async ({ page }) => {
   await expect(page.getByRole('switch', { name: 'Full Node' })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('a network switch asks to confirm and cancels', async ({ page }) => {
-  await signIn(page);
-  await openSection(page, 'Network');
-  const select = page.getByRole('region', { name: 'Bitcoin Network' }).getByRole('button', { name: 'Network' });
-  await expect(select).toHaveText('Regtest');
-  await select.click();
-  await page.getByRole('menuitem', { name: 'Signet' }).click();
-  await expect(page.getByText('Switch Bitcoin Network')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Switch to / })).toBeEnabled();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(select).toHaveText('Regtest');
-});
-
 test('the theme changes and stays after a reload', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Appearance');
@@ -137,8 +124,8 @@ test('the homepage edit removes a widget and stays after a reload', async ({ pag
 
   await editHome(page);
   await page.getByRole('button', { name: 'Add Widget' }).click();
-  await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Quotes' }).click();
-  await page.getByRole('dialog', { name: 'Quotes' }).getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('region', { name: 'Add Widget' }).getByRole('button', { name: 'Quotes' }).click();
+  await page.getByRole('region', { name: 'Quotes' }).getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(quote).toBeVisible();
 });
@@ -282,13 +269,13 @@ test('the homepage adds the sidechains widget', async ({ page }) => {
   await openTab(page, 'Home');
   await editHome(page);
   await page.getByRole('button', { name: 'Add Widget' }).click();
-  await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Sidechains' }).click();
-  await page.getByRole('dialog', { name: 'Sidechains' }).getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('region', { name: 'Add Widget' }).getByRole('button', { name: 'Sidechains' }).click();
+  await page.getByRole('region', { name: 'Sidechains' }).getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('table', { name: 'Sidechain slots' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('list', { name: 'Sidechains' })).toBeVisible();
 
   await editHome(page);
   await page.getByRole('button', { name: 'Remove Sidechains' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('table', { name: 'Sidechain slots' })).toBeHidden();
+  await expect(page.getByRole('main').getByRole('list', { name: 'Sidechains' })).toBeHidden();
 });

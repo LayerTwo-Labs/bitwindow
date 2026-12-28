@@ -41,32 +41,36 @@ test('Home shows the balance, the news and the chain', async ({ page }) => {
 });
 
 const moreOrder = [
-  'Address Book',
-  'Deniability',
-  'Multisig Lounge',
-  'Transaction Censorship',
-  'Write a Check',
-  'Consolidate',
-  'PSBT Signer',
-  'M4 Explorer',
-  'Timestamp File(s)',
-  'HD Wallet Explorer',
   'UTXOs',
-  'Block Explorer',
-  'Mining',
-  'Pools',
-  'Logs',
-  'Console',
-  'OP_RETURN Graffiti',
-  'BitDrive',
-  'Sign / Verify Message',
+  'Address Book',
+  'Checks',
+  'Deniability',
+  'Consolidate',
+  'Multisig Lounge',
+  'PSBT Signer',
+  'Transaction Censorship',
   'Chain Merchants',
+  'Starters',
+  'Timestamps',
+  'BitDrive',
+  'OP_RETURN Graffiti',
+  'Sign / Verify Message',
+  'Block Explorer',
+  'Console',
+  'HD Wallet Explorer',
   'Hash Calculator',
+  'Merkle Tree',
   'Converter',
-  'Learn',
+  'Mining',
+  'Mining Pools',
   'Debug Window',
-  'Settings',
+  'View Logs',
+  'Sidechain Activation',
+  'Learn',
+  'Documentation',
+  'Report Issue',
   'Telegram',
+  'Settings',
   'Sign out',
 ];
 
@@ -107,7 +111,7 @@ test('the side nav and the More page are in the order of BitWindow', async ({ pa
     expect(links.slice(1, 4)).toEqual(['Home', 'Activity', 'More']);
   }
   await openTab(page, 'More');
-  await expect(page.getByRole('main').getByRole('link', { name: 'Mining', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Mining', exact: true })).toBeVisible();
   const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
   expect(rows.filter((r) => !r.startsWith('Network'))).toEqual(moreOrder);
 });
@@ -125,8 +129,9 @@ test('a story and a comment go out', async ({ page }) => {
   await panel.getByRole('button', { name: 'Broadcast', exact: true }).click();
   await expect(panel).toBeHidden();
   mineBlock();
+  await page.getByRole('region', { name: 'Coin News' }).getByRole('button', { name: /^See All/ }).click();
 
-  const story = page.getByText(headline, { exact: true }).first();
+  const story = page.getByRole('list', { name: 'All Stories' }).getByText(headline, { exact: true });
   await expect(story).toBeVisible({ timeout: 30_000 });
   await story.click();
   const storyPanel = page.getByRole('region', { name: 'Story' });

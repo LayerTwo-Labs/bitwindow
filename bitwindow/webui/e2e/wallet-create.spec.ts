@@ -104,7 +104,7 @@ test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page 
     await pasteSeed(page, 'Key 2', seed2);
     await page.getByRole('button', { name: 'Key 3 No key yet' }).click();
     await page.getByRole('button', { name: 'xPub / Watch-Only Paste an extended public key' }).click();
-    await page.getByLabel('Extended Public Key').fill(`[${third.fingerprint}/${third.originPath}]${third.xpub}`);
+    await page.getByLabel('Extended Public Key', { exact: true }).fill(`[${third.fingerprint}/${third.originPath}]${third.xpub}`);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Key 3 Watch-only' })).toBeVisible();
 

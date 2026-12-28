@@ -81,7 +81,7 @@ test('the web signs a message that Core checks, and checks a message that Core s
   await sign.getByLabel(addressLabel).fill(foreign);
   await expect(sign.getByLabel('Signature', { exact: true })).toHaveValue('');
   await sign.getByRole('button', { name: 'Sign Message' }).click();
-  await expect(sign.getByRole('alert')).toHaveText(`the wallet holds no key for address ${foreign}`);
+  await expect(sign.getByRole('alert')).toHaveText(`The wallet holds no key for address ${foreign}`);
 
   const coreAddress = coreCli('getnewaddress', '', 'legacy');
   const coreMessage = 'Signed by Bitcoin Core';

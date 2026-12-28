@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openTab } from './shell';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -39,9 +39,7 @@ async function noKeyLeft(page: Page, key: string) {
 test('creates, funds, cashes and deletes a check', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
-  await openTab(page, 'Activity');
-  await page.getByRole('link', { name: 'Send', exact: true }).click();
-  await page.getByRole('link', { name: 'Checks', exact: true }).click();
+  await openMenuItem(page, 'Checks');
   await expect(page).toHaveURL(/\/checks$/);
   const write = page.getByRole('button', { name: 'Write a Check', exact: true });
   await expect(write).toBeVisible({ timeout: 30_000 });
