@@ -92,12 +92,12 @@ test('a send runs with only the session token', async ({ page }) => {
   const session = await signIn(page);
   const { address } = await (await rpc(page, 'walletmanager.v1.WalletManagerService/GetNewAddress', session)).json();
   await page.goto('/send');
-  await page.getByLabel('Address 1').fill(address);
-  await page.getByLabel('Amount 1').fill('0.001');
-  const create = page.getByRole('button', { name: 'Create Transaction' });
+  await page.getByRole('region', { name: 'Send' }).getByLabel('To', { exact: true }).fill(address);
+  await page.getByRole('region', { name: 'Send' }).getByLabel('Amount', { exact: true }).fill('0.001');
+  const create = page.getByRole('region', { name: 'Send' }).getByRole('button', { name: 'Send', exact: true });
   await expect(create).toBeEnabled();
   await create.click();
-  await expect(page.getByText(/^Sent\. TXID/)).toBeVisible();
+  await expect(page.getByText(/^Sent .+ to/)).toBeVisible();
 });
 
 test('a seed and a raw Core call need only the session token', async ({ page }) => {

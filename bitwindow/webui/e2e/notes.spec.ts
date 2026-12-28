@@ -77,11 +77,9 @@ async function coins(page: Page, s: Session): Promise<Coin[]> {
 }
 
 /** Sends the dialog with a wrong password, then with the right one. */
-async function submit(dialog: Locator, button: string, closes = true) {
+async function submit(dialog: Locator, button: string) {
   await dialog.getByRole('button', { name: button }).click();
-  if (closes) {
-    await expect(dialog).toBeHidden();
-  }
+  await expect(dialog).toBeHidden();
 }
 
 async function noOverflow(page: Page) {
@@ -224,23 +222,19 @@ test('the coin selection strategy saves and picks the inputs', async ({ page }) 
     const free = (await coins(page, session)).filter((c) => (c.confirmations ?? 0) > 0 && !held.has(outpoint(c)));
     const expected = free.reduce((best, c) => (pick(BigInt(c.amountSats), BigInt(best.amountSats)) ? c : best));
     await page.goto('/send');
-    await page.getByLabel('Address 1').fill(address);
-    await page.getByLabel('Amount 1').fill('0.001');
-    await page.getByRole('button', { name: /^(Largest First|Smallest First|Random|Branch and Bound)$/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Pay from' });
-    await dialog.getByRole('button', { name: 'Coin selection' }).click();
-    await page.getByRole('menuitem', { name }).click();
-    if ((await dialog.getByRole('button', { name: 'Save' }).count()) > 0) {
-      await submit(dialog, 'Save', false);
-      await expect(dialog.getByRole('button', { name: 'Save' })).toBeHidden();
-    }
+    await page.getByRole('region', { name: 'Send' }).getByLabel('To', { exact: true }).fill(address);
+    await page.getByRole('region', { name: 'Send' }).getByLabel('Amount', { exact: true }).fill('0.001');
+    await page.getByRole('region', { name: 'Send' }).getByRole('button', { name: /^Pay From/ }).click();
+    const payFrom = page.getByRole('region', { name: 'Pay From' });
+    const choice = payFrom.getByRole('option').filter({ hasText: new RegExp(`^${name}`) });
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-selected', 'true');
     await noOverflow(page);
-    await dialog.getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-    const createTx = page.getByRole('button', { name: 'Create Transaction' });
+    await payFrom.getByRole('button', { name: 'Done' }).click();
+    const createTx = page.getByRole('region', { name: 'Send' }).getByRole('button', { name: 'Send', exact: true });
     await expect(createTx).toBeEnabled();
     await createTx.click();
-    await expect(page.getByText(/^Sent\. TXID/)).toBeVisible();
+    await expect(page.getByText(/^Sent .+ to/)).toBeVisible();
     await expect
       .poll(async () => (await coins(page, session)).some((c) => outpoint(c) === outpoint(expected)))
       .toBe(false);

@@ -37,3 +37,61 @@ export function paymentRequest(address: string, fields: RequestFields, symbol: s
   const request = address === '' || amountError !== null || requestError !== null ? address : uri;
   return { request, amountError, requestError };
 }
+
+/** The fields of a BIP-0021 URI that a send fills. */
+export type ParsedRequest = { address: string; amountSats: bigint | null; label: string };
+
+/** True when text starts with the bitcoin: scheme. */
+export function hasBitcoinScheme(text: string): boolean {
+  return text.trimStart().toLowerCase().startsWith('bitcoin:');
+}
+
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    throw new Error('Invalid percent encoding');
+  }
+}
+
+/** Parses a BIP-0021 URI. Throws an error that says what is wrong. */
+export function parseBitcoinUri(text: string): ParsedRequest {
+  let uri = text.trim();
+  if (!hasBitcoinScheme(uri)) {
+    throw new Error('Not a bitcoin URI');
+  }
+  if (uri.startsWith('//', 8)) {
+    uri = uri.slice(0, 8) + uri.slice(10);
+  }
+  const queryStart = uri.indexOf('?', 8);
+  const address = uri.slice(8, queryStart === -1 ? undefined : queryStart);
+  if (address === '') {
+    throw new Error('No address specified');
+  }
+  if (!/^[A-Za-z0-9]+$/.test(address)) {
+    throw new Error('Invalid address');
+  }
+  const params = new Map<string, string>();
+  if (queryStart !== -1) {
+    for (const param of uri.slice(queryStart + 1).split('&')) {
+      const separator = param.indexOf('=');
+      if (separator === -1) {
+        continue;
+      }
+      const key = decode(param.slice(0, separator));
+      if (key.startsWith('req-')) {
+        throw new Error(`Required parameter not understood: ${key}`);
+      }
+      params.set(key, decode(param.slice(separator + 1)));
+    }
+  }
+  const amount = params.get('amount');
+  let amountSats: bigint | null = null;
+  if (amount !== undefined) {
+    if (!/^\d+(\.\d{0,8})?$|^\.\d{1,8}$/.test(amount)) {
+      throw new Error('Invalid amount format');
+    }
+    amountSats = parseCoin(amount);
+  }
+  return { address, amountSats, label: params.get('label') ?? '' };
+}

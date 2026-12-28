@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bip21Uri, maxRequestLength, paymentRequest } from '@/lib/bip21';
+import { bip21Uri, hasBitcoinScheme, maxRequestLength, parseBitcoinUri, paymentRequest } from '@/lib/bip21';
 
 const address = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
 const fields = (amount = '', label = '', message = '') => ({ amount, label, message });
@@ -79,5 +79,30 @@ describe('paymentRequest', () => {
 
   it('gives an empty request with no address', () => {
     expect(paymentRequest('', fields('1', 'Rent'), 'BTC').request).toBe('');
+  });
+});
+
+describe('parseBitcoinUri', () => {
+  it('reads the address, the amount and the label', () => {
+    expect(parseBitcoinUri(` bitcoin:${address}?amount=0.0015&label=Rent%20%26%20bills&message=x `)).toEqual({
+      address,
+      amountSats: 150_000n,
+      label: 'Rent & bills',
+    });
+    expect(parseBitcoinUri(`BITCOIN://${address}`)).toEqual({ address, amountSats: null, label: '' });
+  });
+
+  it('says what is wrong with a bad request', () => {
+    expect(() => parseBitcoinUri(address)).toThrow('Not a bitcoin URI');
+    expect(() => parseBitcoinUri('bitcoin:?amount=1')).toThrow('No address specified');
+    expect(() => parseBitcoinUri('bitcoin:bc1-q')).toThrow('Invalid address');
+    expect(() => parseBitcoinUri(`bitcoin:${address}?amount=1e3`)).toThrow('Invalid amount format');
+    expect(() => parseBitcoinUri(`bitcoin:${address}?req-pop=1`)).toThrow('Required parameter not understood: req-pop');
+    expect(() => parseBitcoinUri(`bitcoin:${address}?label=%E0%A4%A`)).toThrow('Invalid percent encoding');
+  });
+
+  it('knows the scheme', () => {
+    expect(hasBitcoinScheme('  Bitcoin:x')).toBe(true);
+    expect(hasBitcoinScheme(address)).toBe(false);
   });
 });

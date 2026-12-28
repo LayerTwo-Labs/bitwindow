@@ -6,7 +6,7 @@ import { TransactionEntrySchema } from '@/gen/walletmanager/v1/walletmanager_pb'
 import { toCsv } from '@/lib/csv';
 import { depositFeeSats } from '@/lib/deposit';
 import { canBumpFee, groupTransactions, txStatus, txTitle } from '@/lib/l1';
-import { notificationKeepBack, sendTotals } from '@/lib/send';
+import { feeChoiceLabel, feeRateLabel, notificationKeepBack, sendFeeTargetLabel, sendFeeTargets, sendTotals } from '@/lib/send';
 import { parsePendingBundle } from '@/lib/sidechains';
 
 describe('groupTransactions', () => {
@@ -123,5 +123,17 @@ describe('notificationKeepBack', () => {
 
   it('keeps fee and dust back for an estimate', () => {
     expect(notificationKeepBack({ feeIsEstimate: true, notificationFeeSats: 300n })).toBe(846n);
+  });
+});
+
+describe('send fee labels', () => {
+  it('names the fee targets and rates as Flutter does', () => {
+    expect(sendFeeTargets.map((t) => sendFeeTargetLabel(t))).toEqual(['Next Block', '3 Blocks', '6 Blocks']);
+    expect(sendFeeTargetLabel(null)).toBe('Custom');
+    expect(feeRateLabel(2, 'sat')).toBe('2 sat/vB');
+    expect(feeRateLabel(2.25, 'sat')).toBe('2.3 sat/vB');
+    expect(feeChoiceLabel(1, 3, 'szat')).toBe('Next Block · 3 szat/vB');
+    expect(feeChoiceLabel(3, null, 'sat')).toBe('3 Blocks');
+    expect(feeChoiceLabel(null, 3, 'sat')).toBe('Custom');
   });
 });

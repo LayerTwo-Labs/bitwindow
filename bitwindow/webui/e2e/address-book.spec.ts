@@ -132,11 +132,14 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
     await expect(page).toHaveURL(/\/wallet$/);
     await page.getByRole('link', { name: 'Send', exact: true }).click();
     await expect(page).toHaveURL(/\/send$/);
-    await page.getByLabel('Address 1').fill(address);
-    await page.getByRole('button', { name: 'Address book' }).click();
-    await page.getByRole('menuitem', { name: 'Save to address book' }).click();
-    const save = page.getByRole('dialog', { name: 'Save to Address Book' });
-    await expect(save.getByLabel('Address', { exact: true })).toHaveValue(address);
+    const send = page.getByRole('region', { name: 'Send' });
+    await send.getByLabel('To', { exact: true }).fill(address);
+    await send.getByLabel('Amount', { exact: true }).click();
+    await send.getByRole('button', { name: /^To/ }).click();
+    const recipient = page.getByRole('region', { name: 'Recipient' });
+    await recipient.getByRole('button', { name: 'Save to Address Book' }).click();
+    const save = page.getByRole('region', { name: 'Save to Address Book' });
+    await expect(save.getByText(address)).toBeVisible();
     await save.getByLabel('Label', { exact: true }).fill(label);
     await submit(save, 'Save');
     await expect
@@ -146,21 +149,18 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
       )
       .toBe(label);
 
-    await page.getByRole('button', { name: 'Address book' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Save to address book' })).toBeDisabled();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    await page.getByLabel('Address 1').fill('');
-    await page.getByRole('button', { name: 'Address book' }).click();
-    await page.getByRole('menuitem', { name: 'Pick from address book' }).click();
-    await page.getByRole('menu', { name: 'Address Book' }).getByRole('menuitem', { name: label }).click();
-    await expect(page.getByLabel('Address 1')).toHaveValue(address);
+    await expect(recipient.getByRole('button', { name: 'Save to Address Book' })).toHaveCount(0);
+    await recipient.getByLabel('To', { exact: true }).fill('');
+    await recipient.getByRole('button', { name: 'Pick from Address Book' }).click();
+    await page.getByRole('region', { name: 'Address Book' }).getByRole('button').filter({ hasText: label }).click();
+    await expect(recipient.getByLabel('To', { exact: true })).toHaveValue(address);
+    await recipient.getByRole('button', { name: 'Done' }).click();
 
-    await page.getByLabel('Amount 1').fill('0.001');
-    const createTx = page.getByRole('button', { name: 'Create Transaction' });
-    await expect(createTx).toBeEnabled();
-    await createTx.click();
-    await expect(page.getByText(/^Sent\. TXID/)).toBeVisible();
+    await send.getByLabel('Amount', { exact: true }).fill('0.001');
+    const sendButton = send.getByRole('button', { name: 'Send', exact: true });
+    await expect(sendButton).toBeEnabled();
+    await sendButton.click();
+    await expect(page.getByText(/^Sent .+ to/)).toBeVisible();
   } finally {
     await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   }

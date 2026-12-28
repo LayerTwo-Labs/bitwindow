@@ -66,12 +66,15 @@ test('a send links the transaction to the explorer', async ({ page }) => {
     ).json()) as { address: string }
   ).address;
   await page.goto('/send');
-  await page.getByLabel('Address 1').fill(address);
-  await page.getByLabel('Amount 1').fill('0.0001');
-  const create = page.getByRole('button', { name: 'Create Transaction' });
+  await page.getByRole('region', { name: 'Send' }).getByLabel('To', { exact: true }).fill(address);
+  await page.getByRole('region', { name: 'Send' }).getByLabel('Amount', { exact: true }).fill('0.0001');
+  const create = page.getByRole('region', { name: 'Send' }).getByRole('button', { name: 'Send', exact: true });
   await expect(create).toBeEnabled({ timeout: 30_000 });
   await create.click();
-  const link = page.getByRole('main').getByRole('link', { name: 'View transaction' });
+  const link = page
+    .getByRole('status')
+    .filter({ hasText: /Transaction sent/ })
+    .getByRole('link', { name: 'View transaction' });
   await expect(link).toBeVisible({ timeout: 30_000 });
   expect(await link.getAttribute('href')).toMatch(/^https:\/\/[a-z0-9.-]+\/tx\/[0-9a-f]{64}$/);
   expect(await link.getAttribute('target')).toBe('_blank');
