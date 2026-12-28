@@ -1,0 +1,147 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { ListCard } from '@/components/modern/page';
+import { Amount, Button, IconCircle, Link, Row, SectionHead, ValueRow } from '@/components/modern/parts';
+import { Receipt, receiptTime } from '@/components/modern/receipt';
+import { copyText } from '@/components/ui';
+import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
+import {
+  chainHexColor,
+  drivechainEventChain,
+  drivechainEventDate,
+  drivechainEventId,
+  drivechainEventName,
+  drivechainEventTitle,
+  drivechainReceiptSteps,
+  drivechainReceiptTitle,
+  drivechainRowValue,
+  eventTime,
+} from '@/lib/drivechain-events';
+import { chainIconName, chainTint } from '@/lib/chain-icons';
+import { blockPath } from '@/lib/explorer';
+import { formatCoin, formatSubunits, groupThousands, shortId } from '@/lib/format';
+import { useDrivechainActivity } from '@/lib/overview-queries';
+import { txidOrder } from '@/lib/sidechain-admin';
+import type { Ticker } from '@/lib/ticker';
+
+/** One event of the drivechain. showChain false leaves out the chain name, on a page of one chain. */
+export function DrivechainEventRow({
+  event,
+  ticker,
+  now,
+  showChain = true,
+  onClick,
+}: {
+  event: DrivechainEvent;
+  ticker: Ticker;
+  now: Date;
+  showChain?: boolean;
+  onClick: () => void;
+}) {
+  const [value, detail] = drivechainRowValue(event, ticker.symbol);
+  const time = drivechainEventDate(event);
+  const chain = drivechainEventChain(event);
+  return (
+    <Row
+      leading={<IconCircle icon={chainIconName(chain)} className={chainTint(chain)} />}
+      title={drivechainEventTitle(event.kind)}
+      subtitle={[showChain ? drivechainEventName(event) : '', time ? eventTime(time, now) : ''].filter((s) => s).join(' · ')}
+      trailing={<Amount value={value} detail={detail} />}
+      onClick={onClick}
+    />
+  );
+}
+
+/** The newest drivechain events of the chain in slot, with "See All" over them. */
+export function DrivechainActivitySection({
+  slot,
+  ticker,
+  onOpen,
+  onSeeAll,
+}: {
+  slot: number | null;
+  ticker: Ticker;
+  onOpen: (event: DrivechainEvent) => void;
+  /** Null leaves out "See All". */
+  onSeeAll: (() => void) | null;
+}) {
+  const activity = useDrivechainActivity();
+  const now = new Date();
+  const events = activity.events.filter((e) => slot === null || e.slot === slot).slice(0, 3);
+  return (
+    <div className="flex flex-col gap-3">
+      <SectionHead title="Drivechain Activity" actions={onSeeAll && <Link label="See All ›" onClick={onSeeAll} />} />
+      <ListCard
+        error={activity.error}
+        loading={activity.loading ? 'Loading drivechain events' : null}
+        empty="No drivechain events in the last blocks"
+      >
+        {events.map((e) => (
+          <DrivechainEventRow
+            key={drivechainEventId(e)}
+            event={e}
+            ticker={ticker}
+            now={now}
+            showChain={slot === null}
+            onClick={() => onOpen(e)}
+          />
+        ))}
+      </ListCard>
+    </div>
+  );
+}
+
+/** The receipt of one drivechain event, with every field the chain gives. */
+export function DrivechainEventReceipt({
+  event: e,
+  ticker,
+  onClose,
+}: {
+  event: DrivechainEvent;
+  ticker: Ticker;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const now = new Date();
+  const time = drivechainEventDate(e);
+  const chain = drivechainEventChain(e);
+  const color = chainHexColor(chain);
+  const amount =
+    (e.kind === DrivechainEventKind.DEPOSIT || e.kind === DrivechainEventKind.WITHDRAWAL_PAID) && e.amountSatoshi > 0n
+      ? e.amountSatoshi
+      : null;
+  const copy = (label: string, value: string) => (
+    <ValueRow key={label} label={label} value={shortId(value)} title={value} onClick={() => void copyText(value)} />
+  );
+  return (
+    <Receipt
+      onClose={onClose}
+      icon={chainIconName(chain)}
+      accent={color === undefined}
+      color={color}
+      title={drivechainReceiptTitle(e, ticker.symbol)}
+      address={e.address}
+      rows={
+        <>
+          {amount !== null && <ValueRow label="Amount" value={formatSubunits(amount, ticker.subunit)} />}
+          <ValueRow label="Sidechain" value={`${drivechainEventName(e)} · Slot ${e.slot}`} />
+          {time && <ValueRow label="Date" value={receiptTime(time, now)} />}
+          {e.kind === DrivechainEventKind.WITHDRAWAL_PAID && <ValueRow label="Payouts" value={`${e.payoutCount}`} />}
+          {e.kind === DrivechainEventKind.WITHDRAWAL_VOTE && (
+            <ValueRow label="Blocks Left" value={groupThousands(e.blocksLeft)} />
+          )}
+          {e.bmmFeeSats !== undefined && <ValueRow label="Fee" value={formatCoin(e.bmmFeeSats, ticker.symbol)} />}
+          {e.m6id !== '' && copy('Bundle', txidOrder(e.m6id))}
+          {e.bmmCommitment !== '' && copy('h*', e.bmmCommitment)}
+          {e.txid !== '' && copy('TXID', e.txid)}
+          <ValueRow label="Block" value={groupThousands(e.blockHeight)} />
+        </>
+      }
+      steps={drivechainReceiptSteps(e, ticker.name, now)}
+      buttons={
+        e.blockHash !== '' && <Button label="View in Explorer" onClick={() => router.push(blockPath(e.blockHash))} />
+      }
+    />
+  );
+}
