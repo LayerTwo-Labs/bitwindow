@@ -137,7 +137,7 @@ describe('reset', () => {
     ];
     expect(resetTitle(false, 0)).toBe('Confirm Deletion');
     expect(resetTitle(true, 1)).toBe('Reset Partially Complete');
-    expect(resetButtonLabel(items)).toBe('Reset 2 items');
+    expect(resetButtonLabel(items)).toBe('Reset 2 Items');
     expect(resetStatusText(items, false, false, 0)).toBe('The following 2 items will be deleted or moved:');
     expect(resetStatusText(items, true, false, 0)).toBe('Deleting: 1 / 2');
     expect(resetStatusText(items, false, true, 0)).toBe('Reset 1 items, 1 failed');

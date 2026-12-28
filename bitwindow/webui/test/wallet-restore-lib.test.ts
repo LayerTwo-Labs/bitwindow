@@ -14,6 +14,7 @@ import {
   backupBalance,
   backupLabel,
   balanceBreakdown,
+  backupLine,
   binaryName,
   endStep,
   failStep,
@@ -79,11 +80,22 @@ describe('local backups', () => {
       ],
     });
     expect(backupBalance(backup, coin)).toBe('15 sat + 2 sat pending');
-    expect(balanceBreakdown(backup, coin)).toBe('Bitcoin Core: 10 sat  My Thunder: 5 sat + 2 sat pending');
+    expect(balanceBreakdown(backup, coin)).toBe('Bitcoin Core: 10 sat · My Thunder: 5 sat + 2 sat pending');
     const empty = create(WalletBackupSchema, {});
     expect(backupBalance(empty, coin)).toBe('Balance unavailable');
     expect(balanceBreakdown(empty, coin)).toBe('No latestKnownBalance metadata');
     expect(binaryName(BinaryType.SIDEPOT)).toBe('Sidepot');
+  });
+
+  it('gives a backup the reason it is not valid, or its balance', () => {
+    const one = { binary: BinaryType.BITCOIND, confirmedSats: 10n, pendingSats: 0n };
+    const two = { binary: BinaryType.THUNDER, confirmedSats: 5n, pendingSats: 0n };
+    expect(backupLine(create(WalletBackupSchema, { valid: false, errorMessage: 'bad zip' }), coin)).toBe('bad zip');
+    expect(backupLine(create(WalletBackupSchema, { valid: true }), coin)).toBe('Balance unavailable');
+    expect(backupLine(create(WalletBackupSchema, { valid: true, latestKnownBalance: [one] }), coin)).toBe('Bitcoin Core: 10 sat');
+    expect(backupLine(create(WalletBackupSchema, { valid: true, latestKnownBalance: [one, two] }), coin)).toBe(
+      '15 sat · Bitcoin Core: 10 sat · Thunder: 5 sat',
+    );
     expect(binaryName(BinaryType.ENFORCER)).toBe('ENFORCER');
   });
 });

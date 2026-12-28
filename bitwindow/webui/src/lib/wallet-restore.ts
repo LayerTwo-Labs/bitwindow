@@ -149,5 +149,19 @@ export function balanceBreakdown(backup: WalletBackup, coin: Coin): string {
   }
   return backup.latestKnownBalance
     .map((b) => `${b.displayName || binaryName(b.binary)}: ${amount(coin, b.confirmedSats, b.pendingSats)}`)
-    .join('  ');
+    .join(' · ');
+}
+
+/** The grey line of a local backup: why it is not valid, or its balance. */
+export function backupLine(backup: WalletBackup, coin: Coin): string {
+  if (!backup.valid) {
+    return backup.errorMessage;
+  }
+  if (backup.latestKnownBalance.length === 0) {
+    return backupBalance(backup, coin);
+  }
+  if (backup.latestKnownBalance.length === 1) {
+    return balanceBreakdown(backup, coin);
+  }
+  return `${backupBalance(backup, coin)} · ${balanceBreakdown(backup, coin)}`;
 }

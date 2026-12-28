@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
+import { StepLayer } from '@/components/modern/layer';
 import { Card, Row } from '@/components/modern/parts';
 
 export const generateWalletPath = '/wallet/generate';
@@ -18,7 +19,11 @@ export function NoWalletRows() {
       <Row icon="plus" title="Generate Wallet" subtitle="New seed phrase" onClick={() => router.push(generateWalletPath)} />
       <Row icon="arrowDown" title="Paste Seed Phrase" subtitle="12 or 24 words" onClick={() => router.push(pasteSeedPath)} />
       <Row icon="fileText" title="Import Descriptor" subtitle="From another wallet" onClick={() => setImporting(true)} />
-      {importing && <ImportDescriptorDialog onClose={() => setImporting(false)} />}
+      {importing && (
+        <StepLayer>
+          <ImportDescriptorStep onClose={() => setImporting(false)} />
+        </StepLayer>
+      )}
     </>
   );
 }

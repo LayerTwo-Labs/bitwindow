@@ -2,8 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { Button } from '@/components/ui';
+import { Button } from '@/components/modern/parts';
+import { Step } from '@/components/modern/step';
 import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useClient } from '@/lib/rpc';
 import {
@@ -35,7 +35,7 @@ export function useWalletPicture(wallet: WalletMetadata): string | null {
 }
 
 /** Asks the user to place a picture in a round window, and gives the cropped PNG. */
-export function PlacePictureDialog({ file, onClose, onUse }: { file: File; onClose: () => void; onUse: (png: Uint8Array, url: string) => void }) {
+export function PlacePictureStep({ file, onClose, onUse }: { file: File; onClose: () => void; onUse: (png: Uint8Array, url: string) => void }) {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -109,7 +109,12 @@ export function PlacePictureDialog({ file, onClose, onUse }: { file: File; onClo
   };
 
   return (
-    <Dialog title="Place the picture" onClose={onClose} onSubmit={use} className="w-[360px]">
+    <Step
+      title="Place the Picture"
+      text={error ?? 'Drag the picture. Scroll to zoom.'}
+      onBack={onClose}
+      buttons={<Button label="Use the Picture" onClick={image ? use : null} />}
+    >
       <div
         role="group"
         aria-label="Picture window"
@@ -132,26 +137,6 @@ export function PlacePictureDialog({ file, onClose, onUse }: { file: File; onClo
         onWheel={(e) => zoomTo(zoomAfter(zoom, e.deltaY))}
       >
       </div>
-      <input
-        type="range"
-        aria-label="Zoom"
-        min={1}
-        max={8}
-        step={0.01}
-        value={zoom}
-        disabled={!image}
-        onChange={(e) => zoomTo(Number(e.target.value))}
-        className="w-full accent-[var(--color-accent)]"
-      />
-      <p className="text-[13px] text-ink-2">{error ?? 'Drag the picture. Scroll to zoom.'}</p>
-      <div className="flex gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!image}>
-          Use the picture
-        </Button>
-      </div>
-    </Dialog>
+    </Step>
   );
 }

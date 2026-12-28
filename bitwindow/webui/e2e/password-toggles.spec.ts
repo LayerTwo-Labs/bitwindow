@@ -64,12 +64,12 @@ async function noLeak(page: Page) {
   expect(stored).not.toContain('secret-');
 }
 
-test('the encryption dialogs show and hide each password', async ({ page }) => {
+test('the encryption panels show and hide each password', async ({ page }) => {
   const session = await signIn(page);
   expect(await encrypted(page, session)).toBe(true);
 
   await pick(page, 'Change Password');
-  let dialog = page.getByRole('dialog', { name: 'Change Encryption Password' });
+  let dialog = page.getByRole('region', { name: 'Change Password' });
   await checkToggle(dialog, 'Current Encryption Password', 'current-password');
   await checkToggle(dialog, 'New Encryption Password', 'new-password');
   await checkToggle(dialog, 'Confirm New Encryption Password', 'new-password');
@@ -78,15 +78,15 @@ test('the encryption dialogs show and hide each password', async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   await pick(page, 'Change Password');
-  dialog = page.getByRole('dialog', { name: 'Change Encryption Password' });
+  dialog = page.getByRole('region', { name: 'Change Password' });
   await expect(dialog.getByLabel('Current Encryption Password')).toHaveAttribute('type', 'password');
   await expect(dialog.getByRole('button', { name: 'Show password' })).toHaveCount(3);
   await dialog.getByRole('button', { name: 'Close' }).click();
 
   await pick(page, 'Remove Encryption');
-  dialog = page.getByRole('dialog', { name: 'Remove Encryption' });
+  dialog = page.getByRole('region', { name: 'Remove Encryption' });
   await checkToggle(dialog, 'Current Password', 'current-password');
   await noLeak(page);
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByRole('button', { name: 'Back' }).click();
   await expect(dialog).toBeHidden();
 });

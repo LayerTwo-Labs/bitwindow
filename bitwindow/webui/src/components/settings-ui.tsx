@@ -1,11 +1,9 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useState } from 'react';
-import { Dialog } from '@/components/dialog';
+import { createContext, type ReactNode, useContext } from 'react';
 import { CaretLeftIcon, CheckCircleIcon, CheckIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
-import { errorText } from '@/components/l1-overview';
 import { GroupTitle, Toggle as ModernToggle, Row } from '@/components/modern/parts';
-import { Button, cx, InlineError } from '@/components/ui';
+import { Button, cx } from '@/components/ui';
 import { usePhone } from '@/lib/phone';
 import { usePhoneBack } from '@/lib/phone-back';
 
@@ -108,40 +106,6 @@ export function CheckRow({
   );
 }
 
-export function Toggle({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors disabled:opacity-40',
-        checked ? 'bg-accent' : 'bg-disabled',
-      )}
-    >
-      <span
-        className={cx(
-          'absolute h-5 w-5 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[left]',
-          checked ? 'left-[18px]' : 'left-0.5',
-        )}
-      />
-    </button>
-  );
-}
-
 export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
   return (
     <button
@@ -160,49 +124,6 @@ export function Checkbox({ label, checked, onChange }: { label: string; checked:
     >
       {checked && <CheckIcon size={12} />}
     </button>
-  );
-}
-
-export function Select<T extends string>({
-  label,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  disabled?: boolean;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value as T)}
-      className="h-9 max-w-[220px] min-w-0 rounded-control border border-line bg-surface px-2 text-[16px] text-ink disabled:text-ink-2 sm:text-[13px]"
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'warning' }) {
-  return (
-    <span
-      className={cx(
-        'inline-flex h-[22px] items-center rounded-small px-2 text-[12px] font-medium whitespace-nowrap',
-        tone === 'warning' ? 'bg-accent-subtle text-accent' : 'bg-chip text-ink-2',
-      )}
-    >
-      {children}
-    </span>
   );
 }
 
@@ -303,50 +224,5 @@ export function StepPage({
         <div className="flex w-full flex-wrap justify-end gap-3 pt-2">{buttons}</div>
       </div>
     </div>
-  );
-}
-
-/** A dialog that confirms one change, then runs it. An error shows in the dialog. */
-export function ConfirmDialog({
-  title,
-  text,
-  action,
-  danger,
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  text?: string;
-  action: string;
-  danger?: boolean;
-  onConfirm: () => Promise<void>;
-  onClose: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async () => {
-    if (busy) {
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await onConfirm();
-    } catch (err) {
-      setBusy(false);
-      setError(errorText(err));
-      return;
-    }
-    setBusy(false);
-    onClose();
-  };
-  return (
-    <Dialog title={title} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[480px]">
-      {text && <p className="text-[13px] text-ink-2">{text}</p>}
-      <InlineError>{error}</InlineError>
-      <Button type="submit" variant={danger ? 'danger' : 'primary'} busy={busy} className="h-[52px] w-full rounded-full text-[16px]">
-        {action}
-      </Button>
-    </Dialog>
   );
 }

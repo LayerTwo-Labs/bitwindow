@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MnemonicKind, NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { CreateWalletPage } from '@/components/create-wallet';
-import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { withChecksum } from '@/lib/descriptor';
 import { RpcProvider } from '@/lib/rpc';
 import { tpubA, tpubB, tpubC } from './descriptor-keys';
@@ -57,13 +57,13 @@ function setup({ walletState = WalletState.UNLOCKED } = {}) {
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-describe('ImportDescriptorDialog', () => {
+describe('ImportDescriptorStep', () => {
   it('stops a wrong checksum before any call', async () => {
     const { calls, transport } = setup();
     const onClose = vi.fn();
     render(
       <RpcProvider transport={transport}>
-        <ImportDescriptorDialog onClose={onClose} />
+        <ImportDescriptorStep onClose={onClose} />
       </RpcProvider>,
     );
     fireEvent.change(screen.getByLabelText('Descriptor'), { target: { value: `wpkh(${tpubA}/0/*)#aaaaaaaa` } });
@@ -79,7 +79,7 @@ describe('ImportDescriptorDialog', () => {
     const onClose = vi.fn();
     render(
       <RpcProvider transport={transport}>
-        <ImportDescriptorDialog onClose={onClose} />
+        <ImportDescriptorStep onClose={onClose} />
       </RpcProvider>,
     );
     const descriptor = withChecksum(`wpkh(${tpubA}/0/*)`);

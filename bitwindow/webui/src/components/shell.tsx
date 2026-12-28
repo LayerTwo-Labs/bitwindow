@@ -4,7 +4,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { createWalletPath } from '@/components/create-wallet';
-import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
+import { PanelLayer, StepLayer } from '@/components/modern/layer';
 import { errorText } from '@/components/l1-overview';
 import { MiningProvider } from '@/components/mining-store';
 import {
@@ -28,11 +29,11 @@ import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { InlineError, Menu } from '@/components/ui';
 import { WalletAvatar } from '@/components/settings-wallet';
 import {
-  ChangePasswordDialog,
-  EncryptWalletDialog,
-  LockWalletDialog,
-  RemoveEncryptionDialog,
+  ChangePasswordPanel,
+  EncryptWalletPanel,
+  RemoveEncryptionStep,
   UnlockWallet,
+  useLockWallet,
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -224,7 +225,7 @@ export function WalletGate({ path, children }: { path: string; children: ReactNo
   return children;
 }
 
-type WalletDialog = 'encrypt' | 'change' | 'remove' | 'lock' | 'import';
+type WalletDialog = 'encrypt' | 'change' | 'remove' | 'import';
 
 /** The wallets of drivechaind and the actions of the wallet menu. */
 function useNodeWallet(): {
@@ -238,6 +239,7 @@ function useNodeWallet(): {
   const status = useWalletStatus();
   const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
   const [dialog, setDialog] = useState<WalletDialog | null>(null);
+  const lock = useLockWallet();
   const list = wallets.data?.wallets ?? [];
   const activeId = wallets.data?.activeWalletId;
   const active = list.find((w) => w.id === activeId);
@@ -258,7 +260,7 @@ function useNodeWallet(): {
       { label: 'Generate wallet', onSelect: () => router.push(generateWalletPath) },
       { label: 'Paste seed phrase', onSelect: () => router.push(pasteSeedPath) },
       { label: 'Import descriptor', onSelect: () => setDialog('import') },
-      { label: 'Lock Wallet', onSelect: () => setDialog('lock') },
+      { label: 'Lock Wallet', onSelect: () => void lock() },
       { label: 'Change Password', onSelect: () => setDialog('change') },
       { label: 'Remove Encryption', onSelect: () => setDialog('remove') },
     );
@@ -272,11 +274,16 @@ function useNodeWallet(): {
       {target && (
         <SwitchWalletDialog from={active ? active.name || active.id : ''} to={target} onClose={() => setTarget(null)} />
       )}
-      {dialog === 'encrypt' && <EncryptWalletDialog onClose={close} />}
-      {dialog === 'change' && <ChangePasswordDialog onClose={close} />}
-      {dialog === 'remove' && <RemoveEncryptionDialog onClose={close} />}
-      {dialog === 'lock' && <LockWalletDialog onClose={close} />}
-      {dialog === 'import' && <ImportDescriptorDialog onClose={close} />}
+      {(dialog === 'encrypt' || dialog === 'change') && (
+        <PanelLayer>
+          {dialog === 'encrypt' ? <EncryptWalletPanel onClose={close} /> : <ChangePasswordPanel onClose={close} />}
+        </PanelLayer>
+      )}
+      {(dialog === 'remove' || dialog === 'import') && (
+        <StepLayer>
+          {dialog === 'remove' ? <RemoveEncryptionStep onClose={close} /> : <ImportDescriptorStep onClose={close} />}
+        </StepLayer>
+      )}
     </>
   );
   return {

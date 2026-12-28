@@ -291,7 +291,7 @@ export function resetStatusText(items: DeleteItem[], deleting: boolean, complete
 }
 
 export function resetButtonLabel(items: DeleteItem[]): string {
-  return `${items.some((i) => i.isWallet) ? 'Reset' : 'Delete'} ${items.length} items`;
+  return `${items.some((i) => i.isWallet) ? 'Reset' : 'Delete'} ${items.length} Items`;
 }
 
 export function deleteBlockedReason(wallets: WalletMetadata[], wallet: WalletMetadata): string | null {

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
-import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
+import { StepLayer } from '@/components/modern/layer';
 import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
 import { Field, FieldButton, Fields, SavedRow, Select } from '@/components/modern/field';
@@ -811,7 +812,11 @@ export function CreateWalletPage() {
           }}
         />
       )}
-      {open?.kind === 'import' && <ImportDescriptorDialog initial={open.text} onClose={() => setOpen(null)} />}
+      {open?.kind === 'import' && (
+        <StepLayer>
+          <ImportDescriptorStep initial={open.text} onClose={() => setOpen(null)} />
+        </StepLayer>
+      )}
     </>
   );
 }
