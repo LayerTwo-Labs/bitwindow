@@ -4,8 +4,6 @@ import { createContext, type ReactNode, useContext } from 'react';
 import { CaretLeftIcon, CheckCircleIcon, CheckIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
 import { GroupTitle, Toggle as ModernToggle, Row } from '@/components/modern/parts';
 import { Button, cx } from '@/components/ui';
-import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
 
 /** The title of the panel that shows the settings, so a group with the same title leaves out its heading. */
 export const SettingsPanelTitle = createContext<string | null>(null);
@@ -196,22 +194,18 @@ export function StepPage({
     ) : (
       <RestartIcon size={28} className="shrink-0 text-accent" />
     );
-  const phone = usePhone();
-  usePhoneBack(phone, '', onBack, backDisabled);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!phone && (
-        <div className="mb-3 shrink-0">
-          <button
-            type="button"
-            onClick={onBack}
-            disabled={backDisabled}
-            className="flex h-9 items-center gap-1 rounded-control px-2 text-[14px] text-ink hover:bg-surface disabled:text-ink-2"
-          >
-            <CaretLeftIcon size={12} /> Back
-          </button>
-        </div>
-      )}
+      <div className="mb-3 shrink-0">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={backDisabled}
+          className="flex h-9 items-center gap-1 rounded-control px-2 text-[14px] text-ink hover:bg-surface disabled:text-ink-2"
+        >
+          <CaretLeftIcon size={12} /> Back
+        </button>
+      </div>
       <div className="mx-auto flex w-full max-w-[800px] min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto pb-6">
         <div className="flex items-center gap-3">
           {mark}

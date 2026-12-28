@@ -67,8 +67,9 @@ test('a phone shows the tab bar on the tab pages and a back button on the other 
 
   await main.getByRole('button', { name: 'Address Book', exact: true }).click();
   await expect(page).toHaveURL(/\/address-book$/);
-  await expect(tabBar(page)).toHaveCount(0);
-  await expect(page.getByRole('banner').getByText('Address Book', { exact: true })).toBeVisible();
+  await expect(tabBar(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chains' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Address Book' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/more$/);
   await expectActive(page, 'More');
@@ -78,7 +79,7 @@ test('a phone back button opens the tab of a page that has no history entry befo
   test.skip(!isPhone(page), 'phone layout');
   await signIn(page);
   await page.goto('/deniability');
-  await expect(page.getByRole('banner').getByText('Deniability', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Deniability' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/more$/);
 

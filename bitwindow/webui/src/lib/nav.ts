@@ -25,31 +25,31 @@ export function chainPages(chain: string): NavLink[] {
   ];
 }
 
-/** Where a page stands in the nav. tab is true for a page that the tab bar opens. */
-export type NavPlace = { chain: string; drivechain: boolean; page: ShellPage | null; tab: boolean };
+/** Where a page stands in the nav. */
+export type NavPlace = { chain: string; drivechain: boolean; page: ShellPage | null };
 
 const homePaths = ['/send', '/receive'];
 
 export function navPlace(path: string, chainName: string): NavPlace {
   if (path === '/chain') {
-    return { chain: chainName, drivechain: false, page: 'home', tab: true };
+    return { chain: chainName, drivechain: false, page: 'home' };
   }
   if (path === drivechainPath) {
-    return { chain: '', drivechain: true, page: null, tab: true };
+    return { chain: '', drivechain: true, page: null };
   }
   if (path === '/') {
-    return { chain: '', drivechain: false, page: 'home', tab: true };
+    return { chain: '', drivechain: false, page: 'home' };
   }
   if (path === walletPath) {
-    return { chain: '', drivechain: false, page: 'activity', tab: true };
+    return { chain: '', drivechain: false, page: 'activity' };
   }
   if (path === morePath) {
-    return { chain: '', drivechain: false, page: 'more', tab: true };
+    return { chain: '', drivechain: false, page: 'more' };
   }
   if (path.startsWith(`${drivechainPath}/`)) {
-    return { chain: '', drivechain: true, page: null, tab: false };
+    return { chain: '', drivechain: true, page: null };
   }
-  return { chain: '', drivechain: false, page: homePaths.includes(path) ? 'home' : 'more', tab: false };
+  return { chain: '', drivechain: false, page: homePaths.includes(path) ? 'home' : 'more' };
 }
 
 /** The tab page that the back button of a page that is not a tab opens when no history entry is before it. */

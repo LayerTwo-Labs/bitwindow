@@ -1,10 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { type ReactNode, useEffect } from 'react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enforcerHeight, MorePage, moreGroups } from '@/components/more';
-import { pageTitle } from '@/components/phone-shell';
 import { Settings } from '@/components/settings';
 import { Shell } from '@/components/shell';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
@@ -16,7 +15,6 @@ import {
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { usePhoneBack } from '@/lib/phone-back';
 import { backPath, chainPages, navPlace, searchPages } from '@/lib/nav';
 import { otherChainRow } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
@@ -128,14 +126,14 @@ afterEach(() => {
 
 describe('nav lib', () => {
   it('places a path in the nav', () => {
-    expect(navPlace('/', '')).toEqual({ chain: '', drivechain: false, page: 'home', tab: true });
-    expect(navPlace('/wallet', '')).toEqual({ chain: '', drivechain: false, page: 'activity', tab: true });
-    expect(navPlace('/more', '')).toEqual({ chain: '', drivechain: false, page: 'more', tab: true });
-    expect(navPlace('/sidechains', '')).toEqual({ chain: '', drivechain: true, page: null, tab: true });
-    expect(navPlace('/chain', 'thunder')).toEqual({ chain: 'thunder', drivechain: false, page: 'home', tab: true });
-    expect(navPlace('/send', '')).toEqual({ chain: '', drivechain: false, page: 'home', tab: false });
-    expect(navPlace('/utxos', '')).toEqual({ chain: '', drivechain: false, page: 'more', tab: false });
-    expect(navPlace('/sidechains/withdrawal-admin', '')).toEqual({ chain: '', drivechain: true, page: null, tab: false });
+    expect(navPlace('/', '')).toEqual({ chain: '', drivechain: false, page: 'home' });
+    expect(navPlace('/wallet', '')).toEqual({ chain: '', drivechain: false, page: 'activity' });
+    expect(navPlace('/more', '')).toEqual({ chain: '', drivechain: false, page: 'more' });
+    expect(navPlace('/sidechains', '')).toEqual({ chain: '', drivechain: true, page: null });
+    expect(navPlace('/chain', 'thunder')).toEqual({ chain: 'thunder', drivechain: false, page: 'home' });
+    expect(navPlace('/send', '')).toEqual({ chain: '', drivechain: false, page: 'home' });
+    expect(navPlace('/utxos', '')).toEqual({ chain: '', drivechain: false, page: 'more' });
+    expect(navPlace('/sidechains/withdrawal-admin', '')).toEqual({ chain: '', drivechain: true, page: null });
   });
 
   it('sends the back button to the page that opens the page', () => {
@@ -183,12 +181,6 @@ describe('nav lib', () => {
     expect(railChains(null, '', active)).toEqual({ yours: [], others: [] });
   });
 
-  it('gives each page that is not a tab a title', () => {
-    expect(pageTitle('/address-book')).toBe('Address Book');
-    expect(pageTitle('/sidechains/withdrawal-admin')).toBe('M4 Explorer');
-    expect(pageTitle('/settings/conf')).toBe('Conf Configurator');
-    expect(pageTitle('/wallet/paste-seed')).toBe('Paste seed phrase');
-  });
 });
 
 describe('phone tab bar', () => {
@@ -219,11 +211,11 @@ describe('phone tab bar', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
-  it('is hidden on a page that is not a tab, which gets a back button and a title', async () => {
+  it('stays on a page that is not a tab, under the chain picker, and leaves the title to the page', async () => {
     renderShell('/address-book', true);
-    await screen.findByRole('button', { name: 'Back' });
-    expect(tabBar()).toBeNull();
-    expect(screen.getByText('Address Book', { exact: true })).toBeTruthy();
+    await screen.findByRole('navigation', { name: 'Tabs' });
+    expect(screen.getByRole('button', { name: 'Chains' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 });
 
@@ -442,105 +434,6 @@ describe('phone chain picker', () => {
     renderShell('/', false);
     await screen.findByRole('navigation', { name: 'Chains' });
     expect(screen.queryByRole('button', { name: 'Chains' })).toBeNull();
-  });
-});
-
-describe('phone back button', () => {
-  it('opens the tab of the page when no entry is before it', async () => {
-    renderShell('/address-book', true);
-    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    expect(nav.replace).toHaveBeenCalledWith('/more');
-    expect(nav.back).not.toHaveBeenCalled();
-  });
-
-  it('goes back in history after an in-app move', async () => {
-    const view = renderShell('/more', true);
-    await screen.findByRole('navigation', { name: 'Tabs' });
-    nav.path = '/address-book';
-    view.rerender(
-      <RpcProvider transport={transport} bitwindowdTransport={transport}>
-        <Shell>
-          <p>page</p>
-        </Shell>
-      </RpcProvider>,
-    );
-    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    expect(nav.back).toHaveBeenCalled();
-    expect(nav.replace).not.toHaveBeenCalled();
-  });
-
-  it('shows the title of a page part with no back action and goes back in history', async () => {
-    function Editor() {
-      usePhoneBack(true, 'Edit bitcoin.conf', null);
-      return <p>editor</p>;
-    }
-    const page = (child: ReactNode) => (
-      <RpcProvider transport={transport} bitwindowdTransport={transport}>
-        <Shell>{child}</Shell>
-      </RpcProvider>
-    );
-    const view = renderShell('/settings', true);
-    await screen.findByRole('button', { name: 'Back' });
-    nav.path = '/conf';
-    view.rerender(page(<Editor />));
-    const back = await screen.findByRole('button', { name: 'Back' });
-    expect(within(back.parentElement as HTMLElement).getByText('Edit bitcoin.conf')).toBeTruthy();
-    fireEvent.click(back);
-    expect(nav.back).toHaveBeenCalled();
-    expect(nav.push).not.toHaveBeenCalled();
-    expect(nav.replace).not.toHaveBeenCalled();
-  });
-
-  it('counts a browser back as one step less', async () => {
-    const page = () => (
-      <RpcProvider transport={transport} bitwindowdTransport={transport}>
-        <Shell>
-          <p>page</p>
-        </Shell>
-      </RpcProvider>
-    );
-    const view = renderShell('/address-book', true);
-    await screen.findByRole('button', { name: 'Back' });
-    nav.path = '/deniability';
-    view.rerender(page());
-    await screen.findByText('Deniability', { exact: true });
-    act(() => {
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-    nav.path = '/address-book';
-    view.rerender(page());
-    await screen.findByText('Address Book', { exact: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(nav.replace).toHaveBeenCalledWith('/more');
-    expect(nav.back).not.toHaveBeenCalled();
-  });
-
-  it('counts a browser forward as one step more', async () => {
-    const page = () => (
-      <RpcProvider transport={transport} bitwindowdTransport={transport}>
-        <Shell>
-          <p>page</p>
-        </Shell>
-      </RpcProvider>
-    );
-    const view = renderShell('/', true);
-    await screen.findByRole('navigation', { name: 'Tabs' });
-    for (const [path, pop] of [
-      ['/settings', false],
-      ['/', true],
-      ['/settings', true],
-    ] as const) {
-      if (pop) {
-        act(() => {
-          window.dispatchEvent(new PopStateEvent('popstate'));
-        });
-      }
-      nav.path = path;
-      view.rerender(page());
-    }
-    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    expect(nav.back).toHaveBeenCalled();
-    expect(nav.replace).not.toHaveBeenCalled();
   });
 });
 
