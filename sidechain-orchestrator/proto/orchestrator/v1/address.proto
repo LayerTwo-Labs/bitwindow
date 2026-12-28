@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+package orchestrator.v1;
+
+// AddressService reads mainchain data by address from the wallet chain source,
+// and broadcasts signed transactions. It works with no wallet loaded.
+service AddressService {
+  // ListUtxos gives the unspent outputs of the addresses, mempool outputs too.
+  rpc ListUtxos(ListUtxosRequest) returns (ListUtxosResponse);
+  // ListTransactions gives each transaction that pays to or spends from the
+  // addresses, newest first. Mempool transactions come first.
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse);
+  // GetFeeEstimates gives the fee rate that confirms within each target.
+  rpc GetFeeEstimates(GetFeeEstimatesRequest) returns (GetFeeEstimatesResponse);
+  // BroadcastTransaction sends a signed transaction to the network.
+  rpc BroadcastTransaction(BroadcastTransactionRequest) returns (BroadcastTransactionResponse);
+  // GetTransactionHex gives the raw transaction, for the non-witness UTXO of a PSBT.
+  rpc GetTransactionHex(GetTransactionHexRequest) returns (GetTransactionHexResponse);
+}
+
+message ListUtxosRequest {
+  // At most 200 addresses.
+  repeated string addresses = 1;
+}
+
+message AddressUtxo {
+  string txid = 1;
+  uint32 vout = 2;
+  uint64 value_sats = 3;
+  string address = 4;
+  string script_pubkey_hex = 5;
+  // Zero for an output in the mempool.
+  uint32 block_height = 6;
+}
+
+message ListUtxosResponse {
+  repeated AddressUtxo utxos = 1;
+}
+
+message ListTransactionsRequest {
+  // At most 200 addresses.
+  repeated string addresses = 1;
+}
+
+// AddressAmount is what one transaction pays to and spends from one address.
+message AddressAmount {
+  string address = 1;
+  uint64 received_sats = 2;
+  uint64 sent_sats = 3;
+}
+
+message AddressTransaction {
+  string txid = 1;
+  // Zero for a transaction in the mempool.
+  uint32 block_height = 2;
+  // Unix seconds. Zero for a transaction in the mempool.
+  int64 block_time = 3;
+  uint64 fee_sats = 4;
+  // One entry for each requested address that the transaction touches.
+  repeated AddressAmount amounts = 5;
+}
+
+message ListTransactionsResponse {
+  repeated AddressTransaction transactions = 1;
+}
+
+message GetFeeEstimatesRequest {
+  // Confirmation targets in blocks, from 1 to 1008. At most 25.
+  repeated uint32 target_blocks = 1;
+}
+
+message FeeEstimate {
+  uint32 target_blocks = 1;
+  double sat_per_vbyte = 2;
+}
+
+message GetFeeEstimatesResponse {
+  // One estimate for each distinct target, in request order.
+  repeated FeeEstimate estimates = 1;
+}
+
+message BroadcastTransactionRequest {
+  string tx_hex = 1;
+}
+
+message BroadcastTransactionResponse {
+  string txid = 1;
+}
+
+message GetTransactionHexRequest {
+  string txid = 1;
+}
+
+message GetTransactionHexResponse {
+  string tx_hex = 1;
+}

@@ -582,6 +582,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	explorerHandler.SetCoreCaller(handler.RawCoreCall)
 	explorerrpc.RegisterExplorerServiceHandler(rpcServer, explorerHandler)
 	mempoolrpc.RegisterMempoolServiceHandler(rpcServer, api.NewMempoolHandler(orch.ChainData().Mempool()))
+	rpc.RegisterAddressServiceHandler(rpcServer, api.NewAddressHandler(chainSource))
 
 	walletrpc.RegisterWalletManagerServiceHandler(rpcServer, walletHandler)
 

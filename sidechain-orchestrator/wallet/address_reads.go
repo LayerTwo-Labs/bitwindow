@@ -176,3 +176,13 @@ func (e *WalletEngine) BroadcastRaw(ctx context.Context, txHex string) (string, 
 	}
 	return eb.BroadcastRaw(ctx, txHex)
 }
+
+// TxHexFrom gives the raw hex of txid from src. The error wraps ErrTxNotFound
+// only when every source answers that the chain holds no such transaction.
+func TxHexFrom(ctx context.Context, src ChainDataSource, txid string) (string, error) {
+	rawHex, err := src.TxHex(ctx, txid)
+	if err != nil {
+		return "", esploraTxError(err, txid)
+	}
+	return rawHex, nil
+}
