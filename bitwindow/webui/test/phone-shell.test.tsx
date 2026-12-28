@@ -235,6 +235,18 @@ describe('phone tab bar', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
+  it('opens the node panel in a column beside the page, and closes it on a second click', async () => {
+    renderShell('/', false);
+    const pill = await screen.findByRole('button', { name: 'Node' });
+    fireEvent.click(pill);
+    const column = screen.getByRole('complementary', { name: 'Node panel' });
+    expect(within(column).getByRole('region', { name: 'Node' })).toBeTruthy();
+    expect(column.previousElementSibling?.tagName).toBe('MAIN');
+    expect(screen.getByText('page')).toBeTruthy();
+    fireEvent.click(pill);
+    expect(screen.queryByRole('complementary', { name: 'Node panel' })).toBeNull();
+  });
+
   it('stays on a page that is not a tab, under the chain picker, and leaves the title to the page', async () => {
     renderShell('/utxos', true);
     await screen.findByRole('navigation', { name: 'Tabs' });

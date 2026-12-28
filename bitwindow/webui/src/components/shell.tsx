@@ -12,6 +12,7 @@ import {
   ActionSheet,
   ChainPickerButton,
   ChainPickerSheet,
+  NodeColumn,
   type NodeState,
   nodeState,
   PlainWalletAvatar,
@@ -25,7 +26,7 @@ import {
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
-import { InlineError, Menu } from '@/components/ui';
+import { cx, InlineError, Menu } from '@/components/ui';
 import { WalletAvatar } from '@/components/settings-wallet';
 import {
   ChangePasswordPanel,
@@ -130,6 +131,7 @@ export function ModernLayout({
   const [search, setSearch] = useState(false);
   const [picker, setPicker] = useState(false);
   const [walletSheet, setWalletSheet] = useState(false);
+  const [node, setNode] = useState(false);
   const walletMenu = (
     <Menu
       align="right"
@@ -146,12 +148,24 @@ export function ModernLayout({
         ) : phone ? (
           <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={() => setPicker(true)} />
         ) : (
-          <TopBar state={state} wallet={walletMenu} onSearch={() => setSearch(true)} />
+          <TopBar
+            state={state}
+            wallet={walletMenu}
+            nodeOpen={node}
+            onNode={() => setNode(!node)}
+            onSearch={() => setSearch(true)}
+          />
         )}
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:px-6 sm:pt-0">
+        <div className="relative flex min-h-0 flex-1">
+          <main
+            className={cx(
+              'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:px-6 sm:pt-0',
+              node && !phone && 'sm:pr-4',
+            )}
+          >
             {children}
           </main>
+          {node && !phone && <NodeColumn onClose={() => setNode(false)} />}
           {phone && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent" />
           )}

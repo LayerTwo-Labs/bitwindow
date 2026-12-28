@@ -338,33 +338,49 @@ export function NodeFacts({ onLeave }: { onLeave: () => void }) {
   return <NodeSheet onLeave={onLeave} />;
 }
 
-/** The state of the node as a pill. A click opens the node panel at the right of the page. */
-function NodePill({ state }: { state: NodeState }) {
-  const [open, setOpen] = useState(false);
+/** The state of the node as a pill. A click opens or closes the node panel at the right of the page. */
+function NodePill({ state, open, onClick }: { state: NodeState; open: boolean; onClick: () => void }) {
   return (
-    <div className="relative min-w-0">
-      <button
-        type="button"
-        aria-label="Node"
-        aria-expanded={open}
-        title={state.text}
-        className="flex h-11 max-w-[220px] items-center gap-2 rounded-full bg-surface px-4 text-[16px]"
-        onClick={() => setOpen(!open)}
-      >
-        <StatusDot tone={state.tone} />
-        <span className="truncate">{state.text}</span>
-      </button>
-      {open && (
-        <div className="fixed top-[76px] right-4 bottom-4 z-50 flex w-[clamp(384px,calc((100vw-16px)/3),480px)] max-w-[calc(100vw-32px)] flex-col [&>section]:shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
-          <NodePanel onClose={() => setOpen(false)} />
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      aria-label="Node"
+      aria-expanded={open}
+      title={state.text}
+      className="flex h-11 max-w-[220px] min-w-0 items-center gap-2 rounded-full bg-surface px-4 text-[16px]"
+      onClick={onClick}
+    >
+      <StatusDot tone={state.tone} />
+      <span className="truncate">{state.text}</span>
+    </button>
+  );
+}
+
+/** The node panel in the column at the right of a desktop page. */
+export function NodeColumn({ onClose }: { onClose: () => void }) {
+  return (
+    <aside
+      aria-label="Node panel"
+      className="flex max-h-full w-[calc(clamp(384px,calc((100%-40px)/3),480px)+24px)] shrink-0 flex-col self-start pr-6 pb-6"
+    >
+      <NodePanel onClose={onClose} />
+    </aside>
   );
 }
 
 /** The bar over a desktop page: Search at the left, the node, notifications, settings and the wallet at the right. */
-export function TopBar({ state, wallet, onSearch }: { state: NodeState; wallet: ReactNode; onSearch: () => void }) {
+export function TopBar({
+  state,
+  wallet,
+  nodeOpen,
+  onNode,
+  onSearch,
+}: {
+  state: NodeState;
+  wallet: ReactNode;
+  nodeOpen: boolean;
+  onNode: () => void;
+  onSearch: () => void;
+}) {
   const router = useRouter();
   return (
     <header className="flex h-[76px] shrink-0 items-center gap-4 px-6">
@@ -372,7 +388,7 @@ export function TopBar({ state, wallet, onSearch }: { state: NodeState; wallet: 
         <SearchField onClick={onSearch} />
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-2">
-        <NodePill state={state} />
+        <NodePill state={state} open={nodeOpen} onClick={onNode} />
         {!publicMode && <NotificationBell />}
         <RoundButton label="Settings" onClick={() => router.push('/settings')}>
           <GearIcon size={18} />
