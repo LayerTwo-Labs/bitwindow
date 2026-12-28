@@ -8,7 +8,7 @@ import { Dialog } from '@/components/dialog';
 import { CopyIcon, TrashIcon, WarningCircleIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { useNotifyTx } from '@/components/notifications';
-import { QrCode } from '@/components/receive';
+import { QrCode } from '@/components/modern/qr';
 import { SendReceiveTabs } from '@/components/send';
 import {
   AmountBlock,

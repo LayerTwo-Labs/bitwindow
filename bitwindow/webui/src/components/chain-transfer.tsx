@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { QrCode } from '@/components/receive';
+import { QrCode } from '@/components/modern/qr';
 import { AmountBlock, Button, copyText, DetailGroup, DetailLine, FieldLabel, InlineError, MaxButton, SidePanel, TextInput } from '@/components/ui';
 import type { ChainApi } from '@/lib/chain-api';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
