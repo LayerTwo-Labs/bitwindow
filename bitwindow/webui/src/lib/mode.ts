@@ -35,6 +35,11 @@ export const publicMode = appMode === 'public';
 /** The pages of public mode. The others need a wallet or a node on the server. */
 const publicPaths = new Set([
   '/',
+  '/wallet',
+  '/wallet/generate',
+  '/wallet/paste-seed',
+  '/send',
+  '/receive',
   '/sidechains',
   '/chain',
   '/explorer',
@@ -56,4 +61,15 @@ export const publicChains = new Set(['thunder']);
 
 export function chainInMode(name: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicChains.has(name);
+}
+
+/** An action of the wallet setup and the wallet menu. */
+export type WalletAction = 'create' | 'generate' | 'pasteSeed' | 'importDescriptor' | 'encryption';
+
+/** The browser wallet makes wallets from a seed phrase only, and has no password. */
+const publicWalletActions = new Set<WalletAction>(['generate', 'pasteSeed']);
+
+/** True when the wallet action exists in mode. */
+export function walletActionInMode(action: WalletAction, mode: AppMode = appMode): boolean {
+  return mode === 'node' || publicWalletActions.has(action);
 }

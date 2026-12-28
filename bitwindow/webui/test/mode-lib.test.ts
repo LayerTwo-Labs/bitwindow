@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageInMode, parseMode } from '@/lib/mode';
+import { pageInMode, parseMode, walletActionInMode } from '@/lib/mode';
 
 describe('pageInMode', () => {
   it('keeps every page in node mode', () => {
@@ -7,11 +7,24 @@ describe('pageInMode', () => {
     expect(pageInMode('/send', 'node')).toBe(true);
   });
 
-  it('leaves out the pages that sign with the node wallet in public mode', () => {
-    for (const path of ['/wallet', '/send', '/receive', '/message-signer']) {
-      expect(pageInMode(path, 'public')).toBe(false);
+  it('keeps the browser wallet pages and leaves out the node-only pages in public mode', () => {
+    for (const path of ['/wallet', '/wallet/generate', '/wallet/paste-seed', '/send', '/receive', '/explorer']) {
+      expect(pageInMode(path, 'public')).toBe(true);
     }
-    expect(pageInMode('/explorer', 'public')).toBe(true);
+    expect(pageInMode('/message-signer', 'public')).toBe(false);
+  });
+});
+
+describe('walletActionInMode', () => {
+  it('allows every wallet action in node mode and only new seeds in public mode', () => {
+    for (const action of ['create', 'generate', 'pasteSeed', 'importDescriptor', 'encryption'] as const) {
+      expect(walletActionInMode(action, 'node')).toBe(true);
+    }
+    expect(walletActionInMode('generate', 'public')).toBe(true);
+    expect(walletActionInMode('pasteSeed', 'public')).toBe(true);
+    for (const action of ['create', 'importDescriptor', 'encryption'] as const) {
+      expect(walletActionInMode(action, 'public')).toBe(false);
+    }
   });
 });
 
