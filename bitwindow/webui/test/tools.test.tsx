@@ -74,7 +74,7 @@ describe('hash calculator', () => {
 
   it('shows HMAC rows with a key', () => {
     render(<HashCalculator />);
-    fireEvent.click(within(screen.getByRole('switch', { name: 'HMAC' })).getByRole('button'));
+    fireEvent.click(screen.getByRole('switch', { name: 'HMAC' }));
     fireEvent.change(screen.getByPlaceholderText('Enter text to hash'), { target: { value: 'what do ya want for nothing?' } });
     fireEvent.change(screen.getByPlaceholderText('Enter key text'), { target: { value: 'Jefe' } });
     expect(screen.getByText(shortId('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843', 12))).toBeTruthy();

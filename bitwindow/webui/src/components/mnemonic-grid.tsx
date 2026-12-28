@@ -40,7 +40,7 @@ export function MnemonicGrid({
       {Array.from({ length: count }, (_, n) => n).map((i) => (
         <div
           key={`cell-${i}`}
-          className="flex min-h-11 min-w-0 items-center gap-2 rounded-[14px] bg-canvas px-3 py-1 text-[16px] leading-[1.25] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60"
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-[14px] bg-canvas px-3 py-1 text-[16px] leading-[1.25]"
         >
           <span className="shrink-0 text-ink-2">{i + 1}</span>
           {fields ? (

@@ -5,7 +5,7 @@ import { errorText } from '@/components/l1-overview';
 import { CopyRow, Mono, useCopy } from '@/components/modern/copy';
 import { Field, Fields } from '@/components/modern/field';
 import { MenuButton, Panel, ToolPage } from '@/components/modern/page';
-import { Card, CardError, GroupTitle, PillTabs, RoundButton, Row, SwitchRow } from '@/components/modern/parts';
+import { Card, CardError, GroupTitle, PillTabs, RoundButton, Row, Toggle } from '@/components/modern/parts';
 import { shortId } from '@/lib/format';
 import { flipBytes, type HashRow, hashRows, hmacRows, inputError } from '@/lib/hash-calculator';
 
@@ -101,7 +101,17 @@ export function HashCalculator() {
             onChange={setInput}
             placeholder={hex ? 'Enter hex without spaces or 0x prefix' : 'Enter text to hash'}
           />
-          <SwitchRow title="HMAC" value={useHmac} onChange={setUseHmac} />
+          <button
+            type="button"
+            role="switch"
+            aria-checked={useHmac}
+            aria-label="HMAC"
+            onClick={() => setUseHmac(!useHmac)}
+            className="flex items-center gap-3 rounded-[12px] py-1 text-left text-[16px] leading-[1.25]"
+          >
+            <span className="flex-1">HMAC</span>
+            <Toggle on={useHmac} />
+          </button>
           {useHmac && <Field value={key} onChange={setKey} placeholder={hex ? 'Enter key hex' : 'Enter key text'} />}
           <CardError error={error || pasteError} />
         </Fields>

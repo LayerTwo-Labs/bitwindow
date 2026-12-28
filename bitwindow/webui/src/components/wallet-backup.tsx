@@ -72,7 +72,7 @@ function EntropyField({
   };
   const text = 'px-4 py-3.5 text-[16px] leading-[1.35] break-all whitespace-pre-wrap';
   return (
-    <div className="relative h-[94px] rounded-[14px] bg-canvas focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60">
+    <div className="relative h-[94px] rounded-[14px] bg-canvas">
       <div ref={mirror} aria-hidden="true" className={cx('pointer-events-none absolute inset-0 overflow-hidden', text)}>
         <span>{os}</span>
         <span className="text-accent">{value.slice(os.length)}</span>
