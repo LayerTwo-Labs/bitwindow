@@ -22,6 +22,7 @@ import {
   parseVoterAddresses,
   parseVotes,
 } from '@/lib/truthcoin';
+import { parseChannels } from '@/lib/truthcoin-channels';
 
 /** The query key of a Truthcoin read. A new Truthcoin block refreshes every one. */
 export const truthcoinKey = (...rest: unknown[]) => [...keys.chain('truthcoin'), ...rest];
@@ -262,5 +263,14 @@ export function useAutoReveal() {
   return useQuery({
     queryKey: truthcoinKey('autoReveal'),
     queryFn: async () => (await orchestrator.getBallotAutoReveal({})).enabled,
+  });
+}
+
+/** The channels of this wallet. */
+export function useChannelList() {
+  const client = useTruthcoin();
+  return useQuery({
+    queryKey: truthcoinKey('channels'),
+    queryFn: async () => parseChannels((await client.channelListMine({})).resultJson),
   });
 }

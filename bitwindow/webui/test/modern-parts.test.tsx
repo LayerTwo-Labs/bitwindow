@@ -10,6 +10,7 @@ import {
   BigValue,
   Button,
   ChoiceRow,
+  PillTabs,
   plainError,
   Row,
   shortOutput,
@@ -248,5 +249,19 @@ describe('modern page', () => {
     expect(copy).toHaveBeenCalledOnce();
     rerender(<Qr data={null} error="no address" />);
     expect(screen.getByText('No address')).toBeTruthy();
+  });
+});
+
+describe('PillTabs', () => {
+  it('names each tab by its label one time', () => {
+    const onChange = vi.fn();
+    const tabs = [
+      { id: 'send', label: 'Send' },
+      { id: 'receive', label: 'Receive' },
+    ] as const;
+    render(<PillTabs tabs={tabs} selected="send" onChange={onChange} />);
+    expect(screen.getByRole('tab', { name: 'Send' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Receive' }));
+    expect(onChange).toHaveBeenCalledWith('receive');
   });
 });

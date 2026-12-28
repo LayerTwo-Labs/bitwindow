@@ -2,10 +2,13 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { WarningAlert } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
-import { Button, copyText, DetailGroup, DetailLine, FieldLabel, InlineError, TextInput } from '@/components/ui';
+import { PasswordField } from '@/components/modern/field';
+import { Panel } from '@/components/modern/page';
+import { Button, CardError, Done, FormError, ValueRow } from '@/components/modern/parts';
+import { GreyText } from '@/components/modern/trade';
+import { copyText } from '@/components/ui';
+import { shortId } from '@/lib/format';
 import { truthcoinKey, useTruthcoin } from '@/lib/truthcoin-queries';
 
 const keyPattern = /^[0-9a-fA-F]{64}$/;
@@ -26,7 +29,7 @@ export function privateKeyProblem(text: string): string | null {
 }
 
 /** Imports one raw private key into the wallet, and shows its address. */
-export function ImportKeyDialog({ onClose }: { onClose: () => void }) {
+export function ImportKeyPanel({ onClose }: { onClose: () => void }) {
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
@@ -35,9 +38,6 @@ export function ImportKeyDialog({ onClose }: { onClose: () => void }) {
   const [address, setAddress] = useState<string | null>(null);
   const valid = keyPattern.test(key.trim());
   const submit = async () => {
-    if (!valid) {
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
@@ -58,60 +58,43 @@ export function ImportKeyDialog({ onClose }: { onClose: () => void }) {
   };
   if (address) {
     return (
-      <Dialog
-        title="Key imported"
-        subtitle="The wallet now signs for this address. Its coins and Votecoin show after the next block."
-        onClose={onClose}
-        onSubmit={onClose}
-        className="w-[480px]"
-      >
-        <DetailGroup>
-          <DetailLine label="Address" value={<span className="font-mono break-all">{address}</span>} />
-        </DetailGroup>
-        <InlineError>{error}</InlineError>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => void copyText(address)}>
-            Copy address
-          </Button>
-          <Button onClick={onClose}>Done</Button>
-        </div>
-      </Dialog>
+      <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+        <Done title="Key Imported" address={address}>
+          <GreyText>The wallet now signs for this address. Its coins and Votecoin show after the next block.</GreyText>
+          <ValueRow label="Address" value={shortId(address)} title={address} onClick={() => void copyText(address)} />
+          <CardError error={error} />
+        </Done>
+      </Panel>
     );
   }
   return (
-    <Dialog
-      title="Import private key"
-      subtitle="Add one raw key to this wallet, such as the key of a genesis Votecoin holder."
+    <Panel
+      title="Import Private Key"
       onClose={onClose}
-      onSubmit={() => void submit()}
-      closable={!busy}
-      className="w-[480px]"
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Import Key" loading={busy} onClick={valid ? () => void submit() : null} />
+        </>
+      }
     >
-      <div>
-        <FieldLabel htmlFor="truthcoin-private-key">Private key</FieldLabel>
-        <TextInput
-          id="truthcoin-private-key"
-          type="password"
-          autoComplete="off"
+      <GreyText>Add one raw key to this wallet, such as the key of a genesis Votecoin holder.</GreyText>
+      <div className="pt-2">
+        <PasswordField
+          label="Private Key"
           placeholder="64 hex characters"
+          autoComplete="off"
           value={key}
-          onChange={(e) => {
-            setKey(e.target.value);
+          error={privateKeyProblem(key)}
+          onChange={(text) => {
+            setKey(text);
             setError(null);
           }}
         />
       </div>
-      <InlineError>{privateKeyProblem(key)}</InlineError>
-      <WarningAlert>Your seed phrase does not back up this key. Keep the key itself safe. A wallet restored from the seed alone loses this address.</WarningAlert>
-      <InlineError>{error}</InlineError>
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={busy} disabled={!valid}>
-          Import key
-        </Button>
-      </div>
-    </Dialog>
+      <p className="line-clamp-3 pt-4 text-[16px] leading-[1.25] font-medium">Your Seed Phrase Does Not Back Up This Key</p>
+      <GreyText>Keep the key itself safe. A wallet restored from the seed alone loses this address.</GreyText>
+    </Panel>
   );
 }

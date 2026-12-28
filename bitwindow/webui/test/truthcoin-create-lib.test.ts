@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseSlots } from '@/lib/truthcoin';
 import {
   type CreateForm,
+  canAddDecision,
   canCreate,
   dimensionsJson,
   draftError,
@@ -12,6 +13,7 @@ import {
   marketOutcomeCount,
   type NewDecisionDraft,
   newDraft,
+  outcomeError,
   parseInitialLiquidity,
   parseOpenPeriods,
   periodLabel,
@@ -54,8 +56,8 @@ describe('draftError', () => {
   });
 
   it('needs 2 category labels', () => {
-    expect(draftError(draft({ header: 'Q', type: 'category', optionLabels: 'Red, ' }))).toBe('Write 2 or more option labels.');
-    expect(draftError(draft({ header: 'Q', type: 'category', optionLabels: 'Red, Green' }))).toBeNull();
+    expect(draftError(draft({ header: 'Q', type: 'category', optionLabels: ['Red', ' '] }))).toBe('Write 2 or more option labels.');
+    expect(draftError(draft({ header: 'Q', type: 'category', optionLabels: ['Red', 'Green'] }))).toBeNull();
   });
 });
 
@@ -71,7 +73,7 @@ describe('isBlank', () => {
     expect(isBlank(draft())).toBe(true);
     expect(isBlank(draft({ type: 'scaled', option0Label: 'x' }))).toBe(true);
     expect(isBlank(draft({ type: 'scaled', max: '10' }))).toBe(false);
-    expect(isBlank(draft({ type: 'category', optionLabels: 'a' }))).toBe(false);
+    expect(isBlank(draft({ type: 'category', optionLabels: ['a', ''] }))).toBe(false);
   });
 });
 
@@ -93,7 +95,7 @@ describe('toDimension', () => {
       max: 100,
       increment: 5,
     });
-    expect(toDimension(draft({ header: 'Q', type: 'category', optionLabels: 'Red, Green ,Blue' }))).toEqual({
+    expect(toDimension(draft({ header: 'Q', type: 'category', optionLabels: ['Red', ' Green ', 'Blue'] }))).toEqual({
       type: 'new',
       period_index: 5,
       decision_type: 'category',
@@ -118,9 +120,16 @@ describe('market totals', () => {
   );
 
   it('multiplies the outcomes of each dimension', () => {
-    expect(draftOutcomeCount(draft({ type: 'category', optionLabels: 'a,b,c,d' }))).toBe(4);
+    expect(draftOutcomeCount(draft({ type: 'category', optionLabels: ['a', 'b', 'c', 'd'] }))).toBe(4);
     expect(marketOutcomeCount(['00aa'], slots, [draft({ header: 'Q' })])).toBe(6);
     expect(marketOutcomeCount([], slots, [draft()])).toBe(1);
+  });
+
+  it('caps the outcomes at 256', () => {
+    expect(outcomeError(256)).toBeNull();
+    expect(outcomeError(512)).toBe('A market holds at most 256 outcomes. This one has 512.');
+    expect(canAddDecision(128)).toBe(true);
+    expect(canAddDecision(129)).toBe(false);
   });
 
   it('adds the cheapest claim price of each new decision', () => {
@@ -145,7 +154,7 @@ describe('canCreate', () => {
   it('takes a full form', () => {
     expect(canCreate(base)).toBe(true);
     expect(subsidySats(base)).toBe(100000);
-    expect(previewMeta(base)).toBe('1 decision  ·  fee 0.5%');
+    expect(previewMeta(base)).toBe('1 decision · fee 0.5%');
   });
 
   it('refuses a missing part', () => {

@@ -43,7 +43,8 @@ export type NewDecisionDraft = {
   min: string;
   max: string;
   increment: string;
-  optionLabels: string;
+  /** One text for each option of a category decision. */
+  optionLabels: string[];
 };
 
 const defaultMin = '0';
@@ -61,15 +62,12 @@ export function newDraft(key: number, periodIndex: number | null): NewDecisionDr
     min: defaultMin,
     max: defaultMax,
     increment: defaultIncrement,
-    optionLabels: '',
+    optionLabels: ['', ''],
   };
 }
 
 export function categoryLabels(draft: NewDecisionDraft): string[] {
-  return draft.optionLabels
-    .split(',')
-    .map((label) => label.trim())
-    .filter((label) => label !== '');
+  return draft.optionLabels.map((label) => label.trim()).filter((label) => label !== '');
 }
 
 /** A card the author did not touch adds no dimension. Only the fields of the picked type count. */
@@ -83,7 +81,7 @@ export function isBlank(draft: NewDecisionDraft): boolean {
     case 'scaled':
       return draft.min.trim() === defaultMin && draft.max.trim() === defaultMax && draft.increment.trim() === defaultIncrement;
     case 'category':
-      return draft.optionLabels.trim() === '';
+      return categoryLabels(draft).length === 0;
   }
 }
 
@@ -202,6 +200,18 @@ export function marketOutcomeCount(existingIds: string[], slots: Slot[], drafts:
   return count;
 }
 
+/** The most outcomes that the node takes for one market. */
+export const maxOutcomes = 256;
+
+export function outcomeError(count: number): string | null {
+  return count > maxOutcomes ? `A market holds at most ${maxOutcomes} outcomes. This one has ${count}.` : null;
+}
+
+/** One more decision at least doubles the outcomes. */
+export function canAddDecision(count: number): boolean {
+  return count * 2 <= maxOutcomes;
+}
+
 export type LiquidityMethod = 'initial' | 'beta';
 
 /** The answer of calculate_initial_liquidity. */
@@ -261,15 +271,15 @@ export function canCreate(form: CreateForm): boolean {
   return parseFeePercent(form.tradingFee) > 0;
 }
 
-/** "1 decision  ·  β 7.0  ·  fee 0.5%". */
+/** "1 decision · β 7.0 · fee 0.5%". */
 export function previewMeta(form: CreateForm): string {
   const count = form.existingIds.length + usedDrafts(form.drafts).length;
-  const parts = [count === 0 ? 'no decision yet' : count === 1 ? '1 decision' : `${count} decisions`];
+  const parts = [count === 0 ? 'No decision yet' : count === 1 ? '1 decision' : `${count} decisions`];
   if (form.method === 'beta') {
     parts.push(`β ${form.beta}`);
   }
   parts.push(`fee ${form.tradingFee}%`);
-  return parts.join('  ·  ');
+  return parts.join(' · ');
 }
 
 /** Sats that the author pays into the market maker. Beta mode knows it only after the calculation. */

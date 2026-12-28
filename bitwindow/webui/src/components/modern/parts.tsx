@@ -570,7 +570,9 @@ export function PillTabs<T extends string>({
             )}
           >
             {/* Each tab keeps the width of its bold label, so no tab moves when the selection changes. */}
-            <span className="invisible col-start-1 row-start-1 font-medium">{tab.label}</span>
+            <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">
+              {tab.label}
+            </span>
             <span className={cx('col-start-1 row-start-1', on && 'font-medium')}>{tab.label}</span>
           </button>
         );
