@@ -19,8 +19,8 @@ import {
   WalletIcon,
 } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { NewBlockButton } from '@/components/mining-regtest';
-import { useMenuEntries, useNetworkFacts } from '@/components/more';
+import { useMenuEntries } from '@/components/more';
+import { NodePanel, NodeSheet } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
 import { Button, cx, StatusDot } from '@/components/ui';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -28,9 +28,7 @@ import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
-import { usePrice } from '@/lib/overview-queries';
 import { otherChainRow } from '@/lib/phone-shell';
-import { barPrice } from '@/lib/price';
 import { useDownloadsStream, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -336,42 +334,12 @@ function SearchField({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** The USD price of the coin, such as "ECX $18.21". Null while no price is known. */
-function usePriceText(): string | null {
-  const { price, symbol } = usePrice();
-  return barPrice(price, symbol);
+/** The node rows in the sheet of a phone. onLeave closes the sheet before a row opens a page. */
+export function NodeFacts({ onLeave }: { onLeave: () => void }) {
+  return <NodeSheet onLeave={onLeave} />;
 }
 
-/** The facts of the node: its state, the network, the block heights, the price and the regtest miner. */
-export function NodeFacts({ state }: { state: NodeState }) {
-  const facts = useNetworkFacts();
-  const price = usePriceText();
-  return (
-    <div className="flex flex-col gap-2 text-[14px]">
-      <div className="flex items-center gap-2">
-        <StatusDot tone={state.tone} />
-        <span className="font-semibold">{state.text}</span>
-      </div>
-      {facts.map((f) => (
-        <div key={f.label} className="flex justify-between gap-6">
-          <span className="text-ink-2">{f.label}</span>
-          <span className="text-right [overflow-wrap:anywhere]">{f.value}</span>
-        </div>
-      ))}
-      {price && (
-        <div className="flex justify-between gap-6">
-          <span className="text-ink-2">Price</span>
-          <span>{price}</span>
-        </div>
-      )}
-      <div className="flex justify-end empty:hidden">
-        <NewBlockButton />
-      </div>
-    </div>
-  );
-}
-
-/** The state of the node as a pill. A click opens the node facts. */
+/** The state of the node as a pill. A click opens the node panel at the right of the page. */
 function NodePill({ state }: { state: NodeState }) {
   const [open, setOpen] = useState(false);
   return (
@@ -388,21 +356,9 @@ function NodePill({ state }: { state: NodeState }) {
         <span className="truncate">{state.text}</span>
       </button>
       {open && (
-        <>
-          <button
-            type="button"
-            aria-label="Close node panel"
-            className="fixed inset-0 z-20 cursor-default"
-            onClick={() => setOpen(false)}
-          />
-          <div
-            role="dialog"
-            aria-label="Node"
-            className="absolute top-full right-0 z-30 mt-2 w-[300px] rounded-[20px] bg-surface p-5 shadow-[0_6px_24px_rgba(0,0,0,0.10)]"
-          >
-            <NodeFacts state={state} />
-          </div>
-        </>
+        <div className="fixed top-[76px] right-4 bottom-4 z-50 flex w-[clamp(384px,calc((100vw-16px)/3),480px)] max-w-[calc(100vw-32px)] flex-col [&>section]:shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
+          <NodePanel onClose={() => setOpen(false)} />
+        </div>
       )}
     </div>
   );
@@ -679,9 +635,14 @@ export function ChainPickerSheet({
         closeNode();
         onClose();
       }}>
-        {() => (
+        {(close) => (
           <div className="px-3 pb-3">
-            <NodeFacts state={state} />
+            <NodeFacts
+              onLeave={() => {
+                close();
+                onClose();
+              }}
+            />
           </div>
         )}
       </BottomSheet>
