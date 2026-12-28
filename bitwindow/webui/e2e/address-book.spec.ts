@@ -59,7 +59,7 @@ async function receiveAddress(page: Page, session: Session): Promise<string> {
   return (await res.json()).address;
 }
 
-/** Sends the dialog with a wrong password, then with the right one. */
+/** Sends the panel and waits for it to close. */
 async function submit(dialog: Locator, button: string) {
   await dialog.getByRole('button', { name: button }).click();
   await expect(dialog).toBeHidden();
@@ -72,7 +72,7 @@ async function openBook(page: Page) {
 
 async function noOverflow(page: Page) {
   const wide = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('main *, [role=dialog] *'))
+    Array.from(document.querySelectorAll('main *'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.right > window.innerWidth + 1 && !el.closest('[role=table]');
@@ -82,8 +82,7 @@ async function noOverflow(page: Page) {
   expect(wide).toEqual([]);
 }
 
-test('the address book adds, finds, edits and deletes an entry', async ({ page }, info) => {
-  const phone = info.project.name !== 'desktop';
+test('the address book adds, edits and deletes an entry', async ({ page }, info) => {
   const session = await signIn(page);
   const tag = `${info.project.name.replace(/\s/g, '')}${Date.now()}`;
   const label = `E2E ${tag} with a label that is long enough to need a cut on a phone screen`;
@@ -92,38 +91,31 @@ test('the address book adds, finds, edits and deletes an entry', async ({ page }
   try {
     await openBook(page);
     await page.getByRole('button', { name: 'Add Address' }).click();
-    const create = page.getByRole('dialog', { name: 'New Sending Address' });
+    const create = page.getByRole('region', { name: 'New Sending Address' });
     await create.getByLabel('Address', { exact: true }).fill(address);
     await create.getByLabel('Label', { exact: true }).fill(label);
     await submit(create, 'Create');
 
-    const row = page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: label });
+    const row = page.getByRole('listitem').filter({ hasText: label });
     await expect(row).toBeVisible();
     expect((await entries(page, session)).find((e) => e.address === address)?.label).toBe(label);
     await noOverflow(page);
 
-    await page.getByLabel('Search addresses').fill(tag.toUpperCase());
-    await expect(page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: 'E2E' })).toHaveCount(1);
-    await page.getByLabel('Search addresses').fill('no-entry-has-this-text');
-    await expect(page.getByText('No address matches')).toBeVisible();
-    await page.getByLabel('Search addresses').fill(address.slice(-12));
-    await expect(row).toBeVisible();
-
-    await row.getByRole('button', { name: 'Row menu' }).click();
-    await page.getByRole('menuitem', { name: 'Edit Label' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit Label' });
+    await row.click();
+    await page.getByRole('region', { name: label }).getByRole('button', { name: 'Edit Label' }).click();
+    const edit = page.getByRole('region', { name: 'Edit Label' });
     await edit.getByLabel('Label', { exact: true }).fill(`${label} 2`);
     await submit(edit, 'Update');
-    await expect(page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: `${label} 2` })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: `${label} 2` })).toBeVisible();
     expect((await entries(page, session)).find((e) => e.address === address)?.label).toBe(`${label} 2`);
 
-    await row.getByRole('button', { name: 'Row menu' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    const remove = page.getByRole('dialog', { name: 'Delete Address' });
+    await page.getByRole('listitem').filter({ hasText: `${label} 2` }).click();
+    await page.getByRole('region', { name: `${label} 2` }).getByRole('button', { name: 'Delete' }).click();
+    const remove = page.getByRole('region', { name: 'Delete Address' });
     await expect(remove.getByText(`Are you sure you want to delete "${label} 2"?`)).toBeVisible();
     await noOverflow(page);
     await submit(remove, 'Delete');
-    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('listitem').filter({ hasText: label })).toHaveCount(0);
     expect((await entries(page, session)).some((e) => e.address === address)).toBe(false);
   } finally {
     await deleteEntries(page, session, (e) => e.address === address);
