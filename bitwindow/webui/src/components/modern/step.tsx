@@ -5,7 +5,7 @@ import { InSheet, Scrim } from '@/components/modern/page';
 import { DoneMark, FormError, RoundButton } from '@/components/modern/parts';
 import { cx } from '@/components/ui';
 
-/** One step of a setup: a card in the middle of the page, with its buttons at the foot. A panel opens at its right. */
+/** One step of a setup: a card in the middle of the page, or the whole screen of a phone, with its buttons at the foot. A panel opens at its right. */
 export function Step({
   title,
   text,
@@ -38,11 +38,11 @@ export function Step({
 }) {
   const foot = buttons !== undefined || error;
   return (
-    <div className="@container flex min-h-0 flex-1 items-start gap-4">
-      <div className="flex min-h-full min-w-0 flex-1 items-center justify-center sm:py-4">
+    <div className="@container flex min-h-0 flex-1 items-start gap-4 max-sm:fixed max-sm:inset-0 max-sm:z-30 max-sm:bg-surface max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]">
+      <div className="flex min-h-full min-w-0 flex-1 items-center justify-center max-sm:h-full sm:py-4">
         <section
           aria-label={title}
-          className="flex max-h-[calc(100dvh-100px)] w-full max-w-[480px] flex-col overflow-hidden rounded-[20px] bg-surface max-sm:min-h-full max-sm:rounded-none"
+          className="flex w-full max-w-[480px] flex-col overflow-hidden rounded-[20px] bg-surface max-sm:h-full max-sm:max-w-none max-sm:rounded-none sm:max-h-[calc(100dvh-100px)]"
         >
           {onBack || actions ? (
             <div className="flex shrink-0 items-center gap-2 px-5 pt-2 sm:px-6 sm:pt-6">

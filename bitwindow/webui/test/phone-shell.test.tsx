@@ -297,6 +297,18 @@ describe('phone chain picker', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chains' })).toBeNull());
   });
 
+  it('offers the new wallet actions for a wallet with no encryption', async () => {
+    renderShell('/', false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Wallets' }));
+    const menu = await screen.findByRole('menu');
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Encrypt Wallet' })).toBeTruthy());
+    const items = within(menu).getAllByRole('menuitem').map((i) => i.textContent);
+    expect(items).toEqual(
+      expect.arrayContaining(['Create new wallet', 'Generate wallet', 'Paste seed phrase', 'Import descriptor']),
+    );
+    expect(items).not.toContain('Lock Wallet');
+  });
+
   it('opens the wallet list from the wallet row', async () => {
     renderShell('/', true);
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
