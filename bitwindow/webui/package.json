@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
-    "gen": "buf generate"
+    "gen": "buf generate",
+    "wasm": "bash thunder-wasm/build.sh"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0",
