@@ -117,21 +117,28 @@ function renderPage(opts: { refuseExplore?: boolean } = {}) {
 }
 
 function openExplorer() {
-  return screen.findByRole('table', { name: 'Derived Addresses' });
+  return screen.findByRole('region', { name: 'Seed' });
 }
 
-const mnemonicInput = () => screen.getByLabelText('Mnemonic Seed') as HTMLInputElement;
-const pathInput = () => screen.getByLabelText('Derivation Path') as HTMLInputElement;
+const mnemonicInput = () => screen.getByLabelText<HTMLInputElement>('Mnemonic Seed');
+const pathInput = () => screen.getByLabelText<HTMLInputElement>('Derivation Path');
+const seedPanel = () => screen.getByRole('region', { name: 'Seed' });
 
-async function pick(item: string) {
+async function pick(item: 'Use Wallet' | 'Random') {
   await waitFor(() => expect(client?.getQueryData(['wallets'])).toBeTruthy());
-  fireEvent.click(screen.getByRole('button', { name: 'Mnemonic Seed menu' }));
+  fireEvent.click(within(seedPanel()).getByRole('button', { name: item }));
+}
+
+function menu(item: string) {
+  fireEvent.click(within(seedPanel()).getByRole('button', { name: 'More actions' }));
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 }
 
 function bodyRows() {
-  return within(screen.getByRole('table', { name: 'Derived Addresses' })).getAllByRole('row').slice(1);
+  return within(screen.getByRole('list', { name: 'Derived Addresses' })).getAllByRole('listitem');
 }
+
+const pageText = (page: number, count: number) => `Page ${page} · ${count} address${count === 1 ? '' : 'es'}`;
 
 describe('HD Wallet Explorer', () => {
   it('opens with the default path and no keys', async () => {
@@ -153,16 +160,17 @@ describe('HD Wallet Explorer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Derive Addresses' }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     expect(fake.explores[1]).toMatchObject({ walletId: 'w1', mnemonic: '', basePath: "m/84'/1'/0'/0", startIndex: 0, count: 20 });
-    expect(screen.getByText('20 address(es)')).toBeTruthy();
+    expect(screen.getByText(pageText(1, 20))).toBeTruthy();
     const first = bodyRows()[0];
     expect(within(first).getByText("m/84'/1'/0'/0/0")).toBeTruthy();
-    expect(within(first).getByText('bcrt1q0…xxxxxxx')).toBeTruthy();
-    expect(within(first).getByText('Yes')).toBeTruthy();
-    expect(within(first).getByText('0.0015,0000')).toBeTruthy();
-    expect(screen.queryByRole('columnheader', { name: 'Private Key (WIF)' })).toBeNull();
+    expect(within(first).getByText('bcrt1q…xxxxxx')).toBeTruthy();
+    expect(within(first).getByText('Used')).toBeTruthy();
+    expect(within(first).getByText(/0\.0015,0000/)).toBeTruthy();
+    expect(within(bodyRows()[1]).getByText('Not used')).toBeTruthy();
+    expect(screen.queryByText(wif(0), { exact: false })).toBeNull();
     expect(screen.queryByText(seedHex)).toBeNull();
     expect(screen.queryByText(xprv)).toBeNull();
-    expect(screen.getAllByText('••••••••••••••••••••••••••••••••')).toHaveLength(2);
+    expect(within(seedPanel()).getAllByText('••••••')).toHaveLength(2);
     expect(screen.getByText('tpubMASTER')).toBeTruthy();
     expect(screen.getByText('PM8TJcode')).toBeTruthy();
 
@@ -170,8 +178,14 @@ describe('HD Wallet Explorer', () => {
     expect(screen.getByText(seedHex)).toBeTruthy();
     expect(mnemonicInput().type).toBe('text');
     fireEvent.click(screen.getByRole('button', { name: 'Show Private Keys' }));
-    expect(screen.getByRole('columnheader', { name: 'Private Key (WIF)' })).toBeTruthy();
-    expect(within(bodyRows()[3]).getByText(wif(3))).toBeTruthy();
+    expect(within(bodyRows()[3]).getByText(new RegExp(wif(3)))).toBeTruthy();
+
+    fireEvent.click(within(bodyRows()[3]).getByRole('button'));
+    const panel = screen.getByRole('region', { name: "m/84'/1'/0'/0/3" });
+    expect(within(panel).getByText(`bcrt1q0003${'x'.repeat(34)}`)).toBeTruthy();
+    expect(within(panel).getByText(wif(3))).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Hide Private Keys' }));
+    expect(within(panel).getByText('••••••')).toBeTruthy();
   });
 
   it('derives a pasted mnemonic, pages, and drops keys when the path changes', async () => {
@@ -182,20 +196,19 @@ describe('HD Wallet Explorer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Derive Addresses' }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
     expect(fake.explores[0]).toMatchObject({ mnemonic: pastedWords, walletId: '', basePath: "m/84'/1'/1'/0", startIndex: 0 });
-    expect(screen.getByRole('columnheader', { name: 'Private Key (WIF)' })).toBeTruthy();
-    expect(screen.queryByRole('columnheader', { name: 'Used' })).toBeNull();
-    expect(within(bodyRows()[0]).getByText('••••••••••••')).toBeTruthy();
+    expect(screen.queryByText('Used')).toBeNull();
+    expect(screen.queryByText('Not used')).toBeNull();
     expect(screen.getByRole('button', { name: 'Prev' })).toHaveProperty('disabled', true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText('Page 2');
+    await screen.findByText(pageText(2, 20));
     expect(fake.explores[1]).toMatchObject({ startIndex: 20, count: 20 });
     expect(within(bodyRows()[0]).getByText("m/84'/1'/1'/0/20")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Prev' }));
-    await screen.findByText('Page 1');
+    await screen.findByText(pageText(1, 20));
 
     fireEvent.change(pathInput(), { target: { value: "m/84'/1'/2'/0" } });
-    expect(screen.getByText('0 address(es)')).toBeTruthy();
+    expect(screen.getByText(pageText(1, 0))).toBeTruthy();
     expect(screen.queryByText(xprv)).toBeNull();
     expect(screen.queryByText('tpubMASTER')).toBeNull();
   });
@@ -212,14 +225,14 @@ describe('HD Wallet Explorer', () => {
     fireEvent.change(mnemonicInput(), { target: { value: pastedWords } });
     fireEvent.click(screen.getByRole('button', { name: 'Derive Addresses' }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy XPRIV' }));
-    expect(await screen.findByText('XPRIV copied to clipboard')).toBeTruthy();
-    await pick('Copy');
-    expect(await screen.findByText('Mnemonic copied to clipboard')).toBeTruthy();
-    fireEvent.click(within(bodyRows()[1]).getByRole('button', { name: 'Row menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Address' }));
-    expect(await screen.findByText('Address copied to clipboard')).toBeTruthy();
-    expect(copied).toEqual([xprv, pastedWords, `bcrt1q0001${'x'.repeat(34)}`]);
+    fireEvent.click(within(seedPanel()).getByRole('button', { name: /^XPRIV/ }));
+    await waitFor(() => expect(copied).toEqual([xprv]));
+    menu('Copy');
+    await waitFor(() => expect(copied).toEqual([xprv, pastedWords]));
+    fireEvent.click(within(bodyRows()[1]).getByRole('button'));
+    const panel = screen.getByRole('region', { name: "m/84'/1'/0'/0/1" });
+    fireEvent.click(within(panel).getByRole('button', { name: /^Address/ }));
+    await waitFor(() => expect(copied).toEqual([xprv, pastedWords, `bcrt1q0001${'x'.repeat(34)}`]));
   });
 
   it('fills a random mnemonic and clears it', async () => {
@@ -227,7 +240,7 @@ describe('HD Wallet Explorer', () => {
     await openExplorer();
     await pick('Random');
     await waitFor(() => expect(mnemonicInput().value).toBe(pastedWords));
-    await pick('Clear');
+    menu('Clear');
     expect(mnemonicInput().value).toBe('');
   });
 
@@ -251,8 +264,8 @@ describe('HD Wallet Explorer', () => {
     await openExplorer();
     fireEvent.change(mnemonicInput(), { target: { value: pastedWords } });
     fireEvent.click(screen.getByRole('button', { name: 'Derive Addresses' }));
-    expect(await screen.findByText('Error deriving keys: wallet is locked')).toBeTruthy();
-    expect(screen.queryAllByRole('row')).toHaveLength(1);
+    expect(await screen.findByText(/^Error deriving keys: wallet is locked$/i)).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Derived Addresses' })).toBeNull();
   });
 
   it('forgets the seed and the keys when the user leaves', async () => {
@@ -292,6 +305,6 @@ describe('HD Wallet Explorer', () => {
     fake.active = 'w2';
     await act(() => client?.invalidateQueries({ queryKey: ['wallets'] }));
     await waitFor(() => expect(mnemonicInput().value).toBe(''));
-    expect(screen.getByText('0 address(es)')).toBeTruthy();
+    expect(screen.getByText(pageText(1, 0))).toBeTruthy();
   });
 });

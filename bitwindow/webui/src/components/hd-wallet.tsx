@@ -1,30 +1,31 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { DataTable, type Column } from '@/components/data-table';
-import { CopyIcon } from '@/components/icons';
+import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { Button, Card, DotsMenu, FieldLabel, IconButton, InlineError, TextInput, copyText, cx } from '@/components/ui';
+import { useCopy } from '@/components/modern/copy-row';
+import { Field, FieldButton, Fields } from '@/components/modern/field';
+import { ListCard, Panel, ToolPage } from '@/components/modern/page';
+import { Amount, Button, CardError, Empty, GroupTitle, Link, RoundButton, Row, ValueRow } from '@/components/modern/parts';
+import { useWide } from '@/components/modern/wide';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { formatCoin } from '@/lib/format';
+import { middleEllipsis } from '@/lib/explorer';
+import { formatCoin, shortId } from '@/lib/format';
 import {
-  chainPath,
   defaultDerivationPath,
-  displayKey,
   entriesPerPage,
   type HdEntry,
-  keyPreviewLength,
   keyRows,
   type MasterKeys,
   masterKeys,
-  middleCut,
   noKeys,
   toEntries,
   withoutUse,
 } from '@/lib/hd-wallet';
-import { useBalance, useNetwork, useWallets } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
+import { useBalance, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+
+const dots = '••••••';
 
 type Shown = { mnemonic: string; path: string };
 
@@ -44,7 +45,9 @@ export function HdWalletPage() {
   const [tracksKeys, setTracksKeys] = useState(false);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const { copy, error: copyError } = useCopy();
+  const [wideRef, wide] = useWide<HTMLDivElement>();
   const [hideSecrets, setHideSecrets] = useState(true);
   const [hidePrivateKeys, setHidePrivateKeys] = useState(true);
   const [walletId, setWalletId] = useState<string | null>(null);
@@ -190,13 +193,6 @@ export function HdWalletPage() {
     void explore(next ? page + 1 : page - 1);
   };
 
-  const copy = (text: string, done: string) => {
-    copyText(text).then(
-      () => setNotice(done),
-      (err: unknown) => setNotice(errorText(err)),
-    );
-  };
-
   const lastActive = useRef(activeId);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs only on a wallet switch
   useEffect(() => {
@@ -232,295 +228,126 @@ export function HdWalletPage() {
   const rows = keyRows(keys);
   const canGoPrevious = page > 0 && entries.length > 0;
   const canGoNext = entries.length > 0;
-  const noticeLine = notice && (
-    <div role="status" className="text-[13px] text-ink-2">
-      {notice}
+  const togglePrivateKeys = () => setHidePrivateKeys(!hidePrivateKeys);
+  const privateKeysLabel = hidePrivateKeys ? 'Show Private Keys' : 'Hide Private Keys';
+  const balanceText = (e: HdEntry) => (e.balanceSats === null ? '—' : formatCoin(e.balanceSats, network.ticker.symbol));
+
+  const pages = (
+    <div className="flex shrink-0 items-center gap-2.5">
+      <Link label="Prev" onClick={canGoPrevious ? () => changePage(false) : null} />
+      <span className="text-[14px] whitespace-nowrap text-ink-2">
+        {`Page ${page + 1} · ${entries.length} address${entries.length === 1 ? '' : 'es'}`}
+      </span>
+      <Link label="Next" onClick={canGoNext ? () => changePage(true) : null} />
     </div>
   );
 
-  const mnemonicField = (
-    <TextInput
-      aria-label="Mnemonic Seed"
-      type={hideSecrets ? 'password' : 'text'}
-      placeholder="Enter mnemonic seed phrase"
-      autoCapitalize="none"
-      autoCorrect="off"
-      value={mnemonic}
-      onChange={(e) => changeInputs(e.target.value, typedPath)}
-    />
-  );
-  const pathField = (
-    <TextInput
-      id="hd-path"
-      aria-label="Derivation Path"
-      placeholder={defaultPath}
-      autoCapitalize="none"
-      autoCorrect="off"
-      value={path}
-      onChange={(e) => changeInputs(mnemonic, e.target.value)}
-    />
-  );
-  const deriveButton = (
-    <Button disabled={!canDerive} onClick={deriveAddresses} className="shrink-0">
-      Derive Addresses
-    </Button>
-  );
-  const showHide = hideSecrets ? 'Show' : 'Hide';
-
-  const small = phone ? 'h-8 px-3 text-[13px]' : undefined;
-  const pager = (
-    <>
-      <Button variant={phone ? 'secondary' : 'ghost'} className={small} onClick={() => setHidePrivateKeys(!hidePrivateKeys)}>
-        {hidePrivateKeys ? 'Show Private Keys' : 'Hide Private Keys'}
-      </Button>
-      <div className={cx('flex items-center gap-2', phone ? 'ml-auto' : 'ml-2')}>
-        <Button variant={phone ? 'secondary' : 'ghost'} className={small} disabled={!canGoPrevious} onClick={() => changePage(false)}>
-          Prev
-        </Button>
-        <span className="text-[13px] whitespace-nowrap">{`Page ${page + 1}`}</span>
-        <Button variant={phone ? 'secondary' : 'ghost'} className={small} disabled={!canGoNext} onClick={() => changePage(true)}>
-          Next
-        </Button>
-      </div>
-    </>
-  );
-
-  const table = (
-    <AddressTable
-      entries={entries}
-      hidePrivateKeys={hidePrivateKeys}
-      showWalletUse={tracksKeys}
-      phone={phone}
-      onCopy={(text, label) => copy(text, `${label} copied to clipboard`)}
-    />
+  const seed = (
+    <Panel
+      title="Seed"
+      onClose={null}
+      menu={
+        hasMnemonic
+          ? [
+              { label: 'Copy', onSelect: () => copy(mnemonic) },
+              { label: 'Clear', onSelect: clearAll },
+            ]
+          : undefined
+      }
+      footer={<Button label="Derive Addresses" onClick={canDerive ? deriveAddresses : null} />}
+    >
+      <Fields>
+        <Field
+          label="Mnemonic Seed"
+          value={mnemonic}
+          onChange={(text) => changeInputs(text, typedPath)}
+          placeholder="Enter mnemonic seed phrase"
+          type={hideSecrets ? 'password' : 'text'}
+          trailing={
+            <FieldButton icon={hideSecrets ? 'eye' : 'eyeOff'} label={hideSecrets ? 'Show' : 'Hide'} onClick={() => setHideSecrets(!hideSecrets)} />
+          }
+        />
+        <Field
+          label="Derivation Path"
+          value={path}
+          onChange={(text) => changeInputs(mnemonic, text)}
+          placeholder={defaultPath}
+        />
+      </Fields>
+      <CardError error={error ?? copyError} />
+      <div className="h-2" />
+      {rows.map((row) => (
+        <ValueRow
+          key={row.label}
+          label={row.label}
+          value={row.value === '' ? '—' : row.secret ? (hideSecrets ? dots : row.value) : middleEllipsis(row.value, 7)}
+          title={row.secret ? undefined : row.value}
+          onClick={row.value === '' ? undefined : () => copy(row.value)}
+        />
+      ))}
+      <GroupTitle>Other Actions</GroupTitle>
+      <Row icon="wallet" title="Use Wallet" onClick={() => void loadWalletMnemonic()} />
+      <Row icon="refreshCw" title="Random" onClick={() => void generateRandomMnemonic()} />
+    </Panel>
   );
 
-  const addresses = (
-    <Card className={cx('flex min-w-0 flex-col', !phone && 'min-h-0 flex-1')}>
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-[16px] font-semibold">Derived Addresses</h2>
-          <p className="text-[12px] text-ink-2">{`${entries.length} address(es)`}</p>
-        </div>
-        {!phone && <div className="flex items-center gap-2">{pager}</div>}
-      </div>
-      {phone && <div className="flex flex-wrap items-center gap-2 px-4 pb-2">{pager}</div>}
-      {table}
-    </Card>
-  );
-
-  if (phone) {
-    return (
-      <div className="flex flex-col gap-4">
-        <Card className="flex min-w-0 flex-col gap-3 p-4">
-          <h2 className="sr-only">HD Wallet Explorer</h2>
-          <InlineError>{error}</InlineError>
-          <div className="text-[13px]">Mnemonic Seed</div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => void loadWalletMnemonic()}>
-              Use Wallet
-            </Button>
-            <Button variant="secondary" onClick={() => void generateRandomMnemonic()}>
-              Random
-            </Button>
-          </div>
-          {mnemonicField}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={!hasMnemonic} onClick={() => copy(mnemonic, 'Mnemonic copied to clipboard')}>
-              Copy
-            </Button>
-            <Button variant="secondary" disabled={!hasMnemonic} onClick={clearAll}>
-              Clear
-            </Button>
-            <Button variant="secondary" onClick={() => setHideSecrets(!hideSecrets)}>
-              {showHide}
-            </Button>
-          </div>
-          <div className="flex items-end gap-3">
-            <div className="min-w-0 flex-1">
-              <FieldLabel htmlFor="hd-path">Derivation Path</FieldLabel>
-              {pathField}
-            </div>
-            {deriveButton}
-          </div>
-          {noticeLine}
-          <div className="flex flex-col divide-y divide-line">
-            {rows.map((row) => (
-              <KeyLine
-                key={row.label}
-                label={row.label}
-                value={displayKey(row.value, row.secret, hideSecrets)}
-                action={
-                  <Button
-                    variant="ghost"
-                    className="h-7 px-2"
-                    disabled={row.value === ''}
-                    onClick={() => copy(row.value, `${row.label} copied to clipboard`)}
-                  >
-                    Copy
-                  </Button>
-                }
-              />
-            ))}
-          </div>
-        </Card>
-        {addresses}
-      </div>
+  const open = selected === null ? null : (entries.find((e) => e.path === selected) ?? null);
+  const panel =
+    selected === null ? undefined : open === null ? (
+      <Panel title={selected} onClose={() => setSelected(null)}>
+        <Empty>Not on this page</Empty>
+      </Panel>
+    ) : (
+      <Panel title={open.path} onClose={() => setSelected(null)} menu={[{ label: 'Copy Path', onSelect: () => copy(open.path) }]}>
+        <ValueRow label="Address" value={open.address} onClick={() => copy(open.address)} />
+        {tracksKeys && (
+          <>
+            <ValueRow label="Used" value={open.used === null ? '—' : open.used ? 'Yes' : 'No'} />
+            <ValueRow label="Balance" value={balanceText(open)} />
+          </>
+        )}
+        <ValueRow label="Public Key" value={open.publicKey} onClick={() => copy(open.publicKey)} />
+        <ValueRow
+          label="Private Key (WIF)"
+          value={hidePrivateKeys ? dots : open.privateKey}
+          onClick={hidePrivateKeys ? undefined : () => copy(open.privateKey)}
+        />
+        <CardError error={copyError} />
+        <GroupTitle>Other Actions</GroupTitle>
+        <Row icon={hidePrivateKeys ? 'eye' : 'eyeOff'} title={privateKeysLabel} onClick={togglePrivateKeys} />
+      </Panel>
     );
-  }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      {addresses}
-      <Card className="flex w-full shrink-0 flex-col overflow-hidden md:w-[480px]">
-        <h2 className="px-4 pt-4 pb-3 text-[16px] font-semibold">HD Wallet Explorer</h2>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
-          <InlineError>{error}</InlineError>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 text-[13px] font-semibold">Mnemonic Seed</div>
-            <Button variant="secondary" className="h-8" onClick={() => setHideSecrets(!hideSecrets)}>
-              {showHide}
-            </Button>
-            <DotsMenu
-              label="Mnemonic Seed menu"
-              items={[
-                { label: 'Use Wallet', onSelect: () => void loadWalletMnemonic() },
-                { label: 'Random', onSelect: () => void generateRandomMnemonic() },
-                ...(hasMnemonic
-                  ? [
-                      { label: 'Copy', onSelect: () => copy(mnemonic, 'Mnemonic copied to clipboard') },
-                      { label: 'Clear', onSelect: clearAll },
-                    ]
-                  : []),
-              ]}
+    <div ref={wideRef} className="flex min-h-0 flex-1 flex-col">
+      <ToolPage
+        title="HD Wallet Explorer"
+        actions={<RoundButton icon={hidePrivateKeys ? 'eye' : 'eyeOff'} label={privateKeysLabel} onClick={togglePrivateKeys} />}
+        side={wide ? seed : undefined}
+        panel={panel}
+      >
+        {!wide && seed}
+        <ListCard
+          title="Derived Addresses"
+          trailing={phone ? undefined : pages}
+          top={phone ? pages : undefined}
+          empty="Enter a mnemonic and derivation path to derive addresses"
+        >
+          {entries.map((e) => (
+            <Row
+              key={e.path}
+              icon="wallet"
+              title={e.path}
+              subtitle={[shortId(e.address, 6), ...(hidePrivateKeys ? [] : [e.privateKey])].join(' · ')}
+              trailing={
+                tracksKeys ? <Amount value={balanceText(e)} detail={e.used === null ? '' : e.used ? 'Used' : 'Not used'} /> : undefined
+              }
+              chevron
+              onClick={() => setSelected(e.path === selected ? null : e.path)}
             />
-          </div>
-          {mnemonicField}
-          <label htmlFor="hd-path" className="text-[13px] font-semibold">
-            Derivation Path
-          </label>
-          {pathField}
-          {deriveButton}
-          {noticeLine}
-          <div className="flex flex-col gap-[13px] rounded-control bg-chip px-3 py-[13px]">
-            {rows.map((row) => (
-              <KeyLine
-                key={row.label}
-                label={`${row.label}:`}
-                value={displayKey(row.value, row.secret, hideSecrets)}
-                action={
-                  row.value === '' ? null : (
-                    <IconButton
-                      label={`Copy ${row.label}`}
-                      onClick={() => copy(row.value, `${row.label} copied to clipboard`)}
-                    >
-                      <CopyIcon size={14} />
-                    </IconButton>
-                  )
-                }
-              />
-            ))}
-          </div>
-        </div>
-      </Card>
+          ))}
+        </ListCard>
+      </ToolPage>
     </div>
-  );
-}
-
-function KeyLine({ label, value, action }: { label: string; value: string; action: ReactNode }) {
-  return (
-    <div className="flex items-start gap-2 py-1.5 text-[13px] leading-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="font-semibold">{label}</div>
-        <div className="font-mono break-all text-ink-2">{value}</div>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-/** The width of text in the 13 px monospace font. */
-function monoWidth(chars: number): number {
-  return Math.ceil(chars * 7.8) + 2;
-}
-
-function AddressTable({
-  entries,
-  hidePrivateKeys,
-  showWalletUse,
-  phone,
-  onCopy,
-}: {
-  entries: HdEntry[];
-  hidePrivateKeys: boolean;
-  showWalletUse: boolean;
-  phone: boolean;
-  onCopy: (text: string, label: string) => void;
-}) {
-  const showPrivateKeys = !showWalletUse || !hidePrivateKeys;
-  const mono = (text: string, title?: string) => (
-    <span className="font-mono" title={title}>
-      {text}
-    </span>
-  );
-  const shownPath = (e: HdEntry) => (phone ? chainPath(e.path) : e.path);
-  const balanceText = (e: HdEntry) => (e.balanceSats === null ? '—' : formatCoin(e.balanceSats));
-  const longest = (text: (e: HdEntry) => string) => Math.max(4, ...entries.map((e) => text(e).length));
-  const cutWidth = monoWidth(middleCut('x'.repeat(64)).length);
-  const path: Column<HdEntry> = {
-    key: 'path',
-    label: 'Path',
-    width: `${monoWidth(longest(shownPath))}px`,
-    cell: (e) => mono(shownPath(e), e.path),
-  };
-  const address: Column<HdEntry> = {
-    key: 'address',
-    label: 'Address',
-    width: phone ? 'minmax(0,1fr)' : `minmax(${cutWidth}px,1fr)`,
-    cell: (e) => mono(middleCut(e.address), e.address),
-  };
-  const used: Column<HdEntry> = {
-    key: 'used',
-    label: 'Used',
-    width: '50px',
-    cell: (e) => (e.used === null ? '—' : e.used ? 'Yes' : 'No'),
-  };
-  const balance: Column<HdEntry> = {
-    key: 'balance',
-    label: 'Balance',
-    width: `${monoWidth(longest(balanceText))}px`,
-    cell: (e) => mono(balanceText(e)),
-  };
-  const publicKey: Column<HdEntry> = {
-    key: 'publicKey',
-    label: 'Public Key',
-    width: `minmax(${cutWidth}px,1fr)`,
-    cell: (e) => mono(middleCut(e.publicKey), e.publicKey),
-  };
-  const privateKey: Column<HdEntry> = {
-    key: 'privateKey',
-    label: 'Private Key (WIF)',
-    width: `${monoWidth(keyPreviewLength + 1)}px`,
-    cell: (e) => mono(hidePrivateKeys ? '•'.repeat(keyPreviewLength) : e.privateKey),
-  };
-  const columns = phone
-    ? [path, address, ...(hidePrivateKeys ? (showWalletUse ? [balance] : []) : [privateKey])]
-    : [path, address, ...(showWalletUse ? [used, balance] : []), publicKey, ...(showPrivateKeys ? [privateKey] : [])];
-  return (
-    <DataTable
-      label="Derived Addresses"
-      columns={columns}
-      rows={entries}
-      rowId={(e) => e.path}
-      empty="Enter a mnemonic and derivation path to derive addresses"
-      menu={(e) => [
-        { label: 'Copy Path', onSelect: () => onCopy(e.path, 'Path') },
-        { label: 'Copy Address', onSelect: () => onCopy(e.address, 'Address') },
-        { label: 'Copy Public Key', onSelect: () => onCopy(e.publicKey, 'Public Key') },
-        ...(hidePrivateKeys ? [] : [{ label: 'Copy Private Key (WIF)', onSelect: () => onCopy(e.privateKey, 'Private Key (WIF)') }]),
-      ]}
-      fit={phone}
-      className={phone ? 'flex-none' : undefined}
-    />
   );
 }
