@@ -24,6 +24,7 @@ import {
 import { Choices, TradeConfirm, CountField, GreyText, MessageCard, noValue } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
 import { PriceChart } from '@/components/truthcoin-chart';
+import { useTruthcoinOpen } from '@/components/truthcoin-more';
 import { marketScale, useCoinText } from '@/components/truthcoin-parts';
 import { copyText, cx } from '@/components/ui';
 import { formatClock, formatDay, formatSubunits, shortAddress, shortId } from '@/lib/format';
@@ -123,10 +124,11 @@ function initialSelection(market: Market, initialOutcome: number | null): Select
 export function MarketDetail({ marketId, initialOutcome }: { marketId: string; initialOutcome: number | null }) {
   const queryClient = useQueryClient();
   const market = useMarket(marketId);
+  const openPage = useTruthcoinOpen();
   const refresh = () => void queryClient.invalidateQueries({ queryKey: truthcoinKey() });
   if (market.isPending) {
     return (
-      <ToolPage title="Market">
+      <ToolPage title="Market" onBack={() => openPage('markets')}>
         <Card>
           <SkeletonRows label="Market loads" />
         </Card>
@@ -135,7 +137,7 @@ export function MarketDetail({ marketId, initialOutcome }: { marketId: string; i
   }
   if (!market.data) {
     return (
-      <ToolPage title="Market">
+      <ToolPage title="Market" onBack={() => openPage('markets')}>
         <MessageCard
           text={market.error ? errorText(market.error) : 'Market not found'}
           error
@@ -150,6 +152,8 @@ export function MarketDetail({ marketId, initialOutcome }: { marketId: string; i
 
 function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; initialOutcome: number | null; onRefresh: () => void }) {
   const phone = usePhone();
+  const openPage = useTruthcoinOpen();
+  const coin = useCoinText();
   const [selection, setSelection] = useState<Selection>(() => initialSelection(market, initialOutcome));
   const [panel, setPanel] = useState<MarketPanel>(() => (!phone || initialOutcome !== null ? 'trade' : null));
   const [mode, setMode] = useState<TradeMode>('buy');
@@ -198,6 +202,8 @@ function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; ini
   return (
     <ToolPage
       title={market.title}
+      titleLines={3}
+      onBack={() => openPage('markets')}
       actions={
         <MenuButton
           icon="menu"
@@ -234,7 +240,7 @@ function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; ini
             <ChoiceRow
               key={o.index}
               title={o.label}
-              subtitle={`Volume ${formatCount(o.volumeSats)}`}
+              subtitle={`Volume ${coin(o.volumeSats)}`}
               value={formatChance(o.price)}
               selected={selected?.index === o.index}
               onClick={() => {

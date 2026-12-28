@@ -24,6 +24,7 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { TradeConfirm, GreyText, MessageCard, noValue, plural } from '@/components/modern/trade';
+import { useTruthcoinOpen } from '@/components/truthcoin-more';
 import { copyText, cx } from '@/components/ui';
 import { formatSubunits, groupThousands, shortAddress } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
@@ -120,6 +121,7 @@ async function pasted(): Promise<string> {
 
 /** Channels: trade the shares of one market with one other party, off chain. */
 export function Channels() {
+  const openPage = useTruthcoinOpen();
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const phone = usePhone();
@@ -573,6 +575,7 @@ export function Channels() {
   return (
     <ToolPage
       title="Channels"
+      onBack={() => openPage('more')}
       actions={
         <>
           <RoundButton icon="plus" label="Open Channel" onClick={() => setView({ kind: 'open' })} />

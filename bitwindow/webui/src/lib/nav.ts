@@ -10,6 +10,13 @@ export type ShellPage = 'home' | 'activity' | 'more';
 
 export type NavLink = { id: ShellPage; label: string; href: string };
 
+const chainsWithMore = ['truthcoin'];
+
+/** The More page of a sidechain: its own when it has pages of its own, else the More page of L1. */
+export function chainMorePath(chain: string): string {
+  return chainsWithMore.includes(chain) ? `${chainPath(chain)}&tab=more` : morePath;
+}
+
 /** The pages of a chain in the side nav and the phone tab bar. The chain is "" for L1. */
 export function chainPages(chain: string): NavLink[] {
   if (chain === '') {
@@ -21,7 +28,7 @@ export function chainPages(chain: string): NavLink[] {
   }
   return [
     { id: 'home', label: 'Home', href: chainPath(chain) },
-    { id: 'more', label: 'More', href: morePath },
+    { id: 'more', label: 'More', href: chainMorePath(chain) },
   ];
 }
 
@@ -30,9 +37,11 @@ export type NavPlace = { chain: string; drivechain: boolean; page: ShellPage | n
 
 const homePaths = ['/send', '/receive'];
 
+/** view is the tab parameter of a sidechain page, else the view parameter. Every page of a sidechain but Home is under More. */
 export function navPlace(path: string, chainName: string, view: string | null): NavPlace {
   if (path === '/chain') {
-    return { chain: chainName, drivechain: false, page: 'home' };
+    const more = view !== null && chainsWithMore.includes(chainName);
+    return { chain: chainName, drivechain: false, page: more ? 'more' : 'home' };
   }
   if (path === drivechainPath && view === 'starters') {
     return { chain: '', drivechain: false, page: 'more' };

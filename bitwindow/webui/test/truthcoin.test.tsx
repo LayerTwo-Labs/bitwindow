@@ -1,12 +1,17 @@
+import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
+import { TruthcoinMore } from '@/components/truthcoin-more';
 import { Portfolio } from '@/components/truthcoin-portfolio';
 import { SendVotecoinPanel } from '@/components/truthcoin-voting';
-import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
+import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
@@ -114,6 +119,37 @@ async function confirm(title: string, fail = false) {
   return panel;
 }
 
+function Running({ running, children }: { running: boolean; children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() => queryClient.setQueryData(keys.binaries, [create(BinaryStatusMsgSchema, { name: 'truthcoin', running })]));
+  return children;
+}
+
+describe('TruthcoinMore', () => {
+  it('lists the Truthcoin pages and opens one', async () => {
+    renderWith(
+      <Running running>
+        <TruthcoinMore />
+      </Running>,
+    );
+    const group = await screen.findByRole('region', { name: 'Truthcoin' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Markets', 'Portfolio', 'Voting', 'Channels']);
+    fireEvent.click(within(group).getByRole('button', { name: 'Voting' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=voting');
+  });
+
+  it('opens no page while the node is stopped', async () => {
+    renderWith(
+      <Running running={false}>
+        <TruthcoinMore />
+      </Running>,
+    );
+    const group = await screen.findByRole('region', { name: 'Truthcoin' });
+    fireEvent.click(within(group).getByText('Markets'));
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
 describe('MarketExplorer', () => {
   it('shows the market row with its price and opens the market', async () => {
     renderWith(<MarketExplorer />);
@@ -121,6 +157,17 @@ describe('MarketExplorer', () => {
     const row = await within(list).findByRole('button', { name: /Will it rain\?.*65%.*Yes/ });
     fireEvent.click(row);
     expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=markets&market=m1');
+  });
+
+  it('opens the row menu on a right click and buys an outcome', async () => {
+    renderWith(<MarketExplorer />);
+    const list = await screen.findByRole('list', { name: 'Open Markets' });
+    const row = await within(list).findByRole('button', { name: /Will it rain\?.*65%.*Yes/ });
+    fireEvent.contextMenu(row);
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Buy Yes', 'Buy No', 'Trade']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Buy No' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=markets&market=m1&outcome=0');
   });
 
   it('shows a message when no market matches the search', async () => {

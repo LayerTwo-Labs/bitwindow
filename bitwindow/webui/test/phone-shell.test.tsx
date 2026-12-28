@@ -146,6 +146,9 @@ describe('nav lib', () => {
     expect(navPlace('/sidechains', '', 'starters')).toEqual({ chain: '', drivechain: false, page: 'more' });
     expect(navPlace('/sidechains', '', 'activity')).toEqual({ chain: '', drivechain: true, page: null });
     expect(navPlace('/addresses', '', null)).toEqual({ chain: '', drivechain: false, page: 'more' });
+    expect(navPlace('/chain', 'truthcoin', null)).toEqual({ chain: 'truthcoin', drivechain: false, page: 'home' });
+    expect(navPlace('/chain', 'truthcoin', 'markets')).toEqual({ chain: 'truthcoin', drivechain: false, page: 'more' });
+    expect(navPlace('/chain', 'truthcoin', 'more')).toEqual({ chain: 'truthcoin', drivechain: false, page: 'more' });
   });
 
   it('sends the back button to the page that opens the page', () => {
@@ -164,6 +167,10 @@ describe('nav lib', () => {
     expect(chainPages('thunder').map((t) => [t.label, t.href])).toEqual([
       ['Home', '/chain?name=thunder'],
       ['More', '/more'],
+    ]);
+    expect(chainPages('truthcoin').map((t) => [t.label, t.href])).toEqual([
+      ['Home', '/chain?name=truthcoin'],
+      ['More', '/chain?name=truthcoin&tab=more'],
     ]);
   });
 

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, isValidElement, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Field } from '@/components/modern/field';
-import { CardError, CardHead, Empty, FilterPill, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
+import { CardError, CardHead, Empty, FilterPill, type Lines, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
 import { cx, Menu } from '@/components/ui';
 import { historyDepth } from '@/lib/history-depth';
 import { backPath } from '@/lib/nav';
@@ -181,7 +181,9 @@ export function Panel({
 /** A tool page: a head with a back button, the title and round buttons, then cards. Panels open beside it. */
 export function ToolPage({
   title,
+  titleLines,
   back = true,
+  onBack,
   actions,
   search,
   filter,
@@ -193,8 +195,12 @@ export function ToolPage({
   children,
 }: {
   title: string;
+  /** The most lines of the title. One line shrinks to fit. */
+  titleLines?: Lines;
   /** False for a tab page, which has no way back. */
   back?: boolean;
+  /** Where the back button goes. Null goes back in the history. */
+  onBack?: () => void;
   /** Round buttons at the right of the title. */
   actions?: ReactNode;
   search?: Search;
@@ -210,13 +216,14 @@ export function ToolPage({
   phonePage?: boolean;
   children: ReactNode;
 }) {
-  const onBack = useBack();
+  const historyBack = useBack();
   const [searching, setSearching] = useState(search !== undefined && search.query !== '');
   return (
     <Columns side={side} panel={panel} phonePage={phonePage}>
       <PageHead
         title={title}
-        onBack={back ? onBack : undefined}
+        titleLines={titleLines}
+        onBack={back ? (onBack ?? historyBack) : undefined}
         actions={
           <>
             {search && (

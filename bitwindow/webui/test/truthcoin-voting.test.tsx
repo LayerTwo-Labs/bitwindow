@@ -7,8 +7,9 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
 
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/chain',
   useSearchParams: () => new URLSearchParams('name=truthcoin&tab=voting'),
 }));
@@ -112,6 +113,13 @@ async function answer(question: string, label: string) {
 }
 
 describe('Voting', () => {
+  it('opens the vote simulator from Other Actions', async () => {
+    renderVoting();
+    const actions = await screen.findByText('Other Actions');
+    fireEvent.click(within(actions.closest('section') ?? document.body).getByRole('button', { name: 'Vote Simulator' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=simulator');
+  });
+
   it('seals a ballot that answers every decision, as the picked voter', async () => {
     const calls = renderVoting();
     expect(await screen.findByText('Decisions in Period 4')).toBeTruthy();

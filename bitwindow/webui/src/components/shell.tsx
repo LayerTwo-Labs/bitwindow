@@ -120,7 +120,7 @@ export function ModernLayout({
 }) {
   const params = useSearchParams();
   const chainName = path === '/chain' ? (params.get('name') ?? '') : '';
-  const place = navPlace(path, chainName, params.get('view'));
+  const place = navPlace(path, chainName, params.get(path === '/chain' ? 'tab' : 'view'));
   const phone = usePhone();
   const pushed = phone && phonePushed(path, params.get('view'));
   useTrackHistory(path);

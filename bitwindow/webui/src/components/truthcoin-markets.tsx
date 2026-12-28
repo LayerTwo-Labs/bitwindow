@@ -8,6 +8,7 @@ import { ListCard, type MenuItem, type Pill, ToolPage } from '@/components/moder
 import { Amount, Card, Row } from '@/components/modern/parts';
 import { MessageCard, plural } from '@/components/modern/trade';
 import { CoinAmount, marketScale, useCoinText } from '@/components/truthcoin-parts';
+import { Menu } from '@/components/ui';
 import { useNow } from '@/lib/network-queries';
 import {
   availableTags,
@@ -18,6 +19,7 @@ import {
   formatScaleValue,
   leadOutcome,
   type Market,
+  marketMenuItems,
   type MarketFilter,
   type MarketSort,
   type MarketSummary,
@@ -77,7 +79,7 @@ export function MarketExplorer() {
   const tags = availableTags(details.values());
   const hasFilter = filter.state !== null || filter.tag !== null || filter.search !== '';
   const traded = all.reduce((sum, m) => sum + m.volumeSats, 0);
-  const open = (id: string) => router.push(truthcoinPath('markets', { id }));
+  const open = (id: string, outcome?: number) => router.push(truthcoinPath('markets', { id, outcome }));
   const refresh = () => void queryClient.invalidateQueries({ queryKey: truthcoinKey() });
   const create = () => router.push(truthcoinPath('create'));
   const countOf = (state: string) => all.filter((m) => m.state === state).length;
@@ -147,7 +149,7 @@ export function MarketExplorer() {
   return (
     <ToolPage
       title="Markets"
-      back={false}
+      onBack={() => router.push(truthcoinPath('more'))}
       search={{ query: filter.search, onQuery: (search) => setFilter({ ...filter, search }), placeholder: 'Search markets' }}
       filter={menu}
       pills={pills}
@@ -167,7 +169,7 @@ function MarketRow({
   market: MarketSummary;
   detail: Market | undefined;
   dayChange: number | null;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, outcome?: number) => void;
 }) {
   const coin = useCoinText();
   const lead = leadOutcome(sortedOutcomes(detail));
@@ -175,25 +177,38 @@ function MarketRow({
   const expected = lead && scale ? scaleValue(scale, lead.price) : null;
   const live = market.state === 'trading';
   return (
-    <Row
-      icon="scale"
-      title={market.title}
-      subtitle={[
-        ...(live ? [] : [stateNames[market.state]]),
-        `Volume ${coin(market.volumeSats)}`,
-        ...(dayChange !== null && Math.abs(dayChange) >= 1 ? [`${formatChange(dayChange)} today`] : []),
-        `${market.outcomeCount} outcomes`,
-        ...(detail?.tags.slice(0, 2) ?? []),
-      ].join(' · ')}
-      trailing={
-        lead === null ? undefined : expected !== null ? (
-          <Amount value={formatScaleValue(expected)} detail="expected" />
-        ) : (
-          <Amount value={formatChance(lead.price)} detail={lead.label} />
-        )
-      }
-      chevron
-      onClick={() => onOpen(market.marketId)}
+    <Menu
+      align="right"
+      items={marketMenuItems(market, detail, (outcome) => onOpen(market.marketId, outcome))}
+      trigger={(toggle) => (
+        <div
+          onContextMenu={(e) => {
+            e.preventDefault();
+            toggle();
+          }}
+        >
+          <Row
+            icon="scale"
+            title={market.title}
+            subtitle={[
+              ...(live ? [] : [stateNames[market.state]]),
+              `Volume ${coin(market.volumeSats)}`,
+              ...(dayChange !== null && Math.abs(dayChange) >= 1 ? [`${formatChange(dayChange)} today`] : []),
+              `${market.outcomeCount} outcomes`,
+              ...(detail?.tags.slice(0, 2) ?? []),
+            ].join(' · ')}
+            trailing={
+              lead === null ? undefined : expected !== null ? (
+                <Amount value={formatScaleValue(expected)} detail="expected" />
+              ) : (
+                <Amount value={formatChance(lead.price)} detail={lead.label} />
+              )
+            }
+            chevron
+            onClick={() => onOpen(market.marketId)}
+          />
+        </div>
+      )}
     />
   );
 }

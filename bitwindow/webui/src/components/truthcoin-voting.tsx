@@ -23,6 +23,7 @@ import {
 } from '@/components/modern/parts';
 import { TradeConfirm, CountField, GreyText, plural } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
+import { useTruthcoinOpen } from '@/components/truthcoin-more';
 import { copyText, Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useNow } from '@/lib/network-queries';
@@ -120,6 +121,7 @@ function revealProblem(err: unknown, periodId: number): { revealed: boolean; not
 
 /** The Voting page: the decisions of the period, the past ones, and the ballot beside them. */
 export function Voting() {
+  const openPage = useTruthcoinOpen();
   const queryClient = useQueryClient();
   const client = useTruthcoin();
   const orchestrator = useClient(OrchestratorService);
@@ -179,7 +181,7 @@ export function Voting() {
   const refreshButton = <RoundButton icon="refreshCw" label="Refresh" onClick={refresh} />;
   if (slot.isPending || (period.isPending && slot.data !== undefined)) {
     return (
-      <ToolPage title="Voting" actions={refreshButton}>
+      <ToolPage title="Voting" onBack={() => openPage('more')} actions={refreshButton}>
         <Card>
           <SkeletonRows label="Voting data loads" />
         </Card>
@@ -429,7 +431,7 @@ export function Voting() {
   const decisionsError = [pageError ? errorText(pageError) : null].filter(Boolean).join('\n') || null;
 
   return (
-    <ToolPage title="Voting" actions={refreshButton} panel={side}>
+    <ToolPage title="Voting" onBack={() => openPage('more')} actions={refreshButton} panel={side}>
       {revealPeriod && (
         <Card>
           <Row
@@ -511,6 +513,7 @@ export function Voting() {
       </ListCard>
       <Card title="Other Actions">
         <Row icon="arrowUp" title="Send Votecoin" onClick={() => setPanel({ kind: 'send' })} />
+        <Row icon="scale" title="Vote Simulator" onClick={() => openPage('simulator')} />
       </Card>
     </ToolPage>
   );

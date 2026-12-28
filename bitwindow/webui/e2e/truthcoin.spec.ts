@@ -37,30 +37,34 @@ async function confirm(page: Page, title: string | RegExp, toast: string) {
   await expect(page.getByText(toast).first()).toBeVisible();
 }
 
-test('the Truthcoin tabs open each page', async ({ page }) => {
+test('the Truthcoin pages open from Home and from More', async ({ page, isMobile }) => {
   await signIn(page);
   await page.goto('/chain?name=truthcoin');
-  await expect(page.getByText('In Truthcoin')).toBeVisible();
-  for (const [tab, heading] of [
-    ['Markets', 'Markets'],
-    ['Portfolio', 'Portfolio'],
-    ['Voting', 'Voting'],
-  ]) {
-    await page.getByRole('link', { name: tab, exact: true }).click();
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Markets', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Markets', exact: true })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: isMobile ? 'Tabs' : 'Chains' });
+  await expect(nav.getByRole('link', { name: 'More', exact: true })).toHaveAttribute('aria-current', 'page');
+  for (const name of ['Portfolio', 'Voting', 'Channels']) {
+    await nav.getByRole('link', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
+    await page.getByRole('region', { name: 'Truthcoin' }).getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await noOverflow(page);
   }
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
 });
 
-test('a phone shows the Truthcoin tabs in the tab bar', async ({ page, isMobile }) => {
+test('a phone shows Home, Drivechain and More in the Truthcoin tab bar', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the tab bar is for phones');
   await signIn(page);
-  await page.goto('/chain?name=truthcoin');
+  await page.goto('/chain?name=truthcoin&tab=voting');
   const tabs = page.getByRole('navigation', { name: 'Tabs' });
-  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Markets', 'Portfolio', 'Voting', 'Channels', 'More']);
-  await tabs.getByRole('link', { name: 'Voting', exact: true }).click();
+  await expect(tabs.getByRole('link')).toHaveText(['Home', 'Drivechain', 'More']);
+  await expect(tabs.getByRole('link', { name: 'More', exact: true })).toHaveAttribute('aria-current', 'page');
+  await tabs.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Voting', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Voting', exact: true })).toBeVisible();
-  await expect(tabs.getByRole('link', { name: 'Voting', exact: true })).toHaveAttribute('aria-current', 'page');
   await noOverflow(page);
 });
 
