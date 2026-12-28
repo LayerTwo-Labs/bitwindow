@@ -110,9 +110,7 @@ function SignForm({ tabs, onClose }: { tabs: ReactNode; onClose: () => void }) {
           onChange={() => {}}
           readOnly
           trailing={
-            <span className={cx(signature === '' && 'pointer-events-none opacity-45')}>
-              <FieldButton icon="copy" label="Copy signature" onClick={() => copy(signature)} />
-            </span>
+            <FieldButton icon="copy" label="Copy signature" onClick={signature === '' ? null : () => copy(signature)} />
           }
         />
       </Fields>

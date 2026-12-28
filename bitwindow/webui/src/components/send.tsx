@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { bookLabel, SaveToBookPanel } from '@/components/address-book';
 import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
@@ -98,6 +98,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   const [customRate, setCustomRate] = useState('');
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const [view, setView] = useState<View>({ kind: 'form' });
   const [focused, setFocused] = useState<number | null>(null);
@@ -156,6 +157,25 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     filled.length > 0 &&
     filled.every((r) => r.address && addressError(r) === null && r.sats !== null && r.sats > 0n) &&
     rate !== null;
+  const formError = (): string | null => {
+    if (filled.length === 0 || filled.some((r) => !r.address)) {
+      return 'Please enter an address for all recipients.';
+    }
+    const badAddress = filled.map(addressError).find((e) => e !== null);
+    if (badAddress) {
+      return badAddress;
+    }
+    if (filled.some((r) => r.amount.trim() === '')) {
+      return 'Please enter an amount for all recipients.';
+    }
+    if (filled.some((r) => r.sats === null || r.sats <= 0n)) {
+      return 'Please enter a valid amount for all recipients.';
+    }
+    if (rate === null) {
+      return 'Please enter a valid fee.';
+    }
+    return null;
+  };
   const amountSats = filled.reduce((sum, r) => sum + (r.sats ?? 0n), 0n);
   const maxAddress = parsed.find((r) => r.id === maxId)?.address ?? '';
   const destinations = Object.fromEntries(filled.map((r) => [r.address, r.sats ?? 0n]));
@@ -312,6 +332,20 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   };
+
+  const latestSend = useRef(send);
+  latestSend.current = send;
+  useEffect(() => {
+    if (!queued) {
+      return;
+    }
+    if (preview.error || coinsError !== null) {
+      setQueued(false);
+    } else if (preview.data) {
+      setQueued(false);
+      void latestSend.current();
+    }
+  }, [queued, preview.data, preview.error, coinsError]);
 
   if (sent) {
     return <SentPanel sent={sent} unit={ticker.symbol} onClose={onClose} />;
@@ -545,8 +579,15 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
           <FormError error={shownError} />
           <Button
             label="Send"
-            loading={busy}
-            onClick={valid && preview.data && coinsError === null ? () => void send() : null}
+            loading={busy || queued}
+            onClick={() => {
+              const error = formError();
+              if (error !== null) {
+                setSendError(error);
+              } else if (coinsError === null) {
+                setQueued(true);
+              }
+            }}
           />
         </>
       }
