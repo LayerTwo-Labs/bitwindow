@@ -2,16 +2,19 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { type Column, DataTable } from '@/components/data-table';
-import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { Button, DetailGroup, DetailLine, InlineError, copyText } from '@/components/ui';
+import type { ModernIconName } from '@/components/modern/icon';
+import { Panel } from '@/components/modern/page';
+import { Amount, Button, CardError, Empty, IconCircle, Row, SkeletonRows, ValueRow } from '@/components/modern/parts';
+import { copyText, Menu } from '@/components/ui';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
-import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
-import { formatCoin } from '@/lib/format';
-import { keys } from '@/lib/queries';
+import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
+import { slotIconName, slotTint } from '@/lib/chain-icons';
+import { formatCoin, groupThousands, shortId } from '@/lib/format';
+import { keys, useSlots } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { sameWithdrawalHash, sortWithdrawals, txidOrder, type WithdrawalRow, withdrawalRow } from '@/lib/sidechain-admin';
+import { slotLabel } from '@/lib/withdrawal-admin';
 
 /** The withdrawal bundles of one slot, as the mainchain saw them. */
 export function useBundles(slot: number) {
@@ -55,130 +58,219 @@ export function votesOf(votes: Map<string, number>, m6id: string): number | null
   return /^[0-9a-f]{64}$/.test(id) ? (votes.get(txidOrder(id)) ?? null) : null;
 }
 
-const shortHash = (m6id: string) => {
-  const hash = txidOrder(m6id);
-  return `${hash.slice(0, 16)}…`;
-};
+/** Why the mainchain alone cannot judge a withdrawal. */
+export const withdrawalsHelp =
+  'Without a node of the sidechain, the mainchain cannot see the amounts, destinations or validity of a ' +
+  'withdrawal. Until a bundle gathers enough ACKs, it is not even known to be valid on the mainchain.';
 
-const columns: Column<WithdrawalRow>[] = [
-  {
-    key: 'hash',
-    label: 'Withdrawal hash',
-    width: '160px',
-    cell: (r) => <span className="font-mono text-[12px]">{shortHash(r.bundle.m6id)}</span>,
-  },
-  { key: 'status', label: 'Status', width: '72px', cell: (r) => r.status },
-  { key: 'age', label: 'Age', width: '52px', cell: (r) => r.age },
-  { key: 'maxAge', label: 'Max age', width: '60px', cell: (r) => r.maxAge },
-  { key: 'acks', label: 'ACKs', width: '72px', cell: (r) => r.acks },
-  { key: 'approved', label: 'Approved', width: '68px', cell: (r) => r.approved },
-  { key: 'paidOut', label: 'Paid out', width: 'minmax(120px,1fr)', cell: (r) => r.paidOut },
-  { key: 'block', label: 'Block', width: '64px', cell: (r) => r.bundle.blockHeight },
-];
+/** "1 506 of 6 048", or null while the votes or the threshold are not known. */
+export function ackCount(votes: number | null, threshold: number): string | null {
+  return votes === null || threshold <= 0 ? null : `${groupThousands(votes)} of ${groupThousands(threshold)}`;
+}
 
-/** The withdrawal bundles of one sidechain slot, with their ACKs. */
-export function SidechainWithdrawals({
+const pending = (row: WithdrawalRow) => row.bundle.status === 'pending';
+
+/** The ACKs of row while it is pending. */
+function acks(row: WithdrawalRow, votes: number | null, threshold: number): string | null {
+  return pending(row) ? ackCount(votes, threshold) : null;
+}
+
+function blocks(row: WithdrawalRow, count: number): string {
+  return pending(row) ? groupThousands(count) : '-';
+}
+
+function statusIcon(row: WithdrawalRow): ModernIconName {
+  switch (row.bundle.status) {
+    case 'pending':
+      return 'clock';
+    case 'failed':
+      return 'x';
+    default:
+      return 'check';
+  }
+}
+
+function SlotIcon({ slot }: { slot: number }) {
+  return <IconCircle icon={slotIconName(slot)} className={slotTint(slot)} />;
+}
+
+/** The bundles of slot with their votes, pending first, then the newest. */
+function useRows(slot: number) {
+  const bundles = useBundles(slot);
+  const votes = useBundleVotes(slot);
+  const known = votes.data && !votes.error ? votes.data : null;
+  const threshold = known?.threshold ?? 0;
+  const votesFor = (m6id: string) => (known ? votesOf(known.votes, m6id) : null);
+  const rows = sortWithdrawals(bundles.data ?? []).map((bundle) =>
+    withdrawalRow(bundle, votesFor(bundle.m6id), threshold, (sats) => formatCoin(sats)),
+  );
+  const failed = bundles.error ?? votes.error;
+  return { rows, votesFor, threshold, loading: bundles.isPending, error: failed ? errorText(failed) : null };
+}
+
+/** The withdrawal bundles of one sidechain, with their votes. slot null shows the first active sidechain. */
+export function BundlesPanel({
+  slot,
+  onSlot,
+  onClose,
+  onAck,
+  highlight,
+}: {
+  slot: number | null;
+  onSlot: (slot: number) => void;
+  onClose: () => void;
+  onAck: (slot: number) => void;
+  highlight?: string | null;
+}) {
+  const slots = useSlots();
+  const active = [...(slots.data ?? new Map<number, ListSidechainsResponse_Sidechain>()).values()].sort(
+    (a, b) => a.slot - b.slot,
+  );
+  const shown = slot ?? active[0]?.slot ?? null;
+  const [open, setOpen] = useState<{ slot: number | null; m6id: string } | null>(
+    highlight ? { slot, m6id: highlight } : null,
+  );
+  if (shown === null) {
+    return (
+      <Panel title="Withdrawal Explorer" onClose={onClose}>
+        <CardError error={slots.error ? errorText(slots.error) : null} />
+        {!slots.error && <Empty>{slots.isPending ? 'Reading the sidechain slots...' : 'No sidechains are active yet'}</Empty>}
+      </Panel>
+    );
+  }
+  const name = (s: number) => slotLabel(s, slots.data?.get(s)?.title);
+  if (open && open.slot === slot) {
+    return (
+      <BundlePanel
+        slot={shown}
+        name={name(shown)}
+        m6id={open.m6id}
+        onBack={() => setOpen(null)}
+        onAck={() => onAck(shown)}
+      />
+    );
+  }
+  return (
+    <BundleList
+      slot={shown}
+      name={name(shown)}
+      chains={active.map((c) => ({ slot: c.slot, name: name(c.slot) }))}
+      onSlot={(next) => {
+        setOpen(null);
+        onSlot(next);
+      }}
+      onOpen={(m6id) => setOpen({ slot, m6id })}
+      onClose={onClose}
+      onAck={() => onAck(shown)}
+    />
+  );
+}
+
+function BundleList({
   slot,
   name,
-  highlight,
+  chains,
+  onSlot,
+  onOpen,
+  onClose,
   onAck,
 }: {
   slot: number;
   name: string;
-  highlight?: string | null;
+  chains: { slot: number; name: string }[];
+  onSlot: (slot: number) => void;
+  onOpen: (m6id: string) => void;
+  onClose: () => void;
   onAck: () => void;
 }) {
-  const bundles = useBundles(slot);
-  const votes = useBundleVotes(slot);
-  const [selected, setSelected] = useState<string | null>(highlight ?? null);
-  const [details, setDetails] = useState<WithdrawalRow | null>(null);
-  const [help, setHelp] = useState(false);
-  const rows = sortWithdrawals(bundles.data ?? []).map((bundle) =>
-    withdrawalRow(
-      bundle,
-      votes.data && !votes.error ? votesOf(votes.data.votes, bundle.m6id) : null,
-      votes.data?.threshold ?? 0,
-      (sats) => formatCoin(sats),
-    ),
-  );
-  const selectedId = selected === null ? null : (rows.find((r) => sameWithdrawalHash(r.bundle.m6id, selected))?.bundle.m6id ?? null);
+  const { rows, votesFor, threshold, loading, error } = useRows(slot);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex items-center gap-1">
-        <span className="text-[12px] text-ink-2">Double-click for details</span>
-        <button
-          type="button"
-          aria-label="Withdrawals help"
-          onClick={() => setHelp(true)}
-          className="flex h-7 w-7 items-center justify-center rounded-control text-[13px] font-semibold text-ink-2 hover:bg-sunken"
-        >
-          ?
-        </button>
-        <div className="flex-1" />
-        <Button variant="secondary" className="h-8 px-3 text-[13px]" onClick={onAck}>
-          ACK Withdrawals
-        </Button>
-      </div>
-      <InlineError>{bundles.error ? errorText(bundles.error) : null}</InlineError>
-      <div
-        className="flex min-h-[200px] flex-1 flex-col overflow-hidden rounded-control border border-line"
-        onDoubleClick={() => {
-          const row = rows.find((r) => r.bundle.m6id === selectedId);
-          if (row) {
-            setDetails(row);
-          }
-        }}
-      >
-        <DataTable
-          label="Withdrawal bundles"
-          columns={columns}
-          rows={rows}
-          rowId={(r) => r.bundle.m6id}
-          empty={bundles.isPending ? '' : `No withdrawal bundles for ${name} yet.`}
-          selected={selectedId}
-          onSelect={(r) => setSelected(r.bundle.m6id)}
-          menu={(r) => [
-            { label: 'Details', onSelect: () => setDetails(r) },
-            { label: 'Copy withdrawal hash', onSelect: () => void copyText(txidOrder(r.bundle.m6id)) },
-            { label: 'ACK withdrawals…', onSelect: onAck },
-          ]}
-        />
-      </div>
-      {help && (
-        <Dialog title="Withdrawals" className="w-[480px]" onClose={() => setHelp(false)} onSubmit={() => setHelp(false)}>
-          <p className="text-[13px] text-ink-2">
-            Without a node of the sidechain, the mainchain cannot see the amounts, destinations or validity of a
-            withdrawal. Until a bundle gathers enough ACKs, it is not even known to be valid on the mainchain.
-          </p>
-        </Dialog>
+    <Panel
+      title="Withdrawal Explorer"
+      onClose={onClose}
+      footer={rows.length > 0 && <Button label="ACK Withdrawals" onClick={onAck} />}
+    >
+      <Menu
+        align="left"
+        items={chains.map((c) => ({ label: c.name, checked: c.slot === slot, onSelect: () => onSlot(c.slot) }))}
+        trigger={(toggle) => (
+          <Row leading={<SlotIcon slot={slot} />} title={name} subtitle="Withdrawal bundles" onClick={toggle} />
+        )}
+      />
+      <div className="h-2" />
+      {loading ? (
+        <SkeletonRows label="Loading withdrawal bundles" />
+      ) : (
+        rows.length === 0 && !error && <Empty>{`No withdrawal bundles for ${name} yet.`}</Empty>
       )}
-      {details && <WithdrawalDetails name={name} row={details} onClose={() => setDetails(null)} />}
-    </div>
+      {rows.length > 0 && (
+        <ul aria-label="Withdrawal bundles" className="flex flex-col">
+          {rows.map((row) => {
+            const ack = acks(row, votesFor(row.bundle.m6id), threshold);
+            return (
+              <li key={row.bundle.m6id}>
+                <Row
+                  icon={statusIcon(row)}
+                  accent={pending(row)}
+                  title={row.status}
+                  subtitle={`${shortId(txidOrder(row.bundle.m6id))} · block ${groupThousands(row.bundle.blockHeight)}`}
+                  trailing={ack === null ? undefined : <Amount value={ack} detail="ACKs" />}
+                  onClick={() => onOpen(row.bundle.m6id)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <CardError error={error} />
+      <p className="pt-3 text-[14px] leading-[1.25] text-ink-2">{withdrawalsHelp}</p>
+    </Panel>
   );
 }
 
-function WithdrawalDetails({ name, row, onClose }: { name: string; row: WithdrawalRow; onClose: () => void }) {
-  const hash = txidOrder(row.bundle.m6id);
+/** One bundle, with every field that the mainchain gives. */
+function BundlePanel({
+  slot,
+  name,
+  m6id,
+  onBack,
+  onAck,
+}: {
+  slot: number;
+  name: string;
+  m6id: string;
+  onBack: () => void;
+  onAck: () => void;
+}) {
+  const { rows, votesFor, threshold, error } = useRows(slot);
+  const row = rows.find((r) => sameWithdrawalHash(r.bundle.m6id, m6id));
+  const hash = row ? txidOrder(row.bundle.m6id) : m6id;
+  const votes = votesFor(m6id);
+  const count = ackCount(votes, threshold);
   return (
-    <Dialog title="Withdrawal bundle" subtitle={name} className="w-[640px]" onClose={onClose} onSubmit={onClose}>
-      <DetailGroup>
-        <DetailLine
-          label="Withdrawal hash"
-          title={hash}
-          value={
-            <button type="button" className="font-mono break-all hover:text-accent" onClick={() => void copyText(hash)}>
-              {hash}
-            </button>
-          }
-        />
-        <DetailLine label="Status" value={row.status} />
-        <DetailLine label="Block" value={`${row.bundle.blockHeight}`} />
-        <DetailLine label="Age" value={row.age} />
-        <DetailLine label="Max age" value={row.maxAge} />
-        <DetailLine label="ACKs" value={row.acks} />
-        <DetailLine label="Approved" value={row.approved} />
-        <DetailLine label="Paid out" value={row.paidOut} />
-      </DetailGroup>
-    </Dialog>
+    <Panel
+      title="Withdrawal Bundle"
+      onClose={onBack}
+      onBack={onBack}
+      footer={<Button label="ACK Withdrawals" onClick={onAck} />}
+    >
+      <Row leading={<SlotIcon slot={slot} />} title={name} subtitle={`Slot ${slot}`} onClick={null} dim={false} trailing={null} />
+      <div className="h-2" />
+      <ValueRow label="Withdrawal Hash" value={hash} onClick={() => void copyText(hash)} />
+      {row ? (
+        <>
+          <ValueRow label="Status" value={row.status} />
+          <ValueRow label="Block" value={groupThousands(row.bundle.blockHeight)} />
+          <ValueRow label="Age" value={blocks(row, row.bundle.age)} />
+          <ValueRow label="Max Age" value={blocks(row, row.bundle.maxAge)} />
+          <ValueRow label="ACKs" value={acks(row, votes, threshold) ?? '-'} />
+          <ValueRow label="Approved" value={pending(row) && votes === threshold ? 'No' : row.approved} />
+          <ValueRow label="Paid Out" value={row.paidOut} />
+        </>
+      ) : (
+        count !== null && <ValueRow label="ACKs" value={count} />
+      )}
+      <CardError error={error} />
+    </Panel>
   );
 }

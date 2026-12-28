@@ -1,25 +1,26 @@
 'use client';
 
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
-import { CaretDownIcon, SearchIcon } from '@/components/icons';
-import { errorText } from '@/components/l1-overview';
+import { useState } from 'react';
+import { Field } from '@/components/modern/field';
+import type { MenuItem } from '@/components/modern/page';
+import { Panel } from '@/components/modern/page';
 import {
-  AmountBlock,
+  Amount,
   Button,
-  Card,
-  DetailGroup,
-  DetailLine,
-  DotsMenu,
-  InlineError,
-  Menu,
-  RowMenu,
-  SidePanel,
-  StatusCell,
-  StatusChip,
-  copyText,
-  cx,
-} from '@/components/ui';
+  CardError,
+  Empty,
+  FilterPill,
+  GroupTitle,
+  Row,
+  SkeletonRows,
+  ValueRow,
+} from '@/components/modern/parts';
+import { Receipt } from '@/components/modern/receipt';
+import { errorText } from '@/components/l1-overview';
+import { votesOf } from '@/components/sidechain-withdrawals';
+import { TransactionDialog } from '@/components/transaction-dialog';
+import { copyText } from '@/components/ui';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
@@ -30,31 +31,26 @@ import {
   type ActivityKind,
   activityCsvHeader,
   activityCsvRows,
-  activityTitle,
-  bitcoinAccountKey,
+  activityMatches,
   bundleOutpointIds,
-  filterActivity,
   groupActivity,
-  leavesWallet,
   mergeActivity,
-  moveSteps,
-  type MoveStep,
-  type SidechainHistory,
-  shortMiddle,
   paidWithdrawals,
+  type SidechainHistory,
   unpaidWithdrawals,
   withdrawalFacts,
 } from '@/lib/activity';
 import { buildChainApi } from '@/lib/chain-api';
+import { slotIconName } from '@/lib/chain-icons';
 import { downloadCsv, toCsv } from '@/lib/csv';
-import { formatClock, formatCoin, formatDay, formatTime, groupThousands, shortId } from '@/lib/format';
-import { type Period, periods } from '@/lib/l1';
-import { usePhone } from '@/lib/phone';
+import { chainHexColor } from '@/lib/drivechain-events';
+import { formatCoin, formatSubunits, shortId } from '@/lib/format';
 import { useL1History } from '@/lib/labels';
-import { keys, useBinaries, useNetwork, useSidechains } from '@/lib/queries';
+import { moveAmountText, moveReceiptNote, moveReceiptSteps, moveState, moveTitle } from '@/lib/moves';
+import { keys, useBinaries, useSidechains } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
-import { chainTitle, sidechainBinaries } from '@/lib/sidechains';
-import { votesOf } from '@/components/sidechain-withdrawals';
+import { chainOfSlot, chainTitle, sidechainBinaries } from '@/lib/sidechains';
+import type { Ticker } from '@/lib/ticker';
 
 /** The withdrawal history of every running sidechain wallet. */
 function useSidechainHistories(chains: BinaryStatusMsg[]) {
@@ -143,323 +139,161 @@ export function useActivity() {
 }
 
 const kinds: { value: ActivityKind | null; label: string }[] = [
-  { value: null, label: 'All types' },
+  { value: null, label: 'All Types' },
   { value: 'deposit', label: 'Deposits' },
   { value: 'withdrawal', label: 'Withdrawals' },
 ];
 
-function FilterMenu<T>({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  items: { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
+/** A deposit or a withdrawal of the user as a row. */
+export function MoveRow({ item, ticker, onClick }: { item: ActivityItem; ticker: Ticker; onClick: () => void }) {
   return (
-    <Menu
-      items={items.map((i) => ({ label: i.label, checked: i.value === value, onSelect: () => onChange(i.value) }))}
-      trigger={(toggle) => (
-        <button
-          type="button"
-          aria-label={label}
-          onClick={toggle}
-          className="flex h-8 items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold whitespace-nowrap"
-        >
-          {items.find((i) => i.value === value)?.label}
-          <CaretDownIcon size={12} className="text-ink-2" />
-        </button>
-      )}
+    <Row
+      icon="arrowRightLeft"
+      accent={item.pending}
+      title={moveTitle(item)}
+      subtitle={moveState(item)}
+      trailing={<Amount value={moveAmountText(item)} detail={ticker.symbol} />}
+      chevron
+      onClick={onClick}
     />
   );
 }
 
-const columns = 'grid grid-cols-[minmax(160px,1fr)_156px_110px_150px_30px] items-center';
-
-/** The deposits and withdrawals of every sidechain, with filters and the receipt of the picked row. */
-export function SidechainActivity({
-  active,
-  onBundle,
-}: {
-  active: { slot: number; title: string }[];
-  onBundle: (slot: number, m6id: string) => void;
-}) {
-  const { items: moves, loaded, error } = useActivity();
-  const network = useNetwork();
-  const phone = usePhone();
-  const [search, setSearch] = useState('');
-  const [slot, setSlot] = useState<number | null>(null);
-  const [kind, setKind] = useState<ActivityKind | null>(null);
-  const [period, setPeriod] = useState<Period>('all');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [now] = useState(() => new Date());
-  const unit = network.ticker.symbol;
-  const items = filterActivity(moves, { slot, kind, period, query: search, now });
-  const lines = groupActivity(items, now);
-  const picked = moves.find((i) => i.id === selected) ?? null;
-  const slotItems = [
-    { value: null as number | null, label: 'All sidechains' },
-    ...active.map((s) => ({ value: s.slot as number | null, label: s.title })),
-  ];
-
-  let body: ReactNode;
-  if (!loaded) {
-    body = <div className="px-[18px] py-4 text-[13px] text-ink-2">Waiting for the wallet history</div>;
-  } else if (lines.length === 0) {
-    body = (
-      <div className="px-[18px] py-4 text-[13px] text-ink-2">
-        {items.length === moves.length ? 'No sidechain activity yet' : 'No activity matches'}
-      </div>
-    );
-  } else {
-    body = lines.map((line) =>
-      line.heading !== undefined ? (
-        <div key={`heading:${line.heading}`} className="mx-2 flex h-9 shrink-0 items-end px-[10px] pb-1.5 text-[12px] font-semibold text-ink-2">
-          {line.heading}
-        </div>
-      ) : (
-        <ActivityRow
-          key={line.item.id}
-          item={line.item}
-          unit={unit}
-          selected={line.item.id === selected}
-          onSelect={() => setSelected(line.item.id === selected ? null : line.item.id)}
-        />
-      ),
-    );
-  }
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      <Card className={cx('flex min-h-0 min-w-0 flex-1 flex-col', phone && picked && 'hidden')}>
-        <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
-          <label className="flex h-8 w-full items-center gap-2 rounded-control bg-sunken px-[10px] text-ink-2 sm:w-[260px]">
-            <SearchIcon size={14} />
-            <input
-              aria-label="Search activity"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search txid, address, note, name"
-              spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none sm:text-[13px]"
-            />
-          </label>
-          <FilterMenu label="Sidechain filter" value={slot} items={slotItems} onChange={setSlot} />
-          <FilterMenu label="Type filter" value={kind} items={kinds} onChange={setKind} />
-          <FilterMenu label="Date filter" value={period} items={periods} onChange={setPeriod} />
-          <Button
-            variant="ghost"
-            className="h-8 px-3"
-            disabled={items.length === 0}
-            onClick={() => downloadCsv('bitwindow-sidechain-activity.csv', toCsv(activityCsvHeader, activityCsvRows(items)))}
-          >
-            Export CSV
-          </Button>
-        </div>
-        {error && (
-          <div className="px-4 pb-2 whitespace-pre-line">
-            <InlineError>{error}</InlineError>
-          </div>
-        )}
-        <div role="table" aria-label="Sidechain activity" className="flex min-h-0 flex-1 flex-col overflow-auto pb-2">
-          <div className="flex min-w-max flex-1 flex-col">
-            <div
-              role="row"
-              className={cx(columns, 'sticky top-0 z-10 mx-2 h-[30px] shrink-0 border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2')}
-            >
-              <span>Activity</span>
-              <span>Status</span>
-              <span>Date</span>
-              <span className="text-right">Amount</span>
-              <span />
-            </div>
-            {body}
-          </div>
-        </div>
-      </Card>
-      {picked && (
-        <ActivityReceipt
-          key={picked.id}
-          item={picked}
-          unit={unit}
-          onBundle={onBundle}
-          onClose={() => setSelected(null)}
-        />
-      )}
-    </div>
-  );
-}
-
-function amountText(item: ActivityItem): string {
-  const text = formatCoin(item.amountSats);
-  return leavesWallet(item) ? `-${text}` : text;
-}
-
-function activityMenu(item: ActivityItem) {
-  return [
-    { label: 'Copy TXID', onSelect: () => void copyText(item.txid) },
-    ...(item.address ? [{ label: 'Copy address', onSelect: () => void copyText(item.address as string) }] : []),
-  ];
-}
-
-function ActivityRow({
-  item,
-  unit,
-  selected,
-  onSelect,
-}: {
-  item: ActivityItem;
-  unit: string;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <div
-      role="row"
-      aria-selected={selected}
-      tabIndex={0}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      className={cx(
-        columns,
-        'mx-2 h-[55px] shrink-0 cursor-pointer border-b border-sunken px-[10px] outline-none',
-        selected ? 'bg-sunken' : 'hover:bg-canvas focus-visible:bg-canvas',
-      )}
-    >
-      <div className="flex min-w-0 flex-col pr-3">
-        <span className="truncate text-[13px] font-semibold">{activityTitle(item)}</span>
-        <span className="truncate text-[12px] text-ink-2">{shortId(item.txid)}</span>
-      </div>
-      <StatusCell tone={item.tone} label={item.status} detail={item.statusDetail || undefined} />
-      <div className="flex flex-col">
-        {item.time ? (
-          <>
-            <span className="text-[13px]">{formatDay(item.time)}</span>
-            <span className="text-[12px] text-ink-2">{formatClock(item.time)}</span>
-          </>
-        ) : (
-          <span className="text-[13px] text-ink-2">—</span>
-        )}
-      </div>
-      <div className="flex flex-col items-end">
-        <span className="text-[13px] font-semibold">{amountText(item)}</span>
-        <span className="text-[12px] text-ink-2">{unit}</span>
-      </div>
-      <RowMenu label="Activity menu" items={activityMenu(item)} />
-    </div>
-  );
-}
-
-function StepIcon({ step }: { step: MoveStep }) {
-  if (step.state === 'done') {
-    return (
-      <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" className="mt-px shrink-0">
-        <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M5 8.2l2 2 4-4.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (step.state === 'current') {
-    return (
-      <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" className="mt-px shrink-0">
-        <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" className="mt-px shrink-0 text-ink-2">
-      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-/** The receipt of one activity row: amount, status, progress and the details. */
-function ActivityReceipt({
-  item,
-  unit,
-  onBundle,
+/** The deposits and withdrawals of every sidechain, with a search, filters and a CSV export. */
+export function MovesPanel({
+  items,
+  loaded,
+  error,
+  ticker,
+  onOpen,
   onClose,
 }: {
-  item: ActivityItem;
-  unit: string;
-  onBundle: (slot: number, m6id: string) => void;
+  items: ActivityItem[];
+  loaded: boolean;
+  error: string | null;
+  ticker: Ticker;
+  onOpen: (item: ActivityItem) => void;
   onClose: () => void;
 }) {
-  const w = item.withdrawal;
-  const bundle = w?.bundleId ?? null;
-  const fee = (sats: bigint) => formatCoin(sats, unit);
+  const [query, setQuery] = useState('');
+  const [slot, setSlot] = useState<number | null>(null);
+  const [kind, setKind] = useState<ActivityKind | null>(null);
+  const [now] = useState(() => new Date());
+  const shown = items.filter(
+    (m) => (slot === null || m.slot === slot) && (kind === null || m.kind === kind) && activityMatches(m, query),
+  );
+  const chains = [...new Map(items.filter((m) => m.slot !== null).map((m) => [m.slot, chainName(m)])).entries()].sort(
+    ([a], [b]) => (a ?? 0) - (b ?? 0),
+  );
+  const menu: MenuItem[] = [
+    ...kinds.map((k) => ({ label: k.label, checked: k.value === kind, onSelect: () => setKind(k.value) })),
+    { label: 'All Sidechains', checked: slot === null, onSelect: () => setSlot(null) },
+    ...chains.map(([s, name]) => ({ label: name, checked: s === slot, onSelect: () => setSlot(s) })),
+    {
+      label: 'Export CSV',
+      onSelect: () => downloadCsv('bitwindow-deposits-and-withdrawals.csv', toCsv(activityCsvHeader, activityCsvRows(shown))),
+    },
+  ];
+  const slotName = chains.find(([s]) => s === slot)?.[1];
   return (
-    <SidePanel title={activityTitle(item)} onClose={onClose} actions={<DotsMenu label="Activity menu" items={activityMenu(item)} />}>
-      <div className="flex flex-col gap-3">
-        <AmountBlock amount={`${amountText(item)} ${unit}`} subunits={`${groupThousands(item.amountSats)} sats`} />
-        <StatusChip tone={item.tone} label={item.statusDetail ? `${item.status} · ${item.statusDetail}` : item.status} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <div className="text-[13px] font-semibold">Progress</div>
-        <div className="flex flex-col gap-[14px]">
-          {moveSteps(item).map((step) => (
-            <div key={step.title} className="flex items-start gap-2.5">
-              <StepIcon step={step} />
-              <div className="flex min-w-0 flex-col">
-                <span className={cx('text-[13px] font-semibold break-words', step.state === 'next' && 'text-ink-2')}>{step.title}</span>
-                {step.detail && <span className="text-[12px] text-ink-2">{step.detail}</span>}
-              </div>
-            </div>
-          ))}
+    <Panel title="Your History" onClose={onClose} menu={menu}>
+      <Field value={query} onChange={setQuery} placeholder="Search txid, address, note or name" />
+      {(slot !== null || kind !== null) && (
+        <div className="flex flex-wrap gap-2 pt-3">
+          {slot !== null && <FilterPill label={slotName ?? `Slot ${slot}`} onCard onClear={() => setSlot(null)} />}
+          {kind !== null && (
+            <FilterPill label={kind === 'deposit' ? 'Deposits' : 'Withdrawals'} onCard onClear={() => setKind(null)} />
+          )}
         </div>
-      </div>
-      <DetailGroup title="Details">
-        <DetailLine label="From" value={item.slot !== null && item.kind === 'withdrawal' ? `${item.accountName} · slot ${item.slot}` : item.accountName} />
-        <DetailLine
-          label="To"
-          value={
-            item.kind === 'withdrawal'
-              ? shortMiddle(item.address ?? '')
-              : item.toAccount === bitcoinAccountKey
-                ? 'Bitcoin wallet'
-                : (item.toAccountName ?? '')
-          }
-          title={item.kind === 'withdrawal' ? (item.address ?? undefined) : undefined}
-        />
-        {item.time && <DetailLine label="Date" value={formatTime(item.time)} />}
-        {item.feeSats > 0n && <DetailLine label={item.kind === 'withdrawal' ? 'Sidechain fee' : 'Deposit fee'} value={fee(item.feeSats)} />}
-        {item.mainchainFeeSats > 0n && <DetailLine label="Mainchain fee" value={fee(item.mainchainFeeSats)} />}
-        <DetailLine
-          label="TXID"
-          title={item.txid}
-          value={
-            <button type="button" className="hover:text-accent" onClick={() => void copyText(item.txid)}>
-              {shortId(item.txid)}
-            </button>
-          }
-        />
-        {bundle !== null && item.slot !== null && (
-          <DetailLine
-            label="Bundle"
-            title={bundle}
-            value={
-              <button type="button" className="underline hover:text-accent" onClick={() => onBundle(item.slot as number, bundle)}>
-                {shortId(bundle)}
-              </button>
-            }
-          />
-        )}
-        {item.note && <DetailLine label="Note" value={item.note} />}
-      </DetailGroup>
-      <p className="text-[12px] text-ink-2">
-        {item.kind === 'withdrawal'
-          ? 'You cannot cancel a withdrawal. A click on the bundle opens it in See Withdrawals.'
-          : 'You cannot cancel a deposit.'}
-      </p>
-    </SidePanel>
+      )}
+      <CardError error={error} />
+      {!loaded ? (
+        <SkeletonRows label="Loading deposits and withdrawals" />
+      ) : shown.length === 0 ? (
+        <Empty>{items.length === 0 ? 'No deposits or withdrawals yet' : 'No activity matches'}</Empty>
+      ) : (
+        groupActivity(shown, now).map((line) =>
+          line.item ? (
+            <MoveRow key={line.item.id} item={line.item} ticker={ticker} onClick={() => onOpen(line.item)} />
+          ) : (
+            <GroupTitle key={`group:${line.heading}`}>{line.heading}</GroupTitle>
+          ),
+        )
+      )}
+    </Panel>
+  );
+}
+
+function chainName(move: ActivityItem): string {
+  return (move.kind === 'deposit' ? move.toAccountName : move.accountName) ?? `Slot ${move.slot}`;
+}
+
+/** The receipt of a deposit or a withdrawal: its fees, its bundle and its history. */
+export function MoveReceipt({
+  item,
+  ticker,
+  onClose,
+  onBack,
+  onBundle,
+}: {
+  item: ActivityItem;
+  ticker: Ticker;
+  onClose: () => void;
+  onBack?: () => void;
+  onBundle: (slot: number, m6id: string) => void;
+}) {
+  const [explore, setExplore] = useState(false);
+  const deposit = item.kind === 'deposit';
+  const slot = item.slot;
+  const bundle = item.withdrawal?.bundleId ?? null;
+  const color = slot === null ? undefined : chainHexColor(chainOfSlot(slot));
+  const coin = (sats: bigint) => formatCoin(sats, ticker.symbol);
+  const openBundle = slot !== null && bundle !== null ? () => onBundle(slot, bundle) : null;
+  return (
+    <>
+      <Receipt
+        onClose={onClose}
+        onBack={onBack}
+        menu={[
+          { label: 'Copy Amount', onSelect: () => void copyText(moveAmountText(item)) },
+          { label: 'Copy TXID', onSelect: () => void copyText(item.txid) },
+          ...(item.withdrawal
+            ? [{ label: 'Copy Outpoint', onSelect: () => void copyText(item.withdrawal?.outpoint ?? '') }]
+            : []),
+        ]}
+        icon={slot === null ? 'arrowRightLeft' : slotIconName(slot)}
+        accent={color === undefined}
+        color={color}
+        title={`${deposit ? 'Deposit' : 'Withdrawal'} of ${coin(item.amountSats)}${item.address ? ' to' : ''}`}
+        address={item.address}
+        rows={
+          <>
+            <ValueRow label="Amount" value={formatSubunits(item.amountSats, ticker.subunit)} />
+            {deposit ? (
+              <ValueRow label="To" value={item.toAccountName ?? `Slot ${slot}`} />
+            ) : (
+              <ValueRow label="From" value={item.accountName} />
+            )}
+            {item.feeSats > 0n && <ValueRow label={deposit ? 'Deposit Fee' : 'Sidechain Fee'} value={coin(item.feeSats)} />}
+            {item.mainchainFeeSats > 0n && <ValueRow label="Mainchain Fee" value={coin(item.mainchainFeeSats)} />}
+            {item.note && <ValueRow label="Note" value={item.note} />}
+            {bundle !== null && openBundle && (
+              <ValueRow label="Bundle" value={shortId(bundle)} title={bundle} onClick={openBundle} />
+            )}
+            <ValueRow label="TXID" value={shortId(item.txid)} title={item.txid} onClick={() => void copyText(item.txid)} />
+          </>
+        }
+        steps={moveReceiptSteps(item, ticker.name)}
+        note={moveReceiptNote(item)}
+        buttons={
+          deposit ? (
+            <Button label="View in Explorer" onClick={() => setExplore(true)} />
+          ) : (
+            openBundle && <Button label="View the Bundle" onClick={openBundle} />
+          )
+        }
+      />
+      {explore && <TransactionDialog txid={item.txid} onClose={() => setExplore(false)} />}
+    </>
   );
 }

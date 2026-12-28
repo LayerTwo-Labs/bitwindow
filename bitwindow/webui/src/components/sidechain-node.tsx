@@ -2,10 +2,10 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { CopyValue, Tabs } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
-import { Button, DetailGroup, DetailLine, InlineError } from '@/components/ui';
+import { Panel } from '@/components/modern/page';
+import { Button, FormError, GroupTitle, Note, Row, ValueRow } from '@/components/modern/parts';
+import { copyText } from '@/components/ui';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { formatDateTime } from '@/lib/format';
 import { useClient } from '@/lib/rpc';
@@ -18,7 +18,6 @@ import {
   downloadProgressText,
   madeByLayerTwoLabs,
   progressPercent,
-  shortHash,
 } from '@/lib/sidechains';
 
 export type NodeActionKind = 'start' | 'stop' | 'download' | 'update';
@@ -41,17 +40,22 @@ export function DownloadBar({ label, progress }: { label: string; progress: Down
 
 const updateTimeoutMs = 15 * 60 * 1000;
 
+const untrustedText =
+  'This sidechain was not developed by Layer Two Labs, has not been audited for security issues, and can introduce dangerous code at any time. Run this sidechain at your own risk.';
+
 /** Starts, stops, downloads or updates the node of a sidechain. */
-export function NodeDialog({
+export function NodeActionPanel({
   binary,
   kind,
   downloads,
   onClose,
+  onBack,
 }: {
   binary: BinaryStatusMsg;
   kind: NodeActionKind;
   downloads: Map<number, DownloadProgress>;
   onClose: () => void;
+  onBack?: () => void;
 }) {
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
@@ -76,7 +80,7 @@ export function NodeDialog({
   const buttons: Record<NodeActionKind, string> = {
     start: 'Start',
     stop: 'Stop',
-    download: untrusted ? 'Download anyway' : 'Download',
+    download: untrusted ? 'Download Anyway' : 'Download',
     update: 'Update',
   };
 
@@ -144,62 +148,66 @@ export function NodeDialog({
   };
 
   return (
-    <Dialog title={titles[kind]} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[420px]">
-      {untrusted && (
-        <p className="text-[13px] text-ink-2">
-          This sidechain was not developed by Layer Two Labs, has not been audited for security issues, and can introduce
-          dangerous code at any time. Run this sidechain at your own risk.
-        </p>
+    <Panel
+      title={titles[kind]}
+      onClose={onClose}
+      onBack={onBack}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button
+            label={buttons[kind]}
+            destructive={untrusted}
+            loading={busy}
+            loadingLabel={update ? 'Updating' : undefined}
+            onClick={() => void submit()}
+          />
+        </>
+      }
+    >
+      {untrusted && <div className="text-[16px] leading-[1.25]">{untrustedText}</div>}
+      {update && progress && (
+        <Note>
+          <span className="inline-flex">
+            <DownloadBar label="Updating" progress={progress} />
+          </span>
+        </Note>
       )}
-      {update &&
-        (progress ? (
-          <DownloadBar label="Updating" progress={progress} />
-        ) : (
-          <div className="text-[13px] text-ink-2">Updating</div>
-        ))}
-      <InlineError>{error}</InlineError>
-      <Button type="submit" variant={untrusted ? 'danger' : 'primary'} busy={busy} className="w-full">
-        {buttons[kind]}
-      </Button>
-    </Dialog>
+    </Panel>
   );
 }
 
-function FieldRow({ label, value, copy = false }: { label: string; value: string; copy?: boolean }) {
+/** A row that copies its value. */
+function CopyRow({ title, value }: { title: string; value: string }) {
   return (
-    <DetailLine
-      label={<span className="inline-block w-[112px] sm:w-[150px]">{label}</span>}
-      value={copy ? <CopyValue text={value} value={value} className="w-full text-right break-all whitespace-normal" /> : value}
-      title={value}
+    <Row
+      icon="iconCopy"
+      title={title}
+      subtitle={<span className="break-all">{value}</span>}
+      subtitleLines={6}
+      trailing={null}
+      label={`Copy ${title}`}
+      onClick={() => void copyText(value)}
     />
-  );
-}
-
-function HashVerification({ sha256 }: { sha256: string }) {
-  if (sha256 === '') {
-    return <div className="text-[12px] text-ink-2">No hash data available (re-download to verify)</div>;
-  }
-  return (
-    <DetailGroup title="HASH VERIFICATION">
-      <DetailLine label="Local SHA256" value={<span className="font-mono">{shortHash(sha256)}</span>} title={sha256} />
-      <div className="text-[12px] text-ink-2">Not compared — one of the two hashes is missing.</div>
-    </DetailGroup>
   );
 }
 
 const timeText = (unix: bigint) => (unix > 0n ? formatDateTime(new Date(Number(unix) * 1000)) : 'N/A');
 
-/** The version, release dates, hash and paths of the node of a sidechain. */
-export function NodeSettingsDialog({
+/** The version, release dates, paths and hash of the node of a sidechain. */
+export function NodeSettingsPanel({
   binary,
   progress,
   onUpdate,
   onClose,
+  onBack,
 }: {
   binary: BinaryStatusMsg;
   progress: DownloadProgress | undefined;
   onUpdate: () => void;
   onClose: () => void;
+  onBack?: () => void;
 }) {
   const orchestrator = useClient(OrchestratorService);
   const version = useQuery({
@@ -216,46 +224,39 @@ export function NodeSettingsDialog({
     versionText = version.data.isTestBuild ? 'Test Sidechain' : version.data.version || binary.version;
   }
   const binaryPath = version.data?.binaryPath || binary.binaryPath || 'N/A';
+  const updating = progress !== undefined;
 
   return (
-    <Dialog
+    <Panel
       title={chainTitle(binary)}
-      subtitle={`${chainLayerText(binary.chainLayer)} · 127.0.0.1:${binary.port} · version ${versionText}`}
-      className="w-[640px]"
       onClose={onClose}
-      onSubmit={onClose}
+      onBack={onBack}
+      footer={
+        (binary.updateAvailable || updating) && (
+          <Button label="Update" loading={updating} loadingLabel="Updating" onClick={onUpdate} />
+        )
+      }
     >
-      <Tabs
-        tabs={[
-          {
-            label: 'Overview',
-            content: (
-              <div className="flex flex-col gap-4">
-                <DetailGroup>
-                  <FieldRow label="Version" value={versionText} />
-                  {binary.repoUrl && <FieldRow label="Repository" value={binary.repoUrl} copy />}
-                  <FieldRow label="Latest release at" value={timeText(binary.remoteTimestampUnix)} />
-                  <FieldRow label="Installed at" value={timeText(binary.downloadedTimestampUnix)} />
-                </DetailGroup>
-                <HashVerification sha256={binary.sha256} />
-              </div>
-            ),
-          },
-          {
-            label: 'Paths',
-            content: (
-              <DetailGroup>
-                <FieldRow label="Binary asset path" value={binaryPath} copy />
-              </DetailGroup>
-            ),
-          },
-        ]}
-      />
-      {(binary.updateAvailable || progress) && (
-        <Button className="w-full" disabled={progress !== undefined} onClick={onUpdate}>
-          {progress ? 'Updating' : 'Update'}
-        </Button>
+      <div className="pb-2 text-[14px] leading-[1.25] text-ink-2">
+        {`${chainLayerText(binary.chainLayer)} · 127.0.0.1:${binary.port}`}
+      </div>
+      <ValueRow label="Version" value={versionText} />
+      <ValueRow label="Latest Release At" value={timeText(binary.remoteTimestampUnix)} />
+      <ValueRow label="Installed At" value={timeText(binary.downloadedTimestampUnix)} />
+      {binary.repoUrl && <CopyRow title="Repository" value={binary.repoUrl} />}
+      <GroupTitle>Paths</GroupTitle>
+      <CopyRow title="Binary Asset Path" value={binaryPath} />
+      <GroupTitle>Hash Verification</GroupTitle>
+      {binary.sha256 === '' ? (
+        <div className="line-clamp-3 text-[14px] leading-[1.25] text-ink-2">No hash data available (re-download to verify)</div>
+      ) : (
+        <>
+          <CopyRow title="Local SHA256" value={binary.sha256} />
+          <div className="line-clamp-3 text-[14px] leading-[1.25] text-ink-2">
+            Not compared — one of the two hashes is missing.
+          </div>
+        </>
       )}
-    </Dialog>
+    </Panel>
   );
 }

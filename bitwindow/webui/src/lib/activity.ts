@@ -1,5 +1,5 @@
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
-import { confirmationsText, formatTime, groupThousands, shortId } from '@/lib/format';
+import { confirmationsText, groupThousands, shortId } from '@/lib/format';
 import { inPeriod, type L1Tx, type Period, type Tone, txStatus } from '@/lib/l1';
 import { sameWithdrawalHash, txidOrder } from '@/lib/sidechain-admin';
 
@@ -524,67 +524,4 @@ export function activityCsvRows(items: ActivityItem[]): string[][] {
     item.feeSats.toString(),
     item.note,
   ]);
-}
-
-export type MoveStepState = 'done' | 'current' | 'next';
-export type MoveStep = { title: string; detail: string; state: MoveStepState };
-
-/** "ecash:qp3w…k8v2". */
-export function shortMiddle(value: string, keep = 10): string {
-  return value.length <= keep * 2 + 1 ? value : `${value.slice(0, keep)}…${value.slice(-4)}`;
-}
-
-/** The steps of a deposit or a withdrawal, from what the chains tell. */
-export function moveSteps(item: ActivityItem): MoveStep[] {
-  const time = item.time;
-  const w = item.withdrawal;
-  if (item.kind === 'withdrawal' && w) {
-    const bundle = w.bundleId;
-    const paid = w.bundleStatus === 'paidOut';
-    const votes = w.votes;
-    const threshold = w.voteThreshold;
-    return [
-      {
-        title: `Requested on ${item.accountName}`,
-        detail: time ? formatTime(time) : '',
-        state: item.confirmations > 0 ? 'done' : 'current',
-      },
-      bundle === null
-        ? { title: 'In a bundle', detail: 'Waits for the next bundle', state: 'current' }
-        : {
-            title: `In bundle ${shortId(bundle)}`,
-            detail: w.bundleHeight === null ? '' : `At mainchain block ${groupThousands(w.bundleHeight)}`,
-            state: 'done',
-          },
-      {
-        title:
-          votes === null || threshold <= 0 ? 'Votes' : `Votes: ${groupThousands(votes)} of ${groupThousands(threshold)}`,
-        detail:
-          votes === null || threshold <= 0 || paid
-            ? ''
-            : `${groupThousands(Math.max(threshold - votes, 0))} more votes`,
-        state: paid ? 'done' : bundle === null ? 'next' : 'current',
-      },
-      {
-        title: leavesWallet(item) ? `Paid out to ${shortMiddle(item.address ?? '')}` : 'Paid out to your Bitcoin wallet',
-        detail: paid || threshold <= 0 ? '' : `After the bundle gets ${groupThousands(threshold)} votes`,
-        state: paid ? 'done' : 'next',
-      },
-    ];
-  }
-  const confirmed = item.confirmations > 0;
-  const credit = item.creditConfirmations;
-  return [
-    { title: `Sent from ${item.accountName}`, detail: time ? formatTime(time) : '', state: 'done' },
-    {
-      title: `Confirmed on ${item.accountName}`,
-      detail: confirmed ? confirmationsText(item.confirmations) : '',
-      state: confirmed ? 'done' : 'current',
-    },
-    {
-      title: item.toAccount === bitcoinAccountKey ? 'In your Bitcoin wallet' : `On ${item.toAccountName}`,
-      detail: credit !== null && credit > 0 ? blocksText(credit) : `After the next ${item.toAccountName} block`,
-      state: credit !== null && credit > 0 ? 'done' : confirmed ? 'current' : 'next',
-    },
-  ];
 }
