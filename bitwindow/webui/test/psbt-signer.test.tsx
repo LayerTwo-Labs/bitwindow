@@ -1,7 +1,7 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PsbtSigner } from '@/components/psbt-signer';
+import { PsbtSignerPanel } from '@/components/psbt-signer';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { bytesToBase64 } from '@/lib/psbt';
@@ -60,7 +60,7 @@ function setup({ refuseCombine = false, failFirst = false } = {}) {
   });
   render(
     <RpcProvider transport={transport}>
-      <PsbtSigner />
+      <PsbtSignerPanel onClose={() => {}} />
     </RpcProvider>,
   );
   return calls;

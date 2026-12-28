@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Converter } from '@/components/converter';
 import { GraffitiPage } from '@/components/graffiti';
 import { HashCalculator } from '@/components/hash-calculator';
-import { ChainMerchants } from '@/components/merchants';
+import { ChainMerchantsPanel } from '@/components/merchants';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { type ListOPReturnRequest, MiscService, OPReturnSchema, OPReturnSort } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
@@ -260,7 +260,7 @@ describe('graffiti explorer', () => {
 
 describe('chain merchants', () => {
   it('links each merchant in a new tab', () => {
-    render(<ChainMerchants />);
+    render(<ChainMerchantsPanel onClose={() => {}} />);
     const link = screen.getByRole('link', { name: 'Bare Bitcoin' });
     expect(link.getAttribute('href')).toBe('https://barebitcoin.no');
     expect(link.getAttribute('target')).toBe('_blank');

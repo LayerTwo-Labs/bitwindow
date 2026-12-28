@@ -1,7 +1,7 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MessageSigner } from '@/components/message-signer';
+import { MessageSignerPanel } from '@/components/message-signer';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -55,7 +55,7 @@ function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?
   });
   render(
     <RpcProvider transport={drivechaind} bitwindowdTransport={bitwindowd}>
-      <MessageSigner />
+      <MessageSignerPanel onClose={() => {}} />
     </RpcProvider>,
   );
   return calls;

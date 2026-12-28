@@ -6,7 +6,8 @@ import { encode } from 'uqr';
 import { errorText } from '@/components/l1-overview';
 import { useCopy } from '@/components/modern/copy';
 import { Field } from '@/components/modern/field';
-import { Panel } from '@/components/modern/page';
+import { MorePage } from '@/components/more';
+import { Panel, useBack } from '@/components/modern/page';
 import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
 import { useNotifyTx } from '@/components/notifications';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
@@ -35,8 +36,8 @@ function useDecodedPsbt(psbt: string, walletId: string | null) {
 /** The PSBT that the external signer signs, and the wallet that broadcasts it. */
 type Signing = { psbt: string; walletId: string; step: 'export' | 'import' };
 
-/** Paste an unsigned PSBT, review what it pays, and run it through an external (airgap) signer. */
-export function PsbtSigner() {
+/** The panel that reads an unsigned PSBT, shows what it pays, and runs it through an external (airgap) signer. */
+export function PsbtSignerPanel({ onClose }: { onClose: () => void }) {
   const network = useNetwork();
   const queryClient = useQueryClient();
   const walletId = useWallets().data?.activeWalletId || null;
@@ -103,7 +104,7 @@ export function PsbtSigner() {
     panel = (
       <Panel
         title="PSBT Signer"
-        onClose={null}
+        onClose={onClose}
         footer={
           <>
             <FormError error={error ?? readError} />
@@ -135,7 +136,7 @@ export function PsbtSigner() {
       </Panel>
     );
   }
-  return <div className="mx-auto w-full max-w-[480px]">{panel}</div>;
+  return panel;
 }
 
 /** What the PSBT pays, where its change goes, and what it costs. */
@@ -356,4 +357,10 @@ function PsbtImportPanel({
       </div>
     </Panel>
   );
+}
+
+/** More, with the PSBT signer beside it. A phone shows it over the whole screen. */
+export function PsbtSignerPage() {
+  const back = useBack();
+  return <MorePage panel={<PsbtSignerPanel onClose={back} />} phonePage />;
 }

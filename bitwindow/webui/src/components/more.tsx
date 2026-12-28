@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
 import type { ModernIconName } from '@/components/modern/icon';
@@ -128,8 +128,8 @@ function shows(item: MoreItem, mining: boolean): boolean {
   return pageInMode(item.href.split('?')[0]) && (item.href !== '/mining' || mining);
 }
 
-/** Every tool of L1, in groups, under the title More. */
-export function MorePage() {
+/** Every tool of L1, in groups, under the title More. panel shows beside it, and a phone shows a phonePage panel over the whole screen. */
+export function MorePage({ panel, phonePage = false }: { panel?: ReactNode; phonePage?: boolean } = {}) {
   const router = useRouter();
   const signOut = useSignOut();
   const mining = useMiningKind() != null;
@@ -153,7 +153,7 @@ export function MorePage() {
     .map((g) => ({ ...g, items: g.items.filter((item) => shows(item, mining)) }))
     .filter((g) => g.items.length > 0);
   return (
-    <ToolPage title="More" back={false}>
+    <ToolPage title="More" back={false} panel={panel} phonePage={phonePage}>
       {groups.map((g) => (
         <section key={g.title} aria-label={g.title}>
           <Card title={g.title}>
