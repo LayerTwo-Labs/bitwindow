@@ -1,6 +1,6 @@
 'use client';
 
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { keys } from '@/lib/queries';
 import { useNodeTransports } from '@/lib/rpc';
 import { type ChainId, connectNodeWallet, type Wallet } from '@/lib/wallet';
@@ -48,5 +48,85 @@ export function useReceiveAddress(chain: ChainId) {
     queryKey: receiveAddressKey(chain),
     queryFn: wallet ? () => wallet.receiveAddress(chain) : skipToken,
     staleTime: Infinity,
+  });
+}
+
+/** The fee and total of a deposit of amountSats to slot. Null amountSats reads nothing. */
+export function useDepositPreview(slot: number, address: string, amountSats: bigint | null, feeRateSatVb?: number) {
+  const { wallet } = useWallet();
+  return useQuery({
+    queryKey: [...keys.l1, 'depositPreview', slot, address, amountSats?.toString() ?? null, feeRateSatVb ?? null],
+    queryFn:
+      wallet && amountSats !== null
+        ? () => wallet.previewDeposit(slot, address, amountSats, feeRateSatVb)
+        : skipToken,
+  });
+}
+
+/** Reads again the balances and lists that a move changes. */
+function useRefreshMoves() {
+  const queryClient = useQueryClient();
+  return async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: keys.l1 }),
+      queryClient.invalidateQueries({ queryKey: keys.chains }),
+    ]);
+  };
+}
+
+export type DepositRequest = { slot: number; address: string; amountSats: bigint; feeRateSatVb?: number };
+
+/** Sends a deposit from the wallet to a sidechain address. Gives the L1 txid. */
+export function useDepositToSidechain() {
+  const { wallet } = useWallet();
+  const refresh = useRefreshMoves();
+  return useMutation({
+    mutationFn: async ({ slot, address, amountSats, feeRateSatVb }: DepositRequest) => {
+      if (!wallet) {
+        throw new Error('the wallet is not connected');
+      }
+      return wallet.depositToSidechain(slot, address, amountSats, feeRateSatVb);
+    },
+    onSuccess: refresh,
+  });
+}
+
+export type WithdrawRequest = {
+  chain: Exclude<ChainId, 'l1'>;
+  l1Address: string;
+  amountSats: bigint;
+  feeSats: bigint;
+  mainchainFeeSats: bigint;
+};
+
+/** Withdraws coins of a sidechain to an L1 address. Gives the sidechain txid. */
+export function useWithdrawFromSidechain() {
+  const { wallet } = useWallet();
+  const refresh = useRefreshMoves();
+  return useMutation({
+    mutationFn: async ({ chain, l1Address, amountSats, feeSats, mainchainFeeSats }: WithdrawRequest) => {
+      if (!wallet) {
+        throw new Error('the wallet is not connected');
+      }
+      return wallet.withdrawFromSidechain(chain, l1Address, amountSats, feeSats, mainchainFeeSats);
+    },
+    onSuccess: refresh,
+  });
+}
+
+export type SendRequest = { to: string; amountSats: bigint; feeRateSatVb?: number };
+
+/** Sends coins of the wallet on chain to an address. Gives the txid. */
+export function useWalletSend(chain: ChainId) {
+  const { wallet } = useWallet();
+  const refresh = useRefreshMoves();
+  return useMutation({
+    mutationFn: async ({ to, amountSats, feeRateSatVb }: SendRequest) => {
+      if (!wallet) {
+        throw new Error('the wallet is not connected');
+      }
+      return wallet.send(chain, to, amountSats, feeRateSatVb);
+    },
+    onSuccess: refresh,
   });
 }
