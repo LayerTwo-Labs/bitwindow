@@ -75,7 +75,7 @@ export const browserNodeMethods = {
     'getFaucet',
     'claimFaucet',
   ]),
-  orchestrator: served(OrchestratorService, ['getDatadirNetwork', 'getSidechainBalance', 'watchBinaries']),
+  orchestrator: served(OrchestratorService, ['getDatadirNetwork', 'getSidechainBalance', 'watchBinaries', 'watchDownloadStatus']),
   thunder: served(ThunderService, ['getBalance', 'getNewAddress', 'transfer', 'withdraw', 'listWalletTransactions']),
   bitwindowd: served(BitwindowdService, [
     'listTransactionNotes',
@@ -578,6 +578,10 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       getDatadirNetwork: async () => {
         const id = await session.walletNetwork();
         return { selectedId: id, detectedId: id };
+      },
+      watchDownloadStatus: async function* (_req, ctx) {
+        await new Promise((done) => ctx.signal.addEventListener('abort', done, { once: true }));
+        yield* [];
       },
       watchBinaries: async function* (_req, ctx) {
         const titles = new Map(

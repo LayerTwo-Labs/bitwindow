@@ -12,6 +12,7 @@ import { SidepotService } from '@/gen/sidepot/v1/sidepot_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { ZSideService } from '@/gen/zside/v1/zside_pb';
+import { publicMode } from '@/lib/mode';
 import { useDrivechaindTransport } from '@/lib/rpc';
 import { sidechainConfirmations, sideFeeSats } from '@/lib/sidechains';
 
@@ -68,7 +69,7 @@ function thunderFamily(
     pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
     walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
     walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
-    callRaw: async (method, paramsJson) => (await client.callRaw({ method, paramsJson })).resultJson,
+    ...(publicMode ? {} : { callRaw: async (method: string, paramsJson: string) => (await client.callRaw({ method, paramsJson })).resultJson }),
   };
   if (service === ThunderService) {
     api.walletTransactions = async () => {

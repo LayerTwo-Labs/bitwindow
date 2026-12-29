@@ -37,8 +37,8 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { useTrackHistory } from '@/lib/history-depth';
+import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 import {
@@ -113,7 +113,15 @@ function NodeShell({ children }: { children: ReactNode }) {
 function PublicShell({ children }: { children: ReactNode }) {
   const session = usePublicSession();
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
-  if (state.status === 'loading') {
+  const path = usePathname();
+  const router = useRouter();
+  const shown = pageInMode(path);
+  useEffect(() => {
+    if (!shown) {
+      router.replace('/');
+    }
+  }, [shown, router]);
+  if (state.status === 'loading' || !shown) {
     return <div className="h-dvh bg-canvas" />;
   }
   if (state.status === 'signedOut' || state.status === 'failed') {
@@ -139,9 +147,7 @@ function PublicFrame({ children }: { children: ReactNode }) {
         walletAvatar={wallet.avatar}
         walletItems={wallet.items}
       >
-        <ConsolidationProvider>
-          <WalletGate path={path}>{children}</WalletGate>
-        </ConsolidationProvider>
+        <WalletGate path={path}>{children}</WalletGate>
       </ModernLayout>
       {wallet.dialogs}
       <NotificationToasts />
