@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { bookLabel, SaveToBookPanel } from '@/components/address-book';
 import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
 import { AmountField, FieldButton, FieldRow } from '@/components/modern/field';
 import { Panel, useBack } from '@/components/modern/page';
 import {
@@ -21,11 +20,11 @@ import {
   Row,
   SumRow,
   Link as TextLink,
-  ValueRow,
 } from '@/components/modern/parts';
 import { CoinAmountField } from '@/components/modern/unit';
 import { useNotifyTx } from '@/components/notifications';
 import { PayFromPanel } from '@/components/pay-from';
+import { TxidRow } from '@/components/txid-row';
 import { cx } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { canSaveToBook, receiveLabels, sendEntries, useAddressBook } from '@/lib/address-book';
@@ -677,15 +676,13 @@ function PasteLink({ onPaste }: { onPaste: (text: string) => void }) {
 }
 
 function SentPanel({ sent, amount, onClose }: { sent: Sent; amount: string; onClose: () => void }) {
-  const { copy, error } = useCopy();
   return (
     <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
       <Done
         title={sent.address === null ? `Sent ${amount} to ${sent.recipients} recipients` : `Sent ${amount} to`}
         address={sent.address ?? undefined}
       >
-        <ValueRow label="TXID" value={shortId(sent.txid)} title={sent.txid} onClick={() => copy(sent.txid)} />
-        <CardError error={error} />
+        <TxidRow txid={sent.txid} />
       </Done>
     </Panel>
   );

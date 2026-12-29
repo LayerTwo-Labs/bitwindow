@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { ListCard } from '@/components/modern/page';
 import { Amount, Button, IconCircle, Link, Row, SectionHead, ValueRow } from '@/components/modern/parts';
 import { Receipt, receiptTime } from '@/components/modern/receipt';
+import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
 import { eventTime } from '@/lib/activity';
@@ -132,7 +133,7 @@ export function DrivechainEventReceipt({
           {e.bmmFeeSats !== undefined && <ValueRow label="Fee" value={money.coin(e.bmmFeeSats)} />}
           {e.m6id !== '' && copy('Bundle', txidOrder(e.m6id))}
           {e.bmmCommitment !== '' && copy('h*', e.bmmCommitment)}
-          {e.txid !== '' && copy('TXID', e.txid)}
+          {e.txid !== '' && <TxidRow txid={e.txid} />}
           <ValueRow label="Block" value={groupThousands(e.blockHeight)} />
         </>
       }

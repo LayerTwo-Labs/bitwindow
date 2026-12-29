@@ -38,6 +38,7 @@ import {
   SpendPanel,
   toast,
 } from '@/components/multisig-forms';
+import { TxidRow } from '@/components/txid-row';
 import { type MultisigGroup, MultisigGroupSchema, type MultisigTransaction, TxStatus, TxType } from '@/gen/multisig/v1/multisig_pb';
 import { MultisigLoungeService } from '@/gen/multisiglounge/v1/multisiglounge_pb';
 import { downloadFile } from '@/lib/csv';
@@ -372,7 +373,7 @@ function GroupPanel({
       <ValueRow label="Pending" value={money.coin(view.pendingSats)} />
       <ValueRow label="ID" value={id} onClick={() => copyValue('ID', id)} />
       <ValueRow label="Type" value="xPub" />
-      {group.txid !== '' && <ValueRow label="TXID" value={shortId(group.txid, 6)} onClick={() => copyValue('TXID', group.txid)} />}
+      {group.txid !== '' && <TxidRow txid={group.txid} keep={6} />}
       <GroupTitle>Keys</GroupTitle>
       {group.keys.map((key) => (
         <FactRow key={key.xpub} icon="shield" title={key.owner} subtitle={key.isWallet ? 'Wallet key' : 'External key'} />
@@ -508,7 +509,7 @@ function TransactionPanel({
       {tx.broadcastTime && <ValueRow label="Broadcasted" value={formatTime(timestampDate(tx.broadcastTime))} />}
       {tx.confirmations > 0 && <ValueRow label="Confirmations" value={tx.confirmations} />}
       {tx.txid !== '' && (
-        <ValueRow label="Transaction ID" value={shortId(tx.txid, 6)} onClick={() => copyValue('TXID', tx.txid)} />
+        <TxidRow label="Transaction ID" txid={tx.txid} keep={6} />
       )}
       <ValueRow label="ID" value={tx.id} onClick={() => copyValue('ID', tx.id)} />
       <ValueRow label="Type" value={typeName(tx.type)} />

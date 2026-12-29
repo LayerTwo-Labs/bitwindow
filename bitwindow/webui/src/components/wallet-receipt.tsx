@@ -10,6 +10,7 @@ import { Button, ValueRow } from '@/components/modern/parts';
 import { Receipt, ReceiptButtons } from '@/components/modern/receipt';
 import { TransactionNoteDialog } from '@/components/transaction-note';
 import { TransactionPanel } from '@/components/transaction-panel';
+import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ActivityItem } from '@/lib/activity';
@@ -48,10 +49,6 @@ export type ReceiptActions = {
   onTransaction: (txid: string) => void;
   onBundle: (slot: number) => void;
 };
-
-function txidRow(txid: string) {
-  return <ValueRow label="TXID" value={shortId(txid)} title={txid} onClick={() => void copyText(txid)} />;
-}
 
 function txMenu(tx: L1Tx, entry: ActivityEntry, actions: ReceiptActions, money: Money): MenuItem[] {
   const primary = transactionPrimary(tx, actions.walletSigns);
@@ -129,7 +126,7 @@ function TransactionReceipt({
           {tx.note && <ValueRow label="Note" value={tx.note} />}
           {tx.feeSats > 0n && <ValueRow label="Fee" value={money.coin(tx.feeSats)} />}
           {tx.confirmations > 0 && <ValueRow label="Block" value={groupThousands(tx.blockHeight)} />}
-          {txidRow(tx.txid)}
+          <TxidRow txid={tx.txid} />
         </>
       }
       steps={transactionSteps(tx)}
@@ -201,7 +198,7 @@ function MoveReceipt({
           {bundle !== null && slot !== null && (
             <ValueRow label="Bundle" value={shortId(bundle)} onClick={() => actions.onBundle(slot)} />
           )}
-          {txidRow(move.txid)}
+          <TxidRow txid={move.txid} />
         </>
       }
       steps={moveReceiptSteps(move, ticker.name)}

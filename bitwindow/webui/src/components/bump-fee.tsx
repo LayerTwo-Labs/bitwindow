@@ -17,6 +17,7 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { ReceiptButtons } from '@/components/modern/receipt';
+import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import {
   type CancelPlan,
@@ -203,10 +204,6 @@ function RateFields({
   );
 }
 
-function TxidRow({ txid }: { txid: string }) {
-  return <ValueRow label="Transaction ID" value={shortId(txid)} title={txid} onClick={() => void copyText(txid)} />;
-}
-
 const rateText = (rate: number, unit: string) => `${rate.toFixed(1)} ${unit}`;
 
 /** Replaces txid with a transaction that pays a higher fee, or cancels it. Its steps can also accelerate it. */
@@ -288,7 +285,7 @@ export function BumpFeePanel({
             <ValueRow label="Fee" value={sats(cancel.feeSats)} />
           </>
         )}
-        <TxidRow txid={txid} />
+        <TxidRow label="Transaction ID" txid={txid} />
         {cancel && cancel.alsoCancels.length > 0 && (
           <>
             <GroupTitle>Also Cancels</GroupTitle>
@@ -377,7 +374,7 @@ export function BumpFeePanel({
               <FormError error={reason} />
             </div>
           )}
-          <TxidRow txid={txid} />
+          <TxidRow label="Transaction ID" txid={txid} />
           <ValueRow label="Inputs" value={`${preview.inputCount} coins · ${preview.vsizeVbytes} vB`} />
         </>
       )}
@@ -483,7 +480,7 @@ export function CpfpPanel({
             label="Waits On"
             value={`${preview.paidForCount} unconfirmed transaction${preview.paidForCount === 1 ? '' : 's'} · ${vsize} vB`}
           />
-          <TxidRow txid={txid} />
+          <TxidRow label="Transaction ID" txid={txid} />
           {shown && preview.reason && (
             <div className="pt-2">
               <FormError error={reasonSentence(preview.reason)} />

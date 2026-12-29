@@ -10,6 +10,7 @@ import { useFilePicker } from '@/components/modern/file-pick';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Action, ActionRow, Button, CardError, Empty, FactRow, FormError, GroupTitle, Note, Row, ValueRow } from '@/components/modern/parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
+import { TxidRow } from '@/components/txid-row';
 import { type FileTimestamp, MiscService } from '@/gen/misc/v1/misc_pb';
 import { formatDay, groupThousands, shortId } from '@/lib/format';
 import { useSync } from '@/lib/queries';
@@ -180,7 +181,7 @@ function TimestampPanel({
       {showsConfirmations(t) && <ValueRow label="Confirmations" value={`${t.confirmations}`} />}
       <ValueRow label="File Hash" value={shortId(t.fileHash)} title={t.fileHash} onClick={() => copy(t.fileHash)} />
       {txid !== undefined && (
-        <ValueRow label="Transaction ID" value={shortId(txid)} title={txid} onClick={() => copy(txid)} />
+        <TxidRow label="Transaction ID" txid={txid} />
       )}
       <GroupTitle>Other Actions</GroupTitle>
       <Row icon="copy" title="Copy Hash" onClick={() => copy(t.fileHash)} />

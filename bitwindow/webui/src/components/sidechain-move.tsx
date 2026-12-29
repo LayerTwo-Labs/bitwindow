@@ -11,7 +11,8 @@ import { Panel } from '@/components/modern/page';
 import { Button, Done, FormError, Link, SumRow, ValueRow } from '@/components/modern/parts';
 import { CoinAmountField } from '@/components/modern/unit';
 import { useFeeRate } from '@/components/send';
-import { copyText, Menu } from '@/components/ui';
+import { TxidRow } from '@/components/txid-row';
+import { Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -282,7 +283,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
         <Done title={`${coin(moved.sats)} is on the way to ${moved.to}`}>
           <ValueRow label="Arrives" value={moved.arrives} />
-          <ValueRow label="TXID" value={shortId(moved.txid)} title={moved.txid} onClick={() => void copyText(moved.txid)} />
+          <TxidRow txid={moved.txid} />
         </Done>
       </Panel>
     );

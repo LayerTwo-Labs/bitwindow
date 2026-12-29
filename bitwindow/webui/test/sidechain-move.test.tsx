@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MovePanel } from '@/components/sidechain-move';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -32,6 +33,9 @@ function renderMove({ withdraw, running = true }: { withdraw: boolean; running?:
   const calls: Calls = { deposits: [], withdrawals: [] };
   const drivechaind = createRouterTransport(({ service }) => {
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
+    service(BitcoinConfService, {
+      listNetworks: () => ({ networks: [{ id: 'regtest', network: 'regtest', isCurrent: true, explorerHost: 'explorer.test' }] }),
+    });
     service(WalletManagerService, {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w1' }),
       listWallets: () => ({ activeWalletId: 'w1', wallets: [{ id: 'w1', name: 'Main' }] }),
@@ -88,6 +92,10 @@ describe('MovePanel', () => {
     expect(await screen.findByText('0.0100,0000 ECX is on the way to Thunder')).toBeTruthy();
     expect(screen.getByText('After about 2 blocks')).toBeTruthy();
     expect(calls.deposits).toEqual([{ slot: 9, destination: address, amountSats: 1_000_000n, feeSats: depositFeeSats(2) }]);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(await screen.findByRole('button', { name: /TXID/ }));
+    expect(open).toHaveBeenCalledWith(`https://explorer.test/tx/${'a'.repeat(64)}`, '_blank', 'noopener,noreferrer');
+    open.mockRestore();
   });
 
   it('takes the amount in szats and keeps the mainchain fee in the coin', async () => {
