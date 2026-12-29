@@ -24,6 +24,7 @@ import {
   type L1SendRequest,
   type SendPreview,
   type WalletBalance,
+  type WalletDeposit,
   type WalletListener,
   type WalletTx,
   type WalletUtxo,
@@ -37,6 +38,7 @@ import {
   type L1Utxo,
   l1Addresses,
   loadWalletCore,
+  parseDeposit,
   parseThunderAddress,
   signL1,
   signMessage,
@@ -118,6 +120,9 @@ export function orderCoins(coins: L1Utxo[], order: NonNullable<L1SendRequest['or
   return [...coins].sort((a, b) => (a.valueSats === b.valueSats ? 0 : a.valueSats < b.valueSats ? -sign : sign));
 }
 
+// The most txids that GetTransactions takes.
+const maxTxids = 1000;
+
 // The size of one P2WPKH input, the step of the fee guess when the core gives no shortfall.
 const inputVBytes = 68;
 
@@ -154,6 +159,8 @@ export class BrowserWallet implements BrowserWalletApi {
   private readonly listeners = new Set<WalletListener>();
   private chains = new Map<Chain, ChainState>();
   private used = new Set<string>();
+  /** Raw L1 transactions by display txid. A txid names one transaction, so entries never go stale. */
+  private readonly rawTxs = new Map<string, Uint8Array>();
   /** Outputs this wallet spent in a broadcast that the server state does not show yet. */
   private sent = new Set<string>();
   private closed = false;
@@ -230,6 +237,29 @@ export class BrowserWallet implements BrowserWalletApi {
 
   async sendL1(request: L1SendRequest): Promise<string> {
     return this.signAndBroadcast(this.buildRequest(request));
+  }
+
+  async deposits(): Promise<WalletDeposit[]> {
+    const sends = (await this.transactions('l1')).filter((tx) => tx.amountSats < 0n);
+    const missing = sends.map((tx) => tx.txid).filter((txid) => !this.rawTxs.has(txid));
+    for (let i = 0; i < missing.length; i += maxTxids) {
+      const txids = missing.slice(i, i + maxTxids).map((txid) => fromHex(txid).reverse());
+      for (const t of (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions) {
+        this.rawTxs.set(txidHex(Chain.L1, t.txid), t.raw);
+      }
+    }
+    const out: WalletDeposit[] = [];
+    for (const tx of sends) {
+      const raw = this.rawTxs.get(tx.txid);
+      if (raw === undefined) {
+        throw new Error('the server did not return a transaction of the wallet');
+      }
+      const deposit = parseDeposit(raw);
+      if (deposit) {
+        out.push({ txid: tx.txid, ...deposit, feeSats: tx.feeSats ?? 0n, blockHeight: tx.blockHeight, time: tx.time });
+      }
+    }
+    return out.sort((a, b) => (b.time ?? Number.POSITIVE_INFINITY) - (a.time ?? Number.POSITIVE_INFINITY));
   }
 
   subscribe(listener: WalletListener): () => void {

@@ -103,6 +103,20 @@ export interface WalletUtxo {
   spent: boolean;
 }
 
+/** An L1 deposit of the wallet to a sidechain. */
+export interface WalletDeposit {
+  /** Hex in display order. */
+  txid: string;
+  slot: number;
+  destination: string;
+  amountSats: bigint;
+  feeSats: bigint;
+  /** Unset for a mempool transaction. */
+  blockHeight?: number;
+  /** Unix seconds. */
+  time?: number;
+}
+
 /** An L1 send with any number of recipients, from the coins `inputs` or from all coins. */
 export interface L1SendRequest {
   recipients: { address: string; valueSats: bigint }[];
@@ -134,6 +148,8 @@ export interface BrowserWalletApi extends WatchedWallet {
   previewL1(request: L1SendRequest): Promise<L1SendPreview>;
   /** Asks the passkey, signs and broadcasts. Returns the txid. */
   sendL1(request: L1SendRequest): Promise<string>;
+  /** The sidechain deposits of the wallet, newest first. */
+  deposits(): Promise<WalletDeposit[]>;
 }
 
 /** A send the wallet coins cannot pay for. */

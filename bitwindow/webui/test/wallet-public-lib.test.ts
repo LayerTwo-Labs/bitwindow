@@ -5,6 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -12,7 +13,7 @@ import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_p
 import { InsufficientFunds, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeRoutes } from '@/lib/wallet/browser-node';
 import { orderCoins } from '@/lib/wallet/browser-wallet';
-import { toHex } from '@/lib/wallet/bytes';
+import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import { PublicSession, walletNetwork } from '@/lib/wallet/public-session';
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
@@ -87,12 +88,26 @@ function fundingTx(script: Uint8Array, sats: bigint, inputByte: number): Uint8Ar
   ]);
 }
 
+async function sha256d(raw: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', await crypto.subtle.digest('SHA-256', raw)));
+}
+
+/** Makes a NOP5 treasury output the CTIP of slot 9. */
+async function setCtip(server: WebApiDouble) {
+  const raw = fundingTx(Uint8Array.from([0xb4, 0x01, 9, 0x51]), 500_000n, 0xc7);
+  const txid = await sha256d(raw);
+  server.rawTransactions.set(toHex(txid), raw);
+  server.sidechains = [
+    create(ListSidechainsResponse_SidechainSchema, { slot: 9, chaintipTxid: toHex(txid.slice().reverse()), chaintipVout: 0 }),
+  ];
+}
+
 /** Pays `sats` to the receive address `index` of the open wallet. */
 async function fund(server: WebApiDouble, session: PublicSession, index: number, sats: bigint) {
   const { vault, walletId } = session.open();
   const [address] = l1Addresses(vault.wallet(walletId).viewBytes, false, index, 1);
   const raw = fundingTx(address.scriptPubkey, sats, index + 1);
-  const txid = new Uint8Array(await crypto.subtle.digest('SHA-256', await crypto.subtle.digest('SHA-256', raw)));
+  const txid = await sha256d(raw);
   server.rawTransactions.set(toHex(txid), raw);
   server.utxos.push(
     create(UtxoSchema, {
@@ -250,6 +265,32 @@ describe('browser node', () => {
     ).rejects.toThrow(/not a spendable coin/);
   });
 });
+  it('lists the deposits of the wallet from their raw transactions', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.createAccount({ name: 'Main', mnemonic });
+    await fund(server, s, 0, 100_000n);
+    await s.switchWallet(s.open().walletId);
+    const { walletId } = s.open();
+    await setCtip(server);
+    const txid = await s.open().wallet.depositToSidechain(9, '2oc4iJyBmMLn9max1ceg3Qdjdm1g', 40_000n, 1);
+    const [funding] = server.rawTransactions.keys();
+    server.rawTransactions.set(toHex(fromHex(txid).reverse()), server.broadcasts[0].raw);
+    server.transactions = [
+      create(WalletTransactionSchema, { chain: Chain.L1, txid: fromHex(txid).reverse(), height: 95, netSats: -40_200n, feeSats: 200n }),
+      create(WalletTransactionSchema, { chain: Chain.L1, txid: fromHex(funding), height: 90, netSats: -1n }),
+    ];
+    const clients = nodeClients(s);
+    const { deposits } = await clients.walletManager.listSidechainDeposits({ slot: 9, walletId });
+    expect(deposits).toHaveLength(1);
+    expect(deposits[0]).toMatchObject({ txid, slot: 9, destination: '2oc4iJyBmMLn9max1ceg3Qdjdm1g', amountSats: 40_000n, feeSats: 200n });
+    expect((await clients.walletManager.listSidechainDeposits({ slot: 2, walletId })).deposits).toHaveLength(0);
+    expect(await clients.walletManager.getSidechainDepositTotals({ walletId, sinceUnix: 0n })).toMatchObject({
+      totalSats: 40_000n,
+      recentSats: 40_000n,
+    });
+  });
+
 
 describe('orderCoins', () => {
   const coin = (valueSats: bigint, byte: number): L1Utxo => ({

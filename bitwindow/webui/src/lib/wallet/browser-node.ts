@@ -60,6 +60,8 @@ export const browserNodeMethods = {
     'setTransactionNote',
     'listAddressBook',
     'watchAddressBook',
+    'listSidechainDeposits',
+    'getSidechainDepositTotals',
     'createAddressBookEntry',
     'updateAddressBookEntry',
     'deleteAddressBookEntry',
@@ -460,6 +462,35 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       },
       watchBinaries: async function* (_req, ctx) {
         const titles = new Map(
+      listSidechainDeposits: async (req) => {
+        const { walletId } = open();
+        notActive(req.walletId, walletId);
+        const w = wallet();
+        const tip = w.tipHeight('l1');
+        return {
+          deposits: (await w.deposits())
+            .filter((d) => d.slot === req.slot)
+            .map((d) => ({
+              txid: d.txid,
+              walletId,
+              slot: d.slot,
+              destination: d.destination,
+              amountSats: d.amountSats,
+              feeSats: d.feeSats,
+              confirmations: confirmations(d.blockHeight, tip),
+              createdAt: new Date((d.time ?? Math.floor(Date.now() / 1000)) * 1000).toISOString(),
+            })),
+        };
+      },
+      getSidechainDepositTotals: async (req) => {
+        notActive(req.walletId, open().walletId);
+        const deposits = await wallet().deposits();
+        const sum = (list: typeof deposits) => list.reduce((total, d) => total + d.amountSats, 0n);
+        return {
+          totalSats: sum(deposits),
+          recentSats: sum(deposits.filter((d) => d.time === undefined || BigInt(d.time) >= req.sinceUnix)),
+        };
+      },
           (await session.read.drivechain.listSidechains({}, { signal: ctx.signal })).sidechains.map((s) => [s.slot, s.title]),
         );
         for await (const frame of session.read.orchestrator.watchSyncStatus({}, { signal: ctx.signal })) {
