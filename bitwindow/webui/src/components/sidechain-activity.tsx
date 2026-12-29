@@ -244,7 +244,8 @@ export function MoveReceipt({
   ticker: Ticker;
   onClose: () => void;
   onBack?: () => void;
-  onBundle: (slot: number, m6id: string) => void;
+  /** Absent for a deposit, which has no bundle. */
+  onBundle?: (slot: number, m6id: string) => void;
 }) {
   const money = useMoneyOf(ticker);
   const [explore, setExplore] = useState(false);
@@ -253,7 +254,7 @@ export function MoveReceipt({
   const bundle = item.withdrawal?.bundleId ?? null;
   const color = slot === null ? undefined : chainHexColor(chainOfSlot(slot));
   const coin = (sats: bigint) => money.coin(sats);
-  const openBundle = slot !== null && bundle !== null ? () => onBundle(slot, bundle) : null;
+  const openBundle = slot !== null && bundle !== null && onBundle ? () => onBundle(slot, bundle) : null;
   return (
     <>
       <Receipt

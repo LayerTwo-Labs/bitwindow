@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
-import { DrivechainEventReceipt, DrivechainEventRow } from '@/components/drivechain-events';
+import { DrivechainEventReceipt, DrivechainEventRow, MempoolDepositRow } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
 import { MenuPill } from '@/components/modern/menu-pill';
 import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
@@ -34,7 +34,15 @@ import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1
 import type { ActivityItem } from '@/lib/activity';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { confPath, hasSidechainConf } from '@/lib/conf';
-import { type DrivechainActivityTab, drivechainActivityTabs, drivechainEventId, drivechainEventsOf } from '@/lib/drivechain-events';
+import {
+  type DrivechainActivityTab,
+  drivechainActivityTabs,
+  drivechainEventId,
+  drivechainEventsOf,
+  drivechainTabShowsDeposits,
+  isMempoolDeposit,
+  mempoolDeposits,
+} from '@/lib/drivechain-events';
 import { shortId } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
 import { slotInMode } from '@/lib/mode';
@@ -354,7 +362,7 @@ function DrivechainPage() {
     );
   }
 
-  const pending = activity.items.filter((m) => m.pending && (slot === null || m.slot === slot));
+  const pending = activity.items.filter((m) => m.pending && !isMempoolDeposit(m) && (slot === null || m.slot === slot));
   const tools = (
     <DrivechainTools
       onHistory={() => setOpen({ kind: 'history' })}
@@ -389,7 +397,12 @@ function DrivechainPage() {
             ))}
           </ListCard>
         )}
-        <DrivechainEvents slot={slot} onOpen={(event) => setOpen({ kind: 'event', event })} />
+        <DrivechainEvents
+          slot={slot}
+          moves={activity.items}
+          onOpen={(event) => setOpen({ kind: 'event', event })}
+          onMove={(item) => setOpen({ kind: 'move', item, back: false })}
+        />
         <div className="@min-[820px]:hidden">{tools}</div>
       </ToolPage>
       {chaintip && <TransactionDialog txid={chaintip} onClose={() => setChaintip(null)} />}
@@ -400,15 +413,20 @@ function DrivechainPage() {
 /** The drivechain events, one tab for each kind. */
 function DrivechainEvents({
   slot,
+  moves,
   onOpen,
+  onMove,
 }: {
   slot: number | null;
+  moves: ActivityItem[];
   onOpen: (event: DrivechainEvent) => void;
+  onMove: (item: ActivityItem) => void;
 }) {
   const activity = useDrivechainActivity();
   const [tab, setTab] = useState<DrivechainActivityTab>('overview');
   const now = new Date();
   const events = drivechainEventsOf(activity.events, tab).filter((e) => slot === null || e.slot === slot);
+  const waiting = drivechainTabShowsDeposits(tab) ? mempoolDeposits(moves, activity.events, slot) : [];
   return (
     <ListCard
       title="Drivechain Activity"
@@ -421,15 +439,18 @@ function DrivechainEvents({
       loading={activity.loading ? 'Loading drivechain events' : null}
       empty="No drivechain events in the last blocks"
     >
-      {events.map((e) => (
-        <DrivechainEventRow
-          key={drivechainEventId(e)}
-          event={e}
-          now={now}
-          showChain={slot === null}
-          onClick={() => onOpen(e)}
-        />
-      ))}
+      {[
+        ...waiting.map((m) => <MempoolDepositRow key={m.id} item={m} showChain={slot === null} onClick={() => onMove(m)} />),
+        ...events.map((e) => (
+          <DrivechainEventRow
+            key={drivechainEventId(e)}
+            event={e}
+            now={now}
+            showChain={slot === null}
+            onClick={() => onOpen(e)}
+          />
+        )),
+      ]}
     </ListCard>
   );
 }

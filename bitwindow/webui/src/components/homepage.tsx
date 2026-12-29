@@ -23,7 +23,7 @@ import { Action, ActionRow, Button, Card, GroupTitle, Row as ModernRow, PillTabs
 import { OtherUnit } from '@/components/modern/unit';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
-import { useActivity } from '@/components/sidechain-activity';
+import { MoveReceipt, useActivity } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
 import { SidechainsCompact } from '@/components/sidechains';
 import { cx } from '@/components/ui';
@@ -80,6 +80,7 @@ function HomeOverview() {
       <DrivechainActivitySection
         slot={null}
         onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
+        onMove={(item) => panels.show((close) => <MoveReceipt item={item} ticker={ticker} onClose={close} />)}
         onSeeAll={sidechainsOnNetwork(network.id) ? () => router.push(drivechainPath) : null}
       />
       <div className="h-4" />
@@ -139,6 +140,7 @@ function DrivechainWidget() {
     <DrivechainActivitySection
       slot={null}
       onOpen={(event) => panels.show((close) => <DrivechainEventReceipt event={event} ticker={ticker} onClose={close} />)}
+      onMove={(item) => panels.show((close) => <MoveReceipt item={item} ticker={ticker} onClose={close} />)}
       onSeeAll={sidechainsOnNetwork(network.id) ? () => router.push(drivechainPath) : null}
     />
   );

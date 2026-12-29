@@ -1,6 +1,7 @@
 import type { ReceiptStep } from '@/components/modern/receipt';
 import { receiptTime } from '@/components/modern/receipt';
 import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
+import type { ActivityItem } from '@/lib/activity';
 import { groupThousands, shortId } from '@/lib/format';
 import { payoutEstimate, voteProgress } from '@/lib/moves';
 import { txidOrder } from '@/lib/sidechain-admin';
@@ -190,4 +191,22 @@ export function drivechainEventTab(kind: DrivechainEventKind): DrivechainActivit
 /** The events of tab, in the order of events. */
 export function drivechainEventsOf(events: DrivechainEvent[], tab: DrivechainActivityTab): DrivechainEvent[] {
   return tab === 'overview' ? events : events.filter((e) => drivechainEventTab(e.kind) === tab);
+}
+
+/** True when tab lists deposits. */
+export function drivechainTabShowsDeposits(tab: DrivechainActivityTab): boolean {
+  return tab === 'overview' || tab === 'deposits';
+}
+
+/** The deposits of the wallet in the mempool that no event of events holds, for the chain in slot or every chain. */
+export function mempoolDeposits(items: readonly ActivityItem[], events: readonly DrivechainEvent[], slot: number | null): ActivityItem[] {
+  const listed = new Set(events.filter((e) => e.txid !== '').map((e) => e.txid));
+  return items.filter(
+    (m) => isMempoolDeposit(m) && !listed.has(m.txid) && (slot === null || m.slot === slot),
+  );
+}
+
+/** True for a deposit of the wallet that waits in the mempool. */
+export function isMempoolDeposit(m: ActivityItem): boolean {
+  return m.kind === 'deposit' && m.pending && m.confirmations === 0;
 }
