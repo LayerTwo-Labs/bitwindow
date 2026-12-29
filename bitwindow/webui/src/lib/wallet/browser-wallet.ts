@@ -177,7 +177,7 @@ export class BrowserWallet implements Wallet, WatchStream {
 
   async balance(chain: ChainId): Promise<WalletBalance> {
     const state = this.chains.get(toChain(chain));
-    return { confirmedSats: state?.confirmedSats ?? 0n, pendingSats: state?.pendingSats ?? 0n };
+    return { confirmedSats: state?.confirmedSats ?? 0n, pendingSats: state?.pendingSats ?? 0n, maturingSats: 0n };
   }
 
   async coins(chain: 'thunder'): Promise<ChainCoin[]> {

@@ -536,6 +536,7 @@ function HomeHero() {
       price={usd}
       notes={[
         ...(b && b.pendingSats > 0n ? [`${coin(b.pendingSats)} unconfirmed`] : []),
+        ...(b && b.maturingSats > 0n ? [`${coin(b.maturingSats)} maturing`] : []),
         ...(b && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
       ]}
       actions={

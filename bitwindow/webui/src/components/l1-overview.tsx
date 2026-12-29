@@ -53,6 +53,9 @@ function WalletSummary() {
     <>
       <ValueRow label="Balance" value={coin(balance.error, balance.data?.confirmedSats)} />
       <ValueRow label="Unconfirmed" value={coin(balance.error, balance.data?.pendingSats)} />
+      {!balance.error && (balance.data?.maturingSats ?? 0n) > 0n && (
+        <ValueRow label="Maturing" value={coin(null, balance.data?.maturingSats)} />
+      )}
       <ValueRow label="Lifetime Fees" value={coin(txs.error, fees)} />
       <ValueRow
         label="UTXOs"
