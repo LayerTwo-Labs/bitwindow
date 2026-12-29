@@ -24,7 +24,7 @@ export const publicReadMethods = {
   explorer: reads(ExplorerService, ['getOverview', 'getBlock', 'listBlocks', 'getTransaction', 'getAddress', 'getWithdrawals']),
   mempool: reads(MempoolService, ['listTransactions', 'getStats', 'watchStats']),
   thunder: reads(ThunderService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
-  bitwindowd: reads(BitwindowdService, ['getSyncInfo', 'watchSyncInfo', 'getFireplaceStats', 'watchFireplaceStats', 'getPrice', 'listRecentTransactions', 'listBlocks', 'getNetworkStats', 'listBlockStats', 'listMiningPools']),
+  bitwindowd: reads(BitwindowdService, ['getSyncInfo', 'watchSyncInfo', 'getFireplaceStats', 'watchFireplaceStats', 'getPrice', 'listRecentTransactions', 'watchRecentTransactions', 'listBlocks', 'getNetworkStats', 'listBlockStats', 'listMiningPools']),
   drivechain: reads(DrivechainService, ['listSidechains', 'listSidechainProposals', 'listWithdrawals', 'listDrivechainActivity']),
   sidechain: reads(SidechainService, ['getDetectedWithdrawals', 'getWithdrawalByTxid']),
   m4: reads(M4Service, ['getM4History', 'getVotes']),
@@ -39,7 +39,7 @@ export interface PublicReadClient {
   explorer: Pick<Client<typeof ExplorerService>, 'getOverview' | 'getBlock' | 'listBlocks' | 'getTransaction' | 'getAddress' | 'getWithdrawals'>;
   mempool: Pick<Client<typeof MempoolService>, 'listTransactions' | 'getStats' | 'watchStats'>;
   thunder: Pick<Client<typeof ThunderService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
-  bitwindowd: Pick<Client<typeof BitwindowdService>, 'getSyncInfo' | 'watchSyncInfo' | 'getFireplaceStats' | 'watchFireplaceStats' | 'getPrice' | 'listRecentTransactions' | 'listBlocks' | 'getNetworkStats' | 'listBlockStats' | 'listMiningPools'>;
+  bitwindowd: Pick<Client<typeof BitwindowdService>, 'getSyncInfo' | 'watchSyncInfo' | 'getFireplaceStats' | 'watchFireplaceStats' | 'getPrice' | 'listRecentTransactions' | 'watchRecentTransactions' | 'listBlocks' | 'getNetworkStats' | 'listBlockStats' | 'listMiningPools'>;
   drivechain: Pick<Client<typeof DrivechainService>, 'listSidechains' | 'listSidechainProposals' | 'listWithdrawals' | 'listDrivechainActivity'>;
   sidechain: Pick<Client<typeof SidechainService>, 'getDetectedWithdrawals' | 'getWithdrawalByTxid'>;
   m4: Pick<Client<typeof M4Service>, 'getM4History' | 'getVotes'>;

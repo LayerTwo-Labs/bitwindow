@@ -37,6 +37,7 @@ const forwardAllowlist = [
   '/bitwindowd.v1.BitwindowdService/WatchFireplaceStats',
   '/bitwindowd.v1.BitwindowdService/GetPrice',
   '/bitwindowd.v1.BitwindowdService/ListRecentTransactions',
+  '/bitwindowd.v1.BitwindowdService/WatchRecentTransactions',
   '/bitwindowd.v1.BitwindowdService/ListBlocks',
   '/bitwindowd.v1.BitwindowdService/GetNetworkStats',
   '/bitwindowd.v1.BitwindowdService/ListBlockStats',
