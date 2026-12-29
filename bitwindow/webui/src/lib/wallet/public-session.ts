@@ -1,5 +1,5 @@
 import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
-import { Chain, ChainService } from '@/gen/web/v1/chain_pb';
+import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
@@ -109,6 +109,12 @@ export class PublicSession {
   }
 
   /** The raw L1 transaction of a txid in hex, from the server. */
+  /** The L1 fee estimates of the server, shortest target first. */
+  async feeEstimates(): Promise<FeeEstimate[]> {
+    const chain = createClient(ChainService, this.deps.vault.transport);
+    return (await chain.getFeeEstimates({})).estimates.sort((a, b) => a.targetBlocks - b.targetBlocks);
+  }
+
   async rawTransaction(txid: string): Promise<string> {
     const chain = createClient(ChainService, this.deps.vault.transport);
     const [tx] = (await chain.getTransactions({ chain: Chain.L1, txids: [fromHex(txid).reverse()] })).transactions;
