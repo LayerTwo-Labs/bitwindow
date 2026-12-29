@@ -479,7 +479,7 @@ describe('browser node', () => {
 
     const destinations = { [otherL1]: 30_000n };
     await expect(
-      clients.walletManager.sendTransaction({ walletId, destinations, feeRateSatPerVbyte: 1, opReturnHex: '00' }),
+      clients.walletManager.sendTransaction({ walletId, destinations, feeRateSatPerVbyte: 1, fixedFeeSats: 1000n }),
     ).rejects.toMatchObject({ code: Code.Unimplemented });
 
     const prompts = auth.prompts;
@@ -487,6 +487,9 @@ describe('browser node', () => {
     expect(txid).toMatch(/^[0-9a-f]{64}$/);
     expect(auth.prompts).toBe(prompts + 1);
     expect(server.broadcasts.at(-1)?.chain).toBe(Chain.L1);
+
+    await clients.walletManager.sendTransaction({ walletId, destinations, feeRateSatPerVbyte: 1, opReturnHex: 'c0ffee' });
+    expect(toHex(server.broadcasts.at(-1)?.raw ?? new Uint8Array())).toContain('6a03c0ffee');
   });
 
   it('reveals the seed of the open wallet after a passkey prompt and sends no request with it', async () => {

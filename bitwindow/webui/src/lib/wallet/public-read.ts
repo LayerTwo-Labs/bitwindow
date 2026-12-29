@@ -1,6 +1,7 @@
 import type { DescService } from '@bufbuild/protobuf';
 import { type Client, createClient, type Transport } from '@connectrpc/connect';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { HealthService } from '@/gen/health/v1/health_pb';
@@ -26,6 +27,7 @@ export const publicReadMethods = {
   mempool: reads(MempoolService, ['listTransactions', 'getStats', 'watchStats']),
   thunder: reads(ThunderService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
   truthcoin: reads(TruthcoinService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight', 'getTransaction', 'getTransactionInfo', 'marketList', 'marketGet', 'marketPriceHistory', 'marketPositions', 'listOpenPeriods', 'calculateInitialLiquidity', 'slotStatus', 'slotList', 'slotGet', 'votePeriod', 'voteList', 'voteVoter', 'voteVoters', 'votecoinBalance']),
+  coinshift: reads(CoinShiftService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
   bitwindowd: reads(BitwindowdService, ['getSyncInfo', 'watchSyncInfo', 'getFireplaceStats', 'watchFireplaceStats', 'getPrice', 'listRecentTransactions', 'watchRecentTransactions', 'listBlocks', 'getNetworkStats', 'listBlockStats', 'listMiningPools']),
   drivechain: reads(DrivechainService, ['listSidechains', 'listSidechainProposals', 'listWithdrawals', 'listDrivechainActivity']),
   sidechain: reads(SidechainService, ['getDetectedWithdrawals', 'getWithdrawalByTxid']),
@@ -42,6 +44,7 @@ export interface PublicReadClient {
   mempool: Pick<Client<typeof MempoolService>, 'listTransactions' | 'getStats' | 'watchStats'>;
   thunder: Pick<Client<typeof ThunderService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
   truthcoin: Pick<Client<typeof TruthcoinService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight' | 'getTransaction' | 'getTransactionInfo' | 'marketList' | 'marketGet' | 'marketPriceHistory' | 'marketPositions' | 'listOpenPeriods' | 'calculateInitialLiquidity' | 'slotStatus' | 'slotList' | 'slotGet' | 'votePeriod' | 'voteList' | 'voteVoter' | 'voteVoters' | 'votecoinBalance'>;
+  coinshift: Pick<Client<typeof CoinShiftService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
   bitwindowd: Pick<Client<typeof BitwindowdService>, 'getSyncInfo' | 'watchSyncInfo' | 'getFireplaceStats' | 'watchFireplaceStats' | 'getPrice' | 'listRecentTransactions' | 'watchRecentTransactions' | 'listBlocks' | 'getNetworkStats' | 'listBlockStats' | 'listMiningPools'>;
   drivechain: Pick<Client<typeof DrivechainService>, 'listSidechains' | 'listSidechainProposals' | 'listWithdrawals' | 'listDrivechainActivity'>;
   sidechain: Pick<Client<typeof SidechainService>, 'getDetectedWithdrawals' | 'getWithdrawalByTxid'>;
@@ -66,6 +69,7 @@ export function publicReadClient(transport: Transport): PublicReadClient {
     mempool: pick(publicReadMethods.mempool),
     thunder: pick(publicReadMethods.thunder),
     truthcoin: pick(publicReadMethods.truthcoin),
+    coinshift: pick(publicReadMethods.coinshift),
     bitwindowd: pick(publicReadMethods.bitwindowd),
     drivechain: pick(publicReadMethods.drivechain),
     sidechain: pick(publicReadMethods.sidechain),

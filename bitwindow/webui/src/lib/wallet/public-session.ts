@@ -1,6 +1,7 @@
 import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { BmmService } from '@/gen/web/v1/bmm_pb';
 import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
+import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
@@ -112,6 +113,11 @@ export class PublicSession {
   /** The BMM bids of the server. */
   get bmm(): BmmClient {
     return this.deps.bmm ?? createClient(BmmService, this.deps.vault.transport);
+  }
+
+  /** The Coinshift swaps of the server. */
+  get swaps(): Client<typeof CoinshiftService> {
+    return createClient(CoinshiftService, this.deps.vault.transport);
   }
 
   /** The node reads of the server. */

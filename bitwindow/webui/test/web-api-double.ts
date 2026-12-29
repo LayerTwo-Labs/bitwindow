@@ -14,6 +14,7 @@ import {
   WalletStateSchema,
   type WalletTransaction,
 } from '@/gen/web/v1/chain_pb';
+import { CoinshiftService, type Swap } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import {
   type UserData,
@@ -207,6 +208,12 @@ export class WebApiDouble {
   sidechains: ListSidechainsResponse_Sidechain[] = [];
   /** The node read forward's `ListDrivechainActivity`. */
   activity: DrivechainEvent[] = [];
+  /** The Coinshift swaps of `ListSwaps`. */
+  swaps: Swap[] = [];
+  /** The txids, in internal byte order as hex, of each `GetPaymentProof`. */
+  readonly proofReads: string[] = [];
+  /** The raw L1 payment of each `GetPaymentProof`. */
+  paymentTx: Uint8Array = new Uint8Array();
   /** The tip height of each chain. */
   readonly tips = new Map<Chain, number>();
   /** The addresses of each faucet claim, oldest first. */
@@ -231,7 +238,7 @@ export class WebApiDouble {
 
   state(addresses: Address[]) {
     const keys = new Set(addresses.map((a) => `${a.chain}:${toHex(a.value)}`));
-    const chains = [Chain.L1, Chain.THUNDER, Chain.TRUTHCOIN].map((chain) => {
+    const chains = [Chain.L1, Chain.THUNDER, Chain.TRUTHCOIN, Chain.COINSHIFT].map((chain) => {
       const utxos = this.utxos.filter((u) => u.address?.chain === chain && keys.has(`${chain}:${toHex(u.address.value)}`));
       const used = addresses.filter(
         (a) =>
@@ -277,6 +284,17 @@ export class WebApiDouble {
           votePeriod: (req) => ({ periodJson: this.truthcoin.periods.get(req.periodId ?? 0) ?? '' }),
           voteList: () => ({ votesJson: this.truthcoin.votesJson }),
           votecoinBalance: (req) => ({ votecoinUnits: this.truthcoin.votecoin.get(req.address) ?? 0n }),
+        });
+        service(CoinshiftService, {
+          listSwaps: () => ({
+            swaps: this.swaps,
+            coinshiftTip: { height: this.tips.get(Chain.COINSHIFT) ?? 100 },
+            l1Tip: { height: this.tips.get(Chain.L1) ?? 100 },
+          }),
+          getPaymentProof: (req) => {
+            this.proofReads.push(toHex(req.txid));
+            return { merkleBlock: new Uint8Array([1, 2, 3]), rawTx: this.paymentTx };
+          },
         });
         service(FaucetService, {
           getFaucet: () => {
