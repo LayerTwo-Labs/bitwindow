@@ -33,4 +33,21 @@ describe('path tree', () => {
       '        └── logs\\',
     ]);
   });
+
+  it('hides the children of a collapsed folder and keeps the folder line', () => {
+    const lines = pathTreeLines(
+      [
+        { path: '/tmp/app/Ecash/regtest/debug.log', isDirectory: false },
+        { path: '/tmp/app/cache', isDirectory: true },
+      ],
+      new Set(['/tmp/app/Ecash']),
+    );
+    expect(lines.map((l) => [l.text, l.hasChildren])).toEqual([
+      ['└── /', true],
+      ['    └── tmp/', true],
+      ['        └── app/', true],
+      ['            ├── Ecash/', true],
+      ['            └── cache/', false],
+    ]);
+  });
 });
