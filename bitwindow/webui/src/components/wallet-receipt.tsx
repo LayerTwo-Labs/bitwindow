@@ -202,7 +202,7 @@ function MoveReceipt({
           {bundle !== null && slot !== null && (
             <ValueRow label="Bundle" value={shortId(bundle)} onClick={() => actions.onBundle(slot)} />
           )}
-          <TxidRow txid={move.txid} />
+          <TxidRow txid={move.txid} layer={deposit ? 'l1' : 'sidechain'} />
         </>
       }
       steps={moveReceiptSteps(move, ticker.name)}

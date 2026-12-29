@@ -320,7 +320,7 @@ export function MoveReceipt({
             {bundle !== null && openBundle && (
               <ValueRow label="Bundle" value={shortId(bundle)} title={bundle} onClick={openBundle} />
             )}
-            <TxidRow txid={item.txid} />
+            <TxidRow txid={item.txid} layer={deposit ? 'l1' : 'sidechain'} />
           </>
         }
         steps={moveReceiptSteps(item, ticker.name)}
