@@ -1,3 +1,6 @@
+import { chainOfSlot } from '@/lib/sidechains';
+import type { ChainId } from '@/lib/wallet/types';
+
 /** "node" talks to the daemons of one owner. "public" keeps the keys in the browser and talks to a gateway. */
 export type AppMode = 'node' | 'public';
 
@@ -56,11 +59,16 @@ export function pageInMode(path: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicPaths.has(path);
 }
 
-/** The sidechains of public mode. */
-export const publicChains = new Set(['thunder']);
+/** The sidechains of public mode: the sidechains of the browser wallet. */
+export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'>>(['thunder']);
 
 export function chainInMode(name: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicChains.has(name);
+}
+
+/** True when the wallet of mode can move coins to the sidechain in slot. */
+export function slotInMode(slot: number, mode: AppMode = appMode): boolean {
+  return chainInMode(chainOfSlot(slot), mode);
 }
 
 /** An action of the wallet setup and the wallet menu. */

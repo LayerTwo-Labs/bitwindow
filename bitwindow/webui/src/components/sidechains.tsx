@@ -37,6 +37,7 @@ import { confPath, hasSidechainConf } from '@/lib/conf';
 import { type DrivechainActivityTab, drivechainActivityTabs, drivechainEventId, drivechainEventsOf } from '@/lib/drivechain-events';
 import { shortId } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
+import { slotInMode } from '@/lib/mode';
 import { useDrivechainActivity } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { keys, useBinaries, useDownloadsStream, useNetwork, useSlots, useSync } from '@/lib/queries';
@@ -574,7 +575,7 @@ function SidechainPanel({
   );
   const menu: MenuItem[] = [
     ...nodeMenu(binary, progress !== undefined, onNode, onPath),
-    { label: 'Make Deposit', onSelect: onDeposit },
+    ...(slotInMode(slot) ? [{ label: 'Make Deposit', onSelect: onDeposit }] : []),
     { label: 'See Withdrawals', onSelect: onBundles },
     { label: 'ACK Withdrawals…', onSelect: onAck },
     ...(info.chaintipTxid !== '' ? [{ label: 'Show Chaintip Transaction', onSelect: () => onChaintip(info.chaintipTxid) }] : []),
@@ -620,7 +621,7 @@ function SidechainPanel({
       {hash('Hash ID 1', info.hashid1)}
       {hash('Hash ID 2', info.hashid2)}
       <GroupTitle>Actions</GroupTitle>
-      <Row icon="arrowDown" title="Deposit" onClick={onDeposit} />
+      {slotInMode(slot) && <Row icon="arrowDown" title="Deposit" onClick={onDeposit} />}
       <Row icon="search" title="Withdrawal Bundles" onClick={onBundles} />
     </Panel>
   );
