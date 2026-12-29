@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { CopyLink } from '@/components/modern/copy';
 import { Panel } from '@/components/modern/page';
 import {
   Amount,
@@ -12,7 +13,6 @@ import {
   Empty,
   FormError,
   GroupTitle,
-  Link,
   Row,
   SkeletonRows,
   shortOutput,
@@ -214,7 +214,7 @@ function BytesPanel({ hex, onBack, onClose }: { hex: string; onBack: () => void;
                 ? `${parsed.isSegwit ? 'SegWit' : 'Legacy'} · ${parsed.inputCount} in · ${parsed.outputCount} out · ${fieldBytes(parsed.fields)} bytes`
                 : 'Raw Hex'}
             </span>
-            <Link label="Copy Hex" onClick={() => void copyText(hex)} />
+            <CopyLink text={hex} label="Copy Hex" />
           </div>
           {error && <CardError error={`Could not decode the fields (${error}).`} />}
           {parsed ? (

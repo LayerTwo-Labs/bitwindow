@@ -2,11 +2,11 @@
 
 import { type ReactNode, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
-import { MorePage } from '@/components/more';
 import { Panel, useBack } from '@/components/modern/page';
 import { Button, FactRow, FormError, Note, PillTabs } from '@/components/modern/parts';
+import { MorePage } from '@/components/more';
 import { cx } from '@/components/ui';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { useWallets } from '@/lib/queries';
@@ -52,7 +52,7 @@ function SignForm({ tabs, onClose }: { tabs: ReactNode; onClose: () => void }) {
   const [signed, setSigned] = useState<{ address: string; message: string; signature: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { copy, error: copyError } = useCopy();
+  const { copy, error: copyError, copied } = useCopy();
   const latest = useRef({ address, message });
   latest.current = { address, message };
 
@@ -110,7 +110,11 @@ function SignForm({ tabs, onClose }: { tabs: ReactNode; onClose: () => void }) {
           onChange={() => {}}
           readOnly
           trailing={
-            <FieldButton icon="copy" label="Copy signature" onClick={signature === '' ? null : () => copy(signature)} />
+            <FieldButton
+              icon={copyIcon(copied === signature)}
+              label={copyLabel(copied === signature, 'Copy signature')}
+              onClick={signature === '' ? null : () => copy(signature)}
+            />
           }
         />
       </Fields>

@@ -3,35 +3,36 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
-import { StepLayer } from '@/components/modern/layer';
 import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
+import { CopyLink, copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field, FieldButton, Fields, SavedRow, Select } from '@/components/modern/field';
 import { FileRow } from '@/components/modern/file-row';
+import { StepLayer } from '@/components/modern/layer';
 import { Panel, useBack } from '@/components/modern/page';
 import { Button, Link, RoundButton, Row, ValueRow } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
+import { Button as ClassicButton, Menu } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
-import { Button as ClassicButton, copyText, Menu } from '@/components/ui';
 import { type SeedEntryMode, WalletBackupPage } from '@/components/wallet-backup';
+import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadFile } from '@/lib/csv';
 import { holdsPrivateKey, parseDescriptor } from '@/lib/descriptor';
 import { usePhone } from '@/lib/phone';
-import { useNodeMode, useWallets, useWalletStatus } from '@/lib/queries';
+import { useNodeMode, useWalletStatus, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { UrDecoder } from '@/lib/ur';
 import { scanKeyFrame, type UrKey } from '@/lib/ur-key';
 import {
   addKey,
   addressTypes,
+  type CreatedMultisig,
   changeQuorum,
   changeScript,
   coreAvailable,
   coreImportCommand,
-  type CreatedMultisig,
   createMultisig,
   createSingle,
   defaultProvider,
@@ -48,8 +49,8 @@ import {
   keystoresFromPolicy,
   maxCosigners,
   multiScripts,
-  parseKeyFile,
   type Provider,
+  parseKeyFile,
   type Quorum,
   removeKey,
   replaceKey,
@@ -320,13 +321,7 @@ export function CreateWalletPage() {
   };
 
 
-  const copy = async (text: string) => {
-    try {
-      await copyText(text);
-    } catch (err) {
-      setError(`Could not copy: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
+  const { copy, copied } = useCopy(setError);
 
   /** The step that shows the whole wallet. */
   const walletStep = (): SetupStep => (qRef.current.n === 1 && step !== 'key' ? 'wallet' : 'multisig');
@@ -369,7 +364,12 @@ export function CreateWalletPage() {
         title={`${k.owner} Seed`}
         text="Anyone with these words can spend from this key."
         onBack={() => setOpen(null)}
-        actions={<RoundButton icon="copy" label="Copy" onCard onClick={() => void copy(k.mnemonic ?? '')} />}
+        actions={<RoundButton
+            icon={copyIcon(copied === (k.mnemonic ?? ''))}
+            label={copyLabel(copied === (k.mnemonic ?? ''), 'Copy')}
+            onCard
+            onClick={() => copy(k.mnemonic ?? '')}
+          />}
         error={error}
         buttons={<Button label="Close" onClick={() => setOpen(null)} />}
       >
@@ -521,11 +521,11 @@ export function CreateWalletPage() {
         />
       )}
       <Row
-        icon="copy"
-        title="Copy xPub"
+        icon={copyIcon(copied === k.xpub)}
+        title={copyLabel(copied === k.xpub, 'Copy xPub')}
         subtitle={k.source === 'xpub' ? undefined : k.xpub}
         trailing={<span />}
-        onClick={() => void copy(k.xpub)}
+        onClick={() => copy(k.xpub)}
       />
       {isHeld(k) && (
         <Row icon="eye" title="View Seed" subtitle="The words of this key" onClick={() => setOpen({ kind: 'seed', index })} />
@@ -881,23 +881,13 @@ function ScanKeyDialog({ scriptType, onClose, onKey }: { scriptType: string; onC
 }
 
 function ExportValue({ label, value }: { label: string; value: string }) {
-  const [error, setError] = useState<string | null>(null);
-  const copy = async () => {
-    setError(null);
-    try {
-      await copyText(value);
-    } catch (err) {
-      setError(`Could not copy: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
   return (
     <div className="flex flex-col gap-1 pb-4">
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1 text-[14px] text-ink-2">{label}</span>
-        <Link label="Copy" onClick={() => void copy()} />
+        <CopyLink text={value} />
       </div>
       <div className="text-[14px] leading-[1.25] break-all whitespace-pre-wrap">{value}</div>
-      {error && <div className="text-[14px] text-negative">{error}</div>}
     </div>
   );
 }

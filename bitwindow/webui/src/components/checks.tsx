@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { ConfirmPanel } from '@/components/modern/ask';
+import { CopyButton } from '@/components/modern/copy';
 import { Field, FieldButton } from '@/components/modern/field';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
@@ -502,9 +503,9 @@ function CheckPanel({
         title="Private Key"
         onClose={onClose}
         onBack={() => setView('home')}
-        footer={<Button label="Copy" onClick={() => void copyText(key)} />}
+        footer={<CopyButton text={key} />}
       >
-        <Qr data={key} address={key} onCopy={() => void copyText(key)} />
+        <Qr data={key} address={key} />
         <Note>{keyNote}</Note>
       </Panel>
     );
@@ -555,7 +556,7 @@ function CheckPanel({
       {readError && <CardError error={`Failed to read the checks: ${readError}`} />}
       <BigValue value={coin(check.expectedAmountSats)} detail={checkStatus(check)} />
       {awaits ? (
-        <Qr data={check.address} address={check.address} onCopy={() => void copyText(check.address)} />
+        <Qr data={check.address} address={check.address} />
       ) : (
         <ValueRow
           label="Address"

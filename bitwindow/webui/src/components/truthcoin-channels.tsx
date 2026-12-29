@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field, FieldPair, Fields, Select } from '@/components/modern/field';
 import { ListCard, MenuButton, Panel, ToolPage } from '@/components/modern/page';
 import {
@@ -312,6 +313,8 @@ export function Channels() {
     }
   };
 
+  const { copy: copyMessage, copied } = useCopy((message) => setNotice({ text: message, error: true }));
+
   const copy = async (name: string, text: string) => {
     try {
       await copyText(text);
@@ -452,7 +455,8 @@ export function Channels() {
         working={working}
         error={actionError}
         onClose={() => setView(null)}
-        onCopy={(text) => void copy('Message', text)}
+        copied={copied}
+        onCopy={copyMessage}
         onCopyAddress={(address) => void copy('Address', address)}
         onForget={forget}
         onAcceptPost={acceptPost}
@@ -600,13 +604,13 @@ export function Channels() {
           <div className="flex items-center gap-3 pb-2">
             <div className="min-w-0 flex-1">
               <Row
-                icon="copy"
+                icon={copyIcon(copied === outbox.text)}
                 accent
-                title={outbox.hint}
+                title={copyLabel(copied === outbox.text, outbox.hint)}
                 titleLines={3}
                 subtitle={outbox.text}
                 trailing={null}
-                onClick={() => void copy('Message', outbox.text)}
+                onClick={() => copyMessage(outbox.text)}
               />
             </div>
             <Link label="Done" onClick={() => setOutbox(null)} />
@@ -702,6 +706,7 @@ function ChannelPanel({
   outbox,
   working,
   error,
+  copied,
   onClose,
   onCopy,
   onCopyAddress,
@@ -718,6 +723,8 @@ function ChannelPanel({
   outbox: string | null;
   working: boolean;
   error: string | null;
+  /** The text of the last copy, for copiedMs after it. */
+  copied: string | null;
   onClose: () => void;
   onCopy: (text: string) => void;
   onCopyAddress: (address: string) => void;
@@ -788,7 +795,15 @@ function ChannelPanel({
         </div>
       ))}
       {(channel.canSign || outbox !== null) && <GroupTitle>Other Actions</GroupTitle>}
-      {outbox !== null && <Row icon="copy" accent title="Copy Message" subtitle="Send it to the other party" onClick={() => onCopy(outbox)} />}
+      {outbox !== null && (
+        <Row
+          icon={copyIcon(copied === outbox)}
+          accent
+          title={copyLabel(copied === outbox, 'Copy Message')}
+          subtitle="Send it to the other party"
+          onClick={() => onCopy(outbox)}
+        />
+      )}
       {channel.canSign && (
         <>
           <Row icon="check" title="Close Together" subtitle="Pays out at once: you sign, they send it" onClick={() => onCloseTogether(channel)} />

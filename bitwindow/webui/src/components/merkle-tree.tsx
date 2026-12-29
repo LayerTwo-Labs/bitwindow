@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { Mono, useCopy } from '@/components/modern/copy';
+import { copyIcon, copyLabel, Mono, useCopy } from '@/components/modern/copy';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
 import { Columns, Panel } from '@/components/modern/page';
 import { Button, Card, CardError, GroupTitle, PageHead, RoundButton, SwitchRow, ValueRow } from '@/components/modern/parts';
@@ -95,7 +95,7 @@ export function MerkleTree({ txids, expectedRoot, onBack }: { txids: string[]; e
   const [tree, setTree] = useState<Tree | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
-  const { copy, error: copyError } = useCopy();
+  const { copy, error: copyError, copied } = useCopy();
   const reads = useRef(0);
 
   const calculate = async (text: string, showRcb: boolean) => {
@@ -216,7 +216,11 @@ export function MerkleTree({ txids, expectedRoot, onBack }: { txids: string[]; e
           <CardError error={copyError} />
         </Card>
         {tree && (
-          <Card title="Tree" trailing={<FieldButton icon="copy" label="Copy Merkle tree" onClick={() => copy(tree.text)} />}>
+          <Card title="Tree" trailing={<FieldButton
+                  icon={copyIcon(copied === tree.text)}
+                  label={copyLabel(copied === tree.text, 'Copy Merkle tree')}
+                  onClick={() => copy(tree.text)}
+                />}>
             <Mono>{treeLines(tree.text)}</Mono>
           </Card>
         )}

@@ -1,5 +1,5 @@
-import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StartersPage } from '@/components/starters';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { notifications } from '@/lib/notifications';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
@@ -131,14 +130,13 @@ describe('StartersPage', () => {
   });
 
   it('copies the words after both confirms', async () => {
-    const toast = vi.spyOn(notifications, 'add');
     renderPage(false);
     fireEvent.click(await screen.findByRole('button', { name: /^Bitcoin Core/ }));
     const panel = screen.getByRole('region', { name: 'Reveal Bitcoin Core' });
     confirm(panel);
     fireEvent.click(within(panel).getByRole('button', { name: 'Copy' }));
     await waitFor(() => expect(copied).toEqual(['l1 words']));
-    expect(toast).toHaveBeenCalledWith({ title: 'Bitcoin Core seed phrase copied to clipboard', content: '', kind: 'success' });
+    expect(await within(panel).findByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 });
 

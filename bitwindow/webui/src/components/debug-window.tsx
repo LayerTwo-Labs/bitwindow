@@ -3,12 +3,13 @@
 import { ConnectError } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { ConsoleView } from '@/components/console';
 import { ConsoleCard } from '@/components/modern/console';
+import { CopyButton } from '@/components/modern/copy';
 import { DebugCard, StateRow } from '@/components/modern/debug';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
   Amount,
-  Button,
   Card,
   CardError,
   GroupTitle,
@@ -19,7 +20,6 @@ import {
   SkeletonRows,
   ValueRow,
 } from '@/components/modern/parts';
-import { ConsoleView } from '@/components/console';
 import { copyText } from '@/components/ui';
 import type { Peer } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -221,7 +221,7 @@ function BinaryPanel({ binary, onClose }: { binary: BinaryStatusMsg; onClose: ()
     <Panel
       title={binary.displayName || binary.name}
       onClose={onClose}
-      footer={hash ? <Button label="Copy Hash" onClick={() => void copyText(hash)} /> : undefined}
+      footer={hash ? <CopyButton text={hash} label="Copy Hash" /> : undefined}
     >
       <ValueRow label="Version" value={binary.version} />
       <ValueRow label="Status" value={downloadText(binary)} />

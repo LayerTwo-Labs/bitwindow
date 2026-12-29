@@ -3,9 +3,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { copyErrorToast, copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Panel } from '@/components/modern/page';
 import { Button, FormError, GroupTitle, Note, Row, ValueRow } from '@/components/modern/parts';
-import { copyText } from '@/components/ui';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { formatDateTime } from '@/lib/format';
 import { useClient } from '@/lib/rpc';
@@ -180,15 +180,16 @@ export function NodeActionPanel({
 
 /** A row that copies its value. */
 function CopyRow({ title, value }: { title: string; value: string }) {
+  const { copy, copied } = useCopy(copyErrorToast);
   return (
     <Row
-      icon="iconCopy"
+      icon={copyIcon(copied === value, 'iconCopy')}
       title={title}
       subtitle={<span className="break-all">{value}</span>}
       subtitleLines={6}
       trailing={null}
-      label={`Copy ${title}`}
-      onClick={() => void copyText(value)}
+      label={copyLabel(copied === value, `Copy ${title}`)}
+      onClick={() => copy(value)}
     />
   );
 }

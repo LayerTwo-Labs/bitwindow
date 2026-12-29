@@ -439,10 +439,13 @@ export function Button({
   loading = false,
   loadingLabel,
   type = 'button',
+  icon,
 }: {
   label: string;
   /** Null dims the button. */
   onClick: Tap;
+  /** Shows before the label. */
+  icon?: ModernIconName;
   secondary?: boolean;
   destructive?: boolean;
   loading?: boolean;
@@ -472,6 +475,11 @@ export function Button({
         <>
           <Spinner />
           {loadingLabel && <span className="truncate">{loadingLabel}</span>}
+        </>
+      ) : icon ? (
+        <>
+          <Icon name={icon} size={18} />
+          {label}
         </>
       ) : (
         label

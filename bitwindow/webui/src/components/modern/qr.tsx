@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import { encode } from 'uqr';
-import { Address, plainError, Spinner } from '@/components/modern/parts';
+import { CopyAddress } from '@/components/modern/copy';
+import { plainError, Spinner } from '@/components/modern/parts';
 
 /** text as a QR code in the colour of the text. */
 export function QrCode({ text, size }: { text: string; size: number }) {
@@ -30,14 +31,12 @@ export function Qr({
   data,
   address,
   error,
-  onCopy,
 }: {
   /** What the code holds. Null shows the error, or a spinner. */
   data: string | null;
   /** Shows under the code. */
   address?: string;
   error?: string | null;
-  onCopy?: () => void;
 }) {
   return (
     <div className="flex flex-col items-center pt-1 pb-4">
@@ -51,9 +50,7 @@ export function Qr({
         </div>
       )}
       {address && data && (
-        <button type="button" aria-label="Copy address" onClick={onCopy} className="mt-4 max-w-full rounded-[6px] px-1 text-center hover:bg-ink/[0.03]">
-          <Address address={address} center />
-        </button>
+        <CopyAddress address={address} center className="mt-4 max-w-full rounded-[6px] px-1 text-center hover:bg-ink/[0.03]" />
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { encode } from 'uqr';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field } from '@/components/modern/field';
 import { Panel, useBack } from '@/components/modern/page';
 import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
@@ -229,14 +229,14 @@ export function AnimatedUrQr({ psbt }: { psbt: Uint8Array }) {
 /** Shows the unsigned PSBT to the external signer. */
 function PsbtExportPanel({ unsigned, onBack, onNext }: { unsigned: string; onBack: () => void; onNext: () => void }) {
   const bytes = useMemo(() => base64ToBytes(unsigned), [unsigned]);
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   return (
     <Panel title="External Signer (Airgap)" onClose={null} onBack={onBack} footer={<Button label="Next: Import Signed" onClick={onNext} />}>
       <Note>Show this unsigned PSBT to your signer</Note>
       <div className="pt-2 pb-4">
         <AnimatedUrQr psbt={bytes} />
       </div>
-      <Row icon="copy" title="Copy Base64" onClick={() => copy(unsigned)} />
+      <Row icon={copyIcon(copied === unsigned)} title={copyLabel(copied === unsigned, 'Copy Base64')} onClick={() => copy(unsigned)} />
       <Row
         icon="download"
         title="Save .psbt"

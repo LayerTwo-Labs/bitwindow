@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
+import { copyLabel, useCopy } from '@/components/modern/copy';
 import { Panel } from '@/components/modern/page';
 import {
   Address,
@@ -144,7 +144,7 @@ export function UtxoPanel({
   onBack?: () => void;
   onClose: () => void;
 }) {
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   const amount = useCoinAmount()(coin);
   const spent = coins.coins !== null && !coins.coins.some((c) => c.outpoint === coin.outpoint);
   const status = !spent ? (coinState(coin) ?? 'Confirmed') : coin.confirmed ? 'Spent' : 'No Longer in This Wallet';
@@ -153,7 +153,11 @@ export function UtxoPanel({
       title={coins.title(coin)}
       onClose={onClose}
       onBack={onBack}
-      footer={<Button label="Copy Output" onClick={() => copy(coin.outpoint)} />}
+      footer={<Button
+          label={copyLabel(copied === coin.outpoint, 'Copy Output')}
+          icon={copied === coin.outpoint ? 'check' : undefined}
+          onClick={() => copy(coin.outpoint)}
+        />}
     >
       <div className="h-2" />
       {amount.value !== '' && (
