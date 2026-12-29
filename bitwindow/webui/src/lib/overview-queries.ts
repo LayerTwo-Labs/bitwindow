@@ -3,7 +3,12 @@
 import { ConnectError } from '@connectrpc/connect';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { BitwindowdService, type GetFireplaceStatsResponse, type RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import {
+  BitwindowdService,
+  type GetFireplaceStatsResponse,
+  type ListBlocksResponse,
+  type RecentTransaction,
+} from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
 import { useNetwork } from '@/lib/queries';
@@ -77,7 +82,8 @@ export function useChainActivity() {
   const queryClient = useQueryClient();
   const blocks = useQuery({
     queryKey: overviewKeys.blocks,
-    queryFn: async () => (await bitwindowd.listBlocks({})).recentBlocks,
+    queryFn: () => bitwindowd.listBlocks({}),
+    select: (res: ListBlocksResponse) => res.recentBlocks,
   });
   const [txs, setTxs] = useState<RecentTransaction[] | null>(null);
   const txError = useStream(

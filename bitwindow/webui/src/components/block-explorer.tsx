@@ -11,7 +11,7 @@ import { CoinAmount } from '@/components/modern/unit';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { copyText, Menu } from '@/components/ui';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
-import { BitwindowdService, type Block } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { BitwindowdService, type Block, type ListBlocksResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useAppRouter } from '@/lib/app-router';
 import {
@@ -30,6 +30,7 @@ import { groupThousands, shortId } from '@/lib/format';
 import { logTime } from '@/lib/logs';
 import { formatDifficulty } from '@/lib/mining';
 import { useNow } from '@/lib/network-queries';
+import { overviewKeys } from '@/lib/overview-queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 
 export const explorerKeys = {
@@ -41,12 +42,18 @@ export const explorerKeys = {
 const morePageSize = 51;
 const shownTransactions = 5;
 
-/** The blocks from the tip down. A new block reads every loaded page again. */
+/** The blocks from the tip down, first the latest blocks of the home page. A new block reads every loaded page again. */
 function useExplorerBlocks() {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const queryClient = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: explorerKeys.blocks,
     initialPageParam: 0,
+    initialData: () => {
+      const latest = queryClient.getQueryData<ListBlocksResponse>(overviewKeys.blocks);
+      return latest && { pages: [latest], pageParams: [0] };
+    },
+    initialDataUpdatedAt: () => queryClient.getQueryState(overviewKeys.blocks)?.dataUpdatedAt,
     queryFn: ({ pageParam }) =>
       bitwindowd.listBlocks(pageParam === 0 ? {} : { startHeight: pageParam, pageSize: morePageSize }),
     getNextPageParam: (last, _pages, param) => {

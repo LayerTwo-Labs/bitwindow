@@ -234,6 +234,31 @@ describe('BlockExplorer', () => {
     expect(push).toHaveBeenCalledWith(`/explorer?block=${hex('3')}`);
     expect(screen.queryByRole('region', { name: 'Block 3' })).toBeNull();
   });
+
+  it('shows the latest blocks of the home page at once and reads them again', async () => {
+    let reads = 0;
+    const Page = ({ explorer }: { explorer: boolean }) => (explorer ? <BlockExplorer /> : <LatestBlocksCard />);
+    const calls: Calls = { getBlock: [], decode: [], merkle: [] };
+    const node = (explorer: boolean) => (
+      <RpcProvider
+        transport={transports(calls)}
+        bitwindowdTransport={bitwindowdTransport(calls, {
+          listBlocks: () => {
+            reads++;
+            return reads === 1 ? { recentBlocks: chain, hasMore: false } : new Promise(() => {});
+          },
+        })}
+      >
+        <Page explorer={explorer} />
+      </RpcProvider>
+    );
+    const { rerender } = render(node(false));
+    const latest = screen.getByRole('table', { name: 'Latest Blocks' });
+    await waitFor(() => expect(within(latest).getAllByRole('row')).toHaveLength(4));
+    rerender(node(true));
+    expect(blockRows()).toHaveLength(3);
+    await waitFor(() => expect(reads).toBe(2));
+  });
 });
 
 describe('MempoolCard', () => {
