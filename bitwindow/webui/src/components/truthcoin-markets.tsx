@@ -17,6 +17,7 @@ import {
   filterMarkets,
   formatChance,
   formatChange,
+  formatCount,
   formatScaleValue,
   leadOutcome,
   type Market,
@@ -26,6 +27,7 @@ import {
   marketMenuItems,
   marketStates,
   readSealedBallots,
+  reputationText,
   scaleValue,
   sortedOutcomes,
   stateNames,
@@ -40,6 +42,7 @@ import {
   usePositions,
   usePriceHistories,
   useSlotStatus,
+  useVotecoinHolders,
   useWalletAddresses,
 } from '@/lib/truthcoin-queries';
 import { useMoney } from '@/lib/unit';
@@ -174,9 +177,6 @@ function MarketRow({
   onOpen: (id: string, outcome?: number) => void;
 }) {
   const { coin } = useMoney();
-  const lead = leadOutcome(sortedOutcomes(detail));
-  const scale = marketScale(detail);
-  const expected = lead && scale ? scaleValue(scale, lead.price) : null;
   const live = market.state === 'trading';
   return (
     <Menu
@@ -199,13 +199,7 @@ function MarketRow({
               `${market.outcomeCount} outcomes`,
               ...(detail?.tags.slice(0, 2) ?? []),
             ].join(' · ')}
-            trailing={
-              lead === null ? undefined : expected !== null ? (
-                <Amount value={formatScaleValue(expected)} detail="expected" />
-              ) : (
-                <Amount value={formatChance(lead.price)} detail={lead.label} />
-              )
-            }
+            trailing={<MarketLead detail={detail} />}
             chevron
             onClick={() => onOpen(market.marketId)}
           />
@@ -215,8 +209,23 @@ function MarketRow({
   );
 }
 
-/** The rows to Create Market, Portfolio, Voting and Channels, with what waits in each. */
-function OtherActions({ onCreate }: { onCreate: () => void }) {
+/** The chance of the lead outcome of a market, or the expected value of a scaled market. */
+export function MarketLead({ detail }: { detail: Market | undefined }) {
+  const lead = leadOutcome(sortedOutcomes(detail));
+  if (!lead) {
+    return null;
+  }
+  const scale = marketScale(detail);
+  const expected = scale ? scaleValue(scale, lead.price) : null;
+  return expected !== null ? (
+    <Amount value={formatScaleValue(expected)} detail="expected" />
+  ) : (
+    <Amount value={formatChance(lead.price)} detail={lead.label} />
+  );
+}
+
+/** The rows to Create Market, Portfolio or Votecoin, Voting and Channels, with what waits in each. */
+export function OtherActions({ onCreate, votecoin = false }: { onCreate: () => void; votecoin?: boolean }) {
   const router = useRouter();
   const addresses = useWalletAddresses();
   const positions = usePositions(addresses.data);
@@ -224,6 +233,8 @@ function OtherActions({ onCreate }: { onCreate: () => void }) {
   const slot = useSlotStatus();
   const period = usePeriod(slot.data?.currentPeriod);
   const [sealed] = useState(readSealedBallots);
+  const holders = useVotecoinHolders();
+  const ownVotecoin = (holders.data ?? []).reduce((sum, h) => sum + h.votecoin, 0);
 
   const held = positions.data?.positions ?? [];
   const positionsText = addresses.error
@@ -260,14 +271,16 @@ function OtherActions({ onCreate }: { onCreate: () => void }) {
   return (
     <Card title="Other Actions">
       <Row icon="plus" title="Create Market" subtitle="Ask a question that voters can settle" onClick={onCreate} />
-      <Row
-        icon="coins"
-        title="Portfolio"
-        subtitle={positionsText}
-        trailing={held.length > 0 ? <CoinAmount sats={positions.data?.totalValue ?? 0} /> : undefined}
-        chevron
-        onClick={() => router.push(truthcoinPath('portfolio'))}
-      />
+      {!votecoin && (
+        <Row
+          icon="coins"
+          title="Portfolio"
+          subtitle={positionsText}
+          trailing={held.length > 0 ? <CoinAmount sats={positions.data?.totalValue ?? 0} /> : undefined}
+          chevron
+          onClick={() => router.push(truthcoinPath('portfolio'))}
+        />
+      )}
       <Row
         icon="badgeCheck"
         accent={waiting > 0}
@@ -275,6 +288,16 @@ function OtherActions({ onCreate }: { onCreate: () => void }) {
         subtitle={votingText}
         onClick={() => router.push(truthcoinPath('voting'))}
       />
+      {votecoin && (
+        <Row
+          icon="scale"
+          title="Votecoin"
+          subtitle={holders.error ? `Failed to read the Votecoin addresses: ${errorText(holders.error)}` : `Reputation · ${reputationText(ownVotecoin)}`}
+          trailing={holders.data ? <Amount value={formatCount(ownVotecoin)} detail="Votecoin" /> : undefined}
+          chevron
+          onClick={() => router.push(truthcoinPath('voting'))}
+        />
+      )}
       <Row icon="arrowRightLeft" title="Channels" subtitle={channelsText} onClick={() => router.push(truthcoinPath('channels'))} />
     </Card>
   );

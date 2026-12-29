@@ -25,6 +25,7 @@ import {
 import { OtherUnit } from '@/components/modern/unit';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
+import { TruthcoinHomeCards } from '@/components/truthcoin-home';
 import { MarketCreate } from '@/components/truthcoin-create';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
@@ -42,6 +43,7 @@ import {
 } from '@/lib/chain-home';
 import { chainActivityPath } from '@/lib/nav';
 import { keys, useBinaries, } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
@@ -173,6 +175,8 @@ export function ChainOverview({ name }: { name: string }) {
   const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
   const router = useRouter();
+  const phone = usePhone();
+  const truthcoinPhone = phone && name === 'truthcoin';
   const entries = history.entries;
 
   const balance = thunder ? walletBalance : nodeBalance;
@@ -264,7 +268,7 @@ export function ChainOverview({ name }: { name: string }) {
                   <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
                   <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
                   <Action icon="arrowRightLeft" label="Move" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
-                  {name === 'truthcoin'
+                  {name === 'truthcoin' && !truthcoinPhone
                     ? [
                         <Action key="markets" icon="scatterChart" label="Markets" onClick={() => router.push(truthcoinPath('markets'))} />,
                         <Action key="voting" icon="badgeCheck" label="Voting" onClick={() => router.push(truthcoinPath('voting'))} />,
@@ -274,16 +278,20 @@ export function ChainOverview({ name }: { name: string }) {
               }
               footer={<AllChainsCard />}
             />
-            <ActivityCard
-              title={`Your ${title} Activity`}
-              entries={entries}
-              loading={history.loading}
-              error={history.error}
-              note={history.note}
-              l1={ticker.name}
-              onOpen={(txid) => setOpen({ kind: 'entry', txid })}
-              onSeeAll={() => router.push(chainActivityPath(name))}
-            />
+            {truthcoinPhone ? (
+              <TruthcoinHomeCards />
+            ) : (
+              <ActivityCard
+                title={`Your ${title} Activity`}
+                entries={entries}
+                loading={history.loading}
+                error={history.error}
+                note={history.note}
+                l1={ticker.name}
+                onOpen={(txid) => setOpen({ kind: 'entry', txid })}
+                onSeeAll={() => router.push(chainActivityPath(name))}
+              />
+            )}
             {thunder && (
               <YourUtxosCard
                 coins={coins}
