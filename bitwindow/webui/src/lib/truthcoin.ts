@@ -378,6 +378,12 @@ export function parseHoldings(json: string): Holdings {
   };
 }
 
+/** The positions in one market, with their total value. */
+export function marketPositions(positions: AddressPosition[], marketId: string): { positions: AddressPosition[]; totalValue: number } {
+  const shown = positions.filter((p) => p.position.marketId === marketId);
+  return { positions: shown, totalValue: Math.round(shown.reduce((sum, p) => sum + p.position.currentValue, 0)) };
+}
+
 /** "+12.5%" of the cost basis, or "+0.0%" with no cost. */
 export function pnlText(position: SharePosition): string {
   const percent = position.costBasis > 0 ? (position.unrealizedPnl / position.costBasis) * 100 : 0;
