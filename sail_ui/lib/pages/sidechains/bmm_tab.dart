@@ -42,7 +42,7 @@ String? bidBlockedReasonFor(SyncProvider sync, {bool lightMode = false}) {
   if (lightMode) {
     return lightEnforcerBlockedReason(sync, enforcer);
   }
-  if (enforcer.isSynced) {
+  if (enforcer.atGoal) {
     return null;
   }
   return 'Enforcer is syncing — '

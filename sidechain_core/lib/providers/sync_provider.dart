@@ -46,13 +46,20 @@ class SyncInfo {
   /// Mainchain height [mainchainSyncPhase] moves to, 0 when unset.
   final int mainchainTipHeight;
 
+  /// True when this chain is behind its goal and the previous snapshot of it
+  /// was synced.
+  final bool wasSynced;
+
   bool get mainchainSyncing => mainchainSyncPhase != orch_pb.MainchainSyncPhase.MAINCHAIN_SYNC_PHASE_UNSPECIFIED;
 
   double get progress => progressGoal == 0 ? 0 : progressCurrent / progressGoal;
 
-  /// A node that passed the tip its index reports holds everything anyone
-  /// knows of, so an index one block behind must not read as unsynced.
-  bool get isSynced => !mainchainSyncing && progressGoal > 0 && progressCurrent >= progressGoal;
+  /// A synced chain stays synced at one block behind its goal: each new block
+  /// reaches the goal before this chain processes it.
+  bool get isSynced => !mainchainSyncing && progressGoal > 0 && progressCurrent >= progressGoal - (wasSynced ? 1 : 0);
+
+  /// True when this chain processed every block up to its goal.
+  bool get atGoal => !mainchainSyncing && progressGoal > 0 && progressCurrent >= progressGoal;
 
   /// True when every height this daemon reports reached the goal. A snapshot
   /// node hits the tip in blocks hours before it verifies the rest, so a card
@@ -71,6 +78,7 @@ class SyncInfo {
     this.waitsForCore = false,
     this.mainchainSyncPhase = orch_pb.MainchainSyncPhase.MAINCHAIN_SYNC_PHASE_UNSPECIFIED,
     this.mainchainTipHeight = 0,
+    this.wasSynced = false,
   });
 
   @override
@@ -89,7 +97,8 @@ class SyncInfo {
         other.verifiedGoal == verifiedGoal &&
         other.waitsForCore == waitsForCore &&
         other.mainchainSyncPhase == mainchainSyncPhase &&
-        other.mainchainTipHeight == mainchainTipHeight;
+        other.mainchainTipHeight == mainchainTipHeight &&
+        other.wasSynced == wasSynced;
   }
 
   @override
@@ -105,6 +114,7 @@ class SyncInfo {
     waitsForCore,
     mainchainSyncPhase,
     mainchainTipHeight,
+    wasSynced,
   );
 }
 
@@ -471,6 +481,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       waitsForCore: info.waitsForCore,
       pendingOpReturnState: info.pendingOpReturnState,
       newsSubscriptionState: info.newsSubscriptionState,
+      wasSynced: _holdsSync(bitwindowdSyncInfo, info.tipBlockHeight.toDouble(), info.headerHeight.toDouble()),
     );
     if (!_diff(bitwindowdSyncInfo, next) && bitwindowdError == null) {
       return false;
@@ -499,7 +510,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
 
   bool _applyOrchestrator(orch_pb.GetSyncStatusResponse resp) {
     var changed = false;
-    final newMainchain = _toSyncInfo(resp.mainchain);
+    final newMainchain = _toSyncInfo(resp.mainchain, mainchainSyncInfo);
     if (_diff(mainchainSyncInfo, newMainchain) || mainchainError != _errOrNull(resp.mainchain)) {
       mainchainSyncInfo = newMainchain;
       mainchainError = _errOrNull(resp.mainchain);
@@ -509,14 +520,14 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     // so the tip is checked on its own: a header move is no new block.
     maybeFireNewBlock(newMainchain.progressCurrent.toInt(), hash: newMainchain.tipHash);
 
-    final newEnforcer = _toSyncInfo(resp.enforcer);
+    final newEnforcer = _toSyncInfo(resp.enforcer, enforcerSyncInfo);
     if (_diff(enforcerSyncInfo, newEnforcer) || enforcerError != _errOrNull(resp.enforcer)) {
       enforcerSyncInfo = newEnforcer;
       enforcerError = _errOrNull(resp.enforcer);
       changed = true;
     }
 
-    final newChainSource = _toSyncInfo(resp.chainSource);
+    final newChainSource = _toSyncInfo(resp.chainSource, chainSourceSyncInfo);
     if (_diff(chainSourceSyncInfo, newChainSource) || chainSourceError != _errOrNull(resp.chainSource)) {
       chainSourceSyncInfo = newChainSource;
       chainSourceError = _errOrNull(resp.chainSource);
@@ -526,7 +537,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     final newSidechains = <orch_pb.SidechainType, SyncInfo>{};
     final newSidechainErrors = <orch_pb.SidechainType, String?>{};
     for (final entry in resp.sidechains) {
-      newSidechains[entry.type] = _toSyncInfo(entry.sync);
+      newSidechains[entry.type] = _toSyncInfo(entry.sync, sidechains[entry.type]);
       newSidechainErrors[entry.type] = _errOrNull(entry.sync);
       maybeFireNewSidechainBlock(entry.type, newSidechains[entry.type]!);
     }
@@ -580,8 +591,8 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     _notifyIf(changed);
   }
 
-  /// Builds a SyncInfo from the proto.
-  SyncInfo _toSyncInfo(orch_pb.ChainSync? cs) {
+  /// Builds a SyncInfo from the proto, after [last] of the same chain.
+  SyncInfo _toSyncInfo(orch_pb.ChainSync? cs, SyncInfo? last) {
     final blocks = (cs?.blocks ?? 0).toDouble();
     final headers = (cs?.headers ?? 0).toDouble();
     return SyncInfo(
@@ -593,8 +604,12 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       verifiedGoal: cs?.verifiedGoal ?? 0,
       mainchainSyncPhase: cs?.mainchainSyncPhase ?? orch_pb.MainchainSyncPhase.MAINCHAIN_SYNC_PHASE_UNSPECIFIED,
       mainchainTipHeight: cs?.mainchainTipHeight ?? 0,
+      wasSynced: _holdsSync(last, blocks, headers),
     );
   }
+
+  // Set only while behind, so a snapshot at the goal equals the one before it.
+  bool _holdsSync(SyncInfo? last, double current, double goal) => (last?.isSynced ?? false) && current < goal;
 
   String? _errOrNull(orch_pb.ChainSync? cs) {
     final e = cs?.error ?? '';

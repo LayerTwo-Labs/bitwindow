@@ -217,11 +217,11 @@ void main() {
       _Orchestrator(
         orchpb.GetSyncStatusResponse(
           mainchain: orchpb.ChainSync(error: 'connection refused'),
-          enforcer: orchpb.ChainSync(blocks: synced ? 42 : 41, headers: 42),
+          enforcer: orchpb.ChainSync(blocks: synced ? 42 : 40, headers: 42),
           sidechains: [
             orchpb.SidechainStatus(
               type: SidechainType.SIDECHAIN_TYPE_THUNDER,
-              sync: orchpb.ChainSync(blocks: synced ? 3 : 2, headers: 3),
+              sync: orchpb.ChainSync(blocks: synced ? 3 : 1, headers: 3),
             ),
           ],
         ),
