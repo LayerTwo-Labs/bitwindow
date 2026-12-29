@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { createClient, type Transport } from '@connectrpc/connect';
+import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
 import {
   type Address,
   AddressSchema,
@@ -15,6 +16,7 @@ import { sideFeeSats } from '@/lib/sidechains';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
 import { publicReadClient } from '@/lib/wallet/public-read';
+import { depositTxid, thunderOutputMature } from '@/lib/wallet/thunder-maturity';
 import {
   type BrowserWalletApi,
   type ChainCoin,
@@ -192,6 +194,8 @@ export class BrowserWallet implements BrowserWalletApi {
   private used = new Set<string>();
   /** Raw L1 transactions by display txid. A txid names one transaction, so entries never go stale. */
   private readonly rawTxs = new Map<string, Uint8Array>();
+  /** The L1 height of each Thunder deposit by display txid, null for one older than the activity window. */
+  private readonly depositHeights = new Map<string, number | null>();
   private pending: LocalSend[] = [];
   private closed = false;
   private abort: AbortController | undefined;
@@ -318,22 +322,27 @@ export class BrowserWallet implements BrowserWalletApi {
       ...(this.chains.get(c)?.utxos ?? []).filter((u) => u.spentTxid.length > 0).map((u) => toHex(u.spentTxid)),
       ...this.pending.filter((p) => p.chain === c).map((p) => toHex(p.txid)),
     ]);
+    const mature = c === Chain.THUNDER ? await this.thunderMature() : () => true;
     let confirmedSats = 0n;
     let pendingSats = 0n;
+    let maturingSats = 0n;
     for (const u of this.withLocalChange(c)) {
       if (u.spentTxid.length > 0 || spent.has(outputKey(c, u.txid, u.vout))) {
         continue;
       }
-      if (u.height !== undefined || own.has(toHex(u.txid))) {
+      if (!mature(u)) {
+        maturingSats += u.valueSats;
+      } else if (u.height !== undefined || own.has(toHex(u.txid))) {
         confirmedSats += u.valueSats;
       } else {
         pendingSats += u.valueSats;
       }
     }
-    return { confirmedSats, pendingSats, maturingSats: 0n };
+    return { confirmedSats, pendingSats, maturingSats };
   }
 
   async coins(chain: 'thunder'): Promise<ChainCoin[]> {
+    const mature = await this.thunderMature();
     return this.spendable(toChain(chain)).map((u) => ({
       outpoint: `${txidHex(toChain(chain), u.txid)}:${u.vout}`,
       address: this.ownAddress(u).text,
@@ -341,7 +350,7 @@ export class BrowserWallet implements BrowserWalletApi {
       origin: coinOrigins[u.thunderOutpoint?.kind.case ?? 'regular'],
       kind: 'value',
       confirmed: u.height !== undefined,
-      spendable: true,
+      spendable: mature(u),
     }));
   }
 
@@ -375,7 +384,7 @@ export class BrowserWallet implements BrowserWalletApi {
 
   async previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview> {
     if (chain === 'thunder') {
-      const { coins } = this.thunderCoins(amountSats + sideFeeSats);
+      const { coins } = await this.thunderCoins(amountSats + sideFeeSats);
       const inSats = sum(coins.map((c) => c.valueSats));
       return { feeSats: sideFeeSats, totalSats: amountSats + sideFeeSats, changeSats: inSats - amountSats - sideFeeSats };
     }
@@ -385,7 +394,7 @@ export class BrowserWallet implements BrowserWalletApi {
   async send(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<string> {
     if (chain === 'thunder') {
       const recipient = parseThunderAddress(to);
-      const { coins, keys } = this.thunderCoins(amountSats + sideFeeSats);
+      const { coins, keys } = await this.thunderCoins(amountSats + sideFeeSats);
       const change = this.firstUnused('thunder').value;
       const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
         thunderTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], sideFeeSats, change),
@@ -410,7 +419,7 @@ export class BrowserWallet implements BrowserWalletApi {
     feeSats: bigint,
     mainchainFeeSats: bigint,
   ): Promise<string> {
-    const { coins, keys } = this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
+    const { coins, keys } = await this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
     const changeAddress = this.firstUnused('thunder').value;
     const change = this.thunderChange(coins, amountSats + feeSats + mainchainFeeSats, changeAddress, 1);
     const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
@@ -629,8 +638,9 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   /** The largest Thunder coins until they pay `neededSats`. */
-  private thunderCoins(neededSats: bigint): { coins: ThunderUtxo[]; keys: string[] } {
-    const utxos = this.spendable(Chain.THUNDER).sort((a, b) =>
+  private async thunderCoins(neededSats: bigint): Promise<{ coins: ThunderUtxo[]; keys: string[] }> {
+    const mature = await this.thunderMature();
+    const utxos = this.spendable(Chain.THUNDER).filter(mature).sort((a, b) =>
       a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0,
     );
     const coins: ThunderUtxo[] = [];
@@ -649,6 +659,26 @@ export class BrowserWallet implements BrowserWalletApi {
       throw new InsufficientFunds(neededSats, total);
     }
     return { coins, keys };
+  }
+
+  /** Whether Thunder lets the next block spend a Thunder output. Reads the heights of new deposits from the drivechain activity. */
+  private async thunderMature(): Promise<(u: Utxo) => boolean> {
+    const deposits = (this.chains.get(Chain.THUNDER)?.utxos ?? []).map(depositTxid);
+    if (deposits.some((txid) => txid !== undefined && !this.depositHeights.has(txid))) {
+      const activity = await this.drivechain.listDrivechainActivity({});
+      for (const e of activity.events) {
+        if (e.kind === DrivechainEventKind.DEPOSIT) {
+          this.depositHeights.set(e.txid, e.blockHeight);
+        }
+      }
+      for (const txid of deposits) {
+        if (txid !== undefined && !this.depositHeights.has(txid)) {
+          this.depositHeights.set(txid, null);
+        }
+      }
+    }
+    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder'), depositHeights: this.depositHeights };
+    return (u) => thunderOutputMature(u, heights);
   }
 
   private rate(feeRateSatVb?: number): Promise<number> {

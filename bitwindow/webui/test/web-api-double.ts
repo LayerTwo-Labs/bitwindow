@@ -1,7 +1,7 @@
 import { create, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from '@connectrpc/connect';
-import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
+import { type DrivechainEvent, DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { AuthService, type Session, SessionSchema } from '@/gen/web/v1/auth_pb';
 import {
   type Address,
@@ -12,6 +12,7 @@ import {
   WalletStateSchema,
   type WalletTransaction,
 } from '@/gen/web/v1/chain_pb';
+import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import {
   type UserData,
   UserDataSchema,
@@ -21,7 +22,6 @@ import {
   type Wallet,
   WalletSchema,
 } from '@/gen/web/v1/vault_pb';
-import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/watch_pb';
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { createAccount, type NewWallet, type Vault, type VaultDeps } from '@/lib/wallet/vault';
@@ -201,6 +201,10 @@ export class WebApiDouble {
   readonly rawTransactions = new Map<string, Uint8Array>();
   /** The node read forward's `ListSidechains`. */
   sidechains: ListSidechainsResponse_Sidechain[] = [];
+  /** The node read forward's `ListDrivechainActivity`. */
+  activity: DrivechainEvent[] = [];
+  /** The tip height of each chain. */
+  readonly tips = new Map<Chain, number>();
   /** The addresses of each faucet claim, oldest first. */
   readonly faucetClaims: string[] = [];
   private readonly watchers = new Set<(event: WatchEvent) => void>();
@@ -228,7 +232,7 @@ export class WebApiDouble {
         pendingSats: utxos.filter((u) => u.height === undefined).reduce((s, u) => s + u.valueSats, 0n),
         utxos,
         usedAddresses: used,
-        tip: { height: 100, hash: new Uint8Array(32) },
+        tip: { height: this.tips.get(chain) ?? 100, hash: new Uint8Array(32) },
       });
     });
     return create(WalletStateSchema, { chains });
@@ -248,7 +252,10 @@ export class WebApiDouble {
         service(VaultService, this.vault(browser));
         service(ChainService, this.chain(browser));
         service(WatchService, this.watch(browser));
-        service(DrivechainService, { listSidechains: () => ({ sidechains: this.sidechains }) });
+        service(DrivechainService, {
+          listSidechains: () => ({ sidechains: this.sidechains }),
+          listDrivechainActivity: () => ({ events: this.activity }),
+        });
         service(FaucetService, {
           getFaucet: () => {
             this.account(browser);

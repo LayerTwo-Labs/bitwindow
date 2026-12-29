@@ -58,10 +58,13 @@ export function sendLimits(available: bigint, fee: WithdrawFee): { maxSats: bigi
   return { maxSats: max > 0n ? max : 0n, feeSats };
 }
 
+const immatureOutpoint = /immature (deposit|coinbase) outpoint/;
+
 /** Sends coins to an address on the same sidechain. */
 export function SendPanel({
   title,
   available,
+  maturing = 0n,
   fee,
   ticker,
   onSend,
@@ -69,6 +72,8 @@ export function SendPanel({
 }: {
   title: string;
   available: bigint | null;
+  /** Coins that the chain does not let spend yet. Not part of available. */
+  maturing?: bigint;
   fee: WithdrawFee;
   ticker: Ticker;
   /** Sends the coins and gives the txid. */
@@ -87,6 +92,10 @@ export function SendPanel({
   const after =
     available === null || limits === null || sats === null || sats === 0n || overBalance ? null : available - sats - limits.feeSats;
   const to = address.trim();
+  const maturingText =
+    limits === null || maturing === 0n
+      ? 'Some coins are still maturing. Try again after the next block.'
+      : `You can send ${money.coin(limits.maxSats)} at most. ${money.coin(maturing)} is still maturing.`;
   const send = async () => {
     if (sats === null || after === null || to === '') {
       return;
@@ -96,7 +105,8 @@ export function SendPanel({
     try {
       setSent({ sats, address: to, txid: await onSend(to, sats) });
     } catch (err) {
-      setError(errorText(err));
+      const text = errorText(err);
+      setError(immatureOutpoint.test(text) ? maturingText : text);
     } finally {
       setBusy(false);
     }
@@ -123,7 +133,9 @@ export function SendPanel({
           />
           <div className="h-3" />
           <FormError error={error} />
-          {overBalance && limits && <FormError error={`You can send ${money.coin(limits.maxSats)} at most.`} />}
+          {overBalance && limits && (
+            <FormError error={maturing > 0n ? maturingText : `You can send ${money.coin(limits.maxSats)} at most.`} />
+          )}
           <Button label="Send" loading={busy} onClick={after !== null && to !== '' ? () => void send() : null} />
         </>
       }

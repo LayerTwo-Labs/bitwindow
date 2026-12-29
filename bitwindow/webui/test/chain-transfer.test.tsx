@@ -60,6 +60,45 @@ describe('SendPanel', () => {
   });
 });
 
+describe('SendPanel with maturing coins', () => {
+  const renderMaturing = (onSend = vi.fn(async () => 'f'.repeat(64))) => {
+    render(
+      <SendPanel title="Thunder" available={0n} maturing={50_000n} fee={fixed} ticker={bitcoin} onSend={onSend} onClose={() => {}} />,
+    );
+    return onSend;
+  };
+
+  it('blocks a send of maturing coins before a broadcast and tells why', () => {
+    const onSend = renderMaturing();
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.0002' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'tc1to' } });
+    expect(screen.getByText('You can send 0.0000,0000 BTC at most. 0.0005,0000 BTC is still maturing.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('shows the maturing text in place of the node error', async () => {
+    render(
+      <SendPanel
+        title="Thunder"
+        available={5000n}
+        fee={fixed}
+        ticker={bitcoin}
+        onSend={vi.fn(async () => {
+          throw new Error('the node refused the transaction: node error: state error: immature deposit outpoint');
+        })}
+        onClose={() => {}}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.00002' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'tc1to' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('Some coins are still maturing. Try again after the next block.'),
+    );
+  });
+});
+
 describe('ReceivePanel', () => {
   it('shows the address and asks for a new one', () => {
     const onNew = vi.fn();

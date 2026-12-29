@@ -182,6 +182,7 @@ export function ChainOverview({ name }: { name: string }) {
   const balance = thunder ? walletBalance : nodeBalance;
   const confirmed = balance.data?.confirmedSats ?? null;
   const pending = balance.data?.pendingSats ?? 0n;
+  const maturing = thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
   const arriving = entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
   const missing = binaries.data !== undefined && !binary;
 
@@ -208,7 +209,7 @@ export function ChainOverview({ name }: { name: string }) {
   const selected = open?.kind === 'entry' ? entries.find((e) => e.txid === open.txid) : undefined;
   let panel = null;
   if (open?.kind === 'send' && api && onSend) {
-    panel = <SendPanel title={title} available={confirmed} fee={api.withdrawFee} ticker={ticker} onSend={onSend} onClose={close} />;
+    panel = <SendPanel title={title} available={confirmed} maturing={maturing} fee={api.withdrawFee} ticker={ticker} onSend={onSend} onClose={close} />;
   } else if (open?.kind === 'receive') {
     panel = (
       <ReceivePanel
@@ -274,6 +275,7 @@ export function ChainOverview({ name }: { name: string }) {
               other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
               notes={[
                 ...(pending > 0n ? [`${coin(pending)} pending`] : []),
+                ...(maturing > 0n ? [`${coin(maturing)} maturing`] : []),
                 ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
               ]}
               actions={
