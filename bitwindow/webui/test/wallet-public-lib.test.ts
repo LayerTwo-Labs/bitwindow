@@ -1,3 +1,4 @@
+import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 // @vitest-environment node
 
 import { readFile } from 'node:fs/promises';
@@ -79,6 +80,7 @@ function nodeClients(session: PublicSession) {
     walletManager: createClient(WalletManagerService, transport),
     orchestrator: createClient(OrchestratorService, transport),
     explorer: createClient(ExplorerService, transport),
+    bitcoin: createClient(BitcoinService, transport),
   };
 }
 
@@ -395,6 +397,16 @@ describe('browser node', () => {
 
     await reopened.signOut();
     await expect(clients.walletManager.getNewAddress({})).rejects.toThrow('[unknown] sign in to use the wallet');
+  });
+
+  it('answers the fee estimates of Core from the server estimates', async () => {
+    const { session } = setup();
+    const s = session();
+    await s.start();
+    const { bitcoin } = nodeClients(s);
+    expect(await bitcoin.estimateSmartFee({ confTarget: 2n })).toMatchObject({ feeRate: 0.00002, blocks: 6n });
+    expect(await bitcoin.estimateSmartFee({ confTarget: 1n })).toMatchObject({ feeRate: 0.00005, blocks: 1n });
+    expect(await bitcoin.estimateSmartFee({ confTarget: 144n })).toMatchObject({ blocks: 6n });
   });
 
   it('decodes a block transaction by its txid from the raw transaction of the server', async () => {

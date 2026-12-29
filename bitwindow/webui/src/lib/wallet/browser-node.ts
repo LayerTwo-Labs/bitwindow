@@ -9,6 +9,7 @@ import {
   type ServiceImpl,
   type Transport,
 } from '@connectrpc/connect';
+import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   type BinaryStatusMsgSchema,
@@ -85,6 +86,7 @@ export const browserNodeMethods = {
   ]),
   wallet: served(WalletService, ['getUTXOMetadata', 'setUTXOMetadata', 'getCoinSelectionStrategy', 'setCoinSelectionStrategy']),
   utils: served(UtilsService, ['calculateMerkleTree', 'convert']),
+  bitcoin: served(BitcoinService, ['estimateSmartFee']),
 } as const;
 
 type Served = typeof browserNodeMethods;
@@ -696,6 +698,15 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       calculateMerkleTree: (req) => calculateMerkleTree(req.txids, req.showRcb),
       convert: async (req) => convert(req.input, req.format, await session.walletNetwork()),
     },
+    bitcoin: {
+      estimateSmartFee: async (req) => {
+        const estimates = await session.feeEstimates();
+        const estimate = estimates.find((e) => BigInt(e.targetBlocks) >= req.confTarget) ?? estimates.at(-1);
+        return estimate
+          ? { feeRate: (estimate.satPerVbyte * 1000) / satsPerCoin, blocks: BigInt(estimate.targetBlocks) }
+          : { errors: ['the server has no fee estimates'] };
+      },
+    },
   };
 }
 
@@ -708,6 +719,7 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
     router.service(UtilsService, impl.utils);
+    router.service(BitcoinService, impl.bitcoin);
   };
 }
 
