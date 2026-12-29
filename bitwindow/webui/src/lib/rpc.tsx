@@ -94,7 +94,11 @@ function newQueryClient() {
 export function refreshOnSession(session: PublicSession, queryClient: QueryClient): () => void {
   const unsubscribe = session.subscribe(() => void queryClient.invalidateQueries());
   // The node sync stream has no Thunder tip in public mode.
-  const unwatch = session.subscribeWallet(() => void queryClient.invalidateQueries({ queryKey: keys.chain('thunder') }));
+  const unwatch = session.subscribeWallet((err) => {
+    if (!err) {
+      void queryClient.invalidateQueries({ queryKey: keys.chain('thunder') });
+    }
+  });
   return () => {
     unsubscribe();
     unwatch();
