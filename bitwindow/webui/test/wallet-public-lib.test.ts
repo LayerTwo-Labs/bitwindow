@@ -25,7 +25,7 @@ import { PublicSession, passkeyStep, walletNetwork } from '@/lib/wallet/public-s
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
 import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import { type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
-import { FakeAuthenticator, WebApiDouble } from './web-api-double';
+import { containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const otherL1 = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
@@ -470,6 +470,29 @@ describe('browser node', () => {
     expect(txid).toMatch(/^[0-9a-f]{64}$/);
     expect(auth.prompts).toBe(prompts + 1);
     expect(server.broadcasts.at(-1)?.chain).toBe(Chain.L1);
+  });
+
+  it('reveals the seed of the open wallet after a passkey prompt and sends no request with it', async () => {
+    const { auth, server, session } = setup();
+    const s = session();
+    await s.start();
+    await s.createPasskey();
+    const clients = nodeClients(s);
+    const { walletId } = await clients.walletManager.generateWallet({ name: 'Main', customMnemonic: mnemonic });
+    await s.switchWallet(walletId);
+    const prompts = auth.prompts;
+    const sent = server.requests.length;
+
+    let revealed: string | undefined;
+    for await (const message of clients.walletManager.watchWalletData({})) {
+      revealed = message.wallets[0]?.masterMnemonic;
+      break;
+    }
+
+    expect(revealed).toBe(mnemonic);
+    expect(auth.prompts).toBe(prompts + 1);
+    const secrets = [new TextEncoder().encode(mnemonic), ...auth.prfOutputs];
+    expect(server.requests.slice(sent).filter((body) => secrets.some((secret) => containsBytes(body, secret)))).toEqual([]);
   });
 
   it('takes the fee from the amount of the recipient, also for the full balance', async () => {
