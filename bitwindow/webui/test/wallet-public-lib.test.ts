@@ -11,7 +11,7 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
 import { InsufficientFunds, indexedDbDeviceKeys } from '@/lib/wallet';
-import { browserNodeProcedures, browserNodeRoutes } from '@/lib/wallet/browser-node';
+import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { orderCoins } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
@@ -62,7 +62,7 @@ function setup() {
 /** The node clients of public mode, as the pages get them. */
 function nodeClients(session: PublicSession) {
   const transport = publicNodeTransport({
-    wallet: createRouterTransport(browserNodeRoutes(session)),
+    wallet: browserNodeTransport(session),
     local: browserNodeProcedures,
     server: nodeReads('signet'),
   });
@@ -184,6 +184,20 @@ describe('publicNodeTransport', () => {
 });
 
 describe('browser node', () => {
+  it('waits for the session start and keeps the message of a wallet error', async () => {
+    const { session } = setup();
+    const s = session();
+    await s.createAccount({ name: 'Main', mnemonic });
+    const reopened = session();
+    const clients = nodeClients(reopened);
+    const status = clients.walletManager.getWalletStatus({});
+    await reopened.start();
+    expect((await status).state).toBe(WalletState.UNLOCKED);
+
+    await reopened.signOut();
+    await expect(clients.walletManager.getNewAddress({})).rejects.toThrow('[unknown] sign in to use the wallet');
+  });
+
   it('answers the wallet manager from the open wallet and sends with one passkey prompt', async () => {
     const { auth, server, session } = setup();
     const s = session();
@@ -251,20 +265,6 @@ describe('browser node', () => {
     expect(tx.fee).toBeCloseTo(-0.00000141);
   });
 
-  it('gives InsufficientFunds when the coins do not pay the send', async () => {
-    const { server, session } = setup();
-    const s = session();
-    await s.createAccount({ name: 'Main', mnemonic });
-    await fund(server, s, 0, 10_000n);
-    await s.switchWallet(s.open().walletId);
-    const send = { recipients: [{ address: otherL1, valueSats: 20_000n }], feeRateSatVb: 1 };
-    await expect(s.open().wallet.previewL1(send)).rejects.toThrow(InsufficientFunds);
-    await expect(s.open().wallet.previewL1({ ...send, order: 'largest' })).rejects.toThrow(InsufficientFunds);
-    await expect(
-      s.open().wallet.previewL1({ ...send, inputs: [{ txid: '09'.repeat(32), vout: 0 }] }),
-    ).rejects.toThrow(/not a spendable coin/);
-  });
-});
   it('lists the deposits of the wallet from their raw transactions', async () => {
     const { server, session } = setup();
     const s = session();
@@ -291,6 +291,20 @@ describe('browser node', () => {
     });
   });
 
+  it('gives InsufficientFunds when the coins do not pay the send', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.createAccount({ name: 'Main', mnemonic });
+    await fund(server, s, 0, 10_000n);
+    await s.switchWallet(s.open().walletId);
+    const send = { recipients: [{ address: otherL1, valueSats: 20_000n }], feeRateSatVb: 1 };
+    await expect(s.open().wallet.previewL1(send)).rejects.toThrow(InsufficientFunds);
+    await expect(s.open().wallet.previewL1({ ...send, order: 'largest' })).rejects.toThrow(InsufficientFunds);
+    await expect(
+      s.open().wallet.previewL1({ ...send, inputs: [{ txid: '09'.repeat(32), vout: 0 }] }),
+    ).rejects.toThrow(/not a spendable coin/);
+  });
+});
 
 describe('orderCoins', () => {
   const coin = (valueSats: bigint, byte: number): L1Utxo => ({

@@ -45,8 +45,17 @@ export class PublicSession {
   private readonly walletListeners = new Set<(err?: Error) => void>();
   private unwatch: (() => void) | undefined;
   private network: Promise<WalletNetwork> | undefined;
+  private markSettled!: () => void;
+  private readonly settledOnce = new Promise<void>((resolve) => {
+    this.markSettled = resolve;
+  });
 
   constructor(private readonly deps: PublicSessionDeps) {}
+
+  /** Resolves when the session leaves the loading state for the first time. */
+  settled(): Promise<void> {
+    return this.settledOnce;
+  }
 
   /** The node reads of the server. */
   get read(): PublicReadClient {
@@ -164,6 +173,7 @@ export class PublicSession {
 
   private set(state: PublicSessionState): void {
     this.state = state;
+    this.markSettled();
     for (const listener of this.listeners) {
       listener();
     }
