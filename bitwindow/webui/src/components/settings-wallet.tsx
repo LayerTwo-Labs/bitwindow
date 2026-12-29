@@ -24,12 +24,22 @@ import { usePhone } from '@/lib/phone';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { folderPicker, type SaveFolder, saveInFolder } from '@/lib/save-folder';
-import { deleteBlockedReason, deleteWalletSubtitle, walletAvatarBackground } from '@/lib/settings';
+import { deleteBlockedReason, deleteWalletSubtitle } from '@/lib/settings';
 import { useMoney } from '@/lib/unit';
+import { walletAvatarBackground } from '@/lib/wallet-gradient';
 import { picturePathOf } from '@/lib/wallet-picture';
 
-function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; picture: string | null; size: number }) {
-  const background = picture ? null : walletAvatarBackground(gradientJson, size);
+function AvatarCircle({
+  gradientJson,
+  walletId,
+  picture,
+  size,
+}: {
+  gradientJson: string;
+  walletId: string;
+  picture: string | null;
+  size: number;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -37,7 +47,7 @@ function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; p
       style={{
         width: size,
         height: size,
-        ...(picture ? { backgroundImage: `url("${picture}")` } : background ? { backgroundImage: background } : {}),
+        backgroundImage: picture ? `url("${picture}")` : walletAvatarBackground(gradientJson, walletId, size),
       }}
     />
   );
@@ -45,7 +55,7 @@ function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; p
 
 /** The picture the user chose for the wallet, or its generated avatar. */
 export function WalletAvatar({ wallet, size }: { wallet: WalletMetadata; size: number }) {
-  return <AvatarCircle gradientJson={wallet.gradientJson} picture={useWalletPicture(wallet)} size={size} />;
+  return <AvatarCircle gradientJson={wallet.gradientJson} walletId={wallet.id} picture={useWalletPicture(wallet)} size={size} />;
 }
 
 /** Asks to delete the wallet. Delete stays off until the balance shows. */
@@ -150,7 +160,12 @@ function EditWalletStep({ wallet, wallets, onClose }: { wallet: WalletMetadata; 
       buttons={<Button label="Save" loading={busy} onClick={name.trim() === '' ? null : () => void submit()} />}
       panel={deleting && <DeleteWalletPanel wallet={wallet} onClose={() => setDeleting(false)} onDeleted={onClose} />}
     >
-      <AvatarCircle gradientJson={wallet.gradientJson} picture={picture?.url ?? (removePicture ? null : saved)} size={72} />
+      <AvatarCircle
+        gradientJson={wallet.gradientJson}
+        walletId={wallet.id}
+        picture={picture?.url ?? (removePicture ? null : saved)}
+        size={72}
+      />
       <div className="h-4" />
       <Field label="Wallet Name" placeholder="Wallet name" autoFocus="select" value={name} onChange={setName} onSubmit={() => void submit()} />
       <div className="h-2" />

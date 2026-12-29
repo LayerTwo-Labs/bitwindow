@@ -25,6 +25,7 @@ import { PublicSession, passkeyStep, walletNetwork } from '@/lib/wallet/public-s
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
 import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import { type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
+import { walletGradientFromId } from '@/lib/wallet-gradient';
 import { containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -438,6 +439,22 @@ describe('browser node', () => {
     const { mode } = await walletManager.getNodeMode({});
     await createWalletFromSeed(walletManager, { mnemonic, passphrase: '' }, { mode, taken: [] });
     expect((await walletManager.listWallets({})).wallets.map((w) => w.name)).toEqual(['wallet1']);
+  });
+
+  it('keeps the gradient of a new wallet, and gives a wallet with none the gradient of its id', async () => {
+    const { session } = setup();
+    const s = session();
+    await s.start();
+    await s.createPasskey();
+    const { walletManager } = nodeClients(s);
+    const gradientJson = JSON.stringify({ colors: ['#ff0000', '#00ff00'], stops: [0, 1], center_x: 0, center_y: 0, radius: 1, seed: 7 });
+    const kept = await walletManager.createElectrumWallet({ name: 'Kept', customMnemonic: mnemonic, gradientJson });
+    const derived = await walletManager.generateWallet({ name: 'Derived', customMnemonic: mnemonic });
+    const listed = await walletManager.listWallets({});
+    expect(listed.wallets.filter((w) => w.isStarter).map((w) => w.id)).toEqual([listed.activeWalletId]);
+    const byId = new Map(listed.wallets.map((w) => [w.id, w.gradientJson]));
+    expect(byId.get(kept.walletId)).toBe(gradientJson);
+    expect(byId.get(derived.walletId)).toBe(JSON.stringify(walletGradientFromId(derived.walletId)));
   });
 
   it('answers the wallet manager from the open wallet and sends with one passkey prompt', async () => {

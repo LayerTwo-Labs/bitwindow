@@ -25,6 +25,8 @@ message WalletView {
   google.protobuf.Timestamp created_at = 6;
   // Truthcoin addresses, 20 bytes each, made while the seed was open.
   repeated bytes truthcoin_addresses = 7;
+  // Avatar gradient JSON, as walletmanager.v1.WalletMetadata.gradient_json holds it.
+  string gradient_json = 8;
 }
 
 // Encrypted with the seed key into Wallet.seed_ciphertext.

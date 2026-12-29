@@ -30,7 +30,6 @@ import {
   snapshotStatusText,
   swapSubtitle,
   usesEnforcer,
-  walletAvatarBackground,
 } from '@/lib/settings';
 import { pictureSideFor } from '@/lib/wallet-picture';
 
@@ -169,13 +168,6 @@ describe('wallet', () => {
   it('names the balance before a delete', () => {
     expect(deleteWalletSubtitle('Main', '1 BTC')).toBe('Main holds 1 BTC. The wallet leaves this computer. Its backup is the only way back.');
     expect(deleteWalletSubtitle('Main', null)).toBe('The wallet leaves this computer. Its backup is the only way back.');
-  });
-
-  it('turns the saved gradient into CSS', () => {
-    const json = JSON.stringify({ colors: ['ff0000', '#00ff00'], stops: [0, 1], center_x: 0, center_y: -1, radius: 0.5 });
-    expect(walletAvatarBackground(json, 40)).toBe('radial-gradient(circle 20px at 50% 0%, #ff0000 0%, #00ff00 100%)');
-    expect(walletAvatarBackground('', 40)).toBeNull();
-    expect(walletAvatarBackground('{"colors":[]}', 40)).toBeNull();
   });
 });
 
