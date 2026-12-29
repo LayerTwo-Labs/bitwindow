@@ -37,6 +37,29 @@ func EnforcerValidator(ctx context.Context, url string) (
 	return client, nil
 }
 
+// keepalive decides how a connection is found dead.
+type keepalive struct {
+	// A ping goes out after this long without a frame from the server...
+	readIdle time.Duration
+	// ...and the connection is closed if its ack takes longer than this.
+	ping      time.Duration
+	writeByte time.Duration
+}
+
+// There is deliberately no idle timeout. dc-hub talks to a fixed set of
+// backends for its whole life, so an idle connection is one it is about to
+// use again, and the pings are what catch one that has died. Closing idle
+// connections also miscounts: net/http's HTTP/2 client leaves the read loop's
+// ping timer armed after the close, so each idle close was reported as two
+// transport errors (read_frame_other, then conn_close_lost_ping when the timer
+// pings the closed connection), however long the timeout and whatever the
+// callers' cadence.
+var defaultKeepalive = keepalive{
+	readIdle:  30 * time.Second,
+	ping:      15 * time.Second,
+	writeByte: 10 * time.Second,
+}
+
 var (
 	// Shared HTTP client for all connections
 	sharedClient *http.Client
@@ -46,24 +69,28 @@ var (
 // getSharedClient returns a singleton HTTP client for all connections
 func getSharedClient(ctx context.Context) *http.Client {
 	clientOnce.Do(func() {
-		sharedClient = &http.Client{
-			Transport: &http2.Transport{
-				AllowHTTP: true,
-				DialTLS: func(network, addr string, _ *tls.Config) (net.Conn, error) {
-					return net.Dial(network, addr)
-				},
-				// Without explicit timeouts here, clients linger indefinitely
-				IdleConnTimeout:  15 * time.Second,
-				ReadIdleTimeout:  30 * time.Second, // Close if no data received for 30s
-				PingTimeout:      15 * time.Second,
-				WriteByteTimeout: 10 * time.Second,
-
-				CountError: func(errType string) {
-					zerolog.Ctx(ctx).Error().Msgf("HTTP/2 transport error: %s", errType)
-				},
-			},
-			Timeout: 30 * time.Second, // Overall request timeout
-		}
+		log := zerolog.Ctx(ctx)
+		sharedClient = newClient(defaultKeepalive, func(errType string) {
+			// The transport redials on its own, so this is a dropped
+			// connection (a backend restart, a lost ping), not a failed call.
+			log.Warn().Msgf("HTTP/2 transport error: %s", errType)
+		})
 	})
 	return sharedClient
+}
+
+func newClient(k keepalive, countError func(errType string)) *http.Client {
+	return &http.Client{
+		Transport: &http2.Transport{
+			AllowHTTP: true,
+			DialTLS: func(network, addr string, _ *tls.Config) (net.Conn, error) {
+				return net.Dial(network, addr)
+			},
+			ReadIdleTimeout:  k.readIdle,
+			PingTimeout:      k.ping,
+			WriteByteTimeout: k.writeByte,
+			CountError:       countError,
+		},
+		Timeout: 30 * time.Second, // Overall request timeout
+	}
 }
