@@ -1,10 +1,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { CopyAddress } from '@/components/modern/copy';
 import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { type MenuItem, Panel } from '@/components/modern/page';
-import { Address, GroupTitle, plainError } from '@/components/modern/parts';
-import { copyText, cx } from '@/components/ui';
+import { GroupTitle, plainError } from '@/components/modern/parts';
+import { cx } from '@/components/ui';
 
 const monthNames = [
   'January',
@@ -133,9 +134,7 @@ export function Receipt({
         </span>
         <h3 className="mt-5 line-clamp-4 text-[28px] leading-[1.25] break-words select-text">{title}</h3>
         {address && (
-          <button type="button" aria-label="Copy address" onClick={() => void copyText(address)} className="mt-2 text-left">
-            <Address address={address} />
-          </button>
+          <CopyAddress address={address} className="mt-2 text-left" />
         )}
         {rows && <div className="mt-4 flex flex-col">{rows}</div>}
         {steps.length > 0 && (

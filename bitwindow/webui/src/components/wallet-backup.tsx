@@ -2,16 +2,17 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
-import { MnemonicKind, NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { type ReactNode, type UIEvent, useEffect, useRef, useState } from 'react';
 import { EntropyKeyboard, shuffledKeys } from '@/components/entropy-keyboard';
 import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field, Select } from '@/components/modern/field';
 import { Panel, useBack } from '@/components/modern/page';
 import { Button, RoundButton, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
-import { copyText, cx } from '@/components/ui';
+import { cx } from '@/components/ui';
+import { MnemonicKind, NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -22,9 +23,9 @@ import {
   firstWrongWord,
   reenterMatches,
   resizeFields,
+  type SeedBackup,
   spreadImport,
   spreadReentered,
-  type SeedBackup,
 } from '@/lib/wallet-setup';
 
 export type SeedEntryMode = 'generate' | 'import';
@@ -163,6 +164,7 @@ export function WalletBackupPage({
   const goBack = useBack();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { copy, copied } = useCopy(setError);
 
   const nextId = () => {
     deriveId.current += 1;
@@ -500,10 +502,10 @@ export function WalletBackupPage({
       error={error}
       actions={
         <RoundButton
-          icon="copy"
-          label="Copy Mnemonic for Backup"
+          icon={copyIcon(copied === words.join(' '))}
+          label={copyLabel(copied === words.join(' '), 'Copy Mnemonic for Backup')}
           onCard
-          onClick={wordsCurrent && !busy ? () => void copyText(words.join(' ')) : null}
+          onClick={wordsCurrent && !busy ? () => copy(words.join(' ')) : null}
         />
       }
       buttons={

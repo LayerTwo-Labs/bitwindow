@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
+import { copyLabel, useCopy } from '@/components/modern/copy';
 import { FieldRow, SavedRow } from '@/components/modern/field';
 import { SearchListCard } from '@/components/modern/list-card';
 import { Columns, type MenuItem, Panel, type Pill, useBack } from '@/components/modern/page';
@@ -139,7 +139,7 @@ type ReceiveView = 'home' | 'type' | 'request' | 'bip47';
 export function ReceivePanel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const model = useReceive();
-  const { copy, error: copyError } = useCopy();
+  const { copy, error: copyError, copied } = useCopy();
   const [view, setView] = useState<ReceiveView>('home');
   const home = () => setView('home');
   const empty = model.address === '';
@@ -183,7 +183,11 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
         footer={
           <>
             <FormError error={copyError} />
-            <Button label="Copy" onClick={request === model.address ? null : copyRequest} />
+            <Button
+              label={copyLabel(copied === model.request.request, 'Copy')}
+              icon={copied === model.request.request ? 'check' : undefined}
+              onClick={request === model.address ? null : copyRequest}
+            />
           </>
         }
       >
@@ -217,7 +221,7 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
         />
         {request !== model.address && (
           <>
-            <Qr data={request} address={model.address} onCopy={() => copy(model.address)} />
+            <Qr data={request} address={model.address} />
             <p
               data-testid="payment-request"
               className="line-clamp-[12] text-center text-[14px] leading-[1.25] break-all text-ink-2 select-text"
@@ -239,12 +243,16 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
         footer={
           <>
             <FormError error={copyError} />
-            <Button label="Copy" onClick={model.payCode ? () => copy(model.payCode) : null} />
+            <Button
+              label={copyLabel(copied === model.payCode, 'Copy')}
+              icon={copied === model.payCode ? 'check' : undefined}
+              onClick={model.payCode ? () => copy(model.payCode) : null}
+            />
           </>
         }
       >
         {model.payCode ? (
-          <Qr data={model.payCode} address={model.payCode} onCopy={() => copy(model.payCode)} />
+          <Qr data={model.payCode} address={model.payCode} />
         ) : (
           <Empty>This wallet has no payment code</Empty>
         )}
@@ -264,7 +272,11 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
             <Button label="Generate New Address" onClick={model.loading ? null : model.refetch} />
           ) : (
             <>
-              <Button label="Copy" onClick={copyRequest} />
+              <Button
+                label={copyLabel(copied === model.request.request, 'Copy')}
+                icon={copied === model.request.request ? 'check' : undefined}
+                onClick={copyRequest}
+              />
               <Button label="New Address" secondary loading={model.busy} onClick={model.newAddress} />
             </>
           )}
@@ -275,7 +287,6 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
         data={empty ? null : model.request.request}
         address={model.address}
         error={model.addressError}
-        onCopy={() => copy(model.address)}
       />
       <Row
         icon="settings"
@@ -388,7 +399,7 @@ export function AddressPanel({ address, onClose }: { address: string; onClose: (
   const balances = useBalances();
   const book = useAddressBook();
   const explorer = useExplorer();
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   const entry = list.data?.find((a) => a.address === address);
   if (!entry) {
     return (
@@ -411,7 +422,7 @@ export function AddressPanel({ address, onClose }: { address: string; onClose: (
       footer={
         <div className="flex flex-col gap-2">
           <FormError error={error} />
-          <Button label="Copy" onClick={() => copy(address)} />
+          <Button label={copyLabel(copied === address, 'Copy')} icon={copied === address ? 'check' : undefined} onClick={() => copy(address)} />
           <Button
             label="View on mempool.space"
             secondary

@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { useDatePicker } from '@/components/modern/date-pick';
 import { Field } from '@/components/modern/field';
 import { ListCard, type MenuItem, Panel, type Pill, ToolPage } from '@/components/modern/page';
@@ -227,7 +227,7 @@ function GraffitiPanel({
   onClose: () => void;
 }) {
   const { coin } = useMoney();
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   return (
     <Panel title="Graffiti" onClose={onClose} footer={<Button label="New Graffiti" onClick={onNew} />}>
       <p className="text-[22px] leading-[1.25] break-words whitespace-pre-wrap">{entry.message}</p>
@@ -238,7 +238,7 @@ function GraffitiPanel({
       <SumRow label="Transaction" value={<button type="button" onClick={() => copy(entry.txid)} className="hover:text-accent">{shortId(entry.txid)}</button>} />
       <CardError error={error} />
       <GroupTitle>Other Actions</GroupTitle>
-      <Row icon="copy" title="Copy Message" onClick={() => copy(entry.message)} />
+      <Row icon={copyIcon(copied === entry.message)} title={copyLabel(copied === entry.message, 'Copy Message')} onClick={() => copy(entry.message)} />
       <Row icon="arrowRightLeft" title="Show Transaction" onClick={() => onTransaction(entry.txid)} />
     </Panel>
   );

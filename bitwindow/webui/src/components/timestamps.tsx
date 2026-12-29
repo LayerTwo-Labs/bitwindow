@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useCopy } from '@/components/modern/copy';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { useFilePicker } from '@/components/modern/file-pick';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Action, ActionRow, Button, CardError, Empty, FactRow, FormError, GroupTitle, Note, Row, ValueRow } from '@/components/modern/parts';
@@ -157,7 +157,7 @@ function TimestampPanel({
   onExplorer: (txid: string) => void;
   onClose: () => void;
 }) {
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   if (!t) {
     return (
       <Panel title="Timestamp Details" onClose={onClose}>
@@ -184,7 +184,7 @@ function TimestampPanel({
         <TxidRow label="Transaction ID" txid={txid} />
       )}
       <GroupTitle>Other Actions</GroupTitle>
-      <Row icon="copy" title="Copy Hash" onClick={() => copy(t.fileHash)} />
+      <Row icon={copyIcon(copied === t.fileHash)} title={copyLabel(copied === t.fileHash, 'Copy Hash')} onClick={() => copy(t.fileHash)} />
       <CardError error={error} />
     </Panel>
   );

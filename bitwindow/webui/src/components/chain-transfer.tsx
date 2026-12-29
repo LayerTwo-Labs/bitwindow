@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { CopyButton } from '@/components/modern/copy';
 import { FieldRow } from '@/components/modern/field';
 import { Panel } from '@/components/modern/page';
 import { Button, Done, FactRow, FormError, SumRow, ValueRow } from '@/components/modern/parts';
@@ -37,12 +38,12 @@ export function ReceivePanel({
       onClose={onClose}
       footer={
         <ReceiptButtons>
-          <Button label="Copy" onClick={address === null ? null : () => void copyText(address)} />
+          <CopyButton text={address} />
           <Button label="New Address" secondary loading={loading} onClick={onNew} />
         </ReceiptButtons>
       }
     >
-      <Qr data={address} address={address ?? ''} error={error} onCopy={address === null ? undefined : () => void copyText(address)} />
+      <Qr data={address} address={address ?? ''} error={error} />
       {address !== null && error && <FormError error={error} />}
       <div className="line-clamp-3 text-center text-[14px] leading-[1.25] text-ink-2">{`Send only ${title} coins to this address.`}</div>
     </Panel>

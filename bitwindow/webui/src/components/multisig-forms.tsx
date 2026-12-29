@@ -4,6 +4,7 @@ import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { CopyButton } from '@/components/modern/copy';
 import { Field, FieldButton, FieldPair, Fields, Labelled, Select } from '@/components/modern/field';
 import { useFilePicker } from '@/components/modern/file-pick';
 import { Panel } from '@/components/modern/page';
@@ -703,10 +704,10 @@ export function FundGroupPanel({
         title={`Fund ${picked.name}`}
         onClose={onClose}
         onBack={onBack}
-        footer={<Button label="Copy" onClick={() => copyValue('Funding Address', address)} />}
+        footer={<CopyButton text={address} />}
       >
         <Note>Send Bitcoin to this address to fund the multisig group</Note>
-        <Qr data={address} address={address} onCopy={() => copyValue('Funding Address', address)} />
+        <Qr data={address} address={address} />
       </Panel>
     );
   }

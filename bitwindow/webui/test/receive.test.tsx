@@ -182,7 +182,7 @@ describe('ReceivePanel', () => {
     fireEvent.click(copy);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(uri));
     fireEvent.click(within(request).getByRole('button', { name: 'Back' }));
-    fireEvent.click(within(panel('Receive')).getByRole('button', { name: 'Copy' }));
+    fireEvent.click(within(panel('Receive')).getByRole('button', { name: 'Copied' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
     expect(writeText).toHaveBeenLastCalledWith(uri);
   });

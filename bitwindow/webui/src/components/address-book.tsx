@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { CopyRow, useCopy } from '@/components/modern/copy';
+import { CopyRow, copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field, Fields } from '@/components/modern/field';
 import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
 import {
@@ -180,12 +180,17 @@ function EntryPanel({
   onDelete: () => void;
   onClose: () => void;
 }) {
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   return (
     <Panel title={bookLabel(entry)} onClose={onClose}>
       <Address address={entry.address} />
       <div className="h-2" />
-      <Row icon="iconCopy" title="Copy Address" trailing={<span />} onClick={() => copy(entry.address)} />
+      <Row
+        icon={copyIcon(copied === entry.address, 'iconCopy')}
+        title={copyLabel(copied === entry.address, 'Copy Address')}
+        trailing={<span />}
+        onClick={() => copy(entry.address)}
+      />
       <Row icon="iconPen" title="Edit Label" onClick={onEdit} />
       <Row
         leading={<IconCircle icon="iconDelete" className="[&>svg]:text-negative" />}

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { CopyRow, Mono, useCopy } from '@/components/modern/copy';
+import { CopyRow, copyIcon, copyLabel, Mono, useCopy } from '@/components/modern/copy';
 import { Field, Fields } from '@/components/modern/field';
 import { MenuButton, Panel, ToolPage } from '@/components/modern/page';
 import { Card, CardError, GroupTitle, PillTabs, RoundButton, Row, Toggle } from '@/components/modern/parts';
@@ -138,7 +138,7 @@ export function HashCalculator() {
 function HashPanel({ row, onClose }: { row: HashRow; onClose: () => void }) {
   const name = nameOf(row.label);
   const value = row.value ?? '';
-  const { copy, error } = useCopy();
+  const { copy, error, copied } = useCopy();
   return (
     <Panel title={name} onClose={onClose}>
       <GroupTitle>Value</GroupTitle>
@@ -150,7 +150,7 @@ function HashPanel({ row, onClose }: { row: HashRow; onClose: () => void }) {
         </>
       )}
       <GroupTitle>Other Actions</GroupTitle>
-      <Row icon="copy" title="Copy" onClick={() => copy(value)} />
+      <Row icon={copyIcon(copied === value)} title={copyLabel(copied === value, 'Copy')} onClick={() => copy(value)} />
       <CardError error={error} />
     </Panel>
   );

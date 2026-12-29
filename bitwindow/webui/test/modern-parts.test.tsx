@@ -5,8 +5,8 @@ import { AmountField, Field, FieldRow, PasswordField, SavedRow, Select } from '@
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
   Address,
-  addressChunks,
   Amount,
+  addressChunks,
   BigValue,
   Button,
   ChoiceRow,
@@ -14,8 +14,8 @@ import {
   PillTabs,
   plainError,
   Row,
-  shortOutput,
   SwitchRow,
+  shortOutput,
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
@@ -261,12 +261,15 @@ describe('modern page', () => {
     expect(within(screen.getByRole('list', { name: 'Coins' })).getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('draws a QR code on a white field, or the error', () => {
-    const copy = vi.fn();
-    const { rerender } = render(<Qr data="bitcoin:bc1q" address="bc1qxy2k" onCopy={copy} />);
+  it('draws a QR code on a white field, or the error', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { rerender } = render(<Qr data="bitcoin:bc1q" address="bc1qxy2k" />);
     expect(screen.getByRole('img', { name: 'QR code' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Copy address' }));
-    expect(copy).toHaveBeenCalledOnce();
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('bc1qxy2k'));
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
     rerender(<Qr data={null} error="no address" />);
     expect(screen.getByText('No address')).toBeTruthy();
   });

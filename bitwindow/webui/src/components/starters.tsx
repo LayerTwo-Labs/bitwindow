@@ -2,24 +2,23 @@
 
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { copyLabel, useCopy } from '@/components/modern/copy';
 import type { ModernIconName } from '@/components/modern/icon';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
   Amount,
-  Button as ModernButton,
-  Card as ModernCard,
   CardError,
   Empty,
   FormError,
+  Button as ModernButton,
+  Card as ModernCard,
   Row,
   SwitchRow,
 } from '@/components/modern/parts';
-import { copyText } from '@/components/ui';
-import { type WalletMetadata, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { slotIconName } from '@/lib/chain-icons';
 import { useBinaries, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { slotIconName } from '@/lib/chain-icons';
-import { notifications } from '@/lib/notifications';
 import { type Starter, starterMnemonicText, startersOf } from '@/lib/sidechain-admin';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 
@@ -167,20 +166,7 @@ function SeedPanel({
     }
     setBusy(false);
   };
-  const copy = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const words = await mnemonicOf();
-      if (words !== null) {
-        await copyText(words);
-        notifications.add({ title: `${starter.name} seed phrase copied to clipboard`, content: '', kind: 'success' });
-      }
-    } catch (err) {
-      setError(`Could not copy the seed phrase: ${errorText(err)}`);
-    }
-    setBusy(false);
-  };
+  const { copy, copied } = useCopy(setError);
   const hide = () => {
     setRevealed(false);
     setUnderstood(false);
@@ -208,7 +194,12 @@ function SeedPanel({
           ) : (
             <ModernButton label="Reveal" loading={busy} onClick={confirmed ? () => void reveal() : null} />
           )}
-          <ModernButton label="Copy" secondary onClick={confirmed ? () => void copy() : null} />
+          <ModernButton
+            label={copyLabel(copied !== null, 'Copy')}
+            icon={copied !== null ? 'check' : undefined}
+            secondary
+            onClick={confirmed ? () => copy(mnemonicOf()) : null}
+          />
         </div>
       }
     >
