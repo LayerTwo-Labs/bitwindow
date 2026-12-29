@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageInMode, parseMode, paymentInMode, slotInMode, walletActionInMode } from '@/lib/mode';
+import { pageInMode, parseMode, paymentInMode, slotInMode, truthcoinFeatureInMode, walletActionInMode } from '@/lib/mode';
 
 describe('pageInMode', () => {
   it('keeps every page in node mode', () => {
@@ -48,6 +48,15 @@ describe('paymentInMode', () => {
     for (const payment of ['feeBump', 'news'] as const) {
       expect(paymentInMode(payment, 'node')).toBe(true);
       expect(paymentInMode(payment, 'public')).toBe(false);
+    }
+  });
+});
+
+describe('truthcoinFeatureInMode', () => {
+  it('shows Channels, the Vote Simulator and Import key only in node mode', () => {
+    for (const feature of ['channels', 'simulator', 'importKey'] as const) {
+      expect(truthcoinFeatureInMode(feature, 'node')).toBe(true);
+      expect(truthcoinFeatureInMode(feature, 'public')).toBe(false);
     }
   });
 });

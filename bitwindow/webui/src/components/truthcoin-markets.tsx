@@ -10,6 +10,7 @@ import { MessageCard, plural } from '@/components/modern/trade';
 import { CoinAmount } from '@/components/modern/unit';
 import { marketScale } from '@/components/truthcoin-parts';
 import { Menu } from '@/components/ui';
+import { truthcoinFeatureInMode } from '@/lib/mode';
 import { useNow } from '@/lib/network-queries';
 import {
   availableTags,
@@ -298,7 +299,9 @@ export function OtherActions({ onCreate, votecoin = false }: { onCreate: () => v
           onClick={() => router.push(truthcoinPath('voting'))}
         />
       )}
-      <Row icon="arrowRightLeft" title="Channels" subtitle={channelsText} onClick={() => router.push(truthcoinPath('channels'))} />
+      {truthcoinFeatureInMode('channels') && (
+        <Row icon="arrowRightLeft" title="Channels" subtitle={channelsText} onClick={() => router.push(truthcoinPath('channels'))} />
+      )}
     </Card>
   );
 }

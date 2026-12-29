@@ -41,6 +41,7 @@ import {
   firstChainEntries,
   groupChainEntries,
 } from '@/lib/chain-home';
+import { truthcoinFeatureInMode } from '@/lib/mode';
 import { chainActivityPath } from '@/lib/nav';
 import { keys, useBinaries, } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
@@ -97,10 +98,10 @@ function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market:
   if (tab === 'voting') {
     return <Voting />;
   }
-  if (tab === 'channels') {
+  if (tab === 'channels' && truthcoinFeatureInMode('channels')) {
     return <Channels />;
   }
-  if (tab === 'simulator') {
+  if (tab === 'simulator' && truthcoinFeatureInMode('simulator')) {
     return <TruthcoinSimulatorPage />;
   }
   return <ChainOverview name="truthcoin" />;

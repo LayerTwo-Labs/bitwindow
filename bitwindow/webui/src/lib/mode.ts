@@ -91,3 +91,13 @@ const publicPayments: ReadonlySet<NodePayment> = new Set();
 export function paymentInMode(payment: NodePayment, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicPayments.has(payment);
 }
+
+/** A Truthcoin page or action that needs the node wallet. */
+export type TruthcoinNodeFeature = 'channels' | 'simulator' | 'importKey';
+
+const publicTruthcoinFeatures: ReadonlySet<TruthcoinNodeFeature> = new Set();
+
+/** True when the Truthcoin feature exists in mode. */
+export function truthcoinFeatureInMode(feature: TruthcoinNodeFeature, mode: AppMode = appMode): boolean {
+  return mode === 'node' || publicTruthcoinFeatures.has(feature);
+}

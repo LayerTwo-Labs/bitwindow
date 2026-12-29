@@ -1,3 +1,5 @@
+import { truthcoinFeatureInMode } from '@/lib/mode';
+
 /** The state of a market, as the node names it. */
 export type MarketState = 'trading' | 'cancelled' | 'invalid' | 'ossified';
 
@@ -818,7 +820,7 @@ export const truthcoinPages: { tab: TruthcoinTab; label: string }[] = [
   { tab: 'markets', label: 'Markets' },
   { tab: 'portfolio', label: 'Portfolio' },
   { tab: 'voting', label: 'Voting' },
-  { tab: 'channels', label: 'Channels' },
+  ...(truthcoinFeatureInMode('channels') ? [{ tab: 'channels' as const, label: 'Channels' }] : []),
 ];
 
 const truthcoinTabs: TruthcoinTab[] = ['markets', 'portfolio', 'voting', 'channels', 'create', 'simulator', 'more'];
