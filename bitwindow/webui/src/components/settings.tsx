@@ -18,6 +18,7 @@ import { SettingsWallet } from '@/components/settings-wallet';
 import { RestorePage } from '@/components/wallet-restore';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ThemeMode } from '@/lib/appearance';
+import { historyDepth } from '@/lib/history-depth';
 import { softForks } from '@/lib/overview';
 import { usePhone } from '@/lib/phone';
 import { useNetwork, useNodeMode } from '@/lib/queries';
@@ -131,6 +132,7 @@ export function Settings() {
     params.get('page') === 'restore' ? <RestorePage /> : swapTo ? <NetworkSwapFromQuery to={swapTo} /> : null,
   );
   const [closed, setClosed] = useState(false);
+  const [entered, setEntered] = useState(fromQuery);
   const [asked, setAsked] = useState<ReactNode>(null);
   const summaries = useSummaries();
   const pageControl: PageControl = {
@@ -146,6 +148,7 @@ export function Settings() {
   const select = (id: SettingsSectionId) => {
     setAsked(null);
     setClosed(open === id);
+    setEntered(null);
     router.replace(settingsPath(id));
   };
 
@@ -155,6 +158,10 @@ export function Settings() {
       <Panel
         title={section.label}
         onClose={() => {
+          if (section.id === entered && historyDepth() > 0) {
+            router.back();
+            return;
+          }
           setClosed(true);
           router.replace('/settings');
         }}

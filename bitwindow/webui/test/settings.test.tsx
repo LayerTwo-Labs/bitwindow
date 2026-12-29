@@ -13,7 +13,9 @@ import { appearanceKey } from '@/lib/appearance';
 import { RpcProvider } from '@/lib/rpc';
 import { unitKey } from '@/lib/unit';
 
-const nav = vi.hoisted(() => ({ section: 'node-mode', extra: '', replace: (_: string) => {}, back: () => {} }));
+const nav = vi.hoisted(() => ({ section: 'node-mode', extra: '', replace: (_: string) => {}, back: () => {}, depth: 0 }));
+
+vi.mock('@/lib/history-depth', () => ({ historyDepth: () => nav.depth }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: (path: string) => nav.replace(path), push: vi.fn(), back: () => nav.back() }),
@@ -26,6 +28,7 @@ beforeEach(() => {
   nav.extra = '';
   nav.replace = () => {};
   nav.back = () => {};
+  nav.depth = 0;
 });
 
 afterEach(() => {
@@ -207,6 +210,32 @@ describe('Settings', () => {
     press('Close');
     expect(screen.queryByRole('region', { name: 'Node Mode' })).toBeNull();
     expect(replaced).toEqual(['/settings']);
+  });
+
+  it('goes back to the page before from the close button of a section that a link opened', () => {
+    const replaced: string[] = [];
+    let backs = 0;
+    nav.replace = (path) => replaced.push(path);
+    nav.back = () => backs++;
+    nav.depth = 1;
+    nav.section = 'soft-forks';
+    setup(<Settings />);
+    press('Close');
+    expect(backs).toBe(1);
+    expect(replaced).toEqual([]);
+  });
+
+  it('goes to the list from the close button of a section that the list opened', () => {
+    const replaced: string[] = [];
+    let backs = 0;
+    nav.replace = (path) => replaced.push(path);
+    nav.back = () => backs++;
+    nav.depth = 1;
+    setup(<Settings />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'About' }));
+    press('Close');
+    expect(backs).toBe(0);
+    expect(replaced).toEqual(['/settings?section=about', '/settings']);
   });
 });
 
