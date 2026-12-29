@@ -62,6 +62,8 @@ export const browserNodeMethods = {
     'switchWallet',
     'listSidechainDeposits',
     'getSidechainDepositTotals',
+    'getFaucet',
+    'claimFaucet',
   ]),
   orchestrator: served(OrchestratorService, ['getDatadirNetwork', 'getSidechainBalance', 'watchBinaries']),
   thunder: served(ThunderService, ['getBalance', 'getNewAddress', 'transfer', 'withdraw', 'listWalletTransactions']),
@@ -468,6 +470,14 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         }
         await session.addWallet({ name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
         return { walletId: open().walletId };
+      },
+      getFaucet: async () => {
+        const { available, amountBtc } = await session.faucet.getFaucet({});
+        return { available, amountBtc };
+      },
+      claimFaucet: async (req) => {
+        const address = req.destination || (await wallet().receiveAddress('l1'));
+        return { txid: (await session.faucet.claimCoins({ address })).txid };
       },
       switchWallet: async (req) => {
         await session.switchWallet(req.walletId);
