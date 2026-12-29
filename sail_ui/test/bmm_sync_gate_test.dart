@@ -37,6 +37,12 @@ void main() {
     expect(bidBlockedReasonFor(sync), 'Enforcer is syncing — 4000 of 8725 blocks');
   });
 
+  test('bidding is blocked while a synced enforcer processes a new block', () {
+    sync.enforcerSyncInfo = SyncInfo(progressCurrent: 8724, progressGoal: 8725, lastBlockAt: null, wasSynced: true);
+    expect(sync.enforcerSyncInfo!.isSynced, isTrue);
+    expect(bidBlockedReasonFor(sync), 'Enforcer is syncing — 8724 of 8725 blocks');
+  });
+
   test('bidding is blocked before any height is known', () {
     sync.enforcerSyncInfo = _info(0, 0);
     expect(bidBlockedReasonFor(sync), isNotNull);
