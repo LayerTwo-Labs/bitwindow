@@ -78,7 +78,7 @@ describe('MovePanel', () => {
   it('deposits to Thunder from the wallet at the estimated fee', async () => {
     const calls = renderMove({ withdraw: false });
     const address = formatDepositAddress('thunderaddr', 9);
-    expect(await screen.findByText('Thunder adds the coins after about 2 blocks.')).toBeTruthy();
+    expect(await screen.findByText('Your deposit is credited to Thunder after 2 blocks.')).toBeTruthy();
     expect(await screen.findByRole('button', { name: /To Address/ })).toBeTruthy();
     await screen.findByRole('button', { name: 'Edit Mainchain Fee' });
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.01' } });
@@ -127,7 +127,7 @@ describe('MovePanel', () => {
     renderMove({ withdraw: true });
     await screen.findByText('You cannot cancel a slow withdrawal.');
     fireEvent.click(screen.getByRole('button', { name: 'Change Direction' }));
-    expect(await screen.findByText('Thunder adds the coins after about 2 blocks.')).toBeTruthy();
+    expect(await screen.findByText('Your deposit is credited to Thunder after 2 blocks.')).toBeTruthy();
     expect(screen.getByText('Fee Target')).toBeTruthy();
   });
 });

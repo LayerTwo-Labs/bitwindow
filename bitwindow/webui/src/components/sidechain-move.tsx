@@ -332,7 +332,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
     deposit && chainSlot !== null && !known
       ? `${name} runs its own software, which BitWindow does not control. Your coins may show up there at once, later, or never.`
       : deposit
-        ? `${name} adds the coins after about 2 blocks.`
+        ? `Your deposit is credited to ${name} after 2 blocks.`
         : 'You cannot cancel a slow withdrawal.';
   const shownError = (overBalance ? blocker : null) ?? error ?? blocker;
   const fees = sideFeeSats !== null && mainFeeSats !== null ? sideFeeSats + mainFeeSats : null;
