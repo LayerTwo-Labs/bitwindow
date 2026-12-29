@@ -1,5 +1,5 @@
 import { walletPath } from '@/lib/l1';
-import { pageInMode } from '@/lib/mode';
+import { type AppMode, appMode, pageInMode, publicChains, publicPaths } from '@/lib/mode';
 import { chainPath } from '@/lib/sidechains';
 import type { WithdrawalView } from '@/lib/withdrawal-explorer';
 
@@ -160,4 +160,13 @@ const walletPages = new Set([
 /** True for a page that shows the no wallet card while the node has no wallet. */
 export function needsWallet(path: string): boolean {
   return walletPages.has(path);
+}
+
+/** The pages that the shell loads ahead in mode: every page and each chain tab of public mode. Node mode has none. */
+export function warmPaths(mode: AppMode = appMode): string[] {
+  if (mode === 'node') {
+    return [];
+  }
+  const chains = [...publicChains].flatMap((c) => chainPages(c).map((p) => p.href));
+  return [...[...publicPaths].filter((p) => p !== '/chain'), ...chains];
 }

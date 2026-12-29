@@ -38,7 +38,7 @@ import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useTrackHistory } from '@/lib/history-depth';
 import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
-import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage } from '@/lib/nav';
+import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage, warmPaths } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 import {
   useBalanceStream,
@@ -133,6 +133,7 @@ function PublicShell({ children }: { children: ReactNode }) {
 /** The frame of public mode: the server serves the chain, the browser wallet answers the wallet calls. */
 function PublicFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
+  useWarmRoutes();
   useBalanceStream();
   useSyncStream();
   const { binaries, error } = useBinariesStream();
@@ -154,6 +155,16 @@ function PublicFrame({ children }: { children: ReactNode }) {
       <NotificationToasts />
     </MiningProvider>
   );
+}
+
+/** Loads the pages of the mode ahead, so a tap on a button that is not a link waits for no page fetch. */
+function useWarmRoutes() {
+  const router = useRouter();
+  useEffect(() => {
+    for (const path of warmPaths()) {
+      router.prefetch(path);
+    }
+  }, [router]);
 }
 
 export type WalletItem = { label: string; checked?: boolean; onSelect: () => void };
