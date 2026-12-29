@@ -33,6 +33,8 @@ import {
   scaleValue,
   sellFloorSats,
   sortedOutcomes,
+  topOpenMarkets,
+  topPositions,
   truthcoinPath,
   yesOutcome,
 } from '@/lib/truthcoin';
@@ -227,6 +229,28 @@ describe('positions', () => {
     const m1 = marketPositions(held, 'm1');
     expect(m1.positions.map((h) => h.position.outcomeIndex)).toEqual([1, 0]);
     expect(m1.totalValue).toBe(790);
+  });
+
+  it('lists the largest positions first', () => {
+    const held = [...holdings.positions].reverse().map((position) => ({ address: 'tc1a', position }));
+    expect(topPositions(held, 2).map((h) => h.position.currentValue)).toEqual([650, 140]);
+  });
+});
+
+describe('topOpenMarkets', () => {
+  const summary = (marketId: string, state: MarketSummary['state'], volumeSats: number): MarketSummary => ({
+    marketId,
+    title: marketId,
+    description: '',
+    outcomeCount: 2,
+    state,
+    volumeSats,
+    createdAtHeight: 1,
+  });
+
+  it('lists live markets only, the most volume first', () => {
+    const markets = [summary('a', 'trading', 10), summary('b', 'ossified', 99), summary('c', 'trading', 30), summary('d', 'trading', 20)];
+    expect(topOpenMarkets(markets, 2).map((m) => m.marketId)).toEqual(['c', 'd']);
   });
 });
 

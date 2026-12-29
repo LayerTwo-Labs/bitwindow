@@ -384,6 +384,19 @@ export function marketPositions(positions: AddressPosition[], marketId: string):
   return { positions: shown, totalValue: Math.round(shown.reduce((sum, p) => sum + p.position.currentValue, 0)) };
 }
 
+/** The live markets with the most volume first. */
+export function topOpenMarkets(markets: MarketSummary[], count: number): MarketSummary[] {
+  return markets
+    .filter((m) => m.state === 'trading')
+    .sort((a, b) => b.volumeSats - a.volumeSats)
+    .slice(0, count);
+}
+
+/** The positions with the largest value first. */
+export function topPositions(positions: AddressPosition[], count: number): AddressPosition[] {
+  return [...positions].sort((a, b) => b.position.currentValue - a.position.currentValue).slice(0, count);
+}
+
 /** "+12.5%" of the cost basis, or "+0.0%" with no cost. */
 export function pnlText(position: SharePosition): string {
   const percent = position.costBasis > 0 ? (position.unrealizedPnl / position.costBasis) * 100 : 0;
