@@ -24,6 +24,7 @@ import { NodePanel } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
 import { cx, StatusDot } from '@/components/ui';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { addBalances, balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
@@ -614,7 +615,10 @@ export function ChainPickerSheet({
   const thunder = useWalletBalance('thunder');
   const [node, setNode] = useState(false);
   const { yours, others } = railChains(binaries, place.chain, railFilter(network.id, slots));
-  const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(b.confirmedSats) : null);
+  const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(totalSats(b)) : null);
+  const notesText = (b: WalletBalance | undefined, pending: PendingWord) =>
+    b ? balanceNotes(b, money.coin, pending).join('  ·  ') || undefined : undefined;
+  const all = l1.data && (thunder.data || thunder.error) ? addBalances([l1.data, ...(thunder.data ? [thunder.data] : [])]) : null;
   const closeNode = useCallback(() => setNode(false), []);
   if (node) {
     return (
@@ -637,6 +641,7 @@ export function ChainPickerSheet({
             leading={<L1Tile selected={place.chain === ''} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
             title={network.ticker.name}
             value={balanceText(l1.data)}
+            subtitle={notesText(l1.data, 'unconfirmed')}
             selected={place.chain === '' && !place.drivechain}
             onClick={close}
           />
@@ -649,6 +654,7 @@ export function ChainPickerSheet({
                 leading={<ChainTile selected={b.name === place.chain} tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
                 title={chainTitle(b)}
                 value={b.name === 'thunder' ? balanceText(thunder.data) : null}
+                subtitle={b.name === 'thunder' ? notesText(thunder.data, 'pending') : undefined}
                 selected={b.name === place.chain}
                 onClick={close}
               />
@@ -669,7 +675,7 @@ export function ChainPickerSheet({
           <PickerRow
             leading={walletAvatar ?? <WalletIcon size={18} />}
             title={walletName}
-            subtitle={l1.data && (thunder.data || thunder.error) ? money.coin(l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n)) : undefined}
+            subtitle={all ? [money.coin(totalSats(all)), ...balanceNotes(all, money.coin, 'unconfirmed')].join('  ·  ') : undefined}
             chevron
             onClick={() => {
               close();
