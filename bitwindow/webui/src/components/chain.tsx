@@ -7,6 +7,7 @@ import { AllChainsCard } from '@/components/all-chains';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
 import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
 import { ChainMorePage } from '@/components/chain-more';
+import { PrefetchSwaps, SwapsPage } from '@/components/coinshift-swaps';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { errorText } from '@/components/l1-overview';
 import { Hero } from '@/components/modern/hero';
@@ -42,7 +43,7 @@ import {
   groupChainEntries,
 } from '@/lib/chain-home';
 import { truthcoinFeatureInMode } from '@/lib/mode';
-import { chainActivityPath } from '@/lib/nav';
+import { chainActivityPath, coinshiftSwapsPath } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -74,6 +75,9 @@ export function ChainPage() {
   }
   if (params.get('tab') === 'withdrawals') {
     return <WithdrawalExplorerPage key={name} chain={name} view={parseWithdrawalView(params.get('view'))} />;
+  }
+  if (name === 'coinshift' && params.get('tab') === 'swaps') {
+    return <SwapsPage />;
   }
   if (name !== 'truthcoin') {
     return <ChainOverview key={name} name={name} />;
@@ -247,6 +251,7 @@ export function ChainOverview({ name }: { name: string }) {
       phonePage={open?.kind === 'move'}
     >
       <div className="flex flex-col gap-4">
+        {name === 'coinshift' && <PrefetchSwaps />}
         {missing ? (
           <Card>
             <Empty>{`${name} is not a sidechain of this node.`}</Empty>
@@ -269,6 +274,7 @@ export function ChainOverview({ name }: { name: string }) {
                   <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
                   <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
                   <Action icon="arrowRightLeft" label="Move" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
+                  {name === 'coinshift' && <Action icon="arrowDownUp" label="Swap" onClick={() => router.push(coinshiftSwapsPath)} />}
                   {name === 'truthcoin' && !truthcoinPhone
                     ? [
                         <Action key="markets" icon="scatterChart" label="Markets" onClick={() => router.push(truthcoinPath('markets'))} />,
