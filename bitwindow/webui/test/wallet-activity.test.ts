@@ -67,9 +67,16 @@ describe('l1Entries', () => {
     expect(entries.map((e) => [e.title, e.type, e.pending])).toEqual([
       ['Received', 'received', false],
       ['Rent', 'sent', false],
-      ['Deposit to Slot 9', 'deposit', true],
+      ['Deposited to Thunder', 'deposit', true],
       ['BMM Bid', 'sent', false],
     ]);
+  });
+
+  it('names a deposit by its sidechain, finds it by that name, and keeps its slot for the chain icon', () => {
+    const deposit = entries.find((e) => e.id === 'tx:c');
+    expect(deposit).toMatchObject({ title: 'Deposited to Thunder', slot: 9, crossChain: true });
+    expect(entries.filter((e) => e.slot !== null)).toHaveLength(1);
+    expect(filterEntries(entries, { query: 'deposited to thunder', type: null, period: 'all', now }).map((e) => e.id)).toEqual(['tx:c']);
   });
 
   it('puts the pending rows first, then groups the rest by day and month', () => {

@@ -480,8 +480,10 @@ describe('browser node', () => {
     server.transactions = [
       create(WalletTransactionSchema, { chain: Chain.L1, txid: new Uint8Array(32).fill(4), height: 90, netSats: -30_141n, feeSats: 141n }),
     ];
+    server.rawTransactions.set(toHex(new Uint8Array(32).fill(4)), fundingTx(address.scriptPubkey, 30_000n, 4));
     const [tx] = (await nodeClients(s).walletManager.listTransactions({ walletId })).transactions;
     expect(tx).toMatchObject({ category: 'send', amountSats: -30_000n });
+    expect(tx.sidechainDeposit).toBeUndefined();
     expect(tx.fee).toBeCloseTo(-0.00000141);
   });
 
@@ -506,6 +508,8 @@ describe('browser node', () => {
     expect(deposits).toHaveLength(1);
     expect(deposits[0]).toMatchObject({ txid, slot: 9, destination: '2oc4iJyBmMLn9max1ceg3Qdjdm1g', amountSats: 40_000n, feeSats: 200n });
     expect((await clients.walletManager.listSidechainDeposits({ slot: 2, walletId })).deposits).toHaveLength(0);
+    const listed = (await clients.walletManager.listTransactions({ walletId })).transactions;
+    expect(listed.find((t) => t.txid === txid)?.sidechainDeposit).toMatchObject({ slot: 9, destination: '2oc4iJyBmMLn9max1ceg3Qdjdm1g' });
     expect(await clients.walletManager.getSidechainDepositTotals({ walletId, sinceUnix: 0n })).toMatchObject({
       totalSats: 40_000n,
       recentSats: 40_000n,

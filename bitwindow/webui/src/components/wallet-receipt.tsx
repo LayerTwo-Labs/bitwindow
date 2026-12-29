@@ -14,7 +14,7 @@ import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ActivityItem } from '@/lib/activity';
-import { chainIconName } from '@/lib/chain-icons';
+import { chainIconName, slotIconName } from '@/lib/chain-icons';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
@@ -117,7 +117,9 @@ function TransactionReceipt({
     <Receipt
       onClose={onClose}
       menu={txMenu(tx, entry, actions, money)}
-      icon={incoming ? 'arrowDown' : 'arrowUp'}
+      icon={entry.slot === null ? (incoming ? 'arrowDown' : 'arrowUp') : slotIconName(entry.slot)}
+      accent={entry.slot === null || chainHexColor(chainOfSlot(entry.slot)) === undefined}
+      color={entry.slot === null ? undefined : chainHexColor(chainOfSlot(entry.slot))}
       title={title}
       address={address}
       rows={

@@ -269,8 +269,8 @@ export class BrowserWallet implements BrowserWalletApi {
     return this.signAndBroadcast(this.buildRequest(request));
   }
 
-  async deposits(): Promise<WalletDeposit[]> {
-    const sends = (await this.transactions('l1')).filter((tx) => tx.amountSats < 0n);
+  async deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]> {
+    const sends = (l1Txs ?? (await this.transactions('l1'))).filter((tx) => tx.amountSats < 0n);
     const missing = sends.map((tx) => tx.txid).filter((txid) => !this.rawTxs.has(txid));
     for (let i = 0; i < missing.length; i += maxTxids) {
       const txids = missing.slice(i, i + maxTxids).map((txid) => fromHex(txid).reverse());

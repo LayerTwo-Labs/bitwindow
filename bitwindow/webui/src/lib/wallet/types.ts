@@ -148,8 +148,8 @@ export interface BrowserWalletApi extends WatchedWallet {
   previewL1(request: L1SendRequest): Promise<L1SendPreview>;
   /** Asks the passkey, signs and broadcasts. Returns the txid. */
   sendL1(request: L1SendRequest): Promise<string>;
-  /** The sidechain deposits of the wallet, newest first. */
-  deposits(): Promise<WalletDeposit[]>;
+  /** The sidechain deposits of the wallet, newest first. `l1Txs` saves a read of the L1 transactions. */
+  deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]>;
 }
 
 /** A send the wallet coins cannot pay for. */

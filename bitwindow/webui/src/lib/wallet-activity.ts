@@ -5,6 +5,7 @@ import { confirmationsText } from '@/lib/format';
 import { inPeriod, isImmature, type L1Tx, type Period, txStatus } from '@/lib/l1';
 import { moveState } from '@/lib/moves';
 import type { WalletTx } from '@/lib/wallet';
+import { slotLabel } from '@/lib/withdrawal-admin';
 
 /** What one row of the Activity page did to the wallet. */
 export type ActivityEntryType = 'sent' | 'received' | 'deposit' | 'withdrawal';
@@ -31,6 +32,8 @@ export type ActivityEntry = {
   muted: boolean;
   /** The coins go to or come from another chain. */
   crossChain: boolean;
+  /** The sidechain slot of a deposit, or null. */
+  slot: number | null;
   /** The transaction timestamps a file. */
   timestamp: boolean;
   /** The node history row of the transaction, with its note and label. Null for a withdrawal on its way in. */
@@ -107,6 +110,7 @@ export function l1Entries(
     pending: true,
     muted: false,
     crossChain: true,
+    slot: null,
     timestamp: false,
     tx: null,
     move: m,
@@ -120,16 +124,15 @@ export function l1Entries(
     const payout = paid.get(wtx.txid);
     const stamp = timestamps.has(wtx.txid);
     const net = wtx.amountSats;
+    const slot = deposit?.slot ?? tx.depositSlot;
     out.push({
       id: `tx:${wtx.txid}`,
       type: deposit || tx.depositSlot !== null ? 'deposit' : payout ? 'withdrawal' : net > 0n ? 'received' : 'sent',
       title: tx.note
         ? tx.note
-        : deposit
-          ? `Deposit to ${deposit.toAccountName}`
-          : tx.depositSlot !== null
-            ? `Deposit to Slot ${tx.depositSlot}`
-            : payout
+        : deposit || slot !== null
+          ? `Deposited to ${slot === null ? (deposit?.toAccountName ?? '') : slotLabel(slot, deposit?.toAccountName ?? undefined)}`
+          : payout
               ? `Withdrawal from ${payout[0].accountName}`
               : tx.bmmSlot !== null
                 ? 'BMM Bid'
@@ -144,6 +147,7 @@ export function l1Entries(
       pending: !tx.abandoned && (tx.confirmations === 0 || (deposit?.pending ?? false)),
       muted: tx.abandoned,
       crossChain: deposit !== null || payout !== undefined || tx.depositSlot !== null,
+      slot,
       timestamp: stamp,
       tx,
       move: deposit,

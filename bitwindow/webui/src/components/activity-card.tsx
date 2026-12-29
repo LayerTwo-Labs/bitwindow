@@ -3,10 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { CardError, Empty, GroupTitle, Link, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
+import { CardError, Empty, GroupTitle, IconCircle, Link, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
 import { CoinAmount } from '@/components/modern/unit';
 import { useActivity } from '@/components/sidechain-activity';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { useL1History } from '@/lib/labels';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { type ActivityEntry, entryDetail, groupEntries, l1Entries } from '@/lib/wallet-activity';
@@ -57,6 +58,7 @@ export function ActivityRow({ entry, now, onClick }: { entry: ActivityEntry; now
   return (
     <Row
       icon={entry.timestamp ? 'clock' : entry.crossChain ? 'arrowRightLeft' : entry.sats > 0n ? 'arrowDown' : 'arrowUp'}
+      leading={entry.slot === null ? undefined : <IconCircle icon={slotIconName(entry.slot)} className={slotTint(entry.slot)} />}
       accent={entry.pending}
       title={entry.title}
       titleClassName={muted}
