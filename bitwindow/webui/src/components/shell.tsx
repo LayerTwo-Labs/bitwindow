@@ -37,8 +37,8 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { useTrackHistory } from '@/lib/history-depth';
+import { publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 import {
@@ -53,6 +53,7 @@ import { usePublicSession } from '@/lib/rpc';
 import { useShellLocked } from '@/lib/shell-lock';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
+import { useBrowserWalletRefresh } from '@/lib/wallet-hooks';
 
 export function Shell({ children }: { children: ReactNode }) {
   return publicMode ? (
@@ -126,6 +127,7 @@ function PublicShell({ children }: { children: ReactNode }) {
 function PublicFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   useBalanceStream();
+  useBrowserWalletRefresh();
   useSyncStream();
   const { binaries, error } = useBinariesStream();
   const wallet = useNodeWallet();
