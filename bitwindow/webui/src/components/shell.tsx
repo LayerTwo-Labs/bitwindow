@@ -159,7 +159,7 @@ export function ModernLayout({
         <div className="relative flex min-h-0 flex-1">
           <main
             className={cx(
-              'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:px-6',
+              'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:mb-6 sm:px-6 sm:pb-0',
               full ? 'sm:pt-6' : 'sm:pt-0',
               node && !phone && !full && 'sm:pr-4',
             )}
