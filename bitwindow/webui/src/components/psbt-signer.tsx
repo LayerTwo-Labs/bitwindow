@@ -10,11 +10,11 @@ import { Panel, useBack } from '@/components/modern/page';
 import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
 import { MorePage } from '@/components/more';
 import { useNotifyTx } from '@/components/notifications';
+import { TxidRow } from '@/components/txid-row';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
 import { type DecodeTransactionResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadFile } from '@/lib/csv';
 import { middleEllipsis } from '@/lib/explorer';
-import { shortId } from '@/lib/format';
 import { base64ToBytes, broadcastSignedPsbt, compactPsbt, feeRateText, isBase64Psbt, psbtFileText, SignedPsbtError } from '@/lib/psbt';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -117,7 +117,7 @@ export function PsbtSignerPanel({ onClose }: { onClose: () => void }) {
         {txid && (
           <>
             <FactRow icon="check" title="Broadcast" />
-            <ValueRow label="TXID" value={shortId(txid)} title={txid} onClick={() => copy(txid)} />
+            <TxidRow txid={txid} />
           </>
         )}
         <CardError error={copyError} />

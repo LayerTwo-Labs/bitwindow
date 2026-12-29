@@ -20,6 +20,7 @@ import {
 } from '@/components/modern/parts';
 import { CoinAmount } from '@/components/modern/unit';
 import { TransactionDiagram } from '@/components/transaction-diagram';
+import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { type TransactionInput, type TransactionOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
@@ -166,7 +167,7 @@ export function TransactionPanel({
         <>
           <BigValue value={coin(tx.totalOutputSats)} detail="Total Output" />
           {tx.warningMessage.trim() && <FormError error={tx.warningMessage.trim()} />}
-          {copyRowShort('TXID', tx.txid)}
+          <TxidRow txid={tx.txid} />
           {blockHash && copyRowShort('Block Hash', blockHash)}
           {tx.isPsbt && <ValueRow label="Signed" value={signedInputsText(tx)} />}
           <ValueRow label="Fee" value={decodedFeeText(tx, coin)} />

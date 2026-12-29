@@ -20,6 +20,7 @@ import {
 import { Receipt } from '@/components/modern/receipt';
 import { votesOf } from '@/components/sidechain-withdrawals';
 import { TransactionDialog } from '@/components/transaction-dialog';
+import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
@@ -284,7 +285,7 @@ export function MoveReceipt({
             {bundle !== null && openBundle && (
               <ValueRow label="Bundle" value={shortId(bundle)} title={bundle} onClick={openBundle} />
             )}
-            <ValueRow label="TXID" value={shortId(item.txid)} title={item.txid} onClick={() => void copyText(item.txid)} />
+            <TxidRow txid={item.txid} />
           </>
         }
         steps={moveReceiptSteps(item, ticker.name)}
