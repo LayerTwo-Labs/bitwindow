@@ -9,24 +9,25 @@ import {
   type ServiceImpl,
   type Transport,
 } from '@connectrpc/connect';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   type BinaryStatusMsgSchema,
   type GetSyncStatusResponse,
   OrchestratorService,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
-import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import {
   CoinOrder,
   MnemonicKind,
+  NodeMode,
   type UnspentOutput,
   type UnspentOutputSchema,
   WalletManagerService,
   WalletState,
   WalletType,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
 import { toHex } from '@/lib/wallet/bytes';
@@ -45,6 +46,7 @@ function served<S extends DescService, const M extends readonly Methods<S>[]>(se
 export const browserNodeMethods = {
   walletManager: served(WalletManagerService, [
     'getWalletStatus',
+    'getNodeMode',
     'listWallets',
     'getBalance',
     'watchBalance',
@@ -298,6 +300,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
   };
   return {
     walletManager: {
+      getNodeMode: () => ({ mode: NodeMode.LIGHT, lightModeAvailable: true, remoteEnforcerAvailable: true }),
       getWalletStatus: () => {
         const state = session.snapshot();
         if (state.status !== 'open') {

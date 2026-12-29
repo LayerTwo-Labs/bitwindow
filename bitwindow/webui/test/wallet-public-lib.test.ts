@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { GetSyncStatusResponseSchema, OrchestratorService, SidechainType } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { keys } from '@/lib/queries';
@@ -20,8 +20,8 @@ import { orderCoins } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import { PublicSession, passkeyStep, walletNetwork } from '@/lib/wallet/public-session';
-import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
+import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import { type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
 import { FakeAuthenticator, WebApiDouble } from './web-api-double';
 
@@ -379,7 +379,8 @@ describe('publicNodeTransport', () => {
     expect((await clients.walletManager.getWalletStatus({})).state).toBe(WalletState.NO_WALLET);
     expect((await clients.orchestrator.getMainchainBlockchainInfo({})).blocks).toBe(100);
     expect(isPublicRead(ExplorerService.method.getOverview)).toBe(true);
-    await expect(clients.walletManager.getNodeMode({})).rejects.toMatchObject({ code: Code.Unimplemented });
+    expect(await clients.walletManager.getNodeMode({})).toMatchObject({ mode: NodeMode.LIGHT, remoteEnforcerAvailable: true });
+    await expect(clients.walletManager.lockWallet({})).rejects.toMatchObject({ code: Code.Unimplemented });
     await expect(clients.walletManager.unlockWallet({ password: 'x' })).rejects.toThrow(ConnectError);
   });
 });

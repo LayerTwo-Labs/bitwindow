@@ -1,6 +1,7 @@
 import type { Block, RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import type { BinaryStatusMsg, ChainSync } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { Tone } from '@/lib/l1';
+import { type AppMode, appMode } from '@/lib/mode';
 
 export type ChainActivity = { kind: 'block'; block: Block } | { kind: 'tx'; tx: RecentTransaction };
 
@@ -113,8 +114,8 @@ export const softForks: SoftFork[] = [
 ];
 
 /** True when the status detail of the fork opens the remote enforcer dialog. */
-export function remoteEnforcerEditable(fork: SoftFork, full: boolean): boolean {
-  return fork.name === 'BIP300301' && !full;
+export function remoteEnforcerEditable(fork: SoftFork, full: boolean, mode: AppMode = appMode): boolean {
+  return mode === 'node' && fork.name === 'BIP300301' && !full;
 }
 
 export type ForkStatus = { label: string; detail?: string; tone: Tone };
