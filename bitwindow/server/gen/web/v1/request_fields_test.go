@@ -28,7 +28,7 @@ func TestRequestsHoldNoSecretFields(t *testing.T) {
 		}
 		return true
 	})
-	require.Equal(t, 5, services)
+	require.Equal(t, 6, services)
 }
 
 func TestSecretFieldsFindsNestedFields(t *testing.T) {
