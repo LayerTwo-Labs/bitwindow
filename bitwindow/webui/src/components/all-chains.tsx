@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/modern/icon';
+import { addBalances, balanceNotes, totalSats } from '@/lib/balance';
 import { drivechainPath } from '@/lib/nav';
 import { useWallets } from '@/lib/queries';
 import { useMoney } from '@/lib/unit';
@@ -17,7 +18,8 @@ export function AllChainsCard() {
   if (wallets.data !== undefined && wallets.data.wallets.length === 0) {
     return null;
   }
-  const total = l1.data && (thunder.data || thunder.error) ? l1.data.confirmedSats + (thunder.data?.confirmedSats ?? 0n) : null;
+  const all = l1.data && (thunder.data || thunder.error) ? addBalances([l1.data, ...(thunder.data ? [thunder.data] : [])]) : null;
+  const notes = all ? balanceNotes(all, coin, 'unconfirmed') : [];
   return (
     <button
       type="button"
@@ -26,7 +28,10 @@ export function AllChainsCard() {
     >
       <Icon name="layers" size={20} />
       <span className="min-w-0 flex-1 truncate text-[16px]">All Chains</span>
-      <span className="shrink-0 text-[16px]">{total === null ? '-' : coin(total)}</span>
+      <span className="flex shrink-0 flex-col items-end">
+        <span className="text-[16px]">{all === null ? '-' : coin(totalSats(all))}</span>
+        {notes.length > 0 && <span className="text-[14px] leading-[1.25] text-ink-2">{notes.join('  ·  ')}</span>}
+      </span>
       <Icon name="chevronRight" size={14} className="shrink-0 text-ink-2" />
     </button>
   );
