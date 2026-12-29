@@ -362,7 +362,7 @@ export function SumRow({ label, value, onClick }: { label: string; value: ReactN
     <>
       <span className="text-ink-2">{label}</span>
       <span className="line-clamp-3 min-w-0 flex-1 text-right">{value}</span>
-      {onClick && <Icon name="chevronDown" size={12} className="shrink-0 text-ink-2" />}
+      {onClick && <Icon name="chevronDown" size={12} className="-ml-2 shrink-0 text-ink-2" />}
     </>
   );
   const className = 'flex w-full items-center gap-4 rounded-[6px] py-2 text-[16px] leading-[1.25]';
