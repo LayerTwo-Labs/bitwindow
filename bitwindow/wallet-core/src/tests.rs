@@ -1224,7 +1224,7 @@ fn truthcoin_spends_a_returned_withdrawal() -> anyhow::Result<()> {
 
     let seed = seed();
     let mainchain_address = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
-    let mut utxo = truthcoin_utxo(1, 0, 5_000);
+    let mut utxo = truthcoin_utxo(1, 0, 6_000);
     utxo.outpoint = truthcoin::TruthcoinOutPoint::UnsuccessfulWithdrawal {
         m6id: vec![5; 32],
         height: 7,
@@ -1267,7 +1267,7 @@ fn thunder_spends_a_returned_withdrawal() -> anyhow::Result<()> {
 
     let seed = seed();
     let mainchain_address = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
-    let mut utxo = thunder_utxo(1, 0, 5_000);
+    let mut utxo = thunder_utxo(1, 0, 6_000);
     utxo.outpoint = thunder::ThunderOutPoint::UnsuccessfulWithdrawal {
         m6id: vec![5; 32],
         height: 7,
