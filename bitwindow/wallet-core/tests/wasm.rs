@@ -7,7 +7,8 @@ use bitcoin::{
 use bitwindow_wallet_core::{
     build_deposit, build_l1_send, l1_addresses, mnemonic_generate, mnemonic_validate,
     parse_thunder_address, proto::WalletSeed, sign_l1, sign_message, thunder_deposit_address,
-    thunder_transfer, wallet_view_from_seed,
+    thunder_transfer, truthcoin_addresses, truthcoin_trade_quote, truthcoin_transfer,
+    wallet_view_from_seed,
 };
 use js_sys::{Array, BigInt, Object, Reflect, Uint8Array};
 use prost::Message as _;
@@ -172,4 +173,40 @@ fn thunder_transfer_signs() {
     let tx = thunder_transfer(&seed(), utxos, recipients, 100, &address).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&tx).unwrap();
     assert_eq!(json["transaction"]["outputs"].as_array().unwrap().len(), 2);
+}
+
+#[wasm_bindgen_test]
+fn truthcoin_transfer_signs() {
+    let addresses: Array = truthcoin_addresses(&seed(), 1, 2).unwrap().unchecked_into();
+    assert_eq!(addresses.length(), 2);
+    let address = Uint8Array::new(&addresses.get(0)).to_vec();
+    let utxos: JsValue = Array::of1(&object(&[
+        (
+            "outpoint",
+            object(&[(
+                "payout",
+                object(&[("hash", bytes(&[1; 32])), ("vout", JsValue::from(0))]),
+            )]),
+        ),
+        ("address", bytes(&address)),
+        ("valueSats", sats(6_000)),
+        ("keyIndex", JsValue::from(1)),
+    ]))
+    .into();
+    let recipients: JsValue = Array::of1(&object(&[
+        ("address", bytes(&[9; 20])),
+        ("valueSats", sats(5_000)),
+    ]))
+    .into();
+    let tx = truthcoin_transfer(&seed(), utxos, recipients, 1, &address).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&tx).unwrap();
+    assert_eq!(json["transaction"]["outputs"].as_array().unwrap().len(), 2);
+
+    let legs: JsValue = Array::of1(&object(&[
+        ("outcomeIndex", JsValue::from(0)),
+        ("shares", BigInt::from(10).into()),
+    ]))
+    .into();
+    let quote = truthcoin_trade_quote(vec![0, 0], 7.0, 0.005, legs).unwrap();
+    assert!(get(&quote, "netCostSats").is_bigint());
 }

@@ -97,6 +97,44 @@ pub enum Error {
     ThunderDepositAddress,
     #[error("failed to encode the Thunder transaction")]
     ThunderJson(#[from] serde_json::Error),
+    #[error("fee rate {fee_rate} sat/byte is below the minimum {min}")]
+    FeeRateBelowMinimum { fee_rate: u64, min: u64 },
+    #[error("the actor key does not match the transaction actor")]
+    TruthcoinActorKey,
+    #[error("Truthcoin address must be 20 bytes, got {0}")]
+    TruthcoinAddressLength(usize),
+    #[error("Truthcoin input {input} is not owned by its key index")]
+    TruthcoinAddressMismatch { input: usize },
+    #[error("amplify beta amount must be positive")]
+    TruthcoinAmplifyAmount,
+    #[error("failed to authorize the Truthcoin transaction")]
+    TruthcoinAuthorization(#[from] truthcoin_dc_types::error::Authorization),
+    #[error("give beta or initial liquidity, not both")]
+    TruthcoinBetaAndLiquidity,
+    #[error("failed to derive a Truthcoin key")]
+    TruthcoinBip32(#[from] truthcoin_dc_types::bip32::Error),
+    #[error("invalid decision ID")]
+    TruthcoinDecisionId(#[from] truthcoin_dc_types::error::InvalidDecisionId),
+    #[error("decision ID must be 4 bytes, got {0}")]
+    TruthcoinDecisionIdLength(usize),
+    #[error("invalid Truthcoin deposit address")]
+    TruthcoinDepositAddress,
+    #[error("no input belongs to the market author")]
+    TruthcoinMarketAuthorInput,
+    #[error("market ID must be 6 bytes, got {0}")]
+    TruthcoinMarketIdLength(usize),
+    #[error("failed to measure the Truthcoin transaction")]
+    TruthcoinMeasure(#[from] bincode::Error),
+    #[error("invalid Truthcoin address")]
+    TruthcoinParseAddress(#[from] truthcoin_dc_types::error::ParseAddress),
+    #[error("amount does not fit in sats")]
+    TruthcoinSats(#[from] truthcoin_dc_types::math::safe_math::SatoshiError),
+    #[error("invalid trade")]
+    TruthcoinTradeQuote(#[from] truthcoin_dc_types::math::trading::TradeQuoteError),
+    #[error("market treasury must be positive")]
+    TruthcoinTreasury,
+    #[error("TX-PoW config is not enabled or not valid")]
+    TruthcoinTxPow,
     #[error("{field} must be 32 bytes, got {len}")]
     HashLength { field: &'static str, len: usize },
     #[error("mnemonic must have 12 or 24 words, got {0}")]

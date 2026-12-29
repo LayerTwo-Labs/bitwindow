@@ -6,6 +6,7 @@ mod message;
 mod network;
 pub mod proto;
 mod thunder;
+mod truthcoin;
 
 use std::error::Error as _;
 
@@ -213,6 +214,214 @@ pub fn parse_thunder_address(address: &str) -> Result<Vec<u8>, JsError> {
         .map_err(js_error)?
         .0
         .to_vec())
+}
+
+fn truthcoin_json(tx: &impl Serialize) -> Result<Vec<u8>, JsError> {
+    serde_json::to_vec(tx).map_err(|err| js_error(err.into()))
+}
+
+/// 20-byte Truthcoin addresses of node wallet key indexes `start..start + count`.
+/// Key index 0 is the voter address; `get_new_address` starts at 1.
+#[wasm_bindgen(js_name = truthcoinAddresses)]
+pub fn truthcoin_addresses(seed: &[u8], start: u32, count: u32) -> Result<JsValue, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let end = start
+        .checked_add(count)
+        .ok_or_else(|| js_error(Error::AddressRange))?;
+    let addresses = (start..end)
+        .map(|key_index| {
+            let address = truthcoin::address(&seed, key_index)?;
+            Ok(serde_bytes::ByteBuf::from(address.0.to_vec()))
+        })
+        .collect::<Result<Vec<_>, Error>>()
+        .map_err(js_error)?;
+    to_js(&addresses)
+}
+
+/// Deposit form `s13_<base58>_<checksum>` of 20 Truthcoin address bytes.
+#[wasm_bindgen(js_name = truthcoinDepositAddress)]
+pub fn truthcoin_deposit_address(address: &[u8]) -> Result<String, JsError> {
+    truthcoin::deposit_address(address).map_err(js_error)
+}
+
+/// 20 address bytes of a base58 or deposit-form Truthcoin address.
+#[wasm_bindgen(js_name = parseTruthcoinAddress)]
+pub fn parse_truthcoin_address(address: &str) -> Result<Vec<u8>, JsError> {
+    Ok(truthcoin::parse_address(address)
+        .map_err(js_error)?
+        .0
+        .to_vec())
+}
+
+/// Signed Truthcoin transfer at `fee_rate` sat/byte. `utxos` is
+/// `{ outpoint, address, valueSats, keyIndex }[]`, spent in order until they pay;
+/// `recipients` is `{ address, valueSats }[]`. Returns the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = truthcoinTransfer)]
+pub fn truthcoin_transfer(
+    seed: &[u8],
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let recipients: Vec<truthcoin::Recipient> = from_js(recipients)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::transfer(&seed, &utxos, &recipients, fee_rate, change_address)
+        .map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed Truthcoin withdrawal to an L1 address on `network`. `withdrawal` is
+/// `{ mainchainAddress, amountSats, mainchainFeeSats, feeRate, changeAddress }`.
+#[wasm_bindgen(js_name = truthcoinWithdrawal)]
+pub fn truthcoin_withdrawal(
+    seed: &[u8],
+    network: &str,
+    utxos: JsValue,
+    withdrawal: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let withdrawal: truthcoin::Withdrawal = from_js(withdrawal)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::withdrawal(&seed, network, &utxos, &withdrawal).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// LMSR cost of moving a market's `shares` by `legs` (`{ outcomeIndex, shares }[]`).
+/// Returns `{ buyCostSats, sellGrossSats, feeSats, netCostSats, newShares }`.
+#[wasm_bindgen(js_name = truthcoinTradeQuote)]
+pub fn truthcoin_trade_quote(
+    shares: Vec<i64>,
+    beta: f64,
+    trading_fee: f64,
+    legs: JsValue,
+) -> Result<JsValue, JsError> {
+    let legs: Vec<truthcoin::Leg> = from_js(legs)?;
+    to_js(&truthcoin::trade_quote(&shares, beta, trading_fee, &legs).map_err(js_error)?)
+}
+
+/// First TX-PoW nonce in `start..start + count` for `trade`, or undefined. `pow` is
+/// `{ hashSelector, ordering, difficulty }` of the market. Run it in a Web Worker.
+#[wasm_bindgen(js_name = truthcoinTradePowNonce)]
+pub fn truthcoin_trade_pow_nonce(
+    trade: JsValue,
+    pow: JsValue,
+    start: u64,
+    count: u64,
+) -> Result<Option<u64>, JsError> {
+    let trade: truthcoin::Trade = from_js(trade)?;
+    let pow: truthcoin::TxPow = from_js(pow)?;
+    truthcoin::trade_pow_nonce(&trade, pow, start, count).map_err(js_error)
+}
+
+/// Signed Truthcoin trade. `trade` is
+/// `{ marketId, legs, trader, maxCost, prevBlockHash, txPowNonce? }`. A sell needs
+/// `traderKeyIndex` when no input belongs to the trader.
+#[wasm_bindgen(js_name = truthcoinTrade)]
+pub fn truthcoin_trade(
+    seed: &[u8],
+    utxos: JsValue,
+    trade: JsValue,
+    trader_key_index: Option<u32>,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let trade: truthcoin::Trade = from_js(trade)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let actor = trader_key_index.map(|key_index| truthcoin::Actor { key_index });
+    let tx = truthcoin::trade(&seed, &utxos, &trade, actor).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed amplify beta. `amplify` is `{ marketId, amountSats, marketAuthor }`.
+#[wasm_bindgen(js_name = truthcoinAmplifyBeta)]
+pub fn truthcoin_amplify_beta(
+    seed: &[u8],
+    utxos: JsValue,
+    amplify: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let amplify: truthcoin::AmplifyBeta = from_js(amplify)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::amplify_beta(&seed, &utxos, &amplify).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed sealed ballot. `ballot` is `{ voterKeyIndex, votingPeriod, votes: { decisionId, value }[] }`.
+/// Returns `{ transaction, salt }` as JSON bytes. Keep the salt for the reveal.
+#[wasm_bindgen(js_name = truthcoinSealBallot)]
+pub fn truthcoin_seal_ballot(
+    seed: &[u8],
+    utxos: JsValue,
+    ballot: JsValue,
+    fee_rate: u64,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let ballot: truthcoin::Ballot = from_js(ballot)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let sealed = truthcoin::seal_ballot(&seed, &utxos, &ballot, fee_rate).map_err(js_error)?;
+    truthcoin_json(&sealed)
+}
+
+/// Signed reveal of the ballot that `truthcoinSealBallot` sealed with `salt`.
+#[wasm_bindgen(js_name = truthcoinRevealBallot)]
+pub fn truthcoin_reveal_ballot(
+    seed: &[u8],
+    utxos: JsValue,
+    ballot: JsValue,
+    salt: &[u8],
+    fee_rate: u64,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let ballot: truthcoin::Ballot = from_js(ballot)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::reveal_ballot(&seed, &utxos, &ballot, salt, fee_rate).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed votecoin transfer. `transfer` is `{ senderKeyIndex, dest, amount }`, in votecoin units.
+#[wasm_bindgen(js_name = truthcoinTransferVotecoin)]
+pub fn truthcoin_transfer_votecoin(
+    seed: &[u8],
+    utxos: JsValue,
+    transfer: JsValue,
+    fee_rate: u64,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let transfer: truthcoin::VotecoinTransfer = from_js(transfer)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::transfer_votecoin(&seed, &utxos, &transfer, fee_rate).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed decision claim. `claim` is `{ claims, listingFees, feeRate, changeAddress }`;
+/// `claims` is a node `ClaimDecisionPayload`, `listingFees` maps a period to its sats.
+#[wasm_bindgen(js_name = truthcoinClaimDecision)]
+pub fn truthcoin_claim_decision(
+    seed: &[u8],
+    utxos: JsValue,
+    claim: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let claim: truthcoin::DecisionClaim = from_js(claim)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::claim_decision(&seed, &utxos, &claim).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed market creation, with any `newClaims` inline. Returns `{ transaction, marketId }` as JSON bytes.
+#[wasm_bindgen(js_name = truthcoinCreateMarket)]
+pub fn truthcoin_create_market(
+    seed: &[u8],
+    utxos: JsValue,
+    create: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let create: truthcoin::CreateMarket = from_js(create)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let created = truthcoin::create_market(&seed, &utxos, &create).map_err(js_error)?;
+    truthcoin_json(&created)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
