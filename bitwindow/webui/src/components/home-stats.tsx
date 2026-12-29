@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { BidPanel, BidRow, useBids } from '@/components/bmm-bid';
 import { useMempool } from '@/components/mempool-card';
 import { Panel } from '@/components/modern/page';
 import { Amount, Button, CardError, CardGrid, Empty, GroupTitle, Row, StatCard, ValueRow } from '@/components/modern/parts';
@@ -10,6 +11,7 @@ import { TransactionPanel } from '@/components/transaction-panel';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { eventTime } from '@/lib/activity';
+import type { ShownBid } from '@/lib/bmm';
 import { hasScheduledNext } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
 import { blockPath, explorerPath } from '@/lib/explorer';
@@ -125,9 +127,14 @@ export function MempoolPanel({ onClose }: { onClose: () => void }) {
   const mempool = useMempool();
   const { coin, ticker } = useMoney();
   const [shown, setShown] = useState<RecentTransaction | null>(null);
+  const [shownBid, setShownBid] = useState<ShownBid | null>(null);
+  const bids = useBids(txs.map((tx) => tx.txid));
   const now = new Date();
   const stats = mempool.stats;
   const unit = `${ticker.subunitSingular}/vB`;
+  if (shownBid) {
+    return <BidPanel bid={shownBid} onBack={() => setShownBid(null)} onClose={onClose} onOpen={setShownBid} />;
+  }
   if (shown) {
     return <TransactionPanel txid={shown.txid} blockHash={shown.blockHash} onBack={() => setShown(null)} onClose={onClose} />;
   }
@@ -146,10 +153,15 @@ export function MempoolPanel({ onClose }: { onClose: () => void }) {
         </>
       )}
       <GroupTitle>Latest Transactions</GroupTitle>
-      <CardError error={txError} />
+      <CardError error={txError ?? bids.error} />
       {txs.length === 0 && !txError && <Empty>No transactions yet</Empty>}
       {txs.map((tx) => {
         const waits = !tx.confirmedInBlock;
+        const blockText = waits ? 'Waits' : `Block ${groupThousands(tx.confirmedInBlock ?? 0)}`;
+        const bid = bids.bids.get(tx.txid);
+        if (bid) {
+          return <BidRow key={tx.txid} bid={bid} time={timeOf(tx.time)} now={now} blockText={blockText} onClick={() => setShownBid(bid)} />;
+        }
         return (
           <Row
             key={tx.txid}
@@ -157,7 +169,7 @@ export function MempoolPanel({ onClose }: { onClose: () => void }) {
             accent={waits}
             title={shortHash(tx.txid)}
             subtitle={eventTime(timeOf(tx.time), now)}
-            trailing={<Amount value={feeText(tx)} detail={waits ? 'Waits' : `Block ${groupThousands(tx.confirmedInBlock ?? 0)}`} />}
+            trailing={<Amount value={feeText(tx)} detail={blockText} />}
             onClick={() => setShown(tx)}
           />
         );
