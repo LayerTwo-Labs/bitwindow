@@ -51,6 +51,8 @@ export class FakeAuthenticator implements Passkeys {
   prfAtCreate = true;
   prfSupported = true;
   cancelNext = false;
+  /** The next get throws this. */
+  failNext: Error | null = null;
   /** How long the user takes to answer a prompt, in ms. */
   answerMs = 0;
   /** The credential a discoverable get picks. Default: the newest. */
@@ -96,6 +98,11 @@ export class FakeAuthenticator implements Passkeys {
       throw new Error('no publicKey options');
     }
     this.gets.push(options);
+    if (this.failNext) {
+      const err = this.failNext;
+      this.failNext = null;
+      throw err;
+    }
     if (this.immediateOff && options.mediation === ('immediate' as CredentialMediationRequirement)) {
       throw new TypeError("The provided value 'immediate' is not a valid enum value of type CredentialMediationRequirement.");
     }

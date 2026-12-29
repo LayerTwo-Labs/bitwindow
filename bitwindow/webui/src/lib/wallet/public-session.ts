@@ -3,7 +3,7 @@ import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
-import { ImmediateUnsupported, immediateSignInSupported, NoPasskeyHere } from '@/lib/wallet/webauthn';
+import { ImmediateUnsupported, immediateSignInSupported, NoPasskeyHere, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import type { WalletNetwork } from '@/lib/wallet-core';
 
 /** The passkey name the server stores for a passkey of this app. */
@@ -45,15 +45,18 @@ export type PasskeyStep =
   | 'signIn'
   /** Sign in if the device holds a passkey of this app, else make a new one. */
   | 'signInOrCreate'
-  /** The browser cannot tell if a passkey exists: make a new one. */
-  | 'create';
+  /** The browser cannot tell if a passkey exists: try a sign-in, and offer a new passkey if the user has none. */
+  | 'signInFirst';
+
+/** The result of a sign-in that can find no passkey. */
+export type PasskeyOutcome = 'signedIn' | 'noPasskeyFound';
 
 /** The step of Continue with Passkey, from what the browser knows. */
 export function passkeyStep(usedBefore: boolean, immediateSignIn: boolean): PasskeyStep {
   if (usedBefore) {
     return 'signIn';
   }
-  return immediateSignIn ? 'signInOrCreate' : 'create';
+  return immediateSignIn ? 'signInOrCreate' : 'signInFirst';
 }
 
 const passkeyUsedKey = 'bitwindow.passkeyUsed';
@@ -160,31 +163,54 @@ export class PublicSession {
     }
   }
 
-  /** Signs in, or makes an account with a new passkey. See passkeyStep. */
-  async continueWithPasskey(): Promise<void> {
+  /** Signs in, or makes an account with a new passkey only where the device tells that it has none. See passkeyStep. */
+  async continueWithPasskey(): Promise<PasskeyOutcome> {
     const usedBefore = this.deps.storage?.getItem(passkeyUsedKey) === '1';
     const immediate = usedBefore ? false : await (this.deps.immediateSignIn ?? immediateSignInSupported)();
     switch (passkeyStep(usedBefore, immediate)) {
       case 'signIn':
         await this.enter(await signIn(this.deps.vault));
-        return;
+        return 'signedIn';
       case 'signInOrCreate': {
         let vault: Vault;
         try {
           vault = await signIn(this.deps.vault, 'immediate');
         } catch (err) {
-          if (!(err instanceof NoPasskeyHere || err instanceof ImmediateUnsupported)) {
-            throw err;
+          if (err instanceof NoPasskeyHere) {
+            await this.createPasskey();
+            return 'signedIn';
           }
-          vault = await createAccount(this.deps.vault, passkeyName);
+          if (err instanceof ImmediateUnsupported) {
+            return this.signInWithExistingPasskey();
+          }
+          throw err;
         }
         await this.enter(vault);
-        return;
+        return 'signedIn';
       }
-      case 'create':
-        await this.enter(await createAccount(this.deps.vault, passkeyName));
-        return;
+      case 'signInFirst':
+        return this.signInWithExistingPasskey();
     }
+  }
+
+  /** Signs in with a passkey the user picks. noPasskeyFound when the user has none or closes the prompt. */
+  async signInWithExistingPasskey(): Promise<PasskeyOutcome> {
+    let vault: Vault;
+    try {
+      vault = await signIn(this.deps.vault);
+    } catch (err) {
+      if (err instanceof PasskeyCancelled) {
+        return 'noPasskeyFound';
+      }
+      throw err;
+    }
+    await this.enter(vault);
+    return 'signedIn';
+  }
+
+  /** Makes an account with a new passkey. */
+  async createPasskey(): Promise<void> {
+    await this.enter(await createAccount(this.deps.vault, passkeyName));
   }
 
   /** Signs in with a passkey of another device or of a passkey provider. */
