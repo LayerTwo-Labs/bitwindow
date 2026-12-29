@@ -44,6 +44,7 @@ type UserDataItem struct {
 	//	*UserDataItem_CoinNewsSubscription
 	//	*UserDataItem_CoinNewsReaction
 	//	*UserDataItem_ConsolidationRun
+	//	*UserDataItem_TruthcoinBallot
 	Item          isUserDataItem_Item `protobuf_oneof:"item"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -194,6 +195,15 @@ func (x *UserDataItem) GetConsolidationRun() *ConsolidationRun {
 	return nil
 }
 
+func (x *UserDataItem) GetTruthcoinBallot() *TruthcoinBallot {
+	if x != nil {
+		if x, ok := x.Item.(*UserDataItem_TruthcoinBallot); ok {
+			return x.TruthcoinBallot
+		}
+	}
+	return nil
+}
+
 type isUserDataItem_Item interface {
 	isUserDataItem_Item()
 }
@@ -246,6 +256,10 @@ type UserDataItem_ConsolidationRun struct {
 	ConsolidationRun *ConsolidationRun `protobuf:"bytes,12,opt,name=consolidation_run,json=consolidationRun,proto3,oneof"`
 }
 
+type UserDataItem_TruthcoinBallot struct {
+	TruthcoinBallot *TruthcoinBallot `protobuf:"bytes,13,opt,name=truthcoin_ballot,json=truthcoinBallot,proto3,oneof"`
+}
+
 func (*UserDataItem_AddressBookEntry) isUserDataItem_Item() {}
 
 func (*UserDataItem_TransactionNote) isUserDataItem_Item() {}
@@ -269,6 +283,8 @@ func (*UserDataItem_CoinNewsSubscription) isUserDataItem_Item() {}
 func (*UserDataItem_CoinNewsReaction) isUserDataItem_Item() {}
 
 func (*UserDataItem_ConsolidationRun) isUserDataItem_Item() {}
+
+func (*UserDataItem_TruthcoinBallot) isUserDataItem_Item() {}
 
 type AddressBookEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1303,6 +1319,111 @@ func (x *ConsolidationRun) GetCoins() []string {
 	return nil
 }
 
+// A sealed Truthcoin ballot. The reveal needs the salt and the votes.
+type TruthcoinBallot struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	VotingPeriod uint32                 `protobuf:"varint,1,opt,name=voting_period,json=votingPeriod,proto3" json:"voting_period,omitempty"`
+	// Truthcoin key index of the voter address.
+	VoterKeyIndex uint32                  `protobuf:"varint,2,opt,name=voter_key_index,json=voterKeyIndex,proto3" json:"voter_key_index,omitempty"`
+	Votes         []*TruthcoinBallot_Vote `protobuf:"bytes,3,rep,name=votes,proto3" json:"votes,omitempty"`
+	// 32 bytes.
+	Salt []byte `protobuf:"bytes,4,opt,name=salt,proto3" json:"salt,omitempty"`
+	// JSON of the signed reveal, made from the change of the seal. Empty when the seal has no change.
+	RevealTx []byte `protobuf:"bytes,5,opt,name=reveal_tx,json=revealTx,proto3" json:"reveal_tx,omitempty"`
+	SealTxid []byte `protobuf:"bytes,6,opt,name=seal_txid,json=sealTxid,proto3" json:"seal_txid,omitempty"`
+	// Empty until the reveal is broadcast.
+	RevealTxid    []byte                 `protobuf:"bytes,7,opt,name=reveal_txid,json=revealTxid,proto3" json:"reveal_txid,omitempty"`
+	SealedAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=sealed_at,json=sealedAt,proto3" json:"sealed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TruthcoinBallot) Reset() {
+	*x = TruthcoinBallot{}
+	mi := &file_web_v1_user_data_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TruthcoinBallot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TruthcoinBallot) ProtoMessage() {}
+
+func (x *TruthcoinBallot) ProtoReflect() protoreflect.Message {
+	mi := &file_web_v1_user_data_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TruthcoinBallot.ProtoReflect.Descriptor instead.
+func (*TruthcoinBallot) Descriptor() ([]byte, []int) {
+	return file_web_v1_user_data_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *TruthcoinBallot) GetVotingPeriod() uint32 {
+	if x != nil {
+		return x.VotingPeriod
+	}
+	return 0
+}
+
+func (x *TruthcoinBallot) GetVoterKeyIndex() uint32 {
+	if x != nil {
+		return x.VoterKeyIndex
+	}
+	return 0
+}
+
+func (x *TruthcoinBallot) GetVotes() []*TruthcoinBallot_Vote {
+	if x != nil {
+		return x.Votes
+	}
+	return nil
+}
+
+func (x *TruthcoinBallot) GetSalt() []byte {
+	if x != nil {
+		return x.Salt
+	}
+	return nil
+}
+
+func (x *TruthcoinBallot) GetRevealTx() []byte {
+	if x != nil {
+		return x.RevealTx
+	}
+	return nil
+}
+
+func (x *TruthcoinBallot) GetSealTxid() []byte {
+	if x != nil {
+		return x.SealTxid
+	}
+	return nil
+}
+
+func (x *TruthcoinBallot) GetRevealTxid() []byte {
+	if x != nil {
+		return x.RevealTxid
+	}
+	return nil
+}
+
+func (x *TruthcoinBallot) GetSealedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SealedAt
+	}
+	return nil
+}
+
 type DenialPlan_ExecutedHop struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	FromTxid      string                 `protobuf:"bytes,1,opt,name=from_txid,json=fromTxid,proto3" json:"from_txid,omitempty"`
@@ -1316,7 +1437,7 @@ type DenialPlan_ExecutedHop struct {
 
 func (x *DenialPlan_ExecutedHop) Reset() {
 	*x = DenialPlan_ExecutedHop{}
-	mi := &file_web_v1_user_data_proto_msgTypes[13]
+	mi := &file_web_v1_user_data_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1328,7 +1449,7 @@ func (x *DenialPlan_ExecutedHop) String() string {
 func (*DenialPlan_ExecutedHop) ProtoMessage() {}
 
 func (x *DenialPlan_ExecutedHop) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_user_data_proto_msgTypes[13]
+	mi := &file_web_v1_user_data_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1395,7 +1516,7 @@ type MultisigGroup_Key struct {
 
 func (x *MultisigGroup_Key) Reset() {
 	*x = MultisigGroup_Key{}
-	mi := &file_web_v1_user_data_proto_msgTypes[14]
+	mi := &file_web_v1_user_data_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1407,7 +1528,7 @@ func (x *MultisigGroup_Key) String() string {
 func (*MultisigGroup_Key) ProtoMessage() {}
 
 func (x *MultisigGroup_Key) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_user_data_proto_msgTypes[14]
+	mi := &file_web_v1_user_data_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1484,7 +1605,7 @@ type MultisigGroup_KeyPsbt struct {
 
 func (x *MultisigGroup_KeyPsbt) Reset() {
 	*x = MultisigGroup_KeyPsbt{}
-	mi := &file_web_v1_user_data_proto_msgTypes[15]
+	mi := &file_web_v1_user_data_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1496,7 +1617,7 @@ func (x *MultisigGroup_KeyPsbt) String() string {
 func (*MultisigGroup_KeyPsbt) ProtoMessage() {}
 
 func (x *MultisigGroup_KeyPsbt) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_user_data_proto_msgTypes[15]
+	mi := &file_web_v1_user_data_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1673,7 @@ type MultisigGroup_Input struct {
 
 func (x *MultisigGroup_Input) Reset() {
 	*x = MultisigGroup_Input{}
-	mi := &file_web_v1_user_data_proto_msgTypes[16]
+	mi := &file_web_v1_user_data_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1685,7 @@ func (x *MultisigGroup_Input) String() string {
 func (*MultisigGroup_Input) ProtoMessage() {}
 
 func (x *MultisigGroup_Input) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_user_data_proto_msgTypes[16]
+	mi := &file_web_v1_user_data_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1618,7 +1739,7 @@ type MultisigGroup_Payee struct {
 
 func (x *MultisigGroup_Payee) Reset() {
 	*x = MultisigGroup_Payee{}
-	mi := &file_web_v1_user_data_proto_msgTypes[17]
+	mi := &file_web_v1_user_data_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1630,7 +1751,7 @@ func (x *MultisigGroup_Payee) String() string {
 func (*MultisigGroup_Payee) ProtoMessage() {}
 
 func (x *MultisigGroup_Payee) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_user_data_proto_msgTypes[17]
+	mi := &file_web_v1_user_data_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1805,7 @@ type MultisigGroup_Transaction struct {
 
 func (x *MultisigGroup_Transaction) Reset() {
 	*x = MultisigGroup_Transaction{}
-	mi := &file_web_v1_user_data_proto_msgTypes[18]
+	mi := &file_web_v1_user_data_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1817,7 @@ func (x *MultisigGroup_Transaction) String() string {
 func (*MultisigGroup_Transaction) ProtoMessage() {}
 
 func (x *MultisigGroup_Transaction) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_user_data_proto_msgTypes[18]
+	mi := &file_web_v1_user_data_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1824,11 +1945,65 @@ func (x *MultisigGroup_Transaction) GetKeyPsbts() []*MultisigGroup_KeyPsbt {
 	return nil
 }
 
+type TruthcoinBallot_Vote struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 4 bytes.
+	DecisionId []byte `protobuf:"bytes,1,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	// The normalized vote value.
+	Value         float64 `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TruthcoinBallot_Vote) Reset() {
+	*x = TruthcoinBallot_Vote{}
+	mi := &file_web_v1_user_data_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TruthcoinBallot_Vote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TruthcoinBallot_Vote) ProtoMessage() {}
+
+func (x *TruthcoinBallot_Vote) ProtoReflect() protoreflect.Message {
+	mi := &file_web_v1_user_data_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TruthcoinBallot_Vote.ProtoReflect.Descriptor instead.
+func (*TruthcoinBallot_Vote) Descriptor() ([]byte, []int) {
+	return file_web_v1_user_data_proto_rawDescGZIP(), []int{13, 0}
+}
+
+func (x *TruthcoinBallot_Vote) GetDecisionId() []byte {
+	if x != nil {
+		return x.DecisionId
+	}
+	return nil
+}
+
+func (x *TruthcoinBallot_Vote) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
 var File_web_v1_user_data_proto protoreflect.FileDescriptor
 
 const file_web_v1_user_data_proto_rawDesc = "" +
 	"\n" +
-	"\x16web/v1/user_data.proto\x12\x06web.v1\x1a\x1ebitwindowd/v1/bitwindowd.proto\x1a$consolidation/v1/consolidation.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1amultisig/v1/multisig.proto\"\x9b\x06\n" +
+	"\x16web/v1/user_data.proto\x12\x06web.v1\x1a\x1ebitwindowd/v1/bitwindowd.proto\x1a$consolidation/v1/consolidation.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1amultisig/v1/multisig.proto\"\xe1\x06\n" +
 	"\fUserDataItem\x12H\n" +
 	"\x12address_book_entry\x18\x01 \x01(\v2\x18.web.v1.AddressBookEntryH\x00R\x10addressBookEntry\x12D\n" +
 	"\x10transaction_note\x18\x02 \x01(\v2\x17.web.v1.TransactionNoteH\x00R\x0ftransactionNote\x12;\n" +
@@ -1846,7 +2021,8 @@ const file_web_v1_user_data_proto_rawDesc = "" +
 	"\x16coin_news_subscription\x18\n" +
 	" \x01(\v2\x1c.web.v1.CoinNewsSubscriptionH\x00R\x14coinNewsSubscription\x12H\n" +
 	"\x12coin_news_reaction\x18\v \x01(\v2\x18.web.v1.CoinNewsReactionH\x00R\x10coinNewsReaction\x12G\n" +
-	"\x11consolidation_run\x18\f \x01(\v2\x18.web.v1.ConsolidationRunH\x00R\x10consolidationRunB\x06\n" +
+	"\x11consolidation_run\x18\f \x01(\v2\x18.web.v1.ConsolidationRunH\x00R\x10consolidationRun\x12D\n" +
+	"\x10truthcoin_ballot\x18\r \x01(\v2\x17.web.v1.TruthcoinBallotH\x00R\x0ftruthcoinBallotB\x06\n" +
 	"\x04item\"\xb5\x01\n" +
 	"\x10AddressBookEntry\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x18\n" +
@@ -2013,7 +2189,21 @@ const file_web_v1_user_data_proto_rawDesc = "" +
 	"\x04txid\x18\x06 \x01(\tR\x04txid\x12\x14\n" +
 	"\x05error\x18\a \x01(\tR\x05error\x12!\n" +
 	"\fcoins_frozen\x18\b \x01(\bR\vcoinsFrozen\x12\x14\n" +
-	"\x05coins\x18\t \x03(\tR\x05coinsB\x99\x01\n" +
+	"\x05coins\x18\t \x03(\tR\x05coins\"\xf9\x02\n" +
+	"\x0fTruthcoinBallot\x12#\n" +
+	"\rvoting_period\x18\x01 \x01(\rR\fvotingPeriod\x12&\n" +
+	"\x0fvoter_key_index\x18\x02 \x01(\rR\rvoterKeyIndex\x122\n" +
+	"\x05votes\x18\x03 \x03(\v2\x1c.web.v1.TruthcoinBallot.VoteR\x05votes\x12\x12\n" +
+	"\x04salt\x18\x04 \x01(\fR\x04salt\x12\x1b\n" +
+	"\treveal_tx\x18\x05 \x01(\fR\brevealTx\x12\x1b\n" +
+	"\tseal_txid\x18\x06 \x01(\fR\bsealTxid\x12\x1f\n" +
+	"\vreveal_txid\x18\a \x01(\fR\n" +
+	"revealTxid\x127\n" +
+	"\tsealed_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bsealedAt\x1a=\n" +
+	"\x04Vote\x12\x1f\n" +
+	"\vdecision_id\x18\x01 \x01(\fR\n" +
+	"decisionId\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05valueB\x99\x01\n" +
 	"\n" +
 	"com.web.v1B\rUserDataProtoP\x01ZCgithub.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/web/v1;webv1\xa2\x02\x03WXX\xaa\x02\x06Web.V1\xca\x02\x06Web\\V1\xe2\x02\x12Web\\V1\\GPBMetadata\xea\x02\aWeb::V1b\x06proto3"
 
@@ -2029,7 +2219,7 @@ func file_web_v1_user_data_proto_rawDescGZIP() []byte {
 	return file_web_v1_user_data_proto_rawDescData
 }
 
-var file_web_v1_user_data_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_web_v1_user_data_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_web_v1_user_data_proto_goTypes = []any{
 	(*UserDataItem)(nil),              // 0: web.v1.UserDataItem
 	(*AddressBookEntry)(nil),          // 1: web.v1.AddressBookEntry
@@ -2044,18 +2234,20 @@ var file_web_v1_user_data_proto_goTypes = []any{
 	(*CoinNewsSubscription)(nil),      // 10: web.v1.CoinNewsSubscription
 	(*CoinNewsReaction)(nil),          // 11: web.v1.CoinNewsReaction
 	(*ConsolidationRun)(nil),          // 12: web.v1.ConsolidationRun
-	(*DenialPlan_ExecutedHop)(nil),    // 13: web.v1.DenialPlan.ExecutedHop
-	(*MultisigGroup_Key)(nil),         // 14: web.v1.MultisigGroup.Key
-	(*MultisigGroup_KeyPsbt)(nil),     // 15: web.v1.MultisigGroup.KeyPsbt
-	(*MultisigGroup_Input)(nil),       // 16: web.v1.MultisigGroup.Input
-	(*MultisigGroup_Payee)(nil),       // 17: web.v1.MultisigGroup.Payee
-	(*MultisigGroup_Transaction)(nil), // 18: web.v1.MultisigGroup.Transaction
-	(v1.Direction)(0),                 // 19: bitwindowd.v1.Direction
-	(*timestamppb.Timestamp)(nil),     // 20: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),       // 21: google.protobuf.Duration
-	(v11.RunStatus)(0),                // 22: consolidation.v1.RunStatus
-	(v12.TxStatus)(0),                 // 23: multisig.v1.TxStatus
-	(v12.TxType)(0),                   // 24: multisig.v1.TxType
+	(*TruthcoinBallot)(nil),           // 13: web.v1.TruthcoinBallot
+	(*DenialPlan_ExecutedHop)(nil),    // 14: web.v1.DenialPlan.ExecutedHop
+	(*MultisigGroup_Key)(nil),         // 15: web.v1.MultisigGroup.Key
+	(*MultisigGroup_KeyPsbt)(nil),     // 16: web.v1.MultisigGroup.KeyPsbt
+	(*MultisigGroup_Input)(nil),       // 17: web.v1.MultisigGroup.Input
+	(*MultisigGroup_Payee)(nil),       // 18: web.v1.MultisigGroup.Payee
+	(*MultisigGroup_Transaction)(nil), // 19: web.v1.MultisigGroup.Transaction
+	(*TruthcoinBallot_Vote)(nil),      // 20: web.v1.TruthcoinBallot.Vote
+	(v1.Direction)(0),                 // 21: bitwindowd.v1.Direction
+	(*timestamppb.Timestamp)(nil),     // 22: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),       // 23: google.protobuf.Duration
+	(v11.RunStatus)(0),                // 24: consolidation.v1.RunStatus
+	(v12.TxStatus)(0),                 // 25: multisig.v1.TxStatus
+	(v12.TxType)(0),                   // 26: multisig.v1.TxType
 }
 var file_web_v1_user_data_proto_depIdxs = []int32{
 	1,  // 0: web.v1.UserDataItem.address_book_entry:type_name -> web.v1.AddressBookEntry
@@ -2070,43 +2262,46 @@ var file_web_v1_user_data_proto_depIdxs = []int32{
 	10, // 9: web.v1.UserDataItem.coin_news_subscription:type_name -> web.v1.CoinNewsSubscription
 	11, // 10: web.v1.UserDataItem.coin_news_reaction:type_name -> web.v1.CoinNewsReaction
 	12, // 11: web.v1.UserDataItem.consolidation_run:type_name -> web.v1.ConsolidationRun
-	19, // 12: web.v1.AddressBookEntry.direction:type_name -> bitwindowd.v1.Direction
-	20, // 13: web.v1.AddressBookEntry.created_at:type_name -> google.protobuf.Timestamp
-	20, // 14: web.v1.TransactionNote.set_at:type_name -> google.protobuf.Timestamp
-	20, // 15: web.v1.UtxoMetadata.created_at:type_name -> google.protobuf.Timestamp
-	20, // 16: web.v1.UtxoMetadata.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 17: web.v1.Preference.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 18: web.v1.Cheque.created_at:type_name -> google.protobuf.Timestamp
-	20, // 19: web.v1.Cheque.funded_at:type_name -> google.protobuf.Timestamp
-	20, // 20: web.v1.Cheque.swept_at:type_name -> google.protobuf.Timestamp
-	21, // 21: web.v1.DenialPlan.delay_duration:type_name -> google.protobuf.Duration
-	20, // 22: web.v1.DenialPlan.created_at:type_name -> google.protobuf.Timestamp
-	20, // 23: web.v1.DenialPlan.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 24: web.v1.DenialPlan.cancelled_at:type_name -> google.protobuf.Timestamp
-	20, // 25: web.v1.DenialPlan.paused_at:type_name -> google.protobuf.Timestamp
-	13, // 26: web.v1.DenialPlan.executed_hops:type_name -> web.v1.DenialPlan.ExecutedHop
-	20, // 27: web.v1.MultisigGroup.created_at:type_name -> google.protobuf.Timestamp
-	14, // 28: web.v1.MultisigGroup.keys:type_name -> web.v1.MultisigGroup.Key
-	18, // 29: web.v1.MultisigGroup.transactions:type_name -> web.v1.MultisigGroup.Transaction
-	20, // 30: web.v1.PsbtDraft.created_at:type_name -> google.protobuf.Timestamp
-	20, // 31: web.v1.PsbtDraft.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 32: web.v1.Bip47SendState.notification_broadcast_at:type_name -> google.protobuf.Timestamp
-	20, // 33: web.v1.Bip47SendState.last_used_at:type_name -> google.protobuf.Timestamp
-	22, // 34: web.v1.ConsolidationRun.status:type_name -> consolidation.v1.RunStatus
-	20, // 35: web.v1.DenialPlan.ExecutedHop.created_at:type_name -> google.protobuf.Timestamp
-	20, // 36: web.v1.MultisigGroup.KeyPsbt.signed_at:type_name -> google.protobuf.Timestamp
-	23, // 37: web.v1.MultisigGroup.Transaction.status:type_name -> multisig.v1.TxStatus
-	24, // 38: web.v1.MultisigGroup.Transaction.type:type_name -> multisig.v1.TxType
-	20, // 39: web.v1.MultisigGroup.Transaction.created_at:type_name -> google.protobuf.Timestamp
-	20, // 40: web.v1.MultisigGroup.Transaction.broadcast_at:type_name -> google.protobuf.Timestamp
-	16, // 41: web.v1.MultisigGroup.Transaction.inputs:type_name -> web.v1.MultisigGroup.Input
-	17, // 42: web.v1.MultisigGroup.Transaction.payees:type_name -> web.v1.MultisigGroup.Payee
-	15, // 43: web.v1.MultisigGroup.Transaction.key_psbts:type_name -> web.v1.MultisigGroup.KeyPsbt
-	44, // [44:44] is the sub-list for method output_type
-	44, // [44:44] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	13, // 12: web.v1.UserDataItem.truthcoin_ballot:type_name -> web.v1.TruthcoinBallot
+	21, // 13: web.v1.AddressBookEntry.direction:type_name -> bitwindowd.v1.Direction
+	22, // 14: web.v1.AddressBookEntry.created_at:type_name -> google.protobuf.Timestamp
+	22, // 15: web.v1.TransactionNote.set_at:type_name -> google.protobuf.Timestamp
+	22, // 16: web.v1.UtxoMetadata.created_at:type_name -> google.protobuf.Timestamp
+	22, // 17: web.v1.UtxoMetadata.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 18: web.v1.Preference.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 19: web.v1.Cheque.created_at:type_name -> google.protobuf.Timestamp
+	22, // 20: web.v1.Cheque.funded_at:type_name -> google.protobuf.Timestamp
+	22, // 21: web.v1.Cheque.swept_at:type_name -> google.protobuf.Timestamp
+	23, // 22: web.v1.DenialPlan.delay_duration:type_name -> google.protobuf.Duration
+	22, // 23: web.v1.DenialPlan.created_at:type_name -> google.protobuf.Timestamp
+	22, // 24: web.v1.DenialPlan.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 25: web.v1.DenialPlan.cancelled_at:type_name -> google.protobuf.Timestamp
+	22, // 26: web.v1.DenialPlan.paused_at:type_name -> google.protobuf.Timestamp
+	14, // 27: web.v1.DenialPlan.executed_hops:type_name -> web.v1.DenialPlan.ExecutedHop
+	22, // 28: web.v1.MultisigGroup.created_at:type_name -> google.protobuf.Timestamp
+	15, // 29: web.v1.MultisigGroup.keys:type_name -> web.v1.MultisigGroup.Key
+	19, // 30: web.v1.MultisigGroup.transactions:type_name -> web.v1.MultisigGroup.Transaction
+	22, // 31: web.v1.PsbtDraft.created_at:type_name -> google.protobuf.Timestamp
+	22, // 32: web.v1.PsbtDraft.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 33: web.v1.Bip47SendState.notification_broadcast_at:type_name -> google.protobuf.Timestamp
+	22, // 34: web.v1.Bip47SendState.last_used_at:type_name -> google.protobuf.Timestamp
+	24, // 35: web.v1.ConsolidationRun.status:type_name -> consolidation.v1.RunStatus
+	20, // 36: web.v1.TruthcoinBallot.votes:type_name -> web.v1.TruthcoinBallot.Vote
+	22, // 37: web.v1.TruthcoinBallot.sealed_at:type_name -> google.protobuf.Timestamp
+	22, // 38: web.v1.DenialPlan.ExecutedHop.created_at:type_name -> google.protobuf.Timestamp
+	22, // 39: web.v1.MultisigGroup.KeyPsbt.signed_at:type_name -> google.protobuf.Timestamp
+	25, // 40: web.v1.MultisigGroup.Transaction.status:type_name -> multisig.v1.TxStatus
+	26, // 41: web.v1.MultisigGroup.Transaction.type:type_name -> multisig.v1.TxType
+	22, // 42: web.v1.MultisigGroup.Transaction.created_at:type_name -> google.protobuf.Timestamp
+	22, // 43: web.v1.MultisigGroup.Transaction.broadcast_at:type_name -> google.protobuf.Timestamp
+	17, // 44: web.v1.MultisigGroup.Transaction.inputs:type_name -> web.v1.MultisigGroup.Input
+	18, // 45: web.v1.MultisigGroup.Transaction.payees:type_name -> web.v1.MultisigGroup.Payee
+	16, // 46: web.v1.MultisigGroup.Transaction.key_psbts:type_name -> web.v1.MultisigGroup.KeyPsbt
+	47, // [47:47] is the sub-list for method output_type
+	47, // [47:47] is the sub-list for method input_type
+	47, // [47:47] is the sub-list for extension type_name
+	47, // [47:47] is the sub-list for extension extendee
+	0,  // [0:47] is the sub-list for field type_name
 }
 
 func init() { file_web_v1_user_data_proto_init() }
@@ -2127,16 +2322,17 @@ func file_web_v1_user_data_proto_init() {
 		(*UserDataItem_CoinNewsSubscription)(nil),
 		(*UserDataItem_CoinNewsReaction)(nil),
 		(*UserDataItem_ConsolidationRun)(nil),
+		(*UserDataItem_TruthcoinBallot)(nil),
 	}
 	file_web_v1_user_data_proto_msgTypes[5].OneofWrappers = []any{}
-	file_web_v1_user_data_proto_msgTypes[13].OneofWrappers = []any{}
+	file_web_v1_user_data_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_v1_user_data_proto_rawDesc), len(file_web_v1_user_data_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

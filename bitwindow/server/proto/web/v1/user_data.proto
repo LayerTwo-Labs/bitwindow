@@ -24,6 +24,7 @@ message UserDataItem {
     CoinNewsSubscription coin_news_subscription = 10;
     CoinNewsReaction coin_news_reaction = 11;
     ConsolidationRun consolidation_run = 12;
+    TruthcoinBallot truthcoin_ballot = 13;
   }
 }
 
@@ -201,4 +202,27 @@ message ConsolidationRun {
   bool coins_frozen = 8;
   // "txid:vout" of each coin of the run.
   repeated string coins = 9;
+}
+
+// A sealed Truthcoin ballot. The reveal needs the salt and the votes.
+message TruthcoinBallot {
+  message Vote {
+    // 4 bytes.
+    bytes decision_id = 1;
+    // The normalized vote value.
+    double value = 2;
+  }
+
+  uint32 voting_period = 1;
+  // Truthcoin key index of the voter address.
+  uint32 voter_key_index = 2;
+  repeated Vote votes = 3;
+  // 32 bytes.
+  bytes salt = 4;
+  // JSON of the signed reveal, made from the change of the seal. Empty when the seal has no change.
+  bytes reveal_tx = 5;
+  bytes seal_txid = 6;
+  // Empty until the reveal is broadcast.
+  bytes reveal_txid = 7;
+  google.protobuf.Timestamp sealed_at = 8;
 }
