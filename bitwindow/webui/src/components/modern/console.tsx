@@ -65,11 +65,9 @@ export function Console({
           : !typed && (
               <>
                 <CardHead title="Commands" />
-                <div className="pt-2">
-                  {commands.map((c) => (
-                    <CommandRow key={`${c.service.name}/${c.command}`} command={c} showService={showServices} tab={false} onClick={() => onCommand(c)} />
-                  ))}
-                </div>
+                {commands.map((c) => (
+                  <CommandRow key={`${c.service.name}/${c.command}`} command={c} showService={showServices} tab={false} onClick={() => onCommand(c)} />
+                ))}
               </>
             )}
       </div>
