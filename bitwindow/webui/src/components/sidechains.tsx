@@ -384,7 +384,7 @@ function DrivechainPage() {
         {(pending.length > 0 || activity.error) && (
           <ListCard title="Yours, on the Way" error={activity.error} empty="">
             {pending.map((m) => (
-              <MoveRow key={m.id} item={m} onClick={() => setOpen({ kind: 'move', item: m, back: false })} />
+              <MoveRow key={m.id} item={m} named={slot === null} onClick={() => setOpen({ kind: 'move', item: m, back: false })} />
             ))}
           </ListCard>
         )}

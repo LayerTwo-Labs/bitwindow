@@ -48,6 +48,7 @@ import { shortId } from '@/lib/format';
 import { useL1History } from '@/lib/labels';
 import { publicMode } from '@/lib/mode';
 import { moveAmountText, moveReceiptNote, moveReceiptSteps, moveState, moveTitle } from '@/lib/moves';
+import { usePhone } from '@/lib/phone';
 import { keys, useBinaries, useSidechains } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
 import { chainOfSlot, chainTitle, sidechainBinaries } from '@/lib/sidechains';
@@ -145,14 +146,17 @@ const kinds: { value: ActivityKind | null; label: string }[] = [
 ];
 
 /** A deposit or a withdrawal of the user as a row. */
-export function MoveRow({ item, onClick }: { item: ActivityItem; onClick: () => void }) {
+export function MoveRow({ item, named, onClick }: { item: ActivityItem; named: boolean; onClick: () => void }) {
   const money = useMoney();
+  const phone = usePhone();
+  const deposit = item.kind === 'deposit';
+  const chain = (deposit ? item.toAccountName : item.accountName) ?? '';
   return (
     <Row
       icon="arrowRightLeft"
       accent={item.pending}
-      title={moveTitle(item)}
-      subtitle={moveState(item)}
+      title={named && !phone ? moveTitle(item) : deposit ? 'Deposit' : 'Withdrawal'}
+      subtitle={named && phone ? `${chain} · ${moveState(item)}` : moveState(item)}
       trailing={<Amount value={moveAmountText(item, money)} detail={money.symbol} />}
       chevron
       onClick={onClick}
@@ -213,7 +217,7 @@ export function MovesPanel({
       ) : (
         groupActivity(shown, now).map((line) =>
           line.item ? (
-            <MoveRow key={line.item.id} item={line.item} onClick={() => onOpen(line.item)} />
+            <MoveRow key={line.item.id} item={line.item} named={slot === null} onClick={() => onOpen(line.item)} />
           ) : (
             <GroupTitle key={`group:${line.heading}`}>{line.heading}</GroupTitle>
           ),
