@@ -16,7 +16,10 @@ vi.mock('@/components/transaction-dialog', () => ({
   TransactionDialog: ({ txid }: { txid: string }) => <div role="dialog">{`Transaction ${txid}`}</div>,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const render = (ui: ReactNode) => renderUi(<RpcProvider transport={createRouterTransport(() => {})}>{ui}</RpcProvider>);
 
@@ -76,13 +79,37 @@ const withdrawal: ActivityItem = {
 };
 
 describe('MoveRow', () => {
+  const phoneWidth = (phone: boolean) =>
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: phone && query === '(max-width: 639px)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+
   it('shows the chain, the state and the amount', () => {
+    phoneWidth(false);
     const onClick = vi.fn();
-    render(<MoveRow item={deposit} onClick={onClick} />);
+    render(<MoveRow item={deposit} named onClick={onClick} />);
     const row = screen.getByRole('button');
     expect(row.textContent).toBe('Deposit to Thunder0.0600,0000Waits for ThunderECX');
     fireEvent.click(row);
     expect(onClick).toHaveBeenCalled();
+  });
+
+  it('puts the chain on the second line on a phone', () => {
+    phoneWidth(true);
+    render(<MoveRow item={deposit} named onClick={vi.fn()} />);
+    expect(screen.getByRole('button').textContent).toBe('Deposit0.0600,0000Thunder · Waits for ThunderECX');
+  });
+
+  it('leaves out the chain when one chain is shown', () => {
+    phoneWidth(false);
+    render(<MoveRow item={deposit} named={false} onClick={vi.fn()} />);
+    expect(screen.getByRole('button').textContent).toBe('Deposit0.0600,0000Waits for ThunderECX');
   });
 });
 
