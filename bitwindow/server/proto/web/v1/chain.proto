@@ -54,6 +54,16 @@ message Utxo {
   ThunderOutPoint thunder_outpoint = 7;
   // Set for Truthcoin. A Truthcoin input spends this outpoint, not txid and vout.
   TruthcoinOutPoint truthcoin_outpoint = 8;
+  // Set for a Thunder or Truthcoin output with withdrawal content, such as the
+  // refund of an unsuccessful withdrawal. A spend hashes the input with it.
+  WithdrawalContent withdrawal = 9;
+}
+
+// The L1 payout of a sidechain withdrawal output. value_sats of the Utxo
+// includes mainchain_fee_sats.
+message WithdrawalContent {
+  string mainchain_address = 1 [(buf.validate.field).string.min_len = 1];
+  uint64 mainchain_fee_sats = 2;
 }
 
 message ThunderOutPoint {
