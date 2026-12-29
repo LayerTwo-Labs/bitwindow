@@ -60,13 +60,21 @@ export type ThunderOutPoint =
   | { deposit: { txid: Uint8Array; vout: number } }
   | { unsuccessfulWithdrawal: { m6id: Uint8Array; height: number; vout: number } };
 
+/** `web.v1.WithdrawalContent`. */
+export interface UtxoWithdrawal {
+  mainchainAddress: string;
+  mainchainFeeSats: bigint;
+}
+
 export interface ThunderUtxo {
   outpoint: ThunderOutPoint;
   /** 20 address bytes. */
   address: Uint8Array;
+  /** With `withdrawal`, the payout and the mainchain fee. */
   valueSats: bigint;
   /** Position of `address` in `WalletView.thunderAddresses`. */
   addressIndex: number;
+  withdrawal?: UtxoWithdrawal;
 }
 
 export interface ThunderRecipient {

@@ -657,7 +657,16 @@ export class BrowserWallet implements BrowserWalletApi {
         break;
       }
       const a = this.ownAddress(u);
-      coins.push({ outpoint: thunderOutPoint(u), address: a.value, valueSats: u.valueSats, addressIndex: a.index });
+      coins.push({
+        outpoint: thunderOutPoint(u),
+        address: a.value,
+        valueSats: u.valueSats,
+        addressIndex: a.index,
+        withdrawal: u.withdrawal && {
+          mainchainAddress: u.withdrawal.mainchainAddress,
+          mainchainFeeSats: u.withdrawal.mainchainFeeSats,
+        },
+      });
       keys.push(outputKey(Chain.THUNDER, u.txid, u.vout));
       total += u.valueSats;
     }
