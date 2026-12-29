@@ -131,6 +131,15 @@ pub fn build_deposit(
     to_js(&built)
 }
 
+/// `{ slot, destination, amountSats }` of a raw BIP300 deposit transaction, or undefined for any other transaction.
+#[wasm_bindgen(js_name = parseDeposit)]
+pub fn parse_deposit(raw: &[u8]) -> Result<JsValue, JsError> {
+    match deposit::parse(raw).map_err(js_error)? {
+        Some(parsed) => to_js(&parsed),
+        None => Ok(JsValue::UNDEFINED),
+    }
+}
+
 /// Sign every input of `psbt` with the `WalletSeed` message bytes `seed`.
 /// `prev_txs` holds the raw previous transaction of each input. Returns the raw transaction.
 #[wasm_bindgen(js_name = signL1)]

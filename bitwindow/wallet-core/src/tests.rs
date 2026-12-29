@@ -506,7 +506,16 @@ fn deposit_signs_with_orchestrator_layout() -> anyhow::Result<()> {
         );
         anyhow::ensure!(tx.output[2].script_pubkey == account.address(true, 2)?.script_pubkey());
         anyhow::ensure!(built.preview.outputs[1].address.is_none());
+        anyhow::ensure!(
+            deposit::parse(&raw)?
+                == Some(deposit::Parsed {
+                    slot: 9,
+                    destination: "2oc4iJyBmMLn9max1ceg3Qdjdm1g".to_owned(),
+                    amount_sats: 40_000,
+                })
+        );
     }
+    anyhow::ensure!(deposit::parse(&serialize(&funding))?.is_none());
     Ok(())
 }
 
