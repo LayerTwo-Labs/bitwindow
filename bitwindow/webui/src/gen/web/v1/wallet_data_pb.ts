@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web/v1/wallet_data.proto.
  */
 export const file_web_v1_wallet_data: GenFile = /*@__PURE__*/
-  fileDesc("Chh3ZWIvdjEvd2FsbGV0X2RhdGEucHJvdG8SBndlYi52MSLlAQoKV2FsbGV0VmlldxIMCgRuYW1lGAEgASgJEiAKBGtpbmQYAiABKA4yEi53ZWIudjEuV2FsbGV0S2luZBIPCgduZXR3b3JrGAMgASgJEhcKD2wxX2FjY291bnRfeHB1YhgEIAEoCRIZChF0aHVuZGVyX2FkZHJlc3NlcxgFIAMoDBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChN0cnV0aGNvaW5fYWRkcmVzc2VzGAcgAygMEhUKDWdyYWRpZW50X2pzb24YCCABKAkiMgoKV2FsbGV0U2VlZBIQCghtbmVtb25pYxgBIAEoCRISCgpwYXNzcGhyYXNlGAIgASgJKlsKCldhbGxldEtpbmQSGwoXV0FMTEVUX0tJTkRfVU5TUEVDSUZJRUQQABIUChBXQUxMRVRfS0lORF9LRVlTEAESGgoWV0FMTEVUX0tJTkRfV0FUQ0hfT05MWRACYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chh3ZWIvdjEvd2FsbGV0X2RhdGEucHJvdG8SBndlYi52MSKCAgoKV2FsbGV0VmlldxIMCgRuYW1lGAEgASgJEiAKBGtpbmQYAiABKA4yEi53ZWIudjEuV2FsbGV0S2luZBIPCgduZXR3b3JrGAMgASgJEhcKD2wxX2FjY291bnRfeHB1YhgEIAEoCRIZChF0aHVuZGVyX2FkZHJlc3NlcxgFIAMoDBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChN0cnV0aGNvaW5fYWRkcmVzc2VzGAcgAygMEhUKDWdyYWRpZW50X2pzb24YCCABKAkSGwoTY29pbnNoaWZ0X2FkZHJlc3NlcxgJIAMoDCIyCgpXYWxsZXRTZWVkEhAKCG1uZW1vbmljGAEgASgJEhIKCnBhc3NwaHJhc2UYAiABKAkqWwoKV2FsbGV0S2luZBIbChdXQUxMRVRfS0lORF9VTlNQRUNJRklFRBAAEhQKEFdBTExFVF9LSU5EX0tFWVMQARIaChZXQUxMRVRfS0lORF9XQVRDSF9PTkxZEAJiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * Encrypted with the view key into Wallet.view_ciphertext.
@@ -69,6 +69,13 @@ export type WalletView = Message<"web.v1.WalletView"> & {
    * @generated from field: string gradient_json = 8;
    */
   gradientJson: string;
+
+  /**
+   * Coinshift addresses, 20 bytes each, made while the seed was open.
+   *
+   * @generated from field: repeated bytes coinshift_addresses = 9;
+   */
+  coinshiftAddresses: Uint8Array[];
 };
 
 /**

@@ -86,9 +86,11 @@ type WalletView struct {
 	// Truthcoin addresses, 20 bytes each, made while the seed was open.
 	TruthcoinAddresses [][]byte `protobuf:"bytes,7,rep,name=truthcoin_addresses,json=truthcoinAddresses,proto3" json:"truthcoin_addresses,omitempty"`
 	// Avatar gradient JSON, as walletmanager.v1.WalletMetadata.gradient_json holds it.
-	GradientJson  string `protobuf:"bytes,8,opt,name=gradient_json,json=gradientJson,proto3" json:"gradient_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GradientJson string `protobuf:"bytes,8,opt,name=gradient_json,json=gradientJson,proto3" json:"gradient_json,omitempty"`
+	// Coinshift addresses, 20 bytes each, made while the seed was open.
+	CoinshiftAddresses [][]byte `protobuf:"bytes,9,rep,name=coinshift_addresses,json=coinshiftAddresses,proto3" json:"coinshift_addresses,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *WalletView) Reset() {
@@ -177,6 +179,13 @@ func (x *WalletView) GetGradientJson() string {
 	return ""
 }
 
+func (x *WalletView) GetCoinshiftAddresses() [][]byte {
+	if x != nil {
+		return x.CoinshiftAddresses
+	}
+	return nil
+}
+
 // Encrypted with the seed key into Wallet.seed_ciphertext.
 type WalletSeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -236,7 +245,7 @@ var File_web_v1_wallet_data_proto protoreflect.FileDescriptor
 
 const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\n" +
-	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc8\x02\n" +
+	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf9\x02\n" +
 	"\n" +
 	"WalletView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
@@ -247,7 +256,8 @@ const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12/\n" +
 	"\x13truthcoin_addresses\x18\a \x03(\fR\x12truthcoinAddresses\x12#\n" +
-	"\rgradient_json\x18\b \x01(\tR\fgradientJson\"H\n" +
+	"\rgradient_json\x18\b \x01(\tR\fgradientJson\x12/\n" +
+	"\x13coinshift_addresses\x18\t \x03(\fR\x12coinshiftAddresses\"H\n" +
 	"\n" +
 	"WalletSeed\x12\x1a\n" +
 	"\bmnemonic\x18\x01 \x01(\tR\bmnemonic\x12\x1e\n" +

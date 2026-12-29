@@ -27,6 +27,8 @@ message WalletView {
   repeated bytes truthcoin_addresses = 7;
   // Avatar gradient JSON, as walletmanager.v1.WalletMetadata.gradient_json holds it.
   string gradient_json = 8;
+  // Coinshift addresses, 20 bytes each, made while the seed was open.
+  repeated bytes coinshift_addresses = 9;
 }
 
 // Encrypted with the seed key into Wallet.seed_ciphertext.
