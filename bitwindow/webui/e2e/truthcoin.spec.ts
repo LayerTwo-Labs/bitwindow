@@ -53,6 +53,10 @@ test('the Truthcoin pages open from Home and from More', async ({ page, isMobile
   }
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/chain\?name=truthcoin&tab=more$/);
+  await page.getByRole('region', { name: 'Parent Chain' }).getByRole('button', { name: 'Withdrawal Explorer' }).click();
+  await expect(page).toHaveURL(/\/chain\?name=truthcoin&tab=withdrawals$/);
+  await expect(nav.getByRole('link', { name: 'More', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('a phone shows Home, Activity, Drivechain and More in the Truthcoin tab bar', async ({ page, isMobile }) => {

@@ -165,6 +165,7 @@ describe('nav lib', () => {
     expect(navPlace('/chain', 'truthcoin', null)).toEqual({ chain: 'truthcoin', drivechain: false, page: 'home' });
     expect(navPlace('/chain', 'truthcoin', 'markets')).toEqual({ chain: 'truthcoin', drivechain: false, page: 'more' });
     expect(navPlace('/chain', 'truthcoin', 'more')).toEqual({ chain: 'truthcoin', drivechain: false, page: 'more' });
+    expect(navPlace('/chain', 'thunder', 'more')).toEqual({ chain: 'thunder', drivechain: false, page: 'more' });
     expect(navPlace('/chain', 'thunder', 'activity')).toEqual({ chain: 'thunder', drivechain: false, page: 'activity' });
     expect(navPlace('/chain', 'truthcoin', 'activity')).toEqual({ chain: 'truthcoin', drivechain: false, page: 'activity' });
   });
@@ -185,7 +186,7 @@ describe('nav lib', () => {
     expect(chainPages('thunder').map((t) => [t.label, t.href])).toEqual([
       ['Home', '/chain?name=thunder'],
       ['Activity', '/chain?name=thunder&tab=activity'],
-      ['More', '/more'],
+      ['More', '/chain?name=thunder&tab=more'],
     ]);
     expect(chainPages('truthcoin').map((t) => [t.label, t.href])).toEqual([
       ['Home', '/chain?name=truthcoin'],
@@ -329,6 +330,13 @@ describe('side nav', () => {
     await within(nav).findByText('Thunder');
     const names = within(nav).getAllByRole('link').map((l) => l.textContent);
     expect(names.slice(names.indexOf('Thunder'), names.indexOf('Thunder') + 4)).toEqual(['Thunder', 'Home', 'Activity', 'More']);
+    expect(within(nav).getAllByRole('link', { name: 'More' }).map((l) => l.getAttribute('href'))).toContain('/chain?name=thunder&tab=more');
+    cleanup();
+    renderShell('/chain', false, <p>page</p>, transport, 'name=thunder&tab=more');
+    const chainNav = await screen.findByRole('navigation', { name: 'Chains' });
+    await within(chainNav).findByText('Thunder');
+    const current = within(chainNav).getByRole('link', { current: 'page' });
+    expect([current.textContent, current.getAttribute('href')]).toEqual(['More', '/chain?name=thunder&tab=more']);
     cleanup();
     renderShell('/utxos', false);
     const tools = await screen.findByRole('navigation', { name: 'Chains' });
@@ -424,6 +432,13 @@ describe('phone chain picker', () => {
     at(50);
     fireEvent.pointerUp(grabber, { pointerType: 'mouse', clientY: 520 });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('links More of a sidechain to its own More page, and marks it there', async () => {
+    renderShell('/chain', true, <p>page</p>, transport, 'name=thunder&tab=more');
+    const bar = await screen.findByRole('navigation', { name: 'Tabs' });
+    const current = within(bar).getByRole('link', { current: 'page' });
+    expect([current.textContent, current.getAttribute('href')]).toEqual(['More', '/chain?name=thunder&tab=more']);
   });
 
   it('keeps the same tabs on a sidechain, with that chain marked in the sheet', async () => {

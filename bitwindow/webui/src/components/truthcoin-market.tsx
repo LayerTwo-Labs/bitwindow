@@ -24,8 +24,7 @@ import {
 import { Choices, CountField, GreyText, MessageCard, noValue, TradeConfirm } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
 import { PriceChart } from '@/components/truthcoin-chart';
-import { useTruthcoinOpen } from '@/components/truthcoin-more';
-import { marketScale } from '@/components/truthcoin-parts';
+import { marketScale, useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { copyText, cx } from '@/components/ui';
 import { formatClock, formatDay, shortAddress, shortId } from '@/lib/format';
 import { useNow } from '@/lib/network-queries';

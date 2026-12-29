@@ -23,7 +23,7 @@ import {
 } from '@/components/modern/parts';
 import { TradeConfirm, CountField, GreyText, plural } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
-import { useTruthcoinOpen } from '@/components/truthcoin-more';
+import { useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { copyText, Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useNow } from '@/lib/network-queries';

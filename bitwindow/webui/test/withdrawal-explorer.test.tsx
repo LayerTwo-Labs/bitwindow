@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChainMorePage } from '@/components/chain-more';
 import { BundlesPanel } from '@/components/sidechain-withdrawals';
-import { TruthcoinMore } from '@/components/truthcoin-more';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
@@ -308,9 +308,9 @@ describe('links to the explorer', () => {
     expect(push).toHaveBeenCalledWith('/chain?name=thunder&tab=withdrawals&view=next');
   });
 
-  it('opens the explorer from the Truthcoin More page', () => {
-    renderWith(<TruthcoinMore />);
+  it('opens the explorer from the More page of the chain', () => {
+    renderWith(<ChainMorePage name="thunder" />);
     fireEvent.click(screen.getByRole('button', { name: /Withdrawal Explorer/ }));
-    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=withdrawals');
+    expect(push).toHaveBeenCalledWith('/chain?name=thunder&tab=withdrawals');
   });
 });

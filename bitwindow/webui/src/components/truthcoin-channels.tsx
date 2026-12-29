@@ -24,7 +24,7 @@ import {
 } from '@/components/modern/parts';
 import { GreyText, MessageCard, noValue, plural, TradeConfirm } from '@/components/modern/trade';
 import { CoinAmount } from '@/components/modern/unit';
-import { useTruthcoinOpen } from '@/components/truthcoin-more';
+import { useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { copyText, cx } from '@/components/ui';
 import { shortAddress } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
