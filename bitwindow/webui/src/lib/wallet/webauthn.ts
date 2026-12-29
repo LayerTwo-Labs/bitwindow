@@ -20,6 +20,44 @@ export class PasskeyCancelled extends Error {
   }
 }
 
+/** An immediate sign-in found no passkey of this site on the device. */
+export class NoPasskeyHere extends Error {
+  constructor() {
+    super('this device has no passkey for BitWindow');
+    this.name = 'NoPasskeyHere';
+  }
+}
+
+/** The browser reports immediate mediation, but its credentials.get refuses it. */
+export class ImmediateUnsupported extends Error {
+  constructor() {
+    super('this browser does not support immediate passkey sign-in');
+    this.name = 'ImmediateUnsupported';
+  }
+}
+
+/** How a sign-in asks for a passkey. */
+export type SignInMode =
+  /** The browser shows its passkey prompt. */
+  | 'prompt'
+  /** The browser shows a prompt only when the device holds a passkey of this site. Otherwise it fails with NoPasskeyHere. */
+  | 'immediate'
+  /** The browser prefers a passkey on another device, such as a phone. */
+  | 'otherDevice';
+
+/** True when the browser supports immediate mediation for a sign-in. */
+export async function immediateSignInSupported(): Promise<boolean> {
+  if (typeof PublicKeyCredential === 'undefined') {
+    return false;
+  }
+  const withCapabilities = PublicKeyCredential as unknown as { getClientCapabilities?: () => Promise<Record<string, boolean>> };
+  if (withCapabilities.getClientCapabilities === undefined) {
+    return false;
+  }
+  const capabilities = await withCapabilities.getClientCapabilities();
+  return capabilities.immediateGet === true;
+}
+
 export interface PasskeyResult {
   credentialId: Uint8Array<ArrayBuffer>;
   /** The credential as JSON for the server, with no PRF results. */
@@ -116,18 +154,28 @@ function cancelled(err: unknown): boolean {
   return err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError');
 }
 
-async function call(run: () => Promise<Credential | null>): Promise<PublicKeyCredential> {
+/** An immediate sign-in that fails faster than this showed no prompt: the device has no passkey. A slower failure is a closed prompt. */
+export const immediateNoPromptMs = 1000;
+
+async function call(run: () => Promise<Credential | null>, immediate = false): Promise<PublicKeyCredential> {
   let credential: Credential | null;
+  const started = performance.now();
   try {
     credential = await run();
   } catch (err) {
+    if (immediate && err instanceof TypeError) {
+      throw new ImmediateUnsupported();
+    }
+    if (immediate && err instanceof DOMException && err.name === 'NotAllowedError' && performance.now() - started < immediateNoPromptMs) {
+      throw new NoPasskeyHere();
+    }
     if (cancelled(err)) {
       throw new PasskeyCancelled();
     }
     throw err;
   }
   if (credential === null) {
-    throw new PasskeyCancelled();
+    throw immediate ? new NoPasskeyHere() : new PasskeyCancelled();
   }
   return credential as PublicKeyCredential;
 }
@@ -153,10 +201,26 @@ export async function createPasskey(passkeys: Passkeys, optionsJson: string): Pr
   return out;
 }
 
+/** The request of navigator.credentials.get for a sign-in mode. */
+export function signInRequest(publicKey: PublicKeyCredentialRequestOptions, mode: SignInMode): CredentialRequestOptions {
+  switch (mode) {
+    case 'prompt':
+      return { publicKey };
+    case 'immediate':
+      return { publicKey, mediation: 'immediate' as CredentialMediationRequirement };
+    case 'otherDevice':
+      return { publicKey: { ...publicKey, allowCredentials: [], hints: ['hybrid'] } as PublicKeyCredentialRequestOptions };
+  }
+}
+
 /** Signs in with a discoverable passkey from BeginLogin options. */
-export async function getPasskey(passkeys: Passkeys, optionsJson: string): Promise<PasskeyResult & { prfSecret: Uint8Array<ArrayBuffer> }> {
+export async function getPasskey(
+  passkeys: Passkeys,
+  optionsJson: string,
+  mode: SignInMode = 'prompt',
+): Promise<PasskeyResult & { prfSecret: Uint8Array<ArrayBuffer> }> {
   const publicKey = await requestOptions(optionsJson);
-  const out = result(await call(() => passkeys.get({ publicKey })));
+  const out = result(await call(() => passkeys.get(signInRequest(publicKey, mode)), mode === 'immediate'));
   if (out.prfSecret === undefined) {
     throw new PrfUnsupported();
   }

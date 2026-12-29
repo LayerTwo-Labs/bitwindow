@@ -5,8 +5,7 @@ import { useState } from 'react';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { StepLayer } from '@/components/modern/layer';
 import { Card, Row } from '@/components/modern/parts';
-import { PasskeySignInRow } from '@/components/passkey-sign-in';
-import { publicMode, walletActionInMode } from '@/lib/mode';
+import { walletActionInMode } from '@/lib/mode';
 
 export const generateWalletPath = '/wallet/generate';
 export const pasteSeedPath = '/wallet/paste-seed';
@@ -23,7 +22,6 @@ export function NoWalletRows() {
       {walletActionInMode('importDescriptor') && (
         <Row icon="fileText" title="Import Descriptor" subtitle="From another wallet" onClick={() => setImporting(true)} />
       )}
-      {publicMode && <PasskeySignInRow />}
       {importing && (
         <StepLayer>
           <ImportDescriptorStep onClose={() => setImporting(false)} />

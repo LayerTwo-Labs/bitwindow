@@ -466,12 +466,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         if (req.customMnemonic === '') {
           unsupported('a wallet with no seed phrase');
         }
-        const wallet = { name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase };
-        if (session.snapshot().status === 'open') {
-          await session.addWallet(wallet);
-        } else {
-          await session.createAccount(wallet);
-        }
+        await session.addWallet({ name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
         return { walletId: open().walletId };
       },
       switchWallet: async (req) => {

@@ -1,6 +1,7 @@
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
+import { ImmediateUnsupported, immediateSignInSupported, NoPasskeyHere } from '@/lib/wallet/webauthn';
 import type { WalletNetwork } from '@/lib/wallet-core';
 
 /** The passkey name the server stores for a passkey of this app. */
@@ -9,6 +10,8 @@ export const passkeyName = 'BitWindow';
 export type PublicSessionState =
   | { status: 'loading' }
   | { status: 'signedOut' }
+  /** Signed in to an account that has no wallet yet. */
+  | { status: 'noWallet'; vault: Vault }
   | { status: 'open'; vault: Vault; wallet: BrowserWalletApi; walletId: string }
   | { status: 'failed'; error: Error };
 
@@ -18,9 +21,30 @@ export type WalletSeedInput = Pick<NewWallet, 'name' | 'mnemonic' | 'passphrase'
 export interface PublicSessionDeps {
   vault: VaultDeps;
   read: PublicReadClient;
-  /** Remembers the wallet the user picked, by account. */
-  activeWallets?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  /** Remembers the wallet the user picked, by account, and that this browser used a passkey of this app. */
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  /** Default: the browser capability. */
+  immediateSignIn?: () => Promise<boolean>;
 }
+
+/** What Continue with Passkey does. */
+export type PasskeyStep =
+  /** The browser used a passkey of this app before: sign in. */
+  | 'signIn'
+  /** Sign in if the device holds a passkey of this app, else make a new one. */
+  | 'signInOrCreate'
+  /** The browser cannot tell if a passkey exists: make a new one. */
+  | 'create';
+
+/** The step of Continue with Passkey, from what the browser knows. */
+export function passkeyStep(usedBefore: boolean, immediateSignIn: boolean): PasskeyStep {
+  if (usedBefore) {
+    return 'signIn';
+  }
+  return immediateSignIn ? 'signInOrCreate' : 'create';
+}
+
+const passkeyUsedKey = 'bitwindow.passkeyUsed';
 
 /** The Core chain name of the server node as a wallet network. */
 export function walletNetwork(chain: string): WalletNetwork {
@@ -76,6 +100,14 @@ export class PublicSession {
     return () => this.walletListeners.delete(listener);
   }
 
+  /** The vault of a signed-in session, with or without a wallet. */
+  vault(): Vault {
+    if (this.state.status !== 'open' && this.state.status !== 'noWallet') {
+      throw new Error('sign in with a passkey first');
+    }
+    return this.state.vault;
+  }
+
   /** The open session. Throws when no wallet is open. */
   open(): Extract<PublicSessionState, { status: 'open' }> {
     if (this.state.status !== 'open') {
@@ -104,27 +136,48 @@ export class PublicSession {
         this.set({ status: 'signedOut' });
         return;
       }
+      this.deps.storage?.setItem(passkeyUsedKey, '1');
       await this.show(vault, this.remembered(vault));
     } catch (err) {
       this.set({ status: 'failed', error: err instanceof Error ? err : new Error(String(err)) });
     }
   }
 
-  /** Makes an account with a new passkey and its first wallet, then opens it. */
-  async createAccount(wallet: WalletSeedInput): Promise<void> {
-    const vault = await createAccount(this.deps.vault, passkeyName, { ...wallet, network: await this.walletNetwork() });
-    await this.show(vault, vault.wallets()[0]);
+  /** Signs in, or makes an account with a new passkey. See passkeyStep. */
+  async continueWithPasskey(): Promise<void> {
+    const usedBefore = this.deps.storage?.getItem(passkeyUsedKey) === '1';
+    const immediate = usedBefore ? false : await (this.deps.immediateSignIn ?? immediateSignInSupported)();
+    switch (passkeyStep(usedBefore, immediate)) {
+      case 'signIn':
+        await this.enter(await signIn(this.deps.vault));
+        return;
+      case 'signInOrCreate': {
+        let vault: Vault;
+        try {
+          vault = await signIn(this.deps.vault, 'immediate');
+        } catch (err) {
+          if (!(err instanceof NoPasskeyHere || err instanceof ImmediateUnsupported)) {
+            throw err;
+          }
+          vault = await createAccount(this.deps.vault, passkeyName);
+        }
+        await this.enter(vault);
+        return;
+      }
+      case 'create':
+        await this.enter(await createAccount(this.deps.vault, passkeyName));
+        return;
+    }
   }
 
-  /** Signs in with a passkey of this browser or of a passkey provider. */
-  async signIn(): Promise<void> {
-    const vault = await signIn(this.deps.vault);
-    await this.show(vault, this.remembered(vault));
+  /** Signs in with a passkey of another device or of a passkey provider. */
+  async signInFromOtherDevice(): Promise<void> {
+    await this.enter(await signIn(this.deps.vault, 'otherDevice'));
   }
 
-  /** Adds a wallet to the vault of the open session and opens it. */
+  /** Adds a wallet to the vault of the signed-in session and opens it. */
   async addWallet(wallet: WalletSeedInput): Promise<void> {
-    const { vault } = this.open();
+    const vault = this.vault();
     const made = await vault.createWallet({ ...wallet, network: await this.walletNetwork() });
     await this.show(vault, made);
   }
@@ -137,20 +190,26 @@ export class PublicSession {
 
   /** Ends the session on the server and forgets the device key. */
   async signOut(): Promise<void> {
-    const { vault } = this.open();
-    await vault.signOut();
+    await this.vault().signOut();
     this.closeWallet();
     this.set({ status: 'signedOut' });
   }
 
+  private async enter(vault: Vault): Promise<void> {
+    this.deps.storage?.setItem(passkeyUsedKey, '1');
+    await this.show(vault, this.remembered(vault));
+  }
+
   private remembered(vault: Vault): VaultWallet | undefined {
-    const id = this.deps.activeWallets?.getItem(activeKey(vault.accountId));
+    const id = this.deps.storage?.getItem(activeKey(vault.accountId));
     return vault.wallets().find((w) => w.id === id) ?? vault.wallets()[0];
   }
 
   private async show(vault: Vault, target: VaultWallet | undefined): Promise<void> {
     if (target === undefined) {
-      throw new Error('the account has no wallet');
+      this.closeWallet();
+      this.set({ status: 'noWallet', vault });
+      return;
     }
     const wallet = await vault.openWallet(target.id);
     this.closeWallet();
@@ -159,7 +218,7 @@ export class PublicSession {
         listener(err);
       }
     });
-    this.deps.activeWallets?.setItem(activeKey(vault.accountId), target.id);
+    this.deps.storage?.setItem(activeKey(vault.accountId), target.id);
     this.set({ status: 'open', vault, wallet, walletId: target.id });
   }
 

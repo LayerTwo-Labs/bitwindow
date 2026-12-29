@@ -10,7 +10,7 @@ import { DecryptError, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
 import { createAccount, reopen, signIn, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
 import { PasskeyCancelled, PrfUnsupported } from '@/lib/wallet/webauthn';
 import { loadWalletCore } from '@/lib/wallet-core';
-import { FakeAuthenticator, WebApiDouble } from './web-api-double';
+import { accountWithWallet, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const firstWallet = { name: 'Main', network: 'signet' as const };
@@ -32,11 +32,36 @@ function note(text: string) {
 }
 
 describe('vault', () => {
+  it('makes an account with no wallet, then the first wallet with no second prompt', async () => {
+    const server = new WebApiDouble();
+    const auth = new FakeAuthenticator();
+    const vault = await createAccount(device(server, auth), 'Laptop');
+    expect(vault.wallets()).toHaveLength(0);
+    expect(server.accounts.get(vault.accountId)?.wallets.size).toBe(0);
+    await vault.createWallet(firstWallet);
+    expect(auth.prompts).toBe(1);
+    await vault.createWallet({ name: 'Second', network: 'signet' });
+    expect(auth.prompts).toBe(2);
+  });
+
+  it('signs in to an account with no wallet and makes the first wallet with no second prompt', async () => {
+    const server = new WebApiDouble();
+    const auth = new FakeAuthenticator();
+    await createAccount(device(server, auth), 'Laptop');
+    const phone = await signIn(device(server, auth));
+    expect(phone.wallets()).toHaveLength(0);
+    const prompts = auth.prompts;
+    const made = await phone.createWallet({ ...firstWallet, mnemonic });
+    expect(auth.prompts).toBe(prompts);
+    expect(await phone.revealMnemonic(made.id)).toBe(mnemonic);
+    expect(auth.prompts).toBe(prompts + 1);
+  });
+
   it('makes an account with one prompt and reopens with none', async () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
     const deps = device(server, auth);
-    const vault = await createAccount(deps, 'Laptop', firstWallet);
+    const vault = await accountWithWallet(deps, 'Laptop', firstWallet);
     expect(auth.prompts).toBe(1);
     const [wallet] = vault.wallets();
     expect(wallet.view.name).toBe('Main');
@@ -55,7 +80,7 @@ describe('vault', () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
     auth.prfAtCreate = false;
-    const vault = await createAccount(device(server, auth), 'Laptop', firstWallet);
+    const vault = await accountWithWallet(device(server, auth), 'Laptop', firstWallet);
     expect(auth.prompts).toBe(2);
     expect(vault.wallets()).toHaveLength(1);
   });
@@ -63,17 +88,17 @@ describe('vault', () => {
   it('refuses a passkey with no PRF, and a closed prompt', async () => {
     const auth = new FakeAuthenticator();
     auth.prfSupported = false;
-    await expect(createAccount(device(new WebApiDouble(), auth), 'x', firstWallet)).rejects.toThrow(PrfUnsupported);
+    await expect(accountWithWallet(device(new WebApiDouble(), auth), 'x', firstWallet)).rejects.toThrow(PrfUnsupported);
     const other = new FakeAuthenticator();
     other.cancelNext = true;
-    await expect(createAccount(device(new WebApiDouble(), other), 'x', firstWallet)).rejects.toThrow(
+    await expect(accountWithWallet(device(new WebApiDouble(), other), 'x', firstWallet)).rejects.toThrow(
       PasskeyCancelled,
     );
   });
 
   it('restores a wallet and shows its words after a prompt', async () => {
     const auth = new FakeAuthenticator();
-    const vault = await createAccount(device(new WebApiDouble(), auth), 'Laptop', firstWallet);
+    const vault = await accountWithWallet(device(new WebApiDouble(), auth), 'Laptop', firstWallet);
     const restored = await vault.createWallet({ name: 'Old', network: 'signet', mnemonic });
     expect(restored.position).toBe(1);
     const before = auth.prompts;
@@ -86,7 +111,7 @@ describe('vault', () => {
   it('signs in on a new device, adds a passkey and uses it', async () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
-    const laptop = await createAccount(device(server, auth), 'Laptop', { ...firstWallet, mnemonic });
+    const laptop = await accountWithWallet(device(server, auth), 'Laptop', { ...firstWallet, mnemonic });
 
     const phoneDeps = device(server, auth);
     expect(await reopen(phoneDeps)).toBeNull();
@@ -107,7 +132,7 @@ describe('vault', () => {
 
   it('encrypts user data and refuses rows the server swapped', async () => {
     const server = new WebApiDouble();
-    const vault = await createAccount(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
+    const vault = await accountWithWallet(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
     const walletId = vault.wallets()[0].id;
     const a = await vault.putUserData(note('rent'), { walletId });
     const b = await vault.putUserData(note('food'), { walletId });
@@ -132,7 +157,7 @@ describe('vault', () => {
 
   it('refuses a wallet view that the server moved to another row', async () => {
     const server = new WebApiDouble();
-    const vault = await createAccount(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
+    const vault = await accountWithWallet(device(server, new FakeAuthenticator()), 'Laptop', firstWallet);
     await vault.createWallet({ name: 'Second', network: 'signet' });
     const [one, two] = [...(server.accounts.get(vault.accountId)?.wallets.values() ?? [])];
     [one.viewCiphertext, two.viewCiphertext] = [two.viewCiphertext, one.viewCiphertext];
@@ -143,7 +168,7 @@ describe('vault', () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
     const deps = device(server, auth);
-    const vault = await createAccount(deps, 'Laptop', firstWallet);
+    const vault = await accountWithWallet(deps, 'Laptop', firstWallet);
     const second = await vault.createWallet({ name: 'Second', network: 'signet' });
     await vault.deleteWallet(second.id);
     expect(vault.wallets()).toHaveLength(1);

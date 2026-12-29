@@ -28,7 +28,7 @@ function buildPublic(): { session: PublicSession; transports: Transports } {
   const session = new PublicSession({
     vault: { transport: server },
     read: publicReadClient(server),
-    activeWallets: {
+    storage: {
       getItem: (key) => window.localStorage.getItem(key),
       setItem: (key, value) => window.localStorage.setItem(key, value),
       removeItem: (key) => window.localStorage.removeItem(key),
@@ -106,7 +106,7 @@ function usePublicSignedIn(): boolean {
   const session = usePublicSession();
   return useSyncExternalStore(
     session.subscribe,
-    () => session.snapshot().status === 'open',
+    () => ['open', 'noWallet'].includes(session.snapshot().status),
     () => false,
   );
 }

@@ -9,7 +9,6 @@ import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import {
-  createAccount,
   InsufficientFunds,
   indexedDbDeviceKeys,
   signIn,
@@ -19,7 +18,7 @@ import { thunderAddressText } from '@/lib/wallet/browser-wallet';
 import { toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { aad, deriveKek, open } from '@/lib/wallet/crypto';
 import { l1Addresses, loadWalletCore } from '@/lib/wallet-core';
-import { containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
+import { accountWithWallet, containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const otherL1 = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
@@ -60,7 +59,7 @@ async function setup() {
     passkeys: auth,
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
   };
-  const vault = await createAccount(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
+  const vault = await accountWithWallet(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
   const view = vault.wallets()[0];
   return { server, auth, deps, vault, view };
 }
