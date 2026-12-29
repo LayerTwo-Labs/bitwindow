@@ -1,12 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { createContext, isValidElement, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, isValidElement, type ReactNode, type Ref, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/modern/field';
 import { CardError, CardHead, Empty, FilterPill, type Lines, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
+import { useSheetMotion } from '@/components/sheet-motion';
 import { cx, Menu } from '@/components/ui';
 import { historyDepth } from '@/lib/history-depth';
 import { backPath } from '@/lib/nav';
+import { usePhone } from '@/lib/phone';
 
 /** One item of a filter or "…" menu. */
 export type MenuItem = { label: string; onSelect: () => void; checked?: boolean };
@@ -51,14 +53,53 @@ type PanelPlace = 'inline' | 'sheet' | 'page';
 
 const PlaceOfPanel = createContext<PanelPlace>('inline');
 
-/** Shows a Panel in a phone sheet, with a grab handle on top. */
-export function InSheet({ children }: { children: ReactNode }) {
-  return <PlaceOfPanel value="sheet">{children}</PlaceOfPanel>;
+interface SheetControl {
+  /** The close of the Panel in the sheet, or null while it cannot close. */
+  setCloser: (closer: (() => void) | null) => void;
+  close: () => void;
+  reopen: () => void;
 }
 
+const SheetContext = createContext<SheetControl | null>(null);
+
 /** The dim and blur under a phone sheet. A wider window shows its panels with no dim. */
-export function Scrim({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cx('fixed inset-0 z-40 bg-black/55 backdrop-blur-[6px] sm:hidden', className)} />;
+export function Scrim({ className, ref, onTap }: { className?: string; ref?: Ref<HTMLDivElement>; onTap?: () => void }) {
+  return <div ref={ref} aria-hidden="true" onMouseDown={onTap} className={cx('fixed inset-0 z-40 bg-black/55 backdrop-blur-[6px] sm:hidden', className)} />;
+}
+
+/**
+ * The aside of a Panel. A phone shows it as a bottom sheet over a scrim, which a drag down closes, or with page over
+ * the whole screen.
+ */
+export function PanelAside({ page = false, className, children }: { page?: boolean; className: string; children: ReactNode }) {
+  const phone = usePhone();
+  const closer = useRef<(() => void) | null>(null);
+  const motion = useSheetMotion<HTMLElement>({
+    enabled: phone && !page,
+    onClose: () => closer.current?.(),
+    canClose: () => closer.current !== null,
+  });
+  const { close, reopen } = motion;
+  const control = useMemo<SheetControl>(
+    () => ({
+      setCloser: (next) => {
+        closer.current = next;
+      },
+      close,
+      reopen,
+    }),
+    [close, reopen],
+  );
+  return (
+    <>
+      {!page && <Scrim ref={motion.scrim} onTap={phone ? close : undefined} />}
+      <aside ref={motion.sheet} aria-label="Panel" className={className} {...motion.pointer}>
+        <SheetContext value={page ? null : control}>
+          <PlaceOfPanel value={page ? 'page' : 'sheet'}>{children}</PlaceOfPanel>
+        </SheetContext>
+      </aside>
+    </>
+  );
 }
 
 /**
@@ -82,20 +123,17 @@ export function Columns({
       <div className="flex min-h-0 flex-1 items-start gap-4">
         <div className="flex w-full min-w-0 flex-1 flex-col">{children}</div>
         {panel ? (
-          <>
-            {!phonePage && <Scrim />}
-            <aside
-              aria-label="Panel"
-              className={cx(
+          <PanelAside
+            page={phonePage}
+            className={cx(
                 'fixed inset-x-0 bottom-0 z-50 flex flex-col sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:max-h-[calc(100dvh-32px)] sm:w-[384px] @min-[820px]:sticky @min-[820px]:inset-auto @min-[820px]:top-0 @min-[820px]:z-auto @min-[820px]:max-h-[calc(100dvh-100px)] @min-[820px]:w-[clamp(384px,calc((100%-16px)/3),480px)] @min-[820px]:shrink-0',
                 phonePage
                   ? 'max-sm:top-0 max-sm:bg-surface max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]'
                   : 'max-h-[calc(100dvh-32px)]',
               )}
-            >
-              <PlaceOfPanel value={phonePage ? 'page' : 'sheet'}>{panel}</PlaceOfPanel>
-            </aside>
-          </>
+          >
+            {panel}
+          </PanelAside>
         ) : side ? (
           <aside
             aria-label="Side"
@@ -134,7 +172,16 @@ export function Panel({
   busy?: boolean;
   children?: ReactNode;
 }) {
-  const leave = onBack ?? onClose;
+  const sheet = useContext(SheetContext);
+  useEffect(() => {
+    sheet?.setCloser(onClose && !busy ? onClose : null);
+    return () => sheet?.setCloser(null);
+  });
+  useEffect(() => {
+    sheet?.reopen();
+  }, [sheet]);
+  const close = onClose && sheet ? sheet.close : onClose;
+  const leave = onBack ?? close;
   useEffect(() => {
     if (!leave || busy) {
       return;
@@ -170,7 +217,11 @@ export function Panel({
         <h2 className="line-clamp-3 min-w-0 flex-1 px-3 text-center text-[18px] leading-[1.25] font-medium">{title}</h2>
         {menu && !busy ? <MenuButton label="More actions" items={menu} onCard /> : <span className="size-11 shrink-0" />}
       </div>
-      <div className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5', busy && 'pointer-events-none')} inert={busy}>
+      <div
+        data-sheet-scroll
+        className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5', busy && 'pointer-events-none')}
+        inert={busy}
+      >
         {children}
       </div>
       {footer && <div className="shrink-0 px-5 pb-5">{footer}</div>}
