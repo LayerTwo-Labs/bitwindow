@@ -149,18 +149,22 @@ function NavChain({
   muted?: boolean;
   title?: string;
 }) {
-  return (
-    <Link
-      href={href}
-      title={title}
-      aria-current={selected && !muted ? 'true' : undefined}
-      className={cx(
-        'flex h-12 items-center gap-3 rounded-control text-[16px]',
-        selected ? 'font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-      )}
-    >
+  const body = (
+    <>
       {tile}
       <span className="truncate">{label}</span>
+    </>
+  );
+  if (selected && !muted) {
+    return (
+      <div title={title} aria-current="true" className="flex h-12 items-center gap-3 rounded-control text-[16px] font-semibold text-ink">
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Link href={href} title={title} className="flex h-12 items-center gap-3 rounded-control text-[16px] text-ink-2 hover:text-ink">
+      {body}
     </Link>
   );
 }
@@ -567,9 +571,16 @@ function PickerRow({
     </>
   );
   const className = 'flex min-h-[54px] shrink-0 items-center gap-3 rounded-[12px] text-left';
+  if (href && selected) {
+    return (
+      <div aria-current="true" className={className}>
+        {body}
+      </div>
+    );
+  }
   if (href) {
     return (
-      <Link href={href} aria-current={selected ? 'page' : undefined} className={className} onClick={onClick}>
+      <Link href={href} className={className} onClick={onClick}>
         {body}
       </Link>
     );
