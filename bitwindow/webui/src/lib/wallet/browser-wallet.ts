@@ -250,6 +250,10 @@ export class BrowserWallet implements BrowserWalletApi {
     );
   }
 
+  thunderAddresses(): string[] {
+    return this.addresses.thunder.slice(0, this.counts.thunder).map((a) => a.text);
+  }
+
   async feeRate(targetBlocks = defaultFeeTarget): Promise<number> {
     const estimates = (await this.chain.getFeeEstimates({})).estimates.sort((a, b) => a.targetBlocks - b.targetBlocks);
     const estimate = estimates.find((e) => e.targetBlocks >= targetBlocks) ?? estimates.at(-1);

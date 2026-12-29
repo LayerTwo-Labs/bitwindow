@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
-import { DrivechainEventReceipt, DrivechainEventRow, MempoolDepositRow } from '@/components/drivechain-events';
+import { DrivechainEventReceipt, DrivechainEventRow, MempoolDepositRow, useOwnDrivechain } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
 import { MenuPill } from '@/components/modern/menu-pill';
 import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
@@ -41,6 +41,7 @@ import {
   drivechainEventsOf,
   drivechainTabShowsDeposits,
   eventsBesides,
+  isOwnDrivechainEvent,
   isWaitingDeposit,
   waitingDeposits,
 } from '@/lib/drivechain-events';
@@ -400,6 +401,7 @@ function DrivechainPage() {
         )}
         <DrivechainEvents
           slot={slot}
+          onlyMine={params.get('mine') === '1'}
           moves={activity.items}
           onOpen={(event) => setOpen({ kind: 'event', event })}
           onMove={(item) => setOpen({ kind: 'move', item, back: false })}
@@ -414,11 +416,14 @@ function DrivechainPage() {
 /** The drivechain events, one tab for each kind. */
 function DrivechainEvents({
   slot,
+  onlyMine,
   moves,
   onOpen,
   onMove,
 }: {
   slot: number | null;
+  /** Keeps only the events of the browser wallet, with no BMM or proposal tab. */
+  onlyMine: boolean;
   moves: ActivityItem[];
   onOpen: (event: DrivechainEvent) => void;
   onMove: (item: ActivityItem) => void;
@@ -426,14 +431,19 @@ function DrivechainEvents({
   const activity = useDrivechainActivity();
   const [tab, setTab] = useState<DrivechainActivityTab>('overview');
   const now = new Date();
+  const own = useOwnDrivechain(moves);
+  const mine = onlyMine && own !== null;
+  const tabs = mine ? drivechainActivityTabs.filter((t) => t.id !== 'bmm' && t.id !== 'proposals') : drivechainActivityTabs;
   const waiting = drivechainTabShowsDeposits(tab) ? waitingDeposits(moves, slot) : [];
-  const events = eventsBesides(drivechainEventsOf(activity.events, tab), waiting).filter((e) => slot === null || e.slot === slot);
+  const events = eventsBesides(drivechainEventsOf(activity.events, tab), waiting).filter(
+    (e) => (slot === null || e.slot === slot) && (!mine || isOwnDrivechainEvent(e, own)),
+  );
   return (
     <ListCard
       title="Drivechain Activity"
       top={
         <div className="pt-1 pb-2">
-          <PillTabs tabs={drivechainActivityTabs} selected={tab} onChange={setTab} />
+          <PillTabs tabs={tabs} selected={tab} onChange={setTab} />
         </div>
       }
       error={activity.error}
@@ -448,6 +458,7 @@ function DrivechainEvents({
             event={e}
             now={now}
             showChain={slot === null}
+            isMine={own !== null && isOwnDrivechainEvent(e, own)}
             onClick={() => onOpen(e)}
           />
         )),

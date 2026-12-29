@@ -296,9 +296,10 @@ export function ChainOverview({ name }: { name: string }) {
             {slot !== null && (
               <DrivechainActivitySection
                 slot={slot}
+                onlyMine
                 onOpen={(event) => setOpen({ kind: 'event', event })}
                 onMove={(item) => setOpen({ kind: 'deposit', item })}
-                onSeeAll={() => router.push(`${drivechainPath}?slot=${slot}`)}
+                onSeeAll={() => router.push(`${drivechainPath}?slot=${slot}&mine=1`)}
               />
             )}
             {thunder && (

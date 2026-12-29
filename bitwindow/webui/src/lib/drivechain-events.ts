@@ -213,3 +213,43 @@ export function eventsBesides(events: readonly DrivechainEvent[], waiting: reado
 export function isWaitingDeposit(m: ActivityItem): boolean {
   return m.kind === 'deposit' && m.pending;
 }
+
+/** What marks a drivechain event as one of the wallet. */
+export interface OwnDrivechain {
+  /** Display txids of the deposits of the wallet. */
+  depositTxids: ReadonlySet<string>;
+  /** Bundle ids, in txid order, of the withdrawals of the wallet. */
+  bundles: ReadonlySet<string>;
+  /** Sidechain addresses of the wallet, without the s<slot>_ deposit form. */
+  addresses: ReadonlySet<string>;
+}
+
+/** The own deposits and withdrawals of items, and the sidechain addresses of the wallet. */
+export function ownDrivechain(items: readonly ActivityItem[], addresses: Iterable<string>): OwnDrivechain {
+  return {
+    depositTxids: new Set(items.filter((m) => m.kind === 'deposit').map((m) => m.txid)),
+    bundles: new Set(items.flatMap((m) => (m.withdrawal?.bundleId ? [m.withdrawal.bundleId] : []))),
+    addresses: new Set(addresses),
+  };
+}
+
+/** The bare address of a deposit destination, which can have the s<slot>_<address>_<checksum> form. */
+function depositDestination(address: string): string {
+  const parts = address.split('_');
+  return parts.length === 3 ? parts[1] : address;
+}
+
+/** True for a deposit from or to the wallet, or a bundle that pays a withdrawal of the wallet. */
+export function isOwnDrivechainEvent(e: DrivechainEvent, own: OwnDrivechain): boolean {
+  switch (e.kind) {
+    case DrivechainEventKind.DEPOSIT:
+      return own.depositTxids.has(e.txid) || (e.address !== '' && own.addresses.has(depositDestination(e.address)));
+    case DrivechainEventKind.WITHDRAWAL_PROPOSED:
+    case DrivechainEventKind.WITHDRAWAL_VOTE:
+    case DrivechainEventKind.WITHDRAWAL_PAID:
+    case DrivechainEventKind.WITHDRAWAL_FAILED:
+      return e.m6id !== '' && own.bundles.has(txidOrder(e.m6id));
+    default:
+      return false;
+  }
+}

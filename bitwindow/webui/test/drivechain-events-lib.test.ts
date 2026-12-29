@@ -13,8 +13,11 @@ import {
   drivechainRowValue,
   drivechainTabShowsDeposits,
   eventsBesides,
+  isOwnDrivechainEvent,
+  ownDrivechain,
   waitingDeposits,
 } from '@/lib/drivechain-events';
+import { txidOrder } from '@/lib/sidechain-admin';
 import { ecash } from '@/lib/ticker';
 import { moneyOf } from '@/lib/unit';
 
@@ -108,32 +111,32 @@ describe('drivechain activity tabs', () => {
   });
 });
 
-describe('waitingDeposits', () => {
-  const item = (over: Partial<ActivityItem>): ActivityItem => ({
-    id: 'deposit:a',
-    kind: 'deposit',
-    txid: 'a'.repeat(64),
-    account: 'bitcoin',
-    accountName: 'Bitcoin',
-    toAccount: 'thunder',
-    toAccountName: 'Thunder',
-    amountSats: 100_000_000n,
-    time: null,
-    pending: true,
-    status: 'Unconfirmed',
-    statusDetail: '0 confirmations',
-    tone: 'warning',
-    note: '',
-    address: null,
-    feeSats: 500n,
-    mainchainFeeSats: 0n,
-    withdrawal: null,
-    confirmations: 0,
-    creditConfirmations: null,
-    slot: 9,
-    ...over,
-  });
+const item = (over: Partial<ActivityItem>): ActivityItem => ({
+  id: 'deposit:a',
+  kind: 'deposit',
+  txid: 'a'.repeat(64),
+  account: 'bitcoin',
+  accountName: 'Bitcoin',
+  toAccount: 'thunder',
+  toAccountName: 'Thunder',
+  amountSats: 100_000_000n,
+  time: null,
+  pending: true,
+  status: 'Unconfirmed',
+  statusDetail: '0 confirmations',
+  tone: 'warning',
+  note: '',
+  address: null,
+  feeSats: 500n,
+  mainchainFeeSats: 0n,
+  withdrawal: null,
+  confirmations: 0,
+  creditConfirmations: null,
+  slot: 9,
+  ...over,
+});
 
+describe('waitingDeposits', () => {
   it('keeps the deposits that the sidechain did not credit, for the slot, and shows each one time', () => {
     const mempool = item({});
     const mined = item({ id: 'deposit:b', txid: 'b'.repeat(64), confirmations: 1, status: 'Waits for Thunder' });
@@ -153,5 +156,38 @@ describe('waitingDeposits', () => {
     expect(drivechainTabShowsDeposits('overview')).toBe(true);
     expect(drivechainTabShowsDeposits('deposits')).toBe(true);
     expect(drivechainTabShowsDeposits('bmm')).toBe(false);
+  });
+});
+
+describe('own drivechain events', () => {
+  it('keeps only the deposits and withdrawals of the wallet from a chain-wide list', () => {
+    const m6id = '01'.repeat(32);
+    const own = ownDrivechain(
+      [
+        item({ txid: 'a'.repeat(64) }),
+        item({
+          id: 'withdrawal:w',
+          kind: 'withdrawal',
+          txid: 'w'.repeat(64),
+          withdrawal: { bundleId: txidOrder(m6id) } as ActivityItem['withdrawal'],
+        }),
+      ],
+      ['2oc4iJyBmMLn9max1ceg3Qdjdm1g'],
+    );
+    const fromWallet = event({ kind: DrivechainEventKind.DEPOSIT, txid: 'a'.repeat(64), address: 'foreign' });
+    const toWallet = event({ kind: DrivechainEventKind.DEPOSIT, txid: 'b'.repeat(64), address: 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf' });
+    const bareToWallet = event({ kind: DrivechainEventKind.DEPOSIT, txid: 'c'.repeat(64), address: '2oc4iJyBmMLn9max1ceg3Qdjdm1g' });
+    const paid = event({ kind: DrivechainEventKind.WITHDRAWAL_PAID, m6id });
+    const events = [
+      fromWallet,
+      event({ kind: DrivechainEventKind.DEPOSIT, txid: 'd'.repeat(64), address: 'someone' }),
+      toWallet,
+      event({ kind: DrivechainEventKind.BMM_BLOCK, bmmCommitment: 'e'.repeat(64) }),
+      bareToWallet,
+      event({ kind: DrivechainEventKind.WITHDRAWAL_PAID, m6id: '02'.repeat(32) }),
+      paid,
+      event({ kind: DrivechainEventKind.SIDECHAIN_PROPOSAL }),
+    ];
+    expect(events.filter((e) => isOwnDrivechainEvent(e, own))).toEqual([fromWallet, toWallet, bareToWallet, paid]);
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useSyncExternalStore } from 'react';
 import { ListCard } from '@/components/modern/page';
 import { Amount, Button, IconCircle, Link, Row, SectionHead, ValueRow } from '@/components/modern/parts';
 import { Receipt, receiptTime } from '@/components/modern/receipt';
@@ -21,26 +22,45 @@ import {
   drivechainReceiptTitle,
   drivechainRowValue,
   eventsBesides,
+  isOwnDrivechainEvent,
+  type OwnDrivechain,
+  ownDrivechain,
   waitingDeposits,
 } from '@/lib/drivechain-events';
 import { blockPath } from '@/lib/explorer';
 import { confirmationsText, groupThousands, shortId } from '@/lib/format';
+import { publicMode } from '@/lib/mode';
 import { useDrivechainActivity } from '@/lib/overview-queries';
+import { usePublicSession } from '@/lib/rpc';
 import { txidOrder } from '@/lib/sidechain-admin';
 import { chainOfSlot } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
 import { useMoney, useMoneyOf } from '@/lib/unit';
+
+function usePublicOwnDrivechain(items: readonly ActivityItem[]): OwnDrivechain {
+  const session = usePublicSession();
+  const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  return ownDrivechain(items, state.status === 'open' ? state.wallet.thunderAddresses() : []);
+}
+
+/** What marks a drivechain event as one of the browser wallet. Null in node mode. */
+export const useOwnDrivechain: (items: readonly ActivityItem[]) => OwnDrivechain | null = publicMode
+  ? usePublicOwnDrivechain
+  : () => null;
 
 /** One event of the drivechain. showChain false leaves out the chain name, on a page of one chain. */
 export function DrivechainEventRow({
   event,
   now,
   showChain = true,
+  isMine: _isMine = false,
   onClick,
 }: {
   event: DrivechainEvent;
   now: Date;
   showChain?: boolean;
+  /** True for a deposit or withdrawal of the wallet. */
+  isMine?: boolean;
   onClick: () => void;
 }) {
   const money = useMoney();
@@ -73,14 +93,19 @@ export function MempoolDepositRow({ item, showChain, onClick }: { item: Activity
   );
 }
 
-/** The deposits of the wallet in the mempool, then the newest drivechain events of the chain in slot, with "See All" over them. */
+/**
+ * The deposits of the wallet in the mempool, then the newest drivechain events of the chain in slot, with "See All" over them.
+ * onlyMine keeps only the events of the browser wallet.
+ */
 export function DrivechainActivitySection({
   slot,
+  onlyMine = false,
   onOpen,
   onMove,
   onSeeAll,
 }: {
   slot: number | null;
+  onlyMine?: boolean;
   onOpen: (event: DrivechainEvent) => void;
   onMove: (item: ActivityItem) => void;
   /** Null leaves out "See All". */
@@ -90,8 +115,9 @@ export function DrivechainActivitySection({
   const moves = useActivity();
   const now = new Date();
   const waiting = waitingDeposits(moves.items, slot).slice(0, 3);
+  const own = useOwnDrivechain(moves.items);
   const events = eventsBesides(activity.events, waiting)
-    .filter((e) => slot === null || e.slot === slot)
+    .filter((e) => (slot === null || e.slot === slot) && (!onlyMine || own === null || isOwnDrivechainEvent(e, own)))
     .slice(0, 3 - waiting.length);
   return (
     <div className="flex flex-col gap-3">
@@ -109,6 +135,7 @@ export function DrivechainActivitySection({
               event={e}
               now={now}
               showChain={slot === null}
+              isMine={own !== null && isOwnDrivechainEvent(e, own)}
               onClick={() => onOpen(e)}
             />
           )),
