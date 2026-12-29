@@ -550,22 +550,13 @@ function HomeHero() {
               onClick={() => panels.show((close) => <MovePanel slot={null} withdraw={false} onClose={close} />, true)}
             />}
           {coins.shown && (
-            <div title={coins.error ?? undefined}>
-              <Action
-                icon="coins"
-                label={coins.error ? 'Failed' : 'Get Coins'}
-                loading={coins.claiming}
-                onClick={() => void coins.claim()}
-              />
-            </div>
+            <Action icon="coins" label="Get Coins" loading={coins.claiming} onClick={() => void coins.claim()} />
           )}
           {miner.regtest && (
-            <div
-              title={miner.state.error ?? (miner.ready ? 'Mine one block to your wallet' : 'Waiting for the enforcer')}
-            >
+            <div title={miner.ready ? 'Mine one block to your wallet' : 'Waiting for the enforcer'}>
               <Action
                 icon="pickaxe"
-                label={miner.state.error ? 'Failed' : 'New Block'}
+                label="New Block"
                 loading={miner.state.mining}
                 onClick={miner.ready && !miner.state.mining ? miner.requestBlock : null}
               />

@@ -2,7 +2,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGetCoins } from '@/components/faucet';
-import { InlineError } from '@/components/ui';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type ClaimFaucetRequest, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -36,7 +35,6 @@ function Harness() {
           {coins.claiming ? 'Claiming' : 'Get Coins'}
         </button>
       )}
-      <InlineError>{coins.error}</InlineError>
     </>
   );
 }
@@ -97,24 +95,26 @@ describe('useGetCoins', () => {
     expect(item.content).toBe(txid);
     expect(item.kind).toBe('info');
     expect(item.links).toEqual([{ text: 'View transaction', url: `https://explorer.example/tx/${txid}` }]);
-    expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the server message next to the button and clears it on the next claim', async () => {
+  it('shows the server message in an error toast and keeps the button label', async () => {
     let fail = true;
     setup(true, async () => {
       if (fail) {
-        throw new ConnectError('address already claimed', Code.Unavailable);
+        throw new ConnectError('you can claim coins again in 12 min', Code.ResourceExhausted);
       }
       return { txid };
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Get Coins' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Failed to claim from faucet: address already claimed');
-    expect(notifications.snapshot().history).toHaveLength(0);
+    await waitFor(() => expect(notifications.snapshot().toasts).toHaveLength(1));
+    expect(notifications.snapshot().toasts[0]).toMatchObject({
+      title: 'Failed to claim from faucet: you can claim coins again in 12 min',
+      kind: 'error',
+    });
+    expect(await screen.findByRole('button', { name: 'Get Coins' })).toBeTruthy();
 
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Get Coins' }));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    await waitFor(() => expect(notifications.snapshot().history).toHaveLength(1));
+    await waitFor(() => expect(notifications.snapshot().history).toHaveLength(2));
   });
 });
