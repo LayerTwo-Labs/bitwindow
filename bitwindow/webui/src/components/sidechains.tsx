@@ -2,11 +2,11 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { DrivechainEventReceipt, DrivechainEventRow, MempoolDepositRow, useOwnDrivechain } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
 import { MenuPill } from '@/components/modern/menu-pill';
-import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
+import { ListCard, type MenuItem, NearEnd, Panel, ToolPage } from '@/components/modern/page';
 import {
   Button,
   Card,
@@ -412,6 +412,9 @@ function DrivechainPage() {
   );
 }
 
+/** The rows that the drivechain list draws at first, and adds each time its end comes near. */
+export const drivechainRowPage = 50;
+
 /** The drivechain events, one tab for each kind. */
 function DrivechainEvents({
   slot,
@@ -426,25 +429,38 @@ function DrivechainEvents({
 }) {
   const activity = useDrivechainActivity();
   const [tab, setTab] = useState<DrivechainActivityTab>('overview');
+  const [limit, setLimit] = useState(drivechainRowPage);
+  const more = useCallback(() => setLimit((n) => n + drivechainRowPage), []);
   const now = new Date();
   const own = useOwnDrivechain(moves);
   const waiting = drivechainTabShowsDeposits(tab) ? waitingDeposits(moves, slot) : [];
   const events = eventsBesides(drivechainEventsOf(activity.events, tab), waiting).filter((e) => slot === null || e.slot === slot);
+  const shownWaiting = waiting.slice(0, limit);
+  const shownEvents = events.slice(0, limit - shownWaiting.length);
+  const hidden = waiting.length + events.length > limit;
   return (
     <ListCard
       title="Drivechain Activity"
       top={
         <div className="pt-1 pb-2">
-          <PillTabs tabs={drivechainActivityTabs} selected={tab} onChange={setTab} />
+          <PillTabs
+            tabs={drivechainActivityTabs}
+            selected={tab}
+            onChange={(next) => {
+              setTab(next);
+              setLimit(drivechainRowPage);
+            }}
+          />
         </div>
       }
       error={activity.error}
       loading={activity.loading ? 'Loading drivechain events' : null}
       empty="No drivechain events in the last blocks"
+      note={hidden ? <NearEnd onNearEnd={more} /> : undefined}
     >
       {[
-        ...waiting.map((m) => <MempoolDepositRow key={m.id} item={m} showChain={slot === null} onClick={() => onMove(m)} />),
-        ...events.map((e) => (
+        ...shownWaiting.map((m) => <MempoolDepositRow key={m.id} item={m} showChain={slot === null} onClick={() => onMove(m)} />),
+        ...shownEvents.map((e) => (
           <DrivechainEventRow
             key={drivechainEventId(e)}
             event={e}

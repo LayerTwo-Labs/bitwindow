@@ -103,6 +103,7 @@ export function useDrivechainActivity() {
   const query = useQuery({
     queryKey: overviewKeys.drivechain,
     queryFn: () => drivechain.listDrivechainActivity({}),
+    staleTime: drivechainRefresh,
     refetchInterval: drivechainRefresh,
   });
   const bmmError = query.data?.bmmFeeError;

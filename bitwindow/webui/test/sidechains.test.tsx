@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SidechainsPage } from '@/components/sidechains';
+import { drivechainRowPage, SidechainsPage } from '@/components/sidechains';
 import { DrivechainEventKind, DrivechainService, ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { BinaryStatusMsgSchema, GetSyncStatusResponseSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { keys } from '@/lib/queries';
@@ -87,7 +87,12 @@ describe('SidechainsPage', () => {
 });
 
 describe('Drivechain page', () => {
-  function renderPage() {
+  const twoEvents = [
+    { kind: DrivechainEventKind.DEPOSIT, slot: 9, sidechainName: 'Thunder', blockHeight: 300, amountSatoshi: 40_000_000n, txid: 'ab'.repeat(32), blockHash: 'cd'.repeat(32) },
+    { kind: DrivechainEventKind.BMM_BLOCK, slot: 2, sidechainName: 'BitNames', blockHeight: 299 },
+  ];
+
+  function renderPage(events = twoEvents) {
     const drivechaind = createRouterTransport(({ service }) => {
       service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
     });
@@ -96,12 +101,7 @@ describe('Drivechain page', () => {
         listSidechains: () => ({
           sidechains: [create(ListSidechainsResponse_SidechainSchema, { slot: 9, title: 'Thunder', balanceSatoshi: 150_000_000n, nversion: 1 })],
         }),
-        listDrivechainActivity: () => ({
-          events: [
-            { kind: DrivechainEventKind.DEPOSIT, slot: 9, sidechainName: 'Thunder', blockHeight: 300, amountSatoshi: 40_000_000n, txid: 'ab'.repeat(32), blockHash: 'cd'.repeat(32) },
-            { kind: DrivechainEventKind.BMM_BLOCK, slot: 2, sidechainName: 'BitNames', blockHeight: 299 },
-          ],
-        }),
+        listDrivechainActivity: () => ({ events }),
       });
     });
     renderWith(<SidechainsPage />, { drivechaind, bitwindowd });
@@ -114,6 +114,22 @@ describe('Drivechain page', () => {
     fireEvent.click(within(list).getByRole('button', { name: /Deposit/ }));
     const panel = await screen.findByRole('complementary', { name: 'Panel' });
     expect(within(panel).getByRole('button', { name: 'View in Explorer' })).toBeTruthy();
+  });
+
+  it('draws one page of a long list at first', async () => {
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      kind: DrivechainEventKind.DEPOSIT,
+      slot: 9,
+      sidechainName: 'Thunder',
+      blockHeight: 5000 - i,
+      amountSatoshi: 1_000n,
+      txid: i.toString(16).padStart(64, '0'),
+      blockHash: 'cd'.repeat(32),
+    }));
+    renderPage(many);
+    const list = await screen.findByRole('list', { name: 'Drivechain Activity' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(drivechainRowPage);
+    expect(drivechainRowPage).toBeLessThan(100);
   });
 
   it('dims the tools that need a backend the web app does not have', async () => {
