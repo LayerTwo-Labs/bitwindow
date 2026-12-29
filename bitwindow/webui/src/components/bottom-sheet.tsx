@@ -1,10 +1,38 @@
 'use client';
 
-import { type ReactNode, useEffect, useId } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { RoundButton } from '@/components/modern/parts';
 import { useSheetMotion } from '@/components/sheet-motion';
 import { cx } from '@/components/ui';
+
+/** Keeps the sheet above the on-screen keyboard: the root follows the visual viewport while the keyboard covers the page. */
+function useKeyboardFit(root: RefObject<HTMLDivElement | null>, sheet: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) {
+      return;
+    }
+    const fit = () => {
+      const r = root.current;
+      const s = sheet.current;
+      if (!r || !s) {
+        return;
+      }
+      const covered = viewport.height < window.innerHeight - 1;
+      r.style.top = covered ? `${viewport.offsetTop}px` : '';
+      r.style.height = covered ? `${viewport.height}px` : '';
+      s.style.maxHeight = covered ? `${viewport.height - 32}px` : '';
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, [root, sheet]);
+}
 
 /**
  * A phone sheet that slides up from the bottom. A swipe down, Escape, the scrim or the grabber closes it.
@@ -30,7 +58,9 @@ export function BottomSheet({
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    motion.sheet.current?.focus();
+    if (!motion.sheet.current?.contains(document.activeElement)) {
+      motion.sheet.current?.focus();
+    }
     const keyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         close();
@@ -43,6 +73,8 @@ export function BottomSheet({
       previous?.focus();
     };
   }, [close, motion.sheet]);
+
+  useKeyboardFit(motion.root, motion.sheet);
 
   return createPortal(
     <div ref={motion.root} className="fixed inset-0 z-50 flex flex-col justify-end overscroll-none">

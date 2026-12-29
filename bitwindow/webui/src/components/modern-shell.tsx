@@ -28,6 +28,7 @@ import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
+import { usePhone } from '@/lib/phone';
 import { useNetwork, useSlots } from '@/lib/queries';
 import {
   nodeStatus as chainNodeStatus,
@@ -276,26 +277,18 @@ export function useSearchEntries(binaries: BinaryStatusMsg[] | null, sidechains:
   }, [binaries, sidechains, menu]);
 }
 
-/** The search of pages and chains. Enter opens the first hit. */
+/** The search of pages and chains. Enter opens the first hit. A phone shows it in a bottom sheet. */
 export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onClose: () => void }) {
   const router = useRouter();
+  const phone = usePhone();
   const [text, setText] = useState('');
   const hits = searchPages(entries, text);
-  const open = (href: string) => {
-    onClose();
+  const open = (close: () => void, href: string) => {
+    close();
     router.push(href);
   };
-  return (
-    <Dialog
-      title="Search"
-      onClose={onClose}
-      onSubmit={() => {
-        if (hits[0]) {
-          open(hits[0].href);
-        }
-      }}
-      className="w-[min(560px,calc(100vw-32px))]"
-    >
+  const body = (close: () => void) => (
+    <>
       <div className="flex h-11 items-center gap-3 rounded-full bg-sunken px-4">
         <SearchIcon size={16} className="shrink-0 text-ink-2" />
         <input
@@ -314,7 +307,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
             <button
               type="button"
               className="flex h-11 w-full items-center justify-between rounded-control px-3 text-left text-[16px] hover:bg-canvas"
-              onClick={() => open(h.href)}
+              onClick={() => open(close, h.href)}
             >
               {h.label}
               <CaretRightIcon size={14} className="text-ink-2" />
@@ -322,6 +315,33 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
           </li>
         ))}
       </ul>
+    </>
+  );
+  const submit = (close: () => void) => {
+    if (hits[0]) {
+      open(close, hits[0].href);
+    }
+  };
+  if (phone) {
+    return (
+      <BottomSheet title="Search" onClose={onClose}>
+        {(close) => (
+          <form
+            className="flex flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(close);
+            }}
+          >
+            {body(close)}
+          </form>
+        )}
+      </BottomSheet>
+    );
+  }
+  return (
+    <Dialog title="Search" onClose={onClose} onSubmit={() => submit(onClose)} className="w-[min(560px,calc(100vw-32px))]">
+      {body(onClose)}
     </Dialog>
   );
 }
