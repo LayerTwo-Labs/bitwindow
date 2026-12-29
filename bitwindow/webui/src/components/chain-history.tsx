@@ -6,13 +6,14 @@ import { useMemo, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { SearchListCard } from '@/components/modern/list-card';
 import { Columns, type MenuItem, type Pill } from '@/components/modern/page';
-import { GroupTitle, RoundButton, Row, ValueRow } from '@/components/modern/parts';
+import { GroupTitle, IconCircle, RoundButton, Row, ValueRow } from '@/components/modern/parts';
 import { CoinAmount } from '@/components/modern/unit';
 import { Receipt } from '@/components/modern/receipt';
 import { copyText } from '@/components/ui';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { type ChainWalletTx, useChainApi } from '@/lib/chain-api';
+import { slotIconName, slotTint } from '@/lib/chain-icons';
 import {
   type ChainEntry,
   chainEntries,
@@ -134,6 +135,7 @@ export function EntryRow({ entry: e, l1, now, onOpen }: { entry: ChainEntry; l1:
   return (
     <Row
       icon={chainEntryIcon(e)}
+      leading={e.arriving ? <IconCircle icon={slotIconName(e.arriving.slot)} className={slotTint(e.arriving.slot)} /> : undefined}
       accent={chainEntryPending(e)}
       title={chainEntryTitle(e, l1)}
       titleClassName={e.dropped ? 'text-ink-2' : undefined}

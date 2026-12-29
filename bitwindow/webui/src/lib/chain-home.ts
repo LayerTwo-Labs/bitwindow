@@ -5,7 +5,9 @@ import type { SidechainDeposit } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { activityGroup, activityTime, blocksText, csvTime } from '@/lib/activity';
 import type { ChainWalletTx } from '@/lib/chain-api';
 import { inPeriod, type Period } from '@/lib/l1';
+import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { ActivityEntryType, ActivitySort } from '@/lib/wallet-activity';
+import { slotLabel } from '@/lib/withdrawal-admin';
 
 export type ChainEntryKind = 'deposit' | 'withdrawal' | 'in' | 'out';
 
@@ -24,7 +26,31 @@ export type ChainEntry = {
   address: string;
   /** A deposit that left the mempool before a block took it. */
   dropped: boolean;
+  /** A deposit of the wallet that the sidechain did not credit yet, with the slot and the name of the sidechain. */
+  arriving: { slot: number; name: string } | null;
 };
+
+/** The txid hex in the other byte order. */
+const flipped = (txid: string) => toHex(fromHex(txid).reverse());
+
+/** The deposits of the wallet that no row of txs credits yet, as rows. */
+function arrivingDeposits(deposits: SidechainDeposit[], txs: ChainWalletTx[]): ChainEntry[] {
+  const credited = new Set(txs.map((tx) => tx.txid));
+  return deposits
+    .filter((d) => d.droppedAt === '' && !credited.has(d.txid) && !credited.has(flipped(d.txid)))
+    .map((d) => ({
+      txid: d.txid,
+      kind: 'deposit',
+      sats: d.amountSats,
+      feeSats: d.feeSats,
+      time: d.createdAt ? new Date(d.createdAt) : null,
+      confirmations: d.confirmations,
+      confirmed: false,
+      address: d.destination,
+      dropped: false,
+      arriving: { slot: d.slot, name: slotLabel(d.slot, undefined) },
+    }));
+}
 
 /** The rows of a chain wallet, newest first. With no history the rows are the deposits of the wallet. */
 export function chainEntries({
@@ -43,9 +69,9 @@ export function chainEntries({
   blockTimes: Map<number, Date>;
   hasHistory: boolean;
 }): ChainEntry[] {
-  const byTxid = new Map(deposits.map((d) => [d.txid, d]));
+  const byTxid = new Map(deposits.flatMap((d) => [[d.txid, d] as const, [flipped(d.txid), d] as const]));
   const rows: ChainEntry[] = hasHistory
-    ? txs.map((tx, i) => {
+    ? [...arrivingDeposits(deposits, txs), ...txs.map((tx, i): ChainEntry => {
         const info = lookups[i] ?? null;
         const deposit = byTxid.get(tx.txid);
         const withdrawal = info?.kind === Kind.WITHDRAWAL || bundleTxids.has(tx.txid);
@@ -70,9 +96,10 @@ export function chainEntries({
           confirmed: tx.confirmed,
           address,
           dropped: false,
+          arriving: null,
         };
-      })
-    : deposits.map((d) => ({
+      })]
+    : deposits.map((d): ChainEntry => ({
         txid: d.txid,
         kind: 'deposit',
         sats: d.amountSats,
@@ -82,12 +109,16 @@ export function chainEntries({
         confirmed: d.confirmations > 0,
         address: d.destination,
         dropped: d.droppedAt !== '',
+        arriving: null,
       }));
   return rows.sort((a, b) => (b.time?.getTime() ?? Infinity) - (a.time?.getTime() ?? Infinity));
 }
 
 /** What the row did. l1 is the name of the mainchain. */
 export function chainEntryTitle(e: ChainEntry, l1: string): string {
+  if (e.arriving) {
+    return `Deposited to ${e.arriving.name}`;
+  }
   switch (e.kind) {
     case 'deposit':
       return `Deposit from ${l1}`;
@@ -115,6 +146,9 @@ export function chainEntryPending(e: ChainEntry): boolean {
 export function chainEntryDetail(e: ChainEntry, now: Date): string {
   if (e.dropped) {
     return 'Dropped';
+  }
+  if (e.arriving && (e.confirmations ?? 0) > 0) {
+    return `Waits for ${e.arriving.name}`;
   }
   if (!e.confirmed) {
     return 'Unconfirmed';
