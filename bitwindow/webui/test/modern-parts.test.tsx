@@ -115,6 +115,13 @@ describe('modern rows', () => {
 });
 
 describe('modern fields', () => {
+  it('focuses the field and selects its text', () => {
+    render(<Field label="Name" value="Regtest Wallet" onChange={() => {}} autoFocus="select" />);
+    const input = screen.getByLabelText('Name') as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 14]);
+  });
+
   it('edits a field and a select', () => {
     function Form() {
       const [text, setText] = useState('');

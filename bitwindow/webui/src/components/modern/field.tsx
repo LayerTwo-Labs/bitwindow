@@ -41,10 +41,13 @@ export function Labelled({
 }
 
 /** Focuses ref once after the first render when on is true. */
-function useAutoFocus(ref: RefObject<HTMLInputElement | HTMLTextAreaElement | null>, on: boolean) {
+function useAutoFocus(ref: RefObject<HTMLInputElement | HTMLTextAreaElement | null>, on: boolean | 'select') {
   useEffect(() => {
     if (on) {
       ref.current?.focus();
+    }
+    if (on === 'select') {
+      ref.current?.select();
     }
   }, [ref, on]);
 }
@@ -75,7 +78,8 @@ type FieldProps = {
   trailing?: ReactNode;
   disabled?: boolean;
   readOnly?: boolean;
-  autoFocus?: boolean;
+  /** 'select' also selects the text. */
+  autoFocus?: boolean | 'select';
   onSubmit?: () => void;
   inputMode?: InputHTMLAttributes<HTMLInputElement>['inputMode'];
   type?: 'text' | 'password';
