@@ -1,7 +1,7 @@
 'use client';
 
 import type { DescService } from '@bufbuild/protobuf';
-import { createClient, createRouterTransport, type Client, type Transport } from '@connectrpc/connect';
+import { createClient, type Client, type Transport } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -10,7 +10,7 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { gatewayUrl, publicMode } from '@/lib/mode';
 import { logout } from '@/lib/session';
 import { publicReadClient, webTransport } from '@/lib/wallet';
-import { browserNodeProcedures, browserNodeRoutes } from '@/lib/wallet/browser-node';
+import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { PublicSession } from '@/lib/wallet/public-session';
 import { publicNodeTransport } from '@/lib/wallet/public-transport';
 import { clearSession, readSession } from '@/lib/token';
@@ -35,7 +35,7 @@ function buildPublic(): { session: PublicSession; transports: Transports } {
     },
   });
   const node = publicNodeTransport({
-    wallet: createRouterTransport(browserNodeRoutes(session)),
+    wallet: browserNodeTransport(session),
     local: browserNodeProcedures,
     server,
   });

@@ -1,6 +1,14 @@
 import { create, type DescMethod, type DescService, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
-import { Code, ConnectError, type ConnectRouter, type ServiceImpl } from '@connectrpc/connect';
+import {
+  Code,
+  ConnectError,
+  type ConnectRouter,
+  createRouterTransport,
+  type Interceptor,
+  type ServiceImpl,
+  type Transport,
+} from '@connectrpc/connect';
 import {
   type BinaryStatusMsgSchema,
   type GetSyncStatusResponse,
@@ -52,6 +60,8 @@ export const browserNodeMethods = {
     'previewWalletFromEntropy',
     'generateWallet',
     'switchWallet',
+    'listSidechainDeposits',
+    'getSidechainDepositTotals',
   ]),
   orchestrator: served(OrchestratorService, ['getDatadirNetwork', 'getSidechainBalance', 'watchBinaries']),
   thunder: served(ThunderService, ['getBalance', 'getNewAddress', 'transfer', 'withdraw', 'listWalletTransactions']),
@@ -60,8 +70,6 @@ export const browserNodeMethods = {
     'setTransactionNote',
     'listAddressBook',
     'watchAddressBook',
-    'listSidechainDeposits',
-    'getSidechainDepositTotals',
     'createAddressBookEntry',
     'updateAddressBookEntry',
     'deleteAddressBookEntry',
@@ -454,14 +462,6 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         await session.switchWallet(req.walletId);
         return {};
       },
-    },
-    orchestrator: {
-      getDatadirNetwork: async () => {
-        const id = await session.walletNetwork();
-        return { selectedId: id, detectedId: id };
-      },
-      watchBinaries: async function* (_req, ctx) {
-        const titles = new Map(
       listSidechainDeposits: async (req) => {
         const { walletId } = open();
         notActive(req.walletId, walletId);
@@ -491,6 +491,14 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
           recentSats: sum(deposits.filter((d) => d.time === undefined || BigInt(d.time) >= req.sinceUnix)),
         };
       },
+    },
+    orchestrator: {
+      getDatadirNetwork: async () => {
+        const id = await session.walletNetwork();
+        return { selectedId: id, detectedId: id };
+      },
+      watchBinaries: async function* (_req, ctx) {
+        const titles = new Map(
           (await session.read.drivechain.listSidechains({}, { signal: ctx.signal })).sidechains.map((s) => [s.slot, s.title]),
         );
         for await (const frame of session.read.orchestrator.watchSyncStatus({}, { signal: ctx.signal })) {
@@ -634,8 +642,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
   };
 }
 
-/** Registers the services of `browserNode(session)` on a Connect router. */
-export function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => void {
+function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => void {
   const impl = browserNode(session);
   return (router) => {
     router.service(WalletManagerService, impl.walletManager);
@@ -644,4 +651,31 @@ export function browserNodeRoutes(session: PublicSession): (router: ConnectRoute
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
   };
+}
+
+async function* connectErrors<T>(messages: AsyncIterable<T>): AsyncIterable<T> {
+  try {
+    yield* messages;
+  } catch (err) {
+    throw ConnectError.from(err);
+  }
+}
+
+// The router sends a plain error as "internal error"; the pages show its message.
+const keepMessage: Interceptor = (next) => async (req) => {
+  try {
+    const res = await next(req);
+    return res.stream ? { ...res, message: connectErrors(res.message) } : res;
+  } catch (err) {
+    throw ConnectError.from(err);
+  }
+};
+
+/** The node services that the browser wallet of `session` answers, as a transport. Calls wait for the session start. */
+export function browserNodeTransport(session: PublicSession): Transport {
+  const afterStart: Interceptor = (next) => async (req) => {
+    await session.settled();
+    return next(req);
+  };
+  return createRouterTransport(browserNodeRoutes(session), { router: { interceptors: [keepMessage, afterStart] } });
 }
