@@ -301,8 +301,11 @@ type Utxo struct {
 	ThunderOutpoint *ThunderOutPoint `protobuf:"bytes,7,opt,name=thunder_outpoint,json=thunderOutpoint,proto3" json:"thunder_outpoint,omitempty"`
 	// Set for Truthcoin. A Truthcoin input spends this outpoint, not txid and vout.
 	TruthcoinOutpoint *TruthcoinOutPoint `protobuf:"bytes,8,opt,name=truthcoin_outpoint,json=truthcoinOutpoint,proto3" json:"truthcoin_outpoint,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Set for a Thunder or Truthcoin output with withdrawal content, such as the
+	// refund of an unsuccessful withdrawal. A spend hashes the input with it.
+	Withdrawal    *WithdrawalContent `protobuf:"bytes,9,opt,name=withdrawal,proto3" json:"withdrawal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Utxo) Reset() {
@@ -391,6 +394,67 @@ func (x *Utxo) GetTruthcoinOutpoint() *TruthcoinOutPoint {
 	return nil
 }
 
+func (x *Utxo) GetWithdrawal() *WithdrawalContent {
+	if x != nil {
+		return x.Withdrawal
+	}
+	return nil
+}
+
+// The L1 payout of a sidechain withdrawal output. value_sats of the Utxo
+// includes mainchain_fee_sats.
+type WithdrawalContent struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	MainchainAddress string                 `protobuf:"bytes,1,opt,name=mainchain_address,json=mainchainAddress,proto3" json:"mainchain_address,omitempty"`
+	MainchainFeeSats uint64                 `protobuf:"varint,2,opt,name=mainchain_fee_sats,json=mainchainFeeSats,proto3" json:"mainchain_fee_sats,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *WithdrawalContent) Reset() {
+	*x = WithdrawalContent{}
+	mi := &file_web_v1_chain_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawalContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawalContent) ProtoMessage() {}
+
+func (x *WithdrawalContent) ProtoReflect() protoreflect.Message {
+	mi := &file_web_v1_chain_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawalContent.ProtoReflect.Descriptor instead.
+func (*WithdrawalContent) Descriptor() ([]byte, []int) {
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WithdrawalContent) GetMainchainAddress() string {
+	if x != nil {
+		return x.MainchainAddress
+	}
+	return ""
+}
+
+func (x *WithdrawalContent) GetMainchainFeeSats() uint64 {
+	if x != nil {
+		return x.MainchainFeeSats
+	}
+	return 0
+}
+
 type ThunderOutPoint struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Kind:
@@ -406,7 +470,7 @@ type ThunderOutPoint struct {
 
 func (x *ThunderOutPoint) Reset() {
 	*x = ThunderOutPoint{}
-	mi := &file_web_v1_chain_proto_msgTypes[3]
+	mi := &file_web_v1_chain_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -418,7 +482,7 @@ func (x *ThunderOutPoint) String() string {
 func (*ThunderOutPoint) ProtoMessage() {}
 
 func (x *ThunderOutPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[3]
+	mi := &file_web_v1_chain_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -431,7 +495,7 @@ func (x *ThunderOutPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThunderOutPoint.ProtoReflect.Descriptor instead.
 func (*ThunderOutPoint) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{3}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ThunderOutPoint) GetKind() isThunderOutPoint_Kind {
@@ -524,7 +588,7 @@ type TruthcoinOutPoint struct {
 
 func (x *TruthcoinOutPoint) Reset() {
 	*x = TruthcoinOutPoint{}
-	mi := &file_web_v1_chain_proto_msgTypes[4]
+	mi := &file_web_v1_chain_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -536,7 +600,7 @@ func (x *TruthcoinOutPoint) String() string {
 func (*TruthcoinOutPoint) ProtoMessage() {}
 
 func (x *TruthcoinOutPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[4]
+	mi := &file_web_v1_chain_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -549,7 +613,7 @@ func (x *TruthcoinOutPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TruthcoinOutPoint.ProtoReflect.Descriptor instead.
 func (*TruthcoinOutPoint) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{4}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TruthcoinOutPoint) GetKind() isTruthcoinOutPoint_Kind {
@@ -656,7 +720,7 @@ type ChainState struct {
 
 func (x *ChainState) Reset() {
 	*x = ChainState{}
-	mi := &file_web_v1_chain_proto_msgTypes[5]
+	mi := &file_web_v1_chain_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -668,7 +732,7 @@ func (x *ChainState) String() string {
 func (*ChainState) ProtoMessage() {}
 
 func (x *ChainState) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[5]
+	mi := &file_web_v1_chain_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -681,7 +745,7 @@ func (x *ChainState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChainState.ProtoReflect.Descriptor instead.
 func (*ChainState) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{5}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ChainState) GetChain() Chain {
@@ -735,7 +799,7 @@ type WalletState struct {
 
 func (x *WalletState) Reset() {
 	*x = WalletState{}
-	mi := &file_web_v1_chain_proto_msgTypes[6]
+	mi := &file_web_v1_chain_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +811,7 @@ func (x *WalletState) String() string {
 func (*WalletState) ProtoMessage() {}
 
 func (x *WalletState) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[6]
+	mi := &file_web_v1_chain_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +824,7 @@ func (x *WalletState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WalletState.ProtoReflect.Descriptor instead.
 func (*WalletState) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{6}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WalletState) GetChains() []*ChainState {
@@ -792,7 +856,7 @@ type WalletTransaction struct {
 
 func (x *WalletTransaction) Reset() {
 	*x = WalletTransaction{}
-	mi := &file_web_v1_chain_proto_msgTypes[7]
+	mi := &file_web_v1_chain_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -804,7 +868,7 @@ func (x *WalletTransaction) String() string {
 func (*WalletTransaction) ProtoMessage() {}
 
 func (x *WalletTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[7]
+	mi := &file_web_v1_chain_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -817,7 +881,7 @@ func (x *WalletTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WalletTransaction.ProtoReflect.Descriptor instead.
 func (*WalletTransaction) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{7}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WalletTransaction) GetChain() Chain {
@@ -885,7 +949,7 @@ type GetWalletStateRequest struct {
 
 func (x *GetWalletStateRequest) Reset() {
 	*x = GetWalletStateRequest{}
-	mi := &file_web_v1_chain_proto_msgTypes[8]
+	mi := &file_web_v1_chain_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +961,7 @@ func (x *GetWalletStateRequest) String() string {
 func (*GetWalletStateRequest) ProtoMessage() {}
 
 func (x *GetWalletStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[8]
+	mi := &file_web_v1_chain_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +974,7 @@ func (x *GetWalletStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletStateRequest.ProtoReflect.Descriptor instead.
 func (*GetWalletStateRequest) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{8}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetWalletStateRequest) GetAddresses() []*Address {
@@ -929,7 +993,7 @@ type GetWalletStateResponse struct {
 
 func (x *GetWalletStateResponse) Reset() {
 	*x = GetWalletStateResponse{}
-	mi := &file_web_v1_chain_proto_msgTypes[9]
+	mi := &file_web_v1_chain_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -941,7 +1005,7 @@ func (x *GetWalletStateResponse) String() string {
 func (*GetWalletStateResponse) ProtoMessage() {}
 
 func (x *GetWalletStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[9]
+	mi := &file_web_v1_chain_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -954,7 +1018,7 @@ func (x *GetWalletStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletStateResponse.ProtoReflect.Descriptor instead.
 func (*GetWalletStateResponse) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{9}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetWalletStateResponse) GetState() *WalletState {
@@ -976,7 +1040,7 @@ type ListTransactionsRequest struct {
 
 func (x *ListTransactionsRequest) Reset() {
 	*x = ListTransactionsRequest{}
-	mi := &file_web_v1_chain_proto_msgTypes[10]
+	mi := &file_web_v1_chain_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +1052,7 @@ func (x *ListTransactionsRequest) String() string {
 func (*ListTransactionsRequest) ProtoMessage() {}
 
 func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[10]
+	mi := &file_web_v1_chain_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +1065,7 @@ func (x *ListTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{10}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListTransactionsRequest) GetAddresses() []*Address {
@@ -1036,7 +1100,7 @@ type ListTransactionsResponse struct {
 
 func (x *ListTransactionsResponse) Reset() {
 	*x = ListTransactionsResponse{}
-	mi := &file_web_v1_chain_proto_msgTypes[11]
+	mi := &file_web_v1_chain_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1048,7 +1112,7 @@ func (x *ListTransactionsResponse) String() string {
 func (*ListTransactionsResponse) ProtoMessage() {}
 
 func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[11]
+	mi := &file_web_v1_chain_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1061,7 +1125,7 @@ func (x *ListTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{11}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListTransactionsResponse) GetTransactions() []*WalletTransaction {
@@ -1089,7 +1153,7 @@ type GetTransactionsRequest struct {
 
 func (x *GetTransactionsRequest) Reset() {
 	*x = GetTransactionsRequest{}
-	mi := &file_web_v1_chain_proto_msgTypes[12]
+	mi := &file_web_v1_chain_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1165,7 @@ func (x *GetTransactionsRequest) String() string {
 func (*GetTransactionsRequest) ProtoMessage() {}
 
 func (x *GetTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[12]
+	mi := &file_web_v1_chain_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1178,7 @@ func (x *GetTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*GetTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{12}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetTransactionsRequest) GetChain() Chain {
@@ -1141,7 +1205,7 @@ type RawTransaction struct {
 
 func (x *RawTransaction) Reset() {
 	*x = RawTransaction{}
-	mi := &file_web_v1_chain_proto_msgTypes[13]
+	mi := &file_web_v1_chain_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1153,7 +1217,7 @@ func (x *RawTransaction) String() string {
 func (*RawTransaction) ProtoMessage() {}
 
 func (x *RawTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[13]
+	mi := &file_web_v1_chain_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,7 +1230,7 @@ func (x *RawTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RawTransaction.ProtoReflect.Descriptor instead.
 func (*RawTransaction) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{13}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RawTransaction) GetTxid() []byte {
@@ -1192,7 +1256,7 @@ type GetTransactionsResponse struct {
 
 func (x *GetTransactionsResponse) Reset() {
 	*x = GetTransactionsResponse{}
-	mi := &file_web_v1_chain_proto_msgTypes[14]
+	mi := &file_web_v1_chain_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1204,7 +1268,7 @@ func (x *GetTransactionsResponse) String() string {
 func (*GetTransactionsResponse) ProtoMessage() {}
 
 func (x *GetTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[14]
+	mi := &file_web_v1_chain_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1217,7 +1281,7 @@ func (x *GetTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*GetTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{14}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetTransactionsResponse) GetTransactions() []*RawTransaction {
@@ -1235,7 +1299,7 @@ type GetFeeEstimatesRequest struct {
 
 func (x *GetFeeEstimatesRequest) Reset() {
 	*x = GetFeeEstimatesRequest{}
-	mi := &file_web_v1_chain_proto_msgTypes[15]
+	mi := &file_web_v1_chain_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1247,7 +1311,7 @@ func (x *GetFeeEstimatesRequest) String() string {
 func (*GetFeeEstimatesRequest) ProtoMessage() {}
 
 func (x *GetFeeEstimatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[15]
+	mi := &file_web_v1_chain_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1260,7 +1324,7 @@ func (x *GetFeeEstimatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFeeEstimatesRequest.ProtoReflect.Descriptor instead.
 func (*GetFeeEstimatesRequest) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{15}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{16}
 }
 
 type FeeEstimate struct {
@@ -1274,7 +1338,7 @@ type FeeEstimate struct {
 
 func (x *FeeEstimate) Reset() {
 	*x = FeeEstimate{}
-	mi := &file_web_v1_chain_proto_msgTypes[16]
+	mi := &file_web_v1_chain_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1286,7 +1350,7 @@ func (x *FeeEstimate) String() string {
 func (*FeeEstimate) ProtoMessage() {}
 
 func (x *FeeEstimate) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[16]
+	mi := &file_web_v1_chain_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1299,7 +1363,7 @@ func (x *FeeEstimate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeeEstimate.ProtoReflect.Descriptor instead.
 func (*FeeEstimate) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{16}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FeeEstimate) GetTargetBlocks() uint32 {
@@ -1327,7 +1391,7 @@ type GetFeeEstimatesResponse struct {
 
 func (x *GetFeeEstimatesResponse) Reset() {
 	*x = GetFeeEstimatesResponse{}
-	mi := &file_web_v1_chain_proto_msgTypes[17]
+	mi := &file_web_v1_chain_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1403,7 @@ func (x *GetFeeEstimatesResponse) String() string {
 func (*GetFeeEstimatesResponse) ProtoMessage() {}
 
 func (x *GetFeeEstimatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[17]
+	mi := &file_web_v1_chain_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1416,7 @@ func (x *GetFeeEstimatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFeeEstimatesResponse.ProtoReflect.Descriptor instead.
 func (*GetFeeEstimatesResponse) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{17}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetFeeEstimatesResponse) GetEstimates() []*FeeEstimate {
@@ -1381,7 +1445,7 @@ type BroadcastRequest struct {
 
 func (x *BroadcastRequest) Reset() {
 	*x = BroadcastRequest{}
-	mi := &file_web_v1_chain_proto_msgTypes[18]
+	mi := &file_web_v1_chain_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1393,7 +1457,7 @@ func (x *BroadcastRequest) String() string {
 func (*BroadcastRequest) ProtoMessage() {}
 
 func (x *BroadcastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[18]
+	mi := &file_web_v1_chain_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1406,7 +1470,7 @@ func (x *BroadcastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BroadcastRequest.ProtoReflect.Descriptor instead.
 func (*BroadcastRequest) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{18}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *BroadcastRequest) GetChain() Chain {
@@ -1432,7 +1496,7 @@ type BroadcastResponse struct {
 
 func (x *BroadcastResponse) Reset() {
 	*x = BroadcastResponse{}
-	mi := &file_web_v1_chain_proto_msgTypes[19]
+	mi := &file_web_v1_chain_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1444,7 +1508,7 @@ func (x *BroadcastResponse) String() string {
 func (*BroadcastResponse) ProtoMessage() {}
 
 func (x *BroadcastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[19]
+	mi := &file_web_v1_chain_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1457,7 +1521,7 @@ func (x *BroadcastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BroadcastResponse.ProtoReflect.Descriptor instead.
 func (*BroadcastResponse) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{19}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BroadcastResponse) GetTxid() []byte {
@@ -1478,7 +1542,7 @@ type ThunderOutPoint_Ref struct {
 
 func (x *ThunderOutPoint_Ref) Reset() {
 	*x = ThunderOutPoint_Ref{}
-	mi := &file_web_v1_chain_proto_msgTypes[20]
+	mi := &file_web_v1_chain_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1490,7 +1554,7 @@ func (x *ThunderOutPoint_Ref) String() string {
 func (*ThunderOutPoint_Ref) ProtoMessage() {}
 
 func (x *ThunderOutPoint_Ref) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[20]
+	mi := &file_web_v1_chain_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1503,7 +1567,7 @@ func (x *ThunderOutPoint_Ref) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThunderOutPoint_Ref.ProtoReflect.Descriptor instead.
 func (*ThunderOutPoint_Ref) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{3, 0}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{4, 0}
 }
 
 func (x *ThunderOutPoint_Ref) GetTxid() []byte {
@@ -1532,7 +1596,7 @@ type ThunderOutPoint_UnsuccessfulWithdrawal struct {
 
 func (x *ThunderOutPoint_UnsuccessfulWithdrawal) Reset() {
 	*x = ThunderOutPoint_UnsuccessfulWithdrawal{}
-	mi := &file_web_v1_chain_proto_msgTypes[21]
+	mi := &file_web_v1_chain_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1544,7 +1608,7 @@ func (x *ThunderOutPoint_UnsuccessfulWithdrawal) String() string {
 func (*ThunderOutPoint_UnsuccessfulWithdrawal) ProtoMessage() {}
 
 func (x *ThunderOutPoint_UnsuccessfulWithdrawal) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[21]
+	mi := &file_web_v1_chain_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1557,7 +1621,7 @@ func (x *ThunderOutPoint_UnsuccessfulWithdrawal) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ThunderOutPoint_UnsuccessfulWithdrawal.ProtoReflect.Descriptor instead.
 func (*ThunderOutPoint_UnsuccessfulWithdrawal) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{3, 1}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{4, 1}
 }
 
 func (x *ThunderOutPoint_UnsuccessfulWithdrawal) GetM6Id() []byte {
@@ -1592,7 +1656,7 @@ type TruthcoinOutPoint_Ref struct {
 
 func (x *TruthcoinOutPoint_Ref) Reset() {
 	*x = TruthcoinOutPoint_Ref{}
-	mi := &file_web_v1_chain_proto_msgTypes[22]
+	mi := &file_web_v1_chain_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1668,7 @@ func (x *TruthcoinOutPoint_Ref) String() string {
 func (*TruthcoinOutPoint_Ref) ProtoMessage() {}
 
 func (x *TruthcoinOutPoint_Ref) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[22]
+	mi := &file_web_v1_chain_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1681,7 @@ func (x *TruthcoinOutPoint_Ref) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TruthcoinOutPoint_Ref.ProtoReflect.Descriptor instead.
 func (*TruthcoinOutPoint_Ref) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{4, 0}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{5, 0}
 }
 
 func (x *TruthcoinOutPoint_Ref) GetTxid() []byte {
@@ -1644,7 +1708,7 @@ type TruthcoinOutPoint_Payout struct {
 
 func (x *TruthcoinOutPoint_Payout) Reset() {
 	*x = TruthcoinOutPoint_Payout{}
-	mi := &file_web_v1_chain_proto_msgTypes[23]
+	mi := &file_web_v1_chain_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +1720,7 @@ func (x *TruthcoinOutPoint_Payout) String() string {
 func (*TruthcoinOutPoint_Payout) ProtoMessage() {}
 
 func (x *TruthcoinOutPoint_Payout) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[23]
+	mi := &file_web_v1_chain_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,7 +1733,7 @@ func (x *TruthcoinOutPoint_Payout) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TruthcoinOutPoint_Payout.ProtoReflect.Descriptor instead.
 func (*TruthcoinOutPoint_Payout) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{4, 1}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{5, 1}
 }
 
 func (x *TruthcoinOutPoint_Payout) GetHash() []byte {
@@ -1698,7 +1762,7 @@ type TruthcoinOutPoint_UnsuccessfulWithdrawal struct {
 
 func (x *TruthcoinOutPoint_UnsuccessfulWithdrawal) Reset() {
 	*x = TruthcoinOutPoint_UnsuccessfulWithdrawal{}
-	mi := &file_web_v1_chain_proto_msgTypes[24]
+	mi := &file_web_v1_chain_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1710,7 +1774,7 @@ func (x *TruthcoinOutPoint_UnsuccessfulWithdrawal) String() string {
 func (*TruthcoinOutPoint_UnsuccessfulWithdrawal) ProtoMessage() {}
 
 func (x *TruthcoinOutPoint_UnsuccessfulWithdrawal) ProtoReflect() protoreflect.Message {
-	mi := &file_web_v1_chain_proto_msgTypes[24]
+	mi := &file_web_v1_chain_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1723,7 +1787,7 @@ func (x *TruthcoinOutPoint_UnsuccessfulWithdrawal) ProtoReflect() protoreflect.M
 
 // Deprecated: Use TruthcoinOutPoint_UnsuccessfulWithdrawal.ProtoReflect.Descriptor instead.
 func (*TruthcoinOutPoint_UnsuccessfulWithdrawal) Descriptor() ([]byte, []int) {
-	return file_web_v1_chain_proto_rawDescGZIP(), []int{4, 2}
+	return file_web_v1_chain_proto_rawDescGZIP(), []int{5, 2}
 }
 
 func (x *TruthcoinOutPoint_UnsuccessfulWithdrawal) GetM6Id() []byte {
@@ -1759,7 +1823,7 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	"\x03Tip\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\rR\x06height\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\fR\x04hash\x12.\n" +
-	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\xcd\x02\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\x88\x03\n" +
 	"\x04Utxo\x12)\n" +
 	"\aaddress\x18\x01 \x01(\v2\x0f.web.v1.AddressR\aaddress\x12\x12\n" +
 	"\x04txid\x18\x02 \x01(\fR\x04txid\x12\x12\n" +
@@ -1770,8 +1834,14 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	"\n" +
 	"spent_txid\x18\x06 \x01(\fR\tspentTxid\x12B\n" +
 	"\x10thunder_outpoint\x18\a \x01(\v2\x17.web.v1.ThunderOutPointR\x0fthunderOutpoint\x12H\n" +
-	"\x12truthcoin_outpoint\x18\b \x01(\v2\x19.web.v1.TruthcoinOutPointR\x11truthcoinOutpointB\t\n" +
-	"\a_height\"\xba\x03\n" +
+	"\x12truthcoin_outpoint\x18\b \x01(\v2\x19.web.v1.TruthcoinOutPointR\x11truthcoinOutpoint\x129\n" +
+	"\n" +
+	"withdrawal\x18\t \x01(\v2\x19.web.v1.WithdrawalContentR\n" +
+	"withdrawalB\t\n" +
+	"\a_height\"w\n" +
+	"\x11WithdrawalContent\x124\n" +
+	"\x11mainchain_address\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x10mainchainAddress\x12,\n" +
+	"\x12mainchain_fee_sats\x18\x02 \x01(\x04R\x10mainchainFeeSats\"\xba\x03\n" +
 	"\x0fThunderOutPoint\x127\n" +
 	"\aregular\x18\x01 \x01(\v2\x1b.web.v1.ThunderOutPoint.RefH\x00R\aregular\x129\n" +
 	"\bcoinbase\x18\x02 \x01(\v2\x1b.web.v1.ThunderOutPoint.RefH\x00R\bcoinbase\x127\n" +
@@ -1904,84 +1974,86 @@ func file_web_v1_chain_proto_rawDescGZIP() []byte {
 }
 
 var file_web_v1_chain_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_web_v1_chain_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_web_v1_chain_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_web_v1_chain_proto_goTypes = []any{
 	(Chain)(0),                                       // 0: web.v1.Chain
 	(TruthcoinTxKind)(0),                             // 1: web.v1.TruthcoinTxKind
 	(*Address)(nil),                                  // 2: web.v1.Address
 	(*Tip)(nil),                                      // 3: web.v1.Tip
 	(*Utxo)(nil),                                     // 4: web.v1.Utxo
-	(*ThunderOutPoint)(nil),                          // 5: web.v1.ThunderOutPoint
-	(*TruthcoinOutPoint)(nil),                        // 6: web.v1.TruthcoinOutPoint
-	(*ChainState)(nil),                               // 7: web.v1.ChainState
-	(*WalletState)(nil),                              // 8: web.v1.WalletState
-	(*WalletTransaction)(nil),                        // 9: web.v1.WalletTransaction
-	(*GetWalletStateRequest)(nil),                    // 10: web.v1.GetWalletStateRequest
-	(*GetWalletStateResponse)(nil),                   // 11: web.v1.GetWalletStateResponse
-	(*ListTransactionsRequest)(nil),                  // 12: web.v1.ListTransactionsRequest
-	(*ListTransactionsResponse)(nil),                 // 13: web.v1.ListTransactionsResponse
-	(*GetTransactionsRequest)(nil),                   // 14: web.v1.GetTransactionsRequest
-	(*RawTransaction)(nil),                           // 15: web.v1.RawTransaction
-	(*GetTransactionsResponse)(nil),                  // 16: web.v1.GetTransactionsResponse
-	(*GetFeeEstimatesRequest)(nil),                   // 17: web.v1.GetFeeEstimatesRequest
-	(*FeeEstimate)(nil),                              // 18: web.v1.FeeEstimate
-	(*GetFeeEstimatesResponse)(nil),                  // 19: web.v1.GetFeeEstimatesResponse
-	(*BroadcastRequest)(nil),                         // 20: web.v1.BroadcastRequest
-	(*BroadcastResponse)(nil),                        // 21: web.v1.BroadcastResponse
-	(*ThunderOutPoint_Ref)(nil),                      // 22: web.v1.ThunderOutPoint.Ref
-	(*ThunderOutPoint_UnsuccessfulWithdrawal)(nil),   // 23: web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
-	(*TruthcoinOutPoint_Ref)(nil),                    // 24: web.v1.TruthcoinOutPoint.Ref
-	(*TruthcoinOutPoint_Payout)(nil),                 // 25: web.v1.TruthcoinOutPoint.Payout
-	(*TruthcoinOutPoint_UnsuccessfulWithdrawal)(nil), // 26: web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
-	(*timestamppb.Timestamp)(nil),                    // 27: google.protobuf.Timestamp
+	(*WithdrawalContent)(nil),                        // 5: web.v1.WithdrawalContent
+	(*ThunderOutPoint)(nil),                          // 6: web.v1.ThunderOutPoint
+	(*TruthcoinOutPoint)(nil),                        // 7: web.v1.TruthcoinOutPoint
+	(*ChainState)(nil),                               // 8: web.v1.ChainState
+	(*WalletState)(nil),                              // 9: web.v1.WalletState
+	(*WalletTransaction)(nil),                        // 10: web.v1.WalletTransaction
+	(*GetWalletStateRequest)(nil),                    // 11: web.v1.GetWalletStateRequest
+	(*GetWalletStateResponse)(nil),                   // 12: web.v1.GetWalletStateResponse
+	(*ListTransactionsRequest)(nil),                  // 13: web.v1.ListTransactionsRequest
+	(*ListTransactionsResponse)(nil),                 // 14: web.v1.ListTransactionsResponse
+	(*GetTransactionsRequest)(nil),                   // 15: web.v1.GetTransactionsRequest
+	(*RawTransaction)(nil),                           // 16: web.v1.RawTransaction
+	(*GetTransactionsResponse)(nil),                  // 17: web.v1.GetTransactionsResponse
+	(*GetFeeEstimatesRequest)(nil),                   // 18: web.v1.GetFeeEstimatesRequest
+	(*FeeEstimate)(nil),                              // 19: web.v1.FeeEstimate
+	(*GetFeeEstimatesResponse)(nil),                  // 20: web.v1.GetFeeEstimatesResponse
+	(*BroadcastRequest)(nil),                         // 21: web.v1.BroadcastRequest
+	(*BroadcastResponse)(nil),                        // 22: web.v1.BroadcastResponse
+	(*ThunderOutPoint_Ref)(nil),                      // 23: web.v1.ThunderOutPoint.Ref
+	(*ThunderOutPoint_UnsuccessfulWithdrawal)(nil),   // 24: web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
+	(*TruthcoinOutPoint_Ref)(nil),                    // 25: web.v1.TruthcoinOutPoint.Ref
+	(*TruthcoinOutPoint_Payout)(nil),                 // 26: web.v1.TruthcoinOutPoint.Payout
+	(*TruthcoinOutPoint_UnsuccessfulWithdrawal)(nil), // 27: web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
+	(*timestamppb.Timestamp)(nil),                    // 28: google.protobuf.Timestamp
 }
 var file_web_v1_chain_proto_depIdxs = []int32{
 	0,  // 0: web.v1.Address.chain:type_name -> web.v1.Chain
-	27, // 1: web.v1.Tip.time:type_name -> google.protobuf.Timestamp
+	28, // 1: web.v1.Tip.time:type_name -> google.protobuf.Timestamp
 	2,  // 2: web.v1.Utxo.address:type_name -> web.v1.Address
-	5,  // 3: web.v1.Utxo.thunder_outpoint:type_name -> web.v1.ThunderOutPoint
-	6,  // 4: web.v1.Utxo.truthcoin_outpoint:type_name -> web.v1.TruthcoinOutPoint
-	22, // 5: web.v1.ThunderOutPoint.regular:type_name -> web.v1.ThunderOutPoint.Ref
-	22, // 6: web.v1.ThunderOutPoint.coinbase:type_name -> web.v1.ThunderOutPoint.Ref
-	22, // 7: web.v1.ThunderOutPoint.deposit:type_name -> web.v1.ThunderOutPoint.Ref
-	23, // 8: web.v1.ThunderOutPoint.unsuccessful_withdrawal:type_name -> web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
-	24, // 9: web.v1.TruthcoinOutPoint.regular:type_name -> web.v1.TruthcoinOutPoint.Ref
-	24, // 10: web.v1.TruthcoinOutPoint.coinbase:type_name -> web.v1.TruthcoinOutPoint.Ref
-	24, // 11: web.v1.TruthcoinOutPoint.deposit:type_name -> web.v1.TruthcoinOutPoint.Ref
-	25, // 12: web.v1.TruthcoinOutPoint.payout:type_name -> web.v1.TruthcoinOutPoint.Payout
-	26, // 13: web.v1.TruthcoinOutPoint.unsuccessful_withdrawal:type_name -> web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
-	0,  // 14: web.v1.ChainState.chain:type_name -> web.v1.Chain
-	4,  // 15: web.v1.ChainState.utxos:type_name -> web.v1.Utxo
-	2,  // 16: web.v1.ChainState.used_addresses:type_name -> web.v1.Address
-	3,  // 17: web.v1.ChainState.tip:type_name -> web.v1.Tip
-	7,  // 18: web.v1.WalletState.chains:type_name -> web.v1.ChainState
-	0,  // 19: web.v1.WalletTransaction.chain:type_name -> web.v1.Chain
-	27, // 20: web.v1.WalletTransaction.time:type_name -> google.protobuf.Timestamp
-	1,  // 21: web.v1.WalletTransaction.truthcoin_kind:type_name -> web.v1.TruthcoinTxKind
-	2,  // 22: web.v1.GetWalletStateRequest.addresses:type_name -> web.v1.Address
-	8,  // 23: web.v1.GetWalletStateResponse.state:type_name -> web.v1.WalletState
-	2,  // 24: web.v1.ListTransactionsRequest.addresses:type_name -> web.v1.Address
-	9,  // 25: web.v1.ListTransactionsResponse.transactions:type_name -> web.v1.WalletTransaction
-	0,  // 26: web.v1.GetTransactionsRequest.chain:type_name -> web.v1.Chain
-	15, // 27: web.v1.GetTransactionsResponse.transactions:type_name -> web.v1.RawTransaction
-	18, // 28: web.v1.GetFeeEstimatesResponse.estimates:type_name -> web.v1.FeeEstimate
-	3,  // 29: web.v1.GetFeeEstimatesResponse.tip:type_name -> web.v1.Tip
-	0,  // 30: web.v1.BroadcastRequest.chain:type_name -> web.v1.Chain
-	10, // 31: web.v1.ChainService.GetWalletState:input_type -> web.v1.GetWalletStateRequest
-	12, // 32: web.v1.ChainService.ListTransactions:input_type -> web.v1.ListTransactionsRequest
-	14, // 33: web.v1.ChainService.GetTransactions:input_type -> web.v1.GetTransactionsRequest
-	17, // 34: web.v1.ChainService.GetFeeEstimates:input_type -> web.v1.GetFeeEstimatesRequest
-	20, // 35: web.v1.ChainService.Broadcast:input_type -> web.v1.BroadcastRequest
-	11, // 36: web.v1.ChainService.GetWalletState:output_type -> web.v1.GetWalletStateResponse
-	13, // 37: web.v1.ChainService.ListTransactions:output_type -> web.v1.ListTransactionsResponse
-	16, // 38: web.v1.ChainService.GetTransactions:output_type -> web.v1.GetTransactionsResponse
-	19, // 39: web.v1.ChainService.GetFeeEstimates:output_type -> web.v1.GetFeeEstimatesResponse
-	21, // 40: web.v1.ChainService.Broadcast:output_type -> web.v1.BroadcastResponse
-	36, // [36:41] is the sub-list for method output_type
-	31, // [31:36] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	6,  // 3: web.v1.Utxo.thunder_outpoint:type_name -> web.v1.ThunderOutPoint
+	7,  // 4: web.v1.Utxo.truthcoin_outpoint:type_name -> web.v1.TruthcoinOutPoint
+	5,  // 5: web.v1.Utxo.withdrawal:type_name -> web.v1.WithdrawalContent
+	23, // 6: web.v1.ThunderOutPoint.regular:type_name -> web.v1.ThunderOutPoint.Ref
+	23, // 7: web.v1.ThunderOutPoint.coinbase:type_name -> web.v1.ThunderOutPoint.Ref
+	23, // 8: web.v1.ThunderOutPoint.deposit:type_name -> web.v1.ThunderOutPoint.Ref
+	24, // 9: web.v1.ThunderOutPoint.unsuccessful_withdrawal:type_name -> web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
+	25, // 10: web.v1.TruthcoinOutPoint.regular:type_name -> web.v1.TruthcoinOutPoint.Ref
+	25, // 11: web.v1.TruthcoinOutPoint.coinbase:type_name -> web.v1.TruthcoinOutPoint.Ref
+	25, // 12: web.v1.TruthcoinOutPoint.deposit:type_name -> web.v1.TruthcoinOutPoint.Ref
+	26, // 13: web.v1.TruthcoinOutPoint.payout:type_name -> web.v1.TruthcoinOutPoint.Payout
+	27, // 14: web.v1.TruthcoinOutPoint.unsuccessful_withdrawal:type_name -> web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
+	0,  // 15: web.v1.ChainState.chain:type_name -> web.v1.Chain
+	4,  // 16: web.v1.ChainState.utxos:type_name -> web.v1.Utxo
+	2,  // 17: web.v1.ChainState.used_addresses:type_name -> web.v1.Address
+	3,  // 18: web.v1.ChainState.tip:type_name -> web.v1.Tip
+	8,  // 19: web.v1.WalletState.chains:type_name -> web.v1.ChainState
+	0,  // 20: web.v1.WalletTransaction.chain:type_name -> web.v1.Chain
+	28, // 21: web.v1.WalletTransaction.time:type_name -> google.protobuf.Timestamp
+	1,  // 22: web.v1.WalletTransaction.truthcoin_kind:type_name -> web.v1.TruthcoinTxKind
+	2,  // 23: web.v1.GetWalletStateRequest.addresses:type_name -> web.v1.Address
+	9,  // 24: web.v1.GetWalletStateResponse.state:type_name -> web.v1.WalletState
+	2,  // 25: web.v1.ListTransactionsRequest.addresses:type_name -> web.v1.Address
+	10, // 26: web.v1.ListTransactionsResponse.transactions:type_name -> web.v1.WalletTransaction
+	0,  // 27: web.v1.GetTransactionsRequest.chain:type_name -> web.v1.Chain
+	16, // 28: web.v1.GetTransactionsResponse.transactions:type_name -> web.v1.RawTransaction
+	19, // 29: web.v1.GetFeeEstimatesResponse.estimates:type_name -> web.v1.FeeEstimate
+	3,  // 30: web.v1.GetFeeEstimatesResponse.tip:type_name -> web.v1.Tip
+	0,  // 31: web.v1.BroadcastRequest.chain:type_name -> web.v1.Chain
+	11, // 32: web.v1.ChainService.GetWalletState:input_type -> web.v1.GetWalletStateRequest
+	13, // 33: web.v1.ChainService.ListTransactions:input_type -> web.v1.ListTransactionsRequest
+	15, // 34: web.v1.ChainService.GetTransactions:input_type -> web.v1.GetTransactionsRequest
+	18, // 35: web.v1.ChainService.GetFeeEstimates:input_type -> web.v1.GetFeeEstimatesRequest
+	21, // 36: web.v1.ChainService.Broadcast:input_type -> web.v1.BroadcastRequest
+	12, // 37: web.v1.ChainService.GetWalletState:output_type -> web.v1.GetWalletStateResponse
+	14, // 38: web.v1.ChainService.ListTransactions:output_type -> web.v1.ListTransactionsResponse
+	17, // 39: web.v1.ChainService.GetTransactions:output_type -> web.v1.GetTransactionsResponse
+	20, // 40: web.v1.ChainService.GetFeeEstimates:output_type -> web.v1.GetFeeEstimatesResponse
+	22, // 41: web.v1.ChainService.Broadcast:output_type -> web.v1.BroadcastResponse
+	37, // [37:42] is the sub-list for method output_type
+	32, // [32:37] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_web_v1_chain_proto_init() }
@@ -1990,27 +2062,27 @@ func file_web_v1_chain_proto_init() {
 		return
 	}
 	file_web_v1_chain_proto_msgTypes[2].OneofWrappers = []any{}
-	file_web_v1_chain_proto_msgTypes[3].OneofWrappers = []any{
+	file_web_v1_chain_proto_msgTypes[4].OneofWrappers = []any{
 		(*ThunderOutPoint_Regular)(nil),
 		(*ThunderOutPoint_Coinbase)(nil),
 		(*ThunderOutPoint_Deposit)(nil),
 		(*ThunderOutPoint_UnsuccessfulWithdrawal_)(nil),
 	}
-	file_web_v1_chain_proto_msgTypes[4].OneofWrappers = []any{
+	file_web_v1_chain_proto_msgTypes[5].OneofWrappers = []any{
 		(*TruthcoinOutPoint_Regular)(nil),
 		(*TruthcoinOutPoint_Coinbase)(nil),
 		(*TruthcoinOutPoint_Deposit)(nil),
 		(*TruthcoinOutPoint_Payout_)(nil),
 		(*TruthcoinOutPoint_UnsuccessfulWithdrawal_)(nil),
 	}
-	file_web_v1_chain_proto_msgTypes[7].OneofWrappers = []any{}
+	file_web_v1_chain_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_v1_chain_proto_rawDesc), len(file_web_v1_chain_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
