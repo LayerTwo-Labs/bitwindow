@@ -147,7 +147,7 @@ export function Field({
             spellCheck={false}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onSubmit ? (e) => e.key === 'Enter' && onSubmit() : undefined}
-            className={text}
+            className={cx(text, 'text-ellipsis')}
           />
         )}
         {trailing}
