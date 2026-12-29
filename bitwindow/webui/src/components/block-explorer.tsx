@@ -300,7 +300,7 @@ function TransactionRow({ txid, blockHash, onClick }: { txid: string; blockHash:
     <Row
       icon="arrowRightLeft"
       title={shortId(txid)}
-      subtitle={tx ? `${count(tx.inputs.length, 'input')} · ${count(tx.outputs.length, 'output')}` : decoded.error ? errorText(decoded.error) : ' '}
+      subtitle={tx ? `${count(tx.inputs.length, 'input')} · ${count(tx.outputs.length, 'output')}` : decoded.error ? 'Not read' : ' '}
       trailing={tx ? <CoinAmount sats={total} /> : undefined}
       chevron={tx !== undefined}
       onClick={onClick}
