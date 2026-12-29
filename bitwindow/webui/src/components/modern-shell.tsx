@@ -441,7 +441,7 @@ export function TabBar({
       key={id}
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={cx(tabClass, active ? 'bg-canvas font-semibold' : 'font-medium')}
+      className={cx(tabClass, active && 'bg-canvas font-semibold')}
     >
       <Icon size={20} />
       <span className="truncate px-0.5">{label}</span>
