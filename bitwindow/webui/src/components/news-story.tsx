@@ -199,7 +199,7 @@ function Story({
         )
       }
     >
-      <h3 className="line-clamp-[8] text-[22px] leading-[1.25] break-words select-text">{story.headline}</h3>
+      <h3 className="text-[22px] leading-[1.25] break-words select-text">{story.headline}</h3>
       <p className="mt-1 line-clamp-3 text-[14px] leading-[1.25] text-ink-2">
         {storyMeta(story, topicName, storyTime(story, formatTime))}
       </p>
