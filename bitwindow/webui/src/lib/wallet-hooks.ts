@@ -1,7 +1,7 @@
 'use client';
 
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { publicMode } from '@/lib/mode';
 import { keys } from '@/lib/queries';
 import { useNodeTransports, usePublicSession } from '@/lib/rpc';
@@ -40,21 +40,6 @@ function useBrowserWallet(): WalletResult {
  * Undefined while it connects.
  */
 export const useWallet: () => WalletResult = publicMode ? useBrowserWallet : useNodeWallet;
-
-/** Reads the sidechain wallet again at each change of the browser wallet, such as a new Thunder block or transaction. */
-export function useBrowserWalletRefresh() {
-  const session = usePublicSession();
-  const queryClient = useQueryClient();
-  useEffect(
-    () =>
-      session.subscribeWallet((err) => {
-        if (!err) {
-          void queryClient.invalidateQueries({ queryKey: keys.chain('thunder') });
-        }
-      }),
-    [session, queryClient],
-  );
-}
 
 /** The balance of the wallet on chain. */
 export function useWalletBalance(chain: ChainId) {
