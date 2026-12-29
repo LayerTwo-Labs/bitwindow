@@ -1,10 +1,10 @@
 import { create } from '@bufbuild/protobuf';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GetBitcoinConfigResponseSchema } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
-import { BinaryType, DeletionType, GetSnapshotStatusResponseSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { BinaryType, ChainSyncSchema, DeletionType, GetSnapshotStatusResponseSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletMetadataSchema, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { appearanceKey, parseAppearance, readAppearance, storeAppearance } from '@/lib/appearance';
-import { remoteEnforcerEditable, softForks } from '@/lib/overview';
+import { remoteEnforcerEditable, softForkStatus, softForks } from '@/lib/overview';
 import {
   activeWalletNeedsCore,
   dataDirDescription,
@@ -101,11 +101,22 @@ describe('network', () => {
 });
 
 describe('soft forks', () => {
+  it('counts BIP300+301 as enforced by a remote enforcer that serves the node', () => {
+    const remote = { full: false, remoteEnforcerAvailable: true };
+    const synced = create(ChainSyncSchema, { blocks: 300, headers: 300 });
+    expect(softForkStatus(softForks[0], remote, undefined, synced)).toEqual({
+      label: 'Enforcing',
+      detail: 'Remote enforcer · block 300',
+      tone: 'success',
+    });
+  });
+
   it('lets the user edit the remote enforcer only for BIP300+301 in light mode', () => {
     const [bip300, coming] = softForks;
     expect(remoteEnforcerEditable(bip300, false)).toBe(true);
     expect(remoteEnforcerEditable(bip300, true)).toBe(false);
     expect(remoteEnforcerEditable(coming, false)).toBe(false);
+    expect(remoteEnforcerEditable(bip300, false, 'public')).toBe(false);
   });
 });
 
