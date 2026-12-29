@@ -47,6 +47,7 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
+import { useShellLocked } from '@/lib/shell-lock';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
 
@@ -124,6 +125,7 @@ export function ModernLayout({
   const place = navPlace(path, chainName, params.get(path === '/chain' ? 'tab' : 'view'));
   const phone = usePhone();
   const full = coversWindow(pushedPage(path, params.get('view')), phone);
+  const locked = useShellLocked();
   useTrackHistory(path);
   const network = useNetwork();
   const sidechains = sidechainsOnNetwork(network.id);
@@ -141,14 +143,15 @@ export function ModernLayout({
   );
   return (
     <div className="flex h-dvh overflow-hidden bg-canvas">
-      {!phone && !full && <SideNav place={place} binaries={binaries} sidechains={sidechains} />}
+      {!phone && !full && <SideNav place={place} binaries={binaries} sidechains={sidechains} locked={locked} />}
       <div className="mx-auto flex w-full max-w-[1584px] min-w-0 flex-1 flex-col">
-        {full ? (
+        {full || (phone && locked) ? (
           phone && <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
         ) : phone ? (
           <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={() => setPicker(true)} />
         ) : (
           <TopBar
+            locked={locked}
             state={state}
             wallet={walletMenu}
             nodeOpen={node}
@@ -171,7 +174,7 @@ export function ModernLayout({
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent" />
           )}
         </div>
-        {phone && !full && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
+        {phone && !full && !locked && <TabBar place={place} sidechains={sidechains} onSearch={() => setSearch(true)} />}
       </div>
       {search && <SearchDialog entries={entries} onClose={() => setSearch(false)} />}
       {picker && (

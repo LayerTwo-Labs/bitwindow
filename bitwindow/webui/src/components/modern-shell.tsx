@@ -172,10 +172,13 @@ export function SideNav({
   place,
   binaries,
   sidechains,
+  locked = false,
 }: {
   place: NavPlace;
   binaries: BinaryStatusMsg[] | null;
   sidechains: boolean;
+  /** Greys the links and turns them off. */
+  locked?: boolean;
 }) {
   const network = useNetwork();
   const slots = useSlots().data;
@@ -197,7 +200,11 @@ export function SideNav({
   return (
     <nav
       aria-label="Chains"
-      className="flex w-[232px] shrink-0 flex-col overflow-y-auto border-r border-sunken bg-canvas px-3 py-4"
+      inert={locked}
+      className={cx(
+        'flex w-[232px] shrink-0 flex-col overflow-y-auto border-r border-sunken bg-canvas px-3 py-4',
+        locked && '*:opacity-40',
+      )}
     >
       <NavChain
         href="/"
@@ -365,12 +372,15 @@ export function NodeColumn({ onClose }: { onClose: () => void }) {
 
 /** The bar over a desktop page: Search at the left, the node, notifications, settings and the wallet at the right. */
 export function TopBar({
+  locked = false,
   state,
   wallet,
   nodeOpen,
   onNode,
   onSearch,
 }: {
+  /** Greys the bar and turns it off. */
+  locked?: boolean;
   state: NodeState;
   wallet: ReactNode;
   nodeOpen: boolean;
@@ -379,7 +389,7 @@ export function TopBar({
 }) {
   const router = useRouter();
   return (
-    <header className="flex h-[76px] shrink-0 items-center gap-4 px-6">
+    <header inert={locked} className={cx('flex h-[76px] shrink-0 items-center gap-4 px-6', locked && 'opacity-40')}>
       <div className="flex min-w-0 flex-1">
         <SearchField onClick={onSearch} />
       </div>

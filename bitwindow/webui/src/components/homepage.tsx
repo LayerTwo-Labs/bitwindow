@@ -55,6 +55,7 @@ import { usePhone } from '@/lib/phone';
 import { formatUsd } from '@/lib/price';
 import { useNetwork, useWallets } from '@/lib/queries';
 import quotes from '@/lib/quotes.json';
+import { useLockShell } from '@/lib/shell-lock';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
 import { useMoney } from '@/lib/unit';
@@ -623,6 +624,7 @@ export function Home({ panel }: { panel?: ReactNode }) {
   const receipts = useWalletPanels(activity.entries, activity.walletId);
   const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
   const [library, setLibrary] = useState(false);
+  useLockShell(draft !== null);
   const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
   const widgets = draft ?? saved;
   const open: typeof state.panels.show = (render, phonePage) => {
