@@ -24,7 +24,7 @@ import { useExplorer } from '@/lib/core-network';
 import { formatTime, groupThousands, shortId } from '@/lib/format';
 import { paymentInMode } from '@/lib/mode';
 import { commentThread, parseSats, reactionEmoji, storyKey, storyMeta, storyTime, topicLabel, webLink } from '@/lib/news';
-import { overviewKeys, useNews } from '@/lib/overview-queries';
+import { commentsQuery, overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { useMoney } from '@/lib/unit';
 
@@ -124,12 +124,9 @@ function Story({
   const explorer = useExplorer();
   const canComment = story.itemId !== '';
   const canPay = canComment && paymentInMode('news');
-  const commentsKey = [...overviewKeys.comments, story.itemId];
-  const comments = useQuery({
-    queryKey: commentsKey,
-    queryFn: () => misc.listComments({ itemId: story.itemId }),
-    enabled: canComment,
-  });
+  const read = commentsQuery(misc, story.itemId);
+  const commentsKey = read.queryKey;
+  const comments = useQuery({ ...read, enabled: canComment });
   const thread = commentThread(story.itemId, comments.data?.comments ?? []);
   const loadError = comments.error ? errorText(comments.error) : comments.data?.indexerError || null;
   const reload = () => queryClient.invalidateQueries({ queryKey: commentsKey });
