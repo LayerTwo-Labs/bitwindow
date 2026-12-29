@@ -134,6 +134,14 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   await noOverflow(page);
 
+  await tabBar(page).getByRole('link', { name: 'More', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${href.replace('?', '\\?')}&tab=more$`));
+  await expectActive(page, 'More');
+  await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Parent Chain' }).getByRole('button', { name: 'Withdrawal Explorer' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Node' }).getByRole('button', { name: /^Stop / })).toBeVisible();
+  await noOverflow(page);
+
   await button.click();
   await expect(sheet.locator('a[aria-current=page]')).toHaveAttribute('href', href);
   await sheet.getByRole('link').first().click();

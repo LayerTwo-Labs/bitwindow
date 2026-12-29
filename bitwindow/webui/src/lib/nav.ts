@@ -11,11 +11,9 @@ export type ShellPage = 'home' | 'activity' | 'more';
 
 export type NavLink = { id: ShellPage; label: string; href: string };
 
-const chainsWithMore = ['truthcoin'];
-
-/** The More page of a sidechain: its own when it has pages of its own, else the More page of L1. */
+/** The More page of a sidechain. */
 export function chainMorePath(chain: string): string {
-  return chainsWithMore.includes(chain) ? `${chainPath(chain)}&tab=more` : morePath;
+  return `${chainPath(chain)}&tab=more`;
 }
 
 /** The Activity page of a sidechain. */
@@ -54,11 +52,8 @@ export function navPlace(path: string, chainName: string, view: string | null): 
   if (path === '/chain' && view === 'activity') {
     return { chain: chainName, drivechain: false, page: 'activity' };
   }
-  if (path === '/chain' && view === 'withdrawals') {
-    return { chain: chainName, drivechain: false, page: 'more' };
-  }
   if (path === '/chain') {
-    const more = view !== null && chainsWithMore.includes(chainName);
+    const more = view === 'more' || view === 'withdrawals' || (view !== null && chainName === 'truthcoin');
     return { chain: chainName, drivechain: false, page: more ? 'more' : 'home' };
   }
   if (path === drivechainPath && view === 'starters') {

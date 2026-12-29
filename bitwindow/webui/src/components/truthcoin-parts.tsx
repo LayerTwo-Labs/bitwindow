@@ -1,6 +1,13 @@
 'use client';
 
-import type { Dimension, Market } from '@/lib/truthcoin';
+import { useRouter } from 'next/navigation';
+import { type Dimension, type Market, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
+
+/** Opens a Truthcoin page. */
+export function useTruthcoinOpen(): (tab: TruthcoinTab) => void {
+  const router = useRouter();
+  return (tab) => router.push(truthcoinPath(tab));
+}
 
 /** The scale of a market with one scaled decision, else null. */
 export function marketScale(market: Market | null | undefined): Dimension | null {

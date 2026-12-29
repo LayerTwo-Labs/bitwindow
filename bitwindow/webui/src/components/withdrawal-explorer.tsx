@@ -54,7 +54,7 @@ function otherOrder(m6id: string): string {
 }
 
 /** The bundle that the chain proposes next, with the withdrawals it collects. */
-function useNextBundle(chain: string) {
+export function useNextBundle(chain: string) {
   const explorer = useClient(ExplorerService);
   return useQuery({
     queryKey: [...keys.chain(chain), 'nextBundle'],

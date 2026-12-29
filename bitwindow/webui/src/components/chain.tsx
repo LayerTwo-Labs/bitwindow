@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { AllChainsCard } from '@/components/all-chains';
+import { ChainMorePage } from '@/components/chain-more';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
 import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
@@ -28,7 +29,7 @@ import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
-import { TruthcoinMore, useTruthcoinOpen } from '@/components/truthcoin-more';
+import { useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { Portfolio } from '@/components/truthcoin-portfolio';
 import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
@@ -68,6 +69,9 @@ export function ChainPage() {
   if (params.get('tab') === 'activity') {
     return <ChainActivityPage key={name} name={name} />;
   }
+  if (params.get('tab') === 'more') {
+    return <ChainMorePage key={name} name={name} />;
+  }
   if (params.get('tab') === 'withdrawals') {
     return <WithdrawalExplorerPage key={name} chain={name} view={parseWithdrawalView(params.get('view'))} />;
   }
@@ -96,9 +100,6 @@ function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market:
   }
   if (tab === 'channels') {
     return <Channels />;
-  }
-  if (tab === 'more') {
-    return <TruthcoinMore />;
   }
   if (tab === 'simulator') {
     return <TruthcoinSimulatorPage />;

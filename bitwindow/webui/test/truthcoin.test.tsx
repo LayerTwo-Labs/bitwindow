@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChainMorePage } from '@/components/chain-more';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
-import { TruthcoinMore } from '@/components/truthcoin-more';
 import { Portfolio } from '@/components/truthcoin-portfolio';
 import { SendVotecoinPanel } from '@/components/truthcoin-voting';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -123,19 +123,19 @@ async function confirm(title: string, fail = false) {
 
 function Running({ running, children }: { running: boolean; children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  useState(() => queryClient.setQueryData(keys.binaries, [create(BinaryStatusMsgSchema, { name: 'truthcoin', running })]));
+  useState(() => queryClient.setQueryData(keys.binaries, [create(BinaryStatusMsgSchema, { name: 'truthcoin', running, connected: running, slot: 13 })]));
   return children;
 }
 
-describe('TruthcoinMore', () => {
+describe('the Truthcoin More page', () => {
   it('lists the Truthcoin pages and opens one', async () => {
     renderWith(
       <Running running>
-        <TruthcoinMore />
+        <ChainMorePage name="truthcoin" />
       </Running>,
     );
     const group = await screen.findByRole('region', { name: 'Truthcoin' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Markets', 'Portfolio', 'Voting', 'Channels']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Markets', 'Portfolio', 'Voting', 'Channels', 'Console']);
     fireEvent.click(within(group).getByRole('button', { name: 'Voting' }));
     expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=voting');
   });
@@ -143,7 +143,7 @@ describe('TruthcoinMore', () => {
   it('opens no page while the node is stopped', async () => {
     renderWith(
       <Running running={false}>
-        <TruthcoinMore />
+        <ChainMorePage name="truthcoin" />
       </Running>,
     );
     const group = await screen.findByRole('region', { name: 'Truthcoin' });
