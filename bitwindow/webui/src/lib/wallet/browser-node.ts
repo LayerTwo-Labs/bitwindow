@@ -67,6 +67,7 @@ export const browserNodeMethods = {
     'validateMnemonic',
     'previewWalletFromEntropy',
     'generateWallet',
+    'createElectrumWallet',
     'switchWallet',
     'listSidechainDeposits',
     'getSidechainDepositTotals',
@@ -274,6 +275,13 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
   const wallet = () => open().wallet;
   const put = (init: ItemInit, id?: string) =>
     open().vault.putUserData(create(UserDataItemSchema, { item: init }), { id, walletId: open().walletId });
+  const addSeedWallet = async (req: { name: string; customMnemonic: string; passphrase: string }) => {
+    if (req.customMnemonic === '') {
+      unsupported('a wallet with no seed phrase');
+    }
+    await session.addWallet({ name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
+    return { walletId: open().walletId };
+  };
 
   const bookIds = new Map<string, bigint>();
   const bookChanged = new Set<() => void>();
@@ -496,13 +504,8 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         const entropy = await previewEntropy(req.sourceText, req.wordCount);
         return { entropyHex: toHex(entropy), mnemonic: mnemonicFromEntropy(entropy) };
       },
-      generateWallet: async (req) => {
-        if (req.customMnemonic === '') {
-          unsupported('a wallet with no seed phrase');
-        }
-        await session.addWallet({ name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
-        return { walletId: open().walletId };
-      },
+      generateWallet: addSeedWallet,
+      createElectrumWallet: addSeedWallet,
       getFaucet: async () => {
         const { available, amountBtc } = await session.faucet.getFaucet({});
         return { available, amountBtc };

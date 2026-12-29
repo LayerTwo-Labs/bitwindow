@@ -1,11 +1,12 @@
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
+import { createWalletFromSeed } from '@/lib/wallet-setup';
 // @vitest-environment node
 
 import { readFile } from 'node:fs/promises';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect';
-import { IDBFactory } from 'fake-indexeddb';
 import { QueryClient } from '@tanstack/react-query';
+import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
@@ -426,6 +427,17 @@ describe('browser node', () => {
     expect(decoded).toMatchObject({ txid, totalOutputSats: 5_000_000_000n });
     expect(decoded.inputs).toHaveLength(1);
     expect(decoded.outputs).toHaveLength(1);
+  });
+
+  it('creates a wallet from a seed in the mode that the node mode reports', async () => {
+    const { session } = setup();
+    const s = session();
+    await s.start();
+    await s.createPasskey();
+    const { walletManager } = nodeClients(s);
+    const { mode } = await walletManager.getNodeMode({});
+    await createWalletFromSeed(walletManager, { mnemonic, passphrase: '' }, { mode, taken: [] });
+    expect((await walletManager.listWallets({})).wallets.map((w) => w.name)).toEqual(['wallet1']);
   });
 
   it('answers the wallet manager from the open wallet and sends with one passkey prompt', async () => {
