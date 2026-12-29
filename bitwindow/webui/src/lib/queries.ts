@@ -10,6 +10,7 @@ import { groupTransactions } from '@/lib/l1';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { type DownloadProgress, sidechainName } from '@/lib/sidechains';
 import { useStream } from '@/lib/stream';
+import { holdSynced } from '@/lib/sync';
 import { tickerForNetwork } from '@/lib/ticker';
 
 export const keys = {
@@ -153,7 +154,8 @@ export function useSyncStream() {
       if (frame.heartbeat || !frame.status) {
         return;
       }
-      queryClient.setQueryData(keys.sync, frame.status);
+      const status = frame.status;
+      queryClient.setQueryData<GetSyncStatusResponse>(keys.sync, (last) => holdSynced(last, status));
       const l1 = frame.status.mainchain?.blocks ?? null;
       if (lastL1.current !== null && l1 !== lastL1.current) {
         void queryClient.invalidateQueries({ queryKey: keys.l1, predicate: (q) => q.queryKey[1] !== 'balance' });
