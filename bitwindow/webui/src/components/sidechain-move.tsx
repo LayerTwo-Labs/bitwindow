@@ -19,6 +19,7 @@ import { useChainApi } from '@/lib/chain-api';
 import { slotIconName } from '@/lib/chain-icons';
 import { depositFeeSats, depositTxVBytes } from '@/lib/deposit';
 import { coinInputText, parseCoin, shortId } from '@/lib/format';
+import { slotInMode } from '@/lib/mode';
 import { slowWithdrawalTime } from '@/lib/moves';
 import { keys, useBalance, useBinaries, useNetwork, useSlots, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
@@ -68,7 +69,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
   const orchestrator = useClient(OrchestratorService);
   const sendDeposit = useDepositToSidechain();
   const sendWithdrawal = useWithdrawFromSidechain();
-  const active = [...(slots.data?.values() ?? [])].sort((a, b) => a.slot - b.slot);
+  const active = [...(slots.data?.values() ?? [])].filter((c) => slotInMode(c.slot)).sort((a, b) => a.slot - b.slot);
   const [picked, setPicked] = useState<number | null>(slot);
   const [deposit, setDeposit] = useState(!withdraw);
   const [amount, setAmount] = useState('');
