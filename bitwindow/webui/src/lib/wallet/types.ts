@@ -143,6 +143,8 @@ export interface BrowserWalletApi extends WatchedWallet {
   utxos(chain: ChainId): WalletUtxo[];
   /** The L1 receive and change addresses the wallet watches, by branch and index. */
   l1Addresses(): { address: string; change: boolean; index: number }[];
+  /** The Thunder addresses the wallet watches. */
+  thunderAddresses(): string[];
   /** The fee rate for a confirmation target, from the server estimates, in sat/vB. */
   feeRate(targetBlocks?: number): Promise<number>;
   previewL1(request: L1SendRequest): Promise<L1SendPreview>;
