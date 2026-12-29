@@ -62,6 +62,11 @@ func (o *Orchestrator) ChainData() *chaindata.Engine {
 	return o.chainData
 }
 
+// CallCore sends one JSON-RPC call to the Core node of this install.
+func (o *Orchestrator) CallCore(ctx context.Context, method string, params ...any) (json.RawMessage, error) {
+	return o.callCore(ctx, method, params...)
+}
+
 func (o *Orchestrator) callCore(ctx context.Context, method string, params ...any) (json.RawMessage, error) {
 	client, err := o.CoreStatusClient()
 	if err != nil {
