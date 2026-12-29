@@ -28,10 +28,12 @@ afterEach(() => {
   replace.mockClear();
   search = new URLSearchParams();
   failNext = false;
+  failList = false;
 });
 
 // The next gated call fails one time.
 let failNext = false;
+let failList = false;
 const checkKey = 'cVcheckKeyOfTheFundedCheckxxxxxxxxxxxxxxxxxxxxxxxxx';
 const foreignKey = 'cVforeignKeyFromAFriendxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
 const time = { seconds: 1_766_000_000n, nanos: 0 };
@@ -57,6 +59,9 @@ function fakeDaemons(start: Cheque[]) {
           method: 'listChequeStates',
           request: { ...req },
         });
+        if (failList) {
+          throw new ConnectError('no wallet chain source', Code.Unavailable);
+        }
         return { cheques: cheques.map((c) => create(ChequeSchema, { ...c, privateKeyWif: undefined })) };
       },
       getChequePrivateKey: (req) => {
@@ -205,6 +210,17 @@ describe('Checks', () => {
     expect(rowOf(/Funded ·/)).toBeTruthy();
     const lists = fake.calls.filter((c) => c.method === 'listChequeStates');
     expect(lists[0].request.scan).toBe(true);
+  });
+
+  it('shows the read error in a new check panel when the list does not load', async () => {
+    failList = true;
+    renderPage([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a Check' }));
+    fireEvent.change(within(panel('Write a Check')).getByLabelText('Amount'), { target: { value: '0.001' } });
+    fireEvent.click(within(panel('Write a Check')).getByRole('button', { name: 'Create' }));
+    await waitFor(() => panel());
+    expect(within(panel()).queryByRole('status', { name: 'Loading' })).toBeNull();
+    expect(within(panel()).getByText('no wallet chain source')).toBeTruthy();
   });
 
   it('says what checks are when the wallet has none', async () => {
