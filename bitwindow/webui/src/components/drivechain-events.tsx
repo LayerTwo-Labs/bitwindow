@@ -22,7 +22,6 @@ import {
   drivechainReceiptTitle,
   drivechainRowValue,
   eventsBesides,
-  isOwnDrivechainEvent,
   type OwnDrivechain,
   ownDrivechain,
   waitingDeposits,
@@ -93,19 +92,14 @@ export function MempoolDepositRow({ item, showChain, onClick }: { item: Activity
   );
 }
 
-/**
- * The deposits of the wallet in the mempool, then the newest drivechain events of the chain in slot, with "See All" over them.
- * onlyMine keeps only the events of the browser wallet.
- */
+/** The deposits of the wallet in the mempool, then the newest drivechain events of the chain in slot, with "See All" over them. */
 export function DrivechainActivitySection({
   slot,
-  onlyMine = false,
   onOpen,
   onMove,
   onSeeAll,
 }: {
   slot: number | null;
-  onlyMine?: boolean;
   onOpen: (event: DrivechainEvent) => void;
   onMove: (item: ActivityItem) => void;
   /** Null leaves out "See All". */
@@ -115,9 +109,8 @@ export function DrivechainActivitySection({
   const moves = useActivity();
   const now = new Date();
   const waiting = waitingDeposits(moves.items, slot).slice(0, 3);
-  const own = useOwnDrivechain(moves.items);
   const events = eventsBesides(activity.events, waiting)
-    .filter((e) => (slot === null || e.slot === slot) && (!onlyMine || own === null || isOwnDrivechainEvent(e, own)))
+    .filter((e) => slot === null || e.slot === slot)
     .slice(0, 3 - waiting.length);
   return (
     <div className="flex flex-col gap-3">
@@ -135,7 +128,6 @@ export function DrivechainActivitySection({
               event={e}
               now={now}
               showChain={slot === null}
-              isMine={own !== null && isOwnDrivechainEvent(e, own)}
               onClick={() => onOpen(e)}
             />
           )),
