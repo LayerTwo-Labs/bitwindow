@@ -3,8 +3,8 @@ use std::str::FromStr as _;
 use bitcoin::hashes::Hash as _;
 use serde::Deserialize;
 use thunder_types::{
-    Address, AuthorizedTransaction, M6id, Output, OutputContent, PointedOutput, THIS_SIDECHAIN,
-    Transaction,
+    Address, AuthorizedTransaction, GetValue as _, M6id, Output, OutputContent, PointedOutput,
+    THIS_SIDECHAIN, Transaction,
     authorization::{self, SigningKey, VerifyingKey},
     bip32, hash,
     transaction::OutPoint,
@@ -92,15 +92,40 @@ impl ThunderOutPoint {
     }
 }
 
+/// Withdrawal content that an output keeps, such as one an unsuccessful bundle gives back
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UtxoWithdrawal {
+    pub mainchain_address: String,
+    pub mainchain_fee_sats: u64,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Utxo {
     pub outpoint: ThunderOutPoint,
     #[serde(with = "serde_bytes")]
     pub address: Vec<u8>,
+    /// The withdrawal value when `withdrawal` is set
     pub value_sats: u64,
     /// Position of `address` in `WalletView.thunder_addresses`
     pub address_index: u32,
+    #[serde(default)]
+    pub withdrawal: Option<UtxoWithdrawal>,
+}
+
+impl Utxo {
+    fn content(&self) -> Result<OutputContent, Error> {
+        let value = bitcoin::Amount::from_sat(self.value_sats);
+        Ok(match &self.withdrawal {
+            None => OutputContent::Value(value),
+            Some(withdrawal) => OutputContent::Withdrawal {
+                value,
+                main_fee: bitcoin::Amount::from_sat(withdrawal.mainchain_fee_sats),
+                main_address: bitcoin::Address::from_str(&withdrawal.mainchain_address)?,
+            },
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,12 +165,12 @@ fn sign(
             outpoint: utxo.outpoint.to_outpoint()?,
             output: Output {
                 address,
-                content: OutputContent::Value(bitcoin::Amount::from_sat(utxo.value_sats)),
+                content: utxo.content()?,
             },
         });
         signing_keys.push(key);
     }
-    let available_sats = sum_sats(utxos.iter().map(|utxo| utxo.value_sats))?;
+    let available_sats = sum_sats(pointed.iter().map(|utxo| utxo.output.get_value().to_sat()))?;
     let change_sats = available_sats
         .checked_sub(needed_sats)
         .ok_or(Error::InsufficientFunds {

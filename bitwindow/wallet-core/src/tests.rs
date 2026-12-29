@@ -639,6 +639,7 @@ fn thunder_utxo(address_index: u32, vout: u32, value_sats: u64) -> thunder::Utxo
         address: thunder::address(&seed(), address_index).unwrap().0.to_vec(),
         value_sats,
         address_index,
+        withdrawal: None,
     }
 }
 
@@ -1245,6 +1246,49 @@ fn truthcoin_spends_a_returned_withdrawal() -> anyhow::Result<()> {
         &own.0,
     )?;
     verify_truthcoin(&tx)?;
+    let node_output = PointedOutput {
+        outpoint: tx.transaction.inputs.0[0].0,
+        output: Output {
+            address: own,
+            content: OutputContent::Withdrawal {
+                value: bitcoin::Amount::from_sat(5_000),
+                main_fee: bitcoin::Amount::from_sat(1_000),
+                main_address: mainchain_address.parse()?,
+            },
+        },
+    };
+    anyhow::ensure!(tx.transaction.inputs.0[0].1 == hash(&node_output));
+    Ok(())
+}
+
+#[test]
+fn thunder_spends_a_returned_withdrawal() -> anyhow::Result<()> {
+    use thunder_types::{Output, OutputContent, PointedOutput, hash};
+
+    let seed = seed();
+    let mainchain_address = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
+    let mut utxo = thunder_utxo(1, 0, 5_000);
+    utxo.outpoint = thunder::ThunderOutPoint::UnsuccessfulWithdrawal {
+        m6id: vec![5; 32],
+        height: 7,
+        vout: 0,
+    };
+    utxo.withdrawal = Some(thunder::UtxoWithdrawal {
+        mainchain_address: mainchain_address.to_owned(),
+        mainchain_fee_sats: 1_000,
+    });
+    let own = thunder::address(&seed, 1)?;
+    let tx = thunder::transfer(
+        &seed,
+        std::slice::from_ref(&utxo),
+        &[thunder::Recipient {
+            address: own.0.to_vec(),
+            value_sats: 5_500,
+        }],
+        500,
+        &own.0,
+    )?;
+    verify_thunder(&tx)?;
     let node_output = PointedOutput {
         outpoint: tx.transaction.inputs.0[0].0,
         output: Output {
