@@ -213,6 +213,102 @@ describe('browser wallet', () => {
     }
   });
 
+  it('applies a signed send at once, and a stale read does not bring back its coins', async () => {
+    const { server, vault, view } = await setup();
+    await fundL1(server, view.viewBytes, 0, 100_000n);
+    const wallet = await vault.openWallet(view.id);
+    try {
+      await until(() => server.watchOpens.length === 1);
+      let changes = 0;
+      wallet.subscribe(() => changes++);
+      const fee = (await wallet.previewSend('l1', otherL1, 25_000n, 1)).feeSats;
+      const txid = await wallet.send('l1', otherL1, 25_000n, 1);
+      const left = { confirmedSats: 75_000n - fee, pendingSats: 0n, maturingSats: 0n };
+      expect(changes).toBe(1);
+      expect(await wallet.balance('l1')).toEqual(left);
+      expect(wallet.utxos('l1').map((u) => [u.valueSats, u.spent, u.blockHeight])).toEqual([
+        [100_000n, true, 90],
+        [75_000n - fee, false, undefined],
+      ]);
+      expect((await wallet.transactions('l1'))[0]).toMatchObject({ txid, amountSats: -(25_000n + fee), confirmed: false });
+
+      const watched = server.watchOpens[0];
+      server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
+      await until(() => changes === 2);
+      expect(await wallet.balance('l1')).toEqual(left);
+      await expect(wallet.send('l1', otherL1, 90_000n, 1)).rejects.toThrow();
+
+      const txidBytes = Uint8Array.from(Buffer.from(txid, 'hex')).reverse();
+      const [funded] = server.utxos;
+      funded.spentTxid = txidBytes;
+      const change = wallet.utxos('l1')[1];
+      server.utxos.push(
+        create(UtxoSchema, {
+          address: { chain: Chain.L1, value: l1Addresses(view.viewBytes, true, 0, 1)[0].scriptPubkey },
+          txid: txidBytes,
+          vout: change.vout,
+          valueSats: change.valueSats,
+        }),
+      );
+      server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
+      await until(() => changes === 3);
+      expect(await wallet.balance('l1')).toEqual(left);
+      expect(wallet.utxos('l1')).toHaveLength(2);
+    } finally {
+      wallet.close();
+    }
+  });
+
+  it('gives the coins back when the server drops the send', async () => {
+    const { server, vault, view } = await setup();
+    await fundL1(server, view.viewBytes, 0, 100_000n);
+    const wallet = await vault.openWallet(view.id);
+    try {
+      await until(() => server.watchOpens.length === 1);
+      let changes = 0;
+      wallet.subscribe(() => changes++);
+      const txid = await wallet.send('l1', otherL1, 25_000n, 1);
+      server.push(
+        create(WatchEventSchema, {
+          event: {
+            case: 'tx',
+            value: {
+              removed: true,
+              transaction: { chain: Chain.L1, txid: Uint8Array.from(Buffer.from(txid, 'hex')).reverse() },
+              chainState: server.state(server.watchOpens[0]).chains[0],
+            },
+          },
+        }),
+      );
+      await until(() => changes === 2);
+      expect(await wallet.balance('l1')).toEqual({ confirmedSats: 100_000n, pendingSats: 0n, maturingSats: 0n });
+    } finally {
+      wallet.close();
+    }
+  });
+
+  it('lists a deposit and a Thunder send at once', async () => {
+    const { server, vault, view } = await setup();
+    await fundL1(server, view.viewBytes, 0, 100_000n);
+    fundThunder(server, view.view.thunderAddresses[0], 50_000n, 1);
+    fundThunder(server, view.view.thunderAddresses[1], 30_000n, 2);
+    await setCtip(server, nop5Treasury);
+    const wallet = await vault.openWallet(view.id);
+    try {
+      const txid = await wallet.depositToSidechain(9, thunderDeposit, 40_000n, 1);
+      expect(await wallet.deposits()).toMatchObject([{ txid, blockHeight: undefined }]);
+      expect((await wallet.balance('l1')).confirmedSats).toBeLessThan(60_000n);
+
+      await wallet.send('thunder', thunderAddressText(new Uint8Array(20).fill(9)), 10_000n);
+      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 69_000n, pendingSats: 0n, maturingSats: 0n });
+      expect((await wallet.transactions('thunder'))[0]).toMatchObject({ amountSats: -11_000n, feeSats: 1000n });
+      await wallet.withdrawFromSidechain('thunder', otherL1, 20_000n, 1000n, 1000n);
+      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 47_000n, pendingSats: 0n, maturingSats: 0n });
+    } finally {
+      wallet.close();
+    }
+  });
+
   it('copies the OP_DRIVECHAIN opcode of the CTIP into a deposit', async () => {
     for (const treasury of [nop5Treasury, nop8Treasury]) {
       const { server, vault, view } = await setup();
