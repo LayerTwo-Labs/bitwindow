@@ -128,6 +128,8 @@ export interface L1SendRequest {
   order?: 'largest' | 'smallest' | 'random';
   /** The recipient address that pays the fee from its amount. */
   feeFrom?: string;
+  /** The data of one OP_RETURN output. */
+  opReturn?: Uint8Array;
 }
 
 export interface L1SendPreview {
@@ -208,6 +210,37 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   sendL1(request: L1SendRequest): Promise<string>;
   /** The sidechain deposits of the wallet, newest first. `l1Txs` saves a read of the L1 transactions. */
   deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]>;
+  readonly coinshift: CoinshiftWallet;
+}
+
+/** A new open swap of the wallet. */
+export interface CoinshiftOffer {
+  l1RecipientAddress: string;
+  l1AmountSats: bigint;
+  l2AmountSats: bigint;
+  /** 0 for the parent chain default. */
+  requiredConfirmations: number;
+  feeSats: bigint;
+}
+
+/** The Coinshift coins and swaps of the browser wallet. Swap ids and txids are hex in display order. */
+export interface CoinshiftWallet {
+  /** The base58 addresses the wallet watches. */
+  addresses(): string[];
+  /** Coins that no swap locks. */
+  balance(): Promise<WalletBalance>;
+  /** Asks the passkey one time for a wallet with no Coinshift addresses yet. */
+  receiveAddress(): Promise<string>;
+  withdraw(l1Address: string, amountSats: bigint, feeSats: bigint, mainchainFeeSats: bigint): Promise<string>;
+  createSwap(offer: CoinshiftOffer): Promise<{ swapId: string; txid: string }>;
+  /** Reserves an open swap for an own address. Returns that address as the claimer. */
+  acceptSwap(swapId: string, feeSats: bigint): Promise<{ txid: string; claimerAddress: string }>;
+  /** The OP_RETURN data of the L1 payment of `swapId` for `claimerAddress`, as hex. */
+  paymentCommitment(swapId: string, claimerAddress: string): string;
+  /** Claims the escrow of a swap with the proof of its L1 payment `l1Txid`. */
+  claimSwap(swapId: string, l1Txid: string, claimerAddress: string): Promise<string>;
+  /** Cancels an open swap of the wallet. The escrow less the fee comes back. */
+  cancelSwap(swapId: string, feeSats: bigint): Promise<string>;
 }
 
 /** A send the wallet coins cannot pay for. */

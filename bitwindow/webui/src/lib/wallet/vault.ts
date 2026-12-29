@@ -21,6 +21,7 @@ import {
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf, type SignInMode } from '@/lib/wallet/webauthn';
 import {
+  coinshiftAddresses,
   loadWalletCore,
   mnemonicGenerate,
   mnemonicValidate,
@@ -67,10 +68,15 @@ export interface SeedSource {
   withSeed<T>(walletId: string, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T>;
   /** Asks the passkey and adds the Truthcoin addresses to the view of a wallet made before them. */
   addTruthcoinAddresses(walletId: string): Promise<VaultWallet>;
+  /** Asks the passkey and adds the Coinshift addresses to the view of a wallet. */
+  addCoinshiftAddresses(walletId: string): Promise<VaultWallet>;
 }
 
 /** The Truthcoin addresses that a wallet view holds, from key index 0. */
 export const truthcoinAddressCount = 1000;
+
+/** The Coinshift addresses that a wallet view holds after its first Coinshift receive. */
+export const coinshiftAddressCount = 1000;
 
 export interface VaultUserData {
   id: string;
@@ -404,15 +410,28 @@ class PasskeyVault implements Vault, SeedSource {
     }
   }
 
-  async addTruthcoinAddresses(walletId: string): Promise<VaultWallet> {
+  addTruthcoinAddresses(walletId: string): Promise<VaultWallet> {
+    return this.addViewAddresses(walletId, 'truthcoinAddresses', (seed) => truthcoinAddresses(seed, 0, truthcoinAddressCount));
+  }
+
+  addCoinshiftAddresses(walletId: string): Promise<VaultWallet> {
+    return this.addViewAddresses(walletId, 'coinshiftAddresses', (seed) => coinshiftAddresses(seed, 0, coinshiftAddressCount));
+  }
+
+  /** Derives the `field` addresses of a wallet view that has none, and stores the view. */
+  private async addViewAddresses(
+    walletId: string,
+    field: 'truthcoinAddresses' | 'coinshiftAddresses',
+    derive: (walletSeed: Uint8Array) => Uint8Array[],
+  ): Promise<VaultWallet> {
     const row = this.walletRows.find((w) => w.id === walletId);
     if (row === undefined) {
       throw new Error(`no wallet ${walletId} in the vault`);
     }
     const view = this.wallet(walletId).view;
-    if (view.truthcoinAddresses.length === 0) {
+    if (view[field].length === 0) {
       await loadWalletCore();
-      view.truthcoinAddresses = await this.withSeed(walletId, (seed) => truthcoinAddresses(seed, 0, truthcoinAddressCount));
+      view[field] = await this.withSeed(walletId, derive);
       await this.ctx.clients.vault.putWallet({
         id: walletId,
         position: row.position,

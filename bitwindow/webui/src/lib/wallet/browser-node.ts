@@ -11,6 +11,7 @@ import {
 } from '@connectrpc/connect';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
 import {
   type BinaryStatusMsgSchema,
   BinaryType,
@@ -36,8 +37,9 @@ import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
 import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
+import { nodeSwaps } from '@/lib/wallet/browser-coinshift';
 import { calculateMerkleTree, convert } from '@/lib/wallet/browser-utils';
-import { toHex } from '@/lib/wallet/bytes';
+import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { decodeRawTransaction } from '@/lib/wallet/decode';
 import type { PublicSession } from '@/lib/wallet/public-session';
 import type { BrowserWalletApi, ChainId, L1SendRequest, WalletUtxo } from '@/lib/wallet/types';
@@ -104,6 +106,19 @@ export const browserNodeMethods = {
     'voteReveal',
     'transferVotecoin',
     'votecoinTransfer',
+  ]),
+  coinshift: served(CoinShiftService, [
+    'getBalance',
+    'getNewAddress',
+    'withdraw',
+    'getWalletAddresses',
+    'listSwaps',
+    'createSwap',
+    'acceptSwap',
+    'getSwapPaymentCommitment',
+    'setSwapPayment',
+    'claimSwap',
+    'cancelSwap',
   ]),
   bitwindowd: served(BitwindowdService, [
     'listTransactionNotes',
@@ -176,9 +191,6 @@ function sendRequest(req: {
   opReturnHex: string;
   fixedFeeSats: bigint;
 }): L1SendRequest {
-  if (req.opReturnHex !== '') {
-    unsupported('an OP_RETURN output');
-  }
   if (req.fixedFeeSats > 0n) {
     unsupported('a fixed fee');
   }
@@ -203,6 +215,7 @@ function sendRequest(req: {
     feeRateSatVb: req.feeRateSatPerVbyte,
     inputs: req.requiredInputs.map((i) => ({ txid: i.txid, vout: i.vout })),
     feeFrom,
+    opReturn: req.opReturnHex === '' ? undefined : fromHex(req.opReturnHex),
   };
 }
 
@@ -620,19 +633,26 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             yield { heartbeat: true };
             continue;
           }
-          const [thunder, truthcoin] = await Promise.all([
+          const [thunder, truthcoin, coinshift] = await Promise.all([
             readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal })),
             readError(() => session.read.truthcoin.getBlockCount({}, { signal: ctx.signal })),
+            readError(() => session.read.coinshift.getBlockCount({}, { signal: ctx.signal })),
           ]);
           const reads = new Map([
             ['thunder', thunder],
             ['truthcoin', truthcoin],
+            ['coinshift', coinshift],
           ]);
           yield { binaries: serverBinaries(frame.status, titles, reads) };
         }
       },
       getSidechainBalance: async (req) => {
-        const b = req.sidechain === BinaryType.TRUTHCOIN ? await wallet().truthcoinBalance() : await balanceSats(wallet(), 'thunder');
+        const b =
+          req.sidechain === BinaryType.TRUTHCOIN
+            ? await wallet().truthcoinBalance()
+            : req.sidechain === BinaryType.COINSHIFT
+              ? await wallet().coinshift.balance()
+              : await balanceSats(wallet(), 'thunder');
         return { confirmedSats: b.confirmedSats, pendingSats: b.pendingSats > 0n ? b.pendingSats : 0n };
       },
       getBallotAutoReveal: () => {
@@ -676,6 +696,26 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       },
     },
     truthcoin: truthcoinNode(session),
+    coinshift: {
+      getBalance: async () => {
+        const b = await wallet().coinshift.balance();
+        return { availableSats: b.confirmedSats, totalSats: b.confirmedSats + b.pendingSats };
+      },
+      getNewAddress: async () => ({ address: await wallet().coinshift.receiveAddress() }),
+      withdraw: async (req) => ({
+        txid: await wallet().coinshift.withdraw(req.address, req.amountSats, req.sideFeeSats, req.mainFeeSats),
+      }),
+      getWalletAddresses: () => ({ addresses: wallet().coinshift.addresses() }),
+      listSwaps: async () => nodeSwaps(await session.swaps.listSwaps({})),
+      createSwap: (req) => wallet().coinshift.createSwap(req),
+      acceptSwap: (req) => wallet().coinshift.acceptSwap(req.swapId, req.feeSats),
+      getSwapPaymentCommitment: (req) => ({
+        opReturnHex: wallet().coinshift.paymentCommitment(req.swapId, req.claimerAddress),
+      }),
+      setSwapPayment: () => ({}),
+      claimSwap: async (req) => ({ txid: await wallet().coinshift.claimSwap(req.swapId, req.l1Txid, req.claimerAddress) }),
+      cancelSwap: async (req) => ({ txid: await wallet().coinshift.cancelSwap(req.swapId, sideFeeSats) }),
+    },
     bitwindowd: {
       listTransactionNotes: (req) => {
         notActive(req.walletId, open().walletId);
@@ -794,6 +834,7 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(OrchestratorService, impl.orchestrator);
     router.service(ThunderService, impl.thunder);
     router.service(TruthcoinService, impl.truthcoin);
+    router.service(CoinShiftService, impl.coinshift);
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
     router.service(UtilsService, impl.utils);
