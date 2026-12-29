@@ -243,6 +243,7 @@ export function ToolPage({
   side,
   panel,
   phonePage,
+  head = true,
   children,
 }: {
   title: string;
@@ -265,35 +266,39 @@ export function ToolPage({
   panel?: ReactNode;
   /** A phone shows the panel over the whole screen, not as a sheet. */
   phonePage?: boolean;
+  /** False leaves out the title row, for a page under the chain header. */
+  head?: boolean;
   children: ReactNode;
 }) {
   const historyBack = useBack();
   const [searching, setSearching] = useState(search !== undefined && search.query !== '');
   return (
     <Columns side={side} panel={panel} phonePage={phonePage}>
-      <PageHead
-        title={title}
-        titleLines={titleLines}
-        onBack={back ? (onBack ?? historyBack) : undefined}
-        actions={
-          <>
-            {search && (
-              <RoundButton
-                icon="search"
-                label="Search"
-                onClick={() => {
-                  if (searching) {
-                    search.onQuery('');
-                  }
-                  setSearching(!searching);
-                }}
-              />
-            )}
-            {filter && <MenuButton icon="menu" label="Filter" items={filter} />}
-            {actions}
-          </>
-        }
-      />
+      {head && (
+        <PageHead
+          title={title}
+          titleLines={titleLines}
+          onBack={back ? (onBack ?? historyBack) : undefined}
+          actions={
+            <>
+              {search && (
+                <RoundButton
+                  icon="search"
+                  label="Search"
+                  onClick={() => {
+                    if (searching) {
+                      search.onQuery('');
+                    }
+                    setSearching(!searching);
+                  }}
+                />
+              )}
+              {filter && <MenuButton icon="menu" label="Filter" items={filter} />}
+              {actions}
+            </>
+          }
+        />
+      )}
       {searching && search && (
         <div className="pb-4">
           <Field

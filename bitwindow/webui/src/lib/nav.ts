@@ -24,6 +24,8 @@ export function chainActivityPath(chain: string): string {
   return `${chainPath(chain)}&tab=activity`;
 }
 
+export const coinshiftSwapsPath = `${chainPath('coinshift')}&tab=swaps`;
+
 /** The Withdrawal Explorer page of a sidechain, at one of its views. */
 export function chainWithdrawalsPath(chain: string, view: WithdrawalView = 'bundle'): string {
   return `${chainPath(chain)}&tab=withdrawals${view === 'next' ? '&view=next' : ''}`;
