@@ -185,7 +185,7 @@ function ChecksView({ walletId }: { walletId: string }) {
       <CheckPanel
         key={`${panel.id}`}
         check={opened}
-        loading={loaded === null}
+        loading={loaded === null && error === null}
         readError={error}
         walletId={walletId}
         run={run}
