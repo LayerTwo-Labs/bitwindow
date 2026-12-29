@@ -29,7 +29,7 @@ export function MoveEnd({
       className="flex w-full items-center gap-3 rounded-[16px] bg-canvas p-3 text-left enabled:hover:brightness-[0.98]"
     >
       <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface">
-        <Icon name={icon} size={18} className={cx('text-ink', iconClassName)} />
+        <Icon name={icon} size={18} className={iconClassName || 'text-ink'} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[16px] leading-[1.25]">{title}</span>

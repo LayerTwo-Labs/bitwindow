@@ -12,7 +12,6 @@ import {
   SpadeIcon,
   StackIcon,
 } from '@/components/icons';
-import { cx } from '@/components/ui';
 import { chainColor } from '@/lib/sidechains';
 
 const chainIcons: Record<string, ComponentType<{ size?: number; className?: string }>> = {
@@ -26,10 +25,10 @@ const chainIcons: Record<string, ComponentType<{ size?: number; className?: stri
   sidepot: SpadeIcon,
 };
 
-/** The icon of a sidechain binary, in the colour of the chain. */
+/** The icon of a sidechain binary, in the colour of the chain, or in the colour that className gives. */
 export function ChainIcon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
   const Icon = chainIcons[name] ?? StackIcon;
-  return <Icon size={size} className={cx(chainColor(name).icon, className)} />;
+  return <Icon size={size} className={className ?? chainColor(name).icon} />;
 }
 
 /** The logo of the L1 coin: Bitcoin for BTC, else eCash. */

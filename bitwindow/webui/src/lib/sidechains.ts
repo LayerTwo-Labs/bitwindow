@@ -299,10 +299,26 @@ export function chainOfSlot(slot: number): string {
   return chainsBySlot[slot] ?? '';
 }
 
+const chainHexes: Record<string, string> = {
+  thunder: '#5c25ab',
+  bitnames: '#ba9131',
+  bitassets: '#a52201',
+  truthcoin: '#6d7d8c',
+  zside: '#3dbcaf',
+  photon: '#64c6f1',
+  coinshift: '#e11d48',
+  sidepot: '#16a34a',
+};
+
+/** The colour of a sidechain as a hex string, or undefined for a chain with no colour. */
+export function chainHex(name: string): string | undefined {
+  return chainHexes[name];
+}
+
 const chainColors: Record<string, { icon: string; badge: string }> = {
-  thunder: { icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' },
+  thunder: { icon: 'text-tint-thunder', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' },
   bitnames: { icon: 'text-[#ba9131]', badge: 'bg-[#ba9131]/12 text-[#ba9131]' },
-  bitassets: { icon: 'text-[#a52201]', badge: 'bg-[#a52201]/12 text-[#a52201]' },
+  bitassets: { icon: 'text-tint-bitassets', badge: 'bg-[#a52201]/12 text-[#a52201]' },
   truthcoin: { icon: 'text-[#6d7d8c]', badge: 'bg-[#6d7d8c]/12 text-[#6d7d8c]' },
   zside: { icon: 'text-[#3dbcaf]', badge: 'bg-[#3dbcaf]/12 text-[#3dbcaf]' },
   photon: { icon: 'text-[#64c6f1]', badge: 'bg-[#64c6f1]/12 text-[#64c6f1]' },

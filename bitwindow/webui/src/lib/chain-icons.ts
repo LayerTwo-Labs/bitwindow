@@ -23,9 +23,9 @@ export function slotIconName(slot: number): ModernIconName {
 }
 
 const chainTints: Record<string, string> = {
-  thunder: 'text-[#5c25ab]!',
+  thunder: 'text-tint-thunder!',
   bitnames: 'text-[#ba9131]!',
-  bitassets: 'text-[#a52201]!',
+  bitassets: 'text-tint-bitassets!',
   truthcoin: 'text-[#6d7d8c]!',
   zside: 'text-[#3dbcaf]!',
   photon: 'text-[#64c6f1]!',
