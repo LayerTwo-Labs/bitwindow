@@ -32,6 +32,7 @@ import { TruthcoinMore, useTruthcoinOpen } from '@/components/truthcoin-more';
 import { Portfolio } from '@/components/truthcoin-portfolio';
 import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
+import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useChainApi } from '@/lib/chain-api';
@@ -48,6 +49,7 @@ import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truth
 import type { ChainCoin } from '@/lib/wallet';
 import { useMoney } from '@/lib/unit';
 import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
+import { parseWithdrawalView } from '@/lib/withdrawal-explorer';
 
 type Open =
   | { kind: 'send' }
@@ -65,6 +67,9 @@ export function ChainPage() {
   const name = params.get('name') ?? '';
   if (params.get('tab') === 'activity') {
     return <ChainActivityPage key={name} name={name} />;
+  }
+  if (params.get('tab') === 'withdrawals') {
+    return <WithdrawalExplorerPage key={name} chain={name} view={parseWithdrawalView(params.get('view'))} />;
   }
   if (name !== 'truthcoin') {
     return <ChainOverview key={name} name={name} />;

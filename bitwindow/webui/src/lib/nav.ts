@@ -1,6 +1,7 @@
 import { walletPath } from '@/lib/l1';
 import { pageInMode } from '@/lib/mode';
 import { chainPath } from '@/lib/sidechains';
+import type { WithdrawalView } from '@/lib/withdrawal-explorer';
 
 export const morePath = '/more';
 
@@ -20,6 +21,11 @@ export function chainMorePath(chain: string): string {
 /** The Activity page of a sidechain. */
 export function chainActivityPath(chain: string): string {
   return `${chainPath(chain)}&tab=activity`;
+}
+
+/** The Withdrawal Explorer page of a sidechain, at one of its views. */
+export function chainWithdrawalsPath(chain: string, view: WithdrawalView = 'bundle'): string {
+  return `${chainPath(chain)}&tab=withdrawals${view === 'next' ? '&view=next' : ''}`;
 }
 
 /** The pages of a chain in the side nav and the phone tab bar. The chain is "" for L1. */
@@ -47,6 +53,9 @@ const homePaths = ['/send', '/receive'];
 export function navPlace(path: string, chainName: string, view: string | null): NavPlace {
   if (path === '/chain' && view === 'activity') {
     return { chain: chainName, drivechain: false, page: 'activity' };
+  }
+  if (path === '/chain' && view === 'withdrawals') {
+    return { chain: chainName, drivechain: false, page: 'more' };
   }
   if (path === '/chain') {
     const more = view !== null && chainsWithMore.includes(chainName);
