@@ -431,6 +431,9 @@ describe('phone chain picker', () => {
     expect(await within(sheet).findByRole('button', { name: 'New Wallet' })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: /^Node/ })).toBeTruthy();
     const selected = sheet.querySelector('[aria-current="true"]') as HTMLElement;
+    for (const row of [selected, ...rows]) {
+      expect(row.querySelector('.border-line')).not.toBeNull();
+    }
     expect(selected.textContent).toContain('eCash');
     expect(selected.closest('a, button')).toBeNull();
     fireEvent.click(selected);
