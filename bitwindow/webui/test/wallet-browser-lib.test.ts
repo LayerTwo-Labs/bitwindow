@@ -508,6 +508,35 @@ describe('browser wallet', () => {
     }
   });
 
+  it('spends a returned Thunder withdrawal with its withdrawal content', async () => {
+    const { server, vault, view } = await setup();
+    const address = view.view.thunderAddresses[0];
+    const m6id = new Uint8Array(32).fill(5);
+    server.utxos.push(
+      create(UtxoSchema, {
+        address: { chain: Chain.THUNDER, value: address },
+        txid: m6id,
+        vout: 0,
+        valueSats: 6_000n,
+        height: 50,
+        thunderOutpoint: { kind: { case: 'unsuccessfulWithdrawal', value: { m6id, height: 7, vout: 0 } } },
+        withdrawal: { mainchainAddress: otherL1, mainchainFeeSats: 1_000n },
+      }),
+    );
+    const wallet = await vault.openWallet(view.id);
+    try {
+      await wallet.send('thunder', thunderAddressText(new Uint8Array(20).fill(9)), 5_000n);
+      const sent = JSON.parse(new TextDecoder().decode(server.broadcasts.at(-1)?.raw));
+      expect(sent.transaction.outputs).toHaveLength(1);
+      // thunder_types::hash of the PointedOutput with Withdrawal content.
+      expect(toHex(Uint8Array.from(sent.transaction.inputs[0][1]))).toBe(
+        'c732fca1ff2a4dc3a1d045d5d51f65a420ee61d78da6fb4bc454867ccf1d62c8',
+      );
+    } finally {
+      wallet.close();
+    }
+  });
+
   it('sends no seed, mnemonic, PRF output or raw key to the server', async () => {
     const { server, auth, deps, vault, view } = await setup();
     await fundL1(server, view.viewBytes, 0, 100_000n);
