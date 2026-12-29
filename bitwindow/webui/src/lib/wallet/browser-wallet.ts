@@ -133,7 +133,7 @@ function sum(values: bigint[]): bigint {
   return values.reduce((a, b) => a + b, 0n);
 }
 
-/** The change output of a send: its output index, value and own address bytes. */
+/** An output of a send to this wallet: its output index, value and own address bytes. */
 interface LocalChange {
   vout: number;
   valueSats: bigint;
@@ -146,7 +146,8 @@ interface LocalSend {
   txid: Uint8Array;
   /** The outputs it spends, as `outputKey`. */
   inputs: ReadonlySet<string>;
-  change: Utxo | undefined;
+  /** Its outputs to this wallet. */
+  owned: Utxo[];
   tx: WalletTx;
 }
 
@@ -403,7 +404,8 @@ export class BrowserWallet implements BrowserWalletApi {
       const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
         thunderTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], sideFeeSats, change),
       );
-      return this.broadcast(Chain.THUNDER, raw, keys, this.thunderChange(coins, amountSats + sideFeeSats, change, 1), sideFeeSats);
+      const back = this.thunderChange(coins, amountSats + sideFeeSats, change, 1);
+      return this.broadcast(Chain.THUNDER, raw, keys, back ? [back] : [], sideFeeSats);
     }
     return this.signAndBroadcast(await this.buildSend(to, amountSats, feeRateSatVb));
   }
@@ -435,7 +437,7 @@ export class BrowserWallet implements BrowserWalletApi {
         changeAddress,
       }),
     );
-    return this.broadcast(Chain.THUNDER, raw, keys, change, feeSats);
+    return this.broadcast(Chain.THUNDER, raw, keys, change ? [change] : [], feeSats);
   }
 
   async signMessage(chain: ChainId, address: string, message: string): Promise<string> {
@@ -562,8 +564,8 @@ export class BrowserWallet implements BrowserWalletApi {
 
   /** The server outputs of chain and the change of the local sends. */
   private withLocalChange(chain: Chain): Utxo[] {
-    const change = this.pending.flatMap((p) => (p.chain === chain && p.change ? [p.change] : []));
-    return [...(this.chains.get(chain)?.utxos ?? []), ...change];
+    const owned = this.pending.flatMap((p) => (p.chain === chain ? p.owned : []));
+    return [...(this.chains.get(chain)?.utxos ?? []), ...owned];
   }
 
   private notify(err?: Error): void {
@@ -602,7 +604,7 @@ export class BrowserWallet implements BrowserWalletApi {
   private firstUnused(branch: Branch): WalletAddress {
     const chain = chainOf(branch);
     const changed = new Set(
-      this.pending.flatMap((p) => (p.change?.address ? [addressKey(p.change.address.chain, p.change.address.value)] : [])),
+      this.pending.flatMap((p) => p.owned.flatMap((u) => (u.address ? [addressKey(u.address.chain, u.address.value)] : []))),
     );
     const found = this.addresses[branch]
       .slice(0, this.counts[branch])
@@ -803,13 +805,14 @@ export class BrowserWallet implements BrowserWalletApi {
     const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
     const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
     const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
-    const vout = built.preview.outputs.findIndex((o) => o.change);
-    const out = built.preview.outputs[vout];
+    const owned = built.preview.outputs.flatMap((o, vout) =>
+      this.byKey.has(addressKey(Chain.L1, o.scriptPubkey)) ? [{ vout, valueSats: o.valueSats, address: o.scriptPubkey }] : [],
+    );
     return this.broadcast(
       Chain.L1,
       raw,
       built.preview.inputs.map((i) => outputKey(Chain.L1, i.txid, i.vout)),
-      out ? { vout, valueSats: out.valueSats, address: out.scriptPubkey } : undefined,
+      owned,
       built.preview.feeSats,
     );
   }
@@ -819,7 +822,7 @@ export class BrowserWallet implements BrowserWalletApi {
     chain: Chain,
     raw: Uint8Array,
     inputs: string[],
-    change: LocalChange | undefined,
+    owned: LocalChange[],
     feeSats: bigint,
   ): Promise<string> {
     const txid = (await this.chain.broadcast({ chain, raw })).txid;
@@ -834,20 +837,19 @@ export class BrowserWallet implements BrowserWalletApi {
       chain,
       txid,
       inputs: keys,
-      change:
-        change &&
+      owned: owned.map((o) =>
         create(UtxoSchema, {
-          address: { chain, value: change.address },
+          address: { chain, value: o.address },
           txid,
-          vout: change.vout,
-          valueSats: change.valueSats,
-          thunderOutpoint:
-            chain === Chain.THUNDER ? { kind: { case: 'regular', value: { txid, vout: change.vout } } } : undefined,
+          vout: o.vout,
+          valueSats: o.valueSats,
+          thunderOutpoint: chain === Chain.THUNDER ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
         }),
+      ),
       tx: {
         txid: hex,
         chain: chainId(chain),
-        amountSats: (change?.valueSats ?? 0n) - inSats,
+        amountSats: sum(owned.map((o) => o.valueSats)) - inSats,
         feeSats,
         time: Math.floor(Date.now() / 1000),
         confirmed: false,

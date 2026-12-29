@@ -294,6 +294,22 @@ describe('browser wallet', () => {
     }
   });
 
+  it('keeps a payment to the wallet itself in the balance at once', async () => {
+    const { server, vault, view } = await setup();
+    await fundL1(server, view.viewBytes, 0, 100_000n);
+    const wallet = await vault.openWallet(view.id);
+    try {
+      await until(() => server.watchOpens.length === 1);
+      const own = l1Addresses(view.viewBytes, false, 1, 1)[0].address;
+      const fee = (await wallet.previewSend('l1', own, 25_000n, 1)).feeSats;
+      const txid = await wallet.send('l1', own, 25_000n, 1);
+      expect(await wallet.balance('l1')).toEqual({ confirmedSats: 100_000n - fee, pendingSats: 0n, maturingSats: 0n });
+      expect((await wallet.transactions('l1'))[0]).toMatchObject({ txid, amountSats: -fee });
+    } finally {
+      wallet.close();
+    }
+  });
+
   it('gives the coins back when the server drops the send', async () => {
     const { server, vault, view } = await setup();
     await fundL1(server, view.viewBytes, 0, 100_000n);
