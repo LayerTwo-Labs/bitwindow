@@ -137,7 +137,7 @@ pub struct Utxo {
     pub outpoint: TruthcoinOutPoint,
     #[serde(with = "serde_bytes")]
     pub address: Vec<u8>,
-    /// The withdrawal value when `withdrawal` is set
+    /// With `withdrawal`, the payout and the mainchain fee, as `web.v1.Utxo.value_sats`
     pub value_sats: u64,
     /// Node wallet key index of `address`
     pub key_index: u32,
@@ -147,11 +147,17 @@ pub struct Utxo {
 
 impl Utxo {
     fn content(&self) -> Result<OutputContent, Error> {
-        let value = bitcoin::Amount::from_sat(self.value_sats);
         Ok(match &self.withdrawal {
-            None => OutputContent::Value(value),
+            None => OutputContent::Value(bitcoin::Amount::from_sat(self.value_sats)),
             Some(withdrawal) => OutputContent::Withdrawal {
-                value,
+                value: bitcoin::Amount::from_sat(
+                    self.value_sats
+                        .checked_sub(withdrawal.mainchain_fee_sats)
+                        .ok_or(Error::WithdrawalFee {
+                            value_sats: self.value_sats,
+                            mainchain_fee_sats: withdrawal.mainchain_fee_sats,
+                        })?,
+                ),
                 main_fee: bitcoin::Amount::from_sat(withdrawal.mainchain_fee_sats),
                 main_address: bitcoin::Address::from_str(&withdrawal.mainchain_address)?,
             },

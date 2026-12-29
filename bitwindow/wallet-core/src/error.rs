@@ -51,6 +51,13 @@ pub enum Error {
         available_sats: u64,
         needed_sats: u64,
     },
+    #[error(
+        "a withdrawal coin of {value_sats} sats has a mainchain fee of {mainchain_fee_sats} sats"
+    )]
+    WithdrawalFee {
+        value_sats: u64,
+        mainchain_fee_sats: u64,
+    },
     #[error("input {input} has a key path that is not m/84'/coin'/0'/change/index")]
     InputKeyPath { input: usize },
     #[error("input {input} is not signed by this wallet")]
