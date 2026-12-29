@@ -36,7 +36,7 @@ export const gatewayUrl: string = parseGatewayUrl(appMode, process.env.NEXT_PUBL
 export const publicMode = appMode === 'public';
 
 /** The pages of public mode. The others need a wallet or a node on the server. */
-const publicPaths = new Set([
+export const publicPaths: ReadonlySet<string> = new Set([
   '/',
   '/wallet',
   '/wallet/generate',
