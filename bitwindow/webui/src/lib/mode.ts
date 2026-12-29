@@ -60,7 +60,7 @@ export function pageInMode(path: string, mode: AppMode = appMode): boolean {
 }
 
 /** The sidechains of public mode: the sidechains of the browser wallet. */
-export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'>>(['thunder']);
+export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'> | 'truthcoin'>(['thunder', 'truthcoin']);
 
 export function chainInMode(name: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicChains.has(name);
@@ -93,7 +93,7 @@ export function paymentInMode(payment: NodePayment, mode: AppMode = appMode): bo
 }
 
 /** A Truthcoin page or action that needs the node wallet. */
-export type TruthcoinNodeFeature = 'channels' | 'simulator' | 'importKey';
+export type TruthcoinNodeFeature = 'channels' | 'simulator' | 'importKey' | 'createMarket';
 
 const publicTruthcoinFeatures: ReadonlySet<TruthcoinNodeFeature> = new Set();
 

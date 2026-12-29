@@ -25,8 +25,8 @@ import {
 import { OtherUnit } from '@/components/modern/unit';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
-import { TruthcoinHomeCards } from '@/components/truthcoin-home';
 import { MarketCreate } from '@/components/truthcoin-create';
+import { TruthcoinHomeCards } from '@/components/truthcoin-home';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
 import { useTruthcoinOpen } from '@/components/truthcoin-parts';
@@ -43,8 +43,8 @@ import {
 } from '@/lib/chain-home';
 import { truthcoinFeatureInMode } from '@/lib/mode';
 import { chainActivityPath } from '@/lib/nav';
-import { keys, useBinaries, } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
+import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
@@ -92,7 +92,7 @@ function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market:
   if (tab === 'portfolio') {
     return <Portfolio />;
   }
-  if (tab === 'create') {
+  if (tab === 'create' && truthcoinFeatureInMode('createMarket')) {
     return <MarketCreate />;
   }
   if (tab === 'voting') {

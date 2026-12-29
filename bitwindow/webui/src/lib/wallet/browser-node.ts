@@ -13,10 +13,12 @@ import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   type BinaryStatusMsgSchema,
+  BinaryType,
   type GetSyncStatusResponse,
   OrchestratorService,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
+import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { UtilsService } from '@/gen/utils/v1/utils_pb';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import {
@@ -33,6 +35,7 @@ import {
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
+import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
 import { calculateMerkleTree, convert } from '@/lib/wallet/browser-utils';
 import { toHex } from '@/lib/wallet/bytes';
 import { decodeRawTransaction } from '@/lib/wallet/decode';
@@ -75,8 +78,33 @@ export const browserNodeMethods = {
     'getFaucet',
     'claimFaucet',
   ]),
-  orchestrator: served(OrchestratorService, ['getDatadirNetwork', 'getSidechainBalance', 'watchBinaries', 'watchDownloadStatus']),
+  orchestrator: served(OrchestratorService, [
+    'getDatadirNetwork',
+    'getSidechainBalance',
+    'watchBinaries',
+    'watchDownloadStatus',
+    'getBallotAutoReveal',
+    'setBallotAutoReveal',
+  ]),
   thunder: served(ThunderService, ['getBalance', 'getNewAddress', 'transfer', 'withdraw', 'listWalletTransactions']),
+  truthcoin: served(TruthcoinService, [
+    'getBalance',
+    'getNewAddress',
+    'getWalletAddresses',
+    'transfer',
+    'withdraw',
+    'marketBuyPreview',
+    'marketSellPreview',
+    'marketBuy',
+    'marketSell',
+    'marketAmplifyBeta',
+    'getVoterAddress',
+    'voterAddresses',
+    'voteSubmit',
+    'voteReveal',
+    'transferVotecoin',
+    'votecoinTransfer',
+  ]),
   bitwindowd: served(BitwindowdService, [
     'listTransactionNotes',
     'setTransactionNote',
@@ -592,14 +620,29 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             yield { heartbeat: true };
             continue;
           }
-          const thunder = await readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal }));
-          const reads = new Map([['thunder', thunder]]);
+          const [thunder, truthcoin] = await Promise.all([
+            readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal })),
+            readError(() => session.read.truthcoin.getBlockCount({}, { signal: ctx.signal })),
+          ]);
+          const reads = new Map([
+            ['thunder', thunder],
+            ['truthcoin', truthcoin],
+          ]);
           yield { binaries: serverBinaries(frame.status, titles, reads) };
         }
       },
-      getSidechainBalance: async () => {
-        const b = await balanceSats(wallet(), 'thunder');
+      getSidechainBalance: async (req) => {
+        const b = req.sidechain === BinaryType.TRUTHCOIN ? await wallet().truthcoinBalance() : await balanceSats(wallet(), 'thunder');
         return { confirmedSats: b.confirmedSats, pendingSats: b.pendingSats > 0n ? b.pendingSats : 0n };
+      },
+      getBallotAutoReveal: () => {
+        const value = rowsOf(session, 'preference').find((r) => r.value.key === autoRevealKey)?.value.value;
+        return { enabled: value !== 'false' };
+      },
+      setBallotAutoReveal: async (req) => {
+        const row = rowsOf(session, 'preference').find((r) => r.value.key === autoRevealKey);
+        await put({ case: 'preference', value: { key: autoRevealKey, value: String(req.enabled), updatedAt: timestampNow() } }, row?.id);
+        return {};
       },
     },
     thunder: {
@@ -632,6 +675,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         };
       },
     },
+    truthcoin: truthcoinNode(session),
     bitwindowd: {
       listTransactionNotes: (req) => {
         notActive(req.walletId, open().walletId);
@@ -749,6 +793,7 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(WalletManagerService, impl.walletManager);
     router.service(OrchestratorService, impl.orchestrator);
     router.service(ThunderService, impl.thunder);
+    router.service(TruthcoinService, impl.truthcoin);
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
     router.service(UtilsService, impl.utils);

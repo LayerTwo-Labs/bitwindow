@@ -123,7 +123,11 @@ export function MarketExplorer() {
     lists = hasFilter ? (
       <MessageCard text="No market matches the filter" action="Clear Filters" onAction={() => setFilter({ state: null, tag: null, search: '' })} />
     ) : (
-      <MessageCard text="No market yet" action="Create the First Market" onAction={create} />
+      <MessageCard
+        text="No market yet"
+        action={truthcoinFeatureInMode('createMarket') ? 'Create the First Market' : undefined}
+        onAction={create}
+      />
     );
   } else {
     lists = (
@@ -271,7 +275,9 @@ export function OtherActions({ onCreate, votecoin = false }: { onCreate: () => v
 
   return (
     <Card title="Other Actions">
-      <Row icon="plus" title="Create Market" subtitle="Ask a question that voters can settle" onClick={onCreate} />
+      {truthcoinFeatureInMode('createMarket') && (
+        <Row icon="plus" title="Create Market" subtitle="Ask a question that voters can settle" onClick={onCreate} />
+      )}
       {!votecoin && (
         <Row
           icon="coins"

@@ -8,12 +8,14 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { gatewayUrl, publicMode } from '@/lib/mode';
+import { notifications } from '@/lib/notifications';
 import { keys } from '@/lib/queries';
 import { logout } from '@/lib/session';
 import { clearSession, readSession } from '@/lib/token';
 import { createAppTransport, keepAlive } from '@/lib/transport';
 import { publicReadClient, webTransport } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
+import { watchAutoReveal } from '@/lib/wallet/browser-truthcoin';
 import { PublicSession } from '@/lib/wallet/public-session';
 import { publicNodeTransport } from '@/lib/wallet/public-transport';
 
@@ -34,6 +36,10 @@ function buildPublic(): { session: PublicSession; transports: Transports } {
       setItem: (key, value) => window.localStorage.setItem(key, value),
       removeItem: (key) => window.localStorage.removeItem(key),
     },
+  });
+  watchAutoReveal(session, {
+    revealed: () => notifications.add({ title: 'Ballot revealed automatically', content: '', kind: 'success' }),
+    failed: (err) => notifications.add({ title: err.message, content: '', kind: 'error' }),
   });
   const node = publicNodeTransport({
     wallet: browserNodeTransport(session),

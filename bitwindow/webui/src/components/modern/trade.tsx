@@ -33,7 +33,8 @@ export function MessageCard({
 }: {
   text: string;
   error?: boolean;
-  action: string;
+  /** Unset shows no link. */
+  action?: string;
   onAction: () => void;
 }) {
   return (
@@ -45,7 +46,7 @@ export function MessageCard({
         >
           {text}
         </p>
-        <Link label={action} onClick={onAction} />
+        {action !== undefined && <Link label={action} onClick={onAction} />}
       </div>
     </Card>
   );
