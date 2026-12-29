@@ -1,7 +1,7 @@
 'use client';
 
 import { ConnectError } from '@connectrpc/connect';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { ConfirmPanel } from '@/components/modern/ask';
@@ -30,6 +30,7 @@ import { useNotifyTx } from '@/components/notifications';
 import { copyText } from '@/components/ui';
 import { type Cheque, type PreviewSweepResponse, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type PreviewSendResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import {
   awaitsFunding,
   checkAmount,
@@ -96,7 +97,7 @@ type PanelState = { kind: 'write' } | { kind: 'cash' } | { kind: 'check'; id: bi
 
 function ChecksView({ walletId }: { walletId: string }) {
   const wallet = useBitwindowdClient(WalletService);
-  const router = useRouter();
+  const router = useAppRouter();
   const path = usePathname();
   const params = useSearchParams();
   const network = useNetwork();

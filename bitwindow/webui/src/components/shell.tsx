@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { createWalletPath } from '@/components/create-wallet';
@@ -36,6 +36,7 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter, useSamePageScroll } from '@/lib/app-router';
 import { useTrackHistory } from '@/lib/history-depth';
 import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage, warmPaths } from '@/lib/nav';
@@ -64,7 +65,7 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 function NodeSessionGate({ children }: { children: ReactNode }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const signedIn = useSyncExternalStore(subscribeSession, hasSession, () => null);
   useEffect(() => {
     if (signedIn === false) {
@@ -114,7 +115,7 @@ function PublicShell({ children }: { children: ReactNode }) {
   const session = usePublicSession();
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const path = usePathname();
-  const router = useRouter();
+  const router = useAppRouter();
   const shown = pageInMode(path);
   useEffect(() => {
     if (!shown) {
@@ -159,7 +160,7 @@ function PublicFrame({ children }: { children: ReactNode }) {
 
 /** Loads the pages of the mode ahead, so a tap on a button that is not a link waits for no page fetch. */
 function useWarmRoutes() {
-  const router = useRouter();
+  const router = useAppRouter();
   useEffect(() => {
     for (const path of warmPaths()) {
       router.prefetch(path);
@@ -203,6 +204,7 @@ export function ModernLayout({
   children: ReactNode;
 }) {
   const params = useSearchParams();
+  useSamePageScroll(params.toString());
   const chainName = path === '/chain' ? (params.get('name') ?? '') : '';
   const place = navPlace(path, chainName, params.get(path === '/chain' ? 'tab' : 'view'));
   const phone = usePhone();
@@ -333,7 +335,7 @@ function useNodeWallet(): {
   sheet: WalletSheet;
   dialogs: ReactNode;
 } {
-  const router = useRouter();
+  const router = useAppRouter();
   const wallets = useWallets();
   const status = useWalletStatus();
   const [target, setTarget] = useState<{ id: string; name: string } | null>(null);

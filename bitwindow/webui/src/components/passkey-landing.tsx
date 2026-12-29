@@ -1,11 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
 import { Button, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
+import { generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
+import { useAppRouter } from '@/lib/app-router';
 import { usePublicSession } from '@/lib/rpc';
 
 type LandingAction = 'continue' | 'otherDevice' | 'create' | 'retry';
@@ -85,7 +85,7 @@ export function PasskeyLanding({ startError }: { startError?: string | null }) {
 
 /** Shown after the passkey while the account has no wallet. */
 export function SetUpPasskeyWallet() {
-  const router = useRouter();
+  const router = useAppRouter();
   return (
     <Step title="Set Up Your Wallet">
       <Row icon="plus" title="Create a Wallet" subtitle="New seed phrase, kept with your passkey" onClick={() => router.push(generateWalletPath)} />

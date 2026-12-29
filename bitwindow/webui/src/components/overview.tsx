@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ArrowsLeftRightIcon, StackIcon } from '@/components/icons';
 import { Icon } from '@/components/modern/icon';
@@ -9,6 +8,7 @@ import { SmallButton } from '@/components/settings-ui';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { Card, cx, InlineError, StatusCell, } from '@/components/ui';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { blockPath } from '@/lib/explorer';
 import { formatTime } from '@/lib/format';
 import { useNow } from '@/lib/network-queries';
@@ -117,7 +117,7 @@ const timeColumnMinWidth = 520;
 
 /** The latest blocks and transactions in one table. */
 export function ChainActivityCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { blocks, txs, error } = useChainActivity();
   const rows = chainActivity(blocks, txs);
   const [shown, setShown] = useState<RecentTransaction | null>(null);
@@ -196,7 +196,7 @@ export function ChainActivityCard({ className }: { className?: string }) {
 
 /** Each soft fork and the state of its enforcer. */
 export function SoftForksCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { nodeMode, status, editable } = useSoftForkStatuses();
   const [dialog, setDialog] = useState(false);
   const columns = 'grid grid-cols-[2fr_3fr_3fr] items-center gap-x-3';

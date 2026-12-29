@@ -100,6 +100,7 @@ const pasteKey = (key: string) => {
 
 describe('CreateWalletPage', () => {
   it('makes a 2-of-3 multisig from a seed and two watched keys, then shows the export', async () => {
+    window.history.replaceState(null, '', '/wallet/create');
     const { calls, transport } = setup();
     render(
       <RpcProvider transport={transport}>

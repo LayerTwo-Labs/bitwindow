@@ -1,13 +1,13 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Button, Card, InlineError, TextInput } from '@/components/ui';
-import { login, type LoginResult } from '@/lib/session';
+import { useAppRouter } from '@/lib/app-router';
+import { type LoginResult, login } from '@/lib/session';
 import { storeSession } from '@/lib/token';
 
 export function LoginForm({ logIn = login }: { logIn?: (cookieToken: string) => Promise<LoginResult> }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -235,8 +235,10 @@ describe('regtest mining', () => {
   });
 
   it('sends a network with no Mining tab back to the overview', async () => {
+    window.history.replaceState(null, '', '/mining');
     renderWith(<MiningPage />, { network: 'mainnet' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    window.history.replaceState(null, '', '/');
   });
 });
 

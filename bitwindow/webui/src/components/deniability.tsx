@@ -1,7 +1,6 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
@@ -28,6 +27,7 @@ import {
 import { unitInput } from '@/components/modern/unit';
 import { copyText } from '@/components/ui';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { useAppRouter } from '@/lib/app-router';
 import {
   coinsWithoutDenial,
   type DenialAction,
@@ -225,7 +225,7 @@ export function DeniabilityPage() {
 
 /** The coins that deniability moves next, for the Home page. */
 export function DeniabilityCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const now = useNow();
   const { coins, coinsRead, readError } = useDenialCoins();
   const shown = [...coins.filter(denialRuns), ...coins.filter((c) => !denialRuns(c))].slice(0, 4);
@@ -298,7 +298,7 @@ function DenialPanel({
   onClose: () => void;
 }) {
   const money = useMoney();
-  const router = useRouter();
+  const router = useAppRouter();
   const [denying, setDenying] = useState(false);
   if (!coin) {
     return (

@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useConsolidationRuns, useTransactionEntries } from '@/components/consolidation-store';
 import { errorText } from '@/components/l1-overview';
@@ -25,6 +24,7 @@ import {
 import { Slider } from '@/components/modern/slider';
 import { copyText, Menu } from '@/components/ui';
 import { RunStatus } from '@/gen/consolidation/v1/consolidation_pb';
+import { useAppRouter } from '@/lib/app-router';
 import {
   aboutPlanNotes,
   type ConsolidationPlan,
@@ -81,7 +81,7 @@ export function ConsolidatePage() {
   const network = useNetwork();
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
-  const router = useRouter();
+  const router = useAppRouter();
   useTransactionEntries(true);
   const ticker = network.ticker;
   const coin = (sats: number) => money.coin(sats);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { AllChainsCard } from '@/components/all-chains';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
@@ -35,6 +35,7 @@ import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { useChainApi } from '@/lib/chain-api';
 import {
   type ChainEntry,
@@ -175,7 +176,7 @@ export function ChainOverview({ name }: { name: string }) {
   const walletAddress = useReceiveAddress('thunder');
   const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
-  const router = useRouter();
+  const router = useAppRouter();
   const phone = usePhone();
   const truthcoinPhone = phone && name === 'truthcoin';
   const entries = history.entries;

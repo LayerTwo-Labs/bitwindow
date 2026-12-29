@@ -1,21 +1,22 @@
 'use client';
 
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Fragment, type ReactNode, useState } from 'react';
 import { MerkleTree } from '@/components/merkle-tree';
 import type { ModernIconName } from '@/components/modern/icon';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Card, Row } from '@/components/modern/parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
+import { useAppRouter } from '@/lib/app-router';
 import {
   type Article,
   type ArticleGroup,
   type Block,
-  imageUrl,
   type Inline,
-  merkleTreePath,
+  imageUrl,
   type ListBlock,
+  merkleTreePath,
   parseMarkdown,
   readTimeText,
   safeHref,
@@ -31,7 +32,7 @@ const tools: { label: string; icon: ModernIconName; href: string }[] = [
 
 /** The article groups that BitWindow ships, then the crypto tools. */
 export function Learn({ groups }: { groups: ArticleGroup[] }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [open, setOpen] = useState<{ article: Article; group: string } | null>(null);
   const tool = useSearchParams().get('tool');
   const [decode, setDecode] = useState(false);

@@ -12,7 +12,10 @@ const osHex = 'ab'.repeat(16);
 const words = 'abandon ability able about above absent absorb abstract absurd abuse access accident'.split(' ');
 const electrum = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo';
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  window.history.replaceState(null, '', '/wallet/generate');
+});
 afterEach(cleanup);
 
 type Created = { method: string; name: string; mnemonic: string; passphrase: string };

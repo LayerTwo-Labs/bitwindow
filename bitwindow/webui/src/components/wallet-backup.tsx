@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, type UIEvent, useEffect, useRef, useState } from 'react';
 import { EntropyKeyboard, shuffledKeys } from '@/components/entropy-keyboard';
 import { errorText } from '@/components/l1-overview';
@@ -13,6 +12,7 @@ import { Button, RoundButton, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
 import { cx } from '@/components/ui';
 import { MnemonicKind, NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -138,7 +138,7 @@ export function WalletBackupPage({
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useAppRouter();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
 

@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
@@ -18,6 +17,7 @@ import { Button as ClassicButton, Menu } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
 import { type SeedEntryMode, WalletBackupPage } from '@/components/wallet-backup';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { downloadFile } from '@/lib/csv';
 import { holdsPrivateKey, parseDescriptor } from '@/lib/descriptor';
 import { usePhone } from '@/lib/phone';
@@ -77,7 +77,7 @@ function badgeLabel(k: Keystore): string {
 export function CreateWalletPage() {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useAppRouter();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
 

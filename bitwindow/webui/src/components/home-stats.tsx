@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { BidPanel, BidRow, useBids } from '@/components/bmm-bid';
 import { useMempool } from '@/components/mempool-card';
@@ -11,6 +10,7 @@ import { TransactionPanel } from '@/components/transaction-panel';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { eventTime } from '@/lib/activity';
+import { useAppRouter } from '@/lib/app-router';
 import type { ShownBid } from '@/lib/bmm';
 import { hasScheduledNext } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
@@ -34,7 +34,7 @@ function timeUntil(later: Date, now: Date): string {
 
 /** Latest Block, Mempool, Deniability and Soft Forks. */
 export function HomeStatCards({ onBlocks, onMempool }: { onBlocks: () => void; onMempool: () => void }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const chain = useChainActivity();
   const mempool = useMempool();
   const denials = useDenials();
@@ -95,7 +95,7 @@ export function HomeStatCards({ onBlocks, onMempool }: { onBlocks: () => void; o
 
 /** The latest blocks. A row opens its block. */
 export function LatestBlocksPanel({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { blocks, blocksError } = useChainActivity();
   const now = new Date();
   return (
