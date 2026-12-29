@@ -135,9 +135,10 @@ test('a passkey wallet receives, sends, deposits, transfers, withdraws, reopens 
 
   await test.step('receive L1', async () => {
     await page.goto('/receive');
-    const text = await page.getByRole('region', { name: 'Receive' }).innerText();
-    const address = /\b(bcrt1|tb1)[0-9a-z]{38,}/.exec(text)?.[0];
-    expect(address).toBeDefined();
+    const receive = page.getByRole('region', { name: 'Receive' });
+    const addressOf = async () => /\b(bcrt1|tb1)[0-9a-z]{38,}/.exec(await receive.innerText())?.[0];
+    await expect.poll(addressOf, { timeout: 30_000 }).toBeDefined();
+    const address = await addressOf();
     const funded = run(fundCmd as string, address as string, '1000000');
     expect(funded).toMatch(txid);
     test.info().annotations.push({ type: 'fund txid', description: funded });
