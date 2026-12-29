@@ -292,7 +292,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
       <div className="flex h-11 items-center gap-3 rounded-full bg-sunken px-4">
         <SearchIcon size={16} className="shrink-0 text-ink-2" />
         <input
-          autoFocus
+          ref={(input) => input?.focus()}
           aria-label="Search pages"
           placeholder="Search"
           className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
