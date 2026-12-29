@@ -22,6 +22,7 @@ import { cx } from '@/components/ui';
 import { type CoinNews, type Comment, MiscService, NewsAction, type Reaction } from '@/gen/misc/v1/misc_pb';
 import { useExplorer } from '@/lib/core-network';
 import { formatTime, groupThousands, shortId } from '@/lib/format';
+import { paymentInMode } from '@/lib/mode';
 import { commentThread, parseSats, reactionEmoji, storyKey, storyMeta, storyTime, topicLabel, webLink } from '@/lib/news';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -122,6 +123,7 @@ function Story({
   const { ticker, subunits } = useMoney();
   const explorer = useExplorer();
   const canComment = story.itemId !== '';
+  const canPay = canComment && paymentInMode('news');
   const commentsKey = [...overviewKeys.comments, story.itemId];
   const comments = useQuery({
     queryKey: commentsKey,
@@ -188,10 +190,10 @@ function Story({
       onClose={onClose}
       busy={posting}
       footer={
-        !canComment && !link ? undefined : (
+        !canPay && !link ? undefined : (
           <ReceiptButtons>
             <FormError error={error} />
-            {canComment && <Button label="Comment" loading={posting} onClick={canPost ? () => void post() : null} />}
+            {canPay && <Button label="Comment" loading={posting} onClick={canPost ? () => void post() : null} />}
             {link && <Button label="Open Link" secondary onClick={() => open(link)} />}
           </ReceiptButtons>
         )
@@ -223,10 +225,10 @@ function Story({
       {canComment && (
         <Reactions
           reactions={story.reactions}
-          onReact={react(story.itemId, story.reactions, () =>
-            queryClient.invalidateQueries({ queryKey: overviewKeys.news }),
-          )}
-          withAdd
+          onReact={
+            canPay ? react(story.itemId, story.reactions, () => queryClient.invalidateQueries({ queryKey: overviewKeys.news })) : null
+          }
+          withAdd={canPay}
         />
       )}
       <GroupTitle>{`Comments (${thread.length})`}</GroupTitle>
@@ -237,12 +239,12 @@ function Story({
           key={comment.itemId || `${i}`}
           comment={comment}
           depth={depth}
-          onReply={takes(comment) ? () => setReplyTo(comment) : null}
-          onReact={takes(comment) ? react(comment.itemId, comment.reactions, reload) : null}
+          onReply={canPay && takes(comment) ? () => setReplyTo(comment) : null}
+          onReact={canPay && takes(comment) ? react(comment.itemId, comment.reactions, reload) : null}
           onOpen={open}
         />
       ))}
-      {canComment && (
+      {canPay && (
         <div className="flex flex-col pt-2">
           {replyTo && (
             <div className="flex items-center gap-2">

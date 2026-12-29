@@ -19,7 +19,7 @@ import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
-import { feeBumpsInMode } from '@/lib/mode';
+import { paymentInMode } from '@/lib/mode';
 import { moveReceiptNote, moveReceiptSteps } from '@/lib/moves';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -253,7 +253,7 @@ export function useWalletPanels(entries: ActivityEntry[], walletId: string | und
   const router = useRouter();
   const { ticker } = useNetwork();
   const wallets = useWallets();
-  const walletSigns = feeBumpsInMode() && signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));
+  const walletSigns = paymentInMode('feeBump') && signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));
   const [steps, setSteps] = useState<Step[]>(() => (initial ? [{ kind: 'receipt', id: initial }] : []));
   const [noteTx, setNoteTx] = useState<{ tx: L1Tx; walletId: string } | null>(null);
   const [sending, setSending] = useState<string | null>(null);
