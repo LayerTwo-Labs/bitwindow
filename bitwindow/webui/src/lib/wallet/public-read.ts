@@ -7,6 +7,7 @@ import { HealthService } from '@/gen/health/v1/health_pb';
 import { M4Service } from '@/gen/m4/v1/m4_pb';
 import { MempoolService } from '@/gen/mempool/v1/mempool_pb';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { SidechainService } from '@/gen/sidechain/v1/sidechain_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
@@ -29,6 +30,7 @@ export const publicReadMethods = {
   m4: reads(M4Service, ['getM4History', 'getVotes']),
   misc: reads(MiscService, ['listOPReturn', 'listOPReturnTexts', 'listTopics', 'listChainTopics', 'listCoinNews', 'listComments']),
   health: reads(HealthService, ['check']),
+  bitcoinConf: reads(BitcoinConfService, ['listNetworks']),
 } as const;
 
 /** The node read clients of public mode. They hold only the methods of `publicReadMethods`. */
@@ -43,6 +45,7 @@ export interface PublicReadClient {
   m4: Pick<Client<typeof M4Service>, 'getM4History' | 'getVotes'>;
   misc: Pick<Client<typeof MiscService>, 'listOPReturn' | 'listOPReturnTexts' | 'listTopics' | 'listChainTopics' | 'listCoinNews' | 'listComments'>;
   health: Pick<Client<typeof HealthService>, 'check'>;
+  bitcoinConf: Pick<Client<typeof BitcoinConfService>, 'listNetworks'>;
 }
 
 /** Read clients over a transport to the server read forward. */
@@ -65,5 +68,6 @@ export function publicReadClient(transport: Transport): PublicReadClient {
     m4: pick(publicReadMethods.m4),
     misc: pick(publicReadMethods.misc),
     health: pick(publicReadMethods.health),
+    bitcoinConf: pick(publicReadMethods.bitcoinConf),
   };
 }
