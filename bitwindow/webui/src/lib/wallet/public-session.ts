@@ -1,4 +1,5 @@
 import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
+import { BmmService } from '@/gen/web/v1/bmm_pb';
 import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -30,11 +31,16 @@ export function faucetClient(transport: Transport): FaucetClient {
   return createClient(FaucetService, transport);
 }
 
+/** The BMM bids that the server saw. */
+export type BmmClient = Pick<Client<typeof BmmService>, 'listBids' | 'getBids'>;
+
 export interface PublicSessionDeps {
   vault: VaultDeps;
   read: PublicReadClient;
   /** Default: the faucet of the vault transport. */
   faucet?: FaucetClient;
+  /** Default: the bids of the vault transport. */
+  bmm?: BmmClient;
   /** Remembers the wallet the user picked, by account, and that this browser used a passkey of this app. */
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   /** Default: the browser capability. */
@@ -101,6 +107,11 @@ export class PublicSession {
   /** The test network faucet of the server. */
   get faucet(): FaucetClient {
     return this.deps.faucet ?? faucetClient(this.deps.vault.transport);
+  }
+
+  /** The BMM bids of the server. */
+  get bmm(): BmmClient {
+    return this.deps.bmm ?? createClient(BmmService, this.deps.vault.transport);
   }
 
   /** The node reads of the server. */

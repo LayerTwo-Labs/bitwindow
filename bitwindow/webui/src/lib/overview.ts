@@ -52,11 +52,16 @@ export function shortHash(hash: string): string {
 
 /** The fee of a transaction as a rate, or in sats when its size is unknown. */
 export function feeText(tx: RecentTransaction): string {
-  const sats = Number(tx.feeSats);
-  if (tx.virtualSize === 0) {
+  return feeRateText(tx.feeSats, tx.virtualSize);
+}
+
+/** A fee as a rate, or in sats when the size is 0. */
+export function feeRateText(feeSats: bigint, vsize: number): string {
+  const sats = Number(feeSats);
+  if (vsize === 0) {
     return `${sats} ${sats === 1 ? 'sat' : 'sats'}`;
   }
-  const rate = sats / tx.virtualSize;
+  const rate = sats / vsize;
   return `${rate.toFixed(rate < 10 ? 1 : 0)} sat/vB`;
 }
 
