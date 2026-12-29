@@ -2,15 +2,15 @@
 // @generated from file coinshift/v1/coinshift.proto (package coinshift.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file coinshift/v1/coinshift.proto.
  */
 export const file_coinshift_v1_coinshift: GenFile = /*@__PURE__*/
-  fileDesc("Chxjb2luc2hpZnQvdjEvY29pbnNoaWZ0LnByb3RvEgxjb2luc2hpZnQudjEiEwoRR2V0QmFsYW5jZVJlcXVlc3QiQAoSR2V0QmFsYW5jZVJlc3BvbnNlEhIKCnRvdGFsX3NhdHMYASABKAMSFgoOYXZhaWxhYmxlX3NhdHMYAiABKAMiFgoUR2V0QmxvY2tDb3VudFJlcXVlc3QiJgoVR2V0QmxvY2tDb3VudFJlc3BvbnNlEg0KBWNvdW50GAEgASgDIg0KC1N0b3BSZXF1ZXN0Ig4KDFN0b3BSZXNwb25zZSIWChRHZXROZXdBZGRyZXNzUmVxdWVzdCIoChVHZXROZXdBZGRyZXNzUmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCSJlCg9XaXRoZHJhd1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIVCg1zaWRlX2ZlZV9zYXRzGAMgASgDEhUKDW1haW5fZmVlX3NhdHMYBCABKAMiIAoQV2l0aGRyYXdSZXNwb25zZRIMCgR0eGlkGAEgASgJIkkKD1RyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiAKEFRyYW5zZmVyUmVzcG9uc2USDAoEdHhpZBgBIAEoCSIbChlHZXRTaWRlY2hhaW5XZWFsdGhSZXF1ZXN0IioKGkdldFNpZGVjaGFpbldlYWx0aFJlc3BvbnNlEgwKBHNhdHMYASABKAMiTQoUQ3JlYXRlRGVwb3NpdFJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRISCgp2YWx1ZV9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiUKFUNyZWF0ZURlcG9zaXRSZXNwb25zZRIMCgR0eGlkGAEgASgJIiMKIUdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlUmVxdWVzdCI5CiJHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlc3BvbnNlEhMKC2J1bmRsZV9qc29uGAEgASgJIiUKEkNvbm5lY3RQZWVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJIhUKE0Nvbm5lY3RQZWVyUmVzcG9uc2UiJAoRRm9yZ2V0UGVlclJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCSIUChJGb3JnZXRQZWVyUmVzcG9uc2UiEgoQTGlzdFBlZXJzUmVxdWVzdCInChFMaXN0UGVlcnNSZXNwb25zZRISCgpwZWVyc19qc29uGAEgASgJIh8KC01pbmVSZXF1ZXN0EhAKCGZlZV9zYXRzGAEgASgDIicKDE1pbmVSZXNwb25zZRIXCg9ibW1fcmVzdWx0X2pzb24YASABKAkiHwoPR2V0QmxvY2tSZXF1ZXN0EgwKBGhhc2gYASABKAkiJgoQR2V0QmxvY2tSZXNwb25zZRISCgpibG9ja19qc29uGAEgASgJIiIKIEdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIiIKIEdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIi0KF0dldEJtbUluY2x1c2lvbnNSZXF1ZXN0EhIKCmJsb2NrX2hhc2gYASABKAkiLgoYR2V0Qm1tSW5jbHVzaW9uc1Jlc3BvbnNlEhIKCmluY2x1c2lvbnMYASABKAkiFwoVR2V0V2FsbGV0VXR4b3NSZXF1ZXN0IiwKFkdldFdhbGxldFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIXChVHZXRXYWxsZXRTdHhvc1JlcXVlc3QiLAoWR2V0V2FsbGV0U3R4b3NSZXNwb25zZRISCgpzdHhvc19qc29uGAEgASgJIhIKEExpc3RVdHhvc1JlcXVlc3QiJwoRTGlzdFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIoChhSZW1vdmVGcm9tTWVtcG9vbFJlcXVlc3QSDAoEdHhpZBgBIAEoCSIbChlSZW1vdmVGcm9tTWVtcG9vbFJlc3BvbnNlIi4KLEdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0Ij8KLUdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXNwb25zZRIOCgZoZWlnaHQYASABKAMiGQoXR2VuZXJhdGVNbmVtb25pY1JlcXVlc3QiLAoYR2VuZXJhdGVNbmVtb25pY1Jlc3BvbnNlEhAKCG1uZW1vbmljGAEgASgJIi4KGlNldFNlZWRGcm9tTW5lbW9uaWNSZXF1ZXN0EhAKCG1uZW1vbmljGAEgASgJIh0KG1NldFNlZWRGcm9tTW5lbW9uaWNSZXNwb25zZSI1Cg5DYWxsUmF3UmVxdWVzdBIOCgZtZXRob2QYASABKAkSEwoLcGFyYW1zX2pzb24YAiABKAkiJgoPQ2FsbFJhd1Jlc3BvbnNlEhMKC3Jlc3VsdF9qc29uGAEgASgJIhsKGUdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QiLwoaR2V0V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USEQoJYWRkcmVzc2VzGAEgAygJIhYKFE9wZW5hcGlTY2hlbWFSZXF1ZXN0IiwKFU9wZW5hcGlTY2hlbWFSZXNwb25zZRITCgtzY2hlbWFfanNvbhgBIAEoCTL3EwoQQ29pblNoaWZ0U2VydmljZRJPCgpHZXRCYWxhbmNlEh8uY29pbnNoaWZ0LnYxLkdldEJhbGFuY2VSZXF1ZXN0GiAuY29pbnNoaWZ0LnYxLkdldEJhbGFuY2VSZXNwb25zZRJYCg1HZXRCbG9ja0NvdW50EiIuY29pbnNoaWZ0LnYxLkdldEJsb2NrQ291bnRSZXF1ZXN0GiMuY29pbnNoaWZ0LnYxLkdldEJsb2NrQ291bnRSZXNwb25zZRI9CgRTdG9wEhkuY29pbnNoaWZ0LnYxLlN0b3BSZXF1ZXN0GhouY29pbnNoaWZ0LnYxLlN0b3BSZXNwb25zZRJYCg1HZXROZXdBZGRyZXNzEiIuY29pbnNoaWZ0LnYxLkdldE5ld0FkZHJlc3NSZXF1ZXN0GiMuY29pbnNoaWZ0LnYxLkdldE5ld0FkZHJlc3NSZXNwb25zZRJJCghXaXRoZHJhdxIdLmNvaW5zaGlmdC52MS5XaXRoZHJhd1JlcXVlc3QaHi5jb2luc2hpZnQudjEuV2l0aGRyYXdSZXNwb25zZRJJCghUcmFuc2ZlchIdLmNvaW5zaGlmdC52MS5UcmFuc2ZlclJlcXVlc3QaHi5jb2luc2hpZnQudjEuVHJhbnNmZXJSZXNwb25zZRJnChJHZXRTaWRlY2hhaW5XZWFsdGgSJy5jb2luc2hpZnQudjEuR2V0U2lkZWNoYWluV2VhbHRoUmVxdWVzdBooLmNvaW5zaGlmdC52MS5HZXRTaWRlY2hhaW5XZWFsdGhSZXNwb25zZRJYCg1DcmVhdGVEZXBvc2l0EiIuY29pbnNoaWZ0LnYxLkNyZWF0ZURlcG9zaXRSZXF1ZXN0GiMuY29pbnNoaWZ0LnYxLkNyZWF0ZURlcG9zaXRSZXNwb25zZRJ/ChpHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZRIvLmNvaW5zaGlmdC52MS5HZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlcXVlc3QaMC5jb2luc2hpZnQudjEuR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGVSZXNwb25zZRJSCgtDb25uZWN0UGVlchIgLmNvaW5zaGlmdC52MS5Db25uZWN0UGVlclJlcXVlc3QaIS5jb2luc2hpZnQudjEuQ29ubmVjdFBlZXJSZXNwb25zZRJPCgpGb3JnZXRQZWVyEh8uY29pbnNoaWZ0LnYxLkZvcmdldFBlZXJSZXF1ZXN0GiAuY29pbnNoaWZ0LnYxLkZvcmdldFBlZXJSZXNwb25zZRJMCglMaXN0UGVlcnMSHi5jb2luc2hpZnQudjEuTGlzdFBlZXJzUmVxdWVzdBofLmNvaW5zaGlmdC52MS5MaXN0UGVlcnNSZXNwb25zZRI9CgRNaW5lEhkuY29pbnNoaWZ0LnYxLk1pbmVSZXF1ZXN0GhouY29pbnNoaWZ0LnYxLk1pbmVSZXNwb25zZRJJCghHZXRCbG9jaxIdLmNvaW5zaGlmdC52MS5HZXRCbG9ja1JlcXVlc3QaHi5jb2luc2hpZnQudjEuR2V0QmxvY2tSZXNwb25zZRJ8ChlHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoEi4uY29pbnNoaWZ0LnYxLkdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0Gi8uY29pbnNoaWZ0LnYxLkdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRJ8ChlHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoEi4uY29pbnNoaWZ0LnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0Gi8uY29pbnNoaWZ0LnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRJhChBHZXRCbW1JbmNsdXNpb25zEiUuY29pbnNoaWZ0LnYxLkdldEJtbUluY2x1c2lvbnNSZXF1ZXN0GiYuY29pbnNoaWZ0LnYxLkdldEJtbUluY2x1c2lvbnNSZXNwb25zZRJbCg5HZXRXYWxsZXRVdHhvcxIjLmNvaW5zaGlmdC52MS5HZXRXYWxsZXRVdHhvc1JlcXVlc3QaJC5jb2luc2hpZnQudjEuR2V0V2FsbGV0VXR4b3NSZXNwb25zZRJbCg5HZXRXYWxsZXRTdHhvcxIjLmNvaW5zaGlmdC52MS5HZXRXYWxsZXRTdHhvc1JlcXVlc3QaJC5jb2luc2hpZnQudjEuR2V0V2FsbGV0U3R4b3NSZXNwb25zZRJMCglMaXN0VXR4b3MSHi5jb2luc2hpZnQudjEuTGlzdFV0eG9zUmVxdWVzdBofLmNvaW5zaGlmdC52MS5MaXN0VXR4b3NSZXNwb25zZRJkChFSZW1vdmVGcm9tTWVtcG9vbBImLmNvaW5zaGlmdC52MS5SZW1vdmVGcm9tTWVtcG9vbFJlcXVlc3QaJy5jb2luc2hpZnQudjEuUmVtb3ZlRnJvbU1lbXBvb2xSZXNwb25zZRKgAQolR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodBI6LmNvaW5zaGlmdC52MS5HZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0UmVxdWVzdBo7LmNvaW5zaGlmdC52MS5HZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0UmVzcG9uc2USYQoQR2VuZXJhdGVNbmVtb25pYxIlLmNvaW5zaGlmdC52MS5HZW5lcmF0ZU1uZW1vbmljUmVxdWVzdBomLmNvaW5zaGlmdC52MS5HZW5lcmF0ZU1uZW1vbmljUmVzcG9uc2USagoTU2V0U2VlZEZyb21NbmVtb25pYxIoLmNvaW5zaGlmdC52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVxdWVzdBopLmNvaW5zaGlmdC52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2USRgoHQ2FsbFJhdxIcLmNvaW5zaGlmdC52MS5DYWxsUmF3UmVxdWVzdBodLmNvaW5zaGlmdC52MS5DYWxsUmF3UmVzcG9uc2USZwoSR2V0V2FsbGV0QWRkcmVzc2VzEicuY29pbnNoaWZ0LnYxLkdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QaKC5jb2luc2hpZnQudjEuR2V0V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USWAoNT3BlbmFwaVNjaGVtYRIiLmNvaW5zaGlmdC52MS5PcGVuYXBpU2NoZW1hUmVxdWVzdBojLmNvaW5zaGlmdC52MS5PcGVuYXBpU2NoZW1hUmVzcG9uc2ViBnByb3RvMw");
+  fileDesc("Chxjb2luc2hpZnQvdjEvY29pbnNoaWZ0LnByb3RvEgxjb2luc2hpZnQudjEiEwoRR2V0QmFsYW5jZVJlcXVlc3QiQAoSR2V0QmFsYW5jZVJlc3BvbnNlEhIKCnRvdGFsX3NhdHMYASABKAMSFgoOYXZhaWxhYmxlX3NhdHMYAiABKAMiFgoUR2V0QmxvY2tDb3VudFJlcXVlc3QiJgoVR2V0QmxvY2tDb3VudFJlc3BvbnNlEg0KBWNvdW50GAEgASgDIg0KC1N0b3BSZXF1ZXN0Ig4KDFN0b3BSZXNwb25zZSIWChRHZXROZXdBZGRyZXNzUmVxdWVzdCIoChVHZXROZXdBZGRyZXNzUmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCSJlCg9XaXRoZHJhd1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIVCg1zaWRlX2ZlZV9zYXRzGAMgASgDEhUKDW1haW5fZmVlX3NhdHMYBCABKAMiIAoQV2l0aGRyYXdSZXNwb25zZRIMCgR0eGlkGAEgASgJIkkKD1RyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiAKEFRyYW5zZmVyUmVzcG9uc2USDAoEdHhpZBgBIAEoCSIbChlHZXRTaWRlY2hhaW5XZWFsdGhSZXF1ZXN0IioKGkdldFNpZGVjaGFpbldlYWx0aFJlc3BvbnNlEgwKBHNhdHMYASABKAMiTQoUQ3JlYXRlRGVwb3NpdFJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRISCgp2YWx1ZV9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiUKFUNyZWF0ZURlcG9zaXRSZXNwb25zZRIMCgR0eGlkGAEgASgJIiMKIUdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlUmVxdWVzdCI5CiJHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlc3BvbnNlEhMKC2J1bmRsZV9qc29uGAEgASgJIiUKEkNvbm5lY3RQZWVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJIhUKE0Nvbm5lY3RQZWVyUmVzcG9uc2UiJAoRRm9yZ2V0UGVlclJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCSIUChJGb3JnZXRQZWVyUmVzcG9uc2UiEgoQTGlzdFBlZXJzUmVxdWVzdCInChFMaXN0UGVlcnNSZXNwb25zZRISCgpwZWVyc19qc29uGAEgASgJIh8KC01pbmVSZXF1ZXN0EhAKCGZlZV9zYXRzGAEgASgDIicKDE1pbmVSZXNwb25zZRIXCg9ibW1fcmVzdWx0X2pzb24YASABKAkiHwoPR2V0QmxvY2tSZXF1ZXN0EgwKBGhhc2gYASABKAkiJgoQR2V0QmxvY2tSZXNwb25zZRISCgpibG9ja19qc29uGAEgASgJIiIKIEdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIiIKIEdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIi0KF0dldEJtbUluY2x1c2lvbnNSZXF1ZXN0EhIKCmJsb2NrX2hhc2gYASABKAkiLgoYR2V0Qm1tSW5jbHVzaW9uc1Jlc3BvbnNlEhIKCmluY2x1c2lvbnMYASABKAkiFwoVR2V0V2FsbGV0VXR4b3NSZXF1ZXN0IiwKFkdldFdhbGxldFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIXChVHZXRXYWxsZXRTdHhvc1JlcXVlc3QiLAoWR2V0V2FsbGV0U3R4b3NSZXNwb25zZRISCgpzdHhvc19qc29uGAEgASgJIhIKEExpc3RVdHhvc1JlcXVlc3QiJwoRTGlzdFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIoChhSZW1vdmVGcm9tTWVtcG9vbFJlcXVlc3QSDAoEdHhpZBgBIAEoCSIbChlSZW1vdmVGcm9tTWVtcG9vbFJlc3BvbnNlIi4KLEdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0Ij8KLUdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXNwb25zZRIOCgZoZWlnaHQYASABKAMiGQoXR2VuZXJhdGVNbmVtb25pY1JlcXVlc3QiLAoYR2VuZXJhdGVNbmVtb25pY1Jlc3BvbnNlEhAKCG1uZW1vbmljGAEgASgJIi4KGlNldFNlZWRGcm9tTW5lbW9uaWNSZXF1ZXN0EhAKCG1uZW1vbmljGAEgASgJIh0KG1NldFNlZWRGcm9tTW5lbW9uaWNSZXNwb25zZSI1Cg5DYWxsUmF3UmVxdWVzdBIOCgZtZXRob2QYASABKAkSEwoLcGFyYW1zX2pzb24YAiABKAkiJgoPQ2FsbFJhd1Jlc3BvbnNlEhMKC3Jlc3VsdF9qc29uGAEgASgJIhsKGUdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QiLwoaR2V0V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USEQoJYWRkcmVzc2VzGAEgAygJIhYKFE9wZW5hcGlTY2hlbWFSZXF1ZXN0IiwKFU9wZW5hcGlTY2hlbWFSZXNwb25zZRITCgtzY2hlbWFfanNvbhgBIAEoCSJhCg9Td2FwUmVzZXJ2YXRpb24SFwoPY2xhaW1lcl9hZGRyZXNzGAEgASgJEhoKEmFjY2VwdGVkX2F0X2hlaWdodBgCIAEoDRIZChFleHBpcmVzX2F0X2hlaWdodBgDIAEoDSJLCgtTd2FwUGF5bWVudBIMCgR0eGlkGAEgASgJEhcKD2NsYWltZXJfYWRkcmVzcxgCIAEoCRIVCg1jb25maXJtYXRpb25zGAMgASgNIvICCgRTd2FwEgoKAmlkGAEgASgJEiYKBXN0YXRlGAIgASgOMhcuY29pbnNoaWZ0LnYxLlN3YXBTdGF0ZRIcChRsMV9yZWNpcGllbnRfYWRkcmVzcxgDIAEoCRIWCg5sMV9hbW91bnRfc2F0cxgEIAEoAxIWCg5sMl9hbW91bnRfc2F0cxgFIAEoAxIeChZyZXF1aXJlZF9jb25maXJtYXRpb25zGAYgASgNEhcKD2NyZWF0b3JfYWRkcmVzcxgHIAEoCRIZChFyZWNpcGllbnRfYWRkcmVzcxgIIAEoCRIZChFjcmVhdGVkX2F0X2hlaWdodBgJIAEoDRIZChFleHBpcmVzX2F0X2hlaWdodBgKIAEoDRIyCgtyZXNlcnZhdGlvbhgLIAEoCzIdLmNvaW5zaGlmdC52MS5Td2FwUmVzZXJ2YXRpb24SKgoHcGF5bWVudBgMIAEoCzIZLmNvaW5zaGlmdC52MS5Td2FwUGF5bWVudCISChBMaXN0U3dhcHNSZXF1ZXN0ImoKEUxpc3RTd2Fwc1Jlc3BvbnNlEiEKBXN3YXBzGAEgAygLMhIuY29pbnNoaWZ0LnYxLlN3YXASGAoQc2lkZWNoYWluX2hlaWdodBgCIAEoDRIYChBtYWluY2hhaW5faGVpZ2h0GAMgASgNIpMBChFDcmVhdGVTd2FwUmVxdWVzdBIcChRsMV9yZWNpcGllbnRfYWRkcmVzcxgBIAEoCRIWCg5sMV9hbW91bnRfc2F0cxgCIAEoAxIWCg5sMl9hbW91bnRfc2F0cxgDIAEoAxIeChZyZXF1aXJlZF9jb25maXJtYXRpb25zGAQgASgNEhAKCGZlZV9zYXRzGAUgASgDIjMKEkNyZWF0ZVN3YXBSZXNwb25zZRIPCgdzd2FwX2lkGAEgASgJEgwKBHR4aWQYAiABKAkiNgoRQWNjZXB0U3dhcFJlcXVlc3QSDwoHc3dhcF9pZBgBIAEoCRIQCghmZWVfc2F0cxgCIAEoAyI7ChJBY2NlcHRTd2FwUmVzcG9uc2USDAoEdHhpZBgBIAEoCRIXCg9jbGFpbWVyX2FkZHJlc3MYAiABKAkiSwofR2V0U3dhcFBheW1lbnRDb21taXRtZW50UmVxdWVzdBIPCgdzd2FwX2lkGAEgASgJEhcKD2NsYWltZXJfYWRkcmVzcxgCIAEoCSI5CiBHZXRTd2FwUGF5bWVudENvbW1pdG1lbnRSZXNwb25zZRIVCg1vcF9yZXR1cm5faGV4GAEgASgJIlIKFVNldFN3YXBQYXltZW50UmVxdWVzdBIPCgdzd2FwX2lkGAEgASgJEg8KB2wxX3R4aWQYAiABKAkSFwoPY2xhaW1lcl9hZGRyZXNzGAMgASgJIhgKFlNldFN3YXBQYXltZW50UmVzcG9uc2UiTQoQQ2xhaW1Td2FwUmVxdWVzdBIPCgdzd2FwX2lkGAEgASgJEg8KB2wxX3R4aWQYAiABKAkSFwoPY2xhaW1lcl9hZGRyZXNzGAMgASgJIiEKEUNsYWltU3dhcFJlc3BvbnNlEgwKBHR4aWQYASABKAkiJAoRQ2FuY2VsU3dhcFJlcXVlc3QSDwoHc3dhcF9pZBgBIAEoCSIiChJDYW5jZWxTd2FwUmVzcG9uc2USDAoEdHhpZBgBIAEoCSpzCglTd2FwU3RhdGUSGgoWU1dBUF9TVEFURV9VTlNQRUNJRklFRBAAEhYKElNXQVBfU1RBVEVfUEVORElORxABEhgKFFNXQVBfU1RBVEVfQ09NUExFVEVEEAISGAoUU1dBUF9TVEFURV9DQU5DRUxMRUQQAzLeGAoQQ29pblNoaWZ0U2VydmljZRJPCgpHZXRCYWxhbmNlEh8uY29pbnNoaWZ0LnYxLkdldEJhbGFuY2VSZXF1ZXN0GiAuY29pbnNoaWZ0LnYxLkdldEJhbGFuY2VSZXNwb25zZRJYCg1HZXRCbG9ja0NvdW50EiIuY29pbnNoaWZ0LnYxLkdldEJsb2NrQ291bnRSZXF1ZXN0GiMuY29pbnNoaWZ0LnYxLkdldEJsb2NrQ291bnRSZXNwb25zZRI9CgRTdG9wEhkuY29pbnNoaWZ0LnYxLlN0b3BSZXF1ZXN0GhouY29pbnNoaWZ0LnYxLlN0b3BSZXNwb25zZRJYCg1HZXROZXdBZGRyZXNzEiIuY29pbnNoaWZ0LnYxLkdldE5ld0FkZHJlc3NSZXF1ZXN0GiMuY29pbnNoaWZ0LnYxLkdldE5ld0FkZHJlc3NSZXNwb25zZRJJCghXaXRoZHJhdxIdLmNvaW5zaGlmdC52MS5XaXRoZHJhd1JlcXVlc3QaHi5jb2luc2hpZnQudjEuV2l0aGRyYXdSZXNwb25zZRJJCghUcmFuc2ZlchIdLmNvaW5zaGlmdC52MS5UcmFuc2ZlclJlcXVlc3QaHi5jb2luc2hpZnQudjEuVHJhbnNmZXJSZXNwb25zZRJnChJHZXRTaWRlY2hhaW5XZWFsdGgSJy5jb2luc2hpZnQudjEuR2V0U2lkZWNoYWluV2VhbHRoUmVxdWVzdBooLmNvaW5zaGlmdC52MS5HZXRTaWRlY2hhaW5XZWFsdGhSZXNwb25zZRJYCg1DcmVhdGVEZXBvc2l0EiIuY29pbnNoaWZ0LnYxLkNyZWF0ZURlcG9zaXRSZXF1ZXN0GiMuY29pbnNoaWZ0LnYxLkNyZWF0ZURlcG9zaXRSZXNwb25zZRJ/ChpHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZRIvLmNvaW5zaGlmdC52MS5HZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlcXVlc3QaMC5jb2luc2hpZnQudjEuR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGVSZXNwb25zZRJSCgtDb25uZWN0UGVlchIgLmNvaW5zaGlmdC52MS5Db25uZWN0UGVlclJlcXVlc3QaIS5jb2luc2hpZnQudjEuQ29ubmVjdFBlZXJSZXNwb25zZRJPCgpGb3JnZXRQZWVyEh8uY29pbnNoaWZ0LnYxLkZvcmdldFBlZXJSZXF1ZXN0GiAuY29pbnNoaWZ0LnYxLkZvcmdldFBlZXJSZXNwb25zZRJMCglMaXN0UGVlcnMSHi5jb2luc2hpZnQudjEuTGlzdFBlZXJzUmVxdWVzdBofLmNvaW5zaGlmdC52MS5MaXN0UGVlcnNSZXNwb25zZRI9CgRNaW5lEhkuY29pbnNoaWZ0LnYxLk1pbmVSZXF1ZXN0GhouY29pbnNoaWZ0LnYxLk1pbmVSZXNwb25zZRJJCghHZXRCbG9jaxIdLmNvaW5zaGlmdC52MS5HZXRCbG9ja1JlcXVlc3QaHi5jb2luc2hpZnQudjEuR2V0QmxvY2tSZXNwb25zZRJ8ChlHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoEi4uY29pbnNoaWZ0LnYxLkdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0Gi8uY29pbnNoaWZ0LnYxLkdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRJ8ChlHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoEi4uY29pbnNoaWZ0LnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0Gi8uY29pbnNoaWZ0LnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRJhChBHZXRCbW1JbmNsdXNpb25zEiUuY29pbnNoaWZ0LnYxLkdldEJtbUluY2x1c2lvbnNSZXF1ZXN0GiYuY29pbnNoaWZ0LnYxLkdldEJtbUluY2x1c2lvbnNSZXNwb25zZRJbCg5HZXRXYWxsZXRVdHhvcxIjLmNvaW5zaGlmdC52MS5HZXRXYWxsZXRVdHhvc1JlcXVlc3QaJC5jb2luc2hpZnQudjEuR2V0V2FsbGV0VXR4b3NSZXNwb25zZRJbCg5HZXRXYWxsZXRTdHhvcxIjLmNvaW5zaGlmdC52MS5HZXRXYWxsZXRTdHhvc1JlcXVlc3QaJC5jb2luc2hpZnQudjEuR2V0V2FsbGV0U3R4b3NSZXNwb25zZRJMCglMaXN0VXR4b3MSHi5jb2luc2hpZnQudjEuTGlzdFV0eG9zUmVxdWVzdBofLmNvaW5zaGlmdC52MS5MaXN0VXR4b3NSZXNwb25zZRJkChFSZW1vdmVGcm9tTWVtcG9vbBImLmNvaW5zaGlmdC52MS5SZW1vdmVGcm9tTWVtcG9vbFJlcXVlc3QaJy5jb2luc2hpZnQudjEuUmVtb3ZlRnJvbU1lbXBvb2xSZXNwb25zZRKgAQolR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodBI6LmNvaW5zaGlmdC52MS5HZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0UmVxdWVzdBo7LmNvaW5zaGlmdC52MS5HZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0UmVzcG9uc2USYQoQR2VuZXJhdGVNbmVtb25pYxIlLmNvaW5zaGlmdC52MS5HZW5lcmF0ZU1uZW1vbmljUmVxdWVzdBomLmNvaW5zaGlmdC52MS5HZW5lcmF0ZU1uZW1vbmljUmVzcG9uc2USagoTU2V0U2VlZEZyb21NbmVtb25pYxIoLmNvaW5zaGlmdC52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVxdWVzdBopLmNvaW5zaGlmdC52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2USRgoHQ2FsbFJhdxIcLmNvaW5zaGlmdC52MS5DYWxsUmF3UmVxdWVzdBodLmNvaW5zaGlmdC52MS5DYWxsUmF3UmVzcG9uc2USZwoSR2V0V2FsbGV0QWRkcmVzc2VzEicuY29pbnNoaWZ0LnYxLkdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QaKC5jb2luc2hpZnQudjEuR2V0V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USWAoNT3BlbmFwaVNjaGVtYRIiLmNvaW5zaGlmdC52MS5PcGVuYXBpU2NoZW1hUmVxdWVzdBojLmNvaW5zaGlmdC52MS5PcGVuYXBpU2NoZW1hUmVzcG9uc2USTAoJTGlzdFN3YXBzEh4uY29pbnNoaWZ0LnYxLkxpc3RTd2Fwc1JlcXVlc3QaHy5jb2luc2hpZnQudjEuTGlzdFN3YXBzUmVzcG9uc2USTwoKQ3JlYXRlU3dhcBIfLmNvaW5zaGlmdC52MS5DcmVhdGVTd2FwUmVxdWVzdBogLmNvaW5zaGlmdC52MS5DcmVhdGVTd2FwUmVzcG9uc2USTwoKQWNjZXB0U3dhcBIfLmNvaW5zaGlmdC52MS5BY2NlcHRTd2FwUmVxdWVzdBogLmNvaW5zaGlmdC52MS5BY2NlcHRTd2FwUmVzcG9uc2USeQoYR2V0U3dhcFBheW1lbnRDb21taXRtZW50Ei0uY29pbnNoaWZ0LnYxLkdldFN3YXBQYXltZW50Q29tbWl0bWVudFJlcXVlc3QaLi5jb2luc2hpZnQudjEuR2V0U3dhcFBheW1lbnRDb21taXRtZW50UmVzcG9uc2USWwoOU2V0U3dhcFBheW1lbnQSIy5jb2luc2hpZnQudjEuU2V0U3dhcFBheW1lbnRSZXF1ZXN0GiQuY29pbnNoaWZ0LnYxLlNldFN3YXBQYXltZW50UmVzcG9uc2USTAoJQ2xhaW1Td2FwEh4uY29pbnNoaWZ0LnYxLkNsYWltU3dhcFJlcXVlc3QaHy5jb2luc2hpZnQudjEuQ2xhaW1Td2FwUmVzcG9uc2USTwoKQ2FuY2VsU3dhcBIfLmNvaW5zaGlmdC52MS5DYW5jZWxTd2FwUmVxdWVzdBogLmNvaW5zaGlmdC52MS5DYW5jZWxTd2FwUmVzcG9uc2ViBnByb3RvMw");
 
 /**
  * @generated from message coinshift.v1.GetBalanceRequest
@@ -896,6 +896,513 @@ export const OpenapiSchemaResponseSchema: GenMessage<OpenapiSchemaResponse> = /*
   messageDesc(file_coinshift_v1_coinshift, 53);
 
 /**
+ * An on-chain reservation of an open swap.
+ *
+ * @generated from message coinshift.v1.SwapReservation
+ */
+export type SwapReservation = Message<"coinshift.v1.SwapReservation"> & {
+  /**
+   * The sidechain address that can claim the escrow.
+   *
+   * @generated from field: string claimer_address = 1;
+   */
+  claimerAddress: string;
+
+  /**
+   * Sidechain height of the block with the reservation.
+   *
+   * @generated from field: uint32 accepted_at_height = 2;
+   */
+  acceptedAtHeight: number;
+
+  /**
+   * Sidechain height where the reservation lapses.
+   *
+   * @generated from field: uint32 expires_at_height = 3;
+   */
+  expiresAtHeight: number;
+};
+
+/**
+ * Describes the message coinshift.v1.SwapReservation.
+ * Use `create(SwapReservationSchema)` to create a new message.
+ */
+export const SwapReservationSchema: GenMessage<SwapReservation> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 54);
+
+/**
+ * An L1 transaction that pays a swap and commits to its claimer.
+ *
+ * @generated from message coinshift.v1.SwapPayment
+ */
+export type SwapPayment = Message<"coinshift.v1.SwapPayment"> & {
+  /**
+   * Hex in display order.
+   *
+   * @generated from field: string txid = 1;
+   */
+  txid: string;
+
+  /**
+   * The sidechain address that the payment commits to.
+   *
+   * @generated from field: string claimer_address = 2;
+   */
+  claimerAddress: string;
+
+  /**
+   * 0 in the mempool.
+   *
+   * @generated from field: uint32 confirmations = 3;
+   */
+  confirmations: number;
+};
+
+/**
+ * Describes the message coinshift.v1.SwapPayment.
+ * Use `create(SwapPaymentSchema)` to create a new message.
+ */
+export const SwapPaymentSchema: GenMessage<SwapPayment> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 55);
+
+/**
+ * A swap of ECX for an L1 payment.
+ *
+ * @generated from message coinshift.v1.Swap
+ */
+export type Swap = Message<"coinshift.v1.Swap"> & {
+  /**
+   * 32 bytes, hex.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: coinshift.v1.SwapState state = 2;
+   */
+  state: SwapState;
+
+  /**
+   * The L1 address that the payment goes to.
+   *
+   * @generated from field: string l1_recipient_address = 3;
+   */
+  l1RecipientAddress: string;
+
+  /**
+   * @generated from field: int64 l1_amount_sats = 4;
+   */
+  l1AmountSats: bigint;
+
+  /**
+   * The ECX in the escrow.
+   *
+   * @generated from field: int64 l2_amount_sats = 5;
+   */
+  l2AmountSats: bigint;
+
+  /**
+   * L1 confirmations that the payment needs before a claim.
+   *
+   * @generated from field: uint32 required_confirmations = 6;
+   */
+  requiredConfirmations: number;
+
+  /**
+   * The sidechain address that made the swap. Only it can cancel.
+   *
+   * @generated from field: string creator_address = 7;
+   */
+  creatorAddress: string;
+
+  /**
+   * Empty for an open swap, which any claimer can fill.
+   *
+   * @generated from field: string recipient_address = 8;
+   */
+  recipientAddress: string;
+
+  /**
+   * Sidechain heights.
+   *
+   * @generated from field: uint32 created_at_height = 9;
+   */
+  createdAtHeight: number;
+
+  /**
+   * @generated from field: uint32 expires_at_height = 10;
+   */
+  expiresAtHeight: number;
+
+  /**
+   * The last reservation, live or lapsed. Unset when the swap has none.
+   *
+   * @generated from field: coinshift.v1.SwapReservation reservation = 11;
+   */
+  reservation?: SwapReservation | undefined;
+
+  /**
+   * Unset before the L1 payment.
+   *
+   * @generated from field: coinshift.v1.SwapPayment payment = 12;
+   */
+  payment?: SwapPayment | undefined;
+};
+
+/**
+ * Describes the message coinshift.v1.Swap.
+ * Use `create(SwapSchema)` to create a new message.
+ */
+export const SwapSchema: GenMessage<Swap> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 56);
+
+/**
+ * @generated from message coinshift.v1.ListSwapsRequest
+ */
+export type ListSwapsRequest = Message<"coinshift.v1.ListSwapsRequest"> & {
+};
+
+/**
+ * Describes the message coinshift.v1.ListSwapsRequest.
+ * Use `create(ListSwapsRequestSchema)` to create a new message.
+ */
+export const ListSwapsRequestSchema: GenMessage<ListSwapsRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 57);
+
+/**
+ * @generated from message coinshift.v1.ListSwapsResponse
+ */
+export type ListSwapsResponse = Message<"coinshift.v1.ListSwapsResponse"> & {
+  /**
+   * @generated from field: repeated coinshift.v1.Swap swaps = 1;
+   */
+  swaps: Swap[];
+
+  /**
+   * @generated from field: uint32 sidechain_height = 2;
+   */
+  sidechainHeight: number;
+
+  /**
+   * @generated from field: uint32 mainchain_height = 3;
+   */
+  mainchainHeight: number;
+};
+
+/**
+ * Describes the message coinshift.v1.ListSwapsResponse.
+ * Use `create(ListSwapsResponseSchema)` to create a new message.
+ */
+export const ListSwapsResponseSchema: GenMessage<ListSwapsResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 58);
+
+/**
+ * @generated from message coinshift.v1.CreateSwapRequest
+ */
+export type CreateSwapRequest = Message<"coinshift.v1.CreateSwapRequest"> & {
+  /**
+   * @generated from field: string l1_recipient_address = 1;
+   */
+  l1RecipientAddress: string;
+
+  /**
+   * @generated from field: int64 l1_amount_sats = 2;
+   */
+  l1AmountSats: bigint;
+
+  /**
+   * @generated from field: int64 l2_amount_sats = 3;
+   */
+  l2AmountSats: bigint;
+
+  /**
+   * @generated from field: uint32 required_confirmations = 4;
+   */
+  requiredConfirmations: number;
+
+  /**
+   * @generated from field: int64 fee_sats = 5;
+   */
+  feeSats: bigint;
+};
+
+/**
+ * Describes the message coinshift.v1.CreateSwapRequest.
+ * Use `create(CreateSwapRequestSchema)` to create a new message.
+ */
+export const CreateSwapRequestSchema: GenMessage<CreateSwapRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 59);
+
+/**
+ * @generated from message coinshift.v1.CreateSwapResponse
+ */
+export type CreateSwapResponse = Message<"coinshift.v1.CreateSwapResponse"> & {
+  /**
+   * @generated from field: string swap_id = 1;
+   */
+  swapId: string;
+
+  /**
+   * @generated from field: string txid = 2;
+   */
+  txid: string;
+};
+
+/**
+ * Describes the message coinshift.v1.CreateSwapResponse.
+ * Use `create(CreateSwapResponseSchema)` to create a new message.
+ */
+export const CreateSwapResponseSchema: GenMessage<CreateSwapResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 60);
+
+/**
+ * @generated from message coinshift.v1.AcceptSwapRequest
+ */
+export type AcceptSwapRequest = Message<"coinshift.v1.AcceptSwapRequest"> & {
+  /**
+   * @generated from field: string swap_id = 1;
+   */
+  swapId: string;
+
+  /**
+   * @generated from field: int64 fee_sats = 2;
+   */
+  feeSats: bigint;
+};
+
+/**
+ * Describes the message coinshift.v1.AcceptSwapRequest.
+ * Use `create(AcceptSwapRequestSchema)` to create a new message.
+ */
+export const AcceptSwapRequestSchema: GenMessage<AcceptSwapRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 61);
+
+/**
+ * @generated from message coinshift.v1.AcceptSwapResponse
+ */
+export type AcceptSwapResponse = Message<"coinshift.v1.AcceptSwapResponse"> & {
+  /**
+   * @generated from field: string txid = 1;
+   */
+  txid: string;
+
+  /**
+   * The wallet address that the reservation is for.
+   *
+   * @generated from field: string claimer_address = 2;
+   */
+  claimerAddress: string;
+};
+
+/**
+ * Describes the message coinshift.v1.AcceptSwapResponse.
+ * Use `create(AcceptSwapResponseSchema)` to create a new message.
+ */
+export const AcceptSwapResponseSchema: GenMessage<AcceptSwapResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 62);
+
+/**
+ * @generated from message coinshift.v1.GetSwapPaymentCommitmentRequest
+ */
+export type GetSwapPaymentCommitmentRequest = Message<"coinshift.v1.GetSwapPaymentCommitmentRequest"> & {
+  /**
+   * @generated from field: string swap_id = 1;
+   */
+  swapId: string;
+
+  /**
+   * @generated from field: string claimer_address = 2;
+   */
+  claimerAddress: string;
+};
+
+/**
+ * Describes the message coinshift.v1.GetSwapPaymentCommitmentRequest.
+ * Use `create(GetSwapPaymentCommitmentRequestSchema)` to create a new message.
+ */
+export const GetSwapPaymentCommitmentRequestSchema: GenMessage<GetSwapPaymentCommitmentRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 63);
+
+/**
+ * @generated from message coinshift.v1.GetSwapPaymentCommitmentResponse
+ */
+export type GetSwapPaymentCommitmentResponse = Message<"coinshift.v1.GetSwapPaymentCommitmentResponse"> & {
+  /**
+   * @generated from field: string op_return_hex = 1;
+   */
+  opReturnHex: string;
+};
+
+/**
+ * Describes the message coinshift.v1.GetSwapPaymentCommitmentResponse.
+ * Use `create(GetSwapPaymentCommitmentResponseSchema)` to create a new message.
+ */
+export const GetSwapPaymentCommitmentResponseSchema: GenMessage<GetSwapPaymentCommitmentResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 64);
+
+/**
+ * @generated from message coinshift.v1.SetSwapPaymentRequest
+ */
+export type SetSwapPaymentRequest = Message<"coinshift.v1.SetSwapPaymentRequest"> & {
+  /**
+   * @generated from field: string swap_id = 1;
+   */
+  swapId: string;
+
+  /**
+   * Hex in display order.
+   *
+   * @generated from field: string l1_txid = 2;
+   */
+  l1Txid: string;
+
+  /**
+   * @generated from field: string claimer_address = 3;
+   */
+  claimerAddress: string;
+};
+
+/**
+ * Describes the message coinshift.v1.SetSwapPaymentRequest.
+ * Use `create(SetSwapPaymentRequestSchema)` to create a new message.
+ */
+export const SetSwapPaymentRequestSchema: GenMessage<SetSwapPaymentRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 65);
+
+/**
+ * @generated from message coinshift.v1.SetSwapPaymentResponse
+ */
+export type SetSwapPaymentResponse = Message<"coinshift.v1.SetSwapPaymentResponse"> & {
+};
+
+/**
+ * Describes the message coinshift.v1.SetSwapPaymentResponse.
+ * Use `create(SetSwapPaymentResponseSchema)` to create a new message.
+ */
+export const SetSwapPaymentResponseSchema: GenMessage<SetSwapPaymentResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 66);
+
+/**
+ * @generated from message coinshift.v1.ClaimSwapRequest
+ */
+export type ClaimSwapRequest = Message<"coinshift.v1.ClaimSwapRequest"> & {
+  /**
+   * @generated from field: string swap_id = 1;
+   */
+  swapId: string;
+
+  /**
+   * Hex in display order.
+   *
+   * @generated from field: string l1_txid = 2;
+   */
+  l1Txid: string;
+
+  /**
+   * @generated from field: string claimer_address = 3;
+   */
+  claimerAddress: string;
+};
+
+/**
+ * Describes the message coinshift.v1.ClaimSwapRequest.
+ * Use `create(ClaimSwapRequestSchema)` to create a new message.
+ */
+export const ClaimSwapRequestSchema: GenMessage<ClaimSwapRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 67);
+
+/**
+ * @generated from message coinshift.v1.ClaimSwapResponse
+ */
+export type ClaimSwapResponse = Message<"coinshift.v1.ClaimSwapResponse"> & {
+  /**
+   * @generated from field: string txid = 1;
+   */
+  txid: string;
+};
+
+/**
+ * Describes the message coinshift.v1.ClaimSwapResponse.
+ * Use `create(ClaimSwapResponseSchema)` to create a new message.
+ */
+export const ClaimSwapResponseSchema: GenMessage<ClaimSwapResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 68);
+
+/**
+ * @generated from message coinshift.v1.CancelSwapRequest
+ */
+export type CancelSwapRequest = Message<"coinshift.v1.CancelSwapRequest"> & {
+  /**
+   * @generated from field: string swap_id = 1;
+   */
+  swapId: string;
+};
+
+/**
+ * Describes the message coinshift.v1.CancelSwapRequest.
+ * Use `create(CancelSwapRequestSchema)` to create a new message.
+ */
+export const CancelSwapRequestSchema: GenMessage<CancelSwapRequest> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 69);
+
+/**
+ * @generated from message coinshift.v1.CancelSwapResponse
+ */
+export type CancelSwapResponse = Message<"coinshift.v1.CancelSwapResponse"> & {
+  /**
+   * @generated from field: string txid = 1;
+   */
+  txid: string;
+};
+
+/**
+ * Describes the message coinshift.v1.CancelSwapResponse.
+ * Use `create(CancelSwapResponseSchema)` to create a new message.
+ */
+export const CancelSwapResponseSchema: GenMessage<CancelSwapResponse> = /*@__PURE__*/
+  messageDesc(file_coinshift_v1_coinshift, 70);
+
+/**
+ * The on-chain state of a swap.
+ *
+ * @generated from enum coinshift.v1.SwapState
+ */
+export enum SwapState {
+  /**
+   * @generated from enum value: SWAP_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The escrow waits for an L1 payment.
+   *
+   * @generated from enum value: SWAP_STATE_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * A claim took the escrow.
+   *
+   * @generated from enum value: SWAP_STATE_COMPLETED = 2;
+   */
+  COMPLETED = 2,
+
+  /**
+   * The creator canceled the swap, or it expired.
+   *
+   * @generated from enum value: SWAP_STATE_CANCELLED = 3;
+   */
+  CANCELLED = 3,
+}
+
+/**
+ * Describes the enum coinshift.v1.SwapState.
+ */
+export const SwapStateSchema: GenEnum<SwapState> = /*@__PURE__*/
+  enumDesc(file_coinshift_v1_coinshift, 0);
+
+/**
  * @generated from service coinshift.v1.CoinShiftService
  */
 export const CoinShiftService: GenService<{
@@ -1168,6 +1675,76 @@ export const CoinShiftService: GenService<{
     methodKind: "unary";
     input: typeof OpenapiSchemaRequestSchema;
     output: typeof OpenapiSchemaResponseSchema;
+  },
+  /**
+   * Every swap the node knows, with the tips that its heights count from.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.ListSwaps
+   */
+  listSwaps: {
+    methodKind: "unary";
+    input: typeof ListSwapsRequestSchema;
+    output: typeof ListSwapsResponseSchema;
+  },
+  /**
+   * Lock ECX in an offer that an L1 payment to l1_recipient_address fills.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.CreateSwap
+   */
+  createSwap: {
+    methodKind: "unary";
+    input: typeof CreateSwapRequestSchema;
+    output: typeof CreateSwapResponseSchema;
+  },
+  /**
+   * Reserve an open offer for an address of this wallet, before the L1 payment.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.AcceptSwap
+   */
+  acceptSwap: {
+    methodKind: "unary";
+    input: typeof AcceptSwapRequestSchema;
+    output: typeof AcceptSwapResponseSchema;
+  },
+  /**
+   * The OP_RETURN data that the L1 payment of a swap must hold.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.GetSwapPaymentCommitment
+   */
+  getSwapPaymentCommitment: {
+    methodKind: "unary";
+    input: typeof GetSwapPaymentCommitmentRequestSchema;
+    output: typeof GetSwapPaymentCommitmentResponseSchema;
+  },
+  /**
+   * Tell the node the L1 payment of a reserved swap.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.SetSwapPayment
+   */
+  setSwapPayment: {
+    methodKind: "unary";
+    input: typeof SetSwapPaymentRequestSchema;
+    output: typeof SetSwapPaymentResponseSchema;
+  },
+  /**
+   * Take the ECX of a swap with a proof of its L1 payment.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.ClaimSwap
+   */
+  claimSwap: {
+    methodKind: "unary";
+    input: typeof ClaimSwapRequestSchema;
+    output: typeof ClaimSwapResponseSchema;
+  },
+  /**
+   * Give the ECX of an offer back to its creator. Only the creator can cancel.
+   *
+   * @generated from rpc coinshift.v1.CoinShiftService.CancelSwap
+   */
+  cancelSwap: {
+    methodKind: "unary";
+    input: typeof CancelSwapRequestSchema;
+    output: typeof CancelSwapResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_coinshift_v1_coinshift, 0);
