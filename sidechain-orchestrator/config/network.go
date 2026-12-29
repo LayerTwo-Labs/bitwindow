@@ -268,7 +268,7 @@ const signetSeedHost = "signet.ecash.eu.com"
 // seededSidechains names every chain the signet seed host runs whose node
 // takes --add-peer.
 var seededSidechains = []string{
-	"thunder", "bitnames", "bitassets", "coinshift", "truthcoin", "zside",
+	"thunder", "bitnames", "coinshift", "truthcoin", "zside",
 }
 
 // SidechainSeedPeerForNetwork returns the host:port of the seed node a
