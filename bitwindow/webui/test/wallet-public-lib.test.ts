@@ -4,12 +4,16 @@ import { readFile } from 'node:fs/promises';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { GetSyncStatusResponseSchema, OrchestratorService, SidechainType } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
+import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
+import { keys } from '@/lib/queries';
+import { refreshOnSession } from '@/lib/rpc';
 import { InsufficientFunds, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/lib/wallet/browser-node';
 import { orderCoins } from '@/lib/wallet/browser-wallet';
@@ -467,6 +471,23 @@ describe('browser node', () => {
     const [tx] = (await nodeClients(s).walletManager.listTransactions({ walletId })).transactions;
     expect(tx).toMatchObject({ category: 'send', amountSats: -30_000n });
     expect(tx.fee).toBeCloseTo(-0.00000141);
+  });
+
+  it('refreshes the Thunder reads at each wallet change', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.createPasskey();
+    await s.addWallet({ name: 'Main', mnemonic });
+    await s.switchWallet(s.open().walletId);
+    await vi.waitFor(() => expect(server.watchOpens.length).toBeGreaterThan(0));
+    const queryClient = new QueryClient();
+    const thunder = [...keys.chain('thunder'), 'walletBalance', 'thunder'];
+    queryClient.setQueryData(thunder, 0n);
+    const stop = refreshOnSession(s, queryClient);
+    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(server.watchOpens.at(-1) ?? []) } }));
+    await vi.waitFor(() => expect(queryClient.getQueryState(thunder)?.isInvalidated).toBe(true));
+    stop();
+    s.open().wallet.close();
   });
 
   it('lists the deposits of the wallet from their raw transactions', async () => {
