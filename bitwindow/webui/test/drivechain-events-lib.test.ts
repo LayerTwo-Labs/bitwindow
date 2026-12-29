@@ -12,7 +12,8 @@ import {
   drivechainReceiptTitle,
   drivechainRowValue,
   drivechainTabShowsDeposits,
-  mempoolDeposits,
+  eventsBesides,
+  waitingDeposits,
 } from '@/lib/drivechain-events';
 import { ecash } from '@/lib/ticker';
 import { moneyOf } from '@/lib/unit';
@@ -107,7 +108,7 @@ describe('drivechain activity tabs', () => {
   });
 });
 
-describe('mempoolDeposits', () => {
+describe('waitingDeposits', () => {
   const item = (over: Partial<ActivityItem>): ActivityItem => ({
     id: 'deposit:a',
     kind: 'deposit',
@@ -133,17 +134,19 @@ describe('mempoolDeposits', () => {
     ...over,
   });
 
-  it('keeps the deposits in the mempool that no event holds, for the slot', () => {
-    const waiting = item({});
-    const mined = item({ id: 'deposit:b', txid: 'b'.repeat(64), confirmations: 1 });
-    const listed = item({ id: 'deposit:c', txid: 'c'.repeat(64) });
-    const dropped = item({ id: 'deposit:d', txid: 'd'.repeat(64), pending: false });
+  it('keeps the deposits that the sidechain did not credit, for the slot, and shows each one time', () => {
+    const mempool = item({});
+    const mined = item({ id: 'deposit:b', txid: 'b'.repeat(64), confirmations: 1, status: 'Waits for Thunder' });
+    const credited = item({ id: 'deposit:c', txid: 'c'.repeat(64), confirmations: 2, pending: false, creditConfirmations: 1 });
     const other = item({ id: 'deposit:e', txid: 'e'.repeat(64), slot: 2 });
     const withdrawal = item({ id: 'withdrawal:f', kind: 'withdrawal', txid: 'f'.repeat(64) });
-    const events = [event({ kind: DrivechainEventKind.DEPOSIT, slot: 9, txid: 'c'.repeat(64) })];
-    const items = [waiting, mined, listed, dropped, other, withdrawal];
-    expect(mempoolDeposits(items, events, null)).toEqual([waiting, other]);
-    expect(mempoolDeposits(items, events, 9)).toEqual([waiting]);
+    const items = [mempool, mined, credited, other, withdrawal];
+    expect(waitingDeposits(items, null)).toEqual([mempool, mined, other]);
+    expect(waitingDeposits(items, 9)).toEqual([mempool, mined]);
+    const minedEvent = event({ kind: DrivechainEventKind.DEPOSIT, slot: 9, txid: 'b'.repeat(64) });
+    const creditedEvent = event({ kind: DrivechainEventKind.DEPOSIT, slot: 9, txid: 'c'.repeat(64) });
+    const bmm = event({ kind: DrivechainEventKind.BMM_BLOCK, slot: 9, txid: '' });
+    expect(eventsBesides([minedEvent, creditedEvent, bmm], waitingDeposits(items, 9))).toEqual([creditedEvent, bmm]);
   });
 
   it('shows the deposits in the mempool only on the tabs of deposits', () => {

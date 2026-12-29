@@ -20,7 +20,8 @@ import {
   drivechainReceiptSteps,
   drivechainReceiptTitle,
   drivechainRowValue,
-  mempoolDeposits,
+  eventsBesides,
+  waitingDeposits,
 } from '@/lib/drivechain-events';
 import { blockPath } from '@/lib/explorer';
 import { confirmationsText, groupThousands, shortId } from '@/lib/format';
@@ -88,8 +89,10 @@ export function DrivechainActivitySection({
   const activity = useDrivechainActivity();
   const moves = useActivity();
   const now = new Date();
-  const waiting = mempoolDeposits(moves.items, activity.events, slot).slice(0, 3);
-  const events = activity.events.filter((e) => slot === null || e.slot === slot).slice(0, 3 - waiting.length);
+  const waiting = waitingDeposits(moves.items, slot).slice(0, 3);
+  const events = eventsBesides(activity.events, waiting)
+    .filter((e) => slot === null || e.slot === slot)
+    .slice(0, 3 - waiting.length);
   return (
     <div className="flex flex-col gap-3">
       <SectionHead title="Drivechain Activity" actions={onSeeAll && <Link label="See All ›" onClick={onSeeAll} />} />
