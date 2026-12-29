@@ -1,3 +1,5 @@
+import { type AppMode, appMode, pageInMode } from '@/lib/mode';
+
 export type WidgetSize = 'bar' | 'half' | 'full';
 
 /** One widget on the homepage. No size means the smallest size of the widget. */
@@ -12,6 +14,8 @@ export type WidgetInfo = {
   subtitle?: string;
   /** The part of a shared row that the widget takes, against the other half-width widget. */
   weight: number;
+  /** The page whose data the widget shows. The widget exists only in the modes of that page. */
+  page?: string;
 };
 
 export type WidgetEntry = { info: WidgetInfo; size: WidgetSize };
@@ -35,16 +39,20 @@ export const widgetCatalog: WidgetInfo[] = [
     subtitle: 'Browse blockchain graffiti and OP_RETURN data',
     weight: 1,
   },
-  { id: 'network_traffic', name: 'Network Traffic', sizes: ['half', 'full'], group: 'Network', subtitle: 'Bandwidth over time', weight: 1 },
-  { id: 'network_stats', name: 'Network Stats', sizes: ['half', 'full'], group: 'Network', subtitle: 'Connection summary', weight: 1 },
-  { id: 'peers_table', name: 'Connected Peers', sizes: ['full'], group: 'Network', weight: 1 },
+  { id: 'network_traffic', name: 'Network Traffic', sizes: ['half', 'full'], group: 'Network', subtitle: 'Bandwidth over time', weight: 1, page: '/network' },
+  { id: 'network_stats', name: 'Network Stats', sizes: ['half', 'full'], group: 'Network', subtitle: 'Connection summary', weight: 1, page: '/network' },
+  { id: 'peers_table', name: 'Connected Peers', sizes: ['full'], group: 'Network', weight: 1, page: '/network' },
   { id: 'soft_forks', name: 'Soft Forks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
   { id: 'drivechain_activity', name: 'Drivechain Activity', sizes: ['full'], group: 'Chain', weight: 1 },
   { id: 'sidechains_compact', name: 'Sidechains', sizes: ['half', 'full'], group: 'Wallet and sidechains', weight: 1 },
-  { id: 'deniability', name: 'Deniability', sizes: ['full'], group: 'Wallet and sidechains', weight: 1 },
+  { id: 'deniability', name: 'Deniability', sizes: ['full'], group: 'Wallet and sidechains', weight: 1, page: '/deniability' },
 ];
 
 const catalog = new Map(widgetCatalog.map((w) => [w.id, w]));
+
+export function widgetInMode(info: WidgetInfo, mode: AppMode = appMode): boolean {
+  return info.page === undefined || pageInMode(info.page, mode);
+}
 
 export const defaultHomepage: WidgetConfig[] = [
   { widgetId: 'quote_bar' },
@@ -76,9 +84,9 @@ export function currentSize(widgets: WidgetConfig[], info: WidgetInfo): WidgetSi
 }
 
 /** The widgets of the catalog, by library group, in catalog order. */
-export function widgetGroups(): { group: string; widgets: WidgetInfo[] }[] {
+export function widgetGroups(mode: AppMode = appMode): { group: string; widgets: WidgetInfo[] }[] {
   const groups: { group: string; widgets: WidgetInfo[] }[] = [];
-  for (const info of widgetCatalog) {
+  for (const info of widgetCatalog.filter((w) => widgetInMode(w, mode))) {
     const last = groups.find((g) => g.group === info.group);
     if (last) {
       last.widgets.push(info);
@@ -90,12 +98,12 @@ export function widgetGroups(): { group: string; widgets: WidgetInfo[] }[] {
 }
 
 /** Two half-width widgets share a row. A bar or a full-width widget takes a row alone, and on a phone every widget does. */
-export function homepageRows(widgets: WidgetConfig[], oneColumn: boolean): WidgetEntry[][] {
+export function homepageRows(widgets: WidgetConfig[], oneColumn: boolean, mode: AppMode = appMode): WidgetEntry[][] {
   const rows: WidgetEntry[][] = [];
   let pair: WidgetEntry[] | null = null;
   for (const config of widgets) {
     const info = catalog.get(config.widgetId);
-    if (!info) {
+    if (!info || !widgetInMode(info, mode)) {
       continue;
     }
     const entry = { info, size: sizeOf(info, config) };
