@@ -1,7 +1,7 @@
 'use client';
 
 import type { DescService } from '@bufbuild/protobuf';
-import { createClient, type Client, type Transport } from '@connectrpc/connect';
+import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -9,12 +9,12 @@ import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { gatewayUrl, publicMode } from '@/lib/mode';
 import { logout } from '@/lib/session';
+import { clearSession, readSession } from '@/lib/token';
+import { createAppTransport, keepAlive } from '@/lib/transport';
 import { publicReadClient, webTransport } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { PublicSession } from '@/lib/wallet/public-session';
 import { publicNodeTransport } from '@/lib/wallet/public-transport';
-import { clearSession, readSession } from '@/lib/token';
-import { createAppTransport, keepAlive } from '@/lib/transport';
 
 type Transports = { drivechaind: Transport; bitwindowd: Transport };
 
@@ -71,8 +71,22 @@ export function RpcProvider(props: { children: ReactNode; transport?: Transport;
   return publicMode ? <PublicRpcProvider>{props.children}</PublicRpcProvider> : <NodeRpcProvider {...props} />;
 }
 
+const finalCodes: ReadonlySet<Code> = new Set([
+  Code.Unimplemented,
+  Code.InvalidArgument,
+  Code.NotFound,
+  Code.PermissionDenied,
+  Code.Unauthenticated,
+  Code.FailedPrecondition,
+]);
+
+/** Whether a query tries a failed read again: one time, and never when the answer cannot change. */
+export function retryRead(failures: number, err: unknown): boolean {
+  return failures < 1 && !(err instanceof ConnectError && finalCodes.has(err.code));
+}
+
 function newQueryClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+  return new QueryClient({ defaultOptions: { queries: { retry: retryRead, refetchOnWindowFocus: false } } });
 }
 
 function PublicRpcProvider({ children }: { children: ReactNode }) {
