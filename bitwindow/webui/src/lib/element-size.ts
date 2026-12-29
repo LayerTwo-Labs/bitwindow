@@ -10,8 +10,9 @@ export function useElementSize<T extends HTMLElement>(): [RefObject<T | null>, {
       return;
     }
     const measure = () => {
-      const box = el.getBoundingClientRect();
-      setSize((old) => (old.width === box.width && old.height === box.height ? old : { width: box.width, height: box.height }));
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
     };
     measure();
     const seen = new ResizeObserver(measure);
