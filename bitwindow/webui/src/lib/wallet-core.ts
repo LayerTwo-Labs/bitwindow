@@ -228,3 +228,190 @@ export function thunderDepositAddress(address: Uint8Array): string {
 export function parseThunderAddress(address: string): Uint8Array {
   return wasm.parseThunderAddress(address);
 }
+
+/** `web.v1.TruthcoinOutPoint`. Hashes are in internal byte order. */
+export type TruthcoinOutPoint =
+  | { regular: { txid: Uint8Array; vout: number } }
+  | { coinbase: { txid: Uint8Array; vout: number } }
+  | { deposit: { txid: Uint8Array; vout: number } }
+  | { payout: { hash: Uint8Array; vout: number } }
+  | { unsuccessfulWithdrawal: { m6id: Uint8Array; height: number; vout: number } };
+
+export interface TruthcoinUtxo {
+  outpoint: TruthcoinOutPoint;
+  /** 20 address bytes. */
+  address: Uint8Array;
+  /** With `withdrawal`, the payout and the mainchain fee. */
+  valueSats: bigint;
+  /** Truthcoin key index of `address`. */
+  keyIndex: number;
+  withdrawal?: UtxoWithdrawal;
+}
+
+export interface TruthcoinRecipient {
+  /** 20 address bytes. */
+  address: Uint8Array;
+  valueSats: bigint;
+}
+
+export interface TruthcoinWithdrawal {
+  mainchainAddress: string;
+  amountSats: bigint;
+  mainchainFeeSats: bigint;
+  /** Sat per byte. */
+  feeRate: bigint;
+  /** Receives the change, and the refund if the withdrawal fails. */
+  changeAddress: Uint8Array;
+}
+
+/** A share move of one outcome. A sell is negative. */
+export interface TruthcoinLeg {
+  outcomeIndex: number;
+  shares: bigint;
+}
+
+export interface TruthcoinTradeQuote {
+  buyCostSats: bigint;
+  sellGrossSats: bigint;
+  feeSats: bigint;
+  /** What the trader pays the market, or receives when negative. */
+  netCostSats: bigint;
+  newShares: bigint[];
+}
+
+/** The TX-PoW settings of a market. */
+export interface TruthcoinTxPow {
+  hashSelector: number;
+  ordering: number;
+  difficulty: number;
+}
+
+export interface TruthcoinTrade {
+  /** 6 bytes. */
+  marketId: Uint8Array;
+  legs: TruthcoinLeg[];
+  /** 20 address bytes. */
+  trader: Uint8Array;
+  /** Most the trader pays, or the least it accepts when negative. */
+  maxCost: bigint;
+  /** Truthcoin block hash at most 10 blocks below the tip. */
+  prevBlockHash: Uint8Array;
+  txPowNonce?: bigint;
+}
+
+export interface TruthcoinVote {
+  /** 4 bytes. */
+  decisionId: Uint8Array;
+  /** The normalized vote value. */
+  value: number;
+}
+
+export interface TruthcoinBallot {
+  voterKeyIndex: number;
+  votingPeriod: number;
+  votes: TruthcoinVote[];
+}
+
+export interface TruthcoinVotecoinTransfer {
+  senderKeyIndex: number;
+  /** 20 address bytes. */
+  dest: Uint8Array;
+  /** Votecoin units. */
+  amount: bigint;
+}
+
+/** 20-byte Truthcoin addresses of key indexes `start..start + count`. Key index 0 is the voter address. */
+export function truthcoinAddresses(walletSeed: Uint8Array, start: number, count: number): Uint8Array[] {
+  return wasm.truthcoinAddresses(walletSeed, start, count);
+}
+
+/** Deposit form `s13_<base58>_<checksum>` of a Truthcoin address. */
+export function truthcoinDepositAddress(address: Uint8Array): string {
+  return wasm.truthcoinDepositAddress(address);
+}
+
+/** Address bytes of a base58 or deposit-form Truthcoin address. */
+export function parseTruthcoinAddress(address: string): Uint8Array {
+  return wasm.parseTruthcoinAddress(address);
+}
+
+/** Signed transfer, as the JSON bytes of the `submit_transaction` argument. */
+export function truthcoinTransfer(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  recipients: TruthcoinRecipient[],
+  feeRate: bigint,
+  changeAddress: Uint8Array,
+): Uint8Array {
+  return withFunds(() => wasm.truthcoinTransfer(walletSeed, utxos, recipients, feeRate, changeAddress));
+}
+
+/** Signed withdrawal to an L1 address on `network`. */
+export function truthcoinWithdrawal(
+  walletSeed: Uint8Array,
+  network: WalletNetwork,
+  utxos: TruthcoinUtxo[],
+  withdrawal: TruthcoinWithdrawal,
+): Uint8Array {
+  return withFunds(() => wasm.truthcoinWithdrawal(walletSeed, network, utxos, withdrawal));
+}
+
+/** LMSR cost of moving the `shares` of a market by `legs`, with the node rounding and fee. */
+export function truthcoinTradeQuote(shares: bigint[], beta: number, tradingFee: number, legs: TruthcoinLeg[]): TruthcoinTradeQuote {
+  return wasm.truthcoinTradeQuote(shares, beta, tradingFee, legs);
+}
+
+/** The first TX-PoW nonce in `start..start + count` for `trade`, or undefined. */
+export function truthcoinTradePowNonce(
+  trade: TruthcoinTrade,
+  pow: TruthcoinTxPow,
+  start: bigint,
+  count: bigint,
+): bigint | undefined {
+  return wasm.truthcoinTradePowNonce(trade, pow, start, count);
+}
+
+/** Signed trade. A sell needs `traderKeyIndex` when no input belongs to the trader. */
+export function truthcoinTrade(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  trade: TruthcoinTrade,
+  traderKeyIndex?: number,
+): Uint8Array {
+  return withFunds(() => wasm.truthcoinTrade(walletSeed, utxos, trade, traderKeyIndex));
+}
+
+/** Signed sealed ballot, as the JSON bytes of `{ transaction, salt }`. */
+export function truthcoinSealBallot(walletSeed: Uint8Array, utxos: TruthcoinUtxo[], ballot: TruthcoinBallot, feeRate: bigint): Uint8Array {
+  return withFunds(() => wasm.truthcoinSealBallot(walletSeed, utxos, ballot, feeRate));
+}
+
+/** Signed reveal of the ballot that `truthcoinSealBallot` sealed with `salt`. */
+export function truthcoinRevealBallot(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  ballot: TruthcoinBallot,
+  salt: Uint8Array,
+  feeRate: bigint,
+): Uint8Array {
+  return withFunds(() => wasm.truthcoinRevealBallot(walletSeed, utxos, ballot, salt, feeRate));
+}
+
+/** Signed Votecoin transfer. */
+export function truthcoinTransferVotecoin(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  transfer: TruthcoinVotecoinTransfer,
+  feeRate: bigint,
+): Uint8Array {
+  return withFunds(() => wasm.truthcoinTransferVotecoin(walletSeed, utxos, transfer, feeRate));
+}
+
+/** Signed amplify beta. An input must belong to `marketAuthor`. */
+export function truthcoinAmplifyBeta(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  amplify: { marketId: Uint8Array; amountSats: bigint; marketAuthor: Uint8Array },
+): Uint8Array {
+  return withFunds(() => wasm.truthcoinAmplifyBeta(walletSeed, utxos, amplify));
+}
