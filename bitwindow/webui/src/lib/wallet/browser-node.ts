@@ -386,10 +386,21 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         notActive(req.walletId, open().walletId);
         const w = wallet();
         const tip = w.tipHeight('l1');
+        const txs = await w.transactions('l1');
+        const deposits = new Map((await w.deposits(txs)).map((d) => [d.txid, d]));
         return {
-          transactions: (await w.transactions('l1')).map((tx) => {
+          transactions: txs.map((tx) => {
             const amountSats = tx.amountSats < 0n ? tx.amountSats + (tx.feeSats ?? 0n) : tx.amountSats;
+            const deposit = deposits.get(tx.txid);
             return {
+              sidechainDeposit: deposit && {
+                txid: tx.txid,
+                walletId: open().walletId,
+                slot: deposit.slot,
+                destination: deposit.destination,
+                amountSats: deposit.amountSats,
+                feeSats: deposit.feeSats,
+              },
               txid: tx.txid,
               category: tx.amountSats < 0n ? 'send' : 'receive',
               amount: Number(amountSats) / satsPerCoin,
