@@ -12,7 +12,7 @@ use thunder_types::{
 };
 
 use crate::{
-    Error,
+    Error, coinshift,
     deposit::{self, Ctip, MAX_DESTINATION_LEN, Treasury, TreasuryOpcode},
     keys::{self, Account},
     l1, message,
@@ -1374,5 +1374,472 @@ fn thunder_spends_a_returned_withdrawal() -> anyhow::Result<()> {
         },
     };
     anyhow::ensure!(tx.transaction.inputs.0[0].1 == hash(&node_output));
+    Ok(())
+}
+
+use coinshift_types::GetValue as _;
+
+fn coinshift_utxo(address_index: u32, vout: u32, value_sats: u64) -> coinshift::Utxo {
+    coinshift::Utxo {
+        outpoint: thunder::ThunderOutPoint::Regular(thunder::OutPointRef {
+            txid: vec![1; 32],
+            vout,
+        }),
+        address: coinshift::address(&seed(), address_index)
+            .unwrap()
+            .0
+            .to_vec(),
+        value_sats,
+        address_index,
+        withdrawal: None,
+        swap_id: None,
+    }
+}
+
+fn verify_coinshift(tx: &coinshift_types::AuthorizedTransaction) -> anyhow::Result<()> {
+    use coinshift_types::authorization::{BatchVerificationContext, verify_authorized_transaction};
+    let json = serde_json::to_vec(tx)?;
+    let parsed: coinshift_types::AuthorizedTransaction = serde_json::from_slice(&json)?;
+    let ctxt = BatchVerificationContext::new(&mut rand::rng());
+    verify_authorized_transaction(&ctxt, &parsed)?;
+    Ok(())
+}
+
+const L1_RECIPIENT: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+
+fn create_swap(utxos: &[coinshift::Utxo]) -> Result<coinshift::CreatedSwap, Error> {
+    coinshift::swap_create(
+        &seed(),
+        Network::Signet,
+        utxos,
+        &coinshift::SwapCreate {
+            l1_recipient_address: L1_RECIPIENT.to_owned(),
+            l1_amount_sats: 20_000,
+            l2_amount_sats: 8_000,
+            required_confirmations: None,
+            fee_sats: 100,
+            change_address: coinshift::address(&seed(), 4).unwrap().0.to_vec(),
+        },
+    )
+}
+
+fn escrow_of(created: &coinshift::CreatedSwap) -> Vec<coinshift::EscrowUtxo> {
+    let output = &created.transaction.transaction.outputs.0[0];
+    vec![coinshift::EscrowUtxo {
+        outpoint: thunder::ThunderOutPoint::Regular(thunder::OutPointRef {
+            txid: created.transaction.transaction.txid().0.to_vec(),
+            vout: 0,
+        }),
+        address: output.address.0.to_vec(),
+        value_sats: output.get_value().to_sat(),
+        swap_id: created.swap_id.0.to_vec(),
+    }]
+}
+
+/// A signed L1 payment to `L1_RECIPIENT` with the commitment of `swap_id` and `claimer`.
+fn l1_payment(swap_id: &[u8], claimer: &[u8]) -> anyhow::Result<Vec<u8>> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[50_000]);
+    let built = l1::build_send(
+        &account,
+        &utxos(&funding),
+        &[l1::Recipient {
+            address: L1_RECIPIENT.to_owned(),
+            value_sats: 20_000,
+        }],
+        1.0,
+        0,
+        Some(&coinshift::payment_commitment(swap_id, claimer)?),
+    )?;
+    Ok(l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?)
+}
+
+#[test]
+fn coinshift_addresses_use_node_key_indexes() -> anyhow::Result<()> {
+    let view = view(Network::Signet);
+    anyhow::ensure!(view.coinshift_addresses.is_empty());
+    for position in 0..3 {
+        let key = coinshift_types::bip32::derive_signing_key(seed().as_slice(), position + 1)?;
+        let expected = coinshift_types::authorization::get_address(key.into());
+        let address = coinshift::address(&seed(), position)?;
+        anyhow::ensure!(address == expected);
+        anyhow::ensure!(
+            address.0.as_slice() != view.thunder_addresses[position as usize].as_slice()
+        );
+    }
+    let mut stored = view.clone();
+    stored.coinshift_addresses = vec![coinshift::address(&seed(), 0)?.0.to_vec()];
+    let decoded = WalletView::decode(stored.encode_to_vec().as_slice())?;
+    anyhow::ensure!(decoded.coinshift_addresses == stored.coinshift_addresses);
+    Ok(())
+}
+
+#[test]
+fn coinshift_parse_address_accepts_both_forms() -> anyhow::Result<()> {
+    let address = coinshift::address(&seed(), 0)?;
+    let deposit = coinshift::deposit_address(&address.0)?;
+    anyhow::ensure!(deposit.starts_with("s15_"));
+    anyhow::ensure!(coinshift::parse_address(&deposit)? == address);
+    anyhow::ensure!(coinshift::parse_address(&address.as_base58())? == address);
+    let mut bad_checksum = deposit.clone();
+    let last = bad_checksum.pop().unwrap_or_default();
+    bad_checksum.push(if last == '0' { '1' } else { '0' });
+    anyhow::ensure!(matches!(
+        coinshift::parse_address(&bad_checksum),
+        Err(Error::CoinshiftParseAddress(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_transfer_signs_with_change() -> anyhow::Result<()> {
+    let seed = seed();
+    let change = coinshift::address(&seed, 2)?;
+    let dest = [9u8; 20];
+    let tx = coinshift::transfer(
+        &seed,
+        &[coinshift_utxo(0, 0, 6_000), coinshift_utxo(1, 1, 5_000)],
+        &[coinshift::Recipient {
+            address: dest.to_vec(),
+            value_sats: 10_000,
+        }],
+        300,
+        &change.0,
+    )?;
+    verify_coinshift(&tx)?;
+    let outputs = &tx.transaction.outputs.0;
+    anyhow::ensure!(outputs.len() == 2);
+    anyhow::ensure!(outputs[0].address.0 == dest);
+    anyhow::ensure!(outputs[0].get_value().to_sat() == 10_000);
+    anyhow::ensure!(outputs[1].address == change);
+    anyhow::ensure!(outputs[1].get_value().to_sat() == 700);
+    anyhow::ensure!(tx.transaction.data == coinshift_types::TxData::Regular);
+    Ok(())
+}
+
+#[test]
+fn coinshift_transfer_rejects_bad_inputs() -> anyhow::Result<()> {
+    let seed = seed();
+    let own = coinshift::address(&seed, 0)?.0;
+    let recipient = || coinshift::Recipient {
+        address: own.to_vec(),
+        value_sats: 1_000,
+    };
+    let mut wrong_index = coinshift_utxo(0, 0, 6_000);
+    wrong_index.address_index = 1;
+    anyhow::ensure!(matches!(
+        coinshift::transfer(&seed, &[wrong_index], &[recipient()], 1, &own),
+        Err(Error::CoinshiftAddressMismatch { input: 0 })
+    ));
+    let mut escrow = coinshift_utxo(0, 0, 6_000);
+    escrow.swap_id = Some(vec![3; 32]);
+    anyhow::ensure!(matches!(
+        coinshift::transfer(&seed, &[escrow], &[recipient()], 1, &own),
+        Err(Error::CoinshiftEscrowInput { input: 0 })
+    ));
+    anyhow::ensure!(matches!(
+        coinshift::transfer(
+            &seed,
+            &[coinshift_utxo(0, 0, 1_000)],
+            &[recipient()],
+            1,
+            &own
+        ),
+        Err(Error::InsufficientFunds {
+            available_sats: 1_000,
+            needed_sats: 1_001
+        })
+    ));
+    anyhow::ensure!(matches!(
+        coinshift::transfer(&seed, &[], &[recipient()], 1, &own),
+        Err(Error::NoInputs)
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_withdrawal_signs() -> anyhow::Result<()> {
+    let seed = seed();
+    let change = coinshift::address(&seed, 1)?;
+    let mainchain_address = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
+    let withdrawal = coinshift::Withdrawal {
+        mainchain_address: mainchain_address.to_owned(),
+        amount_sats: 5_000,
+        fee_sats: 100,
+        mainchain_fee_sats: 1_000,
+        change_address: change.0.to_vec(),
+    };
+    let tx = coinshift::withdrawal(
+        &seed,
+        Network::Regtest,
+        &[coinshift_utxo(0, 0, 10_000)],
+        &withdrawal,
+    )?;
+    verify_coinshift(&tx)?;
+    let outputs = &tx.transaction.outputs.0;
+    anyhow::ensure!(outputs.len() == 2);
+    let coinshift_types::OutputContent::Withdrawal {
+        value, main_fee, ..
+    } = &outputs[0].content
+    else {
+        anyhow::bail!("expected a withdrawal");
+    };
+    anyhow::ensure!(value.to_sat() == 5_000 && main_fee.to_sat() == 1_000);
+    anyhow::ensure!(outputs[1].get_value().to_sat() == 3_900);
+    anyhow::ensure!(matches!(
+        coinshift::withdrawal(
+            &seed,
+            Network::Signet,
+            &[coinshift_utxo(0, 0, 10_000)],
+            &withdrawal
+        ),
+        Err(Error::AddressNetwork(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_swap_create_locks_the_escrow() -> anyhow::Result<()> {
+    let created = create_swap(&[coinshift_utxo(1, 0, 5_000), coinshift_utxo(0, 1, 6_000)])?;
+    verify_coinshift(&created.transaction)?;
+    let creator = coinshift::address(&seed(), 1)?;
+    let expected_id = coinshift_types::SwapId::from_l2_to_l1(
+        L1_RECIPIENT,
+        bitcoin::Amount::from_sat(20_000),
+        &creator,
+        None,
+    );
+    anyhow::ensure!(created.swap_id == expected_id);
+    let tx = &created.transaction.transaction;
+    let outputs = &tx.outputs.0;
+    anyhow::ensure!(outputs.len() == 2);
+    anyhow::ensure!(outputs[0].address == creator);
+    anyhow::ensure!(
+        outputs[0].content
+            == coinshift_types::OutputContent::SwapPending {
+                value: bitcoin::Amount::from_sat(8_000),
+                swap_id: expected_id.0,
+            }
+    );
+    anyhow::ensure!(outputs[1].address == coinshift::address(&seed(), 4)?);
+    anyhow::ensure!(outputs[1].get_value().to_sat() == 2_900);
+    anyhow::ensure!(
+        tx.data
+            == coinshift_types::TxData::SwapCreate {
+                swap_id: expected_id.0,
+                parent_chain: coinshift_types::ParentChainType::Signet,
+                l1_txid_bytes: vec![0; 32],
+                required_confirmations: 3,
+                l2_recipient: None,
+                l2_amount: 8_000,
+                l1_recipient_address: L1_RECIPIENT.to_owned(),
+                l1_amount: 20_000,
+            }
+    );
+    Ok(())
+}
+
+#[test]
+fn coinshift_swap_create_rejects_bad_swaps() -> anyhow::Result<()> {
+    let swap = |network, l1_recipient_address: &str, l2_amount_sats| {
+        coinshift::swap_create(
+            &seed(),
+            network,
+            &[coinshift_utxo(0, 0, 10_000)],
+            &coinshift::SwapCreate {
+                l1_recipient_address: l1_recipient_address.to_owned(),
+                l1_amount_sats: 20_000,
+                l2_amount_sats,
+                required_confirmations: Some(1),
+                fee_sats: 100,
+                change_address: vec![0; 20],
+            },
+        )
+    };
+    anyhow::ensure!(matches!(
+        swap(Network::ECash, L1_RECIPIENT, 1_000),
+        Err(Error::CoinshiftNetwork("ecash"))
+    ));
+    anyhow::ensure!(matches!(
+        swap(
+            Network::Signet,
+            "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+            1_000
+        ),
+        Err(Error::AddressNetwork(_))
+    ));
+    anyhow::ensure!(matches!(
+        swap(Network::Signet, L1_RECIPIENT, 0),
+        Err(Error::CoinshiftSwapAmount)
+    ));
+    anyhow::ensure!(matches!(
+        swap(Network::Signet, L1_RECIPIENT, 10_000),
+        Err(Error::InsufficientFunds { .. })
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_swap_accept_spends_a_claimer_input() -> anyhow::Result<()> {
+    let claimer = coinshift::address(&seed(), 0)?;
+    let accept = |utxos: &[coinshift::Utxo]| {
+        coinshift::swap_accept(
+            &seed(),
+            utxos,
+            &coinshift::SwapAccept {
+                swap_id: vec![5; 32],
+                claimer: claimer.0.to_vec(),
+                fee_sats: 100,
+                change_address: claimer.0.to_vec(),
+            },
+        )
+    };
+    let tx = accept(&[coinshift_utxo(0, 0, 1_000)])?;
+    verify_coinshift(&tx)?;
+    anyhow::ensure!(
+        tx.transaction.data
+            == coinshift_types::TxData::SwapAccept {
+                swap_id: [5; 32],
+                l2_claimer_address: claimer,
+            }
+    );
+    let outputs = &tx.transaction.outputs.0;
+    anyhow::ensure!(outputs.len() == 1 && outputs[0].get_value().to_sat() == 900);
+    anyhow::ensure!(
+        accept(&[coinshift_utxo(0, 0, 100)])?
+            .transaction
+            .outputs
+            .0
+            .is_empty()
+    );
+    anyhow::ensure!(matches!(
+        accept(&[coinshift_utxo(1, 0, 1_000)]),
+        Err(Error::CoinshiftClaimerInput)
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_payment_commitment_bytes() -> anyhow::Result<()> {
+    let claimer = [7u8; 20];
+    let data = coinshift::payment_commitment(&[5; 32], &claimer)?;
+    anyhow::ensure!(data.len() == 56);
+    anyhow::ensure!(data[..4] == *b"CSFT");
+    anyhow::ensure!(data[4..36] == [5; 32]);
+    anyhow::ensure!(data[36..] == claimer);
+    anyhow::ensure!(matches!(
+        coinshift::payment_commitment(&[5; 31], &claimer),
+        Err(Error::HashLength {
+            field: "swapId",
+            len: 31
+        })
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_swap_claim_pays_the_claimer() -> anyhow::Result<()> {
+    let created = create_swap(&[coinshift_utxo(1, 0, 10_000)])?;
+    let escrow = escrow_of(&created);
+    let claimer = coinshift::address(&seed(), 2)?;
+    let raw_tx = l1_payment(&created.swap_id.0, &claimer.0)?;
+    let claim = |claimer_address_index, raw_tx: &[u8]| coinshift::SwapClaim {
+        swap_id: created.swap_id.0.to_vec(),
+        claimer: claimer.0.to_vec(),
+        claimer_address_index,
+        merkle_block: vec![1, 2, 3],
+        raw_tx: raw_tx.to_vec(),
+    };
+    let tx = coinshift::swap_claim(&seed(), &escrow, &claim(2, &raw_tx))?;
+    verify_coinshift(&tx)?;
+    let outputs = &tx.transaction.outputs.0;
+    anyhow::ensure!(outputs.len() == 1);
+    anyhow::ensure!(outputs[0].address == claimer);
+    anyhow::ensure!(
+        outputs[0].content
+            == coinshift_types::OutputContent::Value(bitcoin::Amount::from_sat(8_000))
+    );
+    let coinshift_types::TxData::SwapClaim {
+        swap_id,
+        l2_claimer_address,
+        proof_data: Some(proof_data),
+    } = &tx.transaction.data
+    else {
+        anyhow::bail!("expected a claim with a proof");
+    };
+    anyhow::ensure!(*swap_id == created.swap_id.0);
+    anyhow::ensure!(*l2_claimer_address == Some(claimer));
+    let proof = coinshift_types::l1_proof::L1PaymentProof::from_bytes(proof_data)?;
+    anyhow::ensure!(
+        proof == coinshift_types::l1_proof::L1PaymentProof::new(vec![1, 2, 3], raw_tx.clone())
+    );
+
+    anyhow::ensure!(matches!(
+        coinshift::swap_claim(&seed(), &escrow, &claim(1, &raw_tx)),
+        Err(Error::CoinshiftClaimerKey)
+    ));
+    let other_payment = l1_payment(&created.swap_id.0, &coinshift::address(&seed(), 1)?.0)?;
+    anyhow::ensure!(matches!(
+        coinshift::swap_claim(&seed(), &escrow, &claim(2, &other_payment)),
+        Err(Error::CoinshiftCommitment)
+    ));
+    let mut other_swap = escrow_of(&created);
+    other_swap[0].swap_id = vec![6; 32];
+    anyhow::ensure!(matches!(
+        coinshift::swap_claim(&seed(), &other_swap, &claim(2, &raw_tx)),
+        Err(Error::CoinshiftEscrowSwap { input: 0 })
+    ));
+    Ok(())
+}
+
+#[test]
+fn coinshift_utxo_swap_id_is_optional() -> anyhow::Result<()> {
+    let outpoint = r#"{"regular":{"txid":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"vout":0}}"#;
+    let own: coinshift::Utxo = serde_json::from_str(&format!(
+        r#"{{"outpoint":{outpoint},"address":[0],"valueSats":1,"addressIndex":0}}"#
+    ))?;
+    anyhow::ensure!(own.swap_id.is_none());
+    let escrow: coinshift::Utxo = serde_json::from_str(&format!(
+        r#"{{"outpoint":{outpoint},"address":[0],"valueSats":1,"addressIndex":0,"swapId":[5]}}"#
+    ))?;
+    anyhow::ensure!(escrow.swap_id == Some(vec![5]));
+    Ok(())
+}
+
+#[test]
+fn coinshift_swap_cancel_refunds_the_creator() -> anyhow::Result<()> {
+    let created = create_swap(&[coinshift_utxo(1, 0, 10_000)])?;
+    let escrow = escrow_of(&created);
+    let refund = coinshift::address(&seed(), 3)?;
+    let cancel = |creator_address_index, fee_sats| coinshift::SwapCancel {
+        swap_id: created.swap_id.0.to_vec(),
+        creator_address_index,
+        fee_sats,
+        refund_address: refund.0.to_vec(),
+    };
+    let tx = coinshift::swap_cancel(&seed(), &escrow, &cancel(1, 100))?;
+    verify_coinshift(&tx)?;
+    anyhow::ensure!(
+        tx.transaction.data
+            == coinshift_types::TxData::SwapCancel {
+                swap_id: created.swap_id.0
+            }
+    );
+    let outputs = &tx.transaction.outputs.0;
+    anyhow::ensure!(outputs.len() == 1);
+    anyhow::ensure!(outputs[0].address == refund);
+    anyhow::ensure!(outputs[0].get_value().to_sat() == 7_900);
+    anyhow::ensure!(matches!(
+        coinshift::swap_cancel(&seed(), &escrow, &cancel(0, 100)),
+        Err(Error::CoinshiftEscrowCreator { input: 0 })
+    ));
+    anyhow::ensure!(matches!(
+        coinshift::swap_cancel(&seed(), &escrow, &cancel(1, 9_000)),
+        Err(Error::InsufficientFunds { .. })
+    ));
+    anyhow::ensure!(matches!(
+        coinshift::swap_cancel(&seed(), &[], &cancel(1, 100)),
+        Err(Error::NoInputs)
+    ));
     Ok(())
 }

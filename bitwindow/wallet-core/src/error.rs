@@ -8,6 +8,34 @@ pub enum Error {
     AccountKeyNetwork,
     #[error("address range overflows")]
     AddressRange,
+    #[error("Coinshift address must be 20 bytes, got {0}")]
+    CoinshiftAddressLength(usize),
+    #[error("Coinshift input {input} is not owned by its address index")]
+    CoinshiftAddressMismatch { input: usize },
+    #[error("Coinshift address index {0} is out of range")]
+    CoinshiftAddressIndex(u32),
+    #[error("failed to authorize the Coinshift transaction")]
+    CoinshiftAuthorization(#[from] coinshift_types::error::Authorization),
+    #[error("failed to derive a Coinshift key")]
+    CoinshiftBip32(#[from] coinshift_types::bip32::Error),
+    #[error("no input belongs to the claimer")]
+    CoinshiftClaimerInput,
+    #[error("the claimer key does not match the claimer address")]
+    CoinshiftClaimerKey,
+    #[error("the L1 payment does not commit to this swap and claimer")]
+    CoinshiftCommitment,
+    #[error("Coinshift input {input} is locked to a swap")]
+    CoinshiftEscrowInput { input: usize },
+    #[error("escrow input {input} does not belong to the swap creator")]
+    CoinshiftEscrowCreator { input: usize },
+    #[error("escrow input {input} is not locked to this swap")]
+    CoinshiftEscrowSwap { input: usize },
+    #[error("Coinshift does not run on {0}")]
+    CoinshiftNetwork(&'static str),
+    #[error("invalid Coinshift address")]
+    CoinshiftParseAddress(#[from] coinshift_types::error::ParseAddress),
+    #[error("swap amount must be positive")]
+    CoinshiftSwapAmount,
     #[error("CTIP transaction does not match the CTIP txid")]
     CtipTxid,
     #[error("CTIP output is not a treasury script")]

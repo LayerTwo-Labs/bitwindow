@@ -228,6 +228,7 @@ dependencies = [
  "bip39",
  "bitcoin",
  "bitcoinconsensus",
+ "coinshift_types",
  "getrandom 0.4.4",
  "js-sys",
  "miniscript",
@@ -396,6 +397,35 @@ name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
+
+[[package]]
+name = "coinshift_types"
+version = "0.20.0"
+source = "git+https://github.com/LayerTwo-Labs/coinshift-rs?rev=a9c98fd167b6c1bf53c26e10651a3546956db881#a9c98fd167b6c1bf53c26e10651a3546956db881"
+dependencies = [
+ "bip32ish",
+ "bitcoin",
+ "blake3",
+ "borsh",
+ "const-hex",
+ "curve25519-dalek 5.1.1",
+ "frost-core",
+ "frost-ristretto255",
+ "hashlink",
+ "merkle-cbt",
+ "nonempty",
+ "rand",
+ "rayon",
+ "rustreexo",
+ "semver",
+ "serde",
+ "serde_with",
+ "strum",
+ "thiserror",
+ "tracing",
+ "url",
+ "utoipa",
+]
 
 [[package]]
 name = "const-crc32-nostd"

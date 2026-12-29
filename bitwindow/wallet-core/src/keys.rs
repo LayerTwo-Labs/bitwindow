@@ -209,5 +209,6 @@ pub fn wallet_view_from_seed(
         l1_account_xpub: account.xpub_with_origin(),
         thunder_addresses,
         created_at: None,
+        coinshift_addresses: Vec::new(),
     })
 }
