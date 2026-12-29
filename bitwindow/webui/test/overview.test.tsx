@@ -9,12 +9,18 @@ import { ChainActivityCard, FireplaceStrip } from '@/components/overview';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainEventKind, DrivechainEventSchema, DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import type { ActivityItem } from '@/lib/activity';
 import { drivechainReceiptSteps } from '@/lib/drivechain-events';
 import { RpcProvider } from '@/lib/rpc';
 import { bitcoin } from '@/lib/ticker';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/' }));
+const moves = vi.hoisted(() => ({ items: [] as ActivityItem[] }));
+vi.mock('@/components/sidechain-activity', async (original) => ({
+  ...(await original<typeof import('@/components/sidechain-activity')>()),
+  useActivity: () => ({ items: moves.items, loaded: true, error: null }),
+}));
 vi.mock('@/components/transaction-dialog', () => ({
   TransactionDialog: ({ txid, blockHash }: { txid: string; blockHash: string }) => <div role="dialog">{`tx ${txid} in ${blockHash}`}</div>,
 }));
@@ -22,6 +28,7 @@ vi.mock('@/components/transaction-dialog', () => ({
 afterEach(() => {
   cleanup();
   push.mockReset();
+  moves.items = [];
 });
 
 const hex = (c: string) => c.repeat(64);
@@ -109,10 +116,47 @@ describe('ChainActivityCard', () => {
 describe('DrivechainActivitySection', () => {
   it('opens the event', async () => {
     const open = vi.fn();
-    view(<DrivechainActivitySection slot={null} onOpen={open} onSeeAll={null} />);
+    view(<DrivechainActivitySection slot={null} onOpen={open} onMove={vi.fn()} onSeeAll={null} />);
     fireEvent.click(await screen.findByText('Deposit'));
     expect(open).toHaveBeenCalledWith(thunderDeposit);
     expect(screen.queryByText('See All ›')).toBeNull();
+  });
+
+  it('shows a deposit of the wallet in the mempool at the top, and no copy of a deposit that an event holds', async () => {
+    const deposit = (txid: string): ActivityItem => ({
+      id: `deposit:${txid}`,
+      kind: 'deposit',
+      txid,
+      account: 'bitcoin',
+      accountName: 'Bitcoin',
+      toAccount: 'thunder',
+      toAccountName: 'Thunder',
+      amountSats: 100_000_000n,
+      time: null,
+      pending: true,
+      status: 'Unconfirmed',
+      statusDetail: '0 confirmations',
+      tone: 'warning',
+      note: '',
+      address: null,
+      feeSats: 500n,
+      mainchainFeeSats: 0n,
+      withdrawal: null,
+      confirmations: 0,
+      creditConfirmations: null,
+      slot: 9,
+    });
+    const waiting = deposit(hex('e'));
+    moves.items = [waiting, deposit(hex('d'))];
+    const move = vi.fn();
+    view(<DrivechainActivitySection slot={null} onOpen={vi.fn()} onMove={move} onSeeAll={null} />);
+    const pending = await screen.findByText('Thunder · Pending');
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('0 confirmations');
+    expect(await within(rows[1]).findByText(/^Thunder · /)).toBeTruthy();
+    fireEvent.click(pending);
+    expect(move).toHaveBeenCalledWith(waiting);
   });
 });
 

@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { AllChainsCard } from '@/components/all-chains';
-import { ChainMorePage } from '@/components/chain-more';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
 import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
+import { ChainMorePage } from '@/components/chain-more';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
@@ -24,6 +24,7 @@ import {
   Link as TextLink,
 } from '@/components/modern/parts';
 import { OtherUnit } from '@/components/modern/unit';
+import { MoveReceipt } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
@@ -36,6 +37,7 @@ import { Voting } from '@/components/truthcoin-voting';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import type { ActivityItem } from '@/lib/activity';
 import { useChainApi } from '@/lib/chain-api';
 import {
   type ChainEntry,
@@ -47,8 +49,8 @@ import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
-import type { ChainCoin } from '@/lib/wallet';
 import { useMoney } from '@/lib/unit';
+import type { ChainCoin } from '@/lib/wallet';
 import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 import { parseWithdrawalView } from '@/lib/withdrawal-explorer';
 
@@ -58,6 +60,7 @@ type Open =
   | { kind: 'move' }
   | { kind: 'entry'; txid: string }
   | { kind: 'event'; event: DrivechainEvent }
+  | { kind: 'deposit'; item: ActivityItem }
   | { kind: 'coins' }
   | { kind: 'coin'; coin: ChainCoin; back: boolean }
   | null;
@@ -224,6 +227,8 @@ export function ChainOverview({ name }: { name: string }) {
     );
   } else if (open?.kind === 'event') {
     panel = <DrivechainEventReceipt event={open.event} ticker={ticker} onClose={close} />;
+  } else if (open?.kind === 'deposit') {
+    panel = <MoveReceipt item={open.item} ticker={ticker} onClose={close} />;
   } else if (open?.kind === 'coins') {
     panel = <UtxosPanel coins={coins} onOpen={(coin) => setOpen({ kind: 'coin', coin, back: true })} onClose={close} />;
   } else if (open?.kind === 'coin') {
@@ -286,6 +291,7 @@ export function ChainOverview({ name }: { name: string }) {
               <DrivechainActivitySection
                 slot={slot}
                 onOpen={(event) => setOpen({ kind: 'event', event })}
+                onMove={(item) => setOpen({ kind: 'deposit', item })}
                 onSeeAll={() => router.push(`${drivechainPath}?slot=${slot}`)}
               />
             )}

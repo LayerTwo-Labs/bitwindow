@@ -2,6 +2,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf';
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import { DrivechainEventKind, DrivechainEventSchema } from '@/gen/drivechain/v1/drivechain_pb';
+import type { ActivityItem } from '@/lib/activity';
 import {
   chainHexColor,
   drivechainEventName,
@@ -10,6 +11,8 @@ import {
   drivechainReceiptSteps,
   drivechainReceiptTitle,
   drivechainRowValue,
+  drivechainTabShowsDeposits,
+  mempoolDeposits,
 } from '@/lib/drivechain-events';
 import { ecash } from '@/lib/ticker';
 import { moneyOf } from '@/lib/unit';
@@ -101,5 +104,51 @@ describe('drivechain activity tabs', () => {
     expect(kinds('withdrawals')).toEqual([DrivechainEventKind.WITHDRAWAL_VOTE, DrivechainEventKind.WITHDRAWAL_PAID]);
     expect(kinds('bmm')).toEqual([DrivechainEventKind.BMM_BLOCK]);
     expect(kinds('proposals')).toEqual([DrivechainEventKind.SIDECHAIN_ACTIVATED]);
+  });
+});
+
+describe('mempoolDeposits', () => {
+  const item = (over: Partial<ActivityItem>): ActivityItem => ({
+    id: 'deposit:a',
+    kind: 'deposit',
+    txid: 'a'.repeat(64),
+    account: 'bitcoin',
+    accountName: 'Bitcoin',
+    toAccount: 'thunder',
+    toAccountName: 'Thunder',
+    amountSats: 100_000_000n,
+    time: null,
+    pending: true,
+    status: 'Unconfirmed',
+    statusDetail: '0 confirmations',
+    tone: 'warning',
+    note: '',
+    address: null,
+    feeSats: 500n,
+    mainchainFeeSats: 0n,
+    withdrawal: null,
+    confirmations: 0,
+    creditConfirmations: null,
+    slot: 9,
+    ...over,
+  });
+
+  it('keeps the deposits in the mempool that no event holds, for the slot', () => {
+    const waiting = item({});
+    const mined = item({ id: 'deposit:b', txid: 'b'.repeat(64), confirmations: 1 });
+    const listed = item({ id: 'deposit:c', txid: 'c'.repeat(64) });
+    const dropped = item({ id: 'deposit:d', txid: 'd'.repeat(64), pending: false });
+    const other = item({ id: 'deposit:e', txid: 'e'.repeat(64), slot: 2 });
+    const withdrawal = item({ id: 'withdrawal:f', kind: 'withdrawal', txid: 'f'.repeat(64) });
+    const events = [event({ kind: DrivechainEventKind.DEPOSIT, slot: 9, txid: 'c'.repeat(64) })];
+    const items = [waiting, mined, listed, dropped, other, withdrawal];
+    expect(mempoolDeposits(items, events, null)).toEqual([waiting, other]);
+    expect(mempoolDeposits(items, events, 9)).toEqual([waiting]);
+  });
+
+  it('shows the deposits in the mempool only on the tabs of deposits', () => {
+    expect(drivechainTabShowsDeposits('overview')).toBe(true);
+    expect(drivechainTabShowsDeposits('deposits')).toBe(true);
+    expect(drivechainTabShowsDeposits('bmm')).toBe(false);
   });
 });
