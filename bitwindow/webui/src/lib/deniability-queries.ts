@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type DenialCoin, denialCoin, denialsByOutput } from '@/lib/deniability';
+import { pageInMode } from '@/lib/mode';
 import { keys, useUtxos, useWallets } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 
@@ -21,7 +22,7 @@ export function useDenials() {
   const query = useQuery({
     queryKey: denialKey(walletId),
     queryFn: async () => denialsByOutput((await wallet.listUnspent({ walletId })).utxos),
-    enabled: walletId !== '',
+    enabled: walletId !== '' && pageInMode('/deniability'),
     refetchInterval: denialRefetchMs,
   });
   return { ...query, error: wallets.error ?? query.error };
