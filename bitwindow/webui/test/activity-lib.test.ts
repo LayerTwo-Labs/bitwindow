@@ -194,6 +194,23 @@ describe('mergeActivity', () => {
     expect(item).toMatchObject({ status: 'Confirmed', statusDetail: '4 blocks', pending: false, amountSats: 1_800n });
   });
 
+  it('confirms a deposit that the sidechain lists in the other byte order', () => {
+    const txid = 'b06237a0016a0967cd242e4473db424f754df0384505eb96978d1f1de4d331dc';
+    const tx = l1({ txid, depositSlot: 9, netSats: -100_000_200n, feeSats: 200n, confirmations: 2 });
+    const merged = (credits: { txid: string }[]) =>
+      mergeActivity({
+        bitcoin: [tx],
+        sidechains: [
+          thunder({ transactions: credits.map((c) => ({ ...c, amountSats: 100_000_000n, feeSats: 0n, confirmations: 1, time: null })) }),
+        ],
+        ownAddresses: null,
+        chainName,
+      })[0];
+    expect(merged([])).toMatchObject({ status: 'Waits for Thunder', pending: true });
+    const internal = txid.match(/../g)?.reverse().join('') ?? '';
+    expect(merged([{ txid: internal }])).toMatchObject({ status: 'Confirmed', pending: false });
+  });
+
   it('names a deposit to a sidechain that does not run by its slot', () => {
     const tx = l1({ depositSlot: 13, netSats: -2_000n, feeSats: 100n });
     const [item] = mergeActivity({ bitcoin: [tx], sidechains: [], ownAddresses: null, chainName });

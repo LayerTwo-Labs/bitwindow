@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { createRouterTransport } from '@connectrpc/connect';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
@@ -122,7 +122,7 @@ describe('DrivechainActivitySection', () => {
     expect(screen.queryByText('See All ›')).toBeNull();
   });
 
-  it('shows a deposit of the wallet in the mempool at the top, and no copy of a deposit that an event holds', async () => {
+  it('shows a waiting deposit at the top, and the event of a credited deposit', async () => {
     const deposit = (txid: string): ActivityItem => ({
       id: `deposit:${txid}`,
       kind: 'deposit',
@@ -147,12 +147,12 @@ describe('DrivechainActivitySection', () => {
       slot: 9,
     });
     const waiting = deposit(hex('e'));
-    moves.items = [waiting, deposit(hex('d'))];
+    moves.items = [waiting, { ...deposit(hex('d')), pending: false, confirmations: 2, creditConfirmations: 1 }];
     const move = vi.fn();
     view(<DrivechainActivitySection slot={null} onOpen={vi.fn()} onMove={move} onSeeAll={null} />);
     const pending = await screen.findByText('Thunder · Pending');
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
     const rows = screen.getAllByRole('listitem');
-    expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('0 confirmations');
     expect(await within(rows[1]).findByText(/^Thunder · /)).toBeTruthy();
     fireEvent.click(pending);

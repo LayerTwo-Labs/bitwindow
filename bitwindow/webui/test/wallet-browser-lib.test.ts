@@ -5,9 +5,11 @@ import { create, toBinary } from '@bufbuild/protobuf';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
-import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
+import { SidechainDepositSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
+import { chainEntries } from '@/lib/chain-home';
 import {
   InsufficientFunds,
   indexedDbDeviceKeys,
@@ -15,7 +17,7 @@ import {
   type VaultDeps,
 } from '@/lib/wallet';
 import { thunderAddressText } from '@/lib/wallet/browser-wallet';
-import { toBase64Url, toHex } from '@/lib/wallet/bytes';
+import { fromHex, toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { aad, deriveKek, open } from '@/lib/wallet/crypto';
 import { l1Addresses, loadWalletCore } from '@/lib/wallet-core';
 import { accountWithWallet, containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
@@ -304,6 +306,115 @@ describe('browser wallet', () => {
       expect((await wallet.transactions('thunder'))[0]).toMatchObject({ amountSats: -11_000n, feeSats: 1000n });
       await wallet.withdrawFromSidechain('thunder', otherL1, 20_000n, 1000n, 1000n);
       expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 47_000n, pendingSats: 0n, maturingSats: 0n });
+    } finally {
+      wallet.close();
+    }
+  });
+
+  it('follows a deposit from the mempool to an L1 block to the Thunder credit through Watch', async () => {
+    const { server, vault, view } = await setup();
+    await fundL1(server, view.viewBytes, 0, 210_000_000n);
+    await setCtip(server, nop5Treasury);
+    const wallet = await vault.openWallet(view.id);
+    try {
+      await until(() => server.watchOpens.length === 1);
+      let changes = 0;
+      wallet.subscribe(() => changes++);
+      const txid = await wallet.depositToSidechain(9, thunderDeposit, 100_000_000n, 1);
+      const internal = fromHex(txid).reverse();
+      const [funded] = server.utxos;
+      const change = wallet.utxos('l1')[1];
+      const fee = 210_000_000n - 100_000_000n - change.valueSats;
+      const rows = async () =>
+        chainEntries({
+          txs: (await wallet.transactions('thunder')).map((t) => ({
+            txid: t.txid,
+            valueSats: t.amountSats,
+            feeSats: t.feeSats ?? 0n,
+            blockHeight: t.blockHeight ?? 0,
+            blockTime: 0n,
+            confirmed: t.confirmed,
+            confirmations: t.confirmed ? 1 : 0,
+          })),
+          lookups: (await wallet.transactions('thunder')).map(() => null),
+          deposits: (await wallet.deposits()).map((d) =>
+            create(SidechainDepositSchema, {
+              txid: d.txid,
+              slot: d.slot,
+              amountSats: d.amountSats,
+              confirmations: d.blockHeight === undefined ? 0 : 5343 - d.blockHeight,
+            }),
+          ),
+          bundleTxids: new Set(),
+          blockTimes: new Map(),
+          hasHistory: true,
+        });
+      const watched = () => server.watchOpens.at(-1) ?? [];
+      const push = (chain: Chain) =>
+        server.push(
+          create(WatchEventSchema, {
+            event: {
+              case: 'tx',
+              value: {
+                transaction: { chain, txid: internal },
+                chainState: server.state(watched()).chains[chain === Chain.L1 ? 0 : 1],
+              },
+            },
+          }),
+        );
+
+      expect(await wallet.deposits()).toMatchObject([{ txid, slot: 9, amountSats: 100_000_000n, blockHeight: undefined }]);
+      expect((await rows())[0]).toMatchObject({ arriving: { slot: 9, name: 'Thunder' }, confirmations: 0 });
+
+      funded.spentTxid = internal;
+      server.utxos.push(
+        create(UtxoSchema, {
+          address: { chain: Chain.L1, value: l1Addresses(view.viewBytes, true, 0, 1)[0].scriptPubkey },
+          txid: internal,
+          vout: change.vout,
+          valueSats: change.valueSats,
+        }),
+      );
+      server.rawTransactions.set(toHex(internal), server.broadcasts[0].raw);
+      server.transactions = [
+        create(WalletTransactionSchema, { chain: Chain.L1, txid: internal, netSats: -(100_000_000n + fee), feeSats: fee }),
+      ];
+      push(Chain.L1);
+      await until(() => changes === 2);
+      expect((await rows())[0]).toMatchObject({ arriving: { slot: 9 }, confirmations: 0 });
+
+      server.utxos = server.utxos.filter((u) => u !== funded);
+      for (const u of server.utxos) {
+        u.height = 5342;
+      }
+      server.transactions[0].height = 5342;
+      push(Chain.L1);
+      await until(() => changes === 3);
+      expect(await wallet.deposits()).toMatchObject([{ txid, blockHeight: 5342 }]);
+      const confirmed = await rows();
+      expect(confirmed).toHaveLength(1);
+      expect(confirmed[0]).toMatchObject({ arriving: { slot: 9 }, confirmations: 1 });
+      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n });
+
+      server.utxos.push(
+        create(UtxoSchema, {
+          address: { chain: Chain.THUNDER, value: view.view.thunderAddresses[0] },
+          txid: internal,
+          vout: 0,
+          valueSats: 100_000_000n,
+          height: 51,
+          thunderOutpoint: { kind: { case: 'deposit', value: { txid: internal, vout: 0 } } },
+        }),
+      );
+      server.transactions.push(
+        create(WalletTransactionSchema, { chain: Chain.THUNDER, txid: internal, height: 51, netSats: 100_000_000n }),
+      );
+      push(Chain.THUNDER);
+      await until(() => changes === 4);
+      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 100_000_000n, pendingSats: 0n, maturingSats: 0n });
+      const credited = await rows();
+      expect(credited).toHaveLength(1);
+      expect(credited[0]).toMatchObject({ kind: 'deposit', arriving: null, confirmed: true, txid: toHex(internal) });
     } finally {
       wallet.close();
     }

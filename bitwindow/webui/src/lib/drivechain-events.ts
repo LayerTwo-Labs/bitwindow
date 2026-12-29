@@ -198,15 +198,18 @@ export function drivechainTabShowsDeposits(tab: DrivechainActivityTab): boolean 
   return tab === 'overview' || tab === 'deposits';
 }
 
-/** The deposits of the wallet in the mempool that no event of events holds, for the chain in slot or every chain. */
-export function mempoolDeposits(items: readonly ActivityItem[], events: readonly DrivechainEvent[], slot: number | null): ActivityItem[] {
-  const listed = new Set(events.filter((e) => e.txid !== '').map((e) => e.txid));
-  return items.filter(
-    (m) => isMempoolDeposit(m) && !listed.has(m.txid) && (slot === null || m.slot === slot),
-  );
+/** The deposits of the wallet that the sidechain did not credit yet, for the chain in slot or every chain. */
+export function waitingDeposits(items: readonly ActivityItem[], slot: number | null): ActivityItem[] {
+  return items.filter((m) => isWaitingDeposit(m) && (slot === null || m.slot === slot));
 }
 
-/** True for a deposit of the wallet that waits in the mempool. */
-export function isMempoolDeposit(m: ActivityItem): boolean {
-  return m.kind === 'deposit' && m.pending && m.confirmations === 0;
+/** The events with no row in waiting, so that a waiting deposit shows one time. */
+export function eventsBesides(events: readonly DrivechainEvent[], waiting: readonly ActivityItem[]): DrivechainEvent[] {
+  const shown = new Set(waiting.map((m) => m.txid));
+  return events.filter((e) => e.txid === '' || !shown.has(e.txid));
+}
+
+/** True for a deposit of the wallet in the mempool, or in a block that the sidechain did not credit yet. */
+export function isWaitingDeposit(m: ActivityItem): boolean {
+  return m.kind === 'deposit' && m.pending;
 }

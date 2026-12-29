@@ -40,8 +40,9 @@ import {
   drivechainEventId,
   drivechainEventsOf,
   drivechainTabShowsDeposits,
-  isMempoolDeposit,
-  mempoolDeposits,
+  eventsBesides,
+  isWaitingDeposit,
+  waitingDeposits,
 } from '@/lib/drivechain-events';
 import { shortId } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
@@ -362,7 +363,7 @@ function DrivechainPage() {
     );
   }
 
-  const pending = activity.items.filter((m) => m.pending && !isMempoolDeposit(m) && (slot === null || m.slot === slot));
+  const pending = activity.items.filter((m) => m.pending && !isWaitingDeposit(m) && (slot === null || m.slot === slot));
   const tools = (
     <DrivechainTools
       onHistory={() => setOpen({ kind: 'history' })}
@@ -425,8 +426,8 @@ function DrivechainEvents({
   const activity = useDrivechainActivity();
   const [tab, setTab] = useState<DrivechainActivityTab>('overview');
   const now = new Date();
-  const events = drivechainEventsOf(activity.events, tab).filter((e) => slot === null || e.slot === slot);
-  const waiting = drivechainTabShowsDeposits(tab) ? mempoolDeposits(moves, activity.events, slot) : [];
+  const waiting = drivechainTabShowsDeposits(tab) ? waitingDeposits(moves, slot) : [];
+  const events = eventsBesides(drivechainEventsOf(activity.events, tab), waiting).filter((e) => slot === null || e.slot === slot);
   return (
     <ListCard
       title="Drivechain Activity"

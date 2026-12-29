@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';
 import type { MenuItem } from '@/components/modern/page';
@@ -55,6 +55,7 @@ import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/r
 import { chainOfSlot, chainTitle, sidechainBinaries } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
 import { useMoney, useMoneyOf } from '@/lib/unit';
+import { useWalletTransactions } from '@/lib/wallet-hooks';
 
 /** The withdrawal history of every running sidechain wallet. */
 function useSidechainHistories(chains: BinaryStatusMsg[]) {
@@ -112,6 +113,38 @@ function useSidechainHistories(chains: BinaryStatusMsg[]) {
   });
 }
 
+/** The Thunder history of the browser wallet, which tells which deposits Thunder credited. */
+function useThunderWalletHistory(binaries: BinaryStatusMsg[]): SidechainHistory[] {
+  const thunder = binaries.find((b) => b.name === 'thunder' && b.slot > 0);
+  const txs = useWalletTransactions('thunder');
+  return useMemo(
+    () =>
+      thunder && txs.data
+        ? [
+            {
+              key: thunder.name,
+              name: chainTitle(thunder),
+              slot: thunder.slot,
+              live: true,
+              transactions: txs.data.map((tx) => ({
+                txid: tx.txid,
+                amountSats: tx.amountSats,
+                feeSats: tx.feeSats ?? 0n,
+                confirmations: tx.confirmed ? 1 : 0,
+                time: tx.time === undefined ? null : new Date(tx.time * 1000),
+              })),
+              withdrawals: [],
+            },
+          ]
+        : [],
+    [thunder, txs.data],
+  );
+}
+
+const useBrowserThunderHistory: (binaries: BinaryStatusMsg[]) => SidechainHistory[] = publicMode
+  ? useThunderWalletHistory
+  : () => [];
+
 /** The deposits and withdrawals of every sidechain. */
 export function useActivity() {
   const l1 = useL1History();
@@ -120,6 +153,7 @@ export function useActivity() {
   const wallet = useClient(WalletManagerService);
   const chains = sidechainBinaries(binaries.data ?? []).filter((b) => b.connected && sidechains.data?.has(b.slot));
   const histories = useSidechainHistories(chains);
+  const browserHistories = useBrowserThunderHistory(binaries.data ?? []);
   const own = useQuery({
     queryKey: [...keys.addresses, 'own'],
     queryFn: async () => new Set((await wallet.listReceiveAddresses({})).addresses.map((a) => a.address)),
@@ -130,7 +164,7 @@ export function useActivity() {
     own.error ? `Could not read the wallet addresses: ${errorText(own.error)}` : null,
     ...histories.map((h, i) => (h.error ? `${chainTitle(chains[i])} withdrawals: ${errorText(h.error)}` : null)),
   ].filter((e): e is string => e !== null);
-  const ready = histories.map((h) => h.data).filter((h): h is SidechainHistory => h !== undefined);
+  const ready = [...histories.map((h) => h.data).filter((h): h is SidechainHistory => h !== undefined), ...browserHistories];
   const items = mergeActivity({
     bitcoin: l1.data ?? [],
     sidechains: ready,
