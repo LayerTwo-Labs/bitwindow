@@ -2,9 +2,10 @@ use bitcoin::{
     Amount, ScriptBuf, Transaction, TxOut,
     consensus::deserialize,
     hashes::{Hash as _, sha256},
-    script::PushBytesBuf,
+    opcodes::all::OP_RETURN,
+    script::{Instruction, PushBytesBuf},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Error,
@@ -204,4 +205,41 @@ pub fn build(
 ) -> Result<Built, Error> {
     let outputs = outputs(treasury, destination_text, amount_sats)?;
     l1::build(account, utxos, outputs, fee_rate_sat_vb, change_index)
+}
+
+/// A BIP300 deposit read off a raw transaction.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Parsed {
+    pub slot: u8,
+    pub destination: String,
+    pub amount_sats: u64,
+}
+
+/// The deposit of a raw transaction: its treasury output and the OP_RETURN address. None for any other transaction.
+pub fn parse(raw: &[u8]) -> Result<Option<Parsed>, Error> {
+    let tx: Transaction = deserialize(raw)?;
+    let Some((treasury, value)) = tx
+        .output
+        .iter()
+        .find_map(|o| Some((Treasury::parse(o.script_pubkey.as_bytes())?, o.value)))
+    else {
+        return Ok(None);
+    };
+    let destination = tx.output.iter().find_map(|o| {
+        let mut ins = o.script_pubkey.instructions();
+        match (ins.next(), ins.next(), ins.next()) {
+            (
+                Some(Ok(Instruction::Op(OP_RETURN))),
+                Some(Ok(Instruction::PushBytes(data))),
+                None,
+            ) => String::from_utf8(data.as_bytes().to_vec()).ok(),
+            _ => None,
+        }
+    });
+    Ok(destination.map(|destination| Parsed {
+        slot: treasury.slot,
+        destination,
+        amount_sats: value.to_sat(),
+    }))
 }

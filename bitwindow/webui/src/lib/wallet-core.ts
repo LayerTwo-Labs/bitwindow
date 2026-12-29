@@ -84,6 +84,19 @@ export interface ThunderWithdrawal {
   changeAddress: Uint8Array;
 }
 
+/** A BIP300 deposit read off a raw transaction. */
+export interface ParsedDeposit {
+  slot: number;
+  /** The address in the OP_RETURN. */
+  destination: string;
+  amountSats: bigint;
+}
+
+/** The deposit of a raw L1 transaction, or undefined for any other transaction. */
+export function parseDeposit(raw: Uint8Array): ParsedDeposit | undefined {
+  return wasm.parseDeposit(raw);
+}
+
 let loaded: Promise<void> | undefined;
 
 /** Load the wasm module. Call it before the other functions. */
