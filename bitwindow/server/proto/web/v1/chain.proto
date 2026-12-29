@@ -22,6 +22,7 @@ enum Chain {
   CHAIN_L1 = 1;
   CHAIN_THUNDER = 2;
   CHAIN_TRUTHCOIN = 3;
+  CHAIN_COINSHIFT = 4;
 }
 
 message Address {
@@ -29,7 +30,7 @@ message Address {
     defined_only: true
     not_in: [0]
   }];
-  // L1: the scriptPubKey. Thunder and Truthcoin: the 20 address bytes.
+  // L1: the scriptPubKey. Thunder, Truthcoin and Coinshift: the 20 address bytes.
   bytes value = 2 [(buf.validate.field).bytes.min_len = 1];
 }
 
@@ -57,6 +58,10 @@ message Utxo {
   // Set for a Thunder or Truthcoin output with withdrawal content, such as the
   // refund of an unsuccessful withdrawal. A spend hashes the input with it.
   WithdrawalContent withdrawal = 9;
+  // Set for Coinshift, which has the outpoint kinds of Thunder.
+  ThunderOutPoint coinshift_outpoint = 10;
+  // Set for a Coinshift output that a swap locks: the 32-byte swap id.
+  bytes swap_id = 11;
 }
 
 // The L1 payout of a sidechain withdrawal output. value_sats of the Utxo
@@ -246,8 +251,8 @@ message BroadcastRequest {
     defined_only: true
     not_in: [0]
   }];
-  // L1: the signed raw transaction. Thunder and Truthcoin: the JSON of the
-  // authorized transaction.
+  // L1: the signed raw transaction. Thunder, Truthcoin and Coinshift: the
+  // JSON of the authorized transaction.
   bytes raw = 2 [(buf.validate.field).bytes.min_len = 1];
 }
 

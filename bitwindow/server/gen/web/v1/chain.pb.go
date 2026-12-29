@@ -30,6 +30,7 @@ const (
 	Chain_CHAIN_L1          Chain = 1
 	Chain_CHAIN_THUNDER     Chain = 2
 	Chain_CHAIN_TRUTHCOIN   Chain = 3
+	Chain_CHAIN_COINSHIFT   Chain = 4
 )
 
 // Enum value maps for Chain.
@@ -39,12 +40,14 @@ var (
 		1: "CHAIN_L1",
 		2: "CHAIN_THUNDER",
 		3: "CHAIN_TRUTHCOIN",
+		4: "CHAIN_COINSHIFT",
 	}
 	Chain_value = map[string]int32{
 		"CHAIN_UNSPECIFIED": 0,
 		"CHAIN_L1":          1,
 		"CHAIN_THUNDER":     2,
 		"CHAIN_TRUTHCOIN":   3,
+		"CHAIN_COINSHIFT":   4,
 	}
 )
 
@@ -175,7 +178,7 @@ func (TruthcoinTxKind) EnumDescriptor() ([]byte, []int) {
 type Address struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Chain Chain                  `protobuf:"varint,1,opt,name=chain,proto3,enum=web.v1.Chain" json:"chain,omitempty"`
-	// L1: the scriptPubKey. Thunder and Truthcoin: the 20 address bytes.
+	// L1: the scriptPubKey. Thunder, Truthcoin and Coinshift: the 20 address bytes.
 	Value         []byte `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -303,7 +306,11 @@ type Utxo struct {
 	TruthcoinOutpoint *TruthcoinOutPoint `protobuf:"bytes,8,opt,name=truthcoin_outpoint,json=truthcoinOutpoint,proto3" json:"truthcoin_outpoint,omitempty"`
 	// Set for a Thunder or Truthcoin output with withdrawal content, such as the
 	// refund of an unsuccessful withdrawal. A spend hashes the input with it.
-	Withdrawal    *WithdrawalContent `protobuf:"bytes,9,opt,name=withdrawal,proto3" json:"withdrawal,omitempty"`
+	Withdrawal *WithdrawalContent `protobuf:"bytes,9,opt,name=withdrawal,proto3" json:"withdrawal,omitempty"`
+	// Set for Coinshift, which has the outpoint kinds of Thunder.
+	CoinshiftOutpoint *ThunderOutPoint `protobuf:"bytes,10,opt,name=coinshift_outpoint,json=coinshiftOutpoint,proto3" json:"coinshift_outpoint,omitempty"`
+	// Set for a Coinshift output that a swap locks: the 32-byte swap id.
+	SwapId        []byte `protobuf:"bytes,11,opt,name=swap_id,json=swapId,proto3" json:"swap_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -397,6 +404,20 @@ func (x *Utxo) GetTruthcoinOutpoint() *TruthcoinOutPoint {
 func (x *Utxo) GetWithdrawal() *WithdrawalContent {
 	if x != nil {
 		return x.Withdrawal
+	}
+	return nil
+}
+
+func (x *Utxo) GetCoinshiftOutpoint() *ThunderOutPoint {
+	if x != nil {
+		return x.CoinshiftOutpoint
+	}
+	return nil
+}
+
+func (x *Utxo) GetSwapId() []byte {
+	if x != nil {
+		return x.SwapId
 	}
 	return nil
 }
@@ -1436,8 +1457,8 @@ func (x *GetFeeEstimatesResponse) GetTip() *Tip {
 type BroadcastRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Chain Chain                  `protobuf:"varint,1,opt,name=chain,proto3,enum=web.v1.Chain" json:"chain,omitempty"`
-	// L1: the signed raw transaction. Thunder and Truthcoin: the JSON of the
-	// authorized transaction.
+	// L1: the signed raw transaction. Thunder, Truthcoin and Coinshift: the
+	// JSON of the authorized transaction.
 	Raw           []byte `protobuf:"bytes,2,opt,name=raw,proto3" json:"raw,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1823,7 +1844,7 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	"\x03Tip\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\rR\x06height\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\fR\x04hash\x12.\n" +
-	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\x88\x03\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\xe9\x03\n" +
 	"\x04Utxo\x12)\n" +
 	"\aaddress\x18\x01 \x01(\v2\x0f.web.v1.AddressR\aaddress\x12\x12\n" +
 	"\x04txid\x18\x02 \x01(\fR\x04txid\x12\x12\n" +
@@ -1837,7 +1858,10 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	"\x12truthcoin_outpoint\x18\b \x01(\v2\x19.web.v1.TruthcoinOutPointR\x11truthcoinOutpoint\x129\n" +
 	"\n" +
 	"withdrawal\x18\t \x01(\v2\x19.web.v1.WithdrawalContentR\n" +
-	"withdrawalB\t\n" +
+	"withdrawal\x12F\n" +
+	"\x12coinshift_outpoint\x18\n" +
+	" \x01(\v2\x17.web.v1.ThunderOutPointR\x11coinshiftOutpoint\x12\x17\n" +
+	"\aswap_id\x18\v \x01(\fR\x06swapIdB\t\n" +
 	"\a_height\"w\n" +
 	"\x11WithdrawalContent\x124\n" +
 	"\x11mainchain_address\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x10mainchainAddress\x12,\n" +
@@ -1925,12 +1949,13 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x05chain\x12\x19\n" +
 	"\x03raw\x18\x02 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x03raw\"'\n" +
 	"\x11BroadcastResponse\x12\x12\n" +
-	"\x04txid\x18\x01 \x01(\fR\x04txid*T\n" +
+	"\x04txid\x18\x01 \x01(\fR\x04txid*i\n" +
 	"\x05Chain\x12\x15\n" +
 	"\x11CHAIN_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bCHAIN_L1\x10\x01\x12\x11\n" +
 	"\rCHAIN_THUNDER\x10\x02\x12\x13\n" +
-	"\x0fCHAIN_TRUTHCOIN\x10\x03*\x99\x05\n" +
+	"\x0fCHAIN_TRUTHCOIN\x10\x03\x12\x13\n" +
+	"\x0fCHAIN_COINSHIFT\x10\x04*\x99\x05\n" +
 	"\x0fTruthcoinTxKind\x12!\n" +
 	"\x1dTRUTHCOIN_TX_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aTRUTHCOIN_TX_KIND_TRANSFER\x10\x01\x12$\n" +
@@ -2013,47 +2038,48 @@ var file_web_v1_chain_proto_depIdxs = []int32{
 	6,  // 3: web.v1.Utxo.thunder_outpoint:type_name -> web.v1.ThunderOutPoint
 	7,  // 4: web.v1.Utxo.truthcoin_outpoint:type_name -> web.v1.TruthcoinOutPoint
 	5,  // 5: web.v1.Utxo.withdrawal:type_name -> web.v1.WithdrawalContent
-	23, // 6: web.v1.ThunderOutPoint.regular:type_name -> web.v1.ThunderOutPoint.Ref
-	23, // 7: web.v1.ThunderOutPoint.coinbase:type_name -> web.v1.ThunderOutPoint.Ref
-	23, // 8: web.v1.ThunderOutPoint.deposit:type_name -> web.v1.ThunderOutPoint.Ref
-	24, // 9: web.v1.ThunderOutPoint.unsuccessful_withdrawal:type_name -> web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
-	25, // 10: web.v1.TruthcoinOutPoint.regular:type_name -> web.v1.TruthcoinOutPoint.Ref
-	25, // 11: web.v1.TruthcoinOutPoint.coinbase:type_name -> web.v1.TruthcoinOutPoint.Ref
-	25, // 12: web.v1.TruthcoinOutPoint.deposit:type_name -> web.v1.TruthcoinOutPoint.Ref
-	26, // 13: web.v1.TruthcoinOutPoint.payout:type_name -> web.v1.TruthcoinOutPoint.Payout
-	27, // 14: web.v1.TruthcoinOutPoint.unsuccessful_withdrawal:type_name -> web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
-	0,  // 15: web.v1.ChainState.chain:type_name -> web.v1.Chain
-	4,  // 16: web.v1.ChainState.utxos:type_name -> web.v1.Utxo
-	2,  // 17: web.v1.ChainState.used_addresses:type_name -> web.v1.Address
-	3,  // 18: web.v1.ChainState.tip:type_name -> web.v1.Tip
-	8,  // 19: web.v1.WalletState.chains:type_name -> web.v1.ChainState
-	0,  // 20: web.v1.WalletTransaction.chain:type_name -> web.v1.Chain
-	28, // 21: web.v1.WalletTransaction.time:type_name -> google.protobuf.Timestamp
-	1,  // 22: web.v1.WalletTransaction.truthcoin_kind:type_name -> web.v1.TruthcoinTxKind
-	2,  // 23: web.v1.GetWalletStateRequest.addresses:type_name -> web.v1.Address
-	9,  // 24: web.v1.GetWalletStateResponse.state:type_name -> web.v1.WalletState
-	2,  // 25: web.v1.ListTransactionsRequest.addresses:type_name -> web.v1.Address
-	10, // 26: web.v1.ListTransactionsResponse.transactions:type_name -> web.v1.WalletTransaction
-	0,  // 27: web.v1.GetTransactionsRequest.chain:type_name -> web.v1.Chain
-	16, // 28: web.v1.GetTransactionsResponse.transactions:type_name -> web.v1.RawTransaction
-	19, // 29: web.v1.GetFeeEstimatesResponse.estimates:type_name -> web.v1.FeeEstimate
-	3,  // 30: web.v1.GetFeeEstimatesResponse.tip:type_name -> web.v1.Tip
-	0,  // 31: web.v1.BroadcastRequest.chain:type_name -> web.v1.Chain
-	11, // 32: web.v1.ChainService.GetWalletState:input_type -> web.v1.GetWalletStateRequest
-	13, // 33: web.v1.ChainService.ListTransactions:input_type -> web.v1.ListTransactionsRequest
-	15, // 34: web.v1.ChainService.GetTransactions:input_type -> web.v1.GetTransactionsRequest
-	18, // 35: web.v1.ChainService.GetFeeEstimates:input_type -> web.v1.GetFeeEstimatesRequest
-	21, // 36: web.v1.ChainService.Broadcast:input_type -> web.v1.BroadcastRequest
-	12, // 37: web.v1.ChainService.GetWalletState:output_type -> web.v1.GetWalletStateResponse
-	14, // 38: web.v1.ChainService.ListTransactions:output_type -> web.v1.ListTransactionsResponse
-	17, // 39: web.v1.ChainService.GetTransactions:output_type -> web.v1.GetTransactionsResponse
-	20, // 40: web.v1.ChainService.GetFeeEstimates:output_type -> web.v1.GetFeeEstimatesResponse
-	22, // 41: web.v1.ChainService.Broadcast:output_type -> web.v1.BroadcastResponse
-	37, // [37:42] is the sub-list for method output_type
-	32, // [32:37] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	6,  // 6: web.v1.Utxo.coinshift_outpoint:type_name -> web.v1.ThunderOutPoint
+	23, // 7: web.v1.ThunderOutPoint.regular:type_name -> web.v1.ThunderOutPoint.Ref
+	23, // 8: web.v1.ThunderOutPoint.coinbase:type_name -> web.v1.ThunderOutPoint.Ref
+	23, // 9: web.v1.ThunderOutPoint.deposit:type_name -> web.v1.ThunderOutPoint.Ref
+	24, // 10: web.v1.ThunderOutPoint.unsuccessful_withdrawal:type_name -> web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
+	25, // 11: web.v1.TruthcoinOutPoint.regular:type_name -> web.v1.TruthcoinOutPoint.Ref
+	25, // 12: web.v1.TruthcoinOutPoint.coinbase:type_name -> web.v1.TruthcoinOutPoint.Ref
+	25, // 13: web.v1.TruthcoinOutPoint.deposit:type_name -> web.v1.TruthcoinOutPoint.Ref
+	26, // 14: web.v1.TruthcoinOutPoint.payout:type_name -> web.v1.TruthcoinOutPoint.Payout
+	27, // 15: web.v1.TruthcoinOutPoint.unsuccessful_withdrawal:type_name -> web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
+	0,  // 16: web.v1.ChainState.chain:type_name -> web.v1.Chain
+	4,  // 17: web.v1.ChainState.utxos:type_name -> web.v1.Utxo
+	2,  // 18: web.v1.ChainState.used_addresses:type_name -> web.v1.Address
+	3,  // 19: web.v1.ChainState.tip:type_name -> web.v1.Tip
+	8,  // 20: web.v1.WalletState.chains:type_name -> web.v1.ChainState
+	0,  // 21: web.v1.WalletTransaction.chain:type_name -> web.v1.Chain
+	28, // 22: web.v1.WalletTransaction.time:type_name -> google.protobuf.Timestamp
+	1,  // 23: web.v1.WalletTransaction.truthcoin_kind:type_name -> web.v1.TruthcoinTxKind
+	2,  // 24: web.v1.GetWalletStateRequest.addresses:type_name -> web.v1.Address
+	9,  // 25: web.v1.GetWalletStateResponse.state:type_name -> web.v1.WalletState
+	2,  // 26: web.v1.ListTransactionsRequest.addresses:type_name -> web.v1.Address
+	10, // 27: web.v1.ListTransactionsResponse.transactions:type_name -> web.v1.WalletTransaction
+	0,  // 28: web.v1.GetTransactionsRequest.chain:type_name -> web.v1.Chain
+	16, // 29: web.v1.GetTransactionsResponse.transactions:type_name -> web.v1.RawTransaction
+	19, // 30: web.v1.GetFeeEstimatesResponse.estimates:type_name -> web.v1.FeeEstimate
+	3,  // 31: web.v1.GetFeeEstimatesResponse.tip:type_name -> web.v1.Tip
+	0,  // 32: web.v1.BroadcastRequest.chain:type_name -> web.v1.Chain
+	11, // 33: web.v1.ChainService.GetWalletState:input_type -> web.v1.GetWalletStateRequest
+	13, // 34: web.v1.ChainService.ListTransactions:input_type -> web.v1.ListTransactionsRequest
+	15, // 35: web.v1.ChainService.GetTransactions:input_type -> web.v1.GetTransactionsRequest
+	18, // 36: web.v1.ChainService.GetFeeEstimates:input_type -> web.v1.GetFeeEstimatesRequest
+	21, // 37: web.v1.ChainService.Broadcast:input_type -> web.v1.BroadcastRequest
+	12, // 38: web.v1.ChainService.GetWalletState:output_type -> web.v1.GetWalletStateResponse
+	14, // 39: web.v1.ChainService.ListTransactions:output_type -> web.v1.ListTransactionsResponse
+	17, // 40: web.v1.ChainService.GetTransactions:output_type -> web.v1.GetTransactionsResponse
+	20, // 41: web.v1.ChainService.GetFeeEstimates:output_type -> web.v1.GetFeeEstimatesResponse
+	22, // 42: web.v1.ChainService.Broadcast:output_type -> web.v1.BroadcastResponse
+	38, // [38:43] is the sub-list for method output_type
+	33, // [33:38] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_web_v1_chain_proto_init() }
