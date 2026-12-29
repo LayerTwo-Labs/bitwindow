@@ -21,6 +21,7 @@ import {
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf, type SignInMode } from '@/lib/wallet/webauthn';
 import { loadWalletCore, mnemonicGenerate, mnemonicValidate, type WalletNetwork, walletViewFromSeed } from '@/lib/wallet-core';
+import { walletGradientFromId } from '@/lib/wallet-gradient';
 
 export interface VaultDeps {
   /** Transport to the web API. Use `webTransport` so the session cookie goes with each call. */
@@ -39,6 +40,8 @@ export interface NewWallet {
   /** Restore from these words. Unset makes 12 new words. */
   mnemonic?: string;
   passphrase?: string;
+  /** Avatar gradient JSON. Unset or empty gives the gradient of the new wallet id. */
+  gradientJson?: string;
 }
 
 /** A wallet of the vault, with its view opened. */
@@ -440,11 +443,12 @@ class PasskeyVault implements Vault, SeedSource {
     const mnemonic = wallet.mnemonic ?? mnemonicGenerate(12);
     mnemonicValidate(mnemonic);
     const view = fromBinary(WalletViewSchema, walletViewFromSeed(mnemonic, passphrase, wallet.network));
+    const id = crypto.randomUUID();
     view.name = wallet.name;
     view.kind = WalletKind.KEYS;
     view.createdAt = timestampNow();
+    view.gradientJson = wallet.gradientJson || JSON.stringify(walletGradientFromId(id));
     const seed = toBinary(WalletSeedSchema, create(WalletSeedSchema, { mnemonic, passphrase }));
-    const id = crypto.randomUUID();
     try {
       await this.ctx.clients.vault.putWallet({
         id,

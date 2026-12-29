@@ -21,7 +21,7 @@ export type PublicSessionState =
   | { status: 'failed'; error: Error };
 
 /** The parts of a new wallet that the user picks. The network comes from the server. */
-export type WalletSeedInput = Pick<NewWallet, 'name' | 'mnemonic' | 'passphrase'>;
+export type WalletSeedInput = Pick<NewWallet, 'name' | 'mnemonic' | 'passphrase' | 'gradientJson'>;
 
 /** The test network faucet of the server. */
 export type FaucetClient = Pick<Client<typeof FaucetService>, 'getFaucet' | 'claimCoins'>;

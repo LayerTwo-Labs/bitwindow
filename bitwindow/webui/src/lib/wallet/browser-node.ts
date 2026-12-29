@@ -276,11 +276,16 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
   const wallet = () => open().wallet;
   const put = (init: ItemInit, id?: string) =>
     open().vault.putUserData(create(UserDataItemSchema, { item: init }), { id, walletId: open().walletId });
-  const addSeedWallet = async (req: { name: string; customMnemonic: string; passphrase: string }) => {
+  const addSeedWallet = async (req: { name: string; customMnemonic: string; passphrase: string; gradientJson?: string }) => {
     if (req.customMnemonic === '') {
       unsupported('a wallet with no seed phrase');
     }
-    await session.addWallet({ name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
+    await session.addWallet({
+      name: req.name,
+      mnemonic: req.customMnemonic,
+      passphrase: req.passphrase,
+      gradientJson: req.gradientJson,
+    });
     return { walletId: open().walletId };
   };
 
@@ -349,6 +354,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
           wallets: state.vault.wallets().map((w) => ({
             id: w.id,
             name: w.view.name,
+            gradientJson: w.view.gradientJson,
             walletType: WalletType.ELECTRUM,
             createdAt: w.view.createdAt ? new Date(Number(w.view.createdAt.seconds) * 1000).toISOString() : '',
             watchOnly: w.watchOnly,
@@ -366,6 +372,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             {
               id: walletId,
               name: vault.wallet(walletId).view.name,
+              gradientJson: vault.wallet(walletId).view.gradientJson,
               walletType: WalletType.ELECTRUM,
               masterMnemonic: seed.mnemonic,
               seedHasPassphrase: seed.passphrase !== '',

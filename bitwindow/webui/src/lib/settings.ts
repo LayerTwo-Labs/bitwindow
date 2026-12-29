@@ -310,25 +310,3 @@ export function deleteWalletSubtitle(name: string, amount: string | null): strin
   const leaves = 'The wallet leaves this computer. Its backup is the only way back.';
   return amount === null ? leaves : `${name} holds ${amount}. ${leaves}`;
 }
-
-/** The CSS background of a wallet avatar of size px, from the gradient the app saved. Null when it has none. */
-export function walletAvatarBackground(gradientJson: string, size: number): string | null {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(gradientJson);
-  } catch {
-    return null;
-  }
-  const g = (raw ?? {}) as Partial<Record<'colors' | 'stops' | 'center_x' | 'center_y' | 'radius', unknown>>;
-  if (!Array.isArray(g.colors) || g.colors.length === 0 || !g.colors.every((c) => typeof c === 'string')) {
-    return null;
-  }
-  const stops = Array.isArray(g.stops) ? g.stops : [];
-  const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback);
-  const at = `${((num(g.center_x, 0) + 1) / 2) * 100}% ${((num(g.center_y, 0) + 1) / 2) * 100}%`;
-  const parts = (g.colors as string[]).map((c, i) => {
-    const color = `#${c.replace('#', '')}`;
-    return typeof stops[i] === 'number' ? `${color} ${(stops[i] as number) * 100}%` : color;
-  });
-  return `radial-gradient(circle ${num(g.radius, 1) * size}px at ${at}, ${parts.join(', ')})`;
-}
