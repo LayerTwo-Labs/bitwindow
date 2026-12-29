@@ -1,16 +1,19 @@
 use bitcoin::{
-    Amount, ScriptBuf, TxOut,
+    Amount, ScriptBuf, Transaction, TxOut,
+    consensus::deserialize,
     hashes::{Hash as _, sha256},
     script::PushBytesBuf,
 };
+use serde::Deserialize;
 
 use crate::{
     Error,
     keys::Account,
     l1::{self, Built, Utxo},
-    network::Network,
 };
 
+const OP_NOP5: u8 = 0xb4;
+const OP_NOP8: u8 = 0xb7;
 const OP_PUSH_BYTES_1: u8 = 0x01;
 const OP_TRUE: u8 = 0x51;
 pub const MAX_DESTINATION_LEN: usize = 80;
@@ -21,14 +24,90 @@ fn invalid(reason: impl Into<String>) -> Error {
     }
 }
 
-/// BIP300 treasury script: `OP_DRIVECHAIN <slot> OP_TRUE`.
-pub fn treasury_script(network: Network, slot: u8) -> ScriptBuf {
-    ScriptBuf::from_bytes(vec![
-        network.op_drivechain(),
-        OP_PUSH_BYTES_1,
-        slot,
-        OP_TRUE,
-    ])
+/// The opcode that the node reads as OP_DRIVECHAIN: OP_NOP5 on a Bitcoin build, OP_NOP8 on an eCash build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TreasuryOpcode {
+    Nop5,
+    Nop8,
+}
+
+impl TreasuryOpcode {
+    fn from_byte(byte: u8) -> Option<Self> {
+        match byte {
+            OP_NOP5 => Some(Self::Nop5),
+            OP_NOP8 => Some(Self::Nop8),
+            _ => None,
+        }
+    }
+
+    pub fn byte(self) -> u8 {
+        match self {
+            Self::Nop5 => OP_NOP5,
+            Self::Nop8 => OP_NOP8,
+        }
+    }
+}
+
+/// A BIP300 treasury script: `OP_DRIVECHAIN <slot> OP_TRUE`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Treasury {
+    pub opcode: TreasuryOpcode,
+    pub slot: u8,
+}
+
+/// The current treasury output (CTIP) of a sidechain.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ctip {
+    /// Internal byte order.
+    #[serde(with = "serde_bytes")]
+    pub txid: Vec<u8>,
+    pub vout: u32,
+    /// The raw transaction `txid`.
+    #[serde(with = "serde_bytes")]
+    pub raw: Vec<u8>,
+}
+
+impl Treasury {
+    /// None for a script that is not a treasury script.
+    pub fn parse(script: &[u8]) -> Option<Self> {
+        match *script {
+            [code, OP_PUSH_BYTES_1, slot, OP_TRUE] => Some(Self {
+                opcode: TreasuryOpcode::from_byte(code)?,
+                slot,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The treasury of sidechain `slot`, read off its CTIP. A new deposit must use the same opcode.
+    pub fn from_ctip(slot: u8, ctip: &Ctip) -> Result<Self, Error> {
+        let tx: Transaction = deserialize(&ctip.raw)?;
+        if tx.compute_txid().as_byte_array()[..] != ctip.txid[..] {
+            return Err(Error::CtipTxid);
+        }
+        let output = tx.output.get(ctip.vout as usize).ok_or(Error::CtipVout {
+            vout: ctip.vout,
+            outputs: tx.output.len(),
+        })?;
+        let treasury = Self::parse(output.script_pubkey.as_bytes()).ok_or(Error::CtipScript)?;
+        if treasury.slot != slot {
+            return Err(Error::CtipSlot {
+                want: slot,
+                got: treasury.slot,
+            });
+        }
+        Ok(treasury)
+    }
+
+    pub fn script(self) -> ScriptBuf {
+        ScriptBuf::from_bytes(vec![
+            self.opcode.byte(),
+            OP_PUSH_BYTES_1,
+            self.slot,
+            OP_TRUE,
+        ])
+    }
 }
 
 fn check_destination(destination: &str) -> Result<(), Error> {
@@ -93,20 +172,19 @@ pub fn destination(slot: u8, destination: &str) -> Result<String, Error> {
 
 /// Treasury output, then the OP_RETURN with the bare address.
 pub fn outputs(
-    network: Network,
-    slot: u8,
+    treasury: Treasury,
     destination_text: &str,
     amount_sats: u64,
 ) -> Result<Vec<TxOut>, Error> {
     if amount_sats == 0 {
         return Err(Error::DepositAmount);
     }
-    let address = destination(slot, destination_text)?;
+    let address = destination(treasury.slot, destination_text)?;
     let data = PushBytesBuf::try_from(address.into_bytes())?;
     Ok(vec![
         TxOut {
             value: Amount::from_sat(amount_sats),
-            script_pubkey: treasury_script(network, slot),
+            script_pubkey: treasury.script(),
         },
         TxOut {
             value: Amount::ZERO,
@@ -118,12 +196,12 @@ pub fn outputs(
 pub fn build(
     account: &Account,
     utxos: &[Utxo],
-    slot: u8,
+    treasury: Treasury,
     destination_text: &str,
     amount_sats: u64,
     fee_rate_sat_vb: f64,
     change_index: u32,
 ) -> Result<Built, Error> {
-    let outputs = outputs(account.network, slot, destination_text, amount_sats)?;
+    let outputs = outputs(treasury, destination_text, amount_sats)?;
     l1::build(account, utxos, outputs, fee_rate_sat_vb, change_index)
 }

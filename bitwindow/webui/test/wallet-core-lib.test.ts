@@ -85,10 +85,21 @@ describe('wallet-core', () => {
     expect(signL1(send.psbt, walletSeed, [prev]).length).toBeGreaterThan(0);
     expect(() => signL1(send.psbt, walletSeed, [])).toThrow(/previous transaction/);
 
-    const deposit = buildDeposit(view, utxos, 9, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1, 0);
-    expect(Array.from(deposit.preview.outputs[0].scriptPubkey)).toEqual([0xb7, 0x01, 9, 0x51]);
-    expect(deposit.preview.outputs[1].address).toBeUndefined();
-    expect(signL1(deposit.psbt, walletSeed, [prev]).length).toBeGreaterThan(0);
+    for (const treasury of [
+      [0xb4, 0x01, 9, 0x51],
+      [0xb7, 0x01, 9, 0x51],
+    ]) {
+      const raw = fundingTx(Uint8Array.from(treasury));
+      const ctip = { txid: await txid(raw), vout: 0, raw };
+      const deposit = buildDeposit(view, utxos, 9, ctip, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1, 0);
+      expect(Array.from(deposit.preview.outputs[0].scriptPubkey)).toEqual(treasury);
+      expect(deposit.preview.outputs[1].address).toBeUndefined();
+      expect(signL1(deposit.psbt, walletSeed, [prev]).length).toBeGreaterThan(0);
+    }
+    const notTreasury = { txid: utxos[0].txid, vout: 0, raw: prev };
+    expect(() => buildDeposit(view, utxos, 9, notTreasury, '2oc4iJyBmMLn9max1ceg3Qdjdm1g', 40_000n, 1, 0)).toThrow(
+      /not a treasury script/,
+    );
   });
 
   it('signs a Thunder transfer', () => {

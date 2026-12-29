@@ -94,13 +94,15 @@ pub fn build_l1_send(
     to_js(&built)
 }
 
-/// Unsigned BIP300 deposit to sidechain `slot`. Returns `{ psbt, preview }`.
+/// Unsigned BIP300 deposit to sidechain `slot`. `ctip` is `{ txid, vout, raw }` of the slot's current
+/// treasury output; the deposit uses its OP_DRIVECHAIN opcode. Returns `{ psbt, preview }`.
 #[wasm_bindgen(js_name = buildDeposit)]
 #[allow(clippy::too_many_arguments)]
 pub fn build_deposit(
     view: &[u8],
     utxos: JsValue,
     slot: u8,
+    ctip: JsValue,
     destination: &str,
     amount_sats: u64,
     fee_rate_sat_vb: f64,
@@ -108,10 +110,12 @@ pub fn build_deposit(
 ) -> Result<JsValue, JsError> {
     let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
     let utxos: Vec<l1::Utxo> = from_js(utxos)?;
+    let ctip: deposit::Ctip = from_js(ctip)?;
+    let treasury = deposit::Treasury::from_ctip(slot, &ctip).map_err(js_error)?;
     let built = deposit::build(
         &account,
         &utxos,
-        slot,
+        treasury,
         destination,
         amount_sats,
         fee_rate_sat_vb,

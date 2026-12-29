@@ -103,10 +103,30 @@ fn l1_send_and_deposit_sign() {
     let raw = sign_l1(&psbt, &seed(), prev_txs.clone()).unwrap();
     assert!(!raw.is_empty());
 
+    let ctip_tx = Transaction {
+        version: Version::TWO,
+        lock_time: LockTime::ZERO,
+        input: vec![TxIn {
+            previous_output: OutPoint::new(bitcoin::Txid::from_byte_array([3; 32]), 0),
+            script_sig: ScriptBuf::new(),
+            sequence: Sequence::MAX,
+            witness: Witness::new(),
+        }],
+        output: vec![TxOut {
+            value: Amount::from_sat(500_000),
+            script_pubkey: ScriptBuf::from_bytes(vec![0xb4, 0x01, 9, 0x51]),
+        }],
+    };
+    let ctip: JsValue = object(&[
+        ("txid", bytes(ctip_tx.compute_txid().as_byte_array())),
+        ("vout", JsValue::from(0)),
+        ("raw", bytes(&serialize(&ctip_tx))),
+    ]);
     let built = build_deposit(
         &view,
         utxos(),
         9,
+        ctip,
         "2oc4iJyBmMLn9max1ceg3Qdjdm1g",
         40_000,
         1.0,
@@ -115,7 +135,7 @@ fn l1_send_and_deposit_sign() {
     .unwrap();
     let outputs: Array = get(&get(&built, "preview"), "outputs").unchecked_into();
     let treasury = Uint8Array::new(&get(&outputs.get(0), "scriptPubkey")).to_vec();
-    assert_eq!(treasury, [0xb7, 0x01, 9, 0x51]);
+    assert_eq!(treasury, [0xb4, 0x01, 9, 0x51]);
     assert!(get(&outputs.get(1), "address").is_undefined());
     let psbt = Uint8Array::new(&get(&built, "psbt")).to_vec();
     sign_l1(&psbt, &seed(), prev_txs).unwrap();

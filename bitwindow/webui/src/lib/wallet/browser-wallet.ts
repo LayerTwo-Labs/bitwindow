@@ -11,8 +11,9 @@ import {
 } from '@/gen/web/v1/chain_pb';
 import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
 import { sideFeeSats } from '@/lib/sidechains';
-import { toHex } from '@/lib/wallet/bytes';
+import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
+import { publicReadClient } from '@/lib/wallet/public-read';
 import {
   type ChainId,
   InsufficientFunds,
@@ -27,6 +28,7 @@ import type { SeedSource, VaultWallet } from '@/lib/wallet/vault';
 import {
   buildDeposit,
   buildL1Send,
+  type DepositCtip,
   type L1Built,
   type L1Utxo,
   l1Addresses,
@@ -115,6 +117,7 @@ export interface BrowserWalletOptions {
 export class BrowserWallet implements Wallet, WatchStream {
   readonly kind = 'browser';
   private readonly chain;
+  private readonly drivechain;
   private readonly watcher;
   private readonly wallet: VaultWallet;
   private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0 };
@@ -130,6 +133,7 @@ export class BrowserWallet implements Wallet, WatchStream {
 
   private constructor(private readonly options: BrowserWalletOptions) {
     this.chain = createClient(ChainService, options.transport);
+    this.drivechain = publicReadClient(options.transport).drivechain;
     this.watcher = createClient(WatchService, options.transport);
     this.wallet = options.wallet;
   }
@@ -476,11 +480,30 @@ export class BrowserWallet implements Wallet, WatchStream {
     );
   }
 
+  /** The CTIP of sidechain `slot`. Its opcode is the one that the enforcer reads. */
+  private async ctip(slot: number): Promise<DepositCtip> {
+    const sidechain = (await this.drivechain.listSidechains({})).sidechains.find((s) => s.slot === slot);
+    if (sidechain === undefined) {
+      throw new Error(`slot ${slot} has no active sidechain`);
+    }
+    if (sidechain.chaintipTxid === '') {
+      throw new Error(`sidechain ${slot} has no treasury output yet, so the browser wallet cannot make its first deposit`);
+    }
+    const txid = fromHex(sidechain.chaintipTxid).reverse();
+    const [tx] = (await this.chain.getTransactions({ chain: Chain.L1, txids: [txid] })).transactions;
+    if (tx === undefined) {
+      throw new Error(`the server has no treasury transaction ${sidechain.chaintipTxid} of sidechain ${slot}`);
+    }
+    return { txid, vout: sidechain.chaintipVout, raw: tx.raw };
+  }
+
   private async buildDeposit(slot: number, destination: string, amountSats: bigint, feeRateSatVb?: number): Promise<L1Built> {
+    const ctip = await this.ctip(slot);
     return buildDeposit(
       this.wallet.viewBytes,
       this.l1Coins(),
       slot,
+      ctip,
       destination.trim(),
       amountSats,
       await this.feeRate(feeRateSatVb),

@@ -4,16 +4,6 @@ use crate::Error;
 
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
-const OP_NOP5: u8 = 0xb4;
-const OP_NOP8: u8 = 0xb7;
-
-/// The node build a network runs: the catalog `family`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Family {
-    Bitcoin,
-    ECash,
-}
-
 /// A catalog network that the browser wallet supports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Network {
@@ -54,23 +44,6 @@ impl Network {
         match self {
             Self::Signet | Self::Regtest => 1,
             Self::ECash => 0,
-        }
-    }
-
-    /// Regtest has no catalog entry, so it keeps the Bitcoin build.
-    pub fn family(self) -> Family {
-        match self {
-            Self::Signet => SIGNET_FAMILY,
-            Self::Regtest => Family::Bitcoin,
-            Self::ECash => ECASH_FAMILY,
-        }
-    }
-
-    /// The opcode the enforcer reads as OP_DRIVECHAIN: OP_NOP8 on an eCash node, OP_NOP5 on Bitcoin.
-    pub fn op_drivechain(self) -> u8 {
-        match self.family() {
-            Family::ECash => OP_NOP8,
-            Family::Bitcoin => OP_NOP5,
         }
     }
 

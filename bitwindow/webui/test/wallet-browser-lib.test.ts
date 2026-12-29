@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { create, toBinary } from '@bufbuild/protobuf';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
@@ -80,6 +81,24 @@ async function fundL1(server: WebApiDouble, viewBytes: Uint8Array, index: number
   );
   return address;
 }
+
+/** Makes a transaction with `script` at output 0 the CTIP of slot 9. */
+async function setCtip(server: WebApiDouble, script: number[]) {
+  const raw = fundingTx(Uint8Array.from(script), 500_000n);
+  const txid = await sha256d(raw);
+  server.rawTransactions.set(toHex(txid), raw);
+  server.sidechains = [
+    create(ListSidechainsResponse_SidechainSchema, {
+      slot: 9,
+      chaintipTxid: toHex(txid.slice().reverse()),
+      chaintipVout: 0,
+    }),
+  ];
+}
+
+const nop5Treasury = [0xb4, 0x01, 9, 0x51];
+const nop8Treasury = [0xb7, 0x01, 9, 0x51];
+const thunderDeposit = 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf';
 
 function fundThunder(server: WebApiDouble, address: Uint8Array, sats: bigint, txidByte: number) {
   server.utxos.push(
@@ -165,9 +184,10 @@ describe('browser wallet', () => {
       expect(txid).toMatch(/^[0-9a-f]{64}$/);
       expect(server.broadcasts.at(-1)?.chain).toBe(Chain.L1);
 
-      const deposit = await wallet.previewDeposit(9, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1);
+      await setCtip(server, nop5Treasury);
+      const deposit = await wallet.previewDeposit(9, thunderDeposit, 40_000n, 1);
       expect(deposit.totalSats).toBe(40_000n + deposit.feeSats);
-      await wallet.depositToSidechain(9, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1);
+      await wallet.depositToSidechain(9, thunderDeposit, 40_000n, 1);
       expect(server.broadcasts).toHaveLength(2);
       await expect(wallet.send('l1', otherL1, 25_000n, 1)).rejects.toThrow();
 
@@ -189,6 +209,44 @@ describe('browser wallet', () => {
 
       const signature = await wallet.signMessage('l1', l1Addresses(view.viewBytes, false, 0, 1)[0].address, 'hi');
       expect(signature.length).toBeGreaterThan(80);
+    } finally {
+      wallet.close();
+    }
+  });
+
+  it('copies the OP_DRIVECHAIN opcode of the CTIP into a deposit', async () => {
+    for (const treasury of [nop5Treasury, nop8Treasury]) {
+      const { server, vault, view } = await setup();
+      await fundL1(server, view.viewBytes, 0, 100_000n);
+      await setCtip(server, treasury);
+      const wallet = await vault.openWallet(view.id);
+      try {
+        await wallet.depositToSidechain(9, thunderDeposit, 40_000n, 1);
+        const raw = server.broadcasts.at(-1)?.raw ?? new Uint8Array();
+        expect(containsBytes(raw, Uint8Array.from([4, ...treasury]))).toBe(true);
+      } finally {
+        wallet.close();
+      }
+    }
+  });
+
+  it('refuses a deposit with no CTIP or a CTIP that is not a treasury output', async () => {
+    const { server, vault, view } = await setup();
+    await fundL1(server, view.viewBytes, 0, 100_000n);
+    const wallet = await vault.openWallet(view.id);
+    try {
+      await expect(wallet.previewDeposit(9, thunderDeposit, 40_000n, 1)).rejects.toThrow('slot 9 has no active sidechain');
+      server.sidechains = [create(ListSidechainsResponse_SidechainSchema, { slot: 9 })];
+      await expect(wallet.depositToSidechain(9, thunderDeposit, 40_000n, 1)).rejects.toThrow('no treasury output yet');
+      await setCtip(server, [0xb5, 0x01, 9, 0x51]);
+      await expect(wallet.depositToSidechain(9, thunderDeposit, 40_000n, 1)).rejects.toThrow(
+        'CTIP output is not a treasury script',
+      );
+      await setCtip(server, [0xb4, 0x01, 8, 0x51]);
+      await expect(wallet.depositToSidechain(9, thunderDeposit, 40_000n, 1)).rejects.toThrow(
+        'CTIP is for slot 8, the deposit is for slot 9',
+      );
+      expect(server.broadcasts).toHaveLength(0);
     } finally {
       wallet.close();
     }
