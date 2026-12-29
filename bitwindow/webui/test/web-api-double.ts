@@ -23,7 +23,15 @@ import {
 } from '@/gen/web/v1/vault_pb';
 import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/watch_pb';
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
+import { createAccount, type NewWallet, type Vault, type VaultDeps } from '@/lib/wallet/vault';
 import type { Passkeys } from '@/lib/wallet/webauthn';
+
+/** Makes an account with a new passkey and one wallet. */
+export async function accountWithWallet(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<Vault> {
+  const vault = await createAccount(deps, credentialName);
+  await vault.createWallet(wallet);
+  return vault;
+}
 
 const encoder = new TextEncoder();
 
@@ -42,8 +50,14 @@ export class FakeAuthenticator implements Passkeys {
   prfAtCreate = true;
   prfSupported = true;
   cancelNext = false;
+  /** How long the user takes to answer a prompt, in ms. */
+  answerMs = 0;
   /** The credential a discoverable get picks. Default: the newest. */
   pick: Uint8Array | undefined;
+  /** Refuses immediate mediation as an unknown enum value, as a browser that has it off does. */
+  immediateOff = false;
+  /** The options of every get, newest last. */
+  readonly gets: CredentialRequestOptions[] = [];
 
   async create(options?: CredentialCreationOptions): Promise<Credential | null> {
     const publicKey = options?.publicKey;
@@ -80,7 +94,15 @@ export class FakeAuthenticator implements Passkeys {
     if (!publicKey) {
       throw new Error('no publicKey options');
     }
+    this.gets.push(options);
+    if (this.immediateOff && options.mediation === ('immediate' as CredentialMediationRequirement)) {
+      throw new TypeError("The provided value 'immediate' is not a valid enum value of type CredentialMediationRequirement.");
+    }
+    if (options.mediation === ('immediate' as CredentialMediationRequirement) && this.credentials.length === 0) {
+      throw new DOMException('no credential', 'NotAllowedError');
+    }
     this.prompts++;
+    await new Promise((resolve) => setTimeout(resolve, this.answerMs));
     this.cancelIfAsked();
     const allowed = publicKey.allowCredentials?.map((d) => toHex(new Uint8Array(d.id as ArrayBuffer)));
     const want = this.pick ? toHex(this.pick) : undefined;

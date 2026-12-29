@@ -19,7 +19,7 @@ import {
   seal,
 } from '@/lib/wallet/crypto';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
-import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf } from '@/lib/wallet/webauthn';
+import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf, type SignInMode } from '@/lib/wallet/webauthn';
 import { loadWalletCore, mnemonicGenerate, mnemonicValidate, type WalletNetwork, walletViewFromSeed } from '@/lib/wallet-core';
 
 export interface VaultDeps {
@@ -149,7 +149,7 @@ export interface Vault {
   refresh(): Promise<void>;
   wallets(): VaultWallet[];
   wallet(walletId: string): VaultWallet;
-  /** Makes or restores a wallet. It asks the passkey. */
+  /** Makes or restores a wallet. It asks the passkey, except for the first wallet right after the passkey prompt of the session. */
   createWallet(wallet: NewWallet): Promise<VaultWallet>;
   deleteWallet(walletId: string): Promise<void>;
   /** Scans and watches a wallet. Close it when done. */
@@ -169,14 +169,14 @@ export interface Vault {
   signOut(): Promise<void>;
 }
 
-/** Makes an account with a new passkey and its first wallet. */
-export function createAccount(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<Vault> {
-  return PasskeyVault.createAccount(deps, credentialName, wallet);
+/** Makes an account with a new passkey. The account has no wallet until `createWallet`. */
+export function createAccount(deps: VaultDeps, credentialName: string): Promise<Vault> {
+  return PasskeyVault.createAccount(deps, credentialName);
 }
 
 /** Signs in with a discoverable passkey, on a new device or after a sign-out. */
-export function signIn(deps: VaultDeps): Promise<Vault> {
-  return PasskeyVault.signIn(deps);
+export function signIn(deps: VaultDeps, mode: SignInMode = 'prompt'): Promise<Vault> {
+  return PasskeyVault.signIn(deps, mode);
 }
 
 /** Opens the vault of the session cookie with the device key, with no prompt. Null when a sign-in is necessary. */
@@ -184,8 +184,12 @@ export function reopen(deps: VaultDeps): Promise<Vault | null> {
   return PasskeyVault.reopen(deps);
 }
 
-/** The encrypted wallets and user data of one account, opened with the view key. No seed or seed key stays in it. */
+/**
+ * The encrypted wallets and user data of one account, opened with the view key. No seed stays in it. The seed key
+ * stays only while the account has no wallet, so that the first wallet needs no second passkey prompt.
+ */
 class PasskeyVault implements Vault, SeedSource {
+  private firstWalletKey: CryptoKey | undefined;
   private walletRows: WalletRow[] = [];
   private openWallets: VaultWallet[] = [];
   private openUserData: VaultUserData[] = [];
@@ -199,7 +203,7 @@ class PasskeyVault implements Vault, SeedSource {
     private readonly viewKey: CryptoKey,
   ) {}
 
-  static async createAccount(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<PasskeyVault> {
+  static async createAccount(deps: VaultDeps, credentialName: string): Promise<PasskeyVault> {
     const ctx = context(deps);
     const viewRaw = randomKeyBytes();
     const seedRaw = randomKeyBytes();
@@ -207,7 +211,7 @@ class PasskeyVault implements Vault, SeedSource {
       const { accountId, credentialId } = await register(ctx, credentialName, viewRaw, seedRaw);
       await storeDeviceKey(ctx, accountId, viewRaw);
       const vault = new PasskeyVault(ctx, accountId, credentialId, await importKey(own(viewRaw)));
-      await vault.putWallet(wallet, await importKey(own(seedRaw)));
+      vault.firstWalletKey = await importKey(own(seedRaw));
       await vault.refresh();
       return vault;
     } finally {
@@ -216,10 +220,10 @@ class PasskeyVault implements Vault, SeedSource {
     }
   }
 
-  static async signIn(deps: VaultDeps): Promise<PasskeyVault> {
+  static async signIn(deps: VaultDeps, mode: SignInMode): Promise<PasskeyVault> {
     const ctx = context(deps);
     const begin = await ctx.clients.auth.beginLogin({});
-    const got = await getPasskey(ctx.passkeys(), begin.optionsJson);
+    const got = await getPasskey(ctx.passkeys(), begin.optionsJson, mode);
     let kek: CryptoKey;
     try {
       kek = await deriveKek(got.prfSecret);
@@ -238,6 +242,11 @@ class PasskeyVault implements Vault, SeedSource {
       await storeDeviceKey(ctx, session.accountId, viewRaw);
       const vault = new PasskeyVault(ctx, session.accountId, finish.credentialId, await importKey(own(viewRaw)));
       await vault.refresh();
+      if (vault.wallets().length === 0) {
+        vault.firstWalletKey = await importKey(
+          await open(kek, vault.ownVaultKey().wrappedSeedKey, vaultKeyAad(finish.credentialId, seedKeyKind), 'vault_keys'),
+        );
+      }
       return vault;
     } finally {
       wipe(viewRaw);
@@ -305,7 +314,8 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   async createWallet(wallet: NewWallet): Promise<VaultWallet> {
-    const id = await this.putWallet(wallet, await this.seedKey());
+    const id = await this.putWallet(wallet, this.firstWalletKey ?? (await this.seedKey()));
+    this.firstWalletKey = undefined;
     await this.refresh();
     return this.wallet(id);
   }

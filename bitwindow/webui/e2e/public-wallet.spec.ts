@@ -113,8 +113,9 @@ test('a passkey wallet receives, sends, deposits, transfers, withdraws, reopens 
   recordBroadcasts(page);
 
   await test.step('create the account', async () => {
-    await page.goto('/wallet');
-    await page.getByRole('button', { name: /Generate Wallet/ }).click();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue with Passkey' }).click();
+    await page.getByRole('button', { name: /Create a Wallet/ }).click();
     await page.getByRole('button', { name: 'Generate Random New words from this device' }).click();
     await expect(page.getByRole('button', { name: 'Re-enter Words' })).toBeEnabled();
     words = await page.getByTestId('mnemonic-word').allTextContents();
@@ -249,8 +250,8 @@ test('a passkey wallet receives, sends, deposits, transfers, withdraws, reopens 
         }
       }
     });
-    await page.goto('/wallet');
-    await page.getByRole('button', { name: 'Sign In with Passkey' }).click();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Use a passkey from another device' }).click();
     await expect(page.getByRole('button', { name: 'Wallets' })).not.toContainText('No wallet', { timeout: 30_000 });
     await page.goto('/');
     await expect.poll(() => l1Balance(page)).toBe(balance);

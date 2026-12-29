@@ -24,6 +24,7 @@ import {
 } from '@/components/modern-shell';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
+import { PasskeyLanding, SetUpPasskeyWallet } from '@/components/passkey-landing';
 import { WalletAvatar } from '@/components/settings-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu } from '@/components/ui';
@@ -48,6 +49,7 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
+import { usePublicSession } from '@/lib/rpc';
 import { useShellLocked } from '@/lib/shell-lock';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
@@ -107,8 +109,21 @@ function NodeShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** The frame of public mode: the server serves the chain, the browser wallet answers the wallet calls. */
+/** The passkey landing page while signed out, the frame of public mode after the passkey. */
 function PublicShell({ children }: { children: ReactNode }) {
+  const session = usePublicSession();
+  const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  if (state.status === 'loading') {
+    return <div className="h-dvh bg-canvas" />;
+  }
+  if (state.status === 'signedOut' || state.status === 'failed') {
+    return <PasskeyLanding startError={state.status === 'failed' ? errorText(state.error) : null} />;
+  }
+  return <PublicFrame>{children}</PublicFrame>;
+}
+
+/** The frame of public mode: the server serves the chain, the browser wallet answers the wallet calls. */
+function PublicFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   useBalanceStream();
   useSyncStream();
@@ -270,6 +285,9 @@ export function WalletGate({ path, children }: { path: string; children: ReactNo
         <UnlockWallet />
       </StepLayer>
     );
+  }
+  if (state === WalletState.NO_WALLET && publicMode) {
+    return path === generateWalletPath || path === pasteSeedPath ? children : <SetUpPasskeyWallet />;
   }
   if (state === WalletState.NO_WALLET && needsWallet(path)) {
     return <NoWalletCard />;
