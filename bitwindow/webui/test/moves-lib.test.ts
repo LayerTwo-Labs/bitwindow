@@ -127,9 +127,22 @@ describe('moveReceiptSteps', () => {
       { title: 'Deposit Created', detail: '22 December 18:42', state: 'done' },
       { title: 'Confirmed on eCash', detail: '1 confirmation', state: 'done' },
       { title: 'Paid Out on Thunder', detail: 'After the next Thunder block', state: 'current' },
+      { title: 'Ready to Spend', detail: '50 eCash blocks left', state: 'next' },
     ]);
     const credited = moveReceiptSteps(move({ creditConfirmations: 2, pending: false }), 'eCash', now);
-    expect(credited[2]).toEqual({ title: 'Paid Out on Thunder', detail: '2 blocks', state: 'done' });
+    expect(credited[2]).toEqual({ title: 'Paid Out on Thunder', detail: 'Credited to your balance', state: 'done' });
+  });
+
+  it('keeps a credited deposit maturing until 50 mainchain blocks pass after its block', () => {
+    const at = (age: number) =>
+      moveReceiptSteps(move({ confirmations: age + 1, creditConfirmations: 1, pending: false }), 'eCash', now);
+    expect(at(48)[3]).toEqual({ title: 'Ready to Spend', detail: '2 eCash blocks left', state: 'next' });
+    expect(at(49)[3]).toEqual({ title: 'Ready to Spend', detail: '1 eCash block left', state: 'next' });
+    expect(at(50)[3]).toEqual({ title: 'Ready to Spend', detail: 'You can spend these coins', state: 'done' });
+    expect(at(50).map((s) => s.state)).toEqual(['done', 'done', 'done', 'done']);
+    expect(at(49)[2].detail).toBe('Credited to your balance');
+    const unseen = moveReceiptSteps(move({ confirmations: 101, creditConfirmations: null, pending: false }), 'eCash', now);
+    expect(unseen[3]).toEqual({ title: 'Ready to Spend', detail: '', state: 'next' });
   });
 
   it('shows the votes of a withdrawal with a bar', () => {
