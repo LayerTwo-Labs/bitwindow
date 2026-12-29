@@ -14,6 +14,7 @@ import {
   OrchestratorService,
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { backPath, chainPages, coversWindow, navPlace, pushedPage, searchPages } from '@/lib/nav';
 import { RpcProvider } from '@/lib/rpc';
@@ -86,6 +87,10 @@ const transport = createRouterTransport(({ service }) => {
   service(WalletManagerService, {
     getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
     listWallets: () => ({ wallets: [{ id: 'w1', name: 'wallet1' }], activeWalletId: 'w1' }),
+    getBalance: () => ({ confirmedSats: 0, unconfirmedSats: 0, immatureSats: 100_000_000 }),
+  });
+  service(ThunderService, {
+    getBalance: () => ({ totalSats: 50_000_000n, availableSats: 0n }),
   });
 });
 
@@ -311,8 +316,8 @@ describe('side nav', () => {
     renderShell('/', false);
     const nav = await screen.findByRole('navigation', { name: 'Chains' });
     await within(nav).findByText('Thunder');
+    expect(nav.querySelector('[aria-current="true"]')?.textContent).toBe('eCash');
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual([
-      'eCash',
       'Home',
       'Activity',
       'More',
@@ -329,7 +334,8 @@ describe('side nav', () => {
     const nav = await screen.findByRole('navigation', { name: 'Chains' });
     await within(nav).findByText('Thunder');
     const names = within(nav).getAllByRole('link').map((l) => l.textContent);
-    expect(names.slice(names.indexOf('Thunder'), names.indexOf('Thunder') + 4)).toEqual(['Thunder', 'Home', 'Activity', 'More']);
+    expect(nav.querySelector('[aria-current="true"]')?.textContent).toBe('Thunder');
+    expect(names.slice(names.indexOf('ZSide') - 3, names.indexOf('ZSide'))).toEqual(['Home', 'Activity', 'More']);
     expect(within(nav).getAllByRole('link', { name: 'More' }).map((l) => l.getAttribute('href'))).toContain('/chain?name=thunder&tab=more');
     cleanup();
     renderShell('/chain', false, <p>page</p>, transport, 'name=thunder&tab=more');
@@ -394,13 +400,28 @@ describe('phone chain picker', () => {
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
     expect(await within(sheet).findByText('BitNames')).toBeTruthy();
     const rows = within(sheet).getAllByRole('link');
-    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside', '/chain?name=bitnames']);
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/chain?name=thunder', '/chain?name=zside', '/chain?name=bitnames']);
     expect(within(sheet).queryByText('Photon')).toBeNull();
     expect(within(sheet).getByRole('button', { name: /wallet1/ })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: /^Node/ })).toBeTruthy();
-    expect(rows[0].getAttribute('aria-current')).toBe('page');
+    const selected = sheet.querySelector('[aria-current="true"]') as HTMLElement;
+    expect(selected.textContent).toContain('eCash');
+    expect(selected.closest('a, button')).toBeNull();
+    fireEvent.click(selected);
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Chains' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chains' })).toBeNull());
+  });
+
+  it('counts maturing and pending coins in the value of each chain row, with a grey line', async () => {
+    renderShell('/', true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
+    const sheet = screen.getByRole('dialog', { name: 'Chains' });
+    const l1 = sheet.querySelector('[aria-current="true"]') as HTMLElement;
+    await waitFor(() => expect(l1.textContent).toBe('eCash1.0000,00001.0000,0000 ECX maturing'));
+    const thunder = await within(sheet).findByRole('link', { name: /^Thunder/ });
+    await waitFor(() => expect(thunder.textContent).toBe('Thunder0.5000,00000.5000,0000 ECX pending'));
   });
 
   it('offers the new wallet actions for a wallet with no encryption', async () => {
@@ -476,8 +497,10 @@ describe('phone chain picker', () => {
     expect(within(bar).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Activity', 'Drivechain', 'More']);
     expect(within(bar).getByRole('link', { current: 'page' }).getAttribute('href')).toBe('/chain?name=thunder');
     fireEvent.click(screen.getByRole('button', { name: 'Chains' }));
-    const open = await within(screen.getByRole('dialog')).findByRole('link', { current: 'page' });
-    expect(open.getAttribute('href')).toBe('/chain?name=thunder');
+    const sheet = screen.getByRole('dialog');
+    await within(sheet).findByText('ZSide');
+    expect(sheet.querySelector('[aria-current="true"]')?.textContent).toContain('Thunder');
+    expect(within(sheet).queryByRole('link', { name: /^Thunder/ })).toBeNull();
   });
 
   it('marks Activity on the Activity page of a sidechain', async () => {
