@@ -222,6 +222,13 @@ describe('homepage', () => {
     expect(info('sidechains_compact').sizes).toEqual(['half', 'full']);
   });
 
+  it('leaves the node-only widgets out of public mode', () => {
+    expect(widgetGroups('public').map((g) => g.group)).toEqual(['News', 'Chain', 'Wallet and sidechains']);
+    expect(homepageRows([{ widgetId: 'deniability' }, { widgetId: 'peers_table' }, { widgetId: 'soft_forks' }], false, 'public')).toEqual([
+      [{ info: info('soft_forks'), size: 'half' }],
+    ]);
+  });
+
   it('reads the app JSON form and falls back to the default', () => {
     expect(parseHomepage(null)).toBe(defaultHomepage);
     expect(parseHomepage('nope')).toBe(defaultHomepage);
