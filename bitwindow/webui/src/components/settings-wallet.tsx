@@ -19,6 +19,7 @@ import { PlacePictureStep, useWalletPicture } from '@/components/wallet-picture'
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { walletActionInMode } from '@/lib/mode';
 import { usePhone } from '@/lib/phone';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
@@ -313,7 +314,7 @@ function useWalletTotal(walletId: string): string | null {
   return balance.data === undefined ? null : coin(balance.data);
 }
 
-function WalletRow({ wallet, active, onClick }: { wallet: WalletMetadata; active: boolean; onClick: () => void }) {
+function WalletRow({ wallet, active, onClick }: { wallet: WalletMetadata; active: boolean; onClick: (() => void) | null }) {
   const total = useWalletTotal(wallet.id);
   const name = wallet.name || wallet.id;
   return (
@@ -347,14 +348,16 @@ export function SettingsWallet() {
           key={w.id}
           wallet={w}
           active={w.id === wallets.data?.activeWalletId}
-          onClick={() => page.open(<EditWalletStep wallet={w} wallets={list} onClose={page.close} />)}
+          onClick={walletActionInMode('edit') ? () => page.open(<EditWalletStep wallet={w} wallets={list} onClose={page.close} />) : null}
         />
       ))}
-      <Row icon="plus" title="New Wallet" onClick={() => router.push(createWalletPath)} />
-      <Row icon="key" title="Generate Wallet" onClick={() => router.push(generateWalletPath)} />
-      <Row icon="fileText" title="Import Descriptor" onClick={() => page.open(<ImportDescriptorStep onClose={page.close} />)} />
-      <GroupTitle>Encryption</GroupTitle>
-      {!known ? (
+      {walletActionInMode('create') && <Row icon="plus" title="New Wallet" onClick={() => router.push(createWalletPath)} />}
+      {walletActionInMode('generate') && <Row icon="key" title="Generate Wallet" onClick={() => router.push(generateWalletPath)} />}
+      {walletActionInMode('importDescriptor') && (
+        <Row icon="fileText" title="Import Descriptor" onClick={() => page.open(<ImportDescriptorStep onClose={page.close} />)} />
+      )}
+      {walletActionInMode('encryption') && <GroupTitle>Encryption</GroupTitle>}
+      {!walletActionInMode('encryption') ? null : !known ? (
         <div className="flex justify-center p-5">
           <Spinner />
         </div>
@@ -376,9 +379,13 @@ export function SettingsWallet() {
           <Row icon="x" title="Remove Encryption" onClick={() => page.open(<RemoveEncryptionStep onClose={page.close} />)} />
         </>
       )}
-      <GroupTitle>Backup</GroupTitle>
-      <Row icon="arrowDown" title="Create Backup" onClick={() => page.open(<BackupPage />)} />
-      <Row icon="clockClockwise" title="Restore from Backup" onClick={() => page.open(<RestorePage />)} />
+      {walletActionInMode('backup') && (
+        <>
+          <GroupTitle>Backup</GroupTitle>
+          <Row icon="arrowDown" title="Create Backup" onClick={() => page.open(<BackupPage />)} />
+          <Row icon="clockClockwise" title="Restore from Backup" onClick={() => page.open(<RestorePage />)} />
+        </>
+      )}
     </div>
   );
 }

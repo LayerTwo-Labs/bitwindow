@@ -22,7 +22,9 @@ import {
   restartSubtitle,
   restartTitle,
   sectionFromQuery,
+  sectionsInMode,
   settingsPath,
+  settingsSections,
   showsDataDir,
   snapshotSource,
   snapshotStatusText,
@@ -221,5 +223,14 @@ describe('wallet picture window', () => {
     expect(pictureSideFor({ width: 390, height: 844 })).toBe(294);
     expect(pictureSideFor({ width: 1440, height: 600 })).toBe(220);
     expect(pictureSideFor({ width: 150, height: 300 })).toBe(120);
+  });
+});
+
+describe('sections in mode', () => {
+  it('keeps every section in node mode and hides the node sections in public mode', () => {
+    expect(sectionsInMode('node').map((s) => s.id)).toEqual(settingsSections.map((s) => s.id));
+    expect(sectionsInMode('public').map((s) => s.id)).toEqual(['soft-forks', 'wallet', 'appearance', 'about']);
+    expect(sectionFromQuery('network', 'public')).toBeNull();
+    expect(sectionFromQuery('wallet', 'public')).toBe('wallet');
   });
 });
