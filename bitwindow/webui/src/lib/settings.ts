@@ -7,6 +7,7 @@ import {
   type SingleDeletionSchema,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, type WalletMetadata, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { type AppMode, appMode } from '@/lib/mode';
 
 export const settingsSections = [
   { id: 'node-mode', label: 'Node Mode' },
@@ -21,8 +22,16 @@ export const settingsSections = [
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
 
-export function sectionFromQuery(value: string | null): SettingsSectionId | null {
-  return settingsSections.find((s) => s.id === value)?.id ?? null;
+/** The node runs on the server in public mode, so the user cannot change it. */
+const publicSections: ReadonlySet<SettingsSectionId> = new Set(['soft-forks', 'wallet', 'appearance', 'about']);
+
+/** The settings sections that exist in mode. */
+export function sectionsInMode(mode: AppMode = appMode): readonly (typeof settingsSections)[number][] {
+  return mode === 'node' ? settingsSections : settingsSections.filter((s) => publicSections.has(s.id));
+}
+
+export function sectionFromQuery(value: string | null, mode: AppMode = appMode): SettingsSectionId | null {
+  return sectionsInMode(mode).find((s) => s.id === value)?.id ?? null;
 }
 
 export function settingsPath(section: SettingsSectionId): string {

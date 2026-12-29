@@ -72,7 +72,7 @@ export function slotInMode(slot: number, mode: AppMode = appMode): boolean {
 }
 
 /** An action of the wallet setup and the wallet menu. */
-export type WalletAction = 'create' | 'generate' | 'pasteSeed' | 'importDescriptor' | 'encryption';
+export type WalletAction = 'create' | 'generate' | 'pasteSeed' | 'importDescriptor' | 'encryption' | 'edit' | 'backup';
 
 /** The browser wallet makes wallets from a seed phrase only, and has no password. */
 const publicWalletActions = new Set<WalletAction>(['generate', 'pasteSeed']);

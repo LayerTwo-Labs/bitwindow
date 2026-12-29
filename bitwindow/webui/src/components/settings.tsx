@@ -22,7 +22,7 @@ import { historyDepth } from '@/lib/history-depth';
 import { softForks } from '@/lib/overview';
 import { usePhone } from '@/lib/phone';
 import { useNetwork, useNodeMode } from '@/lib/queries';
-import { type SettingsSectionId, sectionFromQuery, settingsPath, settingsSections } from '@/lib/settings';
+import { type SettingsSectionId, sectionFromQuery, sectionsInMode, settingsPath } from '@/lib/settings';
 
 type PageControl = { open: (page: ReactNode) => void; close: () => void };
 
@@ -143,8 +143,9 @@ export function Settings() {
     close: swapTo ? () => router.back() : () => setPage(null),
   };
   const askControl: AskControl = { ask: setAsked, close: () => setAsked(null) };
-  const open = closed ? null : (fromQuery ?? (phone ? null : settingsSections[0].id));
-  const section = settingsSections.find((s) => s.id === open);
+  const sections = sectionsInMode();
+  const open = closed ? null : (fromQuery ?? (phone ? null : sections[0].id));
+  const section = sections.find((s) => s.id === open);
   const select = (id: SettingsSectionId) => {
     setAsked(null);
     setClosed(open === id);
@@ -182,7 +183,7 @@ export function Settings() {
             <Card>
               <h1 className="pb-2 text-[28px] leading-[1.25]">Settings</h1>
               <nav aria-label="Settings sections" className="flex flex-col">
-                {settingsSections.map((s) => (
+                {sections.map((s) => (
                   <div key={s.id} aria-current={s.id === open ? 'page' : undefined}>
                     <Row
                       icon={icons[s.id]}

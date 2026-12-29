@@ -17,12 +17,12 @@ describe('pageInMode', () => {
 
 describe('walletActionInMode', () => {
   it('allows every wallet action in node mode and only new seeds in public mode', () => {
-    for (const action of ['create', 'generate', 'pasteSeed', 'importDescriptor', 'encryption'] as const) {
+    for (const action of ['create', 'generate', 'pasteSeed', 'importDescriptor', 'encryption', 'edit', 'backup'] as const) {
       expect(walletActionInMode(action, 'node')).toBe(true);
     }
     expect(walletActionInMode('generate', 'public')).toBe(true);
     expect(walletActionInMode('pasteSeed', 'public')).toBe(true);
-    for (const action of ['create', 'importDescriptor', 'encryption'] as const) {
+    for (const action of ['create', 'importDescriptor', 'encryption', 'edit', 'backup'] as const) {
       expect(walletActionInMode(action, 'public')).toBe(false);
     }
   });
