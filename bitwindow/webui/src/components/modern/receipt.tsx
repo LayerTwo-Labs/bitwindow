@@ -128,7 +128,7 @@ export function Receipt({
       <div className="flex flex-col pt-1">
         <span
           style={color && !accent ? { backgroundColor: color } : undefined}
-          className={cx('flex size-14 items-center justify-center rounded-full text-white', accent && 'bg-accent')}
+          className={cx('flex size-14 shrink-0 items-center justify-center rounded-full text-white', accent && 'bg-accent')}
         >
           <Icon name={icon} size={24} />
         </span>

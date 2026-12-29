@@ -60,3 +60,14 @@ describe('Receipt', () => {
     expect(screen.getByRole('button', { name: 'View in Explorer' })).toBeTruthy();
   });
 });
+
+describe('Receipt hero', () => {
+  it('keeps the full circle when the history is taller than the panel', () => {
+    const steps = Array.from({ length: 12 }, (_, i) => ({ title: `Step ${i}`, detail: '', state: 'done' as const }));
+    render(<Receipt onClose={() => {}} icon="arrowUp" color="#5b21b6" accent={false} title="Deposit" steps={steps} />);
+    const scroller = document.querySelector('[data-sheet-scroll]') as HTMLElement;
+    expect(scroller.className.split(' ')).toContain('*:shrink-0');
+    const circle = scroller.querySelector('.rounded-full') as HTMLElement;
+    expect(circle.className.split(' ')).toEqual(expect.arrayContaining(['size-14', 'shrink-0']));
+  });
+});
