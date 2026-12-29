@@ -1,11 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { Card, cx, InlineError } from '@/components/ui';
 import type { Block, RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { blockDate, blockPath } from '@/lib/explorer';
 import { formatTime } from '@/lib/format';
 import { shortHash } from '@/lib/overview';
@@ -27,7 +27,7 @@ function phoneColumns<T>(columns: Column<T>[], phone: boolean, keep: string[]): 
 
 /** The latest blocks. A click on a row opens the block in the explorer. */
 export function LatestBlocksCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const phone = usePhone();
   const { blocks, blocksError } = useChainActivity();
   const columns: Column<Block>[] = [

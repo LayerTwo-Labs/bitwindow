@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bookLabel, SaveToBookPanel } from '@/components/address-book';
 import { Home } from '@/components/homepage';
@@ -28,6 +28,7 @@ import { TxidRow } from '@/components/txid-row';
 import { cx } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { canSaveToBook, receiveLabels, sendEntries, useAddressBook } from '@/lib/address-book';
+import { useAppRouter } from '@/lib/app-router';
 import { hasBitcoinScheme, parseBitcoinUri } from '@/lib/bip21';
 import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
 import { coinInputText, parseCoin, shortAddress, shortId } from '@/lib/format';
@@ -86,7 +87,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const notifyTx = useNotifyTx();
-  const router = useRouter();
+  const router = useAppRouter();
   const params = useSearchParams();
   const book = useAddressBook();
   const bookEntries = sendEntries(book.data ?? []);

@@ -1,10 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { errorText } from '@/components/l1-overview';
 import { Card, CardError, Empty, Row, SectionHead, SkeletonRows, Link as TextLink } from '@/components/modern/parts';
 import { Profit } from '@/components/truthcoin-market';
 import { MarketLead, OtherActions } from '@/components/truthcoin-markets';
+import { useAppRouter } from '@/lib/app-router';
 import { formatCount, topOpenMarkets, topPositions, truthcoinPath } from '@/lib/truthcoin';
 import { useMarketDetails, useMarkets, usePositions, usePriceHistories, useWalletAddresses } from '@/lib/truthcoin-queries';
 import { useMoney } from '@/lib/unit';
@@ -14,7 +14,7 @@ const shownMarkets = 4;
 
 /** The Truthcoin cards of the phone Home page: the largest positions, the top open markets and the other pages. */
 export function TruthcoinHomeCards() {
-  const router = useRouter();
+  const router = useAppRouter();
   const { coin, subunits } = useMoney();
   const addresses = useWalletAddresses();
   const positions = usePositions(addresses.data);

@@ -2,7 +2,6 @@
 
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
@@ -31,6 +30,7 @@ import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { MiscService, type OPReturn } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { explorerTxUrl } from '@/lib/checks';
 import { formatClock, formatDay, formatTime, groupThousands, shortId } from '@/lib/format';
 import {
@@ -201,7 +201,7 @@ export function GraffitiPage() {
 
 /** The newest graffiti, for the home page. */
 export function GraffitiCard() {
-  const router = useRouter();
+  const router = useAppRouter();
   const list = useGraffiti('', '', '', defaultGraffitiSort);
   const entries = list.data ?? [];
   return (

@@ -2,7 +2,7 @@
 
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
@@ -12,6 +12,7 @@ import { Action, ActionRow, Button, CardError, Empty, FactRow, FormError, GroupT
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { TxidRow } from '@/components/txid-row';
 import { type FileTimestamp, MiscService } from '@/gen/misc/v1/misc_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { formatDay, groupThousands, shortId } from '@/lib/format';
 import { useSync } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -53,7 +54,7 @@ type Shown = { kind: 'timestamp'; id: bigint } | { kind: 'create' } | { kind: 'v
 export function TimestampsPage() {
   const timestamps = useTimestamps();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useAppRouter();
   const path = usePathname();
   const params = useSearchParams();
   const [shown, setShown] = useState<Shown | null>(null);

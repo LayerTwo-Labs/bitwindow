@@ -1,7 +1,6 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { ListCard, type MenuItem, type Pill, ToolPage } from '@/components/modern/page';
@@ -10,6 +9,7 @@ import { MessageCard, plural } from '@/components/modern/trade';
 import { CoinAmount } from '@/components/modern/unit';
 import { marketScale } from '@/components/truthcoin-parts';
 import { Menu } from '@/components/ui';
+import { useAppRouter } from '@/lib/app-router';
 import { truthcoinFeatureInMode } from '@/lib/mode';
 import { useNow } from '@/lib/network-queries';
 import {
@@ -59,7 +59,7 @@ const sortLabels: { value: MarketSort; label: string }[] = [
 
 /** The Markets page: the open markets, the closed ones, and the other pages of the chain. */
 export function MarketExplorer() {
-  const router = useRouter();
+  const router = useAppRouter();
   const queryClient = useQueryClient();
   const { coin } = useMoney();
   const markets = useMarkets();
@@ -227,7 +227,7 @@ export function MarketLead({ detail }: { detail: Market | undefined }) {
 
 /** The rows to Create Market, Portfolio or Votecoin, Voting and Channels, with what waits in each. */
 export function OtherActions({ onCreate, votecoin = false }: { onCreate: () => void; votecoin?: boolean }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const addresses = useWalletAddresses();
   const positions = usePositions(addresses.data);
   const channels = useChannelList();

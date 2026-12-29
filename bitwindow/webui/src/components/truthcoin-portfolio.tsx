@@ -1,7 +1,6 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
@@ -11,6 +10,7 @@ import { CoinAmount } from '@/components/modern/unit';
 import { ImportKeyPanel } from '@/components/truthcoin-import-key';
 import { type TradeMode, TradePanel } from '@/components/truthcoin-market';
 import { copyText } from '@/components/ui';
+import { useAppRouter } from '@/lib/app-router';
 import { truthcoinFeatureInMode } from '@/lib/mode';
 import {
   type AddressPosition,
@@ -34,7 +34,7 @@ type PortfolioPanel = { kind: 'position'; id: string } | { kind: 'import' } | nu
 
 /** The Portfolio page: what the shares are worth, the open positions, and the markets that the wallet created. */
 export function Portfolio() {
-  const router = useRouter();
+  const router = useAppRouter();
   const queryClient = useQueryClient();
   const money = useMoney();
   const sats = money.coin;

@@ -1,7 +1,6 @@
 'use client';
 
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import type { ModernIconName } from '@/components/modern/icon';
@@ -15,6 +14,7 @@ import { StatusDot } from '@/components/ui';
 import { useNextBundle } from '@/components/withdrawal-explorer';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { type BinaryStatusMsg, type ChainSync, MainchainSyncPhase } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { useChainApi } from '@/lib/chain-api';
 import { bundleBanner, chainNodeState, chainNodeStep, formatTimeDifference, niceTimeOffset } from '@/lib/chain-more';
 import { confPath, hasSidechainConf } from '@/lib/conf';
@@ -65,7 +65,7 @@ function ChainMoreView({
   downloads: Map<number, DownloadProgress>;
   progress: DownloadProgress | undefined;
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const openTruthcoin = useTruthcoinOpen();
   const sync = useSync().data?.sidechains.find((s) => sidechainName(s.type) === name)?.sync;
   const [open, setOpen] = useState<Open>(null);
@@ -178,7 +178,7 @@ function ChainStatusBar({ name, binary, blocksSynced }: { name: string; binary: 
 }
 
 function RunningSegments({ name, slot, blocksSynced }: { name: string; slot: number; blocksSynced: number }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const explorer = useClient(ExplorerService);
   const callRaw = useChainApi(name)?.callRaw;
   const now = useNow(1000);

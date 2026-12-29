@@ -17,6 +17,7 @@ describe('LoginForm', () => {
   it('stores only the two session tokens and clears the field', async () => {
     const session = { drivechaind: 'session-a', bitwindowd: 'session-b', bitwindowdUrl: 'http://localhost:30301' };
     const logIn = vi.fn().mockResolvedValue({ session });
+    window.history.replaceState(null, '', '/login');
     render(<LoginForm logIn={logIn} />);
     const input = screen.getByLabelText('Login token') as HTMLInputElement;
     expect(input.type).toBe('password');

@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { createWalletPath } from '@/components/create-wallet';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
@@ -19,6 +18,7 @@ import { PlacePictureStep, useWalletPicture } from '@/components/wallet-picture'
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { walletActionInMode } from '@/lib/mode';
 import { usePhone } from '@/lib/phone';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
@@ -345,7 +345,7 @@ function WalletRow({ wallet, active, onClick }: { wallet: WalletMetadata; active
 
 /** The wallets, the encryption and the backup. */
 export function SettingsWallet() {
-  const router = useRouter();
+  const router = useAppRouter();
   const page = useSettingsPage();
   const ask = useSettingsAsk();
   const lock = useLockWallet();

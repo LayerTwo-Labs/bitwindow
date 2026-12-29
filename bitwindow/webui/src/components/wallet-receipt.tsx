@@ -1,7 +1,6 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { BumpFeePanel, CpfpPanel } from '@/components/bump-fee';
 import { errorText } from '@/components/l1-overview';
@@ -14,6 +13,7 @@ import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ActivityItem } from '@/lib/activity';
+import { useAppRouter } from '@/lib/app-router';
 import { chainIconName, slotIconName } from '@/lib/chain-icons';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { chainHexColor } from '@/lib/drivechain-events';
@@ -252,7 +252,7 @@ type Step =
 export function useWalletPanels(entries: ActivityEntry[], walletId: string | undefined, initial: string | null = null) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useAppRouter();
   const { ticker } = useNetwork();
   const wallets = useWallets();
   const walletSigns = paymentInMode('feeBump') && signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));

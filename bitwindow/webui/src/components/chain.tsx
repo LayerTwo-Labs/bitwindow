@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { AllChainsCard } from '@/components/all-chains';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
@@ -25,8 +25,8 @@ import {
 import { OtherUnit } from '@/components/modern/unit';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
-import { TruthcoinHomeCards } from '@/components/truthcoin-home';
 import { MarketCreate } from '@/components/truthcoin-create';
+import { TruthcoinHomeCards } from '@/components/truthcoin-home';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
 import { useTruthcoinOpen } from '@/components/truthcoin-parts';
@@ -35,6 +35,7 @@ import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { useChainApi } from '@/lib/chain-api';
 import {
   type ChainEntry,
@@ -43,8 +44,8 @@ import {
 } from '@/lib/chain-home';
 import { truthcoinFeatureInMode } from '@/lib/mode';
 import { chainActivityPath } from '@/lib/nav';
-import { keys, useBinaries, } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
+import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
@@ -175,7 +176,7 @@ export function ChainOverview({ name }: { name: string }) {
   const walletAddress = useReceiveAddress('thunder');
   const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
-  const router = useRouter();
+  const router = useAppRouter();
   const phone = usePhone();
   const truthcoinPhone = phone && name === 'truthcoin';
   const entries = history.entries;

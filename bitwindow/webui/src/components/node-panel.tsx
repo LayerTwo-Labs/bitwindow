@@ -2,7 +2,6 @@
 
 import { create } from '@bufbuild/protobuf';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ChainIcon } from '@/components/chain-icon';
 import { errorText } from '@/components/l1-overview';
@@ -11,10 +10,11 @@ import { Button, FactRow, GroupTitle, Row, Spinner } from '@/components/modern/p
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { type BinaryStatusMsg, type ChainSync, ChainSyncSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { timeAgo } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
-import { type Daemon, daemonLine, daemonMessage, daemonOf, daemonStatus, type NodeProgram, nodePrograms } from '@/lib/node';
 import { usePeerCount } from '@/lib/network-queries';
+import { type Daemon, daemonLine, daemonMessage, daemonOf, daemonStatus, type NodeProgram, nodePrograms } from '@/lib/node';
 import { useBinaries, useDownloadsStream, useNetwork, useNodeMode, useSync } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { settingsPath } from '@/lib/settings';
@@ -51,7 +51,7 @@ function useBitwindowDaemon(): { daemon: Daemon; sync: ChainSync | undefined } {
 
 /** The node: the network, the programs that run, the connection and the other actions. */
 export function NodeRows({ onProgram, onLeave }: { onProgram: (program: NodeProgram) => void; onLeave: () => void }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const network = useNetwork();
   const mode = useNodeMode().data?.mode;
   const binaries = useBinaries().data ?? [];
@@ -179,7 +179,7 @@ function DaemonStatus({
 
 /** One program of the node: its state, its logs, its conf, and Start or Stop. */
 function useDaemonPanel(program: NodeProgram, onLeave: () => void) {
-  const router = useRouter();
+  const router = useAppRouter();
   const orchestrator = useClient(OrchestratorService);
   const binaries = useBinaries().data ?? [];
   const sync = useSync().data;

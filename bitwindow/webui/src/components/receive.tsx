@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
@@ -24,6 +23,7 @@ import { CoinAmount, unitInput } from '@/components/modern/unit';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { AddressType, type ReceiveAddress, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addressBookKey, receiveLabels, useAddressBook } from '@/lib/address-book';
+import { useAppRouter } from '@/lib/app-router';
 import { paymentRequest } from '@/lib/bip21';
 import { useExplorer } from '@/lib/core-network';
 import { formatDateTime, formatDay, shortAddress } from '@/lib/format';
@@ -137,7 +137,7 @@ type ReceiveView = 'home' | 'type' | 'request' | 'bip47';
 
 /** The Receive panel of L1. */
 export function ReceivePanel({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const model = useReceive();
   const { copy, error: copyError, copied } = useCopy();
   const [view, setView] = useState<ReceiveView>('home');

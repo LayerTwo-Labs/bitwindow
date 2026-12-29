@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { ListCard } from '@/components/modern/page';
 import { Amount, Button, IconCircle, Link, Row, SectionHead, ValueRow } from '@/components/modern/parts';
@@ -10,6 +9,7 @@ import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
 import { type ActivityItem, eventTime } from '@/lib/activity';
+import { useAppRouter } from '@/lib/app-router';
 import { chainIconName, chainTint } from '@/lib/chain-icons';
 import {
   chainHexColor,
@@ -148,7 +148,7 @@ export function DrivechainEventReceipt({
   onClose: () => void;
 }) {
   const money = useMoneyOf(ticker);
-  const router = useRouter();
+  const router = useAppRouter();
   const now = new Date();
   const time = drivechainEventDate(e);
   const chain = drivechainEventChain(e);

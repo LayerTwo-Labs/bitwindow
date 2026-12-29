@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/modern/icon';
+import { useAppRouter } from '@/lib/app-router';
 import { addBalances, balanceNotes, totalSats } from '@/lib/balance';
 import { drivechainPath } from '@/lib/nav';
 import { useWallets } from '@/lib/queries';
@@ -10,7 +10,7 @@ import { useWalletBalance } from '@/lib/wallet-hooks';
 
 /** The total of the wallet on L1 and Thunder. A tap opens Drivechain. Nothing while the node has no wallet. */
 export function AllChainsCard() {
-  const router = useRouter();
+  const router = useAppRouter();
   const { coin } = useMoney();
   const wallets = useWallets();
   const l1 = useWalletBalance('l1');

@@ -1,16 +1,18 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { type PointerEvent, type ReactNode, useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { SignalIcon } from '@/components/icons';
-import { barGroups, Bars } from '@/components/modern/bars';
+import { Bars, barGroups } from '@/components/modern/bars';
 import { ToolPage } from '@/components/modern/page';
-import { Card as ModernCard, Button as ModernButton, CardError, plainError, SkeletonRows, SumRow } from '@/components/modern/parts';
+import { CardError, Button as ModernButton, Card as ModernCard, plainError, SkeletonRows, SumRow } from '@/components/modern/parts';
 import { SmallButton } from '@/components/settings-ui';
 import { Card, cx, InlineError } from '@/components/ui';
 import type { Peer } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import type { GetNetworkStatsResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { useAppRouter } from '@/lib/app-router';
+import { groupThousands } from '@/lib/format';
+import { formatDifficulty, networkHashrateText } from '@/lib/mining';
 import {
   type BandwidthSample,
   compactDuration,
@@ -19,14 +21,12 @@ import {
   formatBytes,
   formatPing,
   graphMaxY,
+  type PeerSortKey,
   peerConnectedFor,
   peerCountText,
-  type PeerSortKey,
   peerSortValue,
   sampleMs,
 } from '@/lib/network';
-import { formatDifficulty, networkHashrateText } from '@/lib/mining';
-import { groupThousands } from '@/lib/format';
 import { useNetworkStats, useNow, usePeers } from '@/lib/network-queries';
 import { usePhone } from '@/lib/phone';
 
@@ -292,7 +292,7 @@ function totalText(bytes: bigint): string {
 
 /** The Network Stats widget: peers, height, rates and the node processes. */
 export function NetworkStatsCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { stats, rxRate, txRate, error } = useNetworkStats();
   const rows: [string, string, string?][][] = stats
     ? [

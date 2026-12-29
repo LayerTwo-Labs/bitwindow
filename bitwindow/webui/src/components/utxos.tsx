@@ -1,7 +1,6 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useConsolidationRuns } from '@/components/consolidation-store';
 import { DenyPanel } from '@/components/deniability';
@@ -25,6 +24,7 @@ import { copyText, cx, Menu } from '@/components/ui';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type UnspentOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { receiveLabels, useAddressBook } from '@/lib/address-book';
+import { useAppRouter } from '@/lib/app-router';
 import { denialCoin, denialStatus, denialStatusWithHops } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
 import { confirmationsText, formatDateTime, formatDay, shortAddress } from '@/lib/format';
@@ -72,7 +72,7 @@ function titleOf(utxo: UnspentOutput, label: string): string {
 }
 
 export function UtxosPage() {
-  const router = useRouter();
+  const router = useAppRouter();
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
   const denials = useDenials();

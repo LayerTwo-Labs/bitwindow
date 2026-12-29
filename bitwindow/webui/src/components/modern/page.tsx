@@ -1,11 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { createContext, isValidElement, type ReactNode, type Ref, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/modern/field';
 import { CardError, CardHead, Empty, FilterPill, type Lines, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
 import { useSheetMotion } from '@/components/sheet-motion';
 import { cx, Menu } from '@/components/ui';
+import { useAppRouter } from '@/lib/app-router';
 import { historyDepth } from '@/lib/history-depth';
 import { backPath } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
@@ -21,7 +21,7 @@ export type Pill = { label: string; onClear: () => void };
 
 /** The way back of a page that is not a tab: the page before it, or its tab page. */
 export function useBack(): () => void {
-  const router = useRouter();
+  const router = useAppRouter();
   return () => {
     if (historyDepth() > 0) {
       router.back();

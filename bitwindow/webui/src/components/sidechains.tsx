@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useCallback, useState } from 'react';
 import { DrivechainEventReceipt, DrivechainEventRow, MempoolDepositRow, useOwnDrivechain } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
@@ -32,6 +32,7 @@ import { copyText } from '@/components/ui';
 import type { DrivechainEvent, ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { ActivityItem } from '@/lib/activity';
+import { useAppRouter } from '@/lib/app-router';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { confPath, hasSidechainConf } from '@/lib/conf';
 import {
@@ -252,7 +253,7 @@ type Open =
 const sheetPanels: ReadonlySet<Open['kind']> = new Set(['event', 'move', 'history']);
 
 function DrivechainPage() {
-  const router = useRouter();
+  const router = useAppRouter();
   const params = useSearchParams();
   const network = useNetwork();
   const ticker = network.ticker;
@@ -710,7 +711,7 @@ function SidechainFooter({
 export function SidechainsCompact() {
   const slots = useSlots();
   const nodes = useNodeStatus();
-  const router = useRouter();
+  const router = useAppRouter();
   const active = [...(slots.data?.values() ?? [])].sort((a, b) => a.slot - b.slot);
   const status = (slot: number) => {
     const binary = nodes.bySlot.get(slot);

@@ -1,12 +1,12 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
 import type { ModernIconName } from '@/components/modern/icon';
 import { ToolPage } from '@/components/modern/page';
 import { Card, CardError, Row, RowGrid } from '@/components/modern/parts';
+import { useAppRouter } from '@/lib/app-router';
 import { bitdrivePath } from '@/lib/bitdrive';
 import { writeCheckPath } from '@/lib/checks';
 import { learnPath, merkleTreePath } from '@/lib/learn';
@@ -139,7 +139,7 @@ function shows(item: MoreItem, mining: boolean, sidechains: boolean): boolean {
 
 /** Every tool of L1, in groups, under the title More. panel shows beside it, and a phone shows a phonePage panel over the whole screen. */
 export function MorePage({ panel, phonePage = false }: { panel?: ReactNode; phonePage?: boolean } = {}) {
-  const router = useRouter();
+  const router = useAppRouter();
   const signOut = useSignOut();
   const signedIn = useSignedIn();
   const mining = useMiningKind() != null;
