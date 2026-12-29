@@ -9,6 +9,7 @@ import { useActivity } from '@/components/sidechain-activity';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { useL1History } from '@/lib/labels';
+import { pageInMode } from '@/lib/mode';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { type ActivityEntry, entryDetail, groupEntries, l1Entries } from '@/lib/wallet-activity';
 import { useWalletTransactions } from '@/lib/wallet-hooks';
@@ -20,6 +21,7 @@ function useTimestampTxids() {
     queryKey: ['timestamps'],
     queryFn: async () => (await misc.listTimestamps({})).timestamps,
     select: (list) => new Set(list.flatMap((t) => (t.txid ? [t.txid] : []))),
+    enabled: pageInMode('/timestamps'),
   });
 }
 
