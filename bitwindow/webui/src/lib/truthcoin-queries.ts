@@ -9,6 +9,7 @@ import { binaryTypeOf, sidechainName } from '@/lib/sidechains';
 import {
   type AddressPosition,
   type Market,
+  marketPositions,
   parseBuyQuote,
   parseHoldings,
   parseMarket,
@@ -99,15 +100,15 @@ export function useWalletAddresses() {
   });
 }
 
-/** The positions of every wallet address. The node scopes market_positions to one address. */
+/** The positions of every wallet address, in one market when marketId is set. Every market reads the same query. */
 export function usePositions(addresses: string[] | undefined, marketId?: string) {
   const client = useTruthcoin();
   return useQuery({
-    queryKey: truthcoinKey('positions', marketId ?? '', addresses ?? []),
+    queryKey: truthcoinKey('positions', addresses ?? []),
     enabled: addresses !== undefined,
     queryFn: async () => {
       const all = await Promise.all(
-        (addresses ?? []).map(async (address) => parseHoldings((await client.marketPositions({ address, marketId })).positionsJson)),
+        (addresses ?? []).map(async (address) => parseHoldings((await client.marketPositions({ address })).positionsJson)),
       );
       const positions: AddressPosition[] = [];
       let totalValue = 0;
@@ -119,6 +120,7 @@ export function usePositions(addresses: string[] | undefined, marketId?: string)
       });
       return { positions, totalValue };
     },
+    select: marketId === undefined ? undefined : (data) => marketPositions(data.positions, marketId),
   });
 }
 

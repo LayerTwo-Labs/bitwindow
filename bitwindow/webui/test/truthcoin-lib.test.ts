@@ -13,6 +13,7 @@ import {
   type Market,
   type MarketSummary,
   marketMenuItems,
+  marketPositions,
   marketQuestions,
   matchingOutcomes,
   maxPayoutSats,
@@ -219,6 +220,13 @@ describe('positions', () => {
 
   it('writes the profit against the cost', () => {
     expect(holdings.positions.map(pnlText)).toEqual(['+8.3%', '-6.7%', '+0.0%']);
+  });
+
+  it('keeps the positions of one market with their value', () => {
+    const held = holdings.positions.map((position) => ({ address: 'tc1a', position }));
+    const m1 = marketPositions(held, 'm1');
+    expect(m1.positions.map((h) => h.position.outcomeIndex)).toEqual([1, 0]);
+    expect(m1.totalValue).toBe(790);
   });
 });
 
