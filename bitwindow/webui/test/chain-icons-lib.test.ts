@@ -21,8 +21,8 @@ describe('chain icons', () => {
 
 describe('chainTint', () => {
   it('colours a known chain and leaves another chain in the ink colour', () => {
-    expect(chainTint('thunder')).toBe('text-[#5c25ab]!');
-    expect(slotTint(9)).toBe('text-[#5c25ab]!');
+    expect(chainTint('thunder')).toBe('text-tint-thunder!');
+    expect(slotTint(9)).toBe('text-tint-thunder!');
     expect(chainTint('other')).toBe('');
   });
 });

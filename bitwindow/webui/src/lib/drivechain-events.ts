@@ -4,12 +4,12 @@ import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/d
 import { groupThousands, shortId } from '@/lib/format';
 import { payoutEstimate, voteProgress } from '@/lib/moves';
 import { txidOrder } from '@/lib/sidechain-admin';
-import { chainColor, chainOfSlot } from '@/lib/sidechains';
+import { chainHex, chainOfSlot } from '@/lib/sidechains';
 import type { Money } from '@/lib/unit';
 
 /** The colour of a sidechain binary as a CSS colour. Undefined for a chain with no colour. */
 export function chainHexColor(name: string): string | undefined {
-  return chainColor(name).icon.match(/#[0-9a-fA-F]{6}/)?.[0];
+  return chainHex(name);
 }
 
 function blocks(count: number): string {

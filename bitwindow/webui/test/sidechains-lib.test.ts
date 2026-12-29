@@ -161,7 +161,7 @@ describe('chainOfSlot', () => {
 
 describe('chainColor', () => {
   it('tints a known chain and keeps the ink colours for the rest', () => {
-    expect(chainColor('thunder')).toEqual({ icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' });
+    expect(chainColor('thunder')).toEqual({ icon: 'text-tint-thunder', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' });
     expect(chainColor('bbc')).toEqual({ icon: '', badge: 'bg-sunken text-ink-2' });
   });
 });

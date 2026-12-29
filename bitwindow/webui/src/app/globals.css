@@ -17,6 +17,8 @@
   --color-info: #0d7fff;
   --color-ecash: #e6a849;
   --color-scrim: #1f1f1f;
+  --color-tint-thunder: #5c25ab;
+  --color-tint-bitassets: #a52201;
 
   --radius-control: 6px;
   --radius-card: 12px;
@@ -45,6 +47,8 @@
     --color-negative: #fd7979;
     --color-accent-subtle: #311d06;
     --color-scrim: #000000;
+    --color-tint-thunder: #9d7ccd;
+    --color-tint-bitassets: #c97a67;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -61,6 +65,8 @@
       --color-negative: #fd7979;
       --color-accent-subtle: #311d06;
       --color-scrim: #000000;
+    --color-tint-thunder: #9d7ccd;
+    --color-tint-bitassets: #c97a67;
     }
   }
 
