@@ -395,6 +395,7 @@ fn l1_send_signs_and_verifies() -> anyhow::Result<()> {
         }],
         2.0,
         5,
+        None,
     )?;
     let preview = &built.preview;
     anyhow::ensure!(preview.inputs.len() == 2);
@@ -432,6 +433,7 @@ fn l1_send_rejects_other_network_and_low_funds() -> anyhow::Result<()> {
             }],
             1.0,
             0,
+            None,
         )
     };
     anyhow::ensure!(matches!(
@@ -453,6 +455,69 @@ fn l1_send_rejects_other_network_and_low_funds() -> anyhow::Result<()> {
 }
 
 #[test]
+fn l1_send_adds_op_return_before_change() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000, 50_000]);
+    let recipient = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+    let data = [0xab; 56];
+    let built = l1::build_send(
+        &account,
+        &utxos(&funding),
+        &[l1::Recipient {
+            address: recipient.to_owned(),
+            value_sats: 60_000,
+        }],
+        2.0,
+        5,
+        Some(&data),
+    )?;
+    let outputs = &built.preview.outputs;
+    anyhow::ensure!(outputs.len() == 3);
+    anyhow::ensure!(outputs[0].address.as_deref() == Some(recipient));
+    let op_return = &outputs[1];
+    anyhow::ensure!(op_return.address.is_none());
+    anyhow::ensure!(op_return.value_sats == 0);
+    anyhow::ensure!(!op_return.change);
+    let script = ScriptBuf::from_bytes(op_return.script_pubkey.clone());
+    anyhow::ensure!(script.is_op_return());
+    anyhow::ensure!(script.as_bytes()[2..] == data);
+    anyhow::ensure!(outputs[2].change);
+
+    let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+    let tx = verify_consensus(&raw, &funding)?;
+    anyhow::ensure!(tx.output[1].script_pubkey == script);
+    anyhow::ensure!(tx.vsize() as u64 <= built.preview.vsize);
+    anyhow::ensure!(built.preview.fee_sats >= 2 * built.preview.vsize);
+    Ok(())
+}
+
+#[test]
+fn l1_send_rejects_bad_op_return() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000]);
+    let recipients = [l1::Recipient {
+        address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
+        value_sats: 10_000,
+    }];
+    anyhow::ensure!(matches!(
+        l1::build_send(
+            &account,
+            &utxos(&funding),
+            &recipients,
+            1.0,
+            0,
+            Some(&[0; 81])
+        ),
+        Err(Error::OpReturnLength { len: 81, max: 80 })
+    ));
+    anyhow::ensure!(matches!(
+        l1::build_send(&account, &utxos(&funding), &[], 1.0, 0, Some(&[0; 56])),
+        Err(Error::NoRecipients)
+    ));
+    Ok(())
+}
+
+#[test]
 fn sign_l1_checks_prev_txs() -> anyhow::Result<()> {
     let account = account(Network::Signet);
     let funding = funding_tx(&account, &[30_000]);
@@ -462,13 +527,20 @@ fn sign_l1_checks_prev_txs() -> anyhow::Result<()> {
         address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
         value_sats: 10_000,
     };
-    let built = l1::build_send(&account, &lying, std::slice::from_ref(&recipient), 1.0, 0)?;
+    let built = l1::build_send(
+        &account,
+        &lying,
+        std::slice::from_ref(&recipient),
+        1.0,
+        0,
+        None,
+    )?;
     anyhow::ensure!(matches!(
         l1::sign(&built.psbt, &seed(), &[serialize(&funding)]),
         Err(Error::PrevoutMismatch { input: 0 })
     ));
 
-    let built = l1::build_send(&account, &utxos(&funding), &[recipient], 1.0, 0)?;
+    let built = l1::build_send(&account, &utxos(&funding), &[recipient], 1.0, 0, None)?;
     anyhow::ensure!(matches!(
         l1::sign(&built.psbt, &seed(), &[]),
         Err(Error::MissingPrevTx { input: 0 })
@@ -574,6 +646,7 @@ fn l1_lock_time_matches_node_wallet() -> anyhow::Result<()> {
             }],
             2.0,
             5,
+            None,
         )?;
         let deposit = deposit::build(
             &account,

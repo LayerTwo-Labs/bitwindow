@@ -143,15 +143,19 @@ export function l1Addresses(view: Uint8Array, change: boolean, start: number, co
   return wasm.l1Addresses(view, change, start, count);
 }
 
-/** Unsigned send. Change goes to change address `changeIndex`, as the last output. */
+/**
+ * Unsigned send. `opReturn` adds a 0-value OP_RETURN output with that data (80 bytes at most) after the recipients.
+ * Change goes to change address `changeIndex`, as the last output.
+ */
 export function buildL1Send(
   view: Uint8Array,
   utxos: L1Utxo[],
   recipients: L1Recipient[],
   feeRateSatVb: number,
   changeIndex: number,
+  opReturn?: Uint8Array,
 ): L1Built {
-  return withFunds(() => wasm.buildL1Send(view, utxos, recipients, feeRateSatVb, changeIndex));
+  return withFunds(() => wasm.buildL1Send(view, utxos, recipients, feeRateSatVb, changeIndex, opReturn));
 }
 
 /** The current treasury output (CTIP) of a sidechain. */

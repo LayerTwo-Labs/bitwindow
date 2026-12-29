@@ -11,6 +11,7 @@ use bitcoin::{
     bip32::{ChildNumber, DerivationPath},
     consensus::{deserialize, serialize},
     ecdsa,
+    script::PushBytesBuf,
     secp256k1::{Message, Secp256k1},
     sighash::SighashCache,
     transaction::Version,
@@ -29,6 +30,8 @@ const BNB_ROUNDS: usize = 100_000;
 const P2WPKH_DUST_SATS: u64 = 294;
 /// The witness item count, which `max_weight_to_satisfy` leaves out.
 const WITNESS_COUNT_WEIGHT: u64 = 1;
+/// Largest OP_RETURN data that nodes relay by default before Bitcoin Core 30.
+const MAX_OP_RETURN_LEN: usize = 80;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -298,14 +301,19 @@ pub fn build(
     })
 }
 
+/// Pay `recipients`, then add an OP_RETURN with `op_return` data if it is set.
 pub fn build_send(
     account: &Account,
     utxos: &[Utxo],
     recipients: &[Recipient],
     fee_rate_sat_vb: f64,
     change_index: u32,
+    op_return: Option<&[u8]>,
 ) -> Result<Built, Error> {
-    let outputs = recipients
+    if recipients.is_empty() {
+        return Err(Error::NoRecipients);
+    }
+    let mut outputs = recipients
         .iter()
         .map(|recipient| {
             let script_pubkey = parse_address(account.network, &recipient.address)?.script_pubkey();
@@ -322,7 +330,23 @@ pub fn build_send(
             })
         })
         .collect::<Result<Vec<_>, Error>>()?;
+    if let Some(data) = op_return {
+        outputs.push(op_return_output(data)?);
+    }
     build(account, utxos, outputs, fee_rate_sat_vb, change_index)
+}
+
+fn op_return_output(data: &[u8]) -> Result<TxOut, Error> {
+    if data.len() > MAX_OP_RETURN_LEN {
+        return Err(Error::OpReturnLength {
+            len: data.len(),
+            max: MAX_OP_RETURN_LEN,
+        });
+    }
+    Ok(TxOut {
+        value: Amount::ZERO,
+        script_pubkey: ScriptBuf::new_op_return(PushBytesBuf::try_from(data.to_vec())?),
+    })
 }
 
 /// Check that `path` is m/84'/coin'/0'/change/index.
