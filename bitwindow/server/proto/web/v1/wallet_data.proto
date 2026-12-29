@@ -23,6 +23,8 @@ message WalletView {
   // Thunder addresses, 20 bytes each, made while the seed was open.
   repeated bytes thunder_addresses = 5;
   google.protobuf.Timestamp created_at = 6;
+  // Truthcoin addresses, 20 bytes each, made while the seed was open.
+  repeated bytes truthcoin_addresses = 7;
 }
 
 // Encrypted with the seed key into Wallet.seed_ciphertext.
