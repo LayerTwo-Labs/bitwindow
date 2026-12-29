@@ -56,6 +56,7 @@ const forwardAllowlist = [
   '/misc.v1.MiscService/ListCoinNews',
   '/misc.v1.MiscService/ListComments',
   '/health.v1.HealthService/Check',
+  '/orchestrator.v1.BitcoinConfService/ListNetworks',
 ];
 
 describe('public read client', () => {
