@@ -391,9 +391,9 @@ export function AmountField({
           autoComplete="off"
           placeholder="0"
           value={value}
-          size={Math.max(1, value.length)}
+          style={{ width: `${Math.max(1, value.length)}ch` }}
           onChange={(e) => onChange(e.target.value.replace(',', '.'))}
-          className="min-w-[1ch] bg-transparent text-center text-ink outline-none placeholder:text-ink-2"
+          className="max-w-full bg-transparent p-0 text-center text-ink outline-none placeholder:text-ink-2"
         />
         <span className="shrink-0">{unit}</span>
       </label>
