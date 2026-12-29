@@ -15,6 +15,7 @@ import { useDenials } from '@/lib/deniability-queries';
 import { blockPath, explorerPath } from '@/lib/explorer';
 import { groupThousands, timeAgo } from '@/lib/format';
 import { formatVsize } from '@/lib/mempool';
+import { pageInMode } from '@/lib/mode';
 import { feeText, shortHash, softForks } from '@/lib/overview';
 import { useChainActivity } from '@/lib/overview-queries';
 import { settingsPath } from '@/lib/settings';
@@ -62,21 +63,23 @@ export function HomeStatCards({ onBlocks, onMempool }: { onBlocks: () => void; o
         detail={mempool.statsError && transactions === undefined ? 'Not read' : `transaction${transactions === 1 ? '' : 's'}`}
         onClick={onMempool}
       />
-      <StatCard
-        title="Deniability"
-        icon="eyeOff"
-        value={next ? `${next.length} active` : unread}
-        detail={
-          !next
-            ? 'Not read'
-            : next.length === 0
-              ? 'No coins'
-              : next[0] > now
-                ? `Next in ${timeUntil(next[0], now)}`
-                : 'Next hop now'
-        }
-        onClick={() => router.push('/deniability')}
-      />
+      {pageInMode('/deniability') && (
+        <StatCard
+          title="Deniability"
+          icon="eyeOff"
+          value={next ? `${next.length} active` : unread}
+          detail={
+            !next
+              ? 'Not read'
+              : next.length === 0
+                ? 'No coins'
+                : next[0] > now
+                  ? `Next in ${timeUntil(next[0], now)}`
+                  : 'Next hop now'
+          }
+          onClick={() => router.push('/deniability')}
+        />
+      )}
       <StatCard
         title="Soft Forks"
         icon="badgeCheck"
