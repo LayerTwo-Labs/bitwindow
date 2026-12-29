@@ -81,3 +81,8 @@ const publicWalletActions = new Set<WalletAction>(['generate', 'pasteSeed']);
 export function walletActionInMode(action: WalletAction, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicWalletActions.has(action);
 }
+
+/** True when the wallet of mode builds fee bumps and CPFP children. The browser wallet builds neither. */
+export function feeBumpsInMode(mode: AppMode = appMode): boolean {
+  return mode === 'node';
+}
