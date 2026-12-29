@@ -23,6 +23,7 @@ import {
   webLink,
 } from '@/lib/news';
 import { useNews } from '@/lib/overview-queries';
+import { usePhone } from '@/lib/phone';
 
 const hiddenTopicsKey = 'bitwindow.coinNews.hiddenTopics';
 const readStoriesKey = 'bitwindow.coinNews.readStories';
@@ -101,15 +102,19 @@ function TopicLetter({ topic }: { topic: string }) {
 /** One story: its topic, its age and its headline. */
 function StoryCard({ story, topic, onOpen }: { story: CoinNews; topic: string; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="flex flex-col rounded-[20px] bg-surface p-4 text-left hover:brightness-[0.98]">
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-full w-full flex-col rounded-[20px] bg-surface p-4 text-left hover:brightness-[0.98]"
+    >
       <span className="flex items-center gap-2.5">
         <TopicLetter topic={topic} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[14px] font-medium">{topic}</span>
+          <span className="truncate text-[15px] font-medium">{topic}</span>
           <span className="text-[13px] text-ink-2">{storyAge(story, new Date())}</span>
         </span>
       </span>
-      <span className="mt-3 line-clamp-2 text-[16px] leading-[1.25] font-medium">{story.headline}</span>
+      <span className="mt-3 text-[16px] leading-[1.25] font-medium break-words">{story.headline}</span>
     </button>
   );
 }
@@ -148,6 +153,7 @@ export function CoinNewsSection({ onSeeAll }: { onSeeAll: () => void }) {
   const { add } = useReadStories();
   const open = useOpenStory(add);
   const broadcast = useOpenBroadcast();
+  const phone = usePhone();
   return (
     <section aria-label="Coin News" className="flex flex-col @container">
       <SectionHead
@@ -176,9 +182,18 @@ export function CoinNewsSection({ onSeeAll }: { onSeeAll: () => void }) {
             <Empty>{noStoriesText(news.news, news.topics, selected, news.read)}</Empty>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 @min-[700px]:grid-cols-3">
+          <div
+            className={
+              phone
+                ? 'flex snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none]'
+                : 'grid grid-cols-2 gap-4 @min-[700px]:grid-cols-3'
+            }
+          >
             {entries.slice(0, 3).map((story, i) => (
-              <div key={storyKey(story)} className={cx(i === 2 && 'hidden @min-[700px]:grid')}>
+              <div
+                key={storyKey(story)}
+                className={phone ? 'flex w-[280px] shrink-0 snap-start' : cx('flex', i === 2 && 'hidden @min-[700px]:flex')}
+              >
                 <StoryCard story={story} topic={label(story.topic)} onOpen={() => open(storyKey(story))} />
               </div>
             ))}
@@ -206,6 +221,7 @@ function StoryRow({
       icon="bookOpen"
       accent={story.pending}
       title={story.headline}
+      titleLines="all"
       titleClassName={read ? 'text-ink-2' : undefined}
       subtitle={[storyMeta(story, topic, storyAge(story, new Date())), host].filter(Boolean).join(' · ')}
       trailing={<CoinAmount sats={story.feeSats} />}

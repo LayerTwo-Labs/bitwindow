@@ -70,6 +70,11 @@ describe('CoinNewsPage', () => {
     expect(screen.getByRole('tab', { name: /US Weekly/ })).toBeTruthy();
   });
 
+  it('shows the full title of each story', async () => {
+    setup();
+    expect((await screen.findByText('A story on chain')).className).not.toMatch(/line-clamp|truncate/);
+  });
+
   it('opens the txid of a story in the explorer of the network in a new tab', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     setup();

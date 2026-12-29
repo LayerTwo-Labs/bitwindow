@@ -139,7 +139,7 @@ export function Amount({ value, detail, className }: AmountProps) {
   );
 }
 
-const clamp = { 1: 'line-clamp-1', 2: 'line-clamp-2', 3: 'line-clamp-3', 4: 'line-clamp-4', 6: 'line-clamp-6' } as const;
+const clamp = { 1: 'line-clamp-1', 2: 'line-clamp-2', 3: 'line-clamp-3', 4: 'line-clamp-4', 6: 'line-clamp-6', all: '' } as const;
 export type Lines = keyof typeof clamp;
 
 /** A list row: an icon in a circle, a title, an optional second line, and a chevron. */
@@ -437,8 +437,8 @@ export function PageHead({
   return (
     <div className="flex min-h-11 items-center gap-3 pb-4">
       {onBack && <RoundButton icon="arrowLeft" label="Back" onClick={onBack} />}
-      <h1 className={cx('min-w-0 flex-1', titleLines > 1 && cx('text-[28px] leading-[1.25] break-words', clamp[titleLines]))}>
-        {titleLines > 1 ? title : <FitText text={title} className="[--fit:28px]" />}
+      <h1 className={cx('min-w-0 flex-1', titleLines !== 1 && cx('text-[28px] leading-[1.25] break-words', clamp[titleLines]))}>
+        {titleLines !== 1 ? title : <FitText text={title} className="[--fit:28px]" />}
       </h1>
       {actions}
     </div>
