@@ -54,6 +54,7 @@ export const browserNodeMethods = {
     'getNodeMode',
     'decodeTransaction',
     'listWallets',
+    'watchWalletData',
     'getBalance',
     'watchBalance',
     'listTransactions',
@@ -351,8 +352,26 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             walletType: WalletType.ELECTRUM,
             createdAt: w.view.createdAt ? new Date(Number(w.view.createdAt.seconds) * 1000).toISOString() : '',
             watchOnly: w.watchOnly,
+            isStarter: w.id === state.walletId,
             scriptType: 'native-segwit',
           })),
+        };
+      },
+      watchWalletData: async function* () {
+        const { vault, walletId } = open();
+        const seed = await vault.revealSeed(walletId);
+        yield {
+          activeWalletId: walletId,
+          wallets: [
+            {
+              id: walletId,
+              name: vault.wallet(walletId).view.name,
+              walletType: WalletType.ELECTRUM,
+              masterMnemonic: seed.mnemonic,
+              seedHasPassphrase: seed.passphrase !== '',
+              isStarter: true,
+            },
+          ],
         };
       },
       getBalance: async (req) => {

@@ -513,7 +513,7 @@ describe('browser wallet', () => {
     await fundL1(server, view.viewBytes, 0, 100_000n);
     fundThunder(server, view.view.thunderAddresses[0], 50_000n, 1);
     const made = await vault.createWallet({ name: 'New', network: 'signet' });
-    const words = await vault.revealMnemonic(made.id);
+    const words = (await vault.revealSeed(made.id)).mnemonic;
     const wallet = await vault.openWallet(view.id);
     try {
       await wallet.send('l1', otherL1, 25_000n, 1);

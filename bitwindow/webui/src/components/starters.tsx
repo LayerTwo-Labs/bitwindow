@@ -17,6 +17,7 @@ import {
 } from '@/components/modern/parts';
 import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { slotIconName } from '@/lib/chain-icons';
+import { publicMode } from '@/lib/mode';
 import { useBinaries, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { type Starter, starterMnemonicText, startersOf } from '@/lib/sidechain-admin';
@@ -69,7 +70,9 @@ export function StartersPage() {
   const list = wallets.data?.wallets ?? [];
   const starterWallet = list.find((w) => w.isStarter) ?? list[0];
   const walletName = starterWallet ? starterWallet.name || starterWallet.id : null;
-  const starters = startersOf(loaded ?? undefined, binaries.data ?? [], sidechainsOnNetwork(network.id));
+  const starters = startersOf(loaded ?? undefined, binaries.data ?? [], sidechainsOnNetwork(network.id)).filter(
+    (s) => !publicMode || s.layer === null,
+  );
   const has = (s: Starter) => !loaded || s.mnemonic !== null;
   const layers: { title: string; rows: Starter[] }[] = [
     { title: 'Master', rows: starters.filter((s) => s.layer === null) },
@@ -82,7 +85,17 @@ export function StartersPage() {
       title="Starters"
       panel={
         open && (
-          <SeedPanel key={open.name} starter={open} wallet={loaded} onLoaded={setLoaded} onClose={() => setSelected(null)} />
+          <SeedPanel
+            key={open.name}
+            starter={open}
+            wallet={loaded}
+            onLoaded={setLoaded}
+            onForget={() => setLoaded(null)}
+            onClose={() => {
+              setLoaded(null);
+              setSelected(null);
+            }}
+          />
         )
       }
     >
@@ -127,11 +140,14 @@ function SeedPanel({
   starter,
   wallet,
   onLoaded,
+  onForget,
   onClose,
 }: {
   starter: Starter;
   wallet: WalletMetadata | null;
   onLoaded: (wallet: WalletMetadata) => void;
+  /** Drops the loaded seeds. */
+  onForget: () => void;
   onClose: () => void;
 }) {
   const client = useClient(WalletManagerService);
@@ -168,6 +184,7 @@ function SeedPanel({
   };
   const { copy, copied } = useCopy(setError);
   const hide = () => {
+    onForget();
     setRevealed(false);
     setUnderstood(false);
     setVerified(false);

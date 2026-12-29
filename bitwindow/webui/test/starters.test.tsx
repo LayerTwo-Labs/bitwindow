@@ -129,6 +129,23 @@ describe('StartersPage', () => {
     await waitFor(() => expect(l2.getByText('No starter generated')).toBeTruthy());
   });
 
+  it('drops the words when the panel closes and reads the wallet again at the next reveal', async () => {
+    const { reads } = renderPage(false);
+    fireEvent.click(await screen.findByRole('button', { name: /^Master/ }));
+    confirm(screen.getByRole('region', { name: 'Reveal Master' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Reveal Master' })).getByRole('button', { name: 'Reveal' }));
+    const shown = await screen.findByRole('region', { name: 'Master' });
+    fireEvent.click(within(shown).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('master words')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: /^Master/ }));
+    const again = screen.getByRole('region', { name: 'Reveal Master' });
+    confirm(again);
+    fireEvent.click(within(again).getByRole('button', { name: 'Reveal' }));
+    expect(await screen.findByText('master words')).toBeTruthy();
+    expect(reads()).toBe(2);
+  });
+
   it('copies the words after both confirms', async () => {
     renderPage(false);
     fireEvent.click(await screen.findByRole('button', { name: /^Bitcoin Core/ }));

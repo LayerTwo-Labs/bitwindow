@@ -53,7 +53,7 @@ describe('vault', () => {
     const prompts = auth.prompts;
     const made = await phone.createWallet({ ...firstWallet, mnemonic });
     expect(auth.prompts).toBe(prompts);
-    expect(await phone.revealMnemonic(made.id)).toBe(mnemonic);
+    expect((await phone.revealSeed(made.id)).mnemonic).toBe(mnemonic);
     expect(auth.prompts).toBe(prompts + 1);
   });
 
@@ -102,9 +102,9 @@ describe('vault', () => {
     const restored = await vault.createWallet({ name: 'Old', network: 'signet', mnemonic });
     expect(restored.position).toBe(1);
     const before = auth.prompts;
-    expect(await vault.revealMnemonic(restored.id)).toBe(mnemonic);
+    expect((await vault.revealSeed(restored.id)).mnemonic).toBe(mnemonic);
     expect(auth.prompts).toBe(before + 1);
-    expect((await vault.revealMnemonic(vault.wallets()[0].id)).split(' ')).toHaveLength(12);
+    expect((await vault.revealSeed(vault.wallets()[0].id)).mnemonic.split(' ')).toHaveLength(12);
     await expect(vault.createWallet({ name: 'Bad', network: 'signet', mnemonic: 'abandon '.repeat(12).trim() })).rejects.toThrow();
   });
 
@@ -127,7 +127,7 @@ describe('vault', () => {
     auth.pick = auth.credentials[1].id;
     const viaNew = await signIn(tablet);
     expect(viaNew.credentialId).toEqual(auth.credentials[1].id);
-    expect(await viaNew.revealMnemonic(viaNew.wallets()[0].id)).toBe(mnemonic);
+    expect((await viaNew.revealSeed(viaNew.wallets()[0].id)).mnemonic).toBe(mnemonic);
   });
 
   it('encrypts user data and refuses rows the server swapped', async () => {

@@ -140,6 +140,11 @@ async function storeDeviceKey(ctx: Context, accountId: string, viewRaw: Uint8Arr
   await ctx.deviceKeys.put(accountId, deviceKey);
 }
 
+export interface RevealedSeed {
+  mnemonic: string;
+  passphrase: string;
+}
+
 /** The opened vault of one account. Every method that needs the seed asks the passkey first. */
 export interface Vault {
   readonly accountId: string;
@@ -158,8 +163,8 @@ export interface Vault {
   /** Inserts or replaces a user data row. Returns its id. */
   putUserData(item: UserDataItem, options?: { id?: string; walletId?: string }): Promise<string>;
   deleteUserData(id: string): Promise<void>;
-  /** The BIP39 words of a wallet. It asks the passkey. */
-  revealMnemonic(walletId: string): Promise<string>;
+  /** The BIP39 words and passphrase of a wallet. It asks the passkey. */
+  revealSeed(walletId: string): Promise<RevealedSeed>;
   /** Adds a new passkey to the account. It asks the current passkey, then makes the new one. */
   addPasskey(credentialName: string): Promise<void>;
   sessions(): Promise<Session[]>;
@@ -348,8 +353,11 @@ class PasskeyVault implements Vault, SeedSource {
     await this.refresh();
   }
 
-  async revealMnemonic(walletId: string): Promise<string> {
-    return this.withSeed(walletId, (seed) => fromBinary(WalletSeedSchema, seed).mnemonic);
+  async revealSeed(walletId: string): Promise<RevealedSeed> {
+    return this.withSeed(walletId, (seed) => {
+      const { mnemonic, passphrase } = fromBinary(WalletSeedSchema, seed);
+      return { mnemonic, passphrase };
+    });
   }
 
   async withSeed<T>(walletId: string, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T> {
