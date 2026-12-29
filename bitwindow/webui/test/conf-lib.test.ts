@@ -220,6 +220,7 @@ describe('bitcoin.conf', () => {
     expect(bitcoinOptionHint(option('dbcache'))).toBe('Default: 450 MiB');
     expect(bitcoinOptionHint(option('blockmaxweight'))).toBe('Default: 4 000 000');
     expect(bitcoinOptionHint(option('blockmintxfee'))).toBe('Default: 0.00000001 BTC/kvB');
+    expect(bitcoinOptionHint(option('port'))).toBe('Default: 8333');
     expect(bitcoinOptionHint(option('datadir'))).toBe('Enter data directory path');
     expect(bitcoinOptionHint(option('assumevalid'))).toBe('Enter assume valid block');
   });
