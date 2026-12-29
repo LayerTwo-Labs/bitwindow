@@ -66,6 +66,8 @@ pub enum Error {
     MissingWitnessUtxo { input: usize },
     #[error("no previous transaction for input {input}")]
     MissingPrevTx { input: usize },
+    #[error("OP_RETURN data is {len} bytes, the limit is {max}")]
+    OpReturnLength { len: usize, max: usize },
     #[error("unknown network {0:?}")]
     Network(String),
     #[error("no inputs")]

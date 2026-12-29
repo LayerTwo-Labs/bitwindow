@@ -84,7 +84,8 @@ pub fn l1_addresses(view: &[u8], change: bool, start: u32, count: u32) -> Result
 }
 
 /// Unsigned L1 send. `utxos` is `{ txid, vout, valueSats, change, index }[]`,
-/// `recipients` is `{ address, valueSats }[]`. Returns `{ psbt, preview }`.
+/// `recipients` is `{ address, valueSats }[]`. `op_return` adds a 0-value OP_RETURN
+/// output after the recipients. Returns `{ psbt, preview }`.
 #[wasm_bindgen(js_name = buildL1Send)]
 pub fn build_l1_send(
     view: &[u8],
@@ -92,12 +93,20 @@ pub fn build_l1_send(
     recipients: JsValue,
     fee_rate_sat_vb: f64,
     change_index: u32,
+    op_return: Option<Vec<u8>>,
 ) -> Result<JsValue, JsError> {
     let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
     let utxos: Vec<l1::Utxo> = from_js(utxos)?;
     let recipients: Vec<l1::Recipient> = from_js(recipients)?;
-    let built = l1::build_send(&account, &utxos, &recipients, fee_rate_sat_vb, change_index)
-        .map_err(js_error)?;
+    let built = l1::build_send(
+        &account,
+        &utxos,
+        &recipients,
+        fee_rate_sat_vb,
+        change_index,
+        op_return.as_deref(),
+    )
+    .map_err(js_error)?;
     to_js(&built)
 }
 

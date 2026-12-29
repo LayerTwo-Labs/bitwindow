@@ -96,7 +96,7 @@ fn l1_send_and_deposit_sign() {
         ("valueSats", JsValue::from(25_000)),
     ]))
     .into();
-    let built = build_l1_send(&view, utxos(), recipients, 1.5, 0).unwrap();
+    let built = build_l1_send(&view, utxos(), recipients, 1.5, 0, None).unwrap();
     let preview = get(&built, "preview");
     let fee = get(&preview, "feeSats");
     assert!(fee.is_bigint());
