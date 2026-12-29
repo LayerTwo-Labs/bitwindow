@@ -98,12 +98,12 @@ export function RoundButton({
 }
 
 /** A chain icon on a 40 px tile, with the state dot on its corner. */
-export function ChainTile({ icon, selected, tone }: { icon: ReactNode; selected: boolean; tone?: Tone | null }) {
+export function ChainTile({ icon, framed, tone }: { icon: ReactNode; framed: boolean; tone?: Tone | null }) {
   return (
     <span
       className={cx(
         'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-control',
-        selected && 'border border-line bg-surface',
+        framed && 'border border-line bg-surface',
       )}
     >
       {icon}
@@ -112,9 +112,9 @@ export function ChainTile({ icon, selected, tone }: { icon: ReactNode; selected:
   );
 }
 
-function L1Tile({ selected, tone }: { selected: boolean; tone: Tone | null }) {
+function L1Tile({ framed, tone }: { framed: boolean; tone: Tone | null }) {
   const network = useNetwork();
-  return <ChainTile selected={selected} tone={tone} icon={<L1Icon symbol={network.ticker.symbol} size={18} />} />;
+  return <ChainTile framed={framed} tone={tone} icon={<L1Icon symbol={network.ticker.symbol} size={18} />} />;
 }
 
 function chainTone(b: BinaryStatusMsg): Tone {
@@ -219,7 +219,7 @@ export function SideNav({
         href="/"
         label={network.ticker.name}
         selected={l1Open}
-        tile={<L1Tile selected={l1Open} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
+        tile={<L1Tile framed={l1Open} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
       />
       {l1Open && <div className="flex flex-col pb-2">{pages('')}</div>}
       {sidechains && (
@@ -229,7 +229,7 @@ export function SideNav({
             href={drivechainPath}
             label="Drivechain"
             selected={place.drivechain}
-            tile={<ChainTile selected={place.drivechain} icon={<ArrowsLeftRightIcon size={18} />} />}
+            tile={<ChainTile framed={place.drivechain} icon={<ArrowsLeftRightIcon size={18} />} />}
           />
           {yours.length > 0 && <NavDivider />}
           {yours.map((b) => (
@@ -241,7 +241,7 @@ export function SideNav({
                 selected={place.chain === b.name}
                 tile={
                   <ChainTile
-                    selected={place.chain === b.name}
+                    framed={place.chain === b.name}
                     tone={chainTone(b)}
                     icon={<ChainIcon name={b.name} size={18} />}
                   />
@@ -258,7 +258,7 @@ export function SideNav({
               label={chainTitle(b)}
               muted
               selected={false}
-              tile={<ChainTile selected={false} icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
+              tile={<ChainTile framed={false} icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
             />
           ))}
         </>
@@ -519,9 +519,9 @@ export function ChainPickerButton({
   return (
     <button type="button" aria-label="Chains" className="flex min-w-0 items-center gap-2.5 text-left" onClick={onClick}>
       {place.chain === '' ? (
-        <L1Tile selected tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />
+        <L1Tile framed tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />
       ) : (
-        <ChainTile selected tone={binary ? chainTone(binary) : null} icon={<ChainIcon name={place.chain} size={18} />} />
+        <ChainTile framed tone={binary ? chainTone(binary) : null} icon={<ChainIcon name={place.chain} size={18} />} />
       )}
       <span className="flex min-w-0 flex-col">
         <span className="flex items-center gap-2 text-[16px] font-semibold">
@@ -700,7 +700,7 @@ export function ChainPickerSheet({
             )}
             <PickerRow
               href="/"
-              leading={<L1Tile selected={place.chain === ''} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
+              leading={<L1Tile framed tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
               title={network.ticker.name}
               value={balanceText(l1.data)}
               subtitle={notesText(l1.data, 'unconfirmed')}
@@ -713,7 +713,7 @@ export function ChainPickerSheet({
                 <PickerRow
                   key={b.name}
                   href={chainPath(b.name)}
-                  leading={<ChainTile selected={b.name === place.chain} tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
+                  leading={<ChainTile framed tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
                   title={chainTitle(b)}
                   value={b.name === 'thunder' ? balanceText(thunder.data) : null}
                   subtitle={b.name === 'thunder' ? notesText(thunder.data, 'pending') : undefined}
@@ -727,7 +727,7 @@ export function ChainPickerSheet({
                 <PickerRow
                   key={b.name}
                   href={chainPath(b.name)}
-                  leading={<ChainTile selected={false} icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
+                  leading={<ChainTile framed icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
                   title={chainTitle(b)}
                   muted
                   chevron
