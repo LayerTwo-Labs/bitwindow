@@ -16,6 +16,7 @@ import {
   OrchestratorService,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
+import { UtilsService } from '@/gen/utils/v1/utils_pb';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import {
   CoinOrder,
@@ -31,6 +32,7 @@ import {
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
+import { calculateMerkleTree, convert } from '@/lib/wallet/browser-utils';
 import { toHex } from '@/lib/wallet/bytes';
 import { decodeRawTransaction } from '@/lib/wallet/decode';
 import type { PublicSession } from '@/lib/wallet/public-session';
@@ -82,6 +84,7 @@ export const browserNodeMethods = {
     'deleteAddressBookEntry',
   ]),
   wallet: served(WalletService, ['getUTXOMetadata', 'setUTXOMetadata', 'getCoinSelectionStrategy', 'setCoinSelectionStrategy']),
+  utils: served(UtilsService, ['calculateMerkleTree', 'convert']),
 } as const;
 
 type Served = typeof browserNodeMethods;
@@ -689,6 +692,10 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         return {};
       },
     },
+    utils: {
+      calculateMerkleTree: (req) => calculateMerkleTree(req.txids, req.showRcb),
+      convert: async (req) => convert(req.input, req.format, await session.walletNetwork()),
+    },
   };
 }
 
@@ -700,6 +707,7 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(ThunderService, impl.thunder);
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
+    router.service(UtilsService, impl.utils);
   };
 }
 
