@@ -21,6 +21,7 @@ import {
   type Wallet,
   WalletSchema,
 } from '@/gen/web/v1/vault_pb';
+import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/watch_pb';
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { createAccount, type NewWallet, type Vault, type VaultDeps } from '@/lib/wallet/vault';
@@ -193,6 +194,8 @@ export class WebApiDouble {
   readonly rawTransactions = new Map<string, Uint8Array>();
   /** The node read forward's `ListSidechains`. */
   sidechains: ListSidechainsResponse_Sidechain[] = [];
+  /** The addresses of each faucet claim, oldest first. */
+  readonly faucetClaims: string[] = [];
   private readonly watchers = new Set<(event: WatchEvent) => void>();
 
   /** Sends an event to every open Watch stream. */
@@ -239,6 +242,17 @@ export class WebApiDouble {
         service(ChainService, this.chain(browser));
         service(WatchService, this.watch(browser));
         service(DrivechainService, { listSidechains: () => ({ sidechains: this.sidechains }) });
+        service(FaucetService, {
+          getFaucet: () => {
+            this.account(browser);
+            return { available: true, amountBtc: 3 };
+          },
+          claimCoins: (req) => {
+            this.account(browser);
+            this.faucetClaims.push(req.address);
+            return { txid: 'ab'.repeat(32), amountBtc: 3 };
+          },
+        });
       },
       { transport: { interceptors: [capture] } },
     );

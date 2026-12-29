@@ -259,6 +259,21 @@ describe('Continue with Passkey', () => {
   });
 });
 
+describe('faucet', () => {
+  it('claims faucet coins to the receive address of the open wallet', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.continueWithPasskey();
+    await s.addWallet({ name: 'Main', mnemonic });
+    const clients = nodeClients(s);
+    expect(await clients.walletManager.getFaucet({})).toMatchObject({ available: true, amountBtc: 3 });
+    const { address } = await clients.walletManager.getNewAddress({});
+    const { txid } = await clients.walletManager.claimFaucet({ amountBtc: 3 });
+    expect(txid).toBe('ab'.repeat(32));
+    expect(server.faucetClaims).toEqual([address]);
+  });
+});
+
 describe('PublicSession', () => {
   it('starts signed out, creates an account, reopens with the device key and signs in again', async () => {
     const { auth, server, session } = setup();

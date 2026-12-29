@@ -1,3 +1,5 @@
+import { type Client, createClient, type Transport } from '@connectrpc/connect';
+import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
@@ -18,9 +20,19 @@ export type PublicSessionState =
 /** The parts of a new wallet that the user picks. The network comes from the server. */
 export type WalletSeedInput = Pick<NewWallet, 'name' | 'mnemonic' | 'passphrase'>;
 
+/** The test network faucet of the server. */
+export type FaucetClient = Pick<Client<typeof FaucetService>, 'getFaucet' | 'claimCoins'>;
+
+/** The faucet client over a transport to the web API. */
+export function faucetClient(transport: Transport): FaucetClient {
+  return createClient(FaucetService, transport);
+}
+
 export interface PublicSessionDeps {
   vault: VaultDeps;
   read: PublicReadClient;
+  /** Default: the faucet of the vault transport. */
+  faucet?: FaucetClient;
   /** Remembers the wallet the user picked, by account, and that this browser used a passkey of this app. */
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   /** Default: the browser capability. */
@@ -79,6 +91,11 @@ export class PublicSession {
   /** Resolves when the session leaves the loading state for the first time. */
   settled(): Promise<void> {
     return this.settledOnce;
+  }
+
+  /** The test network faucet of the server. */
+  get faucet(): FaucetClient {
+    return this.deps.faucet ?? faucetClient(this.deps.vault.transport);
   }
 
   /** The node reads of the server. */
