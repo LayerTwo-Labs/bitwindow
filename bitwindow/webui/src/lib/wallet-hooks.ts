@@ -1,7 +1,7 @@
 'use client';
 
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { publicMode } from '@/lib/mode';
 import { keys } from '@/lib/queries';
 import { useNodeTransports, usePublicSession } from '@/lib/rpc';
@@ -40,6 +40,17 @@ function useBrowserWallet(): WalletResult {
  * Undefined while it connects.
  */
 export const useWallet: () => WalletResult = publicMode ? useBrowserWallet : useNodeWallet;
+
+function useBrowserThunderAddresses(): ReadonlySet<string> | null {
+  const session = usePublicSession();
+  const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const wallet = state.status === 'open' ? state.wallet : null;
+  const txs = useWalletTransactions('thunder');
+  return useMemo(() => (wallet && txs.data ? new Set(wallet.thunderAddresses()) : null), [wallet, txs.data]);
+}
+
+/** The Thunder addresses of the browser wallet, read again with its Thunder history. Null in node mode. */
+export const useOwnThunderAddresses: () => ReadonlySet<string> | null = publicMode ? useBrowserThunderAddresses : () => null;
 
 /** The balance of the wallet on chain. */
 export function useWalletBalance(chain: ChainId) {

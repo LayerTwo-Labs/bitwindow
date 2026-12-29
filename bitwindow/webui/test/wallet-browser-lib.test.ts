@@ -397,6 +397,7 @@ describe('browser wallet', () => {
           bundleTxids: new Set(),
           blockTimes: new Map(),
           hasHistory: true,
+          ownAddresses: null,
         });
       const watched = () => server.watchOpens.at(-1) ?? [];
       const push = (chain: Chain) =>

@@ -5,6 +5,7 @@ import type { SidechainDeposit } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { activityGroup, activityTime, blocksText, csvTime } from '@/lib/activity';
 import type { ChainWalletTx } from '@/lib/chain-api';
 import { inPeriod, type Period } from '@/lib/l1';
+import { paysOwnAddress } from '@/lib/sidechains';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { ActivityEntryType, ActivitySort } from '@/lib/wallet-activity';
 import { slotLabel } from '@/lib/withdrawal-admin';
@@ -33,10 +34,11 @@ export type ChainEntry = {
 /** The txid hex in the other byte order. */
 const flipped = (txid: string) => toHex(fromHex(txid).reverse());
 
-/** The deposits of the wallet that no row of txs credits yet, as rows. */
-function arrivingDeposits(deposits: SidechainDeposit[], txs: ChainWalletTx[]): ChainEntry[] {
+/** The deposits to the wallet that no row of txs credits yet, as rows. A deposit to another address never arrives here. */
+function arrivingDeposits(deposits: SidechainDeposit[], txs: ChainWalletTx[], own: ReadonlySet<string> | null): ChainEntry[] {
   const credited = new Set(txs.map((tx) => tx.txid));
   return deposits
+    .filter((d) => paysOwnAddress(own, d.destination))
     .filter((d) => d.droppedAt === '' && !credited.has(d.txid) && !credited.has(flipped(d.txid)))
     .map((d) => ({
       txid: d.txid,
@@ -60,6 +62,7 @@ export function chainEntries({
   bundleTxids,
   blockTimes,
   hasHistory,
+  ownAddresses,
 }: {
   txs: ChainWalletTx[];
   /** The explorer transaction of each of txs, in the same order. Null while it is not read. */
@@ -68,10 +71,12 @@ export function chainEntries({
   bundleTxids: Set<string>;
   blockTimes: Map<number, Date>;
   hasHistory: boolean;
+  /** The sidechain addresses of the wallet, or null when they are not known. */
+  ownAddresses: ReadonlySet<string> | null;
 }): ChainEntry[] {
   const byTxid = new Map(deposits.flatMap((d) => [[d.txid, d] as const, [flipped(d.txid), d] as const]));
   const rows: ChainEntry[] = hasHistory
-    ? [...arrivingDeposits(deposits, txs), ...txs.map((tx, i): ChainEntry => {
+    ? [...arrivingDeposits(deposits, txs, ownAddresses), ...txs.map((tx, i): ChainEntry => {
         const info = lookups[i] ?? null;
         const deposit = byTxid.get(tx.txid);
         const withdrawal = info?.kind === Kind.WITHDRAWAL || bundleTxids.has(tx.txid);

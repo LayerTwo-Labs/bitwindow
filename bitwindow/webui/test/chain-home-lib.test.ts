@@ -11,9 +11,9 @@ import {
   chainEntryIcon,
   chainEntryPending,
   chainEntryTitle,
+  chainEntryType,
   chainReceiptSteps,
   chainReceiptTitle,
-  chainEntryType,
   filterChainEntries,
   firstChainEntries,
   groupChainEntries,
@@ -48,7 +48,7 @@ const entry = (over: Partial<ChainEntry>): ChainEntry => ({
 });
 const dep = `01${'00'.repeat(31)}`;
 const depFlipped = `${'00'.repeat(31)}01`;
-const base = { deposits: [], bundleTxids: new Set<string>(), blockTimes: new Map(), hasHistory: true };
+const base = { deposits: [], bundleTxids: new Set<string>(), blockTimes: new Map(), hasHistory: true, ownAddresses: null };
 
 describe('chainEntries', () => {
   it('marks a deposit, a withdrawal and a payment, newest first', () => {
@@ -98,6 +98,16 @@ describe('chainEntries', () => {
     expect(credited).toHaveLength(1);
     expect(credited[0]).toMatchObject({ txid: depFlipped, kind: 'deposit', confirmed: true, arriving: null });
     expect(chainEntryTitle(credited[0], 'eCash')).toBe('Deposit from eCash');
+  });
+
+  it('shows no deposit on its way in when it pays another wallet', () => {
+    const deposit = (destination: string) =>
+      create(SidechainDepositSchema, { txid: dep, slot: 9, amountSats: 40_000n, confirmations: 3, destination });
+    const rows = (destination: string) =>
+      chainEntries({ ...base, txs: [], lookups: [], deposits: [deposit(destination)], ownAddresses: new Set(['ownAddr']) });
+    expect(rows('s9_ownAddr_322ddf')).toHaveLength(1);
+    expect(rows('ownAddr')).toHaveLength(1);
+    expect(rows('s9_foreignAddr_322ddf')).toEqual([]);
   });
 
   it('lists the deposits of a chain with no history', () => {
