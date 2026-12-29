@@ -7,11 +7,11 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
-import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { GetSyncStatusResponseSchema, OrchestratorService, SidechainType } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
 import { InsufficientFunds, indexedDbDeviceKeys } from '@/lib/wallet';
-import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
+import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/lib/wallet/browser-node';
 import { orderCoins } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
@@ -303,6 +303,23 @@ describe('browser node', () => {
     await expect(
       s.open().wallet.previewL1({ ...send, inputs: [{ txid: '09'.repeat(32), vout: 0 }] }),
     ).rejects.toThrow(/not a spendable coin/);
+  });
+});
+
+describe('serverBinaries', () => {
+  it('takes the sidechain state from its read and not from the drivechaind sync status', () => {
+    const sync = create(GetSyncStatusResponseSchema, {
+      mainchain: { blocks: 10 },
+      enforcer: { error: 'not running' },
+      sidechains: [{ type: SidechainType.THUNDER, sync: { error: 'not running' } }],
+    });
+    const titles = new Map([[9, 'Thunder']]);
+    const [core, enforcer, thunder] = serverBinaries(sync, titles, new Map([['thunder', '']]));
+    expect(core).toMatchObject({ name: 'bitcoind', connected: true });
+    expect(enforcer).toMatchObject({ name: 'enforcer', connected: false, connectionError: 'not running' });
+    expect(thunder).toMatchObject({ name: 'thunder', slot: 9, displayName: 'Thunder', connected: true });
+    expect(serverBinaries(sync, titles, new Map([['thunder', 'down']]))[2]).toMatchObject({ connected: false, connectionError: 'down' });
+    expect(serverBinaries(sync, new Map(), new Map())).toHaveLength(2);
   });
 });
 
