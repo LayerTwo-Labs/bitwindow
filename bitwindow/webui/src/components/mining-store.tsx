@@ -6,6 +6,7 @@ import { MiningService } from '@/gen/cusf/mainchain/v1/mining_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { receiveAddress, useMiningKind } from '@/lib/mining-queries';
+import { notifications } from '@/lib/notifications';
 import { keys, useBinaries } from '@/lib/queries';
 import { chainHeight, RegtestMiner, type RegtestMinerState } from '@/lib/regtest-miner';
 import { useClient } from '@/lib/rpc';
@@ -17,9 +18,17 @@ type MiningStore = {
   regtest: boolean;
   /** True when the enforcer runs. */
   ready: boolean;
-  /** Mines one block. */
+  /** Mines one block, and shows a toast when it fails. */
   requestBlock: () => void;
 };
+
+async function mineAndTell(miner: RegtestMiner) {
+  await miner.mineNow();
+  const error = miner.snapshot().error;
+  if (error) {
+    notifications.add({ title: error, content: '', kind: 'error' });
+  }
+}
 
 const StoreContext = createContext<MiningStore | null>(null);
 
@@ -54,7 +63,7 @@ export function MiningProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => miner.dispose(), [miner]);
 
   return (
-    <StoreContext.Provider value={{ miner, state, regtest, ready, requestBlock: () => void miner.mineNow() }}>
+    <StoreContext.Provider value={{ miner, state, regtest, ready, requestBlock: () => void mineAndTell(miner) }}>
       {children}
     </StoreContext.Provider>
   );
