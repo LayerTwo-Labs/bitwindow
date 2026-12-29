@@ -45,6 +45,16 @@ const coinsJson = JSON.stringify([
   { outpoint: { Regular: { txid: 'b'.repeat(64), vout: 1 } }, output: { address: 'thunderaddr1', content: { Value: 1_000_000 } } },
 ]);
 
+/** The card of the wallet activity on the Home page of Thunder. */
+async function activityCard(): Promise<HTMLElement> {
+  const heading = await screen.findByRole('heading', { name: 'Your Thunder Activity' });
+  const card = heading.closest('section');
+  if (!card) {
+    throw new Error('the activity heading has no card');
+  }
+  return card;
+}
+
 function renderHome({
   sendFails = false,
   lookup = 'found',
@@ -140,7 +150,7 @@ describe('ChainOverview', () => {
 
   it('shows a transaction that the node does not index with no error', async () => {
     renderHome({ lookup: 'missing' });
-    const side = screen.getByRole('complementary', { name: 'Side' });
+    const side = await activityCard();
     await waitFor(() => expect(within(side).getByText('Received')).toBeTruthy());
     // A failed read shows its error after the one retry, 1 s later.
     await new Promise((done) => setTimeout(done, 1500));
@@ -149,26 +159,25 @@ describe('ChainOverview', () => {
 
   it('shows the error of a failed transaction lookup', async () => {
     renderHome({ lookup: 'fails' });
-    const side = screen.getByRole('complementary', { name: 'Side' });
+    const side = await activityCard();
     await waitFor(() => expect(within(side).getByRole('alert').textContent).toContain('Explorer is down'), { timeout: 4000 });
   });
 
-  it('shows the balance, the drivechain events of the slot and the activity', async () => {
+  it('shows the balance and the activity of the wallet', async () => {
     renderHome();
     await waitFor(() => expect(screen.getByText('0.5000,0000 ECX')).toBeTruthy());
     expect(screen.getByText('50 000 000 szats')).toBeTruthy();
     expect(screen.getByText('0.0100,0000 ECX pending')).toBeTruthy();
-    const side = screen.getByRole('complementary', { name: 'Side' });
+    const side = await activityCard();
     await waitFor(() => expect(within(side).getByText('Received')).toBeTruthy());
     expect(within(within(side).getByRole('region', { name: 'Pending' })).getByText('Sent')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText('2 minutes ago')).toBeTruthy());
     expect(screen.queryByText('BitNames')).toBeNull();
   });
 
   it('shows a deposit that Thunder did not credit yet as on the way in and pending', async () => {
     renderHome({ deposits: [{ txid: 'e'.repeat(64), slot: 9, amountSats: 100_000_000n, confirmations: 2 }] });
     await waitFor(() => expect(screen.getByText(/1.0000,0000 ECX on the way in/)).toBeTruthy());
-    const side = screen.getByRole('complementary', { name: 'Side' });
+    const side = await activityCard();
     const pending = await within(side).findByRole('region', { name: 'Pending' });
     expect(within(pending).getByText('Deposited to Thunder')).toBeTruthy();
     expect(within(pending).getByText('Waits for Thunder')).toBeTruthy();
@@ -176,20 +185,20 @@ describe('ChainOverview', () => {
 
   it('opens the receipt of a row', async () => {
     renderHome();
-    const side = screen.getByRole('complementary', { name: 'Side' });
+    const side = await activityCard();
     fireEvent.click(await within(side).findByText('Sent'));
     const panel = screen.getByRole('complementary', { name: 'Panel' });
     expect(within(panel).getByRole('heading', { name: 'Sent 0.0200,0000 ECX' })).toBeTruthy();
     expect(within(panel).getByText('Waits for the next block')).toBeTruthy();
   });
 
-  it('opens the receipt of a drivechain event and its block', async () => {
+  it('shows the activity of the wallet in place of the drivechain events', async () => {
     renderHome();
-    fireEvent.click(await screen.findByText('2 minutes ago'));
-    const panel = screen.getByRole('complementary', { name: 'Panel' });
-    expect(within(panel).getByRole('heading', { name: 'Deposit of 0.7500,0000 ECX' })).toBeTruthy();
-    fireEvent.click(within(panel).getByRole('button', { name: 'View in Explorer' }));
-    expect(push).toHaveBeenCalledWith('/explorer?block=h1');
+    const card = await activityCard();
+    expect(within(card).getByRole('heading', { level: 2, name: 'Your Thunder Activity' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Drivechain Activity' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Side' })).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Yours' })).toBeNull();
   });
 
   it('sends Thunder coins through the wallet', async () => {
@@ -243,7 +252,7 @@ describe('ChainActivityPage', () => {
 
   it('opens from See All of the Home page', async () => {
     renderHome();
-    const side = screen.getByRole('complementary', { name: 'Side' });
+    const side = await activityCard();
     await within(side).findByText('Received');
     fireEvent.click(within(side).getByRole('button', { name: 'See All ›' }));
     expect(push).toHaveBeenCalledWith('/chain?name=thunder&tab=activity');

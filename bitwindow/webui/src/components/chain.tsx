@@ -8,7 +8,6 @@ import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/component
 import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
 import { ChainMorePage } from '@/components/chain-more';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
-import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { errorText } from '@/components/l1-overview';
 import { Hero } from '@/components/modern/hero';
 import { Columns, } from '@/components/modern/page';
@@ -24,7 +23,6 @@ import {
   Link as TextLink,
 } from '@/components/modern/parts';
 import { OtherUnit } from '@/components/modern/unit';
-import { MoveReceipt } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
@@ -35,16 +33,14 @@ import { Portfolio } from '@/components/truthcoin-portfolio';
 import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
-import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import type { ActivityItem } from '@/lib/activity';
 import { useChainApi } from '@/lib/chain-api';
 import {
   type ChainEntry,
   firstChainEntries,
   groupChainEntries,
 } from '@/lib/chain-home';
-import { chainActivityPath, drivechainPath } from '@/lib/nav';
+import { chainActivityPath } from '@/lib/nav';
 import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
@@ -59,8 +55,6 @@ type Open =
   | { kind: 'receive' }
   | { kind: 'move' }
   | { kind: 'entry'; txid: string }
-  | { kind: 'event'; event: DrivechainEvent }
-  | { kind: 'deposit'; item: ActivityItem }
   | { kind: 'coins' }
   | { kind: 'coin'; coin: ChainCoin; back: boolean }
   | null;
@@ -119,6 +113,7 @@ const activityRows = 6;
 
 /** The last rows of the chain wallet, for the Home page. */
 function ActivityCard({
+  title,
   entries,
   loading,
   error,
@@ -127,6 +122,7 @@ function ActivityCard({
   onOpen,
   onSeeAll,
 }: {
+  title: string;
   entries: ChainEntry[];
   loading: boolean;
   error: string | null;
@@ -139,7 +135,7 @@ function ActivityCard({
   const groups = firstChainEntries(groupChainEntries(entries, now), activityRows);
   return (
     <Card>
-      <SectionHead title="Activity" actions={<TextLink label="See All ›" onClick={onSeeAll} />} />
+      <SectionHead title={title} actions={<TextLink label="See All ›" onClick={onSeeAll} />} />
       <CardError error={error} />
       {loading ? (
         <SkeletonRows label="Waiting for the wallet history" />
@@ -227,10 +223,6 @@ export function ChainOverview({ name }: { name: string }) {
     panel = (
       <EntryReceipt entry={selected} chain={name} onClose={close} />
     );
-  } else if (open?.kind === 'event') {
-    panel = <DrivechainEventReceipt event={open.event} ticker={ticker} onClose={close} />;
-  } else if (open?.kind === 'deposit') {
-    panel = <MoveReceipt item={open.item} ticker={ticker} onClose={close} />;
   } else if (open?.kind === 'coins') {
     panel = <UtxosPanel coins={coins} onOpen={(coin) => setOpen({ kind: 'coin', coin, back: true })} onClose={close} />;
   } else if (open?.kind === 'coin') {
@@ -248,17 +240,6 @@ export function ChainOverview({ name }: { name: string }) {
     <Columns
       panel={panel}
       phonePage={open?.kind === 'move'}
-      side={
-        <ActivityCard
-          entries={entries}
-          loading={history.loading}
-          error={history.error}
-          note={history.note}
-          l1={ticker.name}
-          onOpen={(txid) => setOpen({ kind: 'entry', txid })}
-          onSeeAll={() => router.push(chainActivityPath(name))}
-        />
-      }
     >
       <div className="flex flex-col gap-4">
         {missing ? (
@@ -293,15 +274,16 @@ export function ChainOverview({ name }: { name: string }) {
               }
               footer={<AllChainsCard />}
             />
-            {slot !== null && (
-              <DrivechainActivitySection
-                slot={slot}
-                onlyMine
-                onOpen={(event) => setOpen({ kind: 'event', event })}
-                onMove={(item) => setOpen({ kind: 'deposit', item })}
-                onSeeAll={() => router.push(`${drivechainPath}?slot=${slot}&mine=1`)}
-              />
-            )}
+            <ActivityCard
+              title={`Your ${title} Activity`}
+              entries={entries}
+              loading={history.loading}
+              error={history.error}
+              note={history.note}
+              l1={ticker.name}
+              onOpen={(txid) => setOpen({ kind: 'entry', txid })}
+              onSeeAll={() => router.push(chainActivityPath(name))}
+            />
             {thunder && (
               <YourUtxosCard
                 coins={coins}
