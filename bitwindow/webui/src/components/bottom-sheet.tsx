@@ -13,7 +13,7 @@ function useKeyboardFit(root: RefObject<HTMLDivElement | null>, sheet: RefObject
     if (!viewport) {
       return;
     }
-    const fit = () => {
+    const fitViewport = () => {
       const r = root.current;
       const s = sheet.current;
       if (!r || !s) {
@@ -24,12 +24,12 @@ function useKeyboardFit(root: RefObject<HTMLDivElement | null>, sheet: RefObject
       r.style.height = covered ? `${viewport.height}px` : '';
       s.style.maxHeight = covered ? `${viewport.height - 32}px` : '';
     };
-    fit();
-    viewport.addEventListener('resize', fit);
-    viewport.addEventListener('scroll', fit);
+    fitViewport();
+    viewport.addEventListener('resize', fitViewport);
+    viewport.addEventListener('scroll', fitViewport);
     return () => {
-      viewport.removeEventListener('resize', fit);
-      viewport.removeEventListener('scroll', fit);
+      viewport.removeEventListener('resize', fitViewport);
+      viewport.removeEventListener('scroll', fitViewport);
     };
   }, [root, sheet]);
 }
