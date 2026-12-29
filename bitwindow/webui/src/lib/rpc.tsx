@@ -8,6 +8,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { gatewayUrl, publicMode } from '@/lib/mode';
+import { keys } from '@/lib/queries';
 import { logout } from '@/lib/session';
 import { publicReadClient, webTransport } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
@@ -75,11 +76,22 @@ function newQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 }
 
+/** Refreshes the reads at each session change, and the Thunder reads at each wallet change. */
+export function refreshOnSession(session: PublicSession, queryClient: QueryClient): () => void {
+  const unsubscribe = session.subscribe(() => void queryClient.invalidateQueries());
+  // The node sync stream has no Thunder tip in public mode.
+  const unwatch = session.subscribeWallet(() => void queryClient.invalidateQueries({ queryKey: keys.chain('thunder') }));
+  return () => {
+    unsubscribe();
+    unwatch();
+  };
+}
+
 function PublicRpcProvider({ children }: { children: ReactNode }) {
   const [queryClient] = useState(newQueryClient);
   const [built] = useState(buildPublic);
   useEffect(() => {
-    const unsubscribe = built.session.subscribe(() => void queryClient.invalidateQueries());
+    const unsubscribe = refreshOnSession(built.session, queryClient);
     void built.session.start();
     return unsubscribe;
   }, [built, queryClient]);
