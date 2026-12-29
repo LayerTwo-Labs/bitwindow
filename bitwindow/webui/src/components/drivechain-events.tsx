@@ -53,7 +53,7 @@ export function DrivechainEventRow({
   event,
   now,
   showChain = true,
-  isMine: _isMine = false,
+  isMine = false,
   onClick,
 }: {
   event: DrivechainEvent;
@@ -69,7 +69,7 @@ export function DrivechainEventRow({
   const chain = drivechainEventChain(event);
   return (
     <Row
-      leading={<IconCircle icon={chainIconName(chain)} className={chainTint(chain)} />}
+      leading={<IconCircle icon={chainIconName(chain)} marked={isMine} className={chainTint(chain)} />}
       title={drivechainEventTitle(event.kind)}
       subtitle={[showChain ? drivechainEventName(event) : '', time ? eventTime(time, now) : ''].filter((s) => s).join(' · ')}
       trailing={<Amount value={value} detail={detail} />}

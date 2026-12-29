@@ -86,24 +86,39 @@ export function IconCircle({
   icon,
   accent = false,
   size = 44,
+  marked = false,
   className,
 }: {
   icon: ModernIconName;
   /** Fills the circle with the accent colour, for a row that waits. */
   accent?: boolean;
   size?: number;
+  /** Puts a check badge on the bottom right, for a row of the wallet. */
+  marked?: boolean;
   className?: string;
 }) {
   return (
     <span
       style={{ width: size, height: size }}
       className={cx(
-        'flex shrink-0 items-center justify-center rounded-full',
+        'relative flex shrink-0 items-center justify-center rounded-full',
         accent ? 'bg-accent text-white' : 'bg-canvas text-ink',
         className,
       )}
     >
       <Icon name={icon} size={Math.round(size * 0.41)} />
+      {marked && (
+        <span
+          role="img"
+          aria-label="Yours"
+          style={{ left: size - 16, top: size - 16 }}
+          className="absolute flex size-[18px] items-center justify-center rounded-full border-2 border-surface bg-tint-thunder text-white"
+        >
+          <svg width={10} height={10} viewBox="0 0 10 10" fill="none" aria-hidden="true">
+            <path d="M2 5.2 4.2 7.4 8 3" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      )}
     </span>
   );
 }
