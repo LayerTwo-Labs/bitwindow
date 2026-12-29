@@ -292,7 +292,7 @@ export function Menu({
       align={align}
       className={className}
       role="menu"
-      panelClassName="max-h-[calc(100dvh-5rem)] min-w-[160px] overflow-y-auto py-1"
+      panelClassName="max-h-[calc(100dvh-5rem)] min-w-[200px] overflow-y-auto py-1"
     >
       {(close) =>
         items.map((item) => (
