@@ -139,33 +139,79 @@ describe('walletNetwork', () => {
 });
 
 describe('passkeyStep', () => {
-  it('signs in after an earlier passkey, asks the device when it can, else makes a passkey', () => {
+  it('signs in after an earlier passkey, asks the device when it can, else tries a sign-in first', () => {
     expect(passkeyStep(true, true)).toBe('signIn');
     expect(passkeyStep(true, false)).toBe('signIn');
     expect(passkeyStep(false, true)).toBe('signInOrCreate');
-    expect(passkeyStep(false, false)).toBe('create');
+    expect(passkeyStep(false, false)).toBe('signInFirst');
   });
 });
 
 describe('Continue with Passkey', () => {
-  it('makes a passkey on a new browser with no immediate sign-in, then shows no wallet', async () => {
+  it('tries a sign-in first on a new browser with no immediate sign-in, and makes no passkey', async () => {
     const { server, auth, session } = setup();
     const s = session();
     await s.start();
-    await s.continueWithPasskey();
+    expect(await s.continueWithPasskey()).toBe('noPasskeyFound');
+    expect(auth.gets).toHaveLength(1);
+    expect(auth.gets[0]?.mediation).toBeUndefined();
+    expect(auth.credentials).toHaveLength(0);
+    expect(server.accounts.size).toBe(0);
+    expect(s.snapshot().status).toBe('signedOut');
+  });
+
+  it('makes a passkey only from Create a Passkey after no passkey was found, then shows no wallet', async () => {
+    const { server, auth, session } = setup();
+    const s = session();
+    await s.start();
+    expect(await s.continueWithPasskey()).toBe('noPasskeyFound');
+    await s.createPasskey();
     expect(auth.credentials).toHaveLength(1);
-    expect(auth.gets).toHaveLength(0);
     expect(server.accounts.size).toBe(1);
     expect(s.snapshot().status).toBe('noWallet');
     await s.addWallet({ name: 'Main', mnemonic });
     expect(s.snapshot().status).toBe('open');
-    expect(auth.prompts).toBe(1);
+    expect(auth.prompts).toBe(2);
+  });
+
+  it('signs in with an existing passkey on a new browser with no immediate sign-in', async () => {
+    const { server, auth, session, newDevice } = setup();
+    const first = session();
+    await first.createPasskey();
+    await first.addWallet({ name: 'Main', mnemonic });
+    const other = newDevice(server.browser().transport, storage());
+    expect(await other.continueWithPasskey()).toBe('signedIn');
+    expect(auth.credentials).toHaveLength(1);
+    expect(server.accounts.size).toBe(1);
+    expect(other.open().vault.accountId).toBe(first.open().vault.accountId);
+  });
+
+  it('gives no passkey found when the user closes the prompt, and signs in on a new try', async () => {
+    const { server, auth, session, newDevice } = setup();
+    const first = session();
+    await first.createPasskey();
+    await first.addWallet({ name: 'Main', mnemonic });
+    const other = newDevice(server.browser().transport, storage());
+    auth.cancelNext = true;
+    expect(await other.continueWithPasskey()).toBe('noPasskeyFound');
+    expect(await other.signInWithExistingPasskey()).toBe('signedIn');
+    expect(auth.credentials).toHaveLength(1);
+    expect(other.open().vault.accountId).toBe(first.open().vault.accountId);
+  });
+
+  it('throws other sign-in errors and makes no passkey', async () => {
+    const { server, auth, session } = setup();
+    const s = session();
+    auth.failNext = new DOMException('broken', 'UnknownError');
+    await expect(s.continueWithPasskey()).rejects.toThrow('broken');
+    expect(auth.credentials).toHaveLength(0);
+    expect(server.accounts.size).toBe(0);
   });
 
   it('signs in when this browser used a passkey before', async () => {
     const { server, auth, session, newDevice, storage } = setup();
     const first = session();
-    await first.continueWithPasskey();
+    await first.createPasskey();
     await first.addWallet({ name: 'Main', mnemonic });
     const store = storage();
     store.setItem('bitwindow.passkeyUsed', '1');
@@ -191,7 +237,7 @@ describe('Continue with Passkey', () => {
   it('makes no passkey when the user closes the immediate prompt of a passkey on the device', async () => {
     const { server, auth, newDevice } = setup(true);
     const first = newDevice();
-    await first.continueWithPasskey();
+    await first.createPasskey();
     const other = newDevice(server.browser().transport, storage());
     auth.cancelNext = true;
     auth.answerMs = immediateNoPromptMs + 100;
@@ -203,7 +249,7 @@ describe('Continue with Passkey', () => {
   it('remembers the passkey of a session that reopens with the device key', async () => {
     const { auth, browser, session } = setup();
     const first = session();
-    await first.continueWithPasskey();
+    await first.createPasskey();
     await first.addWallet({ name: 'Main', mnemonic });
     const store = storage();
     const reopened = session(browser.transport, store);
@@ -213,20 +259,20 @@ describe('Continue with Passkey', () => {
     expect(auth.credentials).toHaveLength(1);
   });
 
-  it('treats a refused immediate mediation as no immediate sign-in', async () => {
+  it('tries a sign-in first when the browser refuses immediate mediation, and makes no passkey', async () => {
     const { server, auth, session } = setup(true);
     auth.immediateOff = true;
     const s = session();
-    await s.continueWithPasskey();
-    expect(auth.credentials).toHaveLength(1);
-    expect(server.accounts.size).toBe(1);
-    expect(s.snapshot().status).toBe('noWallet');
+    expect(await s.continueWithPasskey()).toBe('noPasskeyFound');
+    expect(auth.gets.map((g) => g.mediation)).toEqual(['immediate', undefined]);
+    expect(auth.credentials).toHaveLength(0);
+    expect(server.accounts.size).toBe(0);
   });
 
   it('makes a passkey when immediate mediation finds none', async () => {
     const { server, auth, session } = setup(true);
     const s = session();
-    await s.continueWithPasskey();
+    expect(await s.continueWithPasskey()).toBe('signedIn');
     expect(auth.gets.map((g) => g.mediation)).toEqual(['immediate']);
     expect(auth.credentials).toHaveLength(1);
     expect(auth.prompts).toBe(1);
@@ -237,7 +283,7 @@ describe('Continue with Passkey', () => {
   it('signs in from another device with no allowed credentials and the hybrid hint', async () => {
     const { server, auth, session, newDevice } = setup();
     const first = session();
-    await first.continueWithPasskey();
+    await first.createPasskey();
     await first.addWallet({ name: 'Main', mnemonic });
     const other = newDevice(server.browser().transport, storage());
     await other.signInFromOtherDevice();
@@ -250,7 +296,7 @@ describe('Continue with Passkey', () => {
   it('reopens an account with no wallet on the same device', async () => {
     const { session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     const reopened = session();
     await reopened.start();
     expect(reopened.snapshot().status).toBe('noWallet');
@@ -263,7 +309,7 @@ describe('faucet', () => {
   it('claims faucet coins to the receive address of the open wallet', async () => {
     const { server, session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     await s.addWallet({ name: 'Main', mnemonic });
     const clients = nodeClients(s);
     expect(await clients.walletManager.getFaucet({})).toMatchObject({ available: true, amountBtc: 3 });
@@ -281,7 +327,7 @@ describe('PublicSession', () => {
     await first.start();
     expect(first.snapshot().status).toBe('signedOut');
 
-    await first.continueWithPasskey();
+    await first.createPasskey();
     await first.addWallet({ name: 'Main', mnemonic });
     const created = first.open();
     expect(created.vault.wallet(created.walletId).view.network).toBe('signet');
@@ -299,7 +345,7 @@ describe('PublicSession', () => {
     expect(reopened.snapshot().status).toBe('signedOut');
 
     const other = session(server.browser().transport);
-    await other.continueWithPasskey();
+    expect(await other.continueWithPasskey()).toBe('signedIn');
     expect(other.open().walletId).toBe(secondId);
     expect(auth.prompts).toBe(prompts + 1);
   });
@@ -314,7 +360,7 @@ describe('PublicSession', () => {
       },
       read: publicReadClient(nodeReads('testnet4')),
     });
-    await session.continueWithPasskey();
+    await session.createPasskey();
     await expect(session.addWallet({ name: 'Main', mnemonic })).rejects.toThrow(/testnet4/);
     expect(session.snapshot().status).toBe('noWallet');
   });
@@ -338,7 +384,7 @@ describe('browser node', () => {
   it('waits for the session start and keeps the message of a wallet error', async () => {
     const { session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     await s.addWallet({ name: 'Main', mnemonic });
     const reopened = session();
     const clients = nodeClients(reopened);
@@ -358,7 +404,7 @@ describe('browser node', () => {
     await expect(clients.walletManager.generateWallet({ name: 'Main', customMnemonic: mnemonic })).rejects.toThrow(
       'sign in with a passkey first',
     );
-    await s.continueWithPasskey();
+    await s.createPasskey();
     const { walletId } = await clients.walletManager.generateWallet({ name: 'Main', customMnemonic: mnemonic });
     await fund(server, s, 0, 100_000n);
     await fund(server, s, 1, 50_000n);
@@ -385,7 +431,7 @@ describe('browser node', () => {
   it('takes the fee from the amount of the recipient, also for the full balance', async () => {
     const { server, session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     await s.addWallet({ name: 'Main', mnemonic });
     await fund(server, s, 0, 100_000n);
     await fund(server, s, 1, 50_000n);
@@ -410,7 +456,7 @@ describe('browser node', () => {
   it('lists a send with its amount and its fee apart', async () => {
     const { server, session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     await s.addWallet({ name: 'Main', mnemonic });
     const { vault, walletId } = s.open();
     const [address] = l1Addresses(vault.wallet(walletId).viewBytes, false, 0, 1);
@@ -426,7 +472,7 @@ describe('browser node', () => {
   it('lists the deposits of the wallet from their raw transactions', async () => {
     const { server, session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     await s.addWallet({ name: 'Main', mnemonic });
     await fund(server, s, 0, 100_000n);
     await s.switchWallet(s.open().walletId);
@@ -453,7 +499,7 @@ describe('browser node', () => {
   it('gives InsufficientFunds when the coins do not pay the send', async () => {
     const { server, session } = setup();
     const s = session();
-    await s.continueWithPasskey();
+    await s.createPasskey();
     await s.addWallet({ name: 'Main', mnemonic });
     await fund(server, s, 0, 10_000n);
     await s.switchWallet(s.open().walletId);

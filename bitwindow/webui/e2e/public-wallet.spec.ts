@@ -115,7 +115,13 @@ test('a passkey wallet receives, sends, deposits, transfers, withdraws, reopens 
   await test.step('create the account', async () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue with Passkey' }).click();
-    await page.getByRole('button', { name: /Create a Wallet/ }).click();
+    const createPasskey = page.getByRole('button', { name: 'Create a Passkey' });
+    const createWallet = page.getByRole('button', { name: /Create a Wallet/ });
+    await expect(createPasskey.or(createWallet)).toBeVisible();
+    if (await createPasskey.isVisible()) {
+      await createPasskey.click();
+    }
+    await createWallet.click();
     await page.getByRole('button', { name: 'Generate Random New words from this device' }).click();
     await expect(page.getByRole('button', { name: 'Re-enter Words' })).toBeEnabled();
     words = await page.getByTestId('mnemonic-word').allTextContents();
