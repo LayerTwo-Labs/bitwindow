@@ -354,6 +354,35 @@ describe('search', () => {
     fireEvent.submit(field.closest('form') as HTMLFormElement);
     expect(nav.push).toHaveBeenCalledWith('/address-book');
   });
+
+  it('opens in a bottom sheet on a phone, which stays over the keyboard', async () => {
+    const listeners: (() => void)[] = [];
+    const viewport = { height: 844, offsetTop: 0, addEventListener: (_: string, l: () => void) => listeners.push(l), removeEventListener: () => {} };
+    vi.stubGlobal('visualViewport', viewport);
+    Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
+    renderShell('/', true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Search' }));
+    const sheet = screen.getByRole('dialog', { name: 'Search' });
+    expect(sheet.className).toContain('rounded-t-[20px]');
+    expect(within(sheet).getByRole('button', { name: 'Close' })).toBeTruthy();
+    const field = within(sheet).getByLabelText('Search pages');
+    expect(document.activeElement).toBe(field);
+
+    viewport.height = 500;
+    viewport.offsetTop = 10;
+    act(() => {
+      for (const l of listeners) {
+        l();
+      }
+    });
+    const root = sheet.parentElement as HTMLElement;
+    expect([root.style.top, root.style.height, sheet.style.maxHeight]).toEqual(['10px', '500px', '468px']);
+
+    fireEvent.change(field, { target: { value: 'addr' } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    expect(nav.push).toHaveBeenCalledWith('/address-book');
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('phone chain picker', () => {
