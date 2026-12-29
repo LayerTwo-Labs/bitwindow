@@ -182,6 +182,7 @@ export function ChainOverview({ name }: { name: string }) {
   const balance = thunder ? walletBalance : nodeBalance;
   const confirmed = balance.data?.confirmedSats ?? null;
   const pending = balance.data?.pendingSats ?? 0n;
+  const arriving = entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
   const missing = binaries.data !== undefined && !binary;
 
   const addressQuery = useQuery({
@@ -271,7 +272,10 @@ export function ChainOverview({ name }: { name: string }) {
               loadingText={`Waiting for ${title}`}
               error={balance.error ? errorText(balance.error) : null}
               other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
-              notes={pending > 0n ? [`${coin(pending)} pending`] : []}
+              notes={[
+                ...(pending > 0n ? [`${coin(pending)} pending`] : []),
+                ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
+              ]}
               actions={
                 <ActionRow>
                   <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />

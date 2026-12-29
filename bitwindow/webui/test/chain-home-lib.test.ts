@@ -9,6 +9,7 @@ import {
   chainEntriesCsvRows,
   chainEntryDetail,
   chainEntryIcon,
+  chainEntryPending,
   chainEntryTitle,
   chainReceiptSteps,
   chainReceiptTitle,
@@ -42,8 +43,11 @@ const entry = (over: Partial<ChainEntry>): ChainEntry => ({
   confirmed: true,
   address: '',
   dropped: false,
+  arriving: null,
   ...over,
 });
+const dep = `01${'00'.repeat(31)}`;
+const depFlipped = `${'00'.repeat(31)}01`;
 const base = { deposits: [], bundleTxids: new Set<string>(), blockTimes: new Map(), hasHistory: true };
 
 describe('chainEntries', () => {
@@ -51,7 +55,7 @@ describe('chainEntries', () => {
     const rows = chainEntries({
       ...base,
       txs: [
-        tx({ txid: 'd', confirmed: true, blockHeight: 10, blockTime: 100n, confirmations: 3 }),
+        tx({ txid: dep, confirmed: true, blockHeight: 10, blockTime: 100n, confirmations: 3 }),
         tx({ txid: 'w', valueSats: -5000n, confirmed: true, blockHeight: 11, blockTime: 200n, confirmations: 2 }),
         tx({ txid: 's', valueSats: -2000n, feeSats: 100n }),
       ],
@@ -60,13 +64,40 @@ describe('chainEntries', () => {
         create(TransactionSchema, { kind: Kind.WITHDRAWAL, outputs: [create(CoinSchema, { mainAddress: 'bc1main' })] }),
         null,
       ],
-      deposits: [create(SidechainDepositSchema, { txid: 'd', destination: 's9_x' })],
+      deposits: [create(SidechainDepositSchema, { txid: dep, destination: 's9_x' })],
     });
     expect(rows.map((r) => [r.txid, r.kind, r.address, r.confirmations])).toEqual([
       ['s', 'out', '', null],
       ['w', 'withdrawal', 'bc1main', 2],
-      ['d', 'deposit', 's9_x', 3],
+      [dep, 'deposit', 's9_x', 3],
     ]);
+  });
+
+  it('shows a deposit on its way in until the sidechain credits it, with no copy after', () => {
+    const deposit = (confirmations: number) =>
+      create(SidechainDepositSchema, { txid: dep, slot: 9, amountSats: 40_000n, confirmations, createdAt: '2026-12-28T10:00:00Z' });
+    const rows = (confirmations: number, credited: boolean) =>
+      chainEntries({
+        ...base,
+        txs: credited ? [tx({ txid: depFlipped, valueSats: 40_000n, confirmed: true, blockHeight: 12, confirmations: 1 })] : [],
+        lookups: credited ? [null] : [],
+        deposits: [deposit(confirmations)],
+      });
+
+    const [mempool] = rows(0, false);
+    expect(mempool).toMatchObject({ kind: 'deposit', sats: 40_000n, confirmed: false, arriving: { slot: 9, name: 'Thunder' } });
+    expect(chainEntryTitle(mempool, 'eCash')).toBe('Deposited to Thunder');
+    expect(chainEntryDetail(mempool, now)).toBe('Unconfirmed');
+    expect(groupChainEntries([mempool], now)[0][0]).toBe('Pending');
+
+    const [onL1] = rows(2, false);
+    expect(chainEntryDetail(onL1, now)).toBe('Waits for Thunder');
+    expect(chainEntryPending(onL1)).toBe(true);
+
+    const credited = rows(3, true);
+    expect(credited).toHaveLength(1);
+    expect(credited[0]).toMatchObject({ txid: depFlipped, kind: 'deposit', confirmed: true, arriving: null });
+    expect(chainEntryTitle(credited[0], 'eCash')).toBe('Deposit from eCash');
   });
 
   it('lists the deposits of a chain with no history', () => {
@@ -75,7 +106,7 @@ describe('chainEntries', () => {
       hasHistory: false,
       txs: [],
       lookups: [],
-      deposits: [create(SidechainDepositSchema, { txid: 'd', amountSats: 500n, droppedAt: '2026-12-01' })],
+      deposits: [create(SidechainDepositSchema, { txid: dep, amountSats: 500n, droppedAt: '2026-12-01' })],
     });
     expect(row).toMatchObject({ kind: 'deposit', sats: 500n, dropped: true, confirmed: false });
     expect(chainEntryDetail(row, now)).toBe('Dropped');

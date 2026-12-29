@@ -50,13 +50,20 @@ function renderHome({
   lookup = 'found',
   utxosJson = coinsJson,
   page = <ChainOverview name="thunder" />,
-}: { sendFails?: boolean; lookup?: 'found' | 'missing' | 'fails'; utxosJson?: string; page?: ReactNode } = {}) {
+  deposits = [],
+}: {
+  sendFails?: boolean;
+  lookup?: 'found' | 'missing' | 'fails';
+  utxosJson?: string;
+  page?: ReactNode;
+  deposits?: { txid: string; slot: number; amountSats: bigint; confirmations: number }[];
+} = {}) {
   const transfers: { address: string; amountSats: bigint }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w1' }),
       listWallets: () => ({ activeWalletId: 'w1', wallets: [] }),
-      listSidechainDeposits: () => ({ deposits: [] }),
+      listSidechainDeposits: () => ({ deposits }),
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
     service(ThunderService, {
@@ -156,6 +163,15 @@ describe('ChainOverview', () => {
     expect(within(within(side).getByRole('region', { name: 'Pending' })).getByText('Sent')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('2 minutes ago')).toBeTruthy());
     expect(screen.queryByText('BitNames')).toBeNull();
+  });
+
+  it('shows a deposit that Thunder did not credit yet as on the way in and pending', async () => {
+    renderHome({ deposits: [{ txid: 'e'.repeat(64), slot: 9, amountSats: 100_000_000n, confirmations: 2 }] });
+    await waitFor(() => expect(screen.getByText(/1.0000,0000 ECX on the way in/)).toBeTruthy());
+    const side = screen.getByRole('complementary', { name: 'Side' });
+    const pending = await within(side).findByRole('region', { name: 'Pending' });
+    expect(within(pending).getByText('Deposited to Thunder')).toBeTruthy();
+    expect(within(pending).getByText('Waits for Thunder')).toBeTruthy();
   });
 
   it('opens the receipt of a row', async () => {
