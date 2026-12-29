@@ -82,7 +82,12 @@ export function walletActionInMode(action: WalletAction, mode: AppMode = appMode
   return mode === 'node' || publicWalletActions.has(action);
 }
 
-/** True when the wallet of mode builds fee bumps and CPFP children. The browser wallet builds neither. */
-export function feeBumpsInMode(mode: AppMode = appMode): boolean {
-  return mode === 'node';
+/** A payment that only the node wallet builds: a fee bump or CPFP child, or a coin news post, comment or reaction. */
+export type NodePayment = 'feeBump' | 'news';
+
+const publicPayments: ReadonlySet<NodePayment> = new Set();
+
+/** True when the wallet of mode builds the payment. */
+export function paymentInMode(payment: NodePayment, mode: AppMode = appMode): boolean {
+  return mode === 'node' || publicPayments.has(payment);
 }

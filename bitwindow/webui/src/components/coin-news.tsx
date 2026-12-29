@@ -10,6 +10,7 @@ import { StoryPanel } from '@/components/news-story';
 import { cx } from '@/components/ui';
 import type { CoinNews, Topic } from '@/gen/misc/v1/misc_pb';
 import { eventTime } from '@/lib/activity';
+import { paymentInMode } from '@/lib/mode';
 import {
   decodeHiddenTopics,
   noStoriesText,
@@ -153,7 +154,9 @@ export function CoinNewsSection({ onSeeAll }: { onSeeAll: () => void }) {
         title="Coin News"
         actions={
           <>
-            <Link label="Broadcast News" onClick={news.topics.length === 0 ? null : () => broadcast(broadcastTopic)} />
+            {paymentInMode('news') && (
+              <Link label="Broadcast News" onClick={news.topics.length === 0 ? null : () => broadcast(broadcastTopic)} />
+            )}
             <Link label="See All ›" onClick={onSeeAll} />
           </>
         }
@@ -274,11 +277,13 @@ function CoinNewsList({ panel, phonePage }: { panel: ReactNode; phonePage: boole
       search={{ query, onQuery: setQuery, placeholder: 'Search coin news...' }}
       filter={filter}
       actions={
-        <RoundButton
-          icon="plus"
-          label="Broadcast News"
-          onClick={news.topics.length === 0 ? null : () => broadcast(topic?.topic ?? (selected.length === 1 ? selected[0] : null))}
-        />
+        paymentInMode('news') && (
+          <RoundButton
+            icon="plus"
+            label="Broadcast News"
+            onClick={news.topics.length === 0 ? null : () => broadcast(topic?.topic ?? (selected.length === 1 ? selected[0] : null))}
+          />
+        )
       }
       tabs={
         shown.length > 0 ? (

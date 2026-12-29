@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageInMode, parseMode, slotInMode, walletActionInMode } from '@/lib/mode';
+import { pageInMode, parseMode, paymentInMode, slotInMode, walletActionInMode } from '@/lib/mode';
 
 describe('pageInMode', () => {
   it('keeps every page in node mode', () => {
@@ -40,5 +40,14 @@ describe('slotInMode', () => {
     expect(slotInMode(2, 'public')).toBe(false);
     expect(slotInMode(77, 'public')).toBe(false);
     expect(slotInMode(2, 'node')).toBe(true);
+  });
+});
+
+describe('paymentInMode', () => {
+  it('builds fee bumps and news posts only in node mode', () => {
+    for (const payment of ['feeBump', 'news'] as const) {
+      expect(paymentInMode(payment, 'node')).toBe(true);
+      expect(paymentInMode(payment, 'public')).toBe(false);
+    }
   });
 });
