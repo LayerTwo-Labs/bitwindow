@@ -131,6 +131,7 @@ export function TransactionDiagram({ tx }: { tx: DecodeTransactionResponse }) {
         <svg
           role="img"
           aria-label="Transaction diagram"
+          className="overflow-visible"
           width={width}
           height={height}
           onPointerMove={move}
