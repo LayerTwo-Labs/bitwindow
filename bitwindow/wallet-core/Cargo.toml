@@ -28,6 +28,10 @@ thiserror = "2.0.11"
 wasm-bindgen = "=0.2.131"
 zeroize = "1.8"
 
+[dependencies.coinshift_types]
+git = "https://github.com/LayerTwo-Labs/coinshift-rs"
+rev = "a9c98fd167b6c1bf53c26e10651a3546956db881"
+
 [dependencies.thunder_types]
 git = "https://github.com/clankerino/thunder-rust"
 rev = "25b03cc3c8d9c38c7b690fba930c328ae4e29fe4"

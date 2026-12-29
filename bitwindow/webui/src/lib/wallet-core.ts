@@ -419,3 +419,160 @@ export function truthcoinAmplifyBeta(
 ): Uint8Array {
   return withFunds(() => wasm.truthcoinAmplifyBeta(walletSeed, utxos, amplify));
 }
+
+/** A Coinshift output of the wallet. Coinshift has the outpoint kinds of Thunder. */
+export interface CoinshiftUtxo {
+  outpoint: ThunderOutPoint;
+  /** 20 address bytes. */
+  address: Uint8Array;
+  /** With `withdrawal`, the payout and the mainchain fee. */
+  valueSats: bigint;
+  /** Position of `address` in `WalletView.coinshiftAddresses`. */
+  addressIndex: number;
+  withdrawal?: UtxoWithdrawal;
+  /** Set for a SwapPending output. Only a claim or a cancel of its swap can spend it. */
+  swapId?: Uint8Array;
+}
+
+/** A SwapPending output of a swap, read from the chain. */
+export interface CoinshiftEscrowUtxo {
+  outpoint: ThunderOutPoint;
+  /** 20 address bytes of the swap creator. */
+  address: Uint8Array;
+  valueSats: bigint;
+  /** 32 bytes. */
+  swapId: Uint8Array;
+}
+
+export type CoinshiftRecipient = ThunderRecipient;
+
+export type CoinshiftWithdrawal = ThunderWithdrawal;
+
+/** An open swap: the filler pays `l1AmountSats` to `l1RecipientAddress` and gets `l2AmountSats` ECX. */
+export interface CoinshiftSwapCreate {
+  /** L1 address on the wallet network. */
+  l1RecipientAddress: string;
+  l1AmountSats: bigint;
+  l2AmountSats: bigint;
+  /** Unset for the parent chain default. */
+  requiredConfirmations?: number;
+  feeSats: bigint;
+  changeAddress: Uint8Array;
+}
+
+export interface CoinshiftCreatedSwap {
+  /** 32 bytes. */
+  swapId: Uint8Array;
+  /** JSON bytes of the `submit_transaction` argument. */
+  transaction: Uint8Array;
+}
+
+/** A reservation of an open swap for `claimer`. An input must belong to `claimer`. */
+export interface CoinshiftSwapAccept {
+  swapId: Uint8Array;
+  /** 20 address bytes. */
+  claimer: Uint8Array;
+  feeSats: bigint;
+  changeAddress: Uint8Array;
+}
+
+/** A claim of the escrow of a swap, with the proof of the L1 payment. */
+export interface CoinshiftSwapClaim {
+  swapId: Uint8Array;
+  /** 20 address bytes that the L1 payment commits to. It receives the escrow. */
+  claimer: Uint8Array;
+  /** Position of `claimer` in `WalletView.coinshiftAddresses`. */
+  claimerAddressIndex: number;
+  /** Consensus-encoded MerkleBlock, as `gettxoutproof` returns it. */
+  merkleBlock: Uint8Array;
+  /** Consensus-encoded L1 payment. */
+  rawTx: Uint8Array;
+}
+
+/** 20-byte addresses at positions `start..start + count` of `WalletView.coinshiftAddresses`. */
+export function coinshiftAddresses(walletSeed: Uint8Array, start: number, count: number): Uint8Array[] {
+  return wasm.coinshiftAddresses(walletSeed, start, count);
+}
+
+/** Deposit form `s15_<base58>_<checksum>` of a Coinshift address. */
+export function coinshiftDepositAddress(address: Uint8Array): string {
+  return wasm.coinshiftDepositAddress(address);
+}
+
+/** Address bytes of a base58 or deposit-form Coinshift address. Throws on a bad checksum. */
+export function parseCoinshiftAddress(address: string): Uint8Array {
+  return wasm.parseCoinshiftAddress(address);
+}
+
+/** Data of the OP_RETURN output that an L1 payment needs to claim `swapId` for `claimer`. */
+export function coinshiftPaymentCommitment(swapId: Uint8Array, claimer: Uint8Array): Uint8Array {
+  return wasm.coinshiftPaymentCommitment(swapId, claimer);
+}
+
+/** Signed transfer, as the JSON bytes of the `submit_transaction` argument. */
+export function coinshiftTransfer(
+  walletSeed: Uint8Array,
+  utxos: CoinshiftUtxo[],
+  recipients: CoinshiftRecipient[],
+  feeSats: bigint,
+  changeAddress: Uint8Array,
+): Uint8Array {
+  return withFunds(() => wasm.coinshiftTransfer(walletSeed, utxos, recipients, feeSats, changeAddress));
+}
+
+/** Signed withdrawal to an L1 address on `network`, as the JSON bytes of the `submit_transaction` argument. */
+export function coinshiftWithdrawal(
+  walletSeed: Uint8Array,
+  network: WalletNetwork,
+  utxos: CoinshiftUtxo[],
+  withdrawal: CoinshiftWithdrawal,
+): Uint8Array {
+  return withFunds(() => wasm.coinshiftWithdrawal(walletSeed, network, utxos, withdrawal));
+}
+
+/** Signed open swap. The swap creator is the address of the first utxo. */
+export function coinshiftSwapCreate(
+  walletSeed: Uint8Array,
+  network: WalletNetwork,
+  utxos: CoinshiftUtxo[],
+  swap: CoinshiftSwapCreate,
+): CoinshiftCreatedSwap {
+  return withFunds(() => wasm.coinshiftSwapCreate(walletSeed, network, utxos, swap));
+}
+
+/** Signed reservation, as the JSON bytes of the `submit_transaction` argument. */
+export function coinshiftSwapAccept(
+  walletSeed: Uint8Array,
+  utxos: CoinshiftUtxo[],
+  accept: CoinshiftSwapAccept,
+): Uint8Array {
+  return withFunds(() => wasm.coinshiftSwapAccept(walletSeed, utxos, accept));
+}
+
+/** Signed claim that pays all of `escrow` to the claimer, as the JSON bytes of the `submit_transaction` argument. */
+export function coinshiftSwapClaim(
+  walletSeed: Uint8Array,
+  escrow: CoinshiftEscrowUtxo[],
+  claim: CoinshiftSwapClaim,
+): Uint8Array {
+  return wasm.coinshiftSwapClaim(walletSeed, escrow, claim);
+}
+
+/** A cancel of an open swap that nobody reserved. It takes all of the escrow back. */
+export interface CoinshiftSwapCancel {
+  swapId: Uint8Array;
+  /** Position of the swap creator in `WalletView.coinshiftAddresses`. */
+  creatorAddressIndex: number;
+  feeSats: bigint;
+  /** 20 address bytes. Receives the escrow less the fee. */
+  refundAddress: Uint8Array;
+}
+
+/** Signed cancel, as the JSON bytes of the `submit_transaction` argument. `escrow` must hold each SwapPending output of the swap. */
+export function coinshiftSwapCancel(
+  walletSeed: Uint8Array,
+  escrow: CoinshiftEscrowUtxo[],
+  cancel: CoinshiftSwapCancel,
+): Uint8Array {
+  return withFunds(() => wasm.coinshiftSwapCancel(walletSeed, escrow, cancel));
+}

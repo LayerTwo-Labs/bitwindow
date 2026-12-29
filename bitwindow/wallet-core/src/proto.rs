@@ -24,6 +24,8 @@ pub struct WalletView {
     pub thunder_addresses: Vec<Vec<u8>>,
     #[prost(message, optional, tag = "6")]
     pub created_at: Option<prost_types::Timestamp>,
+    #[prost(bytes = "vec", repeated, tag = "9")]
+    pub coinshift_addresses: Vec<Vec<u8>>,
 }
 
 #[derive(Clone, PartialEq, prost::Message)]

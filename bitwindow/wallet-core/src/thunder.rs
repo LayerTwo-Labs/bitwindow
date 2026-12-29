@@ -35,7 +35,7 @@ pub fn parse_address_bytes(bytes: &[u8]) -> Result<Address, Error> {
     Ok(Address(bytes))
 }
 
-fn hash32(field: &'static str, bytes: &[u8]) -> Result<[u8; 32], Error> {
+pub(crate) fn hash32(field: &'static str, bytes: &[u8]) -> Result<[u8; 32], Error> {
     bytes.try_into().map_err(|_| Error::HashLength {
         field,
         len: bytes.len(),
