@@ -17,6 +17,9 @@ import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import { depositTxid, thunderOutputMature } from '@/lib/wallet/thunder-maturity';
+import { truthcoinDepositTxid, truthcoinOutputMature } from '@/lib/wallet/truthcoin-maturity';
+import { type PowNonce, workerPowNonce } from '@/lib/wallet/truthcoin-pow';
+import { splitSigned, tradePrevBlockHash, txInputCount, txValueOutputs } from '@/lib/wallet/truthcoin-tx';
 import {
   type BrowserWalletApi,
   type ChainCoin,
@@ -26,6 +29,9 @@ import {
   type L1SendPreview,
   type L1SendRequest,
   type SendPreview,
+  type TruthcoinBallotRequest,
+  type TruthcoinSealed,
+  type TruthcoinTradeRequest,
   type WalletBalance,
   type WalletDeposit,
   type WalletListener,
@@ -43,31 +49,55 @@ import {
   loadWalletCore,
   parseDeposit,
   parseThunderAddress,
+  parseTruthcoinAddress,
   signL1,
   signMessage,
   type ThunderOutPoint,
   type ThunderUtxo,
+  type TruthcoinBallot,
+  type TruthcoinOutPoint,
+  type TruthcoinUtxo,
   thunderDepositAddress,
   thunderTransfer,
   thunderWithdrawal,
+  truthcoinAmplifyBeta,
+  truthcoinDepositAddress,
+  truthcoinRevealBallot,
+  truthcoinSealBallot,
+  truthcoinTrade,
+  truthcoinTransfer,
+  truthcoinTransferVotecoin,
+  truthcoinWithdrawal,
   type WalletNetwork,
 } from '@/lib/wallet-core';
 
 /** Unused addresses the wallet watches after the last used one, on each branch. */
 export const gapLimit = 20;
 
-type Branch = 'receive' | 'change' | 'thunder';
-const branches: Branch[] = ['receive', 'change', 'thunder'];
+type Branch = 'receive' | 'change' | 'thunder' | 'truthcoin';
+const branches: Branch[] = ['receive', 'change', 'thunder', 'truthcoin'];
+
+/** The Truthcoin key index of the voter address. Receive and change addresses start after it. */
+const truthcoinVoterIndex = 0;
+
+/** The least Truthcoin fee rate, in sat per byte. */
+const truthcoinFeeRate = 1n;
 
 interface WalletAddress {
   branch: Branch;
   index: number;
-  /** L1 scriptPubKey or the 20 Thunder address bytes. */
+  /** L1 scriptPubKey or the 20 sidechain address bytes. */
   value: Uint8Array;
   text: string;
 }
 
-const chainOf = (branch: Branch) => (branch === 'thunder' ? Chain.THUNDER : Chain.L1);
+const branchChains: Record<Branch, Chain> = {
+  receive: Chain.L1,
+  change: Chain.L1,
+  thunder: Chain.THUNDER,
+  truthcoin: Chain.TRUTHCOIN,
+};
+const chainOf = (branch: Branch) => branchChains[branch];
 const chainId = (chain: Chain): ChainId => (chain === Chain.THUNDER ? 'thunder' : 'l1');
 const toChain = (chain: ChainId) => (chain === 'thunder' ? Chain.THUNDER : Chain.L1);
 const addressKey = (chain: Chain, value: Uint8Array) => `${chain}:${toHex(value)}`;
@@ -82,6 +112,32 @@ export function txidHex(chain: Chain, txid: Uint8Array): string {
 export function thunderAddressText(address: Uint8Array): string {
   // The deposit form is s<slot>_<base58>_<checksum>.
   return thunderDepositAddress(address).split('_')[1];
+}
+
+/** The base58 form of 20 Truthcoin address bytes. */
+export function truthcoinAddressText(address: Uint8Array): string {
+  // The deposit form is s<slot>_<base58>_<checksum>.
+  return truthcoinDepositAddress(address).split('_')[1];
+}
+
+function truthcoinOutPoint(utxo: Utxo): TruthcoinOutPoint {
+  const kind = utxo.truthcoinOutpoint?.kind;
+  switch (kind?.case) {
+    case 'regular':
+      return { regular: { txid: kind.value.txid, vout: kind.value.vout } };
+    case 'coinbase':
+      return { coinbase: { txid: kind.value.txid, vout: kind.value.vout } };
+    case 'deposit':
+      return { deposit: { txid: kind.value.txid, vout: kind.value.vout } };
+    case 'payout':
+      return { payout: { hash: kind.value.hash, vout: kind.value.vout } };
+    case 'unsuccessfulWithdrawal':
+      return {
+        unsuccessfulWithdrawal: { m6id: kind.value.m6id, height: kind.value.height, vout: kind.value.vout },
+      };
+    default:
+      throw new Error('a Truthcoin output has no outpoint');
+  }
 }
 
 const coinOrigins: Record<NonNullable<NonNullable<Utxo['thunderOutpoint']>['kind']['case']>, CoinOrigin> = {
@@ -178,6 +234,16 @@ export interface BrowserWalletOptions {
   transport: Transport;
   /** The wait before the wallet opens the Watch stream again after an error. */
   reconnectMs?: number;
+  /** Default: a search in a Web Worker. */
+  powNonce?: PowNonce;
+  /** The seal change outputs that a signed reveal spends. Coin selection takes them last. */
+  revealHolds?: () => RevealHold[];
+}
+
+/** The change of seal `sealTxid` at the voter key, which a signed reveal spends. */
+export interface RevealHold {
+  sealTxid: Uint8Array;
+  voterKeyIndex: number;
 }
 
 /** A vault wallet of public mode. Keys stay in the browser; the server sees addresses and signed transactions. */
@@ -186,9 +252,10 @@ export class BrowserWallet implements BrowserWalletApi {
   private readonly chain;
   private readonly drivechain;
   private readonly watcher;
-  private readonly wallet: VaultWallet;
-  private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0 };
-  private readonly addresses: Record<Branch, WalletAddress[]> = { receive: [], change: [], thunder: [] };
+  private readonly read;
+  private wallet: VaultWallet;
+  private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0, truthcoin: 0 };
+  private readonly addresses: Record<Branch, WalletAddress[]> = { receive: [], change: [], thunder: [], truthcoin: [] };
   private readonly byKey = new Map<string, WalletAddress>();
   private readonly listeners = new Set<WalletListener>();
   private chains = new Map<Chain, ChainState>();
@@ -199,11 +266,14 @@ export class BrowserWallet implements BrowserWalletApi {
   private readonly depositHeights = new Map<string, number | null>();
   private pending: LocalSend[] = [];
   private closed = false;
+  /** True while the wallet reopens the Watch stream with new addresses. */
+  private reopening = false;
   private abort: AbortController | undefined;
 
   private constructor(private readonly options: BrowserWalletOptions) {
     this.chain = createClient(ChainService, options.transport);
-    this.drivechain = publicReadClient(options.transport).drivechain;
+    this.read = publicReadClient(options.transport);
+    this.drivechain = this.read.drivechain;
     this.watcher = createClient(WatchService, options.transport);
     this.wallet = options.wallet;
   }
@@ -253,6 +323,126 @@ export class BrowserWallet implements BrowserWalletApi {
 
   thunderAddresses(): string[] {
     return this.addresses.thunder.slice(0, this.counts.thunder).map((a) => a.text);
+  }
+
+  truthcoinAddresses(): string[] {
+    return this.addresses.truthcoin.slice(0, this.counts.truthcoin).map((a) => a.text);
+  }
+
+  truthcoinKeyIndex(address: string): number | undefined {
+    return this.addresses.truthcoin.find((a) => a.text === address)?.index;
+  }
+
+  async truthcoinVoterAddress(): Promise<string> {
+    await this.ensureTruthcoin();
+    return this.addresses.truthcoin[truthcoinVoterIndex].text;
+  }
+
+  async truthcoinReceiveAddress(): Promise<string> {
+    await this.ensureTruthcoin();
+    return this.firstUnused('truthcoin').text;
+  }
+
+  async truthcoinBalance(): Promise<WalletBalance> {
+    return this.chainBalance(Chain.TRUTHCOIN, await this.truthcoinMature());
+  }
+
+  async truthcoinSend(to: string, amountSats: bigint, feeRate = truthcoinFeeRate): Promise<string> {
+    const recipient = parseTruthcoinAddress(to);
+    return this.signTruthcoin((seed, coins, change) =>
+      truthcoinTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], feeRate, change),
+    );
+  }
+
+  async truthcoinWithdraw(l1Address: string, amountSats: bigint, mainchainFeeSats: bigint, feeRate = truthcoinFeeRate): Promise<string> {
+    return this.signTruthcoin((seed, coins, changeAddress) =>
+      truthcoinWithdrawal(seed, this.network, coins, { mainchainAddress: l1Address, amountSats, mainchainFeeSats, feeRate, changeAddress }),
+    );
+  }
+
+  async truthcoinTrade(request: TruthcoinTradeRequest): Promise<string> {
+    await this.ensureTruthcoin();
+    const coins = await this.truthcoinCoins();
+    const seller = request.seller === undefined ? undefined : this.truthcoinAddress(request.seller);
+    if (seller === undefined && coins.coins.length === 0) {
+      throw new InsufficientFunds(request.maxCostSats, 0n);
+    }
+    const { count } = await this.read.truthcoin.getBlockCount({});
+    const trader = seller ?? this.ownAddressOf(coins.coins[0].address);
+    const trade = {
+      marketId: fromHex(request.marketId),
+      legs: [{ outcomeIndex: request.outcomeIndex, shares: request.shares }],
+      trader: trader.value,
+      maxCost: request.maxCostSats,
+      prevBlockHash: tradePrevBlockHash(this.chains.get(Chain.TRUTHCOIN)?.tip, Number(count)),
+    };
+    const txPowNonce = request.pow ? await (this.options.powNonce ?? workerPowNonce)(trade, request.pow) : undefined;
+    return this.signTruthcoin(
+      (seed, utxos) => truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index),
+      coins,
+    );
+  }
+
+  async truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed> {
+    await this.ensureTruthcoin();
+    const voter = this.truthcoinAddress(request.voter ?? this.addresses.truthcoin[truthcoinVoterIndex].text);
+    const ballot: TruthcoinBallot = { voterKeyIndex: voter.index, votingPeriod: request.votingPeriod, votes: request.votes };
+    const coins = await this.truthcoinCoins();
+    return this.options.seeds.withSeed(this.wallet.id, async (seed) => {
+      const sealed = splitSigned(truthcoinSealBallot(seed, coins.coins, ballot, truthcoinFeeRate), 'salt');
+      await keep(sealed.value);
+      const txid = await this.broadcastTruthcoin(sealed.transaction, coins.keys);
+      const change = txValueOutputs(sealed.transaction).find((o) => o.address === voter.text);
+      let revealTx: Uint8Array | undefined;
+      if (change !== undefined) {
+        const utxo: TruthcoinUtxo = {
+          outpoint: { regular: { txid: fromHex(txid), vout: change.vout } },
+          address: voter.value,
+          valueSats: change.valueSats,
+          keyIndex: voter.index,
+        };
+        try {
+          revealTx = truthcoinRevealBallot(seed, [utxo], ballot, sealed.value, truthcoinFeeRate);
+        } catch (err) {
+          if (!(err instanceof InsufficientFunds)) {
+            throw err;
+          }
+        }
+      }
+      return { txid, ballot, salt: sealed.value, revealTx };
+    });
+  }
+
+  async truthcoinRevealBallot(ballot: TruthcoinBallot, salt: Uint8Array): Promise<string> {
+    return this.signTruthcoin((seed, coins) => truthcoinRevealBallot(seed, coins, ballot, salt, truthcoinFeeRate));
+  }
+
+  async truthcoinBroadcast(raw: Uint8Array): Promise<string> {
+    return this.broadcastTruthcoin(raw, []);
+  }
+
+  async truthcoinTransferVotecoin(dest: string, amount: bigint, sender?: string): Promise<string> {
+    await this.ensureTruthcoin();
+    const from = this.truthcoinAddress(sender ?? this.addresses.truthcoin[truthcoinVoterIndex].text);
+    const to = parseTruthcoinAddress(dest);
+    return this.signTruthcoin((seed, coins) =>
+      truthcoinTransferVotecoin(seed, coins, { senderKeyIndex: from.index, dest: to, amount }, truthcoinFeeRate),
+    );
+  }
+
+  async truthcoinAmplifyBeta(marketId: string, amountSats: bigint, marketAuthor: string): Promise<string> {
+    await this.ensureTruthcoin();
+    const author = this.truthcoinAddress(marketAuthor);
+    const { coins, keys } = await this.truthcoinCoins();
+    const order = coins.map((_, i) => i).sort((a, b) => Number(coins[a].keyIndex !== author.index) - Number(coins[b].keyIndex !== author.index));
+    return this.signTruthcoin(
+      (seed, utxos) => truthcoinAmplifyBeta(seed, utxos, { marketId: fromHex(marketId), amountSats, marketAuthor: author.value }),
+      { coins: order.map((i) => coins[i]), keys: order.map((i) => keys[i]) },
+    );
+  }
+
+  truthcoinTip(): { height: number; hash: Uint8Array } | undefined {
+    return this.chains.get(Chain.TRUTHCOIN)?.tip;
   }
 
   async feeRate(targetBlocks = defaultFeeTarget): Promise<number> {
@@ -322,12 +512,15 @@ export class BrowserWallet implements BrowserWalletApi {
    */
   async balance(chain: ChainId): Promise<WalletBalance> {
     const c = toChain(chain);
+    return this.chainBalance(c, c === Chain.THUNDER ? await this.thunderMature() : () => true);
+  }
+
+  private chainBalance(c: Chain, mature: (u: Utxo) => boolean): WalletBalance {
     const spent = this.locallySpent(c);
     const own = new Set([
       ...(this.chains.get(c)?.utxos ?? []).filter((u) => u.spentTxid.length > 0).map((u) => toHex(u.spentTxid)),
       ...this.pending.filter((p) => p.chain === c).map((p) => toHex(p.txid)),
     ]);
-    const mature = c === Chain.THUNDER ? await this.thunderMature() : () => true;
     let confirmedSats = 0n;
     let pendingSats = 0n;
     let maturingSats = 0n;
@@ -472,7 +665,7 @@ export class BrowserWallet implements BrowserWalletApi {
           lastUsed = i;
         }
       }
-      const max = branch === 'thunder' ? this.wallet.view.thunderAddresses.length : Number.POSITIVE_INFINITY;
+      const max = this.viewAddresses(branch)?.length ?? Number.POSITIVE_INFINITY;
       const want = Math.min(max, lastUsed + 1 + gapLimit);
       if (want > this.counts[branch]) {
         this.derive(branch, want);
@@ -489,11 +682,11 @@ export class BrowserWallet implements BrowserWalletApi {
     if (count <= start) {
       return;
     }
+    const fixed = this.viewAddresses(branch);
+    const text = branch === 'truthcoin' ? truthcoinAddressText : thunderAddressText;
     const made: WalletAddress[] =
-      branch === 'thunder'
-        ? this.wallet.view.thunderAddresses
-            .slice(start, count)
-            .map((value, i) => ({ branch, index: start + i, value, text: thunderAddressText(value) }))
+      fixed !== undefined
+        ? fixed.slice(start, count).map((value, i) => ({ branch, index: start + i, value, text: text(value) }))
         : l1Addresses(this.wallet.viewBytes, branch === 'change', start, count - start).map((a) => ({
             branch,
             index: a.index,
@@ -504,6 +697,45 @@ export class BrowserWallet implements BrowserWalletApi {
       list.push(a);
       this.byKey.set(addressKey(chainOf(branch), a.value), a);
     }
+  }
+
+  /** The sidechain addresses that the view holds, or undefined for an L1 branch. */
+  private viewAddresses(branch: Branch): Uint8Array[] | undefined {
+    switch (branch) {
+      case 'thunder':
+        return this.wallet.view.thunderAddresses;
+      case 'truthcoin':
+        return this.wallet.view.truthcoinAddresses;
+      default:
+        return undefined;
+    }
+  }
+
+  /** Adds the Truthcoin addresses to a wallet made before them, then watches them. */
+  private async ensureTruthcoin(): Promise<void> {
+    if (this.wallet.view.truthcoinAddresses.length > 0) {
+      return;
+    }
+    this.wallet = await this.options.seeds.addTruthcoinAddresses(this.wallet.id);
+    await this.scan();
+    this.reopening = true;
+    this.abort?.abort();
+  }
+
+  private truthcoinAddress(text: string): WalletAddress {
+    const a = this.addresses.truthcoin.find((t) => t.text === text);
+    if (a === undefined) {
+      throw new Error('the address is not a Truthcoin address of this wallet');
+    }
+    return a;
+  }
+
+  private ownAddressOf(value: Uint8Array): WalletAddress {
+    const a = this.byKey.get(addressKey(Chain.TRUTHCOIN, value));
+    if (a === undefined) {
+      throw new Error('a coin is not at a wallet address');
+    }
+    return a;
   }
 
   private setState(state: WalletState | undefined): void {
@@ -593,6 +825,10 @@ export class BrowserWallet implements BrowserWalletApi {
         if (this.closed) {
           return;
         }
+        if (this.reopening) {
+          this.reopening = false;
+          continue;
+        }
         this.notify(err instanceof Error ? err : new Error(String(err)));
       }
       if (!grew && !this.closed) {
@@ -608,7 +844,7 @@ export class BrowserWallet implements BrowserWalletApi {
     );
     const found = this.addresses[branch]
       .slice(0, this.counts[branch])
-      .find((a) => !this.used.has(addressKey(chain, a.value)) && !changed.has(addressKey(chain, a.value)));
+      .find((a) => !(branch === 'truthcoin' && a.index === truthcoinVoterIndex) && !this.used.has(addressKey(chain, a.value)) && !changed.has(addressKey(chain, a.value)));
     if (found === undefined) {
       throw new Error(`the wallet has no unused ${branch} address`);
     }
@@ -678,7 +914,13 @@ export class BrowserWallet implements BrowserWalletApi {
 
   /** Whether Thunder lets the next block spend a Thunder output. Reads the heights of new deposits from the drivechain activity. */
   private async thunderMature(): Promise<(u: Utxo) => boolean> {
-    const deposits = (this.chains.get(Chain.THUNDER)?.utxos ?? []).map(depositTxid);
+    await this.loadDepositHeights((this.chains.get(Chain.THUNDER)?.utxos ?? []).map(depositTxid));
+    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder'), depositHeights: this.depositHeights };
+    return (u) => thunderOutputMature(u, heights);
+  }
+
+  /** Reads the L1 heights of new deposits from the drivechain activity. */
+  private async loadDepositHeights(deposits: (string | undefined)[]): Promise<void> {
     if (deposits.some((txid) => txid !== undefined && !this.depositHeights.has(txid))) {
       const activity = await this.drivechain.listDrivechainActivity({});
       for (const e of activity.events) {
@@ -692,8 +934,65 @@ export class BrowserWallet implements BrowserWalletApi {
         }
       }
     }
-    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder'), depositHeights: this.depositHeights };
-    return (u) => thunderOutputMature(u, heights);
+  }
+
+  /** The mature Truthcoin coins, largest first and held reveal coins last. The signer spends them in order until they pay. */
+  private async truthcoinCoins(): Promise<{ coins: TruthcoinUtxo[]; keys: string[] }> {
+    const mature = await this.truthcoinMature();
+    const holds = new Set((this.options.revealHolds?.() ?? []).map((h) => `${toHex(h.sealTxid)}:${h.voterKeyIndex}`));
+    const held = (u: Utxo) => holds.has(`${toHex(u.txid)}:${this.ownAddress(u).index}`);
+    const utxos = this.spendable(Chain.TRUTHCOIN).filter(mature).sort((a, b) =>
+      held(a) !== held(b) ? (held(a) ? 1 : -1) : a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0,
+    );
+    return {
+      coins: utxos.map((u) => {
+        const a = this.ownAddress(u);
+        return {
+          outpoint: truthcoinOutPoint(u),
+          address: a.value,
+          valueSats: u.valueSats,
+          keyIndex: a.index,
+          withdrawal: u.withdrawal && {
+            mainchainAddress: u.withdrawal.mainchainAddress,
+            mainchainFeeSats: u.withdrawal.mainchainFeeSats,
+          },
+        };
+      }),
+      keys: utxos.map((u) => outputKey(Chain.TRUTHCOIN, u.txid, u.vout)),
+    };
+  }
+
+  /** Asks the passkey, signs with the coins, then broadcasts. The change goes to the first unused address. */
+  private async signTruthcoin(
+    sign: (seed: Uint8Array, coins: TruthcoinUtxo[], change: Uint8Array) => Uint8Array,
+    picked?: { coins: TruthcoinUtxo[]; keys: string[] },
+  ): Promise<string> {
+    await this.ensureTruthcoin();
+    const { coins, keys } = picked ?? (await this.truthcoinCoins());
+    const change = this.firstUnused('truthcoin').value;
+    const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) => sign(seed, coins, change));
+    return this.broadcastTruthcoin(raw, keys);
+  }
+
+  /** Broadcasts a signed Truthcoin transaction. The signer spent a prefix of the coins of `keys`. */
+  private broadcastTruthcoin(raw: Uint8Array, keys: string[]): Promise<string> {
+    const owned = txValueOutputs(raw).flatMap((o) => {
+      const a = this.addresses.truthcoin.find((t) => t.text === o.address);
+      return a ? [{ vout: o.vout, valueSats: o.valueSats, address: a.value }] : [];
+    });
+    return this.broadcast(Chain.TRUTHCOIN, raw, keys.slice(0, txInputCount(raw)), owned, 0n);
+  }
+
+  /** Whether Truthcoin lets the next block spend a Truthcoin output. */
+  private async truthcoinMature(): Promise<(u: Utxo) => boolean> {
+    await this.loadDepositHeights((this.chains.get(Chain.TRUTHCOIN)?.utxos ?? []).map(truthcoinDepositTxid));
+    const heights = {
+      network: this.network,
+      l1Tip: this.tipHeight('l1'),
+      truthcoinTip: this.chains.get(Chain.TRUTHCOIN)?.tip?.height ?? 0,
+      depositHeights: this.depositHeights,
+    };
+    return (u) => truthcoinOutputMature(u, heights);
   }
 
   private rate(feeRateSatVb?: number): Promise<number> {
@@ -853,6 +1152,7 @@ export class BrowserWallet implements BrowserWalletApi {
           vout: o.vout,
           valueSats: o.valueSats,
           thunderOutpoint: chain === Chain.THUNDER ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
+          truthcoinOutpoint: chain === Chain.TRUTHCOIN ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
         }),
       ),
       tx: {

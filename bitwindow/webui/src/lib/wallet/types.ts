@@ -1,3 +1,5 @@
+import type { TruthcoinBallot, TruthcoinTxPow, TruthcoinVote } from '@/lib/wallet-core';
+
 export type ChainId = 'l1' | 'thunder';
 
 export interface WalletBalance {
@@ -135,8 +137,62 @@ export interface L1SendPreview {
   outputs: { address?: string; valueSats: bigint; change: boolean }[];
 }
 
+/** A Truthcoin trade of one outcome. */
+export interface TruthcoinTradeRequest {
+  /** Hex. */
+  marketId: string;
+  outcomeIndex: number;
+  /** Positive buys, negative sells. */
+  shares: bigint;
+  /** Most the trade pays, or the least it takes when negative. */
+  maxCostSats: bigint;
+  /** Set when the market asks for a TX-PoW. */
+  pow?: TruthcoinTxPow;
+  /** The wallet address that sells. Unset for a buy. */
+  seller?: string;
+}
+
+export interface TruthcoinBallotRequest {
+  votingPeriod: number;
+  votes: TruthcoinVote[];
+  /** Unset means the voter address. */
+  voter?: string;
+}
+
+/** A sealed ballot after its broadcast. */
+export interface TruthcoinSealed {
+  txid: string;
+  ballot: TruthcoinBallot;
+  salt: Uint8Array;
+  /** The signed reveal that spends the change of the seal. Unset when the seal has no change. */
+  revealTx?: Uint8Array;
+}
+
+/** The Truthcoin wallet of public mode. Truthcoin key index 0 is the voter address. */
+export interface TruthcoinWallet {
+  /** The Truthcoin addresses the wallet watches, the voter address first. */
+  truthcoinAddresses(): string[];
+  truthcoinKeyIndex(address: string): number | undefined;
+  truthcoinVoterAddress(): Promise<string>;
+  truthcoinReceiveAddress(): Promise<string>;
+  truthcoinBalance(): Promise<WalletBalance>;
+  truthcoinTip(): { height: number; hash: Uint8Array } | undefined;
+  /** Each send asks the passkey, signs and broadcasts, and returns the txid. Fee rates are in sat per byte. */
+  truthcoinSend(to: string, amountSats: bigint, feeRate?: bigint): Promise<string>;
+  truthcoinWithdraw(l1Address: string, amountSats: bigint, mainchainFeeSats: bigint, feeRate?: bigint): Promise<string>;
+  truthcoinTrade(request: TruthcoinTradeRequest): Promise<string>;
+  /** Calls `keep` with the salt before the broadcast. */
+  truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed>;
+  truthcoinRevealBallot(ballot: TruthcoinBallot, salt: Uint8Array): Promise<string>;
+  /** Broadcasts a transaction that the wallet signed before. */
+  truthcoinBroadcast(raw: Uint8Array): Promise<string>;
+  truthcoinTransferVotecoin(dest: string, amount: bigint, sender?: string): Promise<string>;
+  /** `marketAuthor` must be a wallet address. */
+  truthcoinAmplifyBeta(marketId: string, amountSats: bigint, marketAuthor: string): Promise<string>;
+}
+
 /** The browser wallet of public mode, with the reads and sends that only it gives. */
-export interface BrowserWalletApi extends WatchedWallet {
+export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   readonly network: string;
   /** The L1 or Thunder tip height the server knows. 0 before the first state. */
   tipHeight(chain: ChainId): number;

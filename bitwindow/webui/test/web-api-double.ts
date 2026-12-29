@@ -2,6 +2,8 @@ import { create, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from '@connectrpc/connect';
 import { type DrivechainEvent, DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
+import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { AuthService, type Session, SessionSchema } from '@/gen/web/v1/auth_pb';
 import {
   type Address,
@@ -193,6 +195,8 @@ export class WebApiDouble {
   /** The protobuf bytes of every request message, from every browser. */
   readonly requests: Uint8Array[] = [];
   readonly broadcasts: { chain: Chain; raw: Uint8Array }[] = [];
+  /** The node refusal text of the next broadcast, if set. */
+  refuseBroadcast: string | undefined;
   readonly watchOpens: Address[][] = [];
   utxos: Utxo[] = [];
   /** Addresses with an output that is gone, as `chain:hex`. */
@@ -208,6 +212,15 @@ export class WebApiDouble {
   /** The addresses of each faucet claim, oldest first. */
   readonly faucetClaims: string[] = [];
   private readonly watchers = new Set<(event: WatchEvent) => void>();
+  /** The node read forward's Truthcoin answers. */
+  readonly truthcoin = {
+    blockCount: 100n,
+    markets: new Map<string, string>(),
+    slotStatusJson: '{"current_period":0}',
+    periods: new Map<number, string>(),
+    votesJson: '[]',
+    votecoin: new Map<string, bigint>(),
+  };
 
   /** Sends an event to every open Watch stream. */
   push(event: WatchEvent): void {
@@ -218,7 +231,7 @@ export class WebApiDouble {
 
   state(addresses: Address[]) {
     const keys = new Set(addresses.map((a) => `${a.chain}:${toHex(a.value)}`));
-    const chains = [Chain.L1, Chain.THUNDER].map((chain) => {
+    const chains = [Chain.L1, Chain.THUNDER, Chain.TRUTHCOIN].map((chain) => {
       const utxos = this.utxos.filter((u) => u.address?.chain === chain && keys.has(`${chain}:${toHex(u.address.value)}`));
       const used = addresses.filter(
         (a) =>
@@ -232,7 +245,7 @@ export class WebApiDouble {
         pendingSats: utxos.filter((u) => u.height === undefined).reduce((s, u) => s + u.valueSats, 0n),
         utxos,
         usedAddresses: used,
-        tip: { height: this.tips.get(chain) ?? 100, hash: new Uint8Array(32) },
+        tip: { height: this.tips.get(chain) ?? 100, hash: new Uint8Array(32).fill(chain) },
       });
     });
     return create(WalletStateSchema, { chains });
@@ -255,6 +268,15 @@ export class WebApiDouble {
         service(DrivechainService, {
           listSidechains: () => ({ sidechains: this.sidechains }),
           listDrivechainActivity: () => ({ events: this.activity }),
+        });
+        service(OrchestratorService, { getMainchainBlockchainInfo: () => ({ chain: 'signet', blocks: 100 }) });
+        service(TruthcoinService, {
+          getBlockCount: () => ({ count: this.truthcoin.blockCount }),
+          marketGet: (req) => ({ marketJson: this.truthcoin.markets.get(req.marketId) ?? '' }),
+          slotStatus: () => ({ statusJson: this.truthcoin.slotStatusJson }),
+          votePeriod: (req) => ({ periodJson: this.truthcoin.periods.get(req.periodId ?? 0) ?? '' }),
+          voteList: () => ({ votesJson: this.truthcoin.votesJson }),
+          votecoinBalance: (req) => ({ votecoinUnits: this.truthcoin.votecoin.get(req.address) ?? 0n }),
         });
         service(FaucetService, {
           getFaucet: () => {
@@ -468,6 +490,11 @@ export class WebApiDouble {
       }),
       broadcast: async (req: { chain: Chain; raw: Uint8Array }) => {
         this.account(browser);
+        if (this.refuseBroadcast !== undefined) {
+          const text = this.refuseBroadcast;
+          this.refuseBroadcast = undefined;
+          throw new ConnectError(`the node refused the transaction: ${text}`, Code.InvalidArgument);
+        }
         this.broadcasts.push({ chain: req.chain, raw: req.raw });
         return { txid: new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(req.raw))) };
       },
