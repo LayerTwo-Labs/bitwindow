@@ -47,10 +47,14 @@ export class NodeWallet implements Wallet {
   async balance(chain: ChainId): Promise<WalletBalance> {
     if (chain === 'thunder') {
       const b = await this.thunder.getBalance({});
-      return { confirmedSats: b.availableSats, pendingSats: b.totalSats - b.availableSats };
+      return { confirmedSats: b.availableSats, pendingSats: b.totalSats - b.availableSats, maturingSats: 0n };
     }
     const b = await this.manager.getBalance({});
-    return { confirmedSats: BigInt(Math.round(b.confirmedSats)), pendingSats: BigInt(Math.round(b.unconfirmedSats)) };
+    return {
+      confirmedSats: BigInt(Math.round(b.confirmedSats)),
+      pendingSats: BigInt(Math.round(b.unconfirmedSats)),
+      maturingSats: BigInt(Math.round(b.immatureSats)),
+    };
   }
 
   async transactions(chain: ChainId): Promise<WalletTx[]> {

@@ -4,6 +4,8 @@ export interface WalletBalance {
   confirmedSats: bigint;
   /** Mempool receives minus mempool spends. Can be negative. */
   pendingSats: bigint;
+  /** Coinbase outputs that cannot be spent yet. Not part of the other two. */
+  maturingSats: bigint;
 }
 
 export interface WalletTx {

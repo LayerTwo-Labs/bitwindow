@@ -27,4 +27,15 @@ describe('node wallet', () => {
     expect(await wallet.depositToSidechain(9, 's9_x', 10_000n)).toBe('ab');
     expect(deposits).toEqual([depositFeeSats(3)]);
   });
+
+  it('reads the maturing coins apart from the balance', async () => {
+    const drivechaind = createRouterTransport(({ service }) => {
+      service(WalletManagerService, {
+        getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w' }),
+        getBalance: () => ({ confirmedSats: 5_000, unconfirmedSats: 200, immatureSats: 625_000_000 }),
+      });
+    });
+    const wallet = await connectNodeWallet({ drivechaind, bitwindowd: drivechaind });
+    expect(await wallet.balance('l1')).toEqual({ confirmedSats: 5_000n, pendingSats: 200n, maturingSats: 625_000_000n });
+  });
 });

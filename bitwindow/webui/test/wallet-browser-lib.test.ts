@@ -127,8 +127,8 @@ describe('browser wallet', () => {
     await fundL1(server, view.viewBytes, 15, 5_000n);
     const wallet = await vault.openWallet(view.id);
     try {
-      expect(await wallet.balance('l1')).toEqual({ confirmedSats: 105_000n, pendingSats: 0n });
-      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 0n, pendingSats: 0n });
+      expect(await wallet.balance('l1')).toEqual({ confirmedSats: 105_000n, pendingSats: 0n, maturingSats: 0n });
+      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n });
       expect(await wallet.receiveAddress('l1')).toBe(l1Addresses(view.viewBytes, false, 1, 1)[0].address);
       expect(await wallet.receiveAddress('thunder')).toBe(thunderAddressText(view.view.thunderAddresses[0]));
       await until(() => server.watchOpens.length === 1);
@@ -161,7 +161,7 @@ describe('browser wallet', () => {
       await until(() => server.watchOpens.length === 2);
       expect(server.watchOpens[1].filter((a) => a.chain === Chain.THUNDER)).toHaveLength(36);
       await until(() => changes.length > 0);
-      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 7_000n, pendingSats: 0n });
+      expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 7_000n, pendingSats: 0n, maturingSats: 0n });
     } finally {
       wallet.close();
     }
