@@ -27,6 +27,7 @@ import { type M4HistoryEntry, M4Service, type M4Vote, type VotePolicy } from '@/
 import { useAppRouter } from '@/lib/app-router';
 import { slotIconName } from '@/lib/chain-icons';
 import { groupThousands, shortId } from '@/lib/format';
+import { withdrawalAdminPath } from '@/lib/nav';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { txidOrder } from '@/lib/sidechain-admin';
@@ -44,7 +45,6 @@ import {
   votePolicyChoices,
 } from '@/lib/withdrawal-admin';
 
-const adminPath = '/sidechains/withdrawal-admin';
 
 function useVotes() {
   const m4 = useBitwindowdClient(M4Service);
@@ -150,9 +150,9 @@ function WithdrawalAdmin() {
     const wasChain = open?.kind === 'chain';
     setOpen(next);
     if (next?.kind === 'chain') {
-      router.replace(`${adminPath}?slot=${next.slot}`);
+      router.replace(`${withdrawalAdminPath}?slot=${next.slot}`);
     } else if (wasChain) {
-      router.replace(adminPath);
+      router.replace(withdrawalAdminPath);
     }
   };
   const titleOf = (slot: number) => slotLabel(slot, slots.data?.get(slot)?.title);

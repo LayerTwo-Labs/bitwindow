@@ -7,6 +7,9 @@ export const morePath = '/more';
 
 export const drivechainPath = '/sidechains';
 
+/** The M4 Explorer and the withdrawal admin of the Drivechain page. */
+export const withdrawalAdminPath = '/sidechains/withdrawal-admin';
+
 export type ShellPage = 'home' | 'activity' | 'more';
 
 export type NavLink = { id: ShellPage; label: string; href: string };
@@ -162,11 +165,11 @@ export function needsWallet(path: string): boolean {
   return walletPages.has(path);
 }
 
-/** The pages that the shell loads ahead in mode: every page and each chain tab of public mode. Node mode has none. */
+/** The pages that the shell loads ahead in mode: every page, the M4 Explorer and each chain tab of public mode. Node mode has none. */
 export function warmPaths(mode: AppMode = appMode): string[] {
   if (mode === 'node') {
     return [];
   }
   const chains = [...publicChains].flatMap((c) => chainPages(c).map((p) => p.href));
-  return [...[...publicPaths].filter((p) => p !== '/chain'), ...chains];
+  return [...[...publicPaths].filter((p) => p !== '/chain'), withdrawalAdminPath, ...chains];
 }

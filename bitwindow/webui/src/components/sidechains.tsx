@@ -49,6 +49,7 @@ import {
 import { shortId } from '@/lib/format';
 import { logsPath } from '@/lib/logs';
 import { slotInMode } from '@/lib/mode';
+import { withdrawalAdminPath } from '@/lib/nav';
 import { useDrivechainActivity } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { keys, useBinaries, useDownloadsStream, useNetwork, useSlots, useSync } from '@/lib/queries';
@@ -69,7 +70,6 @@ import { useMoneyOf } from '@/lib/unit';
 import { slotLabel } from '@/lib/withdrawal-admin';
 
 export const sidechainsPath = '/sidechains';
-const adminPath = '/sidechains/withdrawal-admin';
 
 function useNodeStatus() {
   const binaries = useBinaries();
@@ -271,7 +271,7 @@ function DrivechainPage() {
   const active = [...(slots.data?.values() ?? [])].sort((a, b) => a.slot - b.slot);
   const close = () => setOpen(null);
   const setSlot = (next: number | null) => router.replace(next === null ? sidechainsPath : `${sidechainsPath}?slot=${next}`);
-  const ack = (s: number | null) => router.push(s === null ? adminPath : `${adminPath}?slot=${s}`);
+  const ack = (s: number | null) => router.push(s === null ? withdrawalAdminPath : `${withdrawalAdminPath}?slot=${s}`);
   const openNode = (binary: BinaryStatusMsg, action: NodeActionKind) =>
     setOpen({ kind: 'node', name: binary.name, action, slot: binary.slot });
 
