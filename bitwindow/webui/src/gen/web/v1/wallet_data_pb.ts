@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web/v1/wallet_data.proto.
  */
 export const file_web_v1_wallet_data: GenFile = /*@__PURE__*/
-  fileDesc("Chh3ZWIvdjEvd2FsbGV0X2RhdGEucHJvdG8SBndlYi52MSKxAQoKV2FsbGV0VmlldxIMCgRuYW1lGAEgASgJEiAKBGtpbmQYAiABKA4yEi53ZWIudjEuV2FsbGV0S2luZBIPCgduZXR3b3JrGAMgASgJEhcKD2wxX2FjY291bnRfeHB1YhgEIAEoCRIZChF0aHVuZGVyX2FkZHJlc3NlcxgFIAMoDBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIyCgpXYWxsZXRTZWVkEhAKCG1uZW1vbmljGAEgASgJEhIKCnBhc3NwaHJhc2UYAiABKAkqWwoKV2FsbGV0S2luZBIbChdXQUxMRVRfS0lORF9VTlNQRUNJRklFRBAAEhQKEFdBTExFVF9LSU5EX0tFWVMQARIaChZXQUxMRVRfS0lORF9XQVRDSF9PTkxZEAJiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chh3ZWIvdjEvd2FsbGV0X2RhdGEucHJvdG8SBndlYi52MSLOAQoKV2FsbGV0VmlldxIMCgRuYW1lGAEgASgJEiAKBGtpbmQYAiABKA4yEi53ZWIudjEuV2FsbGV0S2luZBIPCgduZXR3b3JrGAMgASgJEhcKD2wxX2FjY291bnRfeHB1YhgEIAEoCRIZChF0aHVuZGVyX2FkZHJlc3NlcxgFIAMoDBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChN0cnV0aGNvaW5fYWRkcmVzc2VzGAcgAygMIjIKCldhbGxldFNlZWQSEAoIbW5lbW9uaWMYASABKAkSEgoKcGFzc3BocmFzZRgCIAEoCSpbCgpXYWxsZXRLaW5kEhsKF1dBTExFVF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQV0FMTEVUX0tJTkRfS0VZUxABEhoKFldBTExFVF9LSU5EX1dBVENIX09OTFkQAmIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * Encrypted with the view key into Wallet.view_ciphertext.
@@ -55,6 +55,13 @@ export type WalletView = Message<"web.v1.WalletView"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 6;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * Truthcoin addresses, 20 bytes each, made while the seed was open.
+   *
+   * @generated from field: repeated bytes truthcoin_addresses = 7;
+   */
+  truthcoinAddresses: Uint8Array[];
 };
 
 /**

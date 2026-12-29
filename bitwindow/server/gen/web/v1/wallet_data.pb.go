@@ -83,8 +83,10 @@ type WalletView struct {
 	// Thunder addresses, 20 bytes each, made while the seed was open.
 	ThunderAddresses [][]byte               `protobuf:"bytes,5,rep,name=thunder_addresses,json=thunderAddresses,proto3" json:"thunder_addresses,omitempty"`
 	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Truthcoin addresses, 20 bytes each, made while the seed was open.
+	TruthcoinAddresses [][]byte `protobuf:"bytes,7,rep,name=truthcoin_addresses,json=truthcoinAddresses,proto3" json:"truthcoin_addresses,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *WalletView) Reset() {
@@ -159,6 +161,13 @@ func (x *WalletView) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *WalletView) GetTruthcoinAddresses() [][]byte {
+	if x != nil {
+		return x.TruthcoinAddresses
+	}
+	return nil
+}
+
 // Encrypted with the seed key into Wallet.seed_ciphertext.
 type WalletSeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -218,7 +227,7 @@ var File_web_v1_wallet_data_proto protoreflect.FileDescriptor
 
 const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\n" +
-	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf2\x01\n" +
+	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa3\x02\n" +
 	"\n" +
 	"WalletView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
@@ -227,7 +236,8 @@ const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\x0fl1_account_xpub\x18\x04 \x01(\tR\rl1AccountXpub\x12+\n" +
 	"\x11thunder_addresses\x18\x05 \x03(\fR\x10thunderAddresses\x129\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"H\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12/\n" +
+	"\x13truthcoin_addresses\x18\a \x03(\fR\x12truthcoinAddresses\"H\n" +
 	"\n" +
 	"WalletSeed\x12\x1a\n" +
 	"\bmnemonic\x18\x01 \x01(\tR\bmnemonic\x12\x1e\n" +

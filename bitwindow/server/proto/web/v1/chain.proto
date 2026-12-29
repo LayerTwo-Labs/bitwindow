@@ -21,6 +21,7 @@ enum Chain {
   CHAIN_UNSPECIFIED = 0;
   CHAIN_L1 = 1;
   CHAIN_THUNDER = 2;
+  CHAIN_TRUTHCOIN = 3;
 }
 
 message Address {
@@ -28,7 +29,7 @@ message Address {
     defined_only: true
     not_in: [0]
   }];
-  // L1: the scriptPubKey. Thunder: the 20 address bytes.
+  // L1: the scriptPubKey. Thunder and Truthcoin: the 20 address bytes.
   bytes value = 2 [(buf.validate.field).bytes.min_len = 1];
 }
 
@@ -51,6 +52,8 @@ message Utxo {
   bytes spent_txid = 6;
   // Set for Thunder. A Thunder input spends this outpoint, not txid and vout.
   ThunderOutPoint thunder_outpoint = 7;
+  // Set for Truthcoin. A Truthcoin input spends this outpoint, not txid and vout.
+  TruthcoinOutPoint truthcoin_outpoint = 8;
 }
 
 message ThunderOutPoint {
@@ -74,6 +77,64 @@ message ThunderOutPoint {
     Ref deposit = 3;
     UnsuccessfulWithdrawal unsuccessful_withdrawal = 4;
   }
+}
+
+// The oneof numbers are the borsh tags of the node plus one. A wallet never
+// holds the market fund and listing fee outpoints (tags 3 and 6).
+message TruthcoinOutPoint {
+  message Ref {
+    // Txid in internal byte order.
+    bytes txid = 1;
+    uint32 vout = 2;
+  }
+
+  message Payout {
+    bytes hash = 1;
+    uint32 vout = 2;
+  }
+
+  message UnsuccessfulWithdrawal {
+    bytes m6id = 1;
+    // Truthcoin height where the outputs came back.
+    uint32 height = 2;
+    uint32 vout = 3;
+  }
+
+  reserved 4, 7;
+
+  oneof kind {
+    Ref regular = 1;
+    Ref coinbase = 2;
+    // The L1 deposit outpoint.
+    Ref deposit = 3;
+    // An output that a block made for a market trade, a settlement or a channel.
+    Payout payout = 5;
+    UnsuccessfulWithdrawal unsuccessful_withdrawal = 6;
+  }
+}
+
+// What a Truthcoin history row is.
+enum TruthcoinTxKind {
+  TRUTHCOIN_TX_KIND_UNSPECIFIED = 0;
+  // A transaction with no data.
+  TRUTHCOIN_TX_KIND_TRANSFER = 1;
+  TRUTHCOIN_TX_KIND_CLAIM_DECISION = 2;
+  TRUTHCOIN_TX_KIND_CREATE_MARKET = 3;
+  TRUTHCOIN_TX_KIND_TRADE = 4;
+  TRUTHCOIN_TX_KIND_SUBMIT_BALLOT = 5;
+  TRUTHCOIN_TX_KIND_REVEAL_BALLOT = 6;
+  TRUTHCOIN_TX_KIND_TRANSFER_REPUTATION = 7;
+  TRUTHCOIN_TX_KIND_AMPLIFY_BETA = 8;
+  TRUTHCOIN_TX_KIND_TAKE_OFFER = 9;
+  TRUTHCOIN_TX_KIND_CANCEL_OFFER = 10;
+  TRUTHCOIN_TX_KIND_SEND_SHARES = 11;
+  TRUTHCOIN_TX_KIND_CHANNEL_OPEN = 12;
+  TRUTHCOIN_TX_KIND_CHANNEL_CLOSE = 13;
+  TRUTHCOIN_TX_KIND_CHANNEL_PUNISH = 14;
+  // These rows have no transaction: the txid is the hash of the outpoint.
+  TRUTHCOIN_TX_KIND_DEPOSIT = 15;
+  TRUTHCOIN_TX_KIND_UNSUCCESSFUL_WITHDRAWAL = 16;
+  TRUTHCOIN_TX_KIND_PAYOUT = 17;
 }
 
 message ChainState {
@@ -102,6 +163,10 @@ message WalletTransaction {
   // Received minus sent, for the addresses of the request.
   int64 net_sats = 5;
   uint64 fee_sats = 6;
+  // Set for Truthcoin.
+  TruthcoinTxKind truthcoin_kind = 7;
+  // Truthcoin: a trade that failed its price limit. It spent and made nothing.
+  bool skipped = 8;
 }
 
 message GetWalletStateRequest {
@@ -171,7 +236,8 @@ message BroadcastRequest {
     defined_only: true
     not_in: [0]
   }];
-  // Signed raw transaction.
+  // L1: the signed raw transaction. Thunder and Truthcoin: the JSON of the
+  // authorized transaction.
   bytes raw = 2 [(buf.validate.field).bytes.min_len = 1];
 }
 
