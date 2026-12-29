@@ -13,6 +13,7 @@ import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/
 import { buildChainApi } from '@/lib/chain-api';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { groupThousands, shortId } from '@/lib/format';
+import { publicMode } from '@/lib/mode';
 import { chainWithdrawalsPath } from '@/lib/nav';
 import { keys, useBinaries, useSlots } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
@@ -61,6 +62,7 @@ export function useBundleVotes(slot: number) {
       }
       return { votes, threshold: info.bip300Constants?.withdrawalBundleInclusionThreshold ?? 0 };
     },
+    enabled: !publicMode,
     refetchInterval: 5_000,
   });
 }
