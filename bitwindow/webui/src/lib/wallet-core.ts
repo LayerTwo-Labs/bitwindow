@@ -112,17 +112,30 @@ export function buildL1Send(
   return wasm.buildL1Send(view, utxos, recipients, feeRateSatVb, changeIndex);
 }
 
-/** Unsigned BIP300 deposit: the treasury output, the OP_RETURN with the address, then change. */
+/** The current treasury output (CTIP) of a sidechain. */
+export interface DepositCtip {
+  /** Internal byte order. */
+  txid: Uint8Array;
+  vout: number;
+  /** The raw transaction `txid`. */
+  raw: Uint8Array;
+}
+
+/**
+ * Unsigned BIP300 deposit: the treasury output, the OP_RETURN with the address, then change.
+ * The treasury output uses the OP_DRIVECHAIN opcode of `ctip`. Throws if `ctip` is not a treasury output of `slot`.
+ */
 export function buildDeposit(
   view: Uint8Array,
   utxos: L1Utxo[],
   slot: number,
+  ctip: DepositCtip,
   destination: string,
   amountSats: bigint,
   feeRateSatVb: number,
   changeIndex: number,
 ): L1Built {
-  return wasm.buildDeposit(view, utxos, slot, destination, amountSats, feeRateSatVb, changeIndex);
+  return wasm.buildDeposit(view, utxos, slot, ctip, destination, amountSats, feeRateSatVb, changeIndex);
 }
 
 /** Raw signed transaction. Throws if an input does not match its raw previous transaction in `prevTxs`. */

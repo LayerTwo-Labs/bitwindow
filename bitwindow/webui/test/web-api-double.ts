@@ -1,6 +1,7 @@
 import { create, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from '@connectrpc/connect';
+import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { AuthService, type Session, SessionSchema } from '@/gen/web/v1/auth_pb';
 import {
   type Address,
@@ -168,6 +169,8 @@ export class WebApiDouble {
   readonly usedAddresses = new Set<string>();
   transactions: WalletTransaction[] = [];
   readonly rawTransactions = new Map<string, Uint8Array>();
+  /** The node read forward's `ListSidechains`. */
+  sidechains: ListSidechainsResponse_Sidechain[] = [];
   private readonly watchers = new Set<(event: WatchEvent) => void>();
 
   /** Sends an event to every open Watch stream. */
@@ -213,6 +216,7 @@ export class WebApiDouble {
         service(VaultService, this.vault(browser));
         service(ChainService, this.chain(browser));
         service(WatchService, this.watch(browser));
+        service(DrivechainService, { listSidechains: () => ({ sidechains: this.sidechains }) });
       },
       { transport: { interceptors: [capture] } },
     );

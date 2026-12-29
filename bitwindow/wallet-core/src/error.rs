@@ -8,6 +8,10 @@ pub enum Error {
     AccountKeyNetwork,
     #[error("address range overflows")]
     AddressRange,
+    #[error("CTIP transaction does not match the CTIP txid")]
+    CtipTxid,
+    #[error("CTIP output is not a treasury script")]
+    CtipScript,
     #[error("deposit amount must be positive")]
     DepositAmount,
     #[error("failed to add key paths to the PSBT")]
@@ -28,6 +32,10 @@ pub enum Error {
     Bip32(#[from] bitcoin::bip32::Error),
     #[error("invalid mnemonic")]
     Bip39(#[from] bip39::Error),
+    #[error("CTIP is for slot {got}, the deposit is for slot {want}")]
+    CtipSlot { want: u8, got: u8 },
+    #[error("CTIP output {vout} is out of range, the transaction has {outputs} outputs")]
+    CtipVout { vout: u32, outputs: usize },
     #[error("deposit destination is not valid: {reason}")]
     DepositDestination { reason: String },
     #[error("a payment of {value_sats} sats is below the relay limit of {dust_sats} sats")]

@@ -13,7 +13,7 @@ use thunder_types::{
 
 use crate::{
     Error,
-    deposit::{self, MAX_DESTINATION_LEN},
+    deposit::{self, Ctip, MAX_DESTINATION_LEN, Treasury, TreasuryOpcode},
     keys::{self, Account},
     l1, message,
     network::Network,
@@ -138,13 +138,25 @@ fn mnemonics() -> anyhow::Result<()> {
     Ok(())
 }
 
+const SLOT_9_NOP5: Treasury = Treasury {
+    opcode: TreasuryOpcode::Nop5,
+    slot: 9,
+};
+const SLOT_9_NOP8: Treasury = Treasury {
+    opcode: TreasuryOpcode::Nop8,
+    slot: 9,
+};
+
 /// Vectors from `M8TreasuryScript`, `depositDestination` and `opReturnScript` in sidechain-orchestrator.
 #[test]
 fn deposit_matches_orchestrator() -> anyhow::Result<()> {
-    anyhow::ensure!(deposit::treasury_script(Network::Signet, 9).to_hex_string() == "b7010951");
-    anyhow::ensure!(deposit::treasury_script(Network::Regtest, 9).to_hex_string() == "b4010951");
-    anyhow::ensure!(deposit::treasury_script(Network::ECash, 255).to_hex_string() == "b701ff51");
-
+    anyhow::ensure!(SLOT_9_NOP5.script().to_hex_string() == "b4010951");
+    anyhow::ensure!(SLOT_9_NOP8.script().to_hex_string() == "b7010951");
+    let slot_255 = Treasury {
+        opcode: TreasuryOpcode::Nop8,
+        slot: 255,
+    };
+    anyhow::ensure!(slot_255.script().to_hex_string() == "b701ff51");
     let address = "2oc4iJyBmMLn9max1ceg3Qdjdm1g";
     let op_return = "6a1c326f6334694a79426d4d4c6e396d6178316365673351646a646d3167";
     for destination in [
@@ -154,8 +166,8 @@ fn deposit_matches_orchestrator() -> anyhow::Result<()> {
         format!("s9_{address}_322DDF"),
     ] {
         anyhow::ensure!(deposit::destination(9, &destination)? == address);
-        let outputs = deposit::outputs(Network::Signet, 9, &destination, 1_000)?;
-        anyhow::ensure!(outputs[0].script_pubkey.to_hex_string() == "b7010951");
+        let outputs = deposit::outputs(SLOT_9_NOP5, &destination, 1_000)?;
+        anyhow::ensure!(outputs[0].script_pubkey.to_hex_string() == "b4010951");
         anyhow::ensure!(outputs[0].value.to_sat() == 1_000);
         anyhow::ensure!(outputs[1].script_pubkey.to_hex_string() == op_return);
         anyhow::ensure!(outputs[1].value.to_sat() == 0);
@@ -182,16 +194,123 @@ fn deposit_matches_orchestrator() -> anyhow::Result<()> {
     }
 
     let long = "a".repeat(MAX_DESTINATION_LEN);
-    let outputs = deposit::outputs(Network::Signet, 9, &long, 1_000)?;
+    let outputs = deposit::outputs(SLOT_9_NOP8, &long, 1_000)?;
     anyhow::ensure!(
         outputs[1].script_pubkey.to_hex_string()
             == format!("6a4c50{}", "61".repeat(MAX_DESTINATION_LEN))
     );
     anyhow::ensure!(matches!(
-        deposit::outputs(Network::Signet, 9, address, 0),
+        deposit::outputs(SLOT_9_NOP8, address, 0),
         Err(Error::DepositAmount)
     ));
     Ok(())
+}
+
+/// A CTIP transaction with `script` at output 1.
+fn ctip(script: &[u8]) -> Ctip {
+    let tx = Transaction {
+        version: Version::TWO,
+        lock_time: LockTime::ZERO,
+        input: vec![TxIn {
+            previous_output: OutPoint::new(bitcoin::Txid::from_byte_array([3; 32]), 0),
+            script_sig: ScriptBuf::new(),
+            sequence: Sequence::MAX,
+            witness: Witness::new(),
+        }],
+        output: vec![
+            TxOut {
+                value: Amount::from_sat(1_000),
+                script_pubkey: ScriptBuf::new_op_return([1, 2]),
+            },
+            TxOut {
+                value: Amount::from_sat(500_000),
+                script_pubkey: ScriptBuf::from_bytes(script.to_vec()),
+            },
+        ],
+    };
+    Ctip {
+        txid: tx.compute_txid().to_byte_array().to_vec(),
+        vout: 1,
+        raw: serialize(&tx),
+    }
+}
+
+#[test]
+fn treasury_from_ctip() -> anyhow::Result<()> {
+    for (script, want) in [
+        ([0xb4, 0x01, 9, 0x51], SLOT_9_NOP5),
+        ([0xb7, 0x01, 9, 0x51], SLOT_9_NOP8),
+    ] {
+        let treasury = Treasury::from_ctip(9, &ctip(&script))?;
+        anyhow::ensure!(treasury == want);
+        anyhow::ensure!(treasury.script().as_bytes() == script);
+    }
+
+    for script in [
+        &[0xb5, 0x01, 9, 0x51][..],
+        &[0x61, 0x01, 9, 0x51],
+        &[0xb4, 0x02, 9, 0x51],
+        &[0xb4, 0x01, 9, 0x52],
+        &[0xb4, 0x01, 9],
+        &[0xb4, 0x01, 9, 0x51, 0x51],
+        &[],
+        &hex_bytes("0014751e76e8199196d454941c45d1b3a323f1433bd6"),
+    ] {
+        anyhow::ensure!(Treasury::parse(script).is_none());
+        anyhow::ensure!(matches!(
+            Treasury::from_ctip(9, &ctip(script)),
+            Err(Error::CtipScript)
+        ));
+    }
+
+    let nop5 = ctip(&[0xb4, 0x01, 9, 0x51]);
+    anyhow::ensure!(matches!(
+        Treasury::from_ctip(8, &nop5),
+        Err(Error::CtipSlot { want: 8, got: 9 })
+    ));
+    let other_vout = Ctip {
+        vout: 0,
+        ..ctip(&[0xb4, 0x01, 9, 0x51])
+    };
+    anyhow::ensure!(matches!(
+        Treasury::from_ctip(9, &other_vout),
+        Err(Error::CtipScript)
+    ));
+    let no_vout = Ctip {
+        vout: 2,
+        ..ctip(&[0xb4, 0x01, 9, 0x51])
+    };
+    anyhow::ensure!(matches!(
+        Treasury::from_ctip(9, &no_vout),
+        Err(Error::CtipVout {
+            vout: 2,
+            outputs: 2
+        })
+    ));
+    let other_txid = Ctip {
+        txid: vec![0; 32],
+        ..ctip(&[0xb4, 0x01, 9, 0x51])
+    };
+    anyhow::ensure!(matches!(
+        Treasury::from_ctip(9, &other_txid),
+        Err(Error::CtipTxid)
+    ));
+    let bad_raw = Ctip {
+        raw: vec![1, 2, 3],
+        ..ctip(&[0xb4, 0x01, 9, 0x51])
+    };
+    anyhow::ensure!(matches!(
+        Treasury::from_ctip(9, &bad_raw),
+        Err(Error::RawTx(_))
+    ));
+    Ok(())
+}
+
+fn hex_bytes(hex: &str) -> Vec<u8> {
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect()
 }
 
 /// A transaction that pays `values` to receive addresses 0, 1, ...
@@ -352,26 +471,28 @@ fn sign_l1_checks_prev_txs() -> anyhow::Result<()> {
 fn deposit_signs_with_orchestrator_layout() -> anyhow::Result<()> {
     let account = account(Network::Regtest);
     let funding = funding_tx(&account, &[100_000]);
-    let built = deposit::build(
-        &account,
-        &utxos(&funding),
-        9,
-        "s9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf",
-        40_000,
-        1.0,
-        2,
-    )?;
-    let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
-    let tx = verify_consensus(&raw, &funding)?;
-    anyhow::ensure!(tx.output.len() == 3);
-    anyhow::ensure!(tx.output[0].script_pubkey.to_hex_string() == "b4010951");
-    anyhow::ensure!(tx.output[0].value.to_sat() == 40_000);
-    anyhow::ensure!(
-        tx.output[1].script_pubkey.to_hex_string()
-            == "6a1c326f6334694a79426d4d4c6e396d6178316365673351646a646d3167"
-    );
-    anyhow::ensure!(tx.output[2].script_pubkey == account.address(true, 2)?.script_pubkey());
-    anyhow::ensure!(built.preview.outputs[1].address.is_none());
+    for script in [[0xb4, 0x01, 9, 0x51], [0xb7, 0x01, 9, 0x51]] {
+        let built = deposit::build(
+            &account,
+            &utxos(&funding),
+            Treasury::from_ctip(9, &ctip(&script))?,
+            "s9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf",
+            40_000,
+            1.0,
+            2,
+        )?;
+        let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+        let tx = verify_consensus(&raw, &funding)?;
+        anyhow::ensure!(tx.output.len() == 3);
+        anyhow::ensure!(tx.output[0].script_pubkey.as_bytes() == script);
+        anyhow::ensure!(tx.output[0].value.to_sat() == 40_000);
+        anyhow::ensure!(
+            tx.output[1].script_pubkey.to_hex_string()
+                == "6a1c326f6334694a79426d4d4c6e396d6178316365673351646a646d3167"
+        );
+        anyhow::ensure!(tx.output[2].script_pubkey == account.address(true, 2)?.script_pubkey());
+        anyhow::ensure!(built.preview.outputs[1].address.is_none());
+    }
     Ok(())
 }
 
@@ -434,7 +555,7 @@ fn l1_lock_time_matches_node_wallet() -> anyhow::Result<()> {
         let deposit = deposit::build(
             &account,
             &utxos(&funding),
-            9,
+            SLOT_9_NOP5,
             "2oc4iJyBmMLn9max1ceg3Qdjdm1g",
             40_000,
             1.0,
