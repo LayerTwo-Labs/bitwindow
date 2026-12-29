@@ -37,6 +37,7 @@ inputs:
       - ../server/proto/bitdrive/v1/bitdrive.proto
       - ../server/proto/notification/v1/notification.proto
       - ../server/proto/web/v1/auth.proto
+      - ../server/proto/web/v1/bmm.proto
       - ../server/proto/web/v1/chain.proto
       - ../server/proto/web/v1/faucet.proto
       - ../server/proto/web/v1/user_data.proto
