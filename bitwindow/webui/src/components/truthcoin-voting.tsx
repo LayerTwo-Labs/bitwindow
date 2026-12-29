@@ -26,6 +26,7 @@ import { useNotifyTx } from '@/components/notifications';
 import { useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { copyText, Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { truthcoinFeatureInMode } from '@/lib/mode';
 import { useNow } from '@/lib/network-queries';
 import { notifications } from '@/lib/notifications';
 import { usePhone } from '@/lib/phone';
@@ -513,7 +514,7 @@ export function Voting() {
       </ListCard>
       <Card title="Other Actions">
         <Row icon="arrowUp" title="Send Votecoin" onClick={() => setPanel({ kind: 'send' })} />
-        <Row icon="scale" title="Vote Simulator" onClick={() => openPage('simulator')} />
+        {truthcoinFeatureInMode('simulator') && <Row icon="scale" title="Vote Simulator" onClick={() => openPage('simulator')} />}
       </Card>
     </ToolPage>
   );

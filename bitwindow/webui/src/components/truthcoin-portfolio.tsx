@@ -11,6 +11,7 @@ import { CoinAmount } from '@/components/modern/unit';
 import { ImportKeyPanel } from '@/components/truthcoin-import-key';
 import { type TradeMode, TradePanel } from '@/components/truthcoin-market';
 import { copyText } from '@/components/ui';
+import { truthcoinFeatureInMode } from '@/lib/mode';
 import {
   type AddressPosition,
   formatCount,
@@ -126,7 +127,9 @@ export function Portfolio() {
       </ListCard>
       <Card title="Other Actions">
         <Row icon="scatterChart" title="Markets" onClick={openMarkets} />
-        <Row icon="key" title="Import Private Key" subtitle={walletText} onClick={() => setPanel({ kind: 'import' })} />
+        {truthcoinFeatureInMode('importKey') && (
+          <Row icon="key" title="Import Private Key" subtitle={walletText} onClick={() => setPanel({ kind: 'import' })} />
+        )}
       </Card>
     </ToolPage>
   );
