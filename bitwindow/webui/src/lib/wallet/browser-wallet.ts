@@ -7,6 +7,7 @@ import {
   ChainService,
   type ChainState,
   type Utxo,
+  UtxoSchema,
   type WalletState,
 } from '@/gen/web/v1/chain_pb';
 import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
@@ -130,6 +131,36 @@ function sum(values: bigint[]): bigint {
   return values.reduce((a, b) => a + b, 0n);
 }
 
+/** The change output of a send: its output index, value and own address bytes. */
+interface LocalChange {
+  vout: number;
+  valueSats: bigint;
+  address: Uint8Array;
+}
+
+/** A transaction that this wallet broadcast and that the server state does not show yet. */
+interface LocalSend {
+  chain: Chain;
+  txid: Uint8Array;
+  /** The outputs it spends, as `outputKey`. */
+  inputs: ReadonlySet<string>;
+  change: Utxo | undefined;
+  tx: WalletTx;
+}
+
+/** True when the server state of the chain of `send` shows it, or shows that it cannot confirm. */
+function serverKnows(send: LocalSend, state: ChainState | undefined): boolean {
+  const txid = toHex(send.txid);
+  const listed = new Map((state?.utxos ?? []).map((u) => [outputKey(send.chain, u.txid, u.vout), u]));
+  if ((state?.utxos ?? []).some((u) => toHex(u.txid) === txid)) {
+    return true;
+  }
+  return [...send.inputs].every((key) => {
+    const u = listed.get(key);
+    return u === undefined || u.spentTxid.length > 0;
+  });
+}
+
 function preview(built: L1Built): SendPreview {
   const outputs = built.preview.outputs;
   const changeSats = sum(outputs.filter((o) => o.change).map((o) => o.valueSats));
@@ -161,8 +192,7 @@ export class BrowserWallet implements BrowserWalletApi {
   private used = new Set<string>();
   /** Raw L1 transactions by display txid. A txid names one transaction, so entries never go stale. */
   private readonly rawTxs = new Map<string, Uint8Array>();
-  /** Outputs this wallet spent in a broadcast that the server state does not show yet. */
-  private sent = new Set<string>();
+  private pending: LocalSend[] = [];
   private closed = false;
   private abort: AbortController | undefined;
 
@@ -192,7 +222,7 @@ export class BrowserWallet implements BrowserWalletApi {
 
   utxos(chain: ChainId): WalletUtxo[] {
     const c = toChain(chain);
-    return (this.chains.get(c)?.utxos ?? []).map((u) => {
+    return this.withLocalChange(c).map((u) => {
       const a = this.ownAddress(u);
       return {
         txid: txidHex(c, u.txid),
@@ -201,7 +231,7 @@ export class BrowserWallet implements BrowserWalletApi {
         valueSats: u.valueSats,
         blockHeight: u.height,
         change: a.branch === 'change',
-        spent: u.spentTxid.length > 0 || this.sent.has(outputKey(c, u.txid, u.vout)),
+        spent: u.spentTxid.length > 0 || this.locallySpent(c).has(outputKey(c, u.txid, u.vout)),
       };
     });
   }
@@ -277,9 +307,30 @@ export class BrowserWallet implements BrowserWalletApi {
     return true;
   }
 
+  /**
+   * Coins that no transaction spends. Like Bitcoin Core, the change of an own unconfirmed send counts as confirmed, and
+   * pending holds unconfirmed receives from others.
+   */
   async balance(chain: ChainId): Promise<WalletBalance> {
-    const state = this.chains.get(toChain(chain));
-    return { confirmedSats: state?.confirmedSats ?? 0n, pendingSats: state?.pendingSats ?? 0n, maturingSats: 0n };
+    const c = toChain(chain);
+    const spent = this.locallySpent(c);
+    const own = new Set([
+      ...(this.chains.get(c)?.utxos ?? []).filter((u) => u.spentTxid.length > 0).map((u) => toHex(u.spentTxid)),
+      ...this.pending.filter((p) => p.chain === c).map((p) => toHex(p.txid)),
+    ]);
+    let confirmedSats = 0n;
+    let pendingSats = 0n;
+    for (const u of this.withLocalChange(c)) {
+      if (u.spentTxid.length > 0 || spent.has(outputKey(c, u.txid, u.vout))) {
+        continue;
+      }
+      if (u.height !== undefined || own.has(toHex(u.txid))) {
+        confirmedSats += u.valueSats;
+      } else {
+        pendingSats += u.valueSats;
+      }
+    }
+    return { confirmedSats, pendingSats, maturingSats: 0n };
   }
 
   async coins(chain: 'thunder'): Promise<ChainCoin[]> {
@@ -313,7 +364,9 @@ export class BrowserWallet implements BrowserWalletApi {
       }
       pageToken = res.nextPageToken;
     } while (pageToken !== '');
-    return out;
+    const listed = new Set(out.map((tx) => tx.txid));
+    const local = this.pending.filter((p) => p.chain === toChain(chain) && !listed.has(p.tx.txid)).map((p) => p.tx);
+    return [...local.reverse(), ...out];
   }
 
   async receiveAddress(chain: ChainId): Promise<string> {
@@ -337,7 +390,7 @@ export class BrowserWallet implements BrowserWalletApi {
       const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
         thunderTransfer(seed, coins, [{ address: recipient, valueSats: amountSats }], sideFeeSats, change),
       );
-      return this.broadcast(Chain.THUNDER, raw, keys);
+      return this.broadcast(Chain.THUNDER, raw, keys, this.thunderChange(coins, amountSats + sideFeeSats, change, 1), sideFeeSats);
     }
     return this.signAndBroadcast(await this.buildSend(to, amountSats, feeRateSatVb));
   }
@@ -359,6 +412,7 @@ export class BrowserWallet implements BrowserWalletApi {
   ): Promise<string> {
     const { coins, keys } = this.thunderCoins(amountSats + feeSats + mainchainFeeSats);
     const changeAddress = this.firstUnused('thunder').value;
+    const change = this.thunderChange(coins, amountSats + feeSats + mainchainFeeSats, changeAddress, 1);
     const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
       thunderWithdrawal(seed, this.network, coins, {
         mainchainAddress: l1Address,
@@ -368,7 +422,7 @@ export class BrowserWallet implements BrowserWalletApi {
         changeAddress,
       }),
     );
-    return this.broadcast(Chain.THUNDER, raw, keys);
+    return this.broadcast(Chain.THUNDER, raw, keys, change, feeSats);
   }
 
   async signMessage(chain: ChainId, address: string, message: string): Promise<string> {
@@ -465,6 +519,10 @@ export class BrowserWallet implements BrowserWalletApi {
         this.setState(e.value);
         break;
       case 'tx':
+        if (e.value.removed && e.value.transaction) {
+          const gone = toHex(e.value.transaction.txid);
+          this.pending = this.pending.filter((p) => toHex(p.txid) !== gone);
+        }
         if (e.value.chainState) {
           this.chains.set(e.value.chainState.chain, e.value.chainState);
           this.addUsed(e.value.chainState);
@@ -482,16 +540,17 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private dropSeenSends(): void {
-    const unspent = new Set(
-      [...this.chains.values()].flatMap((c) =>
-        c.utxos.filter((u) => u.spentTxid.length === 0).map((u) => outputKey(c.chain, u.txid, u.vout)),
-      ),
-    );
-    for (const key of this.sent) {
-      if (!unspent.has(key)) {
-        this.sent.delete(key);
-      }
-    }
+    this.pending = this.pending.filter((p) => !serverKnows(p, this.chains.get(p.chain)));
+  }
+
+  private locallySpent(chain: Chain): Set<string> {
+    return new Set(this.pending.filter((p) => p.chain === chain).flatMap((p) => [...p.inputs]));
+  }
+
+  /** The server outputs of chain and the change of the local sends. */
+  private withLocalChange(chain: Chain): Utxo[] {
+    const change = this.pending.flatMap((p) => (p.chain === chain && p.change ? [p.change] : []));
+    return [...(this.chains.get(chain)?.utxos ?? []), ...change];
   }
 
   private notify(err?: Error): void {
@@ -529,9 +588,12 @@ export class BrowserWallet implements BrowserWalletApi {
 
   private firstUnused(branch: Branch): WalletAddress {
     const chain = chainOf(branch);
+    const changed = new Set(
+      this.pending.flatMap((p) => (p.change?.address ? [addressKey(p.change.address.chain, p.change.address.value)] : [])),
+    );
     const found = this.addresses[branch]
       .slice(0, this.counts[branch])
-      .find((a) => !this.used.has(addressKey(chain, a.value)));
+      .find((a) => !this.used.has(addressKey(chain, a.value)) && !changed.has(addressKey(chain, a.value)));
     if (found === undefined) {
       throw new Error(`the wallet has no unused ${branch} address`);
     }
@@ -539,9 +601,16 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private spendable(chain: Chain): Utxo[] {
+    const spent = this.locallySpent(chain);
     return (this.chains.get(chain)?.utxos ?? []).filter(
-      (u) => u.spentTxid.length === 0 && !this.sent.has(outputKey(chain, u.txid, u.vout)),
+      (u) => u.spentTxid.length === 0 && !spent.has(outputKey(chain, u.txid, u.vout)),
     );
+  }
+
+  /** The change output at `vout` of a Thunder send of `neededSats` from `coins`, or undefined for none. */
+  private thunderChange(coins: ThunderUtxo[], neededSats: bigint, address: Uint8Array, vout: number): LocalChange | undefined {
+    const valueSats = sum(coins.map((c) => c.valueSats)) - neededSats;
+    return valueSats > 0n ? { vout, valueSats, address } : undefined;
   }
 
   private ownAddress(utxo: Utxo): WalletAddress {
@@ -700,18 +769,60 @@ export class BrowserWallet implements BrowserWalletApi {
     const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
     const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
     const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
+    const vout = built.preview.outputs.findIndex((o) => o.change);
+    const out = built.preview.outputs[vout];
     return this.broadcast(
       Chain.L1,
       raw,
       built.preview.inputs.map((i) => outputKey(Chain.L1, i.txid, i.vout)),
+      out ? { vout, valueSats: out.valueSats, address: out.scriptPubkey } : undefined,
+      built.preview.feeSats,
     );
   }
 
-  private async broadcast(chain: Chain, raw: Uint8Array, inputs: string[]): Promise<string> {
+  /** Broadcasts raw, then holds it as a local send until the server state shows it. */
+  private async broadcast(
+    chain: Chain,
+    raw: Uint8Array,
+    inputs: string[],
+    change: LocalChange | undefined,
+    feeSats: bigint,
+  ): Promise<string> {
     const txid = (await this.chain.broadcast({ chain, raw })).txid;
-    for (const key of inputs) {
-      this.sent.add(key);
+    const state = this.chains.get(chain);
+    const keys = new Set(inputs);
+    const inSats = sum((state?.utxos ?? []).filter((u) => keys.has(outputKey(chain, u.txid, u.vout))).map((u) => u.valueSats));
+    const hex = txidHex(chain, txid);
+    if (chain === Chain.L1) {
+      this.rawTxs.set(hex, raw);
     }
-    return txidHex(chain, txid);
+    const send: LocalSend = {
+      chain,
+      txid,
+      inputs: keys,
+      change:
+        change &&
+        create(UtxoSchema, {
+          address: { chain, value: change.address },
+          txid,
+          vout: change.vout,
+          valueSats: change.valueSats,
+          thunderOutpoint:
+            chain === Chain.THUNDER ? { kind: { case: 'regular', value: { txid, vout: change.vout } } } : undefined,
+        }),
+      tx: {
+        txid: hex,
+        chain: chainId(chain),
+        amountSats: (change?.valueSats ?? 0n) - inSats,
+        feeSats,
+        time: Math.floor(Date.now() / 1000),
+        confirmed: false,
+      },
+    };
+    if (!serverKnows(send, state)) {
+      this.pending.push(send);
+    }
+    this.notify();
+    return hex;
   }
 }
