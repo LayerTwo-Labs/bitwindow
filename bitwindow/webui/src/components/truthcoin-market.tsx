@@ -259,6 +259,11 @@ function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; ini
         {canAddLiquidity && <Row icon="plus" title="Add Liquidity" onClick={() => setPanel('liquidity')} />}
       </Card>
       <FactsCard market={market} />
+      {phone && (
+        <div className="sticky bottom-0 z-10 -mb-6 bg-canvas pt-3 pb-6">
+          <Button label="Trade" onClick={() => setPanel('trade')} />
+        </div>
+      )}
     </ToolPage>
   );
 }
@@ -330,7 +335,7 @@ function PositionsCard({
   addressError: Error | null;
   onSell: (holder: AddressPosition) => void;
 }) {
-  const { coin } = useMoney();
+  const { coin, subunits } = useMoney();
   const sharePrice = useSharePrice();
   const phone = usePhone();
   const positions = usePositions(addresses, market.marketId);
@@ -349,14 +354,14 @@ function PositionsCard({
         return (
           <Row
             key={`${holder.address}:${p.outcomeIndex}`}
-            icon={phone ? undefined : 'coins'}
+            icon="coins"
             title={`${formatCount(p.shares)} ${p.outcomeName} shares`}
             subtitle={`Average price ${sharePrice(p.avgPurchasePrice)} · ${shortAddress(holder.address, 8, 4)}`}
             subtitleLines={phone ? 2 : 1}
             trailing={
               <Profit
-                value={coin(p.currentValue)}
-                profit={phone ? pnlText(p) : `${pnl > 0 ? '+' : ''}${coin(pnl)} (${pnlText(p)})`}
+                value={phone ? subunits(p.currentValue) : coin(p.currentValue)}
+                profit={phone ? `${pnl > 0 ? '+' : ''}${subunits(pnl)}` : `${pnl > 0 ? '+' : ''}${coin(pnl)} (${pnlText(p)})`}
                 gain={p.unrealizedPnl >= 0}
               />
             }
@@ -370,7 +375,7 @@ function PositionsCard({
 }
 
 /** A value over its profit, in green or red. */
-function Profit({ value, profit, gain }: { value: string; profit: string; gain: boolean }) {
+export function Profit({ value, profit, gain }: { value: string; profit: string; gain: boolean }) {
   return (
     <div className="flex shrink-0 flex-col items-end text-right">
       <div className="text-[16px] leading-[1.25] whitespace-nowrap">{value}</div>
