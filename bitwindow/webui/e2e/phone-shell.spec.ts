@@ -261,6 +261,39 @@ test('a phone chain sheet closes on a touch swipe down, with no page scroll', as
   expect(await page.getByRole('main').evaluate((m) => m.scrollTop)).toBe(scrollY);
 });
 
+test('a phone panel sheet closes on a touch swipe down, and not on a short one', async ({ page, browserName }) => {
+  test.skip(!isPhone(page) || browserName !== 'chromium', 'touch input through CDP');
+  await signIn(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (x: number, y: number, dy: number, steps: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / steps }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await page.getByRole('button', { name: /^Latest Block/ }).click();
+  const sheet = page.getByRole('complementary', { name: 'Panel' });
+  await expect(sheet.getByRole('region', { name: 'Latest Blocks' })).toBeVisible();
+  await page.waitForTimeout(400);
+  const box = await sheet.boundingBox();
+  const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+
+  await swipe(x, (box?.y ?? 0) + 12, 30, 10);
+  await page.waitForTimeout(400);
+  await expect(sheet).toBeVisible();
+  expect((await sheet.boundingBox())?.y).toBeCloseTo(box?.y ?? 0, 0);
+
+  await swipe(x, (box?.y ?? 0) + 12, (box?.height ?? 0) * 0.7, 20);
+  await expect(sheet).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Latest Block/ }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
+});
+
 test('a desktop shows the side nav and the top bar', async ({ page }) => {
   test.skip(isPhone(page), 'desktop layout');
   await signIn(page);
