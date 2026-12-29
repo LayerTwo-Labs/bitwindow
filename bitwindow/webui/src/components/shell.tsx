@@ -40,6 +40,7 @@ import { useAppRouter, useSamePageScroll } from '@/lib/app-router';
 import { useTrackHistory } from '@/lib/history-depth';
 import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage, warmPaths } from '@/lib/nav';
+import { usePrefetchHomeReads } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import {
   useBalanceStream,
@@ -135,6 +136,7 @@ function PublicShell({ children }: { children: ReactNode }) {
 function PublicFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   useWarmRoutes();
+  usePrefetchHomeReads();
   useBalanceStream();
   useSyncStream();
   const { binaries, error } = useBinariesStream();
