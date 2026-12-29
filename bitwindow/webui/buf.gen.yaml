@@ -38,6 +38,7 @@ inputs:
       - ../server/proto/notification/v1/notification.proto
       - ../server/proto/web/v1/auth.proto
       - ../server/proto/web/v1/chain.proto
+      - ../server/proto/web/v1/faucet.proto
       - ../server/proto/web/v1/user_data.proto
       - ../server/proto/web/v1/vault.proto
       - ../server/proto/web/v1/wallet_data.proto

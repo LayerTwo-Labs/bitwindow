@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+
+// The coin faucet of a test network, for the browser wallet.
+service FaucetService {
+  // Whether the network of the server has a faucet, and how much one claim gives.
+  rpc GetFaucet(GetFaucetRequest) returns (GetFaucetResponse);
+  // Sends coins to an address. One claim per account per cooldown.
+  rpc ClaimCoins(ClaimCoinsRequest) returns (ClaimCoinsResponse);
+}
+
+message GetFaucetRequest {}
+
+message GetFaucetResponse {
+  bool available = 1;
+  double amount_btc = 2;
+}
+
+message ClaimCoinsRequest {
+  // L1 receive address of the wallet. The server does not store it.
+  string address = 1 [(buf.validate.field).string = {
+    min_len: 14
+    max_len: 90
+  }];
+}
+
+message ClaimCoinsResponse {
+  string txid = 1;
+  double amount_btc = 2;
+}
