@@ -35,7 +35,7 @@ export function Learn({ groups }: { groups: ArticleGroup[] }) {
   const [open, setOpen] = useState<{ article: Article; group: string } | null>(null);
   const tool = useSearchParams().get('tool');
   const [decode, setDecode] = useState(false);
-  if (tool === 'merkle-tree' && !publicMode) {
+  if (tool === 'merkle-tree') {
     return <MerkleTree txids={[]} onBack={() => router.back()} />;
   }
   const row = ({ label, icon, href }: (typeof tools)[number]) =>
@@ -82,7 +82,7 @@ export function Learn({ groups }: { groups: ArticleGroup[] }) {
         ))}
       <Card title="Tools">
         {row(tools[0])}
-        {!publicMode && <Row icon="layers" title="Merkle Tree" onClick={() => router.push(merkleTreePath)} />}
+        <Row icon="layers" title="Merkle Tree" onClick={() => router.push(merkleTreePath)} />
         {row(tools[1])}
         {row(tools[2])}
         {!publicMode && <Row icon="iconInfo" title="Decode Transaction" onClick={() => setDecode(true)} />}

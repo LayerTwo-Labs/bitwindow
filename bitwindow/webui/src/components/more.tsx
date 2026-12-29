@@ -105,7 +105,7 @@ export const moreGroups: { title: string; items: MoreItem[] }[] = [
       { label: 'Console', icon: 'iconTerminal', href: '/console' },
       { label: 'HD Wallet Explorer', icon: 'wallet', href: '/hd-wallet' },
       { label: 'Hash Calculator', icon: 'copy', href: '/hash-calculator' },
-      { label: 'Merkle Tree', icon: 'split', href: merkleTreePath, needs: 'node' },
+      { label: 'Merkle Tree', icon: 'split', href: merkleTreePath },
       { label: 'Converter', icon: 'arrowRightLeft', href: '/converter' },
       { label: 'Mining', icon: 'pickaxe', href: '/mining' },
       { label: 'Mining Pools', icon: 'boxes', href: '/pools' },
