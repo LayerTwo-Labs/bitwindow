@@ -331,11 +331,16 @@ export function transactionSteps(tx: L1Tx, now: Date = new Date()): ReceiptStep[
 /** The main action of an L1 transaction, or null. */
 export type TransactionPrimary = 'sendAgain' | 'bumpFee' | 'accelerate';
 
+/** True when the wallet can replace tx with a higher fee: it signs alone, it paid tx, and tx waits for a block. */
+export function canBumpFee(tx: L1Tx, walletSigns: boolean): boolean {
+  return walletSigns && tx.netSats <= 0n && tx.confirmations === 0 && !tx.abandoned;
+}
+
 export function transactionPrimary(tx: L1Tx, walletSigns: boolean): TransactionPrimary | null {
   if (tx.notInMempool && !tx.abandoned) {
     return 'sendAgain';
   }
-  if (walletSigns && tx.confirmations === 0 && !tx.abandoned) {
+  if (canBumpFee(tx, walletSigns)) {
     return 'bumpFee';
   }
   return null;

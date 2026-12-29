@@ -19,6 +19,7 @@ import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
+import { feeBumpsInMode } from '@/lib/mode';
 import { moveReceiptNote, moveReceiptSteps } from '@/lib/moves';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -28,6 +29,7 @@ import { type Money, useMoney, useMoneyOf } from '@/lib/unit';
 import {
   type ActivityEntry,
   abandonedHint,
+  canBumpFee,
   notInMempoolHint,
   paidSats,
   transactionPrimary,
@@ -60,7 +62,7 @@ function txMenu(tx: L1Tx, entry: ActivityEntry, actions: ReceiptActions, money: 
     ...(tx.notInMempool && !tx.abandoned && primary !== 'sendAgain'
       ? [{ label: 'Send Again', onSelect: () => actions.onSendAgain(tx.txid) }]
       : []),
-    ...(primary !== 'bumpFee' && actions.walletSigns && tx.confirmations === 0 && !tx.abandoned
+    ...(primary !== 'bumpFee' && canBumpFee(tx, actions.walletSigns)
       ? [{ label: 'Bump Fee', onSelect: () => actions.onBumpFee(tx.txid) }]
       : []),
     ...(canAccelerate(tx, actions.walletSigns) ? [{ label: 'Accelerate (CPFP)', onSelect: () => actions.onAccelerate(tx.txid) }] : []),
@@ -251,7 +253,7 @@ export function useWalletPanels(entries: ActivityEntry[], walletId: string | und
   const router = useRouter();
   const { ticker } = useNetwork();
   const wallets = useWallets();
-  const walletSigns = signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));
+  const walletSigns = feeBumpsInMode() && signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));
   const [steps, setSteps] = useState<Step[]>(() => (initial ? [{ kind: 'receipt', id: initial }] : []));
   const [noteTx, setNoteTx] = useState<{ tx: L1Tx; walletId: string } | null>(null);
   const [sending, setSending] = useState<string | null>(null);

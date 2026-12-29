@@ -107,5 +107,7 @@ describe('wallet activity helpers', () => {
     expect(transactionPrimary(tx('x', { confirmations: 0 }), true)).toBe('bumpFee');
     expect(transactionPrimary(tx('x', { confirmations: 0 }), false)).toBeNull();
     expect(transactionPrimary(tx('x', { confirmations: 0, abandoned: true }), true)).toBeNull();
+    expect(transactionPrimary(tx('x', { confirmations: 0, netSats: -5000n }), true)).toBe('bumpFee');
+    expect(transactionPrimary(tx('x', { confirmations: 0, netSats: 5000n }), true)).toBeNull();
   });
 });
