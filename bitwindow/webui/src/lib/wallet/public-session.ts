@@ -1,5 +1,7 @@
-import { type Client, createClient, type Transport } from '@connectrpc/connect';
+import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
+import { Chain, ChainService } from '@/gen/web/v1/chain_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
+import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
@@ -104,6 +106,16 @@ export class PublicSession {
   /** The node reads of the server. */
   get read(): PublicReadClient {
     return this.deps.read;
+  }
+
+  /** The raw L1 transaction of a txid in hex, from the server. */
+  async rawTransaction(txid: string): Promise<string> {
+    const chain = createClient(ChainService, this.deps.vault.transport);
+    const [tx] = (await chain.getTransactions({ chain: Chain.L1, txids: [fromHex(txid).reverse()] })).transactions;
+    if (tx === undefined) {
+      throw new ConnectError(`the server has no transaction ${txid}`, Code.NotFound);
+    }
+    return toHex(tx.raw);
   }
 
   snapshot = (): PublicSessionState => this.state;

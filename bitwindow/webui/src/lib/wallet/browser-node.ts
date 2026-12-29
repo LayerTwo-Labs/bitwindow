@@ -19,6 +19,7 @@ import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import {
   CoinOrder,
+  DecodedForm,
   MnemonicKind,
   NodeMode,
   type UnspentOutput,
@@ -31,6 +32,7 @@ import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
 import { toHex } from '@/lib/wallet/bytes';
+import { decodeRawTransaction } from '@/lib/wallet/decode';
 import type { PublicSession } from '@/lib/wallet/public-session';
 import type { BrowserWalletApi, ChainId, L1SendRequest, WalletUtxo } from '@/lib/wallet/types';
 import { loadWalletCore, mnemonicFromEntropy, mnemonicValidate } from '@/lib/wallet-core';
@@ -47,6 +49,7 @@ export const browserNodeMethods = {
   walletManager: served(WalletManagerService, [
     'getWalletStatus',
     'getNodeMode',
+    'decodeTransaction',
     'listWallets',
     'getBalance',
     'watchBalance',
@@ -301,6 +304,16 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
   return {
     walletManager: {
       getNodeMode: () => ({ mode: NodeMode.LIGHT, lightModeAvailable: true, remoteEnforcerAvailable: true }),
+      decodeTransaction: async (req) => {
+        const input = req.input.trim();
+        if (/^[0-9a-fA-F]{64}$/.test(input)) {
+          return decodeRawTransaction(await session.rawTransaction(input), DecodedForm.TXID);
+        }
+        if (/^([0-9a-fA-F]{2})+$/.test(input)) {
+          return decodeRawTransaction(input);
+        }
+        return unsupported('a PSBT');
+      },
       getWalletStatus: () => {
         const state = session.snapshot();
         if (state.status !== 'open') {
