@@ -9,7 +9,6 @@ import { errorText } from '@/components/l1-overview';
 import { MiningProvider } from '@/components/mining-store';
 import { PanelLayer, StepLayer } from '@/components/modern/layer';
 import {
-  ActionSheet,
   ChainPickerButton,
   ChainPickerSheet,
   NodeColumn,
@@ -36,7 +35,7 @@ import {
   useLockWallet,
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useTrackHistory } from '@/lib/history-depth';
 import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage } from '@/lib/nav';
@@ -98,6 +97,7 @@ function NodeShell({ children }: { children: ReactNode }) {
         walletName={wallet.name}
         walletAvatar={wallet.avatar}
         walletItems={wallet.items}
+        walletSheet={wallet.sheet}
       >
         <ConsolidationProvider>
           <WalletGate path={path}>{children}</WalletGate>
@@ -146,6 +146,7 @@ function PublicFrame({ children }: { children: ReactNode }) {
         walletName={wallet.name}
         walletAvatar={wallet.avatar}
         walletItems={wallet.items}
+        walletSheet={wallet.sheet}
       >
         <WalletGate path={path}>{children}</WalletGate>
       </ModernLayout>
@@ -156,6 +157,15 @@ function PublicFrame({ children }: { children: ReactNode }) {
 }
 
 export type WalletItem = { label: string; checked?: boolean; onSelect: () => void };
+
+/** The wallets of the phone chain picker. */
+export type WalletSheet = {
+  wallets: WalletMetadata[];
+  activeWalletId: string;
+  onSwitch: (wallet: WalletMetadata) => void;
+  /** Null hides New Wallet. */
+  onNew: (() => void) | null;
+};
 
 /**
  * The Modern frame of every page: the side nav and the top bar on a desktop, the header and the floating tab bar
@@ -169,6 +179,7 @@ export function ModernLayout({
   walletName,
   walletAvatar,
   walletItems,
+  walletSheet,
   children,
 }: {
   path: string;
@@ -177,6 +188,7 @@ export function ModernLayout({
   walletName: string;
   walletAvatar: (size: number) => ReactNode;
   walletItems: WalletItem[];
+  walletSheet: WalletSheet;
   children: ReactNode;
 }) {
   const params = useSearchParams();
@@ -191,7 +203,6 @@ export function ModernLayout({
   const entries = useSearchEntries(binaries, sidechains);
   const [search, setSearch] = useState(false);
   const [picker, setPicker] = useState(false);
-  const [walletSheet, setWalletSheet] = useState(false);
   const [node, setNode] = useState(false);
   const walletMenu = (
     <Menu
@@ -241,14 +252,14 @@ export function ModernLayout({
           place={place}
           binaries={binaries}
           sidechains={sidechains}
-          walletName={walletName}
-          walletAvatar={walletAvatar(36)}
+          wallets={walletSheet.wallets}
+          activeWalletId={walletSheet.activeWalletId}
           state={state}
-          onWallet={() => setWalletSheet(true)}
+          onSwitchWallet={walletSheet.onSwitch}
+          onNewWallet={walletSheet.onNew}
           onClose={() => setPicker(false)}
         />
       )}
-      {walletSheet && <ActionSheet title="Wallets" items={walletItems} onClose={() => setWalletSheet(false)} />}
     </div>
   );
 }
@@ -308,6 +319,7 @@ function useNodeWallet(): {
   name: string;
   avatar: (size: number) => ReactNode;
   items: WalletItem[];
+  sheet: WalletSheet;
   dialogs: ReactNode;
 } {
   const router = useRouter();
@@ -368,10 +380,17 @@ function useNodeWallet(): {
       )}
     </>
   );
+  const newWallet = walletActionInMode('create') ? createWalletPath : generateWalletPath;
   return {
     name: wallets.data ? (active ? active.name || active.id : 'No wallet') : '…',
     avatar: (size) => (active ? <WalletAvatar wallet={active} size={size} /> : null),
     items,
+    sheet: {
+      wallets: list,
+      activeWalletId: activeId ?? '',
+      onSwitch: (w) => setTarget({ id: w.id, name: w.name || w.id }),
+      onNew: unlocked ? () => router.push(newWallet) : null,
+    },
     dialogs,
   };
 }
