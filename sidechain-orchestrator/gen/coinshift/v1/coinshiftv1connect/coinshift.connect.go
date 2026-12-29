@@ -97,6 +97,25 @@ const (
 	// CoinShiftServiceOpenapiSchemaProcedure is the procedure name of the CoinShiftService's
 	// OpenapiSchema RPC.
 	CoinShiftServiceOpenapiSchemaProcedure = "/coinshift.v1.CoinShiftService/OpenapiSchema"
+	// CoinShiftServiceListSwapsProcedure is the procedure name of the CoinShiftService's ListSwaps RPC.
+	CoinShiftServiceListSwapsProcedure = "/coinshift.v1.CoinShiftService/ListSwaps"
+	// CoinShiftServiceCreateSwapProcedure is the procedure name of the CoinShiftService's CreateSwap
+	// RPC.
+	CoinShiftServiceCreateSwapProcedure = "/coinshift.v1.CoinShiftService/CreateSwap"
+	// CoinShiftServiceAcceptSwapProcedure is the procedure name of the CoinShiftService's AcceptSwap
+	// RPC.
+	CoinShiftServiceAcceptSwapProcedure = "/coinshift.v1.CoinShiftService/AcceptSwap"
+	// CoinShiftServiceGetSwapPaymentCommitmentProcedure is the procedure name of the CoinShiftService's
+	// GetSwapPaymentCommitment RPC.
+	CoinShiftServiceGetSwapPaymentCommitmentProcedure = "/coinshift.v1.CoinShiftService/GetSwapPaymentCommitment"
+	// CoinShiftServiceSetSwapPaymentProcedure is the procedure name of the CoinShiftService's
+	// SetSwapPayment RPC.
+	CoinShiftServiceSetSwapPaymentProcedure = "/coinshift.v1.CoinShiftService/SetSwapPayment"
+	// CoinShiftServiceClaimSwapProcedure is the procedure name of the CoinShiftService's ClaimSwap RPC.
+	CoinShiftServiceClaimSwapProcedure = "/coinshift.v1.CoinShiftService/ClaimSwap"
+	// CoinShiftServiceCancelSwapProcedure is the procedure name of the CoinShiftService's CancelSwap
+	// RPC.
+	CoinShiftServiceCancelSwapProcedure = "/coinshift.v1.CoinShiftService/CancelSwap"
 )
 
 var (
@@ -289,6 +308,55 @@ var (
 			Procedure:  CoinShiftServiceOpenapiSchemaProcedure,
 		}
 	})
+	coinShiftServiceListSwapsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("ListSwaps"),
+			Procedure:  CoinShiftServiceListSwapsProcedure,
+		}
+	})
+	coinShiftServiceCreateSwapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("CreateSwap"),
+			Procedure:  CoinShiftServiceCreateSwapProcedure,
+		}
+	})
+	coinShiftServiceAcceptSwapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("AcceptSwap"),
+			Procedure:  CoinShiftServiceAcceptSwapProcedure,
+		}
+	})
+	coinShiftServiceGetSwapPaymentCommitmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("GetSwapPaymentCommitment"),
+			Procedure:  CoinShiftServiceGetSwapPaymentCommitmentProcedure,
+		}
+	})
+	coinShiftServiceSetSwapPaymentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("SetSwapPayment"),
+			Procedure:  CoinShiftServiceSetSwapPaymentProcedure,
+		}
+	})
+	coinShiftServiceClaimSwapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("ClaimSwap"),
+			Procedure:  CoinShiftServiceClaimSwapProcedure,
+		}
+	})
+	coinShiftServiceCancelSwapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("CancelSwap"),
+			Procedure:  CoinShiftServiceCancelSwapProcedure,
+		}
+	})
 )
 
 // CoinShiftServiceClient is a client for the coinshift.v1.CoinShiftService service.
@@ -347,6 +415,20 @@ type CoinShiftServiceClient interface {
 	GetWalletAddresses(context.Context, *v1.GetWalletAddressesRequest) (*v1.GetWalletAddressesResponse, error)
 	// Get OpenAPI schema.
 	OpenapiSchema(context.Context, *v1.OpenapiSchemaRequest) (*v1.OpenapiSchemaResponse, error)
+	// Every swap the node knows, with the tips that its heights count from.
+	ListSwaps(context.Context, *v1.ListSwapsRequest) (*v1.ListSwapsResponse, error)
+	// Lock ECX in an offer that an L1 payment to l1_recipient_address fills.
+	CreateSwap(context.Context, *v1.CreateSwapRequest) (*v1.CreateSwapResponse, error)
+	// Reserve an open offer for an address of this wallet, before the L1 payment.
+	AcceptSwap(context.Context, *v1.AcceptSwapRequest) (*v1.AcceptSwapResponse, error)
+	// The OP_RETURN data that the L1 payment of a swap must hold.
+	GetSwapPaymentCommitment(context.Context, *v1.GetSwapPaymentCommitmentRequest) (*v1.GetSwapPaymentCommitmentResponse, error)
+	// Tell the node the L1 payment of a reserved swap.
+	SetSwapPayment(context.Context, *v1.SetSwapPaymentRequest) (*v1.SetSwapPaymentResponse, error)
+	// Take the ECX of a swap with a proof of its L1 payment.
+	ClaimSwap(context.Context, *v1.ClaimSwapRequest) (*v1.ClaimSwapResponse, error)
+	// Give the ECX of an offer back to its creator. Only the creator can cancel.
+	CancelSwap(context.Context, *v1.CancelSwapRequest) (*v1.CancelSwapResponse, error)
 }
 
 // NewCoinShiftServiceClient constructs a client for the coinshift.v1.CoinShiftService service.
@@ -411,6 +493,20 @@ type CoinShiftServiceHandler interface {
 	GetWalletAddresses(context.Context, *v1.GetWalletAddressesRequest) (*v1.GetWalletAddressesResponse, error)
 	// Get OpenAPI schema.
 	OpenapiSchema(context.Context, *v1.OpenapiSchemaRequest) (*v1.OpenapiSchemaResponse, error)
+	// Every swap the node knows, with the tips that its heights count from.
+	ListSwaps(context.Context, *v1.ListSwapsRequest) (*v1.ListSwapsResponse, error)
+	// Lock ECX in an offer that an L1 payment to l1_recipient_address fills.
+	CreateSwap(context.Context, *v1.CreateSwapRequest) (*v1.CreateSwapResponse, error)
+	// Reserve an open offer for an address of this wallet, before the L1 payment.
+	AcceptSwap(context.Context, *v1.AcceptSwapRequest) (*v1.AcceptSwapResponse, error)
+	// The OP_RETURN data that the L1 payment of a swap must hold.
+	GetSwapPaymentCommitment(context.Context, *v1.GetSwapPaymentCommitmentRequest) (*v1.GetSwapPaymentCommitmentResponse, error)
+	// Tell the node the L1 payment of a reserved swap.
+	SetSwapPayment(context.Context, *v1.SetSwapPaymentRequest) (*v1.SetSwapPaymentResponse, error)
+	// Take the ECX of a swap with a proof of its L1 payment.
+	ClaimSwap(context.Context, *v1.ClaimSwapRequest) (*v1.ClaimSwapResponse, error)
+	// Give the ECX of an offer back to its creator. Only the creator can cancel.
+	CancelSwap(context.Context, *v1.CancelSwapRequest) (*v1.CancelSwapResponse, error)
 }
 
 // RegisterCoinShiftServiceHandler registers svc as the coinshift.v1.CoinShiftService implementation
@@ -445,6 +541,13 @@ func RegisterCoinShiftServiceHandler(server *connect.Server, svc CoinShiftServic
 		connect.Method{Spec: coinShiftServiceCallRawSpec(), Handler: adapter.callRaw},
 		connect.Method{Spec: coinShiftServiceGetWalletAddressesSpec(), Handler: adapter.getWalletAddresses},
 		connect.Method{Spec: coinShiftServiceOpenapiSchemaSpec(), Handler: adapter.openapiSchema},
+		connect.Method{Spec: coinShiftServiceListSwapsSpec(), Handler: adapter.listSwaps},
+		connect.Method{Spec: coinShiftServiceCreateSwapSpec(), Handler: adapter.createSwap},
+		connect.Method{Spec: coinShiftServiceAcceptSwapSpec(), Handler: adapter.acceptSwap},
+		connect.Method{Spec: coinShiftServiceGetSwapPaymentCommitmentSpec(), Handler: adapter.getSwapPaymentCommitment},
+		connect.Method{Spec: coinShiftServiceSetSwapPaymentSpec(), Handler: adapter.setSwapPayment},
+		connect.Method{Spec: coinShiftServiceClaimSwapSpec(), Handler: adapter.claimSwap},
+		connect.Method{Spec: coinShiftServiceCancelSwapSpec(), Handler: adapter.cancelSwap},
 	)
 }
 
@@ -557,6 +660,34 @@ func (UnimplementedCoinShiftServiceHandler) GetWalletAddresses(context.Context, 
 
 func (UnimplementedCoinShiftServiceHandler) OpenapiSchema(context.Context, *v1.OpenapiSchemaRequest) (*v1.OpenapiSchemaResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.OpenapiSchema is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) ListSwaps(context.Context, *v1.ListSwapsRequest) (*v1.ListSwapsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.ListSwaps is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) CreateSwap(context.Context, *v1.CreateSwapRequest) (*v1.CreateSwapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.CreateSwap is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) AcceptSwap(context.Context, *v1.AcceptSwapRequest) (*v1.AcceptSwapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.AcceptSwap is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) GetSwapPaymentCommitment(context.Context, *v1.GetSwapPaymentCommitmentRequest) (*v1.GetSwapPaymentCommitmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.GetSwapPaymentCommitment is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) SetSwapPayment(context.Context, *v1.SetSwapPaymentRequest) (*v1.SetSwapPaymentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.SetSwapPayment is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) ClaimSwap(context.Context, *v1.ClaimSwapRequest) (*v1.ClaimSwapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.ClaimSwap is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) CancelSwap(context.Context, *v1.CancelSwapRequest) (*v1.CancelSwapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.CancelSwap is not implemented")
 }
 
 type coinShiftServiceClient struct {
@@ -774,6 +905,62 @@ func (c *coinShiftServiceClient) GetWalletAddresses(ctx context.Context, req *v1
 func (c *coinShiftServiceClient) OpenapiSchema(ctx context.Context, req *v1.OpenapiSchemaRequest) (*v1.OpenapiSchemaResponse, error) {
 	var res v1.OpenapiSchemaResponse
 	if err := c.client.CallUnary(ctx, coinShiftServiceOpenapiSchemaSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) ListSwaps(ctx context.Context, req *v1.ListSwapsRequest) (*v1.ListSwapsResponse, error) {
+	var res v1.ListSwapsResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceListSwapsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) CreateSwap(ctx context.Context, req *v1.CreateSwapRequest) (*v1.CreateSwapResponse, error) {
+	var res v1.CreateSwapResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceCreateSwapSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) AcceptSwap(ctx context.Context, req *v1.AcceptSwapRequest) (*v1.AcceptSwapResponse, error) {
+	var res v1.AcceptSwapResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceAcceptSwapSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) GetSwapPaymentCommitment(ctx context.Context, req *v1.GetSwapPaymentCommitmentRequest) (*v1.GetSwapPaymentCommitmentResponse, error) {
+	var res v1.GetSwapPaymentCommitmentResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceGetSwapPaymentCommitmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) SetSwapPayment(ctx context.Context, req *v1.SetSwapPaymentRequest) (*v1.SetSwapPaymentResponse, error) {
+	var res v1.SetSwapPaymentResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceSetSwapPaymentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) ClaimSwap(ctx context.Context, req *v1.ClaimSwapRequest) (*v1.ClaimSwapResponse, error) {
+	var res v1.ClaimSwapResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceClaimSwapSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) CancelSwap(ctx context.Context, req *v1.CancelSwapRequest) (*v1.CancelSwapResponse, error) {
+	var res v1.CancelSwapResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceCancelSwapSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1099,6 +1286,90 @@ func (h coinShiftServiceHandler) openapiSchema(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.OpenapiSchema(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) listSwaps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSwapsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSwaps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) createSwap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateSwapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateSwap(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) acceptSwap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AcceptSwapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AcceptSwap(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) getSwapPaymentCommitment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSwapPaymentCommitmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSwapPaymentCommitment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) setSwapPayment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSwapPaymentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSwapPayment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) claimSwap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ClaimSwapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ClaimSwap(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) cancelSwap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelSwapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelSwap(ctx, &req)
 	if err != nil {
 		return err
 	}
