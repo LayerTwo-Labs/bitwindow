@@ -283,7 +283,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
         <Done title={`${coin(moved.sats)} is on the way to ${moved.to}`}>
           <ValueRow label="Arrives" value={moved.arrives} />
-          <TxidRow txid={moved.txid} />
+          <TxidRow txid={moved.txid} layer={deposit ? 'l1' : 'sidechain'} />
         </Done>
       </Panel>
     );
