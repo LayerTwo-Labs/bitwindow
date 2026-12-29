@@ -2,6 +2,7 @@ import { type ReceiptStep, receiptTime } from '@/components/modern/receipt';
 import { type ActivityItem, blocksText, leavesWallet } from '@/lib/activity';
 import { confirmationsText, groupThousands, shortId } from '@/lib/format';
 import type { Money } from '@/lib/unit';
+import { depositMaturity } from '@/lib/wallet/thunder-maturity';
 
 /** The votes a withdrawal bundle must exceed on the network, as the enforcer counts them. */
 export function withdrawalVoteThreshold(networkId: string): number {
@@ -78,6 +79,19 @@ export function moveState(move: ActivityItem): string {
     : `${groupThousands(w.votes)} of ${groupThousands(w.voteThreshold)} votes`;
 }
 
+function depositMaturityStep(confirmations: number, credited: boolean, l1: string): ReceiptStep {
+  const left = depositMaturity - Math.max(0, confirmations - 1);
+  if (credited && confirmations > 0 && left <= 0) {
+    return { title: 'Ready to Spend', detail: 'You can spend these coins', state: 'done' };
+  }
+  const blocks = Math.min(left, depositMaturity);
+  return {
+    title: 'Ready to Spend',
+    detail: blocks > 0 ? `${blocks} ${l1} block${blocks === 1 ? '' : 's'} left` : '',
+    state: 'next',
+  };
+}
+
 /** The history of a deposit or a withdrawal, from what the chains tell. l1 is the name of the mainchain. */
 export function moveReceiptSteps(item: ActivityItem, l1: string, now: Date = new Date()): ReceiptStep[] {
   const at = item.time === null ? '' : receiptTime(item.time, now);
@@ -97,12 +111,13 @@ export function moveReceiptSteps(item: ActivityItem, l1: string, now: Date = new
         title: `Paid Out on ${chain}`,
         detail:
           credit > 0
-            ? blocksText(credit)
+            ? 'Credited to your balance'
             : confirmed && !item.pending
               ? `BitWindow cannot see this wallet on ${chain}`
               : `After the next ${chain} block`,
         state: credit > 0 ? 'done' : confirmed ? 'current' : 'next',
       },
+      depositMaturityStep(item.confirmations, credit > 0, l1),
     ];
   }
   const threshold = w.voteThreshold;
