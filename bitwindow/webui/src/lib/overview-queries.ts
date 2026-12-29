@@ -1,8 +1,8 @@
 'use client';
 
-import { ConnectError } from '@connectrpc/connect';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type Client, ConnectError } from '@connectrpc/connect';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import {
   BitwindowdService,
   type GetFireplaceStatsResponse,
@@ -74,6 +74,23 @@ export function useFireplaceStats() {
     },
   );
   return { stats: error ? null : stats, failed: error !== null };
+}
+
+/** The read of the comments of the story itemId. */
+export function commentsQuery(misc: Client<typeof MiscService>, itemId: string) {
+  return queryOptions({ queryKey: [...overviewKeys.comments, itemId], queryFn: () => misc.listComments({ itemId }) });
+}
+
+/** Reads the comments of the stories with itemIds ahead, so a story opens with its comments. */
+export function usePrefetchComments(itemIds: readonly string[]) {
+  const misc = useBitwindowdClient(MiscService);
+  const queryClient = useQueryClient();
+  const ids = itemIds.filter((id) => id !== '').join(' ');
+  useEffect(() => {
+    for (const id of ids === '' ? [] : ids.split(' ')) {
+      void queryClient.prefetchQuery({ ...commentsQuery(misc, id), staleTime: Number.POSITIVE_INFINITY });
+    }
+  }, [ids, misc, queryClient]);
 }
 
 /** The latest blocks and the recent transactions. A changed transaction list reads the news again. */

@@ -22,7 +22,7 @@ import {
   topicLabel,
   webLink,
 } from '@/lib/news';
-import { useNews } from '@/lib/overview-queries';
+import { useNews, usePrefetchComments } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 
 const hiddenTopicsKey = 'bitwindow.coinNews.hiddenTopics';
@@ -154,6 +154,7 @@ export function CoinNewsSection({ onSeeAll }: { onSeeAll: () => void }) {
   const open = useOpenStory(add);
   const broadcast = useOpenBroadcast();
   const phone = usePhone();
+  usePrefetchComments(entries.slice(0, 3).map((s) => s.itemId));
   return (
     <section aria-label="Coin News" className="flex flex-col @container">
       <SectionHead
