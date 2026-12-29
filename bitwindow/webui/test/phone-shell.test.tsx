@@ -94,6 +94,30 @@ const transport = createRouterTransport(({ service }) => {
   });
 });
 
+function walletsTransport(activeWalletId: string) {
+  return createRouterTransport(({ service }) => {
+    service(OrchestratorService, {
+      getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
+      async *watchBinaries() {
+        yield { binaries: [bitcoind, thunder, enforcer] };
+        await new Promise(() => {});
+      },
+    });
+    service(WalletManagerService, {
+      getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
+      listWallets: () => ({
+        activeWalletId,
+        wallets: [
+          { id: 'w1', name: 'wallet1' },
+          { id: 'w2', name: 'Savings' },
+          { id: 'w3', name: 'Cold storage', watchOnly: true },
+        ],
+      }),
+      getBalance: () => ({ confirmedSats: 50_000_000 }),
+    });
+  });
+}
+
 const lockedTransport = createRouterTransport(({ service }) => {
   service(OrchestratorService, {
     getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
@@ -392,17 +416,19 @@ describe('search', () => {
 });
 
 describe('phone chain picker', () => {
-  it('opens a sheet with L1 first, then your sidechains, the others, the wallet and the node', async () => {
+  it('opens a sheet with the open wallet and its chains, then New Wallet and the node', async () => {
     renderShell('/', true);
     const button = await screen.findByRole('button', { name: 'Chains' });
     expect(await within(button).findByText('wallet1')).toBeTruthy();
     fireEvent.click(button);
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
     expect(await within(sheet).findByText('BitNames')).toBeTruthy();
+    expect(within(sheet).getByText('wallet1')).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: /^wallet1/ })).toBeNull();
     const rows = within(sheet).getAllByRole('link');
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/chain?name=thunder', '/chain?name=zside', '/chain?name=bitnames']);
     expect(within(sheet).queryByText('Photon')).toBeNull();
-    expect(within(sheet).getByRole('button', { name: /wallet1/ })).toBeTruthy();
+    expect(await within(sheet).findByRole('button', { name: 'New Wallet' })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: /^Node/ })).toBeTruthy();
     const selected = sheet.querySelector('[aria-current="true"]') as HTMLElement;
     expect(selected.textContent).toContain('eCash');
@@ -436,11 +462,27 @@ describe('phone chain picker', () => {
     expect(items).not.toContain('Lock Wallet');
   });
 
-  it('opens the wallet list from the wallet row', async () => {
-    renderShell('/', true);
+  it('lists the other wallets, switches on a tap, and shows only L1 for a watch-only wallet', async () => {
+    renderShell('/', true, <p>page</p>, walletsTransport('w1'));
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
-    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /wallet1/ }));
-    expect(await screen.findByRole('dialog', { name: 'Wallets' })).toBeTruthy();
+    const sheet = screen.getByRole('dialog', { name: 'Chains' });
+    expect(await within(sheet).findByText('Watch-only')).toBeTruthy();
+    expect(await within(sheet).findByRole('link', { name: /^Thunder/ })).toBeTruthy();
+    const avatars = [...sheet.querySelectorAll<HTMLElement>('span[aria-hidden="true"].rounded-full[style]')];
+    expect(avatars).toHaveLength(3);
+    for (const a of avatars) {
+      expect(a.style.backgroundImage).toMatch(/^radial-gradient\(/);
+    }
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Savings/ }));
+    expect(await screen.findByRole('dialog', { name: 'Switch wallet' })).toBeTruthy();
+    cleanup();
+
+    renderShell('/', true, <p>page</p>, walletsTransport('w3'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
+    const watch = screen.getByRole('dialog', { name: 'Chains' });
+    expect(await within(watch).findByText('Savings')).toBeTruthy();
+    expect(within(watch).queryByText('Thunder')).toBeNull();
+    expect(within(watch).getByText('eCash')).toBeTruthy();
   });
 
   it('closes the sheet on a row tap and on the grabber', async () => {
@@ -460,7 +502,7 @@ describe('phone chain picker', () => {
     Object.defineProperty(sheet, 'offsetHeight', { value: 400 });
     sheet.setPointerCapture = () => {};
     const row = await within(sheet).findByRole('link', { name: /Thunder/ });
-    const list = row.parentElement?.parentElement as HTMLElement;
+    const list = row.closest('[data-sheet-scroll]') as HTMLElement;
 
     let now = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => now);

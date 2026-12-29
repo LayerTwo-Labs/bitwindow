@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueries } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
@@ -16,21 +17,23 @@ import {
   GearIcon,
   HouseIcon,
   SearchIcon,
-  WalletIcon,
 } from '@/components/icons';
 import { PanelLayer } from '@/components/modern/layer';
 import { useMenuEntries } from '@/components/more';
 import { NodePanel } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
+import { WalletAvatar } from '@/components/settings-wallet';
 import { cx, StatusDot } from '@/components/ui';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addBalances, balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
-import { useNetwork, useSlots } from '@/lib/queries';
+import { keys, useNetwork, useSlots } from '@/lib/queries';
+import { useClient } from '@/lib/rpc';
 import {
   nodeStatus as chainNodeStatus,
   chainPath,
@@ -566,11 +569,11 @@ function PickerRow({
         {subtitle && <span className="truncate text-[14px] text-ink-2">{subtitle}</span>}
       </span>
       {trailing}
-      {chevron && <CaretRightIcon size={14} className="shrink-0 text-ink-2" />}
-      {!chevron && !trailing && <span className="flex w-7 justify-end">{selected && <CheckIcon size={14} />}</span>}
+      {chevron && <CaretRightIcon size={18} className="shrink-0 text-ink-2" />}
+      {!chevron && !trailing && <span className="flex w-7 justify-end">{selected && <CheckIcon size={20} />}</span>}
     </>
   );
-  const className = 'flex min-h-[54px] shrink-0 items-center gap-3 rounded-[12px] text-left';
+  const className = 'flex min-h-[54px] w-full shrink-0 items-center gap-3 rounded-[12px] text-left';
   if (href && selected) {
     return (
       <div aria-current="true" className={className}>
@@ -595,28 +598,59 @@ function PickerRow({
   return <div className={className}>{body}</div>;
 }
 
-function SheetDivider() {
-  return <div className="my-2 h-px shrink-0 bg-sunken" />;
+/** The balances of other wallets, by wallet id. Public mode reads only the open wallet. */
+function useOtherWalletTotals(wallets: WalletMetadata[]) {
+  const manager = useClient(WalletManagerService);
+  return useQueries({
+    queries: wallets.map((w) => ({
+      queryKey: [...keys.l1, 'walletTotal', w.id],
+      queryFn: async () => {
+        const b = await manager.getBalance({ walletId: w.id });
+        return BigInt(Math.round(b.confirmedSats + b.unconfirmedSats + b.immatureSats));
+      },
+      enabled: !publicMode && !w.watchOnly,
+    })),
+  });
 }
 
-/** The phone chain picker: every chain, then the wallet and the node. */
+function SelectedBadge() {
+  return (
+    <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-ink text-surface ring-2 ring-surface">
+      <CheckIcon size={10} />
+    </span>
+  );
+}
+
+function WalletLine({ name, sub }: { name: string; sub?: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span className="truncate text-[17px] leading-[1.25] font-semibold text-ink">{name}</span>
+      {sub && <span className="truncate text-[13px] leading-[1.25] text-ink-2">{sub}</span>}
+    </span>
+  );
+}
+
+/** The phone chain picker: the open wallet with its chains, the other wallets, a new wallet, then the node. */
 export function ChainPickerSheet({
   place,
   binaries,
   sidechains,
-  walletName,
-  walletAvatar,
+  wallets,
+  activeWalletId,
   state,
-  onWallet,
+  onSwitchWallet,
+  onNewWallet,
   onClose,
 }: {
   place: NavPlace;
   binaries: BinaryStatusMsg[] | null;
   sidechains: boolean;
-  walletName: string;
-  walletAvatar: ReactNode;
+  wallets: WalletMetadata[];
+  activeWalletId: string;
   state: NodeState;
-  onWallet: () => void;
+  onSwitchWallet: (wallet: WalletMetadata) => void;
+  /** Null hides the New Wallet row. */
+  onNewWallet: (() => void) | null;
   onClose: () => void;
 }) {
   const money = useMoney();
@@ -625,7 +659,11 @@ export function ChainPickerSheet({
   const l1 = useWalletBalance('l1');
   const thunder = useWalletBalance('thunder');
   const [node, setNode] = useState(false);
-  const { yours, others } = railChains(binaries, place.chain, railFilter(network.id, slots));
+  const active = wallets.find((w) => w.id === activeWalletId);
+  const others = wallets.filter((w) => w.id !== activeWalletId);
+  const totals = useOtherWalletTotals(others);
+  const showSidechains = sidechains && active?.watchOnly !== true;
+  const { yours, others: inactive } = railChains(binaries, place.chain, railFilter(network.id, slots));
   const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(totalSats(b)) : null);
   const notesText = (b: WalletBalance | undefined, pending: PendingWord) =>
     b ? balanceNotes(b, money.coin, pending).join('  ·  ') || undefined : undefined;
@@ -646,94 +684,101 @@ export function ChainPickerSheet({
   return (
     <BottomSheet title="Chains" panelHead={false} onClose={onClose}>
       {(close) => (
-        <div className="flex flex-col">
-          <PickerRow
-            href="/"
-            leading={<L1Tile selected={place.chain === ''} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
-            title={network.ticker.name}
-            value={balanceText(l1.data)}
-            subtitle={notesText(l1.data, 'unconfirmed')}
-            selected={place.chain === '' && !place.drivechain}
-            onClick={close}
-          />
-          {sidechains && yours.length > 0 && <SheetDivider />}
-          {sidechains &&
-            yours.map((b) => (
-              <PickerRow
-                key={b.name}
-                href={chainPath(b.name)}
-                leading={<ChainTile selected={b.name === place.chain} tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
-                title={chainTitle(b)}
-                value={b.name === 'thunder' ? balanceText(thunder.data) : null}
-                subtitle={b.name === 'thunder' ? notesText(thunder.data, 'pending') : undefined}
-                selected={b.name === place.chain}
-                onClick={close}
-              />
-            ))}
-          {sidechains && others.length > 0 && <SheetDivider />}
-          {sidechains &&
-            others.map((b) => (
-              <PickerRow
-                key={b.name}
-                href={chainPath(b.name)}
-                leading={<ChainTile selected={false} icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
-                title={chainTitle(b)}
-                muted
-                onClick={close}
-              />
-            ))}
-          <SheetDivider />
-          <PickerRow
-            leading={walletAvatar ?? <WalletIcon size={18} />}
-            title={walletName}
-            subtitle={all ? [money.coin(totalSats(all)), ...balanceNotes(all, money.coin, 'unconfirmed')].join('  ·  ') : undefined}
-            chevron
-            onClick={() => {
-              close();
-              onWallet();
-            }}
-          />
-          <PickerRow
-            leading={<StatusDot tone={state.tone} />}
-            title="Node"
-            subtitle={state.text}
-            chevron
-            onClick={() => setNode(true)}
-          />
-        </div>
-      )}
-    </BottomSheet>
-  );
-}
-
-/** A list of actions in a phone sheet. */
-export function ActionSheet({
-  title,
-  items,
-  onClose,
-}: {
-  title: string;
-  items: { label: string; checked?: boolean; onSelect: () => void }[];
-  onClose: () => void;
-}) {
-  return (
-    <BottomSheet title={title} onClose={onClose}>
-      {(close) => (
-        <div className="flex flex-col">
-          {items.map((item) => (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col rounded-[18px] bg-chip px-3">
+            {active && (
+              <>
+                <div className="flex min-h-14 items-center gap-3.5">
+                  <span className="relative flex shrink-0">
+                    <WalletAvatar wallet={active} size={40} />
+                    <SelectedBadge />
+                  </span>
+                  <WalletLine name={active.name || active.id} sub={all ? money.coin(totalSats(all)) : undefined} />
+                </div>
+                <div className="h-px shrink-0 bg-line" />
+              </>
+            )}
+            <PickerRow
+              href="/"
+              leading={<L1Tile selected={place.chain === ''} tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
+              title={network.ticker.name}
+              value={balanceText(l1.data)}
+              subtitle={notesText(l1.data, 'unconfirmed')}
+              selected={place.chain === '' && !place.drivechain}
+              chevron={!(place.chain === '' && !place.drivechain)}
+              onClick={close}
+            />
+            {showSidechains &&
+              yours.map((b) => (
+                <PickerRow
+                  key={b.name}
+                  href={chainPath(b.name)}
+                  leading={<ChainTile selected={b.name === place.chain} tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
+                  title={chainTitle(b)}
+                  value={b.name === 'thunder' ? balanceText(thunder.data) : null}
+                  subtitle={b.name === 'thunder' ? notesText(thunder.data, 'pending') : undefined}
+                  selected={b.name === place.chain}
+                  chevron={b.name !== place.chain}
+                  onClick={close}
+                />
+              ))}
+            {showSidechains &&
+              inactive.map((b) => (
+                <PickerRow
+                  key={b.name}
+                  href={chainPath(b.name)}
+                  leading={<ChainTile selected={false} icon={<ChainIcon name={b.name} size={18} className="text-ink-2" />} />}
+                  title={chainTitle(b)}
+                  muted
+                  chevron
+                  onClick={close}
+                />
+              ))}
+          </div>
+          {others.map((w, i) => {
+            const total = totals[i]?.data;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                className="flex min-h-14 items-center gap-3.5 px-3 text-left"
+                onClick={() => {
+                  close();
+                  onSwitchWallet(w);
+                }}
+              >
+                <WalletAvatar wallet={w} size={40} />
+                <WalletLine
+                  name={w.name || w.id}
+                  sub={w.watchOnly ? 'Watch-only' : total === undefined ? undefined : money.coin(total)}
+                />
+                <CaretRightIcon size={18} className="shrink-0 text-ink-2" />
+              </button>
+            );
+          })}
+          <div className="h-px shrink-0 bg-line" />
+          {onNewWallet && (
             <button
-              key={item.label}
               type="button"
-              className="flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] text-left text-[16px] hover:bg-canvas"
+              className="flex min-h-14 items-center gap-3.5 px-3 text-left"
               onClick={() => {
                 close();
-                item.onSelect();
+                onNewWallet();
               }}
             >
-              {item.label}
-              {item.checked && <CheckIcon size={14} />}
+              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-chip text-[22px] text-ink-2">+</span>
+              <span className="truncate text-[17px] leading-[1.25] text-ink">New Wallet</span>
             </button>
-          ))}
+          )}
+          <div className="px-3">
+            <PickerRow
+              leading={<StatusDot tone={state.tone} />}
+              title="Node"
+              subtitle={state.text}
+              chevron
+              onClick={() => setNode(true)}
+            />
+          </div>
         </div>
       )}
     </BottomSheet>
