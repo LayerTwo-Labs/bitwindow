@@ -7,13 +7,12 @@ import { errorText } from '@/components/l1-overview';
 import { SearchListCard } from '@/components/modern/list-card';
 import { Columns, type MenuItem, type Pill } from '@/components/modern/page';
 import { GroupTitle, IconCircle, RoundButton, Row, ValueRow } from '@/components/modern/parts';
-import { CoinAmount } from '@/components/modern/unit';
 import { Receipt } from '@/components/modern/receipt';
+import { CoinAmount } from '@/components/modern/unit';
 import { copyText } from '@/components/ui';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { type ChainWalletTx, useChainApi } from '@/lib/chain-api';
-import { slotIconName, slotTint } from '@/lib/chain-icons';
 import {
   type ChainEntry,
   chainEntries,
@@ -30,17 +29,18 @@ import {
   paidSats,
   sortChainEntries,
 } from '@/lib/chain-home';
+import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { shortId } from '@/lib/format';
-import { useMoney } from '@/lib/unit';
 import { type Period, periods } from '@/lib/l1';
 import { keys, useBinaries, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { parsePendingBundle } from '@/lib/sidechains';
+import { useMoney } from '@/lib/unit';
 import type { WalletTx } from '@/lib/wallet';
 import { type ActivityEntryType, type ActivitySort, activitySorts, entryTypes } from '@/lib/wallet-activity';
-import { useWalletTransactions } from '@/lib/wallet-hooks';
+import { useOwnThunderAddresses, useWalletTransactions } from '@/lib/wallet-hooks';
 
 function chainTxOf(tx: WalletTx): ChainWalletTx {
   return {
@@ -69,6 +69,7 @@ export function useChainHistory(name: string) {
   const thunder = name === 'thunder';
   const key = keys.chain(name);
   const walletTxs = useWalletTransactions('thunder');
+  const ownThunder = useOwnThunderAddresses();
   const nodeTxs = useQuery({
     queryKey: [...key, 'txs'],
     queryFn: async () => (api?.walletTransactions ? await api.walletTransactions() : null),
@@ -124,6 +125,7 @@ export function useChainHistory(name: string) {
     bundleTxids: bundle.data?.txids ?? new Set(),
     blockTimes,
     hasHistory,
+    ownAddresses: thunder ? ownThunder : null,
   });
   const failed = txs.error ?? deposits.error ?? lookups.find((l) => l.error)?.error;
   const loading = hasHistory ? txs.isPending : deposits.isPending && slot !== null && walletId !== '';

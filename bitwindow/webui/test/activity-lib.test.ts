@@ -59,7 +59,7 @@ const withdrawal = (over: Partial<Withdrawal> = {}): Withdrawal => ({
 });
 
 function thunder(over: Partial<SidechainHistory> = {}): SidechainHistory {
-  return { key: 'thunder', name: 'Thunder', slot: 9, transactions: [], withdrawals: [], live: true, ...over };
+  return { key: 'thunder', name: 'Thunder', slot: 9, transactions: [], withdrawals: [], live: true, ownAddresses: null, ...over };
 }
 
 const chainName = (slot: number) => `Sidechain ${slot}`;
@@ -180,6 +180,18 @@ describe('mergeActivity', () => {
       address: 's9_x',
     });
     expect(activityTitle(item)).toBe('Deposit to Thunder');
+  });
+
+  it('does not wait for a credit of a deposit to another wallet', () => {
+    const merged = (depositAddress: string) =>
+      mergeActivity({
+        bitcoin: [l1({ depositSlot: 9, netSats: -2_000n, feeSats: 100n, depositAddress })],
+        sidechains: [thunder({ ownAddresses: new Set(['ownAddr']) })],
+        ownAddresses: null,
+        chainName,
+      })[0];
+    expect(merged('s9_ownAddr_322ddf')).toMatchObject({ status: 'Waits for Thunder', pending: true });
+    expect(merged('s9_foreignAddr_322ddf')).toMatchObject({ status: 'Confirmed', pending: false });
   });
 
   it('confirms a credited deposit', () => {

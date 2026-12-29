@@ -15,6 +15,17 @@ export const sidechainDepositFeeSats = 1000n;
 const dustSats = 546n;
 
 /** The characters and length a deposit address can have. */
+/** The bare sidechain address of a deposit destination, which can have the s<slot>_<address>_<checksum> form. */
+export function depositDestinationAddress(destination: string): string {
+  const parts = destination.split('_');
+  return parts.length === 3 ? parts[1] : destination;
+}
+
+/** False only for a deposit to a sidechain address that own does not hold. Null or an unknown destination counts as own. */
+export function paysOwnAddress(own: ReadonlySet<string> | null, destination: string): boolean {
+  return own === null || destination === '' || own.has(depositDestinationAddress(destination));
+}
+
 export const depositAddressPattern = /^[A-Za-z0-9_]{1,80}$/;
 
 /** "s9_<address>_<checksum>": the slot, the address and the first 6 hex of the SHA-256 of the rest. */

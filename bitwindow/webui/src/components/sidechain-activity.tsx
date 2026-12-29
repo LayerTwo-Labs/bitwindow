@@ -55,7 +55,7 @@ import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/r
 import { chainOfSlot, chainTitle, sidechainBinaries } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
 import { useMoney, useMoneyOf } from '@/lib/unit';
-import { useWalletTransactions } from '@/lib/wallet-hooks';
+import { useOwnThunderAddresses, useWalletTransactions } from '@/lib/wallet-hooks';
 
 /** The withdrawal history of every running sidechain wallet. */
 function useSidechainHistories(chains: BinaryStatusMsg[]) {
@@ -92,6 +92,7 @@ function useSidechainHistories(chains: BinaryStatusMsg[]) {
           name: chainTitle(binary),
           slot: binary.slot,
           live: txs !== null,
+          ownAddresses: null,
           transactions: (txs ?? []).map((tx) => ({
             txid: tx.txid,
             amountSats: tx.valueSats,
@@ -117,6 +118,7 @@ function useSidechainHistories(chains: BinaryStatusMsg[]) {
 function useThunderWalletHistory(binaries: BinaryStatusMsg[]): SidechainHistory[] {
   const thunder = binaries.find((b) => b.name === 'thunder' && b.slot > 0);
   const txs = useWalletTransactions('thunder');
+  const ownAddresses = useOwnThunderAddresses();
   return useMemo(
     () =>
       thunder && txs.data
@@ -126,6 +128,7 @@ function useThunderWalletHistory(binaries: BinaryStatusMsg[]): SidechainHistory[
               name: chainTitle(thunder),
               slot: thunder.slot,
               live: true,
+              ownAddresses,
               transactions: txs.data.map((tx) => ({
                 txid: tx.txid,
                 amountSats: tx.amountSats,
@@ -137,7 +140,7 @@ function useThunderWalletHistory(binaries: BinaryStatusMsg[]): SidechainHistory[
             },
           ]
         : [],
-    [thunder, txs.data],
+    [thunder, txs.data, ownAddresses],
   );
 }
 

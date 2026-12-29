@@ -2,6 +2,7 @@ import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
 import { confirmationsText, formatClock, groupThousands, shortId } from '@/lib/format';
 import { type L1Tx, type Tone, txStatus } from '@/lib/l1';
 import { sameWithdrawalHash, txidOrder } from '@/lib/sidechain-admin';
+import { paysOwnAddress } from '@/lib/sidechains';
 
 /** The key of the Bitcoin account. A sidechain account uses the binary name of its chain. */
 export const bitcoinAccountKey = 'bitcoin';
@@ -43,6 +44,8 @@ export type SidechainHistory = {
   withdrawals: WithdrawalFacts[];
   /** True when the node answers, so a deposit it did not credit yet waits for it. */
   live: boolean;
+  /** The sidechain addresses of the wallet, or null when they are not known. A deposit to another address gets no credit here. */
+  ownAddresses: ReadonlySet<string> | null;
 };
 
 export type ActivityKind = 'deposit' | 'withdrawal';
@@ -265,7 +268,7 @@ function deposit(tx: L1Tx, chain: SidechainHistory | undefined, slot: number, ch
     status = pending ? `Waits for ${name}` : 'Confirmed';
     detail = pending ? confirmationsText(tx.confirmations) : blocksText(credit.confirmations);
     tone = pending ? 'warning' : 'success';
-  } else if (chain?.live) {
+  } else if (chain?.live && paysOwnAddress(chain.ownAddresses, tx.depositAddress)) {
     pending = true;
     status = `Waits for ${name}`;
     detail = confirmationsText(tx.confirmations);

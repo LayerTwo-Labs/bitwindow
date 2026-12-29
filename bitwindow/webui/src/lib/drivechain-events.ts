@@ -5,7 +5,7 @@ import type { ActivityItem } from '@/lib/activity';
 import { groupThousands, shortId } from '@/lib/format';
 import { payoutEstimate, voteProgress } from '@/lib/moves';
 import { txidOrder } from '@/lib/sidechain-admin';
-import { chainHex, chainOfSlot } from '@/lib/sidechains';
+import { chainHex, chainOfSlot, depositDestinationAddress } from '@/lib/sidechains';
 import type { Money } from '@/lib/unit';
 
 /** The colour of a sidechain binary as a CSS colour. Undefined for a chain with no colour. */
@@ -233,17 +233,11 @@ export function ownDrivechain(items: readonly ActivityItem[], addresses: Iterabl
   };
 }
 
-/** The bare address of a deposit destination, which can have the s<slot>_<address>_<checksum> form. */
-function depositDestination(address: string): string {
-  const parts = address.split('_');
-  return parts.length === 3 ? parts[1] : address;
-}
-
 /** True for a deposit from or to the wallet, or a bundle that pays a withdrawal of the wallet. */
 export function isOwnDrivechainEvent(e: DrivechainEvent, own: OwnDrivechain): boolean {
   switch (e.kind) {
     case DrivechainEventKind.DEPOSIT:
-      return own.depositTxids.has(e.txid) || (e.address !== '' && own.addresses.has(depositDestination(e.address)));
+      return own.depositTxids.has(e.txid) || (e.address !== '' && own.addresses.has(depositDestinationAddress(e.address)));
     case DrivechainEventKind.WITHDRAWAL_PROPOSED:
     case DrivechainEventKind.WITHDRAWAL_VOTE:
     case DrivechainEventKind.WITHDRAWAL_PAID:
