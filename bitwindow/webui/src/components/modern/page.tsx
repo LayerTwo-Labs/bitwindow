@@ -219,7 +219,7 @@ export function Panel({
       </div>
       <div
         data-sheet-scroll
-        className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5', busy && 'pointer-events-none')}
+        className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5 *:shrink-0', busy && 'pointer-events-none')}
         inert={busy}
       >
         {children}
