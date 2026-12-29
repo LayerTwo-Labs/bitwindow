@@ -151,7 +151,7 @@ function EditWalletStep({ wallet, wallets, onClose }: { wallet: WalletMetadata; 
     >
       <AvatarCircle gradientJson={wallet.gradientJson} picture={picture?.url ?? (removePicture ? null : saved)} size={72} />
       <div className="h-4" />
-      <Field label="Wallet Name" placeholder="Wallet name" autoFocus value={name} onChange={setName} onSubmit={() => void submit()} />
+      <Field label="Wallet Name" placeholder="Wallet name" autoFocus="select" value={name} onChange={setName} onSubmit={() => void submit()} />
       <div className="h-2" />
       <input
         ref={fileInput}
