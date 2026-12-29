@@ -20,7 +20,14 @@ import {
 } from '@/lib/wallet/crypto';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf, type SignInMode } from '@/lib/wallet/webauthn';
-import { loadWalletCore, mnemonicGenerate, mnemonicValidate, type WalletNetwork, walletViewFromSeed } from '@/lib/wallet-core';
+import {
+  loadWalletCore,
+  mnemonicGenerate,
+  mnemonicValidate,
+  truthcoinAddresses,
+  type WalletNetwork,
+  walletViewFromSeed,
+} from '@/lib/wallet-core';
 import { walletGradientFromId } from '@/lib/wallet-gradient';
 
 export interface VaultDeps {
@@ -58,7 +65,12 @@ export interface VaultWallet {
 export interface SeedSource {
   /** Asks the passkey and gives the `WalletSeed` bytes to `use`. It overwrites them when `use` ends. */
   withSeed<T>(walletId: string, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T>;
+  /** Asks the passkey and adds the Truthcoin addresses to the view of a wallet made before them. */
+  addTruthcoinAddresses(walletId: string): Promise<VaultWallet>;
 }
+
+/** The Truthcoin addresses that a wallet view holds, from key index 0. */
+export const truthcoinAddressCount = 1000;
 
 export interface VaultUserData {
   id: string;
@@ -168,6 +180,8 @@ export interface Vault {
   deleteUserData(id: string): Promise<void>;
   /** The BIP39 words and passphrase of a wallet. It asks the passkey. */
   revealSeed(walletId: string): Promise<RevealedSeed>;
+  /** Adds the Truthcoin addresses to a wallet made before them. It asks the passkey. */
+  addTruthcoinAddresses(walletId: string): Promise<VaultWallet>;
   /** Adds a new passkey to the account. It asks the current passkey, then makes the new one. */
   addPasskey(credentialName: string): Promise<void>;
   sessions(): Promise<Session[]>;
@@ -329,7 +343,17 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   openWallet(walletId: string): Promise<BrowserWalletApi> {
-    return BrowserWallet.open({ seeds: this, wallet: this.wallet(walletId), transport: this.ctx.deps.transport });
+    return BrowserWallet.open({
+      seeds: this,
+      wallet: this.wallet(walletId),
+      transport: this.ctx.deps.transport,
+      revealHolds: () =>
+        this.userData(walletId).flatMap(({ item: { item } }) =>
+          item.case === 'truthcoinBallot' && item.value.revealTx.length > 0 && item.value.revealTxid.length === 0
+            ? [{ sealTxid: item.value.sealTxid, voterKeyIndex: item.value.voterKeyIndex }]
+            : [],
+        ),
+    });
   }
 
   async deleteWallet(walletId: string): Promise<void> {
@@ -378,6 +402,26 @@ class PasskeyVault implements Vault, SeedSource {
     } finally {
       wipe(seed);
     }
+  }
+
+  async addTruthcoinAddresses(walletId: string): Promise<VaultWallet> {
+    const row = this.walletRows.find((w) => w.id === walletId);
+    if (row === undefined) {
+      throw new Error(`no wallet ${walletId} in the vault`);
+    }
+    const view = this.wallet(walletId).view;
+    if (view.truthcoinAddresses.length === 0) {
+      await loadWalletCore();
+      view.truthcoinAddresses = await this.withSeed(walletId, (seed) => truthcoinAddresses(seed, 0, truthcoinAddressCount));
+      await this.ctx.clients.vault.putWallet({
+        id: walletId,
+        position: row.position,
+        viewCiphertext: await seal(this.viewKey, toBinary(WalletViewSchema, view), walletAad(walletId, 'view')),
+        seedCiphertext: row.seedCiphertext,
+      });
+      await this.refresh();
+    }
+    return this.wallet(walletId);
   }
 
   async addPasskey(credentialName: string): Promise<void> {
@@ -450,6 +494,7 @@ class PasskeyVault implements Vault, SeedSource {
     view.gradientJson = wallet.gradientJson || JSON.stringify(walletGradientFromId(id));
     const seed = toBinary(WalletSeedSchema, create(WalletSeedSchema, { mnemonic, passphrase }));
     try {
+      view.truthcoinAddresses = truthcoinAddresses(seed, 0, truthcoinAddressCount);
       await this.ctx.clients.vault.putWallet({
         id,
         position: this.openWallets.reduce((max, w) => Math.max(max, w.position + 1), 0),

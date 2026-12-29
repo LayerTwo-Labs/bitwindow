@@ -11,6 +11,7 @@ import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { SidechainService } from '@/gen/sidechain/v1/sidechain_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
+import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 
 type MethodName<S extends DescService> = Extract<keyof S['method'], string>;
 
@@ -24,6 +25,7 @@ export const publicReadMethods = {
   explorer: reads(ExplorerService, ['getOverview', 'getBlock', 'listBlocks', 'getTransaction', 'getAddress', 'getWithdrawals']),
   mempool: reads(MempoolService, ['listTransactions', 'getStats', 'watchStats']),
   thunder: reads(ThunderService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
+  truthcoin: reads(TruthcoinService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight', 'getTransaction', 'getTransactionInfo', 'marketList', 'marketGet', 'marketPriceHistory', 'marketPositions', 'listOpenPeriods', 'calculateInitialLiquidity', 'slotStatus', 'slotList', 'slotGet', 'votePeriod', 'voteList', 'voteVoter', 'voteVoters', 'votecoinBalance']),
   bitwindowd: reads(BitwindowdService, ['getSyncInfo', 'watchSyncInfo', 'getFireplaceStats', 'watchFireplaceStats', 'getPrice', 'listRecentTransactions', 'watchRecentTransactions', 'listBlocks', 'getNetworkStats', 'listBlockStats', 'listMiningPools']),
   drivechain: reads(DrivechainService, ['listSidechains', 'listSidechainProposals', 'listWithdrawals', 'listDrivechainActivity']),
   sidechain: reads(SidechainService, ['getDetectedWithdrawals', 'getWithdrawalByTxid']),
@@ -39,6 +41,7 @@ export interface PublicReadClient {
   explorer: Pick<Client<typeof ExplorerService>, 'getOverview' | 'getBlock' | 'listBlocks' | 'getTransaction' | 'getAddress' | 'getWithdrawals'>;
   mempool: Pick<Client<typeof MempoolService>, 'listTransactions' | 'getStats' | 'watchStats'>;
   thunder: Pick<Client<typeof ThunderService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
+  truthcoin: Pick<Client<typeof TruthcoinService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight' | 'getTransaction' | 'getTransactionInfo' | 'marketList' | 'marketGet' | 'marketPriceHistory' | 'marketPositions' | 'listOpenPeriods' | 'calculateInitialLiquidity' | 'slotStatus' | 'slotList' | 'slotGet' | 'votePeriod' | 'voteList' | 'voteVoter' | 'voteVoters' | 'votecoinBalance'>;
   bitwindowd: Pick<Client<typeof BitwindowdService>, 'getSyncInfo' | 'watchSyncInfo' | 'getFireplaceStats' | 'watchFireplaceStats' | 'getPrice' | 'listRecentTransactions' | 'watchRecentTransactions' | 'listBlocks' | 'getNetworkStats' | 'listBlockStats' | 'listMiningPools'>;
   drivechain: Pick<Client<typeof DrivechainService>, 'listSidechains' | 'listSidechainProposals' | 'listWithdrawals' | 'listDrivechainActivity'>;
   sidechain: Pick<Client<typeof SidechainService>, 'getDetectedWithdrawals' | 'getWithdrawalByTxid'>;
@@ -62,6 +65,7 @@ export function publicReadClient(transport: Transport): PublicReadClient {
     explorer: pick(publicReadMethods.explorer),
     mempool: pick(publicReadMethods.mempool),
     thunder: pick(publicReadMethods.thunder),
+    truthcoin: pick(publicReadMethods.truthcoin),
     bitwindowd: pick(publicReadMethods.bitwindowd),
     drivechain: pick(publicReadMethods.drivechain),
     sidechain: pick(publicReadMethods.sidechain),
