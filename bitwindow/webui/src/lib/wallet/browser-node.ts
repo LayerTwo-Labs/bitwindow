@@ -28,7 +28,7 @@ import {
   WalletType,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { chainInMode } from '@/lib/mode';
-import { chainOfSlot, sideFeeSats, sidechainName } from '@/lib/sidechains';
+import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
 import { toHex } from '@/lib/wallet/bytes';
 import type { PublicSession } from '@/lib/wallet/public-session';
 import type { BrowserWalletApi, ChainId, L1SendRequest, WalletUtxo } from '@/lib/wallet/types';
@@ -189,8 +189,15 @@ async function previewEntropy(sourceText: string, words: number): Promise<Uint8A
 
 type BinaryStatus = MessageInitShape<typeof BinaryStatusMsgSchema>;
 
-/** The server node daemons as binaries: Core, the enforcer and the sidechains of public mode. */
-export function serverBinaries(sync: GetSyncStatusResponse, titles: ReadonlyMap<number, string>): BinaryStatus[] {
+/**
+ * The server node daemons as binaries: Core, the enforcer and the sidechains of public mode. `reads` holds the error of
+ * a read of each sidechain, '' when it answers, since drivechaind does not run the server sidechains.
+ */
+export function serverBinaries(
+  sync: GetSyncStatusResponse,
+  titles: ReadonlyMap<number, string>,
+  reads: ReadonlyMap<string, string>,
+): BinaryStatus[] {
   const daemon = (name: string, error: string | undefined): BinaryStatus => ({
     name,
     chainLayer: 1,
@@ -199,16 +206,15 @@ export function serverBinaries(sync: GetSyncStatusResponse, titles: ReadonlyMap<
     connectionError: error ?? 'no sync status',
   });
   const out = [daemon('bitcoind', sync.mainchain?.error), daemon('enforcer', sync.enforcer?.error)];
-  for (const chain of sync.sidechains) {
-    const name = sidechainName(chain.type);
-    const slot = [...titles.keys()].find((s) => chainOfSlot(s) === name);
-    if (!chainInMode(name) || slot === undefined) {
+  for (const [slot, title] of titles) {
+    const name = chainOfSlot(slot);
+    if (name === '' || !chainInMode(name)) {
       continue;
     }
-    const error = chain.sync?.error ?? 'no sync status';
+    const error = reads.get(name) ?? 'no sync status';
     out.push({
       name,
-      displayName: titles.get(slot),
+      displayName: title,
       chainLayer: 2,
       slot,
       running: true,
@@ -218,6 +224,16 @@ export function serverBinaries(sync: GetSyncStatusResponse, titles: ReadonlyMap<
     });
   }
   return out;
+}
+
+/** The error of a server read, or '' when it answers. */
+async function readError(read: () => Promise<unknown>): Promise<string> {
+  try {
+    await read();
+    return '';
+  } catch (err) {
+    return ConnectError.from(err).rawMessage;
+  }
 }
 
 const strategyKey = 'coin_selection_strategy';
@@ -506,7 +522,9 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             yield { heartbeat: true };
             continue;
           }
-          yield { binaries: serverBinaries(frame.status, titles) };
+          const thunder = await readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal }));
+          const reads = new Map([['thunder', thunder]]);
+          yield { binaries: serverBinaries(frame.status, titles, reads) };
         }
       },
       getSidechainBalance: async () => {
