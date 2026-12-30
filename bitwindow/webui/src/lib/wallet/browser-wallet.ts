@@ -713,7 +713,7 @@ export class BrowserWallet implements BrowserWalletApi {
       this.pending.filter((p) => p.chain === Chain.TRUTHCOIN).flatMap((p) => [...p.inputs].map((key) => [key, toHex(p.txid)] as const)),
     );
     const spenders = new Map<string, TruthcoinSpentCoin[]>();
-    for (const u of this.chains.get(Chain.TRUTHCOIN)?.utxos ?? []) {
+    for (const u of this.withLocalChange(Chain.TRUTHCOIN)) {
       const txid = u.spentTxid.length > 0 ? toHex(u.spentTxid) : local.get(outputKey(Chain.TRUTHCOIN, u.txid, u.vout));
       if (txid !== undefined) {
         spenders.set(txid, [...(spenders.get(txid) ?? []), { address: this.ownAddress(u).value, valueSats: u.valueSats }]);
