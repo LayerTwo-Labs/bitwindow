@@ -94,7 +94,7 @@ function txState(tx: L1Tx): string | null {
   if (tx.confirmations > 0) {
     return null;
   }
-  return tx.bmmSlot !== null ? `BMM bid · Slot ${tx.bmmSlot}` : confirmationsText(0);
+  return tx.bmmSlot !== null ? `BMM bid · Slot ${tx.bmmSlot}` : 'Waiting for confirmation';
 }
 
 /**
