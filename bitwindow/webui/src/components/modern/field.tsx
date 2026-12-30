@@ -52,9 +52,10 @@ function useAutoFocus(ref: RefObject<HTMLInputElement | HTMLTextAreaElement | nu
   }, [ref, on]);
 }
 
-function boxClass(onCard: boolean, multiline: boolean, trailing: boolean): string {
+function boxClass(onCard: boolean, multiline: boolean, trailing: boolean, round: boolean): string {
   return cx(
-    'flex min-h-[52px] gap-2 rounded-[14px] py-3.5 pl-4',
+    'flex gap-2 pl-4',
+    round ? 'min-h-11 rounded-[24px] py-[11px]' : 'min-h-[52px] rounded-[14px] py-3.5',
     trailing ? 'pr-2.5' : 'pr-4',
     multiline ? 'items-start' : 'items-center',
     onCard ? 'bg-canvas' : 'bg-surface',
@@ -72,6 +73,8 @@ type FieldProps = {
   mono?: boolean;
   /** The field stands on a card. False is for a field on the page. */
   onCard?: boolean;
+  /** A low box with round ends, for a message field beside a send button. */
+  round?: boolean;
   detail?: ReactNode;
   error?: string | null;
   /** Shows at the end of the box, such as a Link or a FieldButton. */
@@ -97,6 +100,7 @@ export function Field({
   lines = 1,
   mono = false,
   onCard = true,
+  round = false,
   detail,
   error,
   trailing,
@@ -121,7 +125,7 @@ export function Field({
   );
   return (
     <Labelled label={label} htmlFor={fieldId} detail={detail} error={error}>
-      <div className={cx(boxClass(onCard, lines > 1, trailing !== undefined), disabled && 'opacity-45')}>
+      <div className={cx(boxClass(onCard, lines > 1, trailing !== undefined, round), disabled && 'opacity-45')}>
         {lines > 1 ? (
           <textarea
             id={fieldId}
@@ -214,7 +218,7 @@ export function PasswordField({
   }, [value]);
   return (
     <Labelled label={label} htmlFor={id} detail={detail} error={error}>
-      <div className={boxClass(onCard, false, true)}>
+      <div className={boxClass(onCard, false, true, false)}>
         <input
           ref={input}
           id={id}
@@ -267,7 +271,7 @@ export function Select<T extends string | number>({
             aria-label={label}
             disabled={!onChange}
             onClick={toggle}
-            className={cx(boxClass(onCard, false, true), 'w-full text-left disabled:opacity-45')}
+            className={cx(boxClass(onCard, false, true, false), 'w-full text-left disabled:opacity-45')}
           >
             <span className={cx('min-w-0 flex-1 truncate text-[16px]', !current && 'text-ink-2')}>
               {current ? current.label : placeholder}
