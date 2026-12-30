@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
+import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { autoReveal } from '@/lib/wallet/browser-truthcoin';
@@ -70,6 +71,13 @@ async function rescan(session: PublicSession) {
   await session.switchWallet(session.open().walletId);
 }
 
+const until = async (check: () => Promise<boolean>) => {
+  for (let i = 0; i < 200 && !(await check()); i++) {
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  expect(await check()).toBe(true);
+};
+
 const signed = (raw: Uint8Array) => JSON.parse(new TextDecoder().decode(raw));
 const ballots = (server: WebApiDouble) =>
   [...server.accounts.values()].flatMap((a) => [...a.userData.values()]).filter((d) => d.kind === ballotKind);
@@ -124,6 +132,57 @@ describe('browser Truthcoin wallet', () => {
     await expect(truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 10, maxCost: 2000n })).rejects.toThrow(
       '11 blocks old',
     );
+  });
+
+  it('shows the least change of an unconfirmed trade as pending until its block pays the change', async () => {
+    const { server, session, truthcoin, orchestrator, addresses } = await setup();
+    fundTruthcoin(server, addresses[1], 100_000n, 1);
+    await rescan(session);
+    server.truthcoin.markets.set(
+      marketId,
+      JSON.stringify({
+        beta: 1_000_000,
+        trading_fee_rate: 0.005,
+        outcomes: [
+          { outcome_index: 0, price: 0.5 },
+          { outcome_index: 1, price: 0.5 },
+        ],
+        tx_pow_difficulty: 0,
+      }),
+    );
+    const balance = () => orchestrator.getSidechainBalance({ sidechain: BinaryType.TRUTHCOIN });
+
+    const { txid } = JSON.parse((await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost: 2000n })).resultJson);
+    expect(await balance()).toMatchObject({ confirmedSats: 0n, pendingSats: 97_000n });
+    await expect(truthcoin.marketBuy({ marketId, outcomeIndex: 0, sharesAmount: 1000, maxCost: 2000n })).rejects.toThrow();
+
+    const [funded] = server.utxos;
+    funded.spentTxid = fromHex(txid);
+    server.utxos.push(
+      create(UtxoSchema, {
+        address: { chain: Chain.TRUTHCOIN, value: addresses[2] },
+        txid: new Uint8Array(32).fill(5),
+        valueSats: 5_000n,
+        truthcoinOutpoint: { kind: { case: 'regular', value: { txid: new Uint8Array(32).fill(5), vout: 0 } } },
+      }),
+    );
+    const watched = server.watchOpens.at(-1) ?? [];
+    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
+    await until(async () => (await balance()).pendingSats === 102_000n);
+
+    server.utxos.length = 0;
+    server.utxos.push(
+      create(UtxoSchema, {
+        address: { chain: Chain.TRUTHCOIN, value: addresses[1] },
+        txid: new Uint8Array(32).fill(9),
+        valueSats: 97_400n,
+        height: 51,
+        truthcoinOutpoint: { kind: { case: 'payout', value: { hash: new Uint8Array(32).fill(9), vout: 0 } } },
+      }),
+    );
+    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
+    await until(async () => (await balance()).confirmedSats === 97_400n);
+    expect(await balance()).toMatchObject({ confirmedSats: 97_400n, pendingSats: 0n });
   });
 
   it('writes the ballot salt to the vault before the broadcast, then reveals from the seal change with no prompt', async () => {
