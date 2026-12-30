@@ -18,6 +18,7 @@ import type { Claim } from '@/lib/bitnames';
 import { encodeEnvelope, messagePayload, signedText } from '@/lib/bitnames-chat';
 import { commentSignatureLen, encodeComment } from '@/lib/coin-news-codec';
 import { sideFeeSats } from '@/lib/sidechains';
+import { tradeMinerFeeSats } from '@/lib/truthcoin';
 import { bitnamesAddressText, bitnamesOutPoint } from '@/lib/wallet/browser-bitnames';
 import { coinshiftAddressText, coinshiftOutPoint, escrowOf } from '@/lib/wallet/browser-coinshift';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -354,6 +355,11 @@ export class BrowserWallet implements BrowserWalletApi {
   /** The L1 height of each Thunder deposit by display txid, null for one older than the activity window. */
   private readonly depositHeights = new Map<string, number | null>();
   private pending: LocalSend[] = [];
+  /**
+   * The least change of each own unconfirmed Truthcoin trade, by txid hex. A trade has no outputs: the node pays its
+   * change at the block that settles it.
+   */
+  private readonly tradeChanges = new Map<string, bigint>();
   private closed = false;
   /** True while the wallet reopens the Watch stream with new addresses. */
   private reopening = false;
@@ -688,7 +694,8 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   async truthcoinBalance(): Promise<WalletBalance> {
-    return this.chainBalance(Chain.TRUTHCOIN, await this.truthcoinMature());
+    const b = this.chainBalance(Chain.TRUTHCOIN, await this.truthcoinMature());
+    return { ...b, pendingSats: b.pendingSats + sum([...this.tradeChanges.values()]) };
   }
 
   async truthcoinSend(to: string, amountSats: bigint, feeRate = truthcoinFeeRate): Promise<string> {
@@ -721,10 +728,18 @@ export class BrowserWallet implements BrowserWalletApi {
       prevBlockHash: tradePrevBlockHash(this.chains.get(Chain.TRUTHCOIN)?.tip, Number(count)),
     };
     const txPowNonce = request.pow ? await (this.options.powNonce ?? workerPowNonce)(trade, request.pow) : undefined;
-    return this.signTruthcoin(
-      (seed, utxos) => truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index),
-      coins,
-    );
+    let raw: Uint8Array = new Uint8Array();
+    const txid = await this.signTruthcoin((seed, utxos) => {
+      raw = truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index);
+      return raw;
+    }, coins);
+    const inSats = sum(coins.coins.slice(0, txInputCount(raw)).map((c) => c.valueSats));
+    const change = inSats - request.maxCostSats - BigInt(tradeMinerFeeSats);
+    if (change > 0n) {
+      this.tradeChanges.set(txid, change);
+      this.notify();
+    }
+    return txid;
   }
 
   async truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed> {
@@ -1164,6 +1179,15 @@ export class BrowserWallet implements BrowserWalletApi {
 
   private dropSeenSends(): void {
     this.pending = this.pending.filter((p) => !serverKnows(p, this.chains.get(p.chain)));
+    const unsettled = new Set([
+      ...this.pending.filter((p) => p.chain === Chain.TRUTHCOIN).map((p) => toHex(p.txid)),
+      ...(this.chains.get(Chain.TRUTHCOIN)?.utxos ?? []).map((u) => toHex(u.spentTxid)),
+    ]);
+    for (const txid of this.tradeChanges.keys()) {
+      if (!unsettled.has(txid)) {
+        this.tradeChanges.delete(txid);
+      }
+    }
   }
 
   private locallySpent(chain: Chain): Set<string> {
