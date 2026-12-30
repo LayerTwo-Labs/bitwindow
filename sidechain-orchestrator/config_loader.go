@@ -248,6 +248,7 @@ var jsonKeyToName = map[string]string{
 	"zsided":      "zsided",
 	"thunder":     "thunder",
 	"bitnames":    "bitnames",
+	"bitnames2":   "bitnames2",
 	"bitassets":   "bitassets",
 	"truthcoin":   "truthcoin",
 	"photon":      "photon",

@@ -886,6 +886,7 @@ void main() {
     for (final (script, slot) in [
       (RegtestScript.activateZSide, 98),
       (RegtestScript.activateBitNames, 2),
+      (RegtestScript.activateBitNames2, 3),
       (RegtestScript.activateTruthcoin, 13),
     ]) {
       final chain = _Chain();

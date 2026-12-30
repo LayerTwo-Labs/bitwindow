@@ -35,6 +35,8 @@ class SidechainType extends $pb.ProtobufEnum {
       SidechainType._(7, _omitEnumNames ? '' : 'SIDECHAIN_TYPE_COINSHIFT');
   static const SidechainType SIDECHAIN_TYPE_SIDEPOT =
       SidechainType._(9, _omitEnumNames ? '' : 'SIDECHAIN_TYPE_SIDEPOT');
+  static const SidechainType SIDECHAIN_TYPE_BITNAMES2 =
+      SidechainType._(10, _omitEnumNames ? '' : 'SIDECHAIN_TYPE_BITNAMES2');
 
   static const $core.List<SidechainType> values = <SidechainType>[
     SIDECHAIN_TYPE_UNSPECIFIED,
@@ -46,9 +48,10 @@ class SidechainType extends $pb.ProtobufEnum {
     SIDECHAIN_TYPE_PHOTON,
     SIDECHAIN_TYPE_COINSHIFT,
     SIDECHAIN_TYPE_SIDEPOT,
+    SIDECHAIN_TYPE_BITNAMES2,
   ];
 
-  static final $core.List<SidechainType?> _byValue = $pb.ProtobufEnum.$_initByValueList(values, 9);
+  static final $core.List<SidechainType?> _byValue = $pb.ProtobufEnum.$_initByValueList(values, 10);
   static SidechainType? valueOf($core.int value) => value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const SidechainType._(super.value, super.name);
@@ -77,6 +80,7 @@ class BinaryType extends $pb.ProtobufEnum {
   static const BinaryType BINARY_TYPE_BBC = BinaryType._(15, _omitEnumNames ? '' : 'BINARY_TYPE_BBC');
   static const BinaryType BINARY_TYPE_SOLANA = BinaryType._(17, _omitEnumNames ? '' : 'BINARY_TYPE_SOLANA');
   static const BinaryType BINARY_TYPE_SIDEPOT = BinaryType._(18, _omitEnumNames ? '' : 'BINARY_TYPE_SIDEPOT');
+  static const BinaryType BINARY_TYPE_BITNAMES2 = BinaryType._(19, _omitEnumNames ? '' : 'BINARY_TYPE_BITNAMES2');
 
   static const $core.List<BinaryType> values = <BinaryType>[
     BINARY_TYPE_UNSPECIFIED,
@@ -96,9 +100,10 @@ class BinaryType extends $pb.ProtobufEnum {
     BINARY_TYPE_BBC,
     BINARY_TYPE_SOLANA,
     BINARY_TYPE_SIDEPOT,
+    BINARY_TYPE_BITNAMES2,
   ];
 
-  static final $core.List<BinaryType?> _byValue = $pb.ProtobufEnum.$_initByValueList(values, 18);
+  static final $core.List<BinaryType?> _byValue = $pb.ProtobufEnum.$_initByValueList(values, 19);
   static BinaryType? valueOf($core.int value) => value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const BinaryType._(super.value, super.name);

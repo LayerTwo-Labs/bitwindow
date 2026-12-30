@@ -16,7 +16,7 @@ import (
 var incompatibleDBRefusal = regexp.MustCompile("Incompatible DB version \\(([^)]+)\\)\\. Please clear the DB \\(`([^`]+)`\\) and re-sync")
 
 // parksIncompatibleDB names the daemons whose refused database the orchestrator parks.
-var parksIncompatibleDB = map[string]bool{"thunder": true, "bitnames": true, "bitassets": true, "photon": true, "truthcoin": true}
+var parksIncompatibleDB = map[string]bool{"thunder": true, "bitnames": true, "bitnames2": true, "bitassets": true, "photon": true, "truthcoin": true}
 
 // parksIncompatibleDBOnRegtest names the daemons whose refused database the
 // orchestrator parks only on regtest, where a wallet holds no real coins.

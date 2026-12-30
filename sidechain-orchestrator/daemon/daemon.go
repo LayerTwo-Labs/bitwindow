@@ -70,6 +70,9 @@ import (
 // wallet daemon starts. The boot RPCs of the app take the CPU first.
 const hwiWarmDelay = 2 * time.Second
 
+// Bitnames2Prefix is the path prefix of BitNames II's BitNames service.
+const Bitnames2Prefix = "/bitnames2"
+
 func init() {
 	// Without this, zerolog drops the milliseconds from every timestamp.
 	zerolog.TimeFieldFormat = time.RFC3339Nano
@@ -657,6 +660,8 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// Per-sidechain typed RPC services (proxy to sidechain binary JSON-RPC)
 	thunderEsploraURL := cfg.ThunderEsploraURL
 	sidechainServer := connect.NewServer(guard.ServerInterceptor(), sidechain.KeepErrorText())
+	// BitNames II serves the BitNames service under its own path prefix.
+	bitnames2Server := connect.NewServer(guard.ServerInterceptor(), sidechain.KeepErrorText())
 	depositMaturityBlocks := func() uint32 { return sidechain.DepositMaturityBlocks }
 	for name, cfg := range orch.Configs() {
 		proxy := nodes.Proxy(name, cfg.RPCHost(), cfg.Port, config.Network(orch.Network))
@@ -673,6 +678,11 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			h := bitnamessvc.NewHandler(proxy, deposits(depositMaturityBlocks))
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			bitnamesrpc.RegisterBitnamesServiceHandler(sidechainServer, h)
+			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
+		case "bitnames2":
+			h := bitnamessvc.NewHandler(proxy, deposits(depositMaturityBlocks))
+			handler.SetSidechainBalance(name, h.WalletBalance)
+			bitnamesrpc.RegisterBitnamesServiceHandler(bitnames2Server, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "bitassets":
 			h := bitassetssvc.NewHandler(proxy)
@@ -725,6 +735,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 	connecthttp.Mount(mux, rpcServer, mountOptions()...)
 	connecthttp.Mount(mux, sidechainServer, mountOptions()...)
+	bitnames2Mux := http.NewServeMux()
+	connecthttp.Mount(bitnames2Mux, bitnames2Server, mountOptions()...)
+	mux.Handle(Bitnames2Prefix+"/", http.StripPrefix(Bitnames2Prefix, bitnames2Mux))
 	if web != nil {
 		// "/" matches only paths that no other route claims.
 		mux.Handle("/", web)

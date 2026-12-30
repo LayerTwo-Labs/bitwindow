@@ -54,6 +54,7 @@ const (
 	ResetBinaryZSided
 	ResetBinaryBbc
 	ResetBinarySidepot
+	ResetBinaryBitNames2
 
 	// resetBinaryCount bounds iteration over the values above.
 	resetBinaryCount
@@ -113,6 +114,8 @@ func (b ResetBinary) processName() string {
 		return "bbc"
 	case ResetBinarySidepot:
 		return "sidepot"
+	case ResetBinaryBitNames2:
+		return "bitnames2"
 	default:
 		return ""
 	}
@@ -144,6 +147,8 @@ func (b ResetBinary) dirConfig() (config.BinaryDirConfig, bool) {
 		return config.BbcDirs, true
 	case ResetBinarySidepot:
 		return config.SidepotDirs, true
+	case ResetBinaryBitNames2:
+		return config.BitNames2Dirs, true
 	default:
 		return config.BinaryDirConfig{}, false
 	}
@@ -393,6 +398,7 @@ var resetSidechainBinaries = []ResetBinary{
 	ResetBinaryThunder,
 	ResetBinaryZSide,
 	ResetBinaryBitNames,
+	ResetBinaryBitNames2,
 	ResetBinaryBitAssets,
 	ResetBinaryTruthcoin,
 	ResetBinaryPhoton,
@@ -405,6 +411,7 @@ var resetStopOrder = []ResetBinary{
 	ResetBinaryThunder,
 	ResetBinaryZSide,
 	ResetBinaryBitNames,
+	ResetBinaryBitNames2,
 	ResetBinaryBitAssets,
 	ResetBinaryTruthcoin,
 	ResetBinaryPhoton,
@@ -423,6 +430,7 @@ var resetStartOrder = []ResetBinary{
 	ResetBinaryThunder,
 	ResetBinaryZSide,
 	ResetBinaryBitNames,
+	ResetBinaryBitNames2,
 	ResetBinaryBitAssets,
 	ResetBinaryTruthcoin,
 	ResetBinaryPhoton,

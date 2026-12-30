@@ -315,6 +315,7 @@ Sidechain railBinary(SidechainModule module) =>
 SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
   BinaryType.BINARY_TYPE_THUNDER => SailSVGAsset.zap,
   BinaryType.BINARY_TYPE_BITNAMES => SailSVGAsset.atSign,
+  BinaryType.BINARY_TYPE_BITNAMES2 => SailSVGAsset.atSign,
   BinaryType.BINARY_TYPE_BITASSETS => SailSVGAsset.gem,
   BinaryType.BINARY_TYPE_TRUTHCOIN => SailSVGAsset.scale,
   BinaryType.BINARY_TYPE_ZSIDE => SailSVGAsset.shield,

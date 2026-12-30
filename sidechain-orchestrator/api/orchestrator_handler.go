@@ -652,6 +652,8 @@ func sidechainTypeFromName(name string) pb.SidechainType {
 		return pb.SidechainType_SIDECHAIN_TYPE_ZSIDE
 	case "bitnames":
 		return pb.SidechainType_SIDECHAIN_TYPE_BITNAMES
+	case "bitnames2":
+		return pb.SidechainType_SIDECHAIN_TYPE_BITNAMES2
 	case "bitassets":
 		return pb.SidechainType_SIDECHAIN_TYPE_BITASSETS
 	case "truthcoin":
@@ -751,6 +753,8 @@ func binaryTypeFromName(name string) pb.BinaryType {
 		return pb.BinaryType_BINARY_TYPE_ZSIDE
 	case "bitnames":
 		return pb.BinaryType_BINARY_TYPE_BITNAMES
+	case "bitnames2":
+		return pb.BinaryType_BINARY_TYPE_BITNAMES2
 	case "bitassets":
 		return pb.BinaryType_BINARY_TYPE_BITASSETS
 	case "truthcoin":
@@ -845,6 +849,8 @@ func sidechainNames(binary pb.BinaryType) (name, displayName string, err error) 
 		return "zside", "ZSide", nil
 	case pb.BinaryType_BINARY_TYPE_BITNAMES:
 		return "bitnames", "BitNames", nil
+	case pb.BinaryType_BINARY_TYPE_BITNAMES2:
+		return "bitnames2", "BitNames II", nil
 	case pb.BinaryType_BINARY_TYPE_BITASSETS:
 		return "bitassets", "BitAssets", nil
 	case pb.BinaryType_BINARY_TYPE_TRUTHCOIN:
@@ -996,6 +1002,8 @@ func resetBinaryFromType(t pb.BinaryType) orchestrator.ResetBinary {
 		return orchestrator.ResetBinaryZSide
 	case pb.BinaryType_BINARY_TYPE_BITNAMES:
 		return orchestrator.ResetBinaryBitNames
+	case pb.BinaryType_BINARY_TYPE_BITNAMES2:
+		return orchestrator.ResetBinaryBitNames2
 	case pb.BinaryType_BINARY_TYPE_BITASSETS:
 		return orchestrator.ResetBinaryBitAssets
 	case pb.BinaryType_BINARY_TYPE_TRUTHCOIN:
@@ -1033,6 +1041,8 @@ func binaryTypeFromResetBinary(binary orchestrator.ResetBinary) pb.BinaryType {
 		return pb.BinaryType_BINARY_TYPE_ZSIDE
 	case orchestrator.ResetBinaryBitNames:
 		return pb.BinaryType_BINARY_TYPE_BITNAMES
+	case orchestrator.ResetBinaryBitNames2:
+		return pb.BinaryType_BINARY_TYPE_BITNAMES2
 	case orchestrator.ResetBinaryBitAssets:
 		return pb.BinaryType_BINARY_TYPE_BITASSETS
 	case orchestrator.ResetBinaryTruthcoin:

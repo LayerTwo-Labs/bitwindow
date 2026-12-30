@@ -30,6 +30,8 @@ abstract class Sidechain extends Binary {
     switch (name) {
       case 'Big Block Covenant':
         return 'bbc';
+      case 'BitNames II':
+        return 'bitnames2';
       default:
         return name.toLowerCase();
     }
@@ -45,6 +47,9 @@ abstract class Sidechain extends Binary {
 
       case 'bitnames':
         return BitNames();
+
+      case 'bitnames2':
+        return BitNamesII();
 
       case 'bitassets':
         return BitAssets();
@@ -166,6 +171,18 @@ abstract class Sidechain extends Binary {
 
       case 'Big Block Covenant':
         return Bbc(
+          name: binary.name,
+          version: binary.version,
+          description: binary.description,
+          repoUrl: binary.repoUrl,
+          directories: binary.directories,
+          metadata: binary.metadata,
+          port: binary.port,
+          chainLayer: binary.chainLayer,
+        );
+
+      case 'BitNames II':
+        return BitNamesII(
           name: binary.name,
           version: binary.version,
           description: binary.description,
@@ -652,6 +669,72 @@ class BitNames extends Sidechain {
   }
 }
 
+/// The redesigned BitNames on its own slot, run from a local build.
+class BitNamesII extends Sidechain {
+  BitNamesII({
+    super.name = 'BitNames II',
+    super.version = 'local',
+    super.description = 'The redesigned BitNames: names as rows, vaults, friends, multisig and name coins',
+    super.repoUrl = 'https://github.com/LayerTwo-Labs/plain-bitnames',
+    DirectoryConfig? directories,
+    MetadataConfig? metadata,
+    super.port = 6003,
+    super.chainLayer = 2,
+    super.downloadInfo = const DownloadInfo(),
+    super.extraBootArgs = const [],
+  }) : super(
+         directories: directories ?? DirectoryConfig(binary: allPlatforms('bitnames_ii'), flutterFrontend: const {}),
+         metadata:
+             metadata ??
+             MetadataConfig(
+               downloadConfig: const DownloadConfig(binary: 'bitnames2', files: {}),
+               remoteTimestamp: null,
+               downloadedTimestamp: null,
+               binaryPath: null,
+               updateable: false,
+             ),
+       );
+
+  @override
+  final int slot = 3;
+
+  @override
+  BinaryType get type => BinaryType.BINARY_TYPE_BITNAMES2;
+
+  @override
+  Color? get windowColor => const Color(0xffC9E3D6); // mint
+
+  @override
+  Color color = SailColorScheme.green;
+
+  @override
+  BitNamesII copyWith({
+    String? version,
+    String? description,
+    String? repoUrl,
+    DirectoryConfig? directories,
+    MetadataConfig? metadata,
+    String? binary,
+    int? port,
+    int? chainLayer,
+    DownloadInfo? downloadInfo,
+    List<String>? extraBootArgs,
+  }) {
+    return BitNamesII(
+      name: name,
+      version: version ?? this.version,
+      description: description ?? this.description,
+      repoUrl: repoUrl ?? this.repoUrl,
+      directories: directories ?? this.directories,
+      metadata: metadata ?? this.metadata,
+      port: port ?? this.port,
+      chainLayer: chainLayer ?? this.chainLayer,
+      downloadInfo: downloadInfo ?? this.downloadInfo,
+      extraBootArgs: extraBootArgs ?? this.extraBootArgs,
+    );
+  }
+}
+
 class BitAssets extends Sidechain {
   BitAssets({
     super.name = 'BitAssets',
@@ -1066,6 +1149,7 @@ List<Binary> get sidechainBinaries => [
   resolveFromConfig(BinaryType.BINARY_TYPE_TRUTHCOIN, () => Truthcoin()),
   resolveFromConfig(BinaryType.BINARY_TYPE_PHOTON, () => Photon()),
   resolveFromConfig(BinaryType.BINARY_TYPE_BITNAMES, () => BitNames()),
+  resolveFromConfig(BinaryType.BINARY_TYPE_BITNAMES2, () => BitNamesII()),
   resolveFromConfig(BinaryType.BINARY_TYPE_BITASSETS, () => BitAssets()),
   resolveFromConfig(BinaryType.BINARY_TYPE_COINSHIFT, () => CoinShift()),
   resolveFromConfig(BinaryType.BINARY_TYPE_ZSIDE, () => ZSide()),

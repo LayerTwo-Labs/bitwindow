@@ -50,6 +50,7 @@ SailSVGAsset accountIcon(Binary? chain) => switch (chain) {
   null => SailSVGAsset.bitcoin,
   Thunder() => SailSVGAsset.zap,
   BitNames() => SailSVGAsset.atSign,
+  BitNamesII() => SailSVGAsset.atSign,
   BitAssets() => SailSVGAsset.gem,
   Truthcoin() => SailSVGAsset.scale,
   ZSide() => SailSVGAsset.shield,
