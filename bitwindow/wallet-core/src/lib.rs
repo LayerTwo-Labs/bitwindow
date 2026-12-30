@@ -372,6 +372,24 @@ pub fn truthcoin_trade(
     truthcoin_json(&tx)
 }
 
+/// The least change that the node pays at the block that settles a trade, or undefined for a
+/// transaction that is no trade. `get_transaction_json` is the `get_transaction` result of the
+/// node, `{ tx, block_hash }`. `coins` are the `{ address, valueSats }` outputs that it spends.
+#[wasm_bindgen(js_name = truthcoinTradeChange)]
+pub fn truthcoin_trade_change(
+    get_transaction_json: &str,
+    coins: JsValue,
+) -> Result<Option<u64>, JsError> {
+    #[derive(serde::Deserialize)]
+    struct Fetched {
+        tx: truthcoin_dc_types::Transaction,
+    }
+    let fetched: Fetched =
+        serde_json::from_str(get_transaction_json).map_err(|err| js_error(err.into()))?;
+    let coins: Vec<truthcoin::SpentCoin> = from_js(coins)?;
+    truthcoin::trade_change(&fetched.tx, &coins).map_err(js_error)
+}
+
 /// Signed amplify beta. `amplify` is `{ marketId, amountSats, marketAuthor }`.
 #[wasm_bindgen(js_name = truthcoinAmplifyBeta)]
 pub fn truthcoin_amplify_beta(

@@ -634,6 +634,35 @@ pub fn trade(
     )
 }
 
+/// An output that a transaction spends
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpentCoin {
+    #[serde(with = "serde_bytes")]
+    pub address: Vec<u8>,
+    pub value_sats: u64,
+}
+
+/// The least change that the node pays the trader of a trade at the block that settles it: the
+/// `coins` it spends, less its consensus miner fee and its max cost. None for a transaction that
+/// is no trade.
+pub fn trade_change(tx: &Transaction, coins: &[SpentCoin]) -> Result<Option<u64>, Error> {
+    let Some(TxData::Trade { max_cost, .. }) = tx.data else {
+        return Ok(None);
+    };
+    let addresses = coins
+        .iter()
+        .map(|coin| parse_address_bytes(&coin.address))
+        .collect::<Result<HashSet<_>, _>>()?;
+    let actor_proof = authorization::actor_to_prove(tx, &addresses).is_some();
+    let fee = fee::trade_miner_fee(tx, actor_proof)?.to_sat();
+    let input = sum_sats(coins.iter().map(|coin| coin.value_sats))?;
+    let change = i128::from(input) - i128::from(fee) - i128::from(max_cost);
+    Ok(Some(
+        u64::try_from(change.max(0)).map_err(|_| Error::AmountOverflow)?,
+    ))
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AmplifyBeta {

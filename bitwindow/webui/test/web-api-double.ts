@@ -245,6 +245,8 @@ export class WebApiDouble {
     periods: new Map<number, string>(),
     votesJson: '[]',
     votecoin: new Map<string, bigint>(),
+    /** The node `get_transaction` result of each broadcast transaction, by txid hex. */
+    transactions: new Map<string, string>(),
   };
 
   /** Sends an event to every open Watch stream. */
@@ -302,6 +304,7 @@ export class WebApiDouble {
           votePeriod: (req) => ({ periodJson: this.truthcoin.periods.get(req.periodId ?? 0) ?? '' }),
           voteList: () => ({ votesJson: this.truthcoin.votesJson }),
           votecoinBalance: (req) => ({ votecoinUnits: this.truthcoin.votecoin.get(req.address) ?? 0n }),
+          getTransaction: (req) => ({ transactionJson: this.truthcoin.transactions.get(req.txid) ?? 'null' }),
         });
         service(CoinshiftService, {
           listSwaps: () => ({
@@ -562,7 +565,12 @@ export class WebApiDouble {
           throw new ConnectError(`the node refused the transaction: ${text}`, Code.InvalidArgument);
         }
         this.broadcasts.push({ chain: req.chain, raw: req.raw });
-        return { txid: new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(req.raw))) };
+        const txid = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(req.raw)));
+        if (req.chain === Chain.TRUTHCOIN) {
+          const { transaction } = JSON.parse(new TextDecoder().decode(req.raw));
+          this.truthcoin.transactions.set(toHex(txid), JSON.stringify({ tx: transaction, block_hash: null }));
+        }
+        return { txid };
       },
     };
   }

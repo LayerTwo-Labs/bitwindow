@@ -134,7 +134,7 @@ describe('browser Truthcoin wallet', () => {
     );
   });
 
-  it('shows the least change of an unconfirmed trade as pending until its block pays the change', async () => {
+  it('shows the least change of an unconfirmed trade as pending, also after a reload, until its block pays it', async () => {
     const { server, session, truthcoin, orchestrator, addresses } = await setup();
     fundTruthcoin(server, addresses[1], 100_000n, 1);
     await rescan(session);
@@ -169,6 +169,8 @@ describe('browser Truthcoin wallet', () => {
     const watched = server.watchOpens.at(-1) ?? [];
     server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
     await until(async () => (await balance()).pendingSats === 102_000n);
+    await rescan(session);
+    expect(await balance()).toMatchObject({ confirmedSats: 0n, pendingSats: 102_000n });
 
     server.utxos.length = 0;
     server.utxos.push(
@@ -180,7 +182,7 @@ describe('browser Truthcoin wallet', () => {
         truthcoinOutpoint: { kind: { case: 'payout', value: { hash: new Uint8Array(32).fill(9), vout: 0 } } },
       }),
     );
-    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
+    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(server.watchOpens.at(-1) ?? []) } }));
     await until(async () => (await balance()).confirmedSats === 97_400n);
     expect(await balance()).toMatchObject({ confirmedSats: 97_400n, pendingSats: 0n });
   });

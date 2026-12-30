@@ -1160,6 +1160,38 @@ fn truthcoin_sell_proves_the_trader() -> anyhow::Result<()> {
 }
 
 #[test]
+fn truthcoin_trade_change_takes_the_fee_of_its_size() -> anyhow::Result<()> {
+    let seed = seed();
+    let trader = truthcoin::address(&seed, 1)?;
+    let trade = truthcoin::Trade {
+        legs: vec![truthcoin::Leg {
+            outcome_index: 1,
+            shares: 5,
+        }],
+        max_cost: 9_000,
+        ..sell_trade(&trader)
+    };
+    let utxos: Vec<_> = (0..12).map(|vout| truthcoin_utxo(1, vout, 1_000)).collect();
+    let tx = truthcoin::trade(&seed, &utxos, &trade, None)?;
+    let spent = tx.transaction.inputs.len();
+    let coins: Vec<_> = utxos[..spent]
+        .iter()
+        .map(|u| truthcoin::SpentCoin {
+            address: u.address.clone(),
+            value_sats: u.value_sats,
+        })
+        .collect();
+    let fee = truthcoin_dc_types::fee::tx_size(&tx.transaction, false)?;
+    anyhow::ensure!(fee > truthcoin_dc_types::math::trading::TRADE_MINER_FEE_SATS);
+    let change = truthcoin::trade_change(&tx.transaction, &coins)?;
+    anyhow::ensure!(change == Some(spent as u64 * 1_000 - fee - 9_000));
+
+    let send = truthcoin_dc_types::Transaction::default();
+    anyhow::ensure!(truthcoin::trade_change(&send, &coins)?.is_none());
+    Ok(())
+}
+
+#[test]
 fn truthcoin_trade_pow_nonce_meets_the_market() -> anyhow::Result<()> {
     let trade = sell_trade(&truthcoin::address(&seed(), 0)?);
     let pow = truthcoin::TxPow {
