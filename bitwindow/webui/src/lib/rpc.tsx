@@ -104,6 +104,7 @@ export function refreshOnSession(session: PublicSession, queryClient: QueryClien
     if (!err) {
       void queryClient.invalidateQueries({ queryKey: keys.chain('thunder') });
       void queryClient.invalidateQueries({ queryKey: keys.chain('bitnames') });
+      void queryClient.invalidateQueries({ queryKey: keys.chain('truthcoin') });
     }
   });
   return () => {
