@@ -3,14 +3,16 @@
 import { Icon } from '@/components/modern/icon';
 import { useAppRouter } from '@/lib/app-router';
 import { addBalances, balanceNotes, totalSats } from '@/lib/balance';
+import { useOpenChainPicker } from '@/lib/chain-picker';
 import { drivechainPath } from '@/lib/nav';
 import { useWallets } from '@/lib/queries';
 import { useMoney } from '@/lib/unit';
 import { useWalletBalance } from '@/lib/wallet-hooks';
 
-/** The total of the wallet on L1 and Thunder. A tap opens Drivechain. Nothing while the node has no wallet. */
+/** The total of the wallet on L1 and Thunder. A tap opens the chain picker on a phone, else Drivechain. Nothing while the node has no wallet. */
 export function AllChainsCard() {
   const router = useAppRouter();
+  const openPicker = useOpenChainPicker();
   const { coin } = useMoney();
   const wallets = useWallets();
   const l1 = useWalletBalance('l1');
@@ -23,7 +25,7 @@ export function AllChainsCard() {
   return (
     <button
       type="button"
-      onClick={() => router.push(drivechainPath)}
+      onClick={openPicker ?? (() => router.push(drivechainPath))}
       className="flex w-full items-center gap-3 rounded-[20px] bg-surface p-5 text-left hover:brightness-[0.98]"
     >
       <Icon name="layers" size={20} />
