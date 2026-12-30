@@ -534,7 +534,7 @@ class Thunder extends Sidechain {
   BinaryType get type => BinaryType.BINARY_TYPE_THUNDER;
 
   @override
-  Color? get windowColor => const Color(0xff228B22);
+  Color? get windowColor => const Color(0xff3C3B3B); // dark grey
 
   @override
   Color color = SailColorScheme.purple;
@@ -702,7 +702,7 @@ class BitNamesII extends Sidechain {
   BinaryType get type => BinaryType.BINARY_TYPE_BITNAMES2;
 
   @override
-  Color? get windowColor => const Color(0xffC9E3D6); // mint
+  Color? get windowColor => const Color(0xffE3E0C0); // sage cream, as BitNames
 
   @override
   Color color = SailColorScheme.green;

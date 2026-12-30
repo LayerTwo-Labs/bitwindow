@@ -17,16 +17,22 @@ class Bitnames2Module extends BitnamesModule {
   @override
   String get appName => 'BitNames II';
 
-  // Its own client and providers, ahead of any BitNames ones in an outer scope.
+  // The one BitNames II client, under its own type, so no BitNames lookup outside its pages reaches it.
   @override
   SidechainRPC registerRPC(GetIt getIt) {
-    final rpc = Bitnames2Live();
-    getIt.registerSingleton<BitnamesRPC>(rpc);
-    return rpc;
+    if (!getIt.isRegistered<Bitnames2Live>()) {
+      getIt.registerSingleton<Bitnames2Live>(Bitnames2Live());
+    }
+    return getIt.get<Bitnames2Live>();
   }
 
+  // The BitNames types read the client as BitnamesRPC: only while BitNames II shows, so a session never shadows BitNames.
   @override
-  Future<void> registerChainProviders(GetIt getIt, Directory applicationDir, Logger log) async {
+  Future<void> registerChainProviders(GetIt getIt, Directory applicationDir, Logger log) async {}
+
+  @override
+  void registerView(GetIt getIt) {
+    getIt.registerSingleton<BitnamesRPC>(getIt.get<Bitnames2Live>());
     getIt.registerLazySingleton<BitnamesProvider>(() => BitnamesProvider(), dispose: (p) => p.dispose());
     getIt.registerLazySingleton<AddressBook>(AddressBook.new, dispose: (book) => book.dispose());
     getIt.registerLazySingleton<BitNamesChain>(BitNamesChain.new, dispose: (chain) => chain.dispose());
