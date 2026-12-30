@@ -1,5 +1,4 @@
 import { chainOfSlot } from '@/lib/sidechains';
-import type { ChainId } from '@/lib/wallet/types';
 
 /** "node" talks to the daemons of one owner. "public" keeps the keys in the browser and talks to a gateway. */
 export type AppMode = 'node' | 'public';
@@ -60,21 +59,67 @@ export function pageInMode(path: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicPaths.has(path);
 }
 
-/** The sidechains of public mode: the sidechains of the browser wallet. */
-export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'> | 'truthcoin' | 'coinshift' | 'bitnames'>([
-  'thunder',
-  'truthcoin',
-  'coinshift',
-  'bitnames',
-]);
+/** The chains of the browser wallet. */
+export const webChains = ['l1', 'thunder', 'truthcoin', 'coinshift', 'bitnames'] as const;
 
-export function chainInMode(name: string, mode: AppMode = appMode): boolean {
-  return mode === 'node' || publicChains.has(name);
+export type WebChain = (typeof webChains)[number];
+
+export type WebSidechain = Exclude<WebChain, 'l1'>;
+
+function isWebChain(name: string): name is WebChain {
+  return (webChains as readonly string[]).includes(name);
+}
+
+/** The chains of NEXT_PUBLIC_BITWINDOW_CHAINS, a comma list. No list means every chain. */
+export function parseChains(mode: AppMode, text: string | undefined): ReadonlySet<WebChain> {
+  if (text === undefined || text.trim() === '') {
+    return new Set(webChains);
+  }
+  if (mode === 'node') {
+    throw new Error('NEXT_PUBLIC_BITWINDOW_CHAINS applies only to NEXT_PUBLIC_BITWINDOW_MODE=public');
+  }
+  const chains = new Set<WebChain>();
+  for (const part of text.split(',')) {
+    const name = part.trim();
+    if (!isWebChain(name)) {
+      throw new Error(`NEXT_PUBLIC_BITWINDOW_CHAINS has the unknown chain "${name}", use ${webChains.join(', ')}`);
+    }
+    chains.add(name);
+  }
+  if (!chains.has('l1')) {
+    throw new Error('NEXT_PUBLIC_BITWINDOW_CHAINS must hold l1');
+  }
+  return chains;
+}
+
+/** The sidechains in chains. */
+export function sidechainsOf(chains: ReadonlySet<WebChain>): ReadonlySet<WebSidechain> {
+  return new Set(webChains.filter((c): c is WebSidechain => c !== 'l1' && chains.has(c)));
+}
+
+/** The sidechains of the browser wallet that this build shows. Node mode has every one. */
+export const publicChains: ReadonlySet<WebSidechain> = sidechainsOf(
+  parseChains(appMode, process.env.NEXT_PUBLIC_BITWINDOW_CHAINS),
+);
+
+/** True when the build shows the sidechain of the browser wallet. */
+export function sidechainShown(chain: WebSidechain): boolean {
+  return publicChains.has(chain);
+}
+
+/** True when mode shows the sidechain binary of that name. */
+export function chainInMode(name: string, mode: AppMode = appMode, chains: ReadonlySet<WebSidechain> = publicChains): boolean {
+  return mode === 'node' || (isWebChain(name) && name !== 'l1' && chains.has(name));
 }
 
 /** True when the wallet of mode can move coins to the sidechain in slot. */
 export function slotInMode(slot: number, mode: AppMode = appMode): boolean {
   return chainInMode(chainOfSlot(slot), mode);
+}
+
+/** True when the page exists in mode. chainName is the name parameter of the sidechain page. */
+export function routeInMode(path: string, chainName: string, mode: AppMode = appMode, chains: ReadonlySet<WebSidechain> = publicChains): boolean {
+  return pageInMode(path, mode) && (path !== '/chain' || chainInMode(chainName, mode, chains));
 }
 
 /** An action of the wallet setup and the wallet menu. */
