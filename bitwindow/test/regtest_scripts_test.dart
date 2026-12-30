@@ -551,7 +551,7 @@ class _Chain implements RegtestScriptsBackend {
           throw Exception('BitNames II takes the owner key in control, not the payload');
         }
         registered.add(name);
-        return 'register-$name';
+        return {'status': 'sent', 'txid': 'register-$name'};
     }
     throw Exception('unknown BitNames method $method');
   }
@@ -1396,6 +1396,7 @@ void main() {
     expect(chain.remembered, ['bob', 'carol']);
     expect(chain.registered, hasLength(3));
     expect(_log(scripts), contains('bob and carol are registered'));
+    expect(_log(scripts), contains('Registered bob with a paymail fee of 1000 sats (register-bob)'));
     expect(miner.held, isFalse);
   });
 

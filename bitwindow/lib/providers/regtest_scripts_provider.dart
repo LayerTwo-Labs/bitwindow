@@ -859,10 +859,12 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   // With no control, the node gives the name a new key of its wallet.
   Future<void> _register(String name, int feeSats) async {
-    final txid = await _api.bitnames('register_bitname', [
+    final sent = await _api.bitnames('register_bitname', [
       name,
       {'paymail_fee_sats': feeSats},
     ]);
+    // BitNames II answers with what it did: {status, txid}.
+    final txid = sent is Map ? sent['txid'] : sent;
     _log('Registered $name with a paymail fee of $feeSats sats ($txid)');
   }
 
