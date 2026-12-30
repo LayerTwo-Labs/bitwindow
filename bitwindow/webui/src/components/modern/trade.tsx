@@ -74,16 +74,22 @@ export function CountField({
   return (
     <div className="flex flex-col items-center gap-1.5 py-4">
       <div className="flex max-w-full items-baseline justify-center gap-2 text-[34px] leading-[1.25] font-medium">
-        <input
-          aria-label={label}
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0"
-          value={value}
-          size={Math.max(1, value.length)}
-          onChange={(e) => onChange(countText(e.target.value))}
-          className="min-w-[1ch] bg-transparent text-center text-ink outline-none placeholder:text-ink-2"
-        />
+        <span className="grid min-w-0">
+          {/* The hidden copy gives the input the width of its text in the real font, with room for the caret. */}
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 pr-1 whitespace-pre">
+            {value || '0'}
+          </span>
+          <input
+            aria-label={label}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="0"
+            value={value}
+            size={1}
+            onChange={(e) => onChange(countText(e.target.value))}
+            className="col-start-1 row-start-1 w-full min-w-0 bg-transparent p-0 text-center text-ink outline-none placeholder:text-ink-2"
+          />
+        </span>
         <span className="shrink-0">{unit}</span>
       </div>
       <div className="flex items-center justify-center gap-4 text-[16px]">
