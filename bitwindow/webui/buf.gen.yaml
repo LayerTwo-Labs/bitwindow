@@ -42,6 +42,7 @@ inputs:
       - ../server/proto/web/v1/chain.proto
       - ../server/proto/web/v1/coinshift.proto
       - ../server/proto/web/v1/faucet.proto
+      - ../server/proto/web/v1/price.proto
       - ../server/proto/web/v1/user_data.proto
       - ../server/proto/web/v1/vault.proto
       - ../server/proto/web/v1/wallet_data.proto
