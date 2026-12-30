@@ -66,15 +66,17 @@ export type NicknameDeposit =
   | { kind: 'ready'; sats: bigint };
 
 /**
- * The deposit step from the spendable BitNames coins, the maturing deposit outputs and the waiting L1 pegs. A waiting
- * deposit is the one that matures first. A peg with no deposit output yet waits for the full maturity.
+ * The deposit step from the spendable BitNames coins, the maturing deposit outputs and the waiting L1 pegs. The coins
+ * are ready from `claimSats`, the cost of a claim. A waiting deposit is the one that matures first. A peg with no
+ * deposit output yet waits for the full maturity.
  */
 export function nicknameDeposit(
   confirmedSats: bigint,
+  claimSats: bigint,
   maturing: MaturingDeposit[],
   pegs: L1Tx[],
 ): NicknameDeposit {
-  if (confirmedSats > 0n) {
+  if (confirmedSats >= claimSats) {
     return { kind: 'ready', sats: confirmedSats };
   }
   const waiting = [
