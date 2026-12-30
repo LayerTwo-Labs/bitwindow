@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { createWalletPath } from '@/components/create-wallet';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
@@ -37,6 +37,7 @@ import {
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useAppRouter, useSamePageScroll } from '@/lib/app-router';
+import { ChainPickerContext } from '@/lib/chain-picker';
 import { useTrackHistory } from '@/lib/history-depth';
 import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage, warmPaths } from '@/lib/nav';
@@ -218,6 +219,7 @@ export function ModernLayout({
   const entries = useSearchEntries(binaries, sidechains);
   const [search, setSearch] = useState(false);
   const [picker, setPicker] = useState(false);
+  const openPicker = useCallback(() => setPicker(true), []);
   const [node, setNode] = useState(false);
   const walletMenu = (
     <Menu
@@ -233,7 +235,7 @@ export function ModernLayout({
         {full || (phone && locked) ? (
           phone && <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
         ) : phone ? (
-          <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={() => setPicker(true)} />
+          <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={openPicker} />
         ) : (
           <TopBar
             locked={locked}
@@ -252,7 +254,7 @@ export function ModernLayout({
               node && !phone && !full && 'sm:pr-4',
             )}
           >
-            {children}
+            <ChainPickerContext.Provider value={phone ? openPicker : null}>{children}</ChainPickerContext.Provider>
           </main>
           {node && !phone && !full && <NodeColumn onClose={() => setNode(false)} />}
           {phone && (
