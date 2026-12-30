@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { MessagesPage } from '@/components/bitnames-chat';
 import { type HeroOpen, useChainHero } from '@/components/chain-hero';
 import { errorText } from '@/components/l1-overview';
@@ -36,7 +36,7 @@ import { copyText } from '@/components/ui';
 import { type BitName, BitNameEventKind } from '@/gen/web/v1/bitnames_pb';
 import { useAppRouter } from '@/lib/app-router';
 import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult, hostWithPort } from '@/lib/bitnames';
-import { bitnamesSlot, payTargetOf } from '@/lib/bitnames-pay';
+import { bitnamesSlot, payTargetOf, pegWaits } from '@/lib/bitnames-pay';
 import {
   bitnamesFeeSats,
   nameHashHex,
@@ -56,11 +56,11 @@ import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import { useTransactionNotes } from '@/lib/labels';
 import { usePhone } from '@/lib/phone';
-import { useNetwork } from '@/lib/queries';
+import { useL1Transactions, useNetwork } from '@/lib/queries';
 import { usePublicSession } from '@/lib/rpc';
 import { useMoney } from '@/lib/unit';
 import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
-import { toHex } from '@/lib/wallet/bytes';
+import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { depositMaturity } from '@/lib/wallet/thunder-maturity';
 import type { NameDataChange } from '@/lib/wallet/types';
 
@@ -123,8 +123,14 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
   const openMessages = (peer: string | null) => router.push(bitnamesPath({ kind: 'messages', peer }));
   const balance = useBitNamesBalance();
   const { panel: heroPanel, hero, arriving } = useChainHero('bitnames', open, setOpen, close, balance);
+  const l1Txs = useL1Transactions();
+  const ownAddresses = useMemo(() => new Set([...(yours.data?.owners ?? [])].map((h) => bitnamesAddressText(fromHex(h)))), [yours.data]);
+  const pegs = (l1Txs.data ?? []).some((tx) => pegWaits(tx, ownAddresses));
   const funds = balance.data
-    ? { confirmed: balance.data.confirmedSats, waiting: balance.data.pendingSats + balance.data.maturingSats + arriving > 0n }
+    ? {
+        confirmed: balance.data.confirmedSats,
+        waiting: pegs || balance.data.pendingSats + balance.data.maturingSats + arriving > 0n,
+      }
     : undefined;
 
   let panel: ReactNode = heroPanel;
