@@ -33,11 +33,11 @@ import { Receipt, type ReceiptStep, receiptTime } from '@/components/modern/rece
 import { MovePanel } from '@/components/sidechain-move';
 import { TransactionNoteDialog } from '@/components/transaction-note';
 import { TxidRow } from '@/components/txid-row';
-import { copyText } from '@/components/ui';
+import { copyText, cx } from '@/components/ui';
 import { type BitName, BitNameEventKind } from '@/gen/web/v1/bitnames_pb';
 import { useAppRouter } from '@/lib/app-router';
 import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult, hostWithPort } from '@/lib/bitnames';
-import { bitnamesSlot, payTargetOf, pegWaits } from '@/lib/bitnames-pay';
+import { bitnamesSlot, type NicknameDeposit, nicknameDeposit, payTargetOf, pegWaits } from '@/lib/bitnames-pay';
 import {
   bitnamesFeeSats,
   nameHashHex,
@@ -54,9 +54,11 @@ import {
   type YourName,
 } from '@/lib/bitnames-queries';
 import type { ChainEntry } from '@/lib/chain-home';
+import { maturingDeposits, maturingText } from '@/lib/deposit-maturity';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import { useTransactionNotes } from '@/lib/labels';
+import { useL1BlockSeconds } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { useL1Transactions, useNetwork } from '@/lib/queries';
 import { usePublicSession } from '@/lib/rpc';
@@ -65,6 +67,7 @@ import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { depositMaturity } from '@/lib/wallet/thunder-maturity';
 import type { NameDataChange } from '@/lib/wallet/types';
+import { useDepositOutputs } from '@/lib/wallet-hooks';
 
 const chainColor = chainHexColor('bitnames');
 
@@ -528,7 +531,31 @@ function WhyPanel({ onBack }: { onBack: () => void }) {
 }
 
 /** "Claim your nickname": what a nickname gives, and the button that opens the find panel. */
-export function NicknameGuide({ onClose, onFind }: { onClose: () => void; onFind: () => void }) {
+/** The deposit step of a nickname claim, from the BitNames balance, the maturing deposits and the L1 pegs. */
+export function useNicknameDeposit(): NicknameDeposit {
+  const balance = useBitNamesBalance();
+  const yours = useYourNames();
+  const outputs = useDepositOutputs('bitnames');
+  const l1Txs = useL1Transactions();
+  const own = useMemo(() => new Set([...(yours.data?.owners ?? [])].map((h) => bitnamesAddressText(fromHex(h)))), [yours.data]);
+  return nicknameDeposit(
+    balance.data?.confirmedSats ?? 0n,
+    outputs ? maturingDeposits(outputs.outputs, outputs.l1Tip) : [],
+    (l1Txs.data ?? []).filter((tx) => pegWaits(tx, own)),
+  );
+}
+
+export function NicknameGuide({ onClose, onFind, onDeposit }: { onClose: () => void; onFind: () => void; onDeposit: () => void }) {
+  const { coin } = useMoney();
+  const blockSeconds = useL1BlockSeconds();
+  const deposit = useNicknameDeposit();
+  const ready = deposit.kind === 'ready';
+  const depositText =
+    deposit.kind === 'none'
+      ? 'A small amount from L1 covers the fee'
+      : deposit.kind === 'waiting'
+        ? maturingText(coin(deposit.sats), deposit.blocks, blockSeconds)
+        : `${coin(deposit.sats)} ready on BitNames`;
   return (
     <Receipt
       onClose={onClose}
@@ -549,10 +576,36 @@ export function NicknameGuide({ onClose, onFind }: { onClose: () => void; onFind
             title="Yours on the chain forever"
             subtitle="Final on BitNames after about 3 days unless an older claim wins."
           />
+          <GroupTitle>How it works</GroupTitle>
+          <StepRow step={1} done={ready} title="Deposit coins to BitNames" subtitle={depositText} />
+          <StepRow step={2} dim={!ready} title="Find and claim a nickname" subtitle="Search available names and pick yours" />
         </>
       }
-      buttons={<Button label="Find a nickname" onClick={onFind} />}
+      buttons={
+        deposit.kind === 'none' ? (
+          <Button label="Deposit to BitNames" onClick={onDeposit} />
+        ) : (
+          <Button label="Find a nickname" onClick={onFind} />
+        )
+      }
     />
+  );
+}
+
+/** A numbered step in the style of a FactRow. A done step shows a check in place of its number. */
+function StepRow({ step, title, subtitle, done = false, dim = false }: { step: number; title: string; subtitle: string; done?: boolean; dim?: boolean }) {
+  return (
+    <div className={cx('flex items-center gap-3 py-2.5', dim && 'opacity-50')}>
+      {done ? (
+        <IconCircle icon="check" />
+      ) : (
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas text-[16px] text-ink">{step}</span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="truncate text-[16px] leading-[1.25]">{title}</div>
+        <div className="line-clamp-2 min-h-[2.5em] text-[14px] leading-[1.25] text-ink-2">{subtitle}</div>
+      </div>
+    </div>
   );
 }
 

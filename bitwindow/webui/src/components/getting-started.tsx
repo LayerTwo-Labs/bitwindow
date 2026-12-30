@@ -1,13 +1,14 @@
 'use client';
 
 import { Fragment, type ReactNode, useState } from 'react';
-import { NicknameGuide } from '@/components/bitnames';
+import { NicknameGuide, useNicknameDeposit } from '@/components/bitnames';
 import { useHomePanels } from '@/components/home-panels';
 import { FieldButton } from '@/components/modern/field';
 import { SectionHead, StatCard } from '@/components/modern/parts';
 import { MovePanel } from '@/components/sidechain-move';
 import { useAppRouter } from '@/lib/app-router';
 import { bitnamesPath, closeGettingStartedCard, type GettingStartedCard, shownGettingStartedCards } from '@/lib/bitnames';
+import { bitnamesSlot, nicknameCardDetail } from '@/lib/bitnames-pay';
 import { useYourNames } from '@/lib/bitnames-queries';
 
 const thunderSlot = 9;
@@ -18,6 +19,7 @@ export function GettingStarted() {
   const router = useAppRouter();
   const panels = useHomePanels();
   const yours = useYourNames();
+  const deposit = useNicknameDeposit();
   const [, setClosed] = useState(0);
   const hasNickname = yours.data?.names.some((n) => n.state.kind !== 'lost') ?? true;
   const shown = shownGettingStartedCards(localStorage, hasNickname);
@@ -39,7 +41,7 @@ export function GettingStarted() {
       <StatCard
         title="Claim your nickname"
         icon="atSign"
-        detail="Your name on BitNames"
+        detail={nicknameCardDetail(deposit)}
         corner={close('nickname')}
         onClick={() =>
           panels.show((closePanel) => (
@@ -49,6 +51,7 @@ export function GettingStarted() {
                 closePanel();
                 router.push(bitnamesPath({ kind: 'home', find: true }));
               }}
+              onDeposit={() => panels.show((closeMove) => <MovePanel slot={bitnamesSlot} withdraw={false} onClose={closeMove} />, true)}
             />
           ))
         }

@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { BitNamesPage } from '@/components/bitnames';
+import { BitNamesPage, NicknameGuide } from '@/components/bitnames';
 import { GettingStarted } from '@/components/getting-started';
 import { HomePanelsProvider } from '@/components/home-panels';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -411,6 +411,22 @@ describe('Getting started', () => {
     expect(screen.queryByText('Getting started')).toBeNull();
   });
 
+  it('shows the deposit step of the nickname card by the BitNames coins', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n };
+    home();
+    expect(await screen.findByText('Deposit to BitNames first')).toBeTruthy();
+    cleanup();
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 100_000_000n };
+    world.deposits = { outputs: [{ txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1046 }], l1Tip: 1000 };
+    home();
+    expect(await screen.findByText('Coins ready in 46 blocks')).toBeTruthy();
+    cleanup();
+    world.balance = { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n };
+    world.deposits = null;
+    home();
+    expect(await screen.findByText('Your name on BitNames')).toBeTruthy();
+  });
+
   it('hides while the wallet has a nickname', async () => {
     const alice = toHex(bitnamesNameHash('alice'));
     world.names = [{ nameHash: alice, owner: toHex(own), confirmed: true }];
@@ -581,5 +597,43 @@ describe('BitNames Advanced', () => {
       socketAddrV4: { set: '203.0.113.7:6002' },
       socketAddrV6: 'retain',
     });
+  });
+});
+
+describe('NicknameGuide', () => {
+  const guide = () => {
+    const actions = { onClose: vi.fn(), onFind: vi.fn(), onDeposit: vi.fn() };
+    render(withQueries(<NicknameGuide {...actions} />));
+    return actions;
+  };
+
+  it('asks for a deposit while BitNames has no coins and no deposit waits', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n };
+    const actions = guide();
+    expect(await screen.findByText('A small amount from L1 covers the fee')).toBeTruthy();
+    expect(screen.getByText('How it works')).toBeTruthy();
+    expect(screen.getByText('Search available names and pick yours').closest('.opacity-50')).toBeTruthy();
+    fireEvent.click(screen.getByText('Deposit to BitNames', { selector: 'button' }));
+    expect(actions.onDeposit).toHaveBeenCalled();
+    expect(screen.queryByText('Find a nickname')).toBeNull();
+  });
+
+  it('shows the blocks until a maturing deposit is ready', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 100_000_000n };
+    world.deposits = { outputs: [{ txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1001 }], l1Tip: 1000 };
+    const actions = guide();
+    expect(await screen.findByText(/^1\.0000,0000 ECX ready in 1 block \(about \d+ min\)$/)).toBeTruthy();
+    expect(screen.getByText('Search available names and pick yours').closest('.opacity-50')).toBeTruthy();
+    fireEvent.click(screen.getByText('Find a nickname', { selector: 'button' }));
+    expect(actions.onFind).toHaveBeenCalled();
+  });
+
+  it('shows the coins on BitNames with a check, and a step 2 at full opacity', async () => {
+    const actions = guide();
+    expect(await screen.findByText('0.0500,0000 ECX ready on BitNames')).toBeTruthy();
+    expect(screen.queryByText('1')).toBeNull();
+    expect(screen.getByText('Search available names and pick yours').closest('.opacity-50')).toBeNull();
+    fireEvent.click(screen.getByText('Find a nickname', { selector: 'button' }));
+    expect(actions.onFind).toHaveBeenCalled();
   });
 });

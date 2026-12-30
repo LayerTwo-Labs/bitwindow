@@ -1,4 +1,5 @@
 import type { BitName } from '@/gen/web/v1/bitnames_pb';
+import { type MaturingDeposit, sameDeposit } from '@/lib/deposit-maturity';
 import type { L1Tx } from '@/lib/l1';
 import { depositDestinationAddress, formatDepositAddress } from '@/lib/sidechains';
 import { depositMaturity } from '@/lib/wallet/thunder-maturity';
@@ -56,4 +57,43 @@ export function pegWaits(tx: L1Tx, own: ReadonlySet<string>): boolean {
     tx.confirmations <= depositMaturity &&
     own.has(depositDestinationAddress(tx.depositAddress))
   );
+}
+
+/** The deposit step of a nickname claim: coins on BitNames, a deposit that matures, or no coins. */
+export type NicknameDeposit =
+  | { kind: 'none' }
+  | { kind: 'waiting'; sats: bigint; blocks: number }
+  | { kind: 'ready'; sats: bigint };
+
+/**
+ * The deposit step from the spendable BitNames coins, the maturing deposit outputs and the waiting L1 pegs. A waiting
+ * deposit is the one that matures first. A peg with no deposit output yet waits for the full maturity.
+ */
+export function nicknameDeposit(
+  confirmedSats: bigint,
+  maturing: MaturingDeposit[],
+  pegs: L1Tx[],
+): NicknameDeposit {
+  if (confirmedSats > 0n) {
+    return { kind: 'ready', sats: confirmedSats };
+  }
+  const waiting = [
+    ...maturing.map((m) => ({ sats: m.output.valueSats, blocks: m.blocks })),
+    ...pegs
+      .filter((tx) => !maturing.some((m) => sameDeposit(m.output, tx.txid)))
+      .map((tx) => ({ sats: -tx.netSats - tx.feeSats, blocks: depositMaturity - Math.max(0, tx.confirmations - 1) })),
+  ].sort((a, b) => a.blocks - b.blocks);
+  return waiting.length === 0 ? { kind: 'none' } : { kind: 'waiting', ...waiting[0] };
+}
+
+/** The Getting started line of the nickname card. */
+export function nicknameCardDetail(deposit: NicknameDeposit): string {
+  switch (deposit.kind) {
+    case 'none':
+      return 'Deposit to BitNames first';
+    case 'waiting':
+      return deposit.blocks === 1 ? 'Coins ready in 1 block' : `Coins ready in ${deposit.blocks} blocks`;
+    case 'ready':
+      return 'Your name on BitNames';
+  }
 }
