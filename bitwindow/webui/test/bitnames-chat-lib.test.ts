@@ -32,6 +32,7 @@ import {
   bitnamesEncrypt,
   bitnamesEncryptionSecrets,
   bitnamesEncryptionXpubkey,
+  bitnamesNameHash,
   bitnamesSignMessage,
   bitnamesVerifyMessage,
   loadWalletCore,
@@ -45,16 +46,25 @@ const seed = () =>
 
 beforeAll(async () => {
   await loadWalletCore(await readFile(new URL('../src/gen/wallet-core/wallet_core_bg.wasm', import.meta.url)));
+  carol = toHex(bitnamesNameHash('carol'));
 });
 
 const alice = 'a1'.repeat(32);
 const bob = 'b0'.repeat(32);
+let carol = '';
 
 describe('message envelope', () => {
   it('round trips and keeps the desktop key order', () => {
     const p = messagePayload(alice, bob, 'hi "there"');
     expect(signedText(p)).toBe(`bitnames-message:{"version":1,"id":"${p.id}","sender":"${alice}","recipient":"${bob}","text":"hi \\"there\\""}`);
     const e = { ...p, key: 'k', signature: 'ab'.repeat(64) };
+    expect(decodeEnvelope(encodeEnvelope(e))).toEqual(e);
+  });
+
+  it('round trips the sender name, and decodes a message without one', () => {
+    const e = { ...messagePayload(alice, bob, 'x'), key: 'k', signature: 'ab'.repeat(64) };
+    expect(decodeEnvelope(encodeEnvelope({ ...e, name: 'alice' }))).toEqual({ ...e, name: 'alice' });
+    expect(encodeEnvelope(e)).not.toContain('"name"');
     expect(decodeEnvelope(encodeEnvelope(e))).toEqual(e);
   });
 
@@ -73,7 +83,10 @@ describe('inbox decode', () => {
   function setup() {
     const [aliceAddr, bobAddr] = bitnamesAddresses(seed(), 0, 2);
     const secret = bitnamesEncryptionSecrets(seed(), 1, 1)[0];
-    const records = new Map([[alice, create(BitNameSchema, { plaintextName: 'alice', owner: aliceAddr })]]);
+    const records = new Map([
+      [alice, create(BitNameSchema, { plaintextName: 'alice', owner: aliceAddr })],
+      [carol, create(BitNameSchema, { owner: aliceAddr })],
+    ]);
     const deps: InboxDeps = {
       owners: new Map([[bob, toHex(bobAddr)]]),
       decrypt: (owner, memo) => {
@@ -89,10 +102,10 @@ describe('inbox decode', () => {
       signer: (key, signature, text) => toHex(bitnamesVerifyMessage({ verifying_key: key, signature }, text)),
       record: async (hash) => records.get(hash),
     };
-    const memo = (text: string, signerIndex = 0, recipient = bob) => {
-      const p = messagePayload(alice, recipient, text);
+    const memo = (text: string, signerIndex = 0, recipient = bob, sender = alice, name?: string) => {
+      const p = messagePayload(sender, recipient, text);
       const auth = bitnamesSignMessage(seed(), signerIndex, signedText(p));
-      const plain = encodeEnvelope({ ...p, key: auth.verifying_key, signature: auth.signature });
+      const plain = encodeEnvelope({ ...p, key: auth.verifying_key, signature: auth.signature, name });
       return bitnamesEncrypt(bitnamesEncryptionXpubkey(seed(), 1), new TextEncoder().encode(plain));
     };
     const out = (txid: string, m: Uint8Array, address = toHex(bobAddr)): PaymailOutput => ({ txid, vout: 0, address, valueSats: 15_000n, memo: m, time: 100, deposit: false });
@@ -104,6 +117,24 @@ describe('inbox decode', () => {
     expect(await decodeInbox([out('aa', memo('Here is my share.'))], deps)).toEqual([
       { key: 'aa:0', peer: 'alice', mine: false, text: 'Here is my share.', sats: 15_000n, time: 100, state: 'received' },
     ]);
+  });
+
+  it('names the sender by the name in the message when it hashes to the sender', async () => {
+    const { deps, memo, out } = setup();
+    const res = await decodeInbox([out('aa', memo('Hi', 0, bob, carol, 'carol'))], deps);
+    expect(res.map((m) => m.peer)).toEqual(['carol']);
+  });
+
+  it('shows the sender hash for a forged name, and for a message with no name', async () => {
+    const { deps, memo, out } = setup();
+    const res = await decodeInbox([out('aa', memo('Hi', 0, bob, carol, 'mallory')), out('bb', memo('Hi', 0, bob, carol))], deps);
+    expect(res.map((m) => m.peer)).toEqual([carol.slice(0, 8), carol.slice(0, 8)]);
+  });
+
+  it('shows the sender hash for a message with an empty name', async () => {
+    const { deps, memo, out } = setup();
+    const res = await decodeInbox([out('aa', memo('Hi', 0, bob, carol, ''))], deps);
+    expect(res.map((m) => m.peer)).toEqual([carol.slice(0, 8)]);
   });
 
   it('drops forged, foreign and plain memos', async () => {

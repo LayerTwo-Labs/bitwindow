@@ -207,7 +207,7 @@ describe('browser BitNames wallet', () => {
     const memo = memoBytes(json(server.broadcasts.at(-1)?.raw).transaction.outputs[0].memo);
     expect(wallet.bitnames.decrypt(toHex(first), memo)).toBeUndefined();
     const envelope = decodeEnvelope(wallet.bitnames.decrypt(toHex(second), memo) ?? '');
-    expect(envelope).toMatchObject({ sender: toHex(bitnamesNameHash('alice')), recipient: toHex(bitnamesNameHash('bob')), text: 'See you Friday.' });
+    expect(envelope).toMatchObject({ sender: toHex(bitnamesNameHash('alice')), recipient: toHex(bitnamesNameHash('bob')), text: 'See you Friday.', name: 'alice' });
     if (!envelope) {
       throw new Error('no envelope');
     }

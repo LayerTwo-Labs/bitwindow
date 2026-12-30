@@ -1,5 +1,7 @@
 import type { BitName } from '@/gen/web/v1/bitnames_pb';
 import { depositBlocks } from '@/lib/bitnames-pay';
+import { toHex } from '@/lib/wallet/bytes';
+import { bitnamesNameHash } from '@/lib/wallet-core';
 
 /** The plaintext of a memo starts with this, as the BitWindow desktop chat writes it. */
 export const messagePrefix = 'bitnames-message:';
@@ -22,6 +24,8 @@ export interface Envelope extends MessagePayload {
   key: string;
   /** 128 hex characters. */
   signature: string;
+  /** Plaintext name of the sender. Outside the signed part: the receiver trusts it only when it hashes to `sender`. */
+  name?: string;
 }
 
 export function messagePayload(sender: string, recipient: string, text: string): MessagePayload {
@@ -36,7 +40,16 @@ export function signedText(p: MessagePayload): string {
 export function encodeEnvelope(e: Envelope): string {
   return (
     messagePrefix +
-    JSON.stringify({ version: e.version, id: e.id, sender: e.sender, recipient: e.recipient, text: e.text, key: e.key, signature: e.signature })
+    JSON.stringify({
+      version: e.version,
+      id: e.id,
+      sender: e.sender,
+      recipient: e.recipient,
+      text: e.text,
+      key: e.key,
+      signature: e.signature,
+      name: e.name,
+    })
   );
 }
 
@@ -81,7 +94,13 @@ export function decodeEnvelope(text: string): Envelope | undefined {
     text: r.text as string,
     key: r.key as string,
     signature: r.signature as string,
+    ...(typeof r.name === 'string' && r.name !== '' ? { name: r.name } : {}),
   };
+}
+
+/** The sender name of `e` when it hashes to the sender, else unset. */
+function senderName(e: Envelope): string | undefined {
+  return e.name !== undefined && toHex(bitnamesNameHash(e.name)) === e.sender ? e.name : undefined;
 }
 
 /** Whether a nickname can get messages. */
@@ -306,7 +325,7 @@ export async function decodeInbox(paymail: PaymailOutput[], deps: InboxDeps): Pr
     }
     out.push({
       key: `${p.txid}:${p.vout}`,
-      peer: sender.plaintextName || e.sender.slice(0, 8),
+      peer: senderName(e) ?? (sender.plaintextName || e.sender.slice(0, 8)),
       mine: false,
       text: e.text,
       sats: p.valueSats,

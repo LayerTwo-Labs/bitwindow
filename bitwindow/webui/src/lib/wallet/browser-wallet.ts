@@ -590,7 +590,7 @@ export class BrowserWallet implements BrowserWalletApi {
       const need = [signer.index, ...coins.map((c) => c.keyIndex)];
       const raw = await this.options.seeds.withChatKeys(this.wallet.id, { need, derive: this.chatKeyIndexes() }, (signingKeys) => {
         const auth = bitnamesSignMessageWithKeys(signingKeys, signer.index, signedText(payload));
-        const envelope = encodeEnvelope({ ...payload, key: auth.verifying_key, signature: auth.signature });
+        const envelope = encodeEnvelope({ ...payload, key: auth.verifying_key, signature: auth.signature, name: m.from.name });
         const memo = bitnamesEncrypt(m.to.encryptionKey, new TextEncoder().encode(envelope));
         return bitnamesTransferWithKeys(signingKeys, coins, [{ address: m.to.owner, valueSats: m.amountSats, memo }], m.feeSats, changeAddress);
       });
