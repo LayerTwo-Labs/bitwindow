@@ -411,7 +411,7 @@ class _RegisterForm extends StatelessWidget {
           errorText: model.postageError,
         ),
         _CheckboxWithHelp(
-          label: 'Private and signed messages',
+          label: 'Private and signed',
           message: 'People can send you a message only you can read, and check that a message really comes from you.',
           value: model.useXpubkey,
           onChanged: model.setUseXpubkey,
