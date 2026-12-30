@@ -121,6 +121,32 @@ export function ohlcValues(candle: Candle): [OhlcLabel, string][] {
   ];
 }
 
+/** The width of one candle and its gap in px, and the share of it that the body takes: bodies of 6 px or more. */
+export const candleStepPx = 10;
+export const candleBodyShare = 0.6;
+
+/** Merges runs of neighbour candles into at most limit exact candles, oldest first. */
+export function mergeCandles(candles: readonly Candle[], limit: number): Candle[] {
+  const size = Math.ceil(candles.length / Math.max(1, limit));
+  if (size <= 1) {
+    return [...candles];
+  }
+  const merged: Candle[] = [];
+  for (let i = 0; i < candles.length; i += size) {
+    const run = candles.slice(i, i + size);
+    const last = run[run.length - 1];
+    merged.push({
+      start: run[0].start,
+      end: last.end,
+      open: run[0].open,
+      high: Math.max(...run.map((c) => c.high)),
+      low: Math.min(...run.map((c) => c.low)),
+      close: last.close,
+    });
+  }
+  return merged;
+}
+
 /** The index of the item with the time nearest to at. Items are oldest first. */
 export function nearestIndex(times: readonly number[], at: number): number {
   let best = 0;

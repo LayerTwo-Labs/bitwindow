@@ -27,7 +27,6 @@ function Harness({ initial, price = 15.62 }: { initial: PriceSeries | null | und
     <PriceView
       price={price}
       series={initial}
-      error={null}
       period={period}
       onPeriod={setPeriod}
       kind={kind}
@@ -48,6 +47,7 @@ afterEach(() => {
 });
 
 const chart = () => screen.getByRole('img').parentElement as HTMLElement;
+const block = () => screen.getByTestId('price-block');
 
 describe('PriceView', () => {
   it('shows the price, the change and a line in the success color', () => {
@@ -102,6 +102,53 @@ describe('PriceView', () => {
     cleanup();
     render(<Harness initial={series} />);
     expect(screen.getByRole('img', { name: 'Candlestick chart' })).toBeTruthy();
+  });
+
+  it('reserves the price block height in each state, so the chart does not move', () => {
+    render(<Harness initial={series} />);
+    const heights: string[] = [];
+    const record = () => heights.push(block().className.match(/\bh-\[\d+px\]/)?.[0] ?? '');
+    record();
+    fireEvent.pointerMove(chart(), { clientX: 0 });
+    record();
+    fireEvent.pointerLeave(chart());
+    fireEvent.click(screen.getByRole('button', { name: 'Candlestick chart' }));
+    record();
+    fireEvent.pointerMove(chart(), { clientX: 0 });
+    expect(screen.getByText('O')).toBeTruthy();
+    record();
+    expect(heights).toEqual(['h-[92px]', 'h-[92px]', 'h-[92px]', 'h-[92px]']);
+    expect(block().nextElementSibling).toBe(chart());
+  });
+
+  it('shows the price with no change line and no chart while it loads or after a failed read', () => {
+    render(<Harness initial={undefined} />);
+    expect(screen.getByText('$15.62')).toBeTruthy();
+    expect(screen.queryByText('No price history yet.')).toBeNull();
+    expect(block().textContent).toBe('$15.62');
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('button', { name: '1M' })).toBeTruthy();
+  });
+
+  it('merges the candles so each body is at least 6 px wide', () => {
+    const many: PriceSeries = {
+      ...series,
+      candles: Array.from({ length: 180 }, (_, i) => ({
+        start: start + i * hour,
+        end: start + (i + 1) * hour,
+        open: 15,
+        high: 15.2,
+        low: 14.8,
+        close: 15.1,
+      })),
+    };
+    window.localStorage.setItem(chartKindKey, 'candles');
+    render(<Harness initial={many} />);
+    const bodies = [...screen.getByRole('img').querySelectorAll('g rect:last-child')];
+    expect(bodies.length).toBeLessThanOrEqual(30);
+    for (const b of bodies) {
+      expect(Number(b.getAttribute('width'))).toBeGreaterThanOrEqual(6);
+    }
   });
 
   it('marks the picked period', () => {
