@@ -86,6 +86,14 @@ pub fn l1_addresses(view: &[u8], change: bool, start: u32, count: u32) -> Result
     to_js(&l1::addresses(&account, change, start, count).map_err(js_error)?)
 }
 
+/// The address and script type of an L1 output script on `network`.
+/// Returns `{ address?, scriptType }`.
+#[wasm_bindgen(js_name = l1OutputScript)]
+pub fn l1_output_script(script_pubkey: &[u8], network: &str) -> Result<JsValue, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    to_js(&l1::output_script(network, script_pubkey))
+}
+
 /// Unsigned L1 send. `utxos` is `{ txid, vout, valueSats, change, index }[]`,
 /// `recipients` is `{ address, valueSats }[]`. `op_return` adds a 0-value OP_RETURN
 /// output after the recipients. Returns `{ psbt, preview }`.

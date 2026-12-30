@@ -43,7 +43,7 @@ import { newsNode } from '@/lib/wallet/browser-news';
 import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
 import { calculateMerkleTree, convert } from '@/lib/wallet/browser-utils';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
-import { decodeRawTransaction } from '@/lib/wallet/decode';
+import { decodeRawTransaction, type OutputOwner } from '@/lib/wallet/decode';
 import type { PublicSession } from '@/lib/wallet/public-session';
 import type { BrowserWalletApi, ChainId, L1SendRequest, WalletUtxo } from '@/lib/wallet/types';
 import { loadWalletCore, mnemonicFromEntropy, mnemonicValidate } from '@/lib/wallet-core';
@@ -371,11 +371,16 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       getNodeMode: () => ({ mode: NodeMode.LIGHT, lightModeAvailable: true, remoteEnforcerAvailable: true }),
       decodeTransaction: async (req) => {
         const input = req.input.trim();
+        const owner = async (): Promise<OutputOwner> => {
+          const state = session.snapshot();
+          const own = state.status === 'open' ? state.wallet.l1Addresses().map((a) => [a.address, a.change] as const) : [];
+          return { network: await session.walletNetwork(), own: new Map(own) };
+        };
         if (/^[0-9a-fA-F]{64}$/.test(input)) {
-          return decodeRawTransaction(await session.rawTransaction(input), DecodedForm.TXID);
+          return decodeRawTransaction(await session.rawTransaction(input), DecodedForm.TXID, await owner());
         }
         if (/^([0-9a-fA-F]{2})+$/.test(input)) {
-          return decodeRawTransaction(input);
+          return decodeRawTransaction(input, DecodedForm.RAW_TX, await owner());
         }
         return unsupported('a PSBT');
       },

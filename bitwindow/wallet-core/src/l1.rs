@@ -125,6 +125,46 @@ pub fn addresses(
         .collect()
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputScript {
+    /// Unset for a script with no address, such as OP_RETURN
+    pub address: Option<String>,
+    /// The btcd/Core name, such as `witness_v0_keyhash` or `nulldata`
+    pub script_type: &'static str,
+}
+
+pub fn output_script(network: Network, script_pubkey: &[u8]) -> OutputScript {
+    let script = bitcoin::Script::from_bytes(script_pubkey);
+    let script_type = if script.is_p2pkh() {
+        "pubkeyhash"
+    } else if script.is_p2sh() {
+        "scripthash"
+    } else if script.is_p2wpkh() {
+        "witness_v0_keyhash"
+    } else if script.is_p2wsh() {
+        "witness_v0_scripthash"
+    } else if script.is_p2tr() {
+        "witness_v1_taproot"
+    } else if script.is_witness_program() {
+        "witness_unknown"
+    } else if script.is_op_return() {
+        "nulldata"
+    } else if script.is_p2pk() {
+        "pubkey"
+    } else if script.is_multisig() {
+        "multisig"
+    } else {
+        "nonstandard"
+    };
+    OutputScript {
+        address: bitcoin::Address::from_script(script, network.bitcoin())
+            .ok()
+            .map(|address| address.to_string()),
+        script_type,
+    }
+}
+
 pub fn parse_address(network: Network, address: &str) -> Result<bitcoin::Address, Error> {
     bitcoin::Address::from_str(address)?
         .require_network(network.bitcoin())

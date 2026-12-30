@@ -432,6 +432,37 @@ describe('browser node', () => {
     expect(decoded.outputs).toHaveLength(1);
   });
 
+  it('decodes each output with its address, its script type and its owner', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.createPasskey();
+    await s.addWallet({ name: 'Main', mnemonic });
+    const { vault, walletId } = s.open();
+    const [change] = l1Addresses(vault.wallet(walletId).viewBytes, true, 0, 1);
+    const output = (sats: number, script: Uint8Array) => {
+      const value = new Uint8Array(8);
+      new DataView(value.buffer).setBigUint64(0, BigInt(sats), true);
+      return [...value, script.length, ...script];
+    };
+    const raw = Uint8Array.from([
+      ...[2, 0, 0, 0, 1],
+      ...new Uint8Array(32).fill(1),
+      ...[0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 3],
+      ...output(1000, fromHex('0014751e76e8199196d454941c45d1b3a323f1433bd6')),
+      ...output(0, fromHex('6a026869')),
+      ...output(5000, change.scriptPubkey),
+      ...[0, 0, 0, 0],
+    ]);
+    const txid = toHex((await sha256d(raw)).reverse());
+    server.rawTransactions.set(toHex(fromHex(txid).reverse()), raw);
+    const decoded = await nodeClients(s).walletManager.decodeTransaction({ input: txid });
+    expect(decoded.outputs.map((o) => [o.address, o.scriptType, o.isMine, o.isChange])).toEqual([
+      [otherL1, 'witness_v0_keyhash', false, false],
+      ['', 'nulldata', false, false],
+      [change.address, 'witness_v0_keyhash', true, true],
+    ]);
+  });
+
   it('creates a wallet from a seed in the mode that the node mode reports', async () => {
     const { session } = setup();
     const s = session();
