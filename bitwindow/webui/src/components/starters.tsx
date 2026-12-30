@@ -99,6 +99,11 @@ export function StartersPage() {
         )
       }
     >
+      {publicMode && (
+        <p className="text-[14px] leading-[1.25] text-ink-2">
+          Your keys are backed up and encrypted with your passkey. Back up your seed words to not lose your money if you lose your passkey.
+        </p>
+      )}
       {wallets.error && (
         <ModernCard>
           <CardError error={errorText(wallets.error)} />

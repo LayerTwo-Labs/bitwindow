@@ -16,6 +16,17 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('view=starters'),
 }));
 
+const mode = vi.hoisted(() => ({ public: false }));
+vi.mock('@/lib/mode', async (original) => {
+  const real = await original<typeof import('@/lib/mode')>();
+  return {
+    ...real,
+    get publicMode() {
+      return mode.public;
+    },
+  };
+});
+
 const copied: string[] = [];
 vi.mock('@/components/ui', async (load) => ({
   ...(await load<typeof import('@/components/ui')>()),
@@ -24,7 +35,13 @@ vi.mock('@/components/ui', async (load) => ({
   },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mode.public = false;
+});
+
+const backupText =
+  'Your keys are backed up and encrypted with your passkey. Back up your seed words to not lose your money if you lose your passkey.';
 
 const binaries = [
   create(BinaryStatusMsgSchema, { name: 'bitcoind', displayName: 'Bitcoin Core', chainLayer: 1 }),
@@ -84,6 +101,16 @@ const confirm = (panel: HTMLElement) => {
 };
 
 describe('StartersPage', () => {
+  it('says how the passkey backs up the keys, only in public mode', async () => {
+    renderPage(false);
+    expect(await screen.findByText('Wallet: Main')).toBeTruthy();
+    expect(screen.queryByText(backupText)).toBeNull();
+    cleanup();
+    mode.public = true;
+    renderPage(false);
+    expect(await screen.findByText(backupText)).toBeTruthy();
+  });
+
   it('lists the starters by layer with the wallet name', async () => {
     renderPage(false);
     expect(await screen.findByText('Wallet: Main')).toBeTruthy();

@@ -70,7 +70,7 @@ export function GettingStarted() {
       <StatCard
         title="Save recovery words"
         icon="shield"
-        detail="Needs your passkey to view"
+        detail="Back up your seed phrase to never lose your coins."
         corner={close('recovery')}
         onClick={() => router.push(startersPath)}
       />
