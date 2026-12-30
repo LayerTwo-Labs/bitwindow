@@ -25,6 +25,7 @@ function entry(id: string, title: string, pending: boolean): ActivityEntry {
     timestamp: false,
     tx: null,
     move: null,
+    bitnames: null,
   };
 }
 
