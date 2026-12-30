@@ -1,7 +1,16 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import { BitNameSchema } from '@/gen/web/v1/bitnames_pb';
-import { depositBlocks, depositMature, depositWaitText, payDepositAddress, payTargetOf, pegWaits } from '@/lib/bitnames-pay';
+import {
+  depositBlocks,
+  depositMature,
+  depositWaitText,
+  nicknameCardDetail,
+  nicknameDeposit,
+  payDepositAddress,
+  payTargetOf,
+  pegWaits,
+} from '@/lib/bitnames-pay';
 import type { L1Tx } from '@/lib/l1';
 import { formatDepositAddress, parseDepositAddress } from '@/lib/sidechains';
 
@@ -55,5 +64,31 @@ describe('pegWaits', () => {
     expect(pegWaits(peg({ notInMempool: true }), own)).toBe(false);
     expect(pegWaits(peg({ depositSlot: 9 }), own)).toBe(false);
     expect(pegWaits(peg({ depositAddress: formatDepositAddress('otherAddr', 2) }), own)).toBe(false);
+  });
+});
+
+describe('nicknameDeposit', () => {
+  const output = (txid: string, valueSats: bigint) => ({ txid, valueSats, spendableL1Height: 0 });
+  const peg = (txid: string, confirmations: number) => ({ txid, confirmations, netSats: -10_100n, feeSats: 100n }) as L1Tx;
+
+  it('has no deposit with no coins, no maturing output and no peg', () => {
+    const deposit = nicknameDeposit(0n, [], []);
+    expect(deposit).toEqual({ kind: 'none' });
+    expect(nicknameCardDetail(deposit)).toBe('Deposit to BitNames first');
+  });
+
+  it('waits for the deposit that matures first, an output or a peg with no output', () => {
+    const maturing = [{ output: output('aa', 5000n), blocks: 46 }];
+    expect(nicknameDeposit(0n, maturing, [peg('aa', 5)])).toEqual({ kind: 'waiting', sats: 5000n, blocks: 46 });
+    expect(nicknameDeposit(0n, [], [peg('bb', 0)])).toEqual({ kind: 'waiting', sats: 10_000n, blocks: 50 });
+    expect(nicknameDeposit(0n, [{ output: output('aa', 5000n), blocks: 1 }], [peg('bb', 0)])).toMatchObject({ blocks: 1 });
+    expect(nicknameCardDetail({ kind: 'waiting', sats: 1n, blocks: 46 })).toBe('Coins ready in 46 blocks');
+    expect(nicknameCardDetail({ kind: 'waiting', sats: 1n, blocks: 1 })).toBe('Coins ready in 1 block');
+  });
+
+  it('is ready with spendable BitNames coins', () => {
+    const deposit = nicknameDeposit(2000n, [{ output: output('aa', 5000n), blocks: 46 }], []);
+    expect(deposit).toEqual({ kind: 'ready', sats: 2000n });
+    expect(nicknameCardDetail(deposit)).toBe('Your name on BitNames');
   });
 });
