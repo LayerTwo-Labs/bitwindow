@@ -419,22 +419,30 @@ class SidechainSettingsTab extends StatelessWidget {
                 children: [
                   SailDetailGroup(
                     children: [
-                      ...sidechainDetailLines(info),
-                      const SailDetailLine.child(label: 'Software', child: SoftwareVersionToggle()),
+                      SettingsLine(label: 'Number', child: _settingsText('${info.slot}')),
+                      SettingsLine(label: 'Title', child: _settingsText(info.title)),
+                      SettingsLine(label: 'Description', child: _settingsText(info.description)),
+                      SettingsLine(label: 'Version', child: _settingsText('${info.nversion}')),
+                      SettingsLine.copy(label: 'Hash ID 1', value: info.hashid1),
+                      SettingsLine.copy(label: 'Hash ID 2', value: info.hashid2),
+                      const SettingsLine(label: 'Software', child: SoftwareVersionToggle()),
                       if (binary != null) SidechainBinaryLine(name: binary!.registryKey, status: status),
-                      SailDetailLine.child(
+                      SettingsLine(
                         label: 'Source',
                         trailing: repo.isEmpty ? null : CopyButton(text: repo),
                         child: repo.isEmpty
-                            ? SailText.primary13('None declared')
+                            ? _settingsText('None declared')
                             : SailButton(
                                 label: repo,
                                 variant: ButtonVariant.link,
                                 small: true,
+                                padding: EdgeInsets.zero,
                                 onPressed: () => openUrl(Uri.parse(repo)),
                               ),
                       ),
-                      _copyLine('Download URL', url ?? 'None for this platform', copy: url != null, wrap: true),
+                      url == null
+                          ? SettingsLine(label: 'Download URL', child: _settingsText('None for this platform'))
+                          : SettingsLine.copy(label: 'Download URL', value: url),
                     ],
                   ),
                   SidechainHashTable(info: info, status: status),
@@ -447,6 +455,36 @@ class SidechainSettingsTab extends StatelessWidget {
     );
   }
 }
+
+/// A Settings line: the label in a fixed column, then the value from the left, then [trailing].
+class SettingsLine extends StatelessWidget {
+  final String label;
+  final Widget child;
+  final Widget? trailing;
+
+  const SettingsLine({super.key, required this.label, required this.child, this.trailing});
+
+  /// A monospace value with a copy button after it.
+  SettingsLine.copy({super.key, required this.label, required String value})
+    : child = _settingsText(value, monospace: true),
+      trailing = CopyButton(text: value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: 120, child: SailText.secondary13(label)),
+        Flexible(child: child),
+        if (trailing != null) ...[const SizedBox(width: SailStyleValues.padding08), trailing!],
+      ],
+    );
+  }
+}
+
+/// A selectable value of a Settings line, from the left.
+Widget _settingsText(String value, {bool monospace = false}) =>
+    SelectionArea(child: SailText.primary13(value, monospace: monospace, maxLines: 4));
 
 /// Locked runs the v1.0 software that the proposal's hashes name; Latest runs the newest release. Latest comes later.
 class SoftwareVersionToggle extends StatelessWidget {
@@ -512,24 +550,19 @@ class _SidechainBinaryLineState extends State<SidechainBinaryLine> {
   Widget build(BuildContext context) {
     final path = widget.status?.binaryPath ?? '';
     final chosen = widget.status?.binaryPathChosen ?? false;
-    return SailDetailLine.child(
+    return SettingsLine(
       label: 'Binary',
       trailing: path.isEmpty ? null : CopyButton(text: path),
       child: SailColumn(
         spacing: SailStyleValues.padding04,
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectionArea(
-            child: SailText.primary13(
-              path.isEmpty ? 'No binary: download it, or select a file you built' : path,
-              monospace: path.isNotEmpty,
-              textAlign: TextAlign.end,
-              maxLines: 4,
-            ),
+          _settingsText(
+            path.isEmpty ? 'No binary: download it, or select a file you built' : path,
+            monospace: path.isNotEmpty,
           ),
           Wrap(
             spacing: SailStyleValues.padding04,
-            alignment: WrapAlignment.end,
             children: [
               if (path.isNotEmpty)
                 SailButton(
@@ -605,7 +638,7 @@ class SidechainHashTable extends StatelessWidget {
 
     return SailCard(
       title: 'Hashes',
-      subtitle: 'What the proposal and the chains config expect, beside the binary on disk.',
+      subtitle: 'What the proposal and the chains config expect, beside the local binary.',
       child: Table(
         key: const ValueKey('sidechain_hash_table'),
         columnWidths: const {
@@ -616,7 +649,7 @@ class SidechainHashTable extends StatelessWidget {
         },
         border: TableBorder(horizontalInside: BorderSide(color: theme.colors.border)),
         children: [
-          TableRow(children: [heading(''), heading('Expected'), heading('This Binary'), heading('')]),
+          TableRow(children: [heading(''), heading('Expected'), heading('Local'), heading('')]),
           row(
             'Tarball SHA-256 (Hash ID 1)',
             _declared(info.hashid1),
