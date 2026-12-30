@@ -7,7 +7,7 @@ afterEach(cleanup);
 describe('MaturingDepositCard', () => {
   it('shows the title, the amount with the blocks and the time, and opens on a tap', () => {
     const onOpen = vi.fn();
-    render(<MaturingDepositCard amount="1.0000,0000 ECX" blocks={3} onOpen={onOpen} />);
+    render(<MaturingDepositCard amount="1.0000,0000 ECX" blocks={3} blockSeconds={null} onOpen={onOpen} />);
     const card = screen.getByRole('button');
     expect(card.textContent).toBe('Deposit maturing1.0000,0000 ECX ready in 3 blocks (about 30 min)');
     expect(card.className).toContain('bg-surface');

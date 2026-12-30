@@ -11,6 +11,7 @@ import {
 } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { averageBlockSeconds } from '@/lib/deposit-maturity';
 import { useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { useStream } from '@/lib/stream';
@@ -99,6 +100,18 @@ export function usePrefetchComments(itemIds: readonly string[]) {
       void queryClient.prefetchQuery({ ...commentsQuery(misc, id), staleTime: Number.POSITIVE_INFINITY });
     }
   }, [ids, misc, queryClient]);
+}
+
+/** The mean seconds between recent L1 blocks, from the latest blocks. Null while they are not read. */
+export function useL1BlockSeconds(): number | null {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const blocks = useQuery({
+    queryKey: overviewKeys.blocks,
+    queryFn: () => bitwindowd.listBlocks({}),
+    select: (res: ListBlocksResponse) =>
+      averageBlockSeconds(res.recentBlocks.map((b) => ({ height: b.height, time: Number(b.blockTime?.seconds ?? 0n) }))),
+  });
+  return blocks.data ?? null;
 }
 
 /** The latest blocks and the recent transactions. A changed transaction list reads the news again. */

@@ -10,6 +10,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BitNamesPage } from '@/components/bitnames';
 import { GettingStarted } from '@/components/getting-started';
 import { HomePanelsProvider } from '@/components/home-panels';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type TransactionEntry, TransactionEntrySchema, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { BitNameRegistrationState, BitNameSchema, type Paymail, PaymailSchema } from '@/gen/web/v1/bitnames_pb';
@@ -161,6 +162,11 @@ const node = createRouterTransport(({ service }) => {
   });
   service(WalletManagerService, {
     listTransactions: () => ({ transactions: world.l1 }),
+  });
+  service(BitwindowdService, {
+    listBlocks: () => ({
+      recentBlocks: Array.from({ length: 30 }, (_, i) => ({ height: 1000 - i, blockTime: { seconds: BigInt(2_000_000 - i * 246) } })),
+    }),
   });
 });
 
@@ -316,24 +322,35 @@ describe('BitNames Home', () => {
     world.deposits = { outputs: [{ txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1046 }], l1Tip: 1000 };
     render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
     expect(await screen.findByText('Deposit maturing')).toBeTruthy();
-    expect(screen.getByText('1.0000,0000 ECX ready in 46 blocks (about 8 h)')).toBeTruthy();
+    expect(await screen.findByText('1.0000,0000 ECX ready in 46 blocks (about 3 h)')).toBeTruthy();
     expect(screen.queryByText(/ECX maturing$/)).toBeNull();
     fireEvent.click(screen.getByText('Deposit maturing'));
     const history = await screen.findByRole('list', { name: 'History' });
     expect(history.textContent).toContain('Maturing46 blocks left');
   });
 
-  it('keeps the maturing line and shows no card for two maturing deposits', async () => {
-    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 200_000_000n };
+  it('shows a card for each maturing deposit, the first to mature first, and no maturing line', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 300_000_000n };
     world.deposits = {
       outputs: [
-        { txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1046 },
-        { txid: 'cd'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1049 },
+        { txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1049 },
+        { txid: 'cd'.repeat(32), valueSats: 200_000_000n, spendableL1Height: 1001 },
       ],
       l1Tip: 1000,
     };
     render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
-    expect(await screen.findByText('2.0000,0000 ECX maturing')).toBeTruthy();
+    expect(await screen.findAllByText('Deposit maturing')).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByText(/ready in/)[0].textContent).toContain('about 4 min'));
+    const lines = screen.getAllByText(/ready in/).map((e) => e.textContent);
+    expect(lines).toEqual(['2.0000,0000 ECX ready in 1 block (about 4 min)', '1.0000,0000 ECX ready in 49 blocks (about 3 h)']);
+    expect(screen.queryByText(/ECX maturing$/)).toBeNull();
+  });
+
+  it('keeps the maturing line with no maturing deposit output', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 100_000_000n };
+    world.deposits = { outputs: [{ txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 990 }], l1Tip: 1000 };
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
+    expect(await screen.findByText('1.0000,0000 ECX maturing')).toBeTruthy();
     expect(screen.queryByText('Deposit maturing')).toBeNull();
   });
 
