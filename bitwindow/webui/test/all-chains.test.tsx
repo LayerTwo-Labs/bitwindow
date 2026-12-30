@@ -28,6 +28,15 @@ describe('AllChainsCard', () => {
     expect(screen.getByText('20000 sats unconfirmed · 100000000 sats maturing', { normalizer: (t) => t.replace(/\s+/g, ' ') })).toBeTruthy();
   });
 
+  it('aligns the icon, the label, the value and the chevron to the top', () => {
+    balances.set('l1', { confirmedSats: 5n, pendingSats: 2n, maturingSats: 0n });
+    balances.set('thunder', { confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n });
+    render(<AllChainsCard />);
+    const card = screen.getByRole('button');
+    expect(card.className).toContain('items-start');
+    expect(card.className).not.toContain('items-center');
+  });
+
   it('shows no grey line when every coin can be spent', () => {
     balances.set('l1', { confirmedSats: 5n, pendingSats: 0n, maturingSats: 0n });
     balances.set('thunder', { confirmedSats: 7n, pendingSats: 0n, maturingSats: 0n });
