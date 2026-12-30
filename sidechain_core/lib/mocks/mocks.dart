@@ -1463,7 +1463,7 @@ class MockBitnamesRPC extends BitnamesRPC {
   @override
   Future<String> decryptMsg({
     required String ciphertext,
-    required String encryptionPubkey,
+    required String pubkey,
   }) async {
     return Future.value('mock_decrypted_msg_1234');
   }
@@ -1471,7 +1471,7 @@ class MockBitnamesRPC extends BitnamesRPC {
   @override
   Future<String> encryptMsg({
     required String msg,
-    required String encryptionPubkey,
+    required String pubkey,
   }) async {
     return Future.value('mock_encrypted_msg_1234');
   }
@@ -1487,13 +1487,17 @@ class MockBitnamesRPC extends BitnamesRPC {
   }
 
   @override
-  Future<String> getNewEncryptionKey() async {
-    return Future.value('mock_new_encryption_key_1234');
+  Future<String> getNewXpubkey() async {
+    return 'BNsXPubMock';
   }
 
   @override
-  Future<String> getNewVerifyingKey() async {
-    return Future.value('mock_new_verifying_key_1234');
+  Future<bool> verifySignature({
+    required String msg,
+    required String signature,
+    required String pubkey,
+  }) async {
+    return true;
   }
 
   @override
@@ -1569,7 +1573,7 @@ class MockBitnamesRPC extends BitnamesRPC {
   @override
   Future<String> signArbitraryMsg({
     required String msg,
-    required String verifyingKey,
+    required String pubkey,
   }) async {
     return Future.value('mock_signed_msg_1234');
   }

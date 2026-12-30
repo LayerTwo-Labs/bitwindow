@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:bitnames/pages/tabs/reserve_register_page.dart';
+import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -74,7 +74,7 @@ void main() {
   });
 
   Future<void> pumpTab(WidgetTester tester) async {
-    await tester.pumpSailPage(const RepaintBoundary(key: _screenKey, child: BitnamesTabPage()));
+    await tester.pumpSailPage(const RepaintBoundary(key: _screenKey, child: MyNamesTabPage()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(provider.entries, hasLength(2));
@@ -87,9 +87,9 @@ void main() {
 
     expect(panel('Register'), findsOneWidget);
     expect(tester.getSize(panel('Register')).width, SailSidePanel.width);
-    expect(find.text('Your BitNames'), findsOneWidget);
-    expect(find.text('All BitNames'), findsOneWidget);
-    expect(tester.getTopLeft(panel('Register')).dx, greaterThan(tester.getTopRight(find.text('All BitNames')).dx));
+    expect(find.text('My Names'), findsOneWidget);
+    expect(find.text('Wallet'), findsOneWidget);
+    expect(tester.getTopLeft(panel('Register')).dx, greaterThan(tester.getTopRight(find.text('Wallet')).dx));
     expect(
       tester.getTopLeft(find.text('Plaintext Name').first).dx,
       lessThan(tester.getTopLeft(find.text('Hash').first).dx),

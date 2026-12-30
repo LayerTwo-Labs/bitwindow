@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bitnames/utils/bitnames_letter.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
@@ -17,6 +19,12 @@ class BitnamesProvider extends ChangeNotifier {
 
   List<BitnameEntry> entries = [];
   Set<String> ownedHashes = {};
+
+  /// Reservations this wallet holds that no registration spent yet.
+  int reservations = 0;
+
+  /// Spendable sats in this wallet.
+  int balanceSats = 0;
   bool initialized = false;
   bool _isFetching = false;
   final _nameSaveLock = Lock();
@@ -54,6 +62,50 @@ class BitnamesProvider extends ChangeNotifier {
     return hashNameMapping.nameFromHash(hash);
   }
 
+  /// The names this wallet holds.
+  List<BitnameEntry> get myEntries => entries.where((e) => ownedHashes.contains(e.hash)).toList();
+
+  /// The names this wallet holds whose plaintext and key are known.
+  List<BitNameKey> get myKeys => [
+    for (final e in myEntries)
+      if (e.plaintextName != null && e.details.xpubkey != null) (name: e.plaintextName!, xpubkey: e.details.xpubkey!),
+  ];
+
+  /// The plaintext of [hash], or its first 10 characters.
+  String label(String hash) => getFriendlyName(hash) ?? '${hash.substring(0, 10)}…';
+
+  BitnameEntry? byHash(String hash) => entries.firstWhereOrNull((e) => e.hash == hash.toLowerCase());
+
+  /// The name a plaintext, a hash, or a phone number (XXXX-XXXX) names.
+  BitnameEntry? find(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return null;
+    return byHash(q) ??
+        byHash(blake3Hex(utf8.encode(q))) ??
+        entries.firstWhereOrNull((e) => e.details.seqId.toLowerCase() == q || e.details.seqId.replaceAll('-', '') == q);
+  }
+
+  /// The key [name] holds on the chain.
+  Future<String?> keyOf(String name) async => find(name)?.details.xpubkey;
+
+  /// The address that holds each name, by hash.
+  final Map<String, String> owners = {};
+
+  /// The name an address holds, if any.
+  String? nameAt(String address) => owners.entries.firstWhereOrNull((e) => e.value == address)?.key;
+
+  Future<void> _readOwners() async {
+    for (final entry in entries) {
+      if (owners.containsKey(entry.hash)) continue;
+      try {
+        owners[entry.hash] = await rpc.getBitNameOwner(entry.hash);
+      } catch (_) {
+        // A name in the mempool has no owner yet.
+      }
+    }
+    notifyListeners();
+  }
+
   Future<void> fetch() async {
     if (_isFetching) return;
     _isFetching = true;
@@ -67,7 +119,10 @@ class BitnamesProvider extends ChangeNotifier {
       final utxos = await rpc.listUTXOs();
       entries = listed;
       ownedHashes = ownedBitNames(utxos);
+      reservations = utxos.where((u) => u.type == OutpointType.bitnameReservation).length;
+      balanceSats = utxos.fold(0, (sum, u) => sum + u.valueSats);
       initialized = true;
+      unawaited(_readOwners());
     } catch (err) {
       error = 'Could not load BitNames: $err';
     } finally {

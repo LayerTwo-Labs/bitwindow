@@ -56,10 +56,7 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
   $async.Future<$0.ListBitNamesResponse> listBitNames($pb.ServerContext ctx, $0.ListBitNamesRequest request);
   $async.Future<$0.RegisterBitNameResponse> registerBitName($pb.ServerContext ctx, $0.RegisterBitNameRequest request);
   $async.Future<$0.ReserveBitNameResponse> reserveBitName($pb.ServerContext ctx, $0.ReserveBitNameRequest request);
-  $async.Future<$0.GetNewEncryptionKeyResponse> getNewEncryptionKey(
-      $pb.ServerContext ctx, $0.GetNewEncryptionKeyRequest request);
-  $async.Future<$0.GetNewVerifyingKeyResponse> getNewVerifyingKey(
-      $pb.ServerContext ctx, $0.GetNewVerifyingKeyRequest request);
+  $async.Future<$0.GetNewXpubkeyResponse> getNewXpubkey($pb.ServerContext ctx, $0.GetNewXpubkeyRequest request);
   $async.Future<$0.DecryptMsgResponse> decryptMsg($pb.ServerContext ctx, $0.DecryptMsgRequest request);
   $async.Future<$0.EncryptMsgResponse> encryptMsg($pb.ServerContext ctx, $0.EncryptMsgRequest request);
   $async.Future<$0.GetPaymailResponse> getPaymail($pb.ServerContext ctx, $0.GetPaymailRequest request);
@@ -72,6 +69,7 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.SignArbitraryMsgRequest request);
   $async.Future<$0.SignArbitraryMsgAsAddrResponse> signArbitraryMsgAsAddr(
       $pb.ServerContext ctx, $0.SignArbitraryMsgAsAddrRequest request);
+  $async.Future<$0.VerifySignatureResponse> verifySignature($pb.ServerContext ctx, $0.VerifySignatureRequest request);
   $async.Future<$0.GetWalletAddressesResponse> getWalletAddresses(
       $pb.ServerContext ctx, $0.GetWalletAddressesRequest request);
   $async.Future<$0.MyUtxosResponse> myUtxos($pb.ServerContext ctx, $0.MyUtxosRequest request);
@@ -133,10 +131,8 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
         return $0.RegisterBitNameRequest();
       case 'ReserveBitName':
         return $0.ReserveBitNameRequest();
-      case 'GetNewEncryptionKey':
-        return $0.GetNewEncryptionKeyRequest();
-      case 'GetNewVerifyingKey':
-        return $0.GetNewVerifyingKeyRequest();
+      case 'GetNewXpubkey':
+        return $0.GetNewXpubkeyRequest();
       case 'DecryptMsg':
         return $0.DecryptMsgRequest();
       case 'EncryptMsg':
@@ -155,6 +151,8 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
         return $0.SignArbitraryMsgRequest();
       case 'SignArbitraryMsgAsAddr':
         return $0.SignArbitraryMsgAsAddrRequest();
+      case 'VerifySignature':
+        return $0.VerifySignatureRequest();
       case 'GetWalletAddresses':
         return $0.GetWalletAddressesRequest();
       case 'MyUtxos':
@@ -223,10 +221,8 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
         return registerBitName(ctx, request as $0.RegisterBitNameRequest);
       case 'ReserveBitName':
         return reserveBitName(ctx, request as $0.ReserveBitNameRequest);
-      case 'GetNewEncryptionKey':
-        return getNewEncryptionKey(ctx, request as $0.GetNewEncryptionKeyRequest);
-      case 'GetNewVerifyingKey':
-        return getNewVerifyingKey(ctx, request as $0.GetNewVerifyingKeyRequest);
+      case 'GetNewXpubkey':
+        return getNewXpubkey(ctx, request as $0.GetNewXpubkeyRequest);
       case 'DecryptMsg':
         return decryptMsg(ctx, request as $0.DecryptMsgRequest);
       case 'EncryptMsg':
@@ -245,6 +241,8 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
         return signArbitraryMsg(ctx, request as $0.SignArbitraryMsgRequest);
       case 'SignArbitraryMsgAsAddr':
         return signArbitraryMsgAsAddr(ctx, request as $0.SignArbitraryMsgAsAddrRequest);
+      case 'VerifySignature':
+        return verifySignature(ctx, request as $0.VerifySignatureRequest);
       case 'GetWalletAddresses':
         return getWalletAddresses(ctx, request as $0.GetWalletAddressesRequest);
       case 'MyUtxos':

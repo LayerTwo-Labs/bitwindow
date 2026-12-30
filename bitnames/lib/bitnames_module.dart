@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitnames/gen/version.dart';
+import 'package:bitnames/providers/address_book.dart';
+import 'package:bitnames/providers/bitnames_chain.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitnames/routing/router.dart';
 import 'package:bitnames/widgets/homepage_widget_catalog.dart';
@@ -51,6 +53,12 @@ class BitnamesModule extends SidechainModule {
         () => BitnamesProvider(),
         dispose: (provider) => provider.dispose(),
       );
+    }
+    if (!getIt.isRegistered<AddressBook>()) {
+      getIt.registerLazySingleton<AddressBook>(AddressBook.new, dispose: (book) => book.dispose());
+    }
+    if (!getIt.isRegistered<BitNamesChain>()) {
+      getIt.registerLazySingleton<BitNamesChain>(BitNamesChain.new, dispose: (chain) => chain.dispose());
     }
   }
 
@@ -142,17 +150,19 @@ mainchain-grpc-url=${ports['mainchain-grpc-url']}
 
   @override
   List<ShellTab> get tabs => const [
-    ShellTab(
-      label: 'BitNames',
-      route: BitnamesTabRoute(),
-      sourceFiles: ['reserve_register_page.dart', 'paymail_page.dart'],
-    ),
-    ShellTab(label: 'Messaging', route: BitnamesMessagingRoute(), sourceFiles: ['messaging_view.dart']),
+    ShellTab(label: 'Lookup', route: LookupTabRoute(), sourceFiles: ['lookup_page.dart']),
+    ShellTab(label: 'My PayMail', route: PaymailTabRoute(), sourceFiles: ['paymail_page.dart']),
+    ShellTab(label: 'Clipboard', route: ClipboardTabRoute(), sourceFiles: ['clipboard_page.dart']),
+    ShellTab(label: 'My Names', route: MyNamesTabRoute(), sourceFiles: ['my_names_page.dart']),
+    ShellTab(label: 'Activity', route: ActivityTabRoute(), sourceFiles: ['activity_page.dart']),
   ];
 
   @override
   List<AutoRoute> get tabRoutes => [
-    AutoRoute(page: BitnamesTabRoute.page),
-    AutoRoute(page: BitnamesMessagingRoute.page),
+    AutoRoute(page: LookupTabRoute.page),
+    AutoRoute(page: PaymailTabRoute.page),
+    AutoRoute(page: ClipboardTabRoute.page),
+    AutoRoute(page: MyNamesTabRoute.page),
+    AutoRoute(page: ActivityTabRoute.page),
   ];
 }

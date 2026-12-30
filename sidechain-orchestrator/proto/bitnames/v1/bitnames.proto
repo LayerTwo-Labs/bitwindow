@@ -86,11 +86,8 @@ service BitnamesService {
   // Reserve a BitName.
   rpc ReserveBitName(ReserveBitNameRequest) returns (ReserveBitNameResponse);
 
-  // Get a new encryption key.
-  rpc GetNewEncryptionKey(GetNewEncryptionKeyRequest) returns (GetNewEncryptionKeyResponse);
-
-  // Get a new verifying key.
-  rpc GetNewVerifyingKey(GetNewVerifyingKeyRequest) returns (GetNewVerifyingKeyResponse);
+  // Get a new xpubkey, the one key of a BitName that encrypts and signs.
+  rpc GetNewXpubkey(GetNewXpubkeyRequest) returns (GetNewXpubkeyResponse);
 
   // Decrypt a message.
   rpc DecryptMsg(DecryptMsgRequest) returns (DecryptMsgResponse);
@@ -119,6 +116,9 @@ service BitnamesService {
 
   // Sign an arbitrary message as a specific address.
   rpc SignArbitraryMsgAsAddr(SignArbitraryMsgAsAddrRequest) returns (SignArbitraryMsgAsAddrResponse);
+
+  // Verify a signature of an arbitrary message.
+  rpc VerifySignature(VerifySignatureRequest) returns (VerifySignatureResponse);
 
   // Get wallet addresses.
   rpc GetWalletAddresses(GetWalletAddressesRequest) returns (GetWalletAddressesResponse);
@@ -377,27 +377,20 @@ message ReserveBitNameResponse {
   string txid = 1;
 }
 
-// GetNewEncryptionKey
+// GetNewXpubkey
 
-message GetNewEncryptionKeyRequest {}
+message GetNewXpubkeyRequest {}
 
-message GetNewEncryptionKeyResponse {
-  string key = 1;
-}
-
-// GetNewVerifyingKey
-
-message GetNewVerifyingKeyRequest {}
-
-message GetNewVerifyingKeyResponse {
-  string key = 1;
+message GetNewXpubkeyResponse {
+  string xpubkey = 1;
 }
 
 // DecryptMsg
 
 message DecryptMsgRequest {
   string ciphertext = 1;
-  string encryption_pubkey = 2;
+  // An xpubkey or a public key of this wallet.
+  string pubkey = 2;
 }
 
 message DecryptMsgResponse {
@@ -408,7 +401,8 @@ message DecryptMsgResponse {
 
 message EncryptMsgRequest {
   string msg = 1;
-  string encryption_pubkey = 2;
+  // An xpubkey or a public key.
+  string pubkey = 2;
 }
 
 message EncryptMsgResponse {
@@ -487,11 +481,25 @@ message ReadCommitmentResponse {
 
 message SignArbitraryMsgRequest {
   string msg = 1;
-  string verifying_key = 2;
+  // An xpubkey or a public key of this wallet.
+  string pubkey = 2;
 }
 
 message SignArbitraryMsgResponse {
   string signature = 1;
+}
+
+// VerifySignature
+
+message VerifySignatureRequest {
+  string msg = 1;
+  string signature = 2;
+  // An xpubkey or a public key.
+  string pubkey = 3;
+}
+
+message VerifySignatureResponse {
+  bool valid = 1;
 }
 
 // SignArbitraryMsgAsAddr

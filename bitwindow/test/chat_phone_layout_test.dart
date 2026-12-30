@@ -20,7 +20,7 @@ class _BitnamesRPC extends MockBitnamesRPC {
     BitnameEntry(
       hash: blake3Hex(utf8.encode('alice')),
       plaintextName: 'alice',
-      details: BitnameDetails(seqId: '1', encryptionPubkey: 'bn-enc1alice'),
+      details: BitnameDetails(seqId: '1', xpubkey: 'bn-enc1alice'),
     ),
   ];
 }

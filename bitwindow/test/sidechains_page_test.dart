@@ -662,7 +662,7 @@ void main() {
     Finder inRow(Finder finder) => find.descendant(of: row(9), matching: finder);
     Color? rowColor(WidgetTester tester, int slot) => tester.widget<Container>(row(slot)).color;
 
-    testWidgets('each unselected slot row wears the menu bar colour of its chain window', (tester) async {
+    testWidgets('each slot row wears the menu bar colour of its chain window, selected or not', (tester) async {
       setUpChain(_thunder());
       sidechains.addChain(13, 'Truthcoin');
       sidechains.addChain(2, 'BitNames');
@@ -675,6 +675,9 @@ void main() {
 
       await click(tester, row(9));
       expect(rowColor(tester, 2), const Color(0xffE3E0C0), reason: 'the BitNames sage cream');
+      expect(rowColor(tester, 9), classicMenuBar(Thunder().windowColor!), reason: 'selected, it keeps its colour');
+      final title = tester.widget<Text>(find.descendant(of: row(9), matching: find.text('Thunder')));
+      expect(title.style?.fontWeight, selectedSlotWeight);
     });
 
     testWidgets('Modern shades no slot row', (tester) async {

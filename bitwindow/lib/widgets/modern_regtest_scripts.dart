@@ -75,6 +75,7 @@ SailSVGAsset _icon(RegtestScript script) => switch (script) {
   RegtestScript.btcGuestMine => SailSVGAsset.pickaxe,
   RegtestScript.btcGuestReorg => SailSVGAsset.split,
   RegtestScript.coinShiftSwapRoundTrip => SailSVGAsset.arrowRightLeft,
+  RegtestScript.registerTwoBitNames => SailSVGAsset.atSign,
   RegtestScript.activateThunder ||
   RegtestScript.activateZSide ||
   RegtestScript.activateBitNames ||

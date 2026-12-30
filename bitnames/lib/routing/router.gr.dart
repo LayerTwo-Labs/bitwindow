@@ -11,33 +11,81 @@
 part of 'router.dart';
 
 /// generated route for
-/// [BitnamesMessagingPage]
-class BitnamesMessagingRoute extends PageRouteInfo<void> {
-  const BitnamesMessagingRoute({List<PageRouteInfo>? children})
-    : super(BitnamesMessagingRoute.name, initialChildren: children);
+/// [ActivityTabPage]
+class ActivityTabRoute extends PageRouteInfo<void> {
+  const ActivityTabRoute({List<PageRouteInfo>? children})
+    : super(ActivityTabRoute.name, initialChildren: children);
 
-  static const String name = 'BitnamesMessagingRoute';
+  static const String name = 'ActivityTabRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const BitnamesMessagingPage();
+      return const ActivityTabPage();
     },
   );
 }
 
 /// generated route for
-/// [BitnamesTabPage]
-class BitnamesTabRoute extends PageRouteInfo<void> {
-  const BitnamesTabRoute({List<PageRouteInfo>? children})
-    : super(BitnamesTabRoute.name, initialChildren: children);
+/// [ClipboardTabPage]
+class ClipboardTabRoute extends PageRouteInfo<void> {
+  const ClipboardTabRoute({List<PageRouteInfo>? children})
+    : super(ClipboardTabRoute.name, initialChildren: children);
 
-  static const String name = 'BitnamesTabRoute';
+  static const String name = 'ClipboardTabRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const BitnamesTabPage();
+      return const ClipboardTabPage();
+    },
+  );
+}
+
+/// generated route for
+/// [LookupTabPage]
+class LookupTabRoute extends PageRouteInfo<void> {
+  const LookupTabRoute({List<PageRouteInfo>? children})
+    : super(LookupTabRoute.name, initialChildren: children);
+
+  static const String name = 'LookupTabRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const LookupTabPage();
+    },
+  );
+}
+
+/// generated route for
+/// [MyNamesTabPage]
+class MyNamesTabRoute extends PageRouteInfo<void> {
+  const MyNamesTabRoute({List<PageRouteInfo>? children})
+    : super(MyNamesTabRoute.name, initialChildren: children);
+
+  static const String name = 'MyNamesTabRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const MyNamesTabPage();
+    },
+  );
+}
+
+/// generated route for
+/// [PaymailTabPage]
+class PaymailTabRoute extends PageRouteInfo<void> {
+  const PaymailTabRoute({List<PageRouteInfo>? children})
+    : super(PaymailTabRoute.name, initialChildren: children);
+
+  static const String name = 'PaymailTabRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const PaymailTabPage();
     },
   );
 }

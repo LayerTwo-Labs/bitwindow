@@ -155,6 +155,7 @@ class SailTextField extends StatelessWidget {
           ...?inputFormatters,
         ],
         expands: expands,
+        textAlignVertical: expands ? TextAlignVertical.top : null,
         minLines: expands ? null : minLines,
         maxLines: expands ? null : maxLines ?? (minLines != null ? null : 1),
         decoration: InputDecoration(

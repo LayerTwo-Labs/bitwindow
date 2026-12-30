@@ -630,61 +630,39 @@ const ReserveBitNameResponse$json = {
 final $typed_data.Uint8List reserveBitNameResponseDescriptor =
     $convert.base64Decode('ChZSZXNlcnZlQml0TmFtZVJlc3BvbnNlEhIKBHR4aWQYASABKAlSBHR4aWQ=');
 
-@$core.Deprecated('Use getNewEncryptionKeyRequestDescriptor instead')
-const GetNewEncryptionKeyRequest$json = {
-  '1': 'GetNewEncryptionKeyRequest',
+@$core.Deprecated('Use getNewXpubkeyRequestDescriptor instead')
+const GetNewXpubkeyRequest$json = {
+  '1': 'GetNewXpubkeyRequest',
 };
 
-/// Descriptor for `GetNewEncryptionKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getNewEncryptionKeyRequestDescriptor =
-    $convert.base64Decode('ChpHZXROZXdFbmNyeXB0aW9uS2V5UmVxdWVzdA==');
+/// Descriptor for `GetNewXpubkeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getNewXpubkeyRequestDescriptor = $convert.base64Decode('ChRHZXROZXdYcHVia2V5UmVxdWVzdA==');
 
-@$core.Deprecated('Use getNewEncryptionKeyResponseDescriptor instead')
-const GetNewEncryptionKeyResponse$json = {
-  '1': 'GetNewEncryptionKeyResponse',
+@$core.Deprecated('Use getNewXpubkeyResponseDescriptor instead')
+const GetNewXpubkeyResponse$json = {
+  '1': 'GetNewXpubkeyResponse',
   '2': [
-    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'xpubkey', '3': 1, '4': 1, '5': 9, '10': 'xpubkey'},
   ],
 };
 
-/// Descriptor for `GetNewEncryptionKeyResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getNewEncryptionKeyResponseDescriptor =
-    $convert.base64Decode('ChtHZXROZXdFbmNyeXB0aW9uS2V5UmVzcG9uc2USEAoDa2V5GAEgASgJUgNrZXk=');
-
-@$core.Deprecated('Use getNewVerifyingKeyRequestDescriptor instead')
-const GetNewVerifyingKeyRequest$json = {
-  '1': 'GetNewVerifyingKeyRequest',
-};
-
-/// Descriptor for `GetNewVerifyingKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getNewVerifyingKeyRequestDescriptor =
-    $convert.base64Decode('ChlHZXROZXdWZXJpZnlpbmdLZXlSZXF1ZXN0');
-
-@$core.Deprecated('Use getNewVerifyingKeyResponseDescriptor instead')
-const GetNewVerifyingKeyResponse$json = {
-  '1': 'GetNewVerifyingKeyResponse',
-  '2': [
-    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
-  ],
-};
-
-/// Descriptor for `GetNewVerifyingKeyResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getNewVerifyingKeyResponseDescriptor =
-    $convert.base64Decode('ChpHZXROZXdWZXJpZnlpbmdLZXlSZXNwb25zZRIQCgNrZXkYASABKAlSA2tleQ==');
+/// Descriptor for `GetNewXpubkeyResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getNewXpubkeyResponseDescriptor =
+    $convert.base64Decode('ChVHZXROZXdYcHVia2V5UmVzcG9uc2USGAoHeHB1YmtleRgBIAEoCVIHeHB1YmtleQ==');
 
 @$core.Deprecated('Use decryptMsgRequestDescriptor instead')
 const DecryptMsgRequest$json = {
   '1': 'DecryptMsgRequest',
   '2': [
     {'1': 'ciphertext', '3': 1, '4': 1, '5': 9, '10': 'ciphertext'},
-    {'1': 'encryption_pubkey', '3': 2, '4': 1, '5': 9, '10': 'encryptionPubkey'},
+    {'1': 'pubkey', '3': 2, '4': 1, '5': 9, '10': 'pubkey'},
   ],
 };
 
 /// Descriptor for `DecryptMsgRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List decryptMsgRequestDescriptor =
-    $convert.base64Decode('ChFEZWNyeXB0TXNnUmVxdWVzdBIeCgpjaXBoZXJ0ZXh0GAEgASgJUgpjaXBoZXJ0ZXh0EisKEW'
-        'VuY3J5cHRpb25fcHVia2V5GAIgASgJUhBlbmNyeXB0aW9uUHVia2V5');
+    $convert.base64Decode('ChFEZWNyeXB0TXNnUmVxdWVzdBIeCgpjaXBoZXJ0ZXh0GAEgASgJUgpjaXBoZXJ0ZXh0EhYKBn'
+        'B1YmtleRgCIAEoCVIGcHVia2V5');
 
 @$core.Deprecated('Use decryptMsgResponseDescriptor instead')
 const DecryptMsgResponse$json = {
@@ -703,14 +681,14 @@ const EncryptMsgRequest$json = {
   '1': 'EncryptMsgRequest',
   '2': [
     {'1': 'msg', '3': 1, '4': 1, '5': 9, '10': 'msg'},
-    {'1': 'encryption_pubkey', '3': 2, '4': 1, '5': 9, '10': 'encryptionPubkey'},
+    {'1': 'pubkey', '3': 2, '4': 1, '5': 9, '10': 'pubkey'},
   ],
 };
 
 /// Descriptor for `EncryptMsgRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List encryptMsgRequestDescriptor =
-    $convert.base64Decode('ChFFbmNyeXB0TXNnUmVxdWVzdBIQCgNtc2cYASABKAlSA21zZxIrChFlbmNyeXB0aW9uX3B1Ym'
-        'tleRgCIAEoCVIQZW5jcnlwdGlvblB1YmtleQ==');
+    $convert.base64Decode('ChFFbmNyeXB0TXNnUmVxdWVzdBIQCgNtc2cYASABKAlSA21zZxIWCgZwdWJrZXkYAiABKAlSBn'
+        'B1YmtleQ==');
 
 @$core.Deprecated('Use encryptMsgResponseDescriptor instead')
 const EncryptMsgResponse$json = {
@@ -853,14 +831,14 @@ const SignArbitraryMsgRequest$json = {
   '1': 'SignArbitraryMsgRequest',
   '2': [
     {'1': 'msg', '3': 1, '4': 1, '5': 9, '10': 'msg'},
-    {'1': 'verifying_key', '3': 2, '4': 1, '5': 9, '10': 'verifyingKey'},
+    {'1': 'pubkey', '3': 2, '4': 1, '5': 9, '10': 'pubkey'},
   ],
 };
 
 /// Descriptor for `SignArbitraryMsgRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List signArbitraryMsgRequestDescriptor =
-    $convert.base64Decode('ChdTaWduQXJiaXRyYXJ5TXNnUmVxdWVzdBIQCgNtc2cYASABKAlSA21zZxIjCg12ZXJpZnlpbm'
-        'dfa2V5GAIgASgJUgx2ZXJpZnlpbmdLZXk=');
+    $convert.base64Decode('ChdTaWduQXJiaXRyYXJ5TXNnUmVxdWVzdBIQCgNtc2cYASABKAlSA21zZxIWCgZwdWJrZXkYAi'
+        'ABKAlSBnB1YmtleQ==');
 
 @$core.Deprecated('Use signArbitraryMsgResponseDescriptor instead')
 const SignArbitraryMsgResponse$json = {
@@ -874,6 +852,33 @@ const SignArbitraryMsgResponse$json = {
 final $typed_data.Uint8List signArbitraryMsgResponseDescriptor =
     $convert.base64Decode('ChhTaWduQXJiaXRyYXJ5TXNnUmVzcG9uc2USHAoJc2lnbmF0dXJlGAEgASgJUglzaWduYXR1cm'
         'U=');
+
+@$core.Deprecated('Use verifySignatureRequestDescriptor instead')
+const VerifySignatureRequest$json = {
+  '1': 'VerifySignatureRequest',
+  '2': [
+    {'1': 'msg', '3': 1, '4': 1, '5': 9, '10': 'msg'},
+    {'1': 'signature', '3': 2, '4': 1, '5': 9, '10': 'signature'},
+    {'1': 'pubkey', '3': 3, '4': 1, '5': 9, '10': 'pubkey'},
+  ],
+};
+
+/// Descriptor for `VerifySignatureRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List verifySignatureRequestDescriptor =
+    $convert.base64Decode('ChZWZXJpZnlTaWduYXR1cmVSZXF1ZXN0EhAKA21zZxgBIAEoCVIDbXNnEhwKCXNpZ25hdHVyZR'
+        'gCIAEoCVIJc2lnbmF0dXJlEhYKBnB1YmtleRgDIAEoCVIGcHVia2V5');
+
+@$core.Deprecated('Use verifySignatureResponseDescriptor instead')
+const VerifySignatureResponse$json = {
+  '1': 'VerifySignatureResponse',
+  '2': [
+    {'1': 'valid', '3': 1, '4': 1, '5': 8, '10': 'valid'},
+  ],
+};
+
+/// Descriptor for `VerifySignatureResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List verifySignatureResponseDescriptor =
+    $convert.base64Decode('ChdWZXJpZnlTaWduYXR1cmVSZXNwb25zZRIUCgV2YWxpZBgBIAEoCFIFdmFsaWQ=');
 
 @$core.Deprecated('Use signArbitraryMsgAsAddrRequestDescriptor instead')
 const SignArbitraryMsgAsAddrRequest$json = {
@@ -1028,16 +1033,7 @@ const $core.Map<$core.String, $core.dynamic> BitnamesServiceBase$json = {
     {'1': 'ListBitNames', '2': '.bitnames.v1.ListBitNamesRequest', '3': '.bitnames.v1.ListBitNamesResponse'},
     {'1': 'RegisterBitName', '2': '.bitnames.v1.RegisterBitNameRequest', '3': '.bitnames.v1.RegisterBitNameResponse'},
     {'1': 'ReserveBitName', '2': '.bitnames.v1.ReserveBitNameRequest', '3': '.bitnames.v1.ReserveBitNameResponse'},
-    {
-      '1': 'GetNewEncryptionKey',
-      '2': '.bitnames.v1.GetNewEncryptionKeyRequest',
-      '3': '.bitnames.v1.GetNewEncryptionKeyResponse'
-    },
-    {
-      '1': 'GetNewVerifyingKey',
-      '2': '.bitnames.v1.GetNewVerifyingKeyRequest',
-      '3': '.bitnames.v1.GetNewVerifyingKeyResponse'
-    },
+    {'1': 'GetNewXpubkey', '2': '.bitnames.v1.GetNewXpubkeyRequest', '3': '.bitnames.v1.GetNewXpubkeyResponse'},
     {'1': 'DecryptMsg', '2': '.bitnames.v1.DecryptMsgRequest', '3': '.bitnames.v1.DecryptMsgResponse'},
     {'1': 'EncryptMsg', '2': '.bitnames.v1.EncryptMsgRequest', '3': '.bitnames.v1.EncryptMsgResponse'},
     {'1': 'GetPaymail', '2': '.bitnames.v1.GetPaymailRequest', '3': '.bitnames.v1.GetPaymailResponse'},
@@ -1059,6 +1055,7 @@ const $core.Map<$core.String, $core.dynamic> BitnamesServiceBase$json = {
       '2': '.bitnames.v1.SignArbitraryMsgAsAddrRequest',
       '3': '.bitnames.v1.SignArbitraryMsgAsAddrResponse'
     },
+    {'1': 'VerifySignature', '2': '.bitnames.v1.VerifySignatureRequest', '3': '.bitnames.v1.VerifySignatureResponse'},
     {
       '1': 'GetWalletAddresses',
       '2': '.bitnames.v1.GetWalletAddressesRequest',
@@ -1125,10 +1122,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitnamesSe
   '.bitnames.v1.RegisterBitNameResponse': RegisterBitNameResponse$json,
   '.bitnames.v1.ReserveBitNameRequest': ReserveBitNameRequest$json,
   '.bitnames.v1.ReserveBitNameResponse': ReserveBitNameResponse$json,
-  '.bitnames.v1.GetNewEncryptionKeyRequest': GetNewEncryptionKeyRequest$json,
-  '.bitnames.v1.GetNewEncryptionKeyResponse': GetNewEncryptionKeyResponse$json,
-  '.bitnames.v1.GetNewVerifyingKeyRequest': GetNewVerifyingKeyRequest$json,
-  '.bitnames.v1.GetNewVerifyingKeyResponse': GetNewVerifyingKeyResponse$json,
+  '.bitnames.v1.GetNewXpubkeyRequest': GetNewXpubkeyRequest$json,
+  '.bitnames.v1.GetNewXpubkeyResponse': GetNewXpubkeyResponse$json,
   '.bitnames.v1.DecryptMsgRequest': DecryptMsgRequest$json,
   '.bitnames.v1.DecryptMsgResponse': DecryptMsgResponse$json,
   '.bitnames.v1.EncryptMsgRequest': EncryptMsgRequest$json,
@@ -1147,6 +1142,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitnamesSe
   '.bitnames.v1.SignArbitraryMsgResponse': SignArbitraryMsgResponse$json,
   '.bitnames.v1.SignArbitraryMsgAsAddrRequest': SignArbitraryMsgAsAddrRequest$json,
   '.bitnames.v1.SignArbitraryMsgAsAddrResponse': SignArbitraryMsgAsAddrResponse$json,
+  '.bitnames.v1.VerifySignatureRequest': VerifySignatureRequest$json,
+  '.bitnames.v1.VerifySignatureResponse': VerifySignatureResponse$json,
   '.bitnames.v1.GetWalletAddressesRequest': GetWalletAddressesRequest$json,
   '.bitnames.v1.GetWalletAddressesResponse': GetWalletAddressesResponse$json,
   '.bitnames.v1.MyUtxosRequest': MyUtxosRequest$json,
@@ -1201,28 +1198,27 @@ final $typed_data.Uint8List bitnamesServiceDescriptor =
         '1lcy52MS5MaXN0Qml0TmFtZXNSZXNwb25zZRJcCg9SZWdpc3RlckJpdE5hbWUSIy5iaXRuYW1l'
         'cy52MS5SZWdpc3RlckJpdE5hbWVSZXF1ZXN0GiQuYml0bmFtZXMudjEuUmVnaXN0ZXJCaXROYW'
         '1lUmVzcG9uc2USWQoOUmVzZXJ2ZUJpdE5hbWUSIi5iaXRuYW1lcy52MS5SZXNlcnZlQml0TmFt'
-        'ZVJlcXVlc3QaIy5iaXRuYW1lcy52MS5SZXNlcnZlQml0TmFtZVJlc3BvbnNlEmgKE0dldE5ld0'
-        'VuY3J5cHRpb25LZXkSJy5iaXRuYW1lcy52MS5HZXROZXdFbmNyeXB0aW9uS2V5UmVxdWVzdBoo'
-        'LmJpdG5hbWVzLnYxLkdldE5ld0VuY3J5cHRpb25LZXlSZXNwb25zZRJlChJHZXROZXdWZXJpZn'
-        'lpbmdLZXkSJi5iaXRuYW1lcy52MS5HZXROZXdWZXJpZnlpbmdLZXlSZXF1ZXN0GicuYml0bmFt'
-        'ZXMudjEuR2V0TmV3VmVyaWZ5aW5nS2V5UmVzcG9uc2USTQoKRGVjcnlwdE1zZxIeLmJpdG5hbW'
-        'VzLnYxLkRlY3J5cHRNc2dSZXF1ZXN0Gh8uYml0bmFtZXMudjEuRGVjcnlwdE1zZ1Jlc3BvbnNl'
-        'Ek0KCkVuY3J5cHRNc2cSHi5iaXRuYW1lcy52MS5FbmNyeXB0TXNnUmVxdWVzdBofLmJpdG5hbW'
-        'VzLnYxLkVuY3J5cHRNc2dSZXNwb25zZRJNCgpHZXRQYXltYWlsEh4uYml0bmFtZXMudjEuR2V0'
-        'UGF5bWFpbFJlcXVlc3QaHy5iaXRuYW1lcy52MS5HZXRQYXltYWlsUmVzcG9uc2USYgoRR2V0UG'
-        'VuZGluZ1BheW1haWwSJS5iaXRuYW1lcy52MS5HZXRQZW5kaW5nUGF5bWFpbFJlcXVlc3QaJi5i'
-        'aXRuYW1lcy52MS5HZXRQZW5kaW5nUGF5bWFpbFJlc3BvbnNlElwKD0dldEJpdE5hbWVPd25lch'
-        'IjLmJpdG5hbWVzLnYxLkdldEJpdE5hbWVPd25lclJlcXVlc3QaJC5iaXRuYW1lcy52MS5HZXRC'
-        'aXROYW1lT3duZXJSZXNwb25zZRJWCg1SZXNvbHZlQ29tbWl0EiEuYml0bmFtZXMudjEuUmVzb2'
-        'x2ZUNvbW1pdFJlcXVlc3QaIi5iaXRuYW1lcy52MS5SZXNvbHZlQ29tbWl0UmVzcG9uc2USWQoO'
-        'UmVhZENvbW1pdG1lbnQSIi5iaXRuYW1lcy52MS5SZWFkQ29tbWl0bWVudFJlcXVlc3QaIy5iaX'
-        'RuYW1lcy52MS5SZWFkQ29tbWl0bWVudFJlc3BvbnNlEl8KEFNpZ25BcmJpdHJhcnlNc2cSJC5i'
-        'aXRuYW1lcy52MS5TaWduQXJiaXRyYXJ5TXNnUmVxdWVzdBolLmJpdG5hbWVzLnYxLlNpZ25Bcm'
-        'JpdHJhcnlNc2dSZXNwb25zZRJxChZTaWduQXJiaXRyYXJ5TXNnQXNBZGRyEiouYml0bmFtZXMu'
-        'djEuU2lnbkFyYml0cmFyeU1zZ0FzQWRkclJlcXVlc3QaKy5iaXRuYW1lcy52MS5TaWduQXJiaX'
-        'RyYXJ5TXNnQXNBZGRyUmVzcG9uc2USZQoSR2V0V2FsbGV0QWRkcmVzc2VzEiYuYml0bmFtZXMu'
-        'djEuR2V0V2FsbGV0QWRkcmVzc2VzUmVxdWVzdBonLmJpdG5hbWVzLnYxLkdldFdhbGxldEFkZH'
-        'Jlc3Nlc1Jlc3BvbnNlEkQKB015VXR4b3MSGy5iaXRuYW1lcy52MS5NeVV0eG9zUmVxdWVzdBoc'
-        'LmJpdG5hbWVzLnYxLk15VXR4b3NSZXNwb25zZRJWCg1PcGVuYXBpU2NoZW1hEiEuYml0bmFtZX'
-        'MudjEuT3BlbmFwaVNjaGVtYVJlcXVlc3QaIi5iaXRuYW1lcy52MS5PcGVuYXBpU2NoZW1hUmVz'
-        'cG9uc2U=');
+        'ZVJlcXVlc3QaIy5iaXRuYW1lcy52MS5SZXNlcnZlQml0TmFtZVJlc3BvbnNlElYKDUdldE5ld1'
+        'hwdWJrZXkSIS5iaXRuYW1lcy52MS5HZXROZXdYcHVia2V5UmVxdWVzdBoiLmJpdG5hbWVzLnYx'
+        'LkdldE5ld1hwdWJrZXlSZXNwb25zZRJNCgpEZWNyeXB0TXNnEh4uYml0bmFtZXMudjEuRGVjcn'
+        'lwdE1zZ1JlcXVlc3QaHy5iaXRuYW1lcy52MS5EZWNyeXB0TXNnUmVzcG9uc2USTQoKRW5jcnlw'
+        'dE1zZxIeLmJpdG5hbWVzLnYxLkVuY3J5cHRNc2dSZXF1ZXN0Gh8uYml0bmFtZXMudjEuRW5jcn'
+        'lwdE1zZ1Jlc3BvbnNlEk0KCkdldFBheW1haWwSHi5iaXRuYW1lcy52MS5HZXRQYXltYWlsUmVx'
+        'dWVzdBofLmJpdG5hbWVzLnYxLkdldFBheW1haWxSZXNwb25zZRJiChFHZXRQZW5kaW5nUGF5bW'
+        'FpbBIlLmJpdG5hbWVzLnYxLkdldFBlbmRpbmdQYXltYWlsUmVxdWVzdBomLmJpdG5hbWVzLnYx'
+        'LkdldFBlbmRpbmdQYXltYWlsUmVzcG9uc2USXAoPR2V0Qml0TmFtZU93bmVyEiMuYml0bmFtZX'
+        'MudjEuR2V0Qml0TmFtZU93bmVyUmVxdWVzdBokLmJpdG5hbWVzLnYxLkdldEJpdE5hbWVPd25l'
+        'clJlc3BvbnNlElYKDVJlc29sdmVDb21taXQSIS5iaXRuYW1lcy52MS5SZXNvbHZlQ29tbWl0Um'
+        'VxdWVzdBoiLmJpdG5hbWVzLnYxLlJlc29sdmVDb21taXRSZXNwb25zZRJZCg5SZWFkQ29tbWl0'
+        'bWVudBIiLmJpdG5hbWVzLnYxLlJlYWRDb21taXRtZW50UmVxdWVzdBojLmJpdG5hbWVzLnYxLl'
+        'JlYWRDb21taXRtZW50UmVzcG9uc2USXwoQU2lnbkFyYml0cmFyeU1zZxIkLmJpdG5hbWVzLnYx'
+        'LlNpZ25BcmJpdHJhcnlNc2dSZXF1ZXN0GiUuYml0bmFtZXMudjEuU2lnbkFyYml0cmFyeU1zZ1'
+        'Jlc3BvbnNlEnEKFlNpZ25BcmJpdHJhcnlNc2dBc0FkZHISKi5iaXRuYW1lcy52MS5TaWduQXJi'
+        'aXRyYXJ5TXNnQXNBZGRyUmVxdWVzdBorLmJpdG5hbWVzLnYxLlNpZ25BcmJpdHJhcnlNc2dBc0'
+        'FkZHJSZXNwb25zZRJcCg9WZXJpZnlTaWduYXR1cmUSIy5iaXRuYW1lcy52MS5WZXJpZnlTaWdu'
+        'YXR1cmVSZXF1ZXN0GiQuYml0bmFtZXMudjEuVmVyaWZ5U2lnbmF0dXJlUmVzcG9uc2USZQoSR2'
+        'V0V2FsbGV0QWRkcmVzc2VzEiYuYml0bmFtZXMudjEuR2V0V2FsbGV0QWRkcmVzc2VzUmVxdWVz'
+        'dBonLmJpdG5hbWVzLnYxLkdldFdhbGxldEFkZHJlc3Nlc1Jlc3BvbnNlEkQKB015VXR4b3MSGy'
+        '5iaXRuYW1lcy52MS5NeVV0eG9zUmVxdWVzdBocLmJpdG5hbWVzLnYxLk15VXR4b3NSZXNwb25z'
+        'ZRJWCg1PcGVuYXBpU2NoZW1hEiEuYml0bmFtZXMudjEuT3BlbmFwaVNjaGVtYVJlcXVlc3QaIi'
+        '5iaXRuYW1lcy52MS5PcGVuYXBpU2NoZW1hUmVzcG9uc2U=');
