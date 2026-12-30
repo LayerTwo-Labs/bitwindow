@@ -23,10 +23,11 @@ import { NodePanel } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
 import { WalletAvatar } from '@/components/settings-wallet';
 import { cx, StatusDot } from '@/components/ui';
-import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useAppRouter } from '@/lib/app-router';
-import { addBalances, balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
+import { balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
+import { useChainBalances } from '@/lib/chain-balances';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
@@ -37,7 +38,6 @@ import { pricePillText } from '@/lib/price';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
-  binaryTypeOf,
   nodeStatus as chainNodeStatus,
   chainPath,
   chainTitle,
@@ -47,7 +47,6 @@ import {
 } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import type { WalletBalance } from '@/lib/wallet/types';
-import { useWalletBalance } from '@/lib/wallet-hooks';
 
 const pageIcons: Record<ShellPage, typeof HouseIcon> = { home: HouseIcon, activity: ClockIcon, more: DotsIcon };
 
@@ -634,30 +633,6 @@ function useOtherWalletTotals(wallets: WalletMetadata[]) {
   });
 }
 
-/** The node balance of each sidechain but Thunder, by binary name. It shares the query of the chain Home. */
-function useSidechainBalances(names: string[]) {
-  const orchestrator = useClient(OrchestratorService);
-  const results = useQueries({
-    queries: names.map((name) => {
-      const type = binaryTypeOf(name);
-      return {
-        queryKey: [...keys.chain(name), 'balance'],
-        queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
-        enabled: type !== null,
-      };
-    }),
-  });
-  return new Map(
-    names.map((name, i) => {
-      const r = results[i];
-      const data: WalletBalance | undefined = r.data
-        ? { confirmedSats: r.data.confirmedSats, pendingSats: r.data.pendingSats, maturingSats: 0n }
-        : undefined;
-      return [name, { data, settled: r.data !== undefined || r.error !== null || binaryTypeOf(name) === null }];
-    }),
-  );
-}
-
 function SelectedBadge() {
   return (
     <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-ink text-surface ring-2 ring-surface">
@@ -701,28 +676,18 @@ export function ChainPickerSheet({
   const money = useMoney();
   const network = useNetwork();
   const slots = useSlots().data;
-  const l1 = useWalletBalance('l1');
-  const thunder = useWalletBalance('thunder');
   const [node, setNode] = useState(false);
   const active = wallets.find((w) => w.id === activeWalletId);
   const others = wallets.filter((w) => w.id !== activeWalletId);
   const totals = useOtherWalletTotals(others);
   const showSidechains = sidechains && active?.watchOnly !== true;
   const { yours, others: inactive } = railChains(binaries, place.chain, railFilter(network.id, slots));
-  const sideBalances = useSidechainBalances(showSidechains ? yours.filter((b) => b.name !== 'thunder').map((b) => b.name) : []);
+  const balances = useChainBalances();
   const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(totalSats(b)) : null);
   const notesText = (b: WalletBalance | undefined, pending: PendingWord) =>
     b ? balanceNotes(b, money.coin, pending).join('  ·  ') || undefined : undefined;
-  const chainBalance = (name: string) => (name === 'thunder' ? thunder.data : sideBalances.get(name)?.data);
-  const sides = [...sideBalances.values()];
-  const all =
-    l1.data && (thunder.data || thunder.error) && sides.every((b) => b.settled)
-      ? addBalances([
-          l1.data,
-          ...(thunder.data ? [thunder.data] : []),
-          ...sides.flatMap((b) => (b.data ? [b.data] : [])),
-        ])
-      : null;
+  const chainBalance = (name: string) => balances.sidechains.get(name);
+  const all = balances.all;
   const closeNode = useCallback(() => setNode(false), []);
   if (node) {
     return (
@@ -757,8 +722,8 @@ export function ChainPickerSheet({
               href="/"
               leading={<L1Tile framed tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
               title={network.ticker.name}
-              value={balanceText(l1.data)}
-              subtitle={notesText(l1.data, 'unconfirmed')}
+              value={balanceText(balances.l1)}
+              subtitle={notesText(balances.l1, 'unconfirmed')}
               selected={place.chain === '' && !place.drivechain}
               chevron={!(place.chain === '' && !place.drivechain)}
               onClick={close}

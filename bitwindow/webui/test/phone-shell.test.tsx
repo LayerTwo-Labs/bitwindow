@@ -3,6 +3,7 @@ import { createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AllChainsCard } from '@/components/all-chains';
 import { MorePage, moreGroups } from '@/components/more';
 import { Settings } from '@/components/settings';
 import { Shell } from '@/components/shell';
@@ -479,6 +480,12 @@ describe('phone chain picker', () => {
     const zside = await within(sheet).findByRole('link', { name: /^ZSide/ });
     await waitFor(() => expect(zside.textContent).toBe('ZSide0.2600,00000.0100,0000 ECX pending'));
     expect(await within(sheet).findByText('1.7600,0000 ECX')).toBeTruthy();
+  });
+
+  it('shows the same total on the All Chains card as in the sheet', async () => {
+    renderShell('/', true, <AllChainsCard />);
+    const card = await screen.findByRole('button', { name: /^All Chains/ });
+    await waitFor(() => expect(card.textContent).toContain('1.7600,0000 ECX'));
   });
 
   it('offers the new wallet actions for a wallet with no encryption', async () => {
