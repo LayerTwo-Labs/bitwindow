@@ -23,6 +23,7 @@ enum RegtestTab {
   thunder('Thunder'),
   zside('ZSide'),
   bitnames('BitNames'),
+  bitnamesII('BitNames II'),
   truthcoin('Truthcoin'),
   coinshift('CoinShift');
 
@@ -79,6 +80,17 @@ enum RegtestScript {
     'Activate BitNames',
     'Propose and activate BitNames (slot 2), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.bitnames,
+  ),
+  activateBitNamesII(
+    'Activate BitNames II',
+    'Open the new BitNames in its own window, in place of BitNames (slot 2), deposit 0.21 ECX, '
+        'then withdraw 0.18 ECX back.',
+    RegtestTab.bitnamesII,
+  ),
+  openBitNamesII(
+    'Open BitNames II',
+    'Open the window of the new BitNames again, on the chain it already has.',
+    RegtestTab.bitnamesII,
   ),
   activateTruthcoin(
     'Activate Truthcoin',
@@ -145,7 +157,16 @@ class RegtestChain {
   final int slot;
   final BinaryType binary;
 
-  const RegtestChain({required this.name, required this.title, required this.slot, required this.binary});
+  /// The process that runs the node, when its name is not [name].
+  final String? process;
+
+  const RegtestChain({
+    required this.name,
+    required this.title,
+    required this.slot,
+    required this.binary,
+    this.process,
+  });
 
   static const thunder = RegtestChain(
     name: 'thunder',
@@ -170,6 +191,15 @@ class RegtestChain {
     title: 'BitNames',
     slot: 2,
     binary: BinaryType.BINARY_TYPE_BITNAMES,
+  );
+
+  /// The new BitNames, which runs in place of [bitnames].
+  static const bitnamesII = RegtestChain(
+    name: 'bitnames-ii',
+    title: 'BitNames II',
+    slot: 2,
+    binary: BinaryType.BINARY_TYPE_BITNAMES,
+    process: 'bitnames',
   );
   static const truthcoin = RegtestChain(
     name: 'truthcoin',
@@ -398,6 +428,10 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _activate(RegtestChain.zside);
         case RegtestScript.activateBitNames:
           await _activate(RegtestChain.bitnames);
+        case RegtestScript.activateBitNamesII:
+          await _activate(RegtestChain.bitnamesII);
+        case RegtestScript.openBitNamesII:
+          await _openBitNamesII();
         case RegtestScript.activateTruthcoin:
           await _activate(RegtestChain.truthcoin);
         case RegtestScript.activateCoinShift:
@@ -562,6 +596,16 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
       _check();
       await _followGuest(chain);
     }
+  }
+
+  Future<void> _openBitNamesII() async {
+    const chain = RegtestChain.bitnamesII;
+    if (!await _api.isActive(chain.slot)) {
+      throw Exception('Run ${RegtestScript.activateBitNamesII.title} first');
+    }
+    await _api.startNode(chain);
+    await _waitForNode(chain);
+    _log('${chain.title} is open at height ${await _api.sidechainHeight(chain)}');
   }
 
   /// Denies the largest confirmed coin over [denialHops] hops, mining while the hops run.
@@ -1187,6 +1231,10 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<void> startNode(RegtestChain chain) async {
+    // Both builds of BitNames run as one process, so the other one stops first.
+    if (chain.binary == BinaryType.BINARY_TYPE_BITNAMES) {
+      await _orchestrator.stopBinary('bitnames', forceBackend: true);
+    }
     await _orchestrator.startWithL1(chain.name, forceBackend: true);
   }
 
@@ -1198,7 +1246,7 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   String? nodeExitError(RegtestChain chain) {
-    final status = GetIt.I.get<BackendStateProvider>().binaries[chain.name];
+    final status = GetIt.I.get<BackendStateProvider>().binaries[chain.process ?? chain.name];
     if (status == null || status.running || status.initializing || !status.connectionError.contains('exited')) {
       return null;
     }

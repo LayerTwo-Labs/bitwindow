@@ -166,6 +166,9 @@ type Orchestrator struct {
 	// releases reports whether a newer build of each binary is published.
 	releases *ReleaseChecker
 
+	// bitNamesII makes "bitnames" run the BitNames II build.
+	bitNamesII atomic.Bool
+
 	binaryHashes fileHashCache
 	cliNetworks  cliNetworkCache
 
@@ -1074,6 +1077,12 @@ func (o *Orchestrator) prefetchBinary(ctx context.Context, cfg BinaryConfig, for
 // StartWithL1 starts a binary along with its dependency chain:
 // Bitcoin Core -> wait for wallet/IBD -> Enforcer -> target binary.
 func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts StartOpts) (<-chan StartupProgress, error) {
+	if target == BitNamesII {
+		if err := o.selectBitNamesII(); err != nil {
+			return nil, err
+		}
+		target = "bitnames"
+	}
 	config, err := o.getConfig(target)
 	if err != nil {
 		return nil, err
@@ -1516,6 +1525,11 @@ func (o *Orchestrator) appendSidechainArgs(ctx context.Context, cfg BinaryConfig
 	extra, err := node.Args(ctx, bootHost{orch: o, backendOnly: opts.ForceBackend})
 	if err != nil {
 		return err
+	}
+	if cfg.BinaryName == BitNamesII {
+		// BitNames II draws its own window, as BitWindow has no page for it.
+		extra = slices.DeleteFunc(extra, func(arg string) bool { return arg == "--headless" })
+		extra = append(extra, "--datadir="+bitNamesIIDirs().RootDir())
 	}
 	// A caller that passes -grpcurlbin=/its/own means it, so match the flag
 	// name rather than the whole string.
@@ -2576,6 +2590,10 @@ func updateBeforeStart(running bool, check ReleaseCheck, checked bool) bool {
 // updateStaleBinary installs the newest published build of a stopped binary
 // before it starts. A nil ch gets no progress.
 func (o *Orchestrator) updateStaleBinary(ctx context.Context, config BinaryConfig, dlOpts DownloadOptions, ch chan<- StartupProgress) error {
+	// A local build is the user's own file, never replaced by a release.
+	if os.Getenv(BinaryOverrideEnv(config.BinaryName)) != "" {
+		return nil
+	}
 	if o.releases == nil || o.process.AppRuns.Hosts(config.Name) {
 		return nil
 	}
@@ -2914,6 +2932,9 @@ func (o *Orchestrator) AdoptOrphans(ctx context.Context) error {
 		}
 
 		// Find the matching config
+		if realBinaryName == BitNamesII {
+			o.bitNamesII.Store(true)
+		}
 		config, found := o.findConfigByBinaryName(realBinaryName)
 		if !found {
 			o.log.Warn().Str("binary", pidName).Msg("no config for orphaned process")
@@ -3623,7 +3644,11 @@ func (o *Orchestrator) ChainTip(ctx context.Context) (string, int32, error) {
 func (o *Orchestrator) Configs() map[string]BinaryConfig {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	return maps.Clone(o.configs)
+	configs := maps.Clone(o.configs)
+	if cfg, ok := configs["bitnames"]; ok {
+		configs["bitnames"] = o.withBitNamesII(cfg)
+	}
+	return configs
 }
 
 // GetBTCPrice returns the current BTC/USD price, caching for 10 seconds.
@@ -4563,7 +4588,7 @@ func (o *Orchestrator) getConfig(name string) (BinaryConfig, error) {
 
 	// Exact match first.
 	if config, ok := o.configs[name]; ok {
-		return config, nil
+		return o.withBitNamesII(config), nil
 	}
 
 	// Case-insensitive fallback: match against Name or DisplayName.
@@ -4582,11 +4607,13 @@ func (o *Orchestrator) findConfigByBinaryName(binaryName string) (BinaryConfig, 
 	defer o.mu.RUnlock()
 
 	for _, config := range o.configs {
+		config = o.withBitNamesII(config)
 		if strings.EqualFold(config.BinaryName, binaryName) || strings.EqualFold(config.Name, binaryName) {
 			return config, true
 		}
 	}
 	for _, config := range o.configs {
+		config = o.withBitNamesII(config)
 		if processNameMatches(config.BinaryName, binaryName) || processNameMatches(config.Name, binaryName) {
 			return config, true
 		}

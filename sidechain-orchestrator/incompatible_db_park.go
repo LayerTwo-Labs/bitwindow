@@ -80,7 +80,7 @@ func (o *Orchestrator) parkRefusedDB(cfg BinaryConfig, exitErr error, parked map
 	if !refusesOldDB(cfg, o.CurrentNetwork(), exitErr) {
 		return false, nil
 	}
-	dc, ok := config.DirConfigByName(cfg.Name)
+	dc, ok := dirConfigOf(cfg)
 	if !ok {
 		return false, nil
 	}

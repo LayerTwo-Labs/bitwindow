@@ -135,7 +135,7 @@ func (o *Orchestrator) sidechainWalletDir(cfg BinaryConfig) (dir, ecashID string
 	if cfg.ChainLayer != 2 || cfg.IsBitcoinCore || o.WalletSvc == nil {
 		return "", "", false
 	}
-	dc, found := config.DirConfigByName(cfg.Name)
+	dc, found := dirConfigOf(cfg)
 	if !found {
 		return "", "", false
 	}

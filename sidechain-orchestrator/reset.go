@@ -796,5 +796,6 @@ func (o *Orchestrator) BinaryWalletPaths() []string {
 		dirConfig = o.withBitwindowDir(dirConfig)
 		paths = append(paths, dirConfig.GetWalletPaths(dirConfig.DatadirNetwork(network, bitcoinOverride), network, o.log)...)
 	}
-	return paths
+	ii := bitNamesIIDirs()
+	return append(paths, ii.GetWalletPaths(ii.RootDir(), network, o.log)...)
 }

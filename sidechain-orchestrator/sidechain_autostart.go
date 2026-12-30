@@ -16,6 +16,9 @@ const sidechainAutoStartPoll = 5 * time.Second
 // then leaves it down for the rest of this run.
 func (o *Orchestrator) StopByUser(ctx context.Context, name string, force bool, options ...StopOptions) error {
 	o.userStopped.Store(name, struct{}{})
+	if name == "bitnames" {
+		defer o.bitNamesII.Store(false)
+	}
 	if pending, ok := o.autoStarts.LoadAndDelete(name); ok {
 		pending.(context.CancelFunc)()
 	}

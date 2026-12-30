@@ -689,6 +689,7 @@ void main() {
         RegtestTab.thunder: 'Activate Thunder',
         RegtestTab.zside: 'Activate ZSide',
         RegtestTab.bitnames: 'Activate BitNames',
+        RegtestTab.bitnamesII: 'Activate BitNames II',
         RegtestTab.truthcoin: 'Activate Truthcoin',
         RegtestTab.coinshift: 'Activate CoinShift',
       },
@@ -790,6 +791,7 @@ void main() {
     for (final (script, slot) in [
       (RegtestScript.activateZSide, 98),
       (RegtestScript.activateBitNames, 2),
+      (RegtestScript.activateBitNamesII, 2),
       (RegtestScript.activateTruthcoin, 13),
     ]) {
       final chain = _Chain();
@@ -1425,6 +1427,22 @@ void main() {
     final deltas = node.trades.single['deltas'] as List<dynamic>;
     expect(deltas.single, {'outcome_index': 0, 'shares': 24500});
     expect(node.trades.single['trader_address'], isNull);
+  });
+
+  test('Open BitNames II starts the new build, and only once its slot is active', () async {
+    final chain = _Chain();
+    final (scripts, _) = _setup(chain);
+    const script = RegtestScript.openBitNamesII;
+
+    await scripts.run(script);
+    expect(scripts.status[script], ScriptStatus.failed);
+    expect(_log(scripts).last, contains('Run Activate BitNames II first'));
+    expect(chain.calls, isEmpty);
+
+    chain.active.add(2);
+    await scripts.run(script);
+    expect(scripts.status[script], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls, ['start bitnames-ii']);
   });
 
   test('an active slot is not proposed again', () async {

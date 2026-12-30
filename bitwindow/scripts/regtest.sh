@@ -30,6 +30,8 @@ Environment:
   ORCHESTRATOR_BTC_GUEST_BIN
                           A stock bitcoind that drivechaind runs as the BTC guest in <datadir>/btc-guest,
                           with ORCHESTRATOR_COINSHIFT_BIN set too. Default: no guest
+  ORCHESTRATOR_BITNAMES_II_BIN
+                          A local build of the new BitNames, for the BitNames II regtest scripts
 EOF
 }
 
@@ -72,7 +74,7 @@ if [[ "$home" != "$HOME" ]]; then
         Darwin*) sidechain_dirs=(Thunder "Big Block Covenant") ;;
         *)       sidechain_dirs=(thunder ../../.bbc) ;;
     esac
-    sidechain_dirs+=(plain_bitnames plain_bitassets truthcoin_dc photon coinshift thunder-orchard sidepot)
+    sidechain_dirs+=(plain_bitnames plain_bitnames_ii plain_bitassets truthcoin_dc photon coinshift thunder-orchard sidepot)
     for dir in "${sidechain_dirs[@]}"; do external_state+=("$app_support/$dir"); done
 fi
 

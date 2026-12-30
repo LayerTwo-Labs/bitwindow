@@ -165,6 +165,9 @@ func (o *Orchestrator) gatherRegtestReset() (regtestReset, error) {
 		out.paths = append(out.paths, entries...)
 	}
 
+	// This datadir holds regtest data only, so a shared home loses nothing else.
+	out.paths = append(out.paths, existing(bitNamesIIDirs().RootDir(), sidechainStateNames)...)
+
 	if !isolatedHome() {
 		return out, nil
 	}
