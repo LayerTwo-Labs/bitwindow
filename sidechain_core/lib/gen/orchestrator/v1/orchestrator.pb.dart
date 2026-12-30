@@ -590,6 +590,11 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     $core.String? sha256,
     $core.String? unavailable,
     $core.int? slot,
+    $core.String? archiveSha256,
+    $core.String? gitCommit,
+    $core.String? pinnedSha256,
+    $core.String? pinnedArchiveSha256,
+    $core.bool? binaryPathChosen,
   }) {
     final result = BinaryStatusMsg._();
     if (name != null) result.name = name;
@@ -624,6 +629,11 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     if (sha256 != null) result.sha256 = sha256;
     if (unavailable != null) result.unavailable = unavailable;
     if (slot != null) result.slot = slot;
+    if (archiveSha256 != null) result.archiveSha256 = archiveSha256;
+    if (gitCommit != null) result.gitCommit = gitCommit;
+    if (pinnedSha256 != null) result.pinnedSha256 = pinnedSha256;
+    if (pinnedArchiveSha256 != null) result.pinnedArchiveSha256 = pinnedArchiveSha256;
+    if (binaryPathChosen != null) result.binaryPathChosen = binaryPathChosen;
     return result;
   }
 
@@ -670,6 +680,11 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     ..aOS(31, _omitFieldNames ? '' : 'sha256')
     ..aOS(32, _omitFieldNames ? '' : 'unavailable')
     ..aI(33, _omitFieldNames ? '' : 'slot')
+    ..aOS(34, _omitFieldNames ? '' : 'archiveSha256')
+    ..aOS(35, _omitFieldNames ? '' : 'gitCommit')
+    ..aOS(36, _omitFieldNames ? '' : 'pinnedSha256')
+    ..aOS(37, _omitFieldNames ? '' : 'pinnedArchiveSha256')
+    ..aOB(38, _omitFieldNames ? '' : 'binaryPathChosen')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -991,6 +1006,55 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
   $core.bool hasSlot() => $_has(31);
   @$pb.TagNumber(33)
   void clearSlot() => $_clearField(33);
+
+  /// SHA256 of the archive the binary came from, recorded at download. Empty when unknown.
+  @$pb.TagNumber(34)
+  $core.String get archiveSha256 => $_getSZ(32);
+  @$pb.TagNumber(34)
+  set archiveSha256($core.String value) => $_setString(32, value);
+  @$pb.TagNumber(34)
+  $core.bool hasArchiveSha256() => $_has(32);
+  @$pb.TagNumber(34)
+  void clearArchiveSha256() => $_clearField(34);
+
+  /// HEAD of the git checkout that holds a local build. Empty for a download.
+  @$pb.TagNumber(35)
+  $core.String get gitCommit => $_getSZ(33);
+  @$pb.TagNumber(35)
+  set gitCommit($core.String value) => $_setString(33, value);
+  @$pb.TagNumber(35)
+  $core.bool hasGitCommit() => $_has(33);
+  @$pb.TagNumber(35)
+  void clearGitCommit() => $_clearField(35);
+
+  /// The executable and archive SHA256 that chains_config.json pins for this platform.
+  @$pb.TagNumber(36)
+  $core.String get pinnedSha256 => $_getSZ(34);
+  @$pb.TagNumber(36)
+  set pinnedSha256($core.String value) => $_setString(34, value);
+  @$pb.TagNumber(36)
+  $core.bool hasPinnedSha256() => $_has(34);
+  @$pb.TagNumber(36)
+  void clearPinnedSha256() => $_clearField(36);
+
+  @$pb.TagNumber(37)
+  $core.String get pinnedArchiveSha256 => $_getSZ(35);
+  @$pb.TagNumber(37)
+  set pinnedArchiveSha256($core.String value) => $_setString(35, value);
+  @$pb.TagNumber(37)
+  $core.bool hasPinnedArchiveSha256() => $_has(35);
+  @$pb.TagNumber(37)
+  void clearPinnedArchiveSha256() => $_clearField(37);
+
+  /// The user chose binary_path with SetBinaryPath.
+  @$pb.TagNumber(38)
+  $core.bool get binaryPathChosen => $_getBF(36);
+  @$pb.TagNumber(38)
+  set binaryPathChosen($core.bool value) => $_setBool(36, value);
+  @$pb.TagNumber(38)
+  $core.bool hasBinaryPathChosen() => $_has(36);
+  @$pb.TagNumber(38)
+  void clearBinaryPathChosen() => $_clearField(38);
 }
 
 class StartupLogEntryMsg extends $pb.GeneratedMessage {
@@ -1557,6 +1621,129 @@ class GetBinaryStatusResponse extends $pb.GeneratedMessage {
   static GetBinaryStatusResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<GetBinaryStatusResponse>(GetBinaryStatusResponse.$_createMessage);
   static GetBinaryStatusResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  BinaryStatusMsg get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(BinaryStatusMsg value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  BinaryStatusMsg ensureStatus() => $_ensure(0);
+}
+
+class SetBinaryPathRequest extends $pb.GeneratedMessage {
+  factory SetBinaryPathRequest({
+    $core.String? name,
+    $core.String? path,
+  }) {
+    final result = SetBinaryPathRequest._();
+    if (name != null) result.name = name;
+    if (path != null) result.path = path;
+    return result;
+  }
+
+  SetBinaryPathRequest._();
+
+  factory SetBinaryPathRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBinaryPathRequest()..mergeFromBuffer(data, registry);
+  factory SetBinaryPathRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBinaryPathRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetBinaryPathRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetBinaryPathRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBinaryPathRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBinaryPathRequest copyWith(void Function(SetBinaryPathRequest) updates) =>
+      super.copyWith((message) => updates(message as SetBinaryPathRequest)) as SetBinaryPathRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetBinaryPathRequest() / SetBinaryPathRequest.new instead')
+  static SetBinaryPathRequest create() => SetBinaryPathRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetBinaryPathRequest._();
+  @$core.override
+  SetBinaryPathRequest createEmptyInstance() => SetBinaryPathRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetBinaryPathRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBinaryPathRequest>(SetBinaryPathRequest.$_createMessage);
+  static SetBinaryPathRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  /// An executable file. Empty returns to the default binary.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+}
+
+class SetBinaryPathResponse extends $pb.GeneratedMessage {
+  factory SetBinaryPathResponse({
+    BinaryStatusMsg? status,
+  }) {
+    final result = SetBinaryPathResponse._();
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  SetBinaryPathResponse._();
+
+  factory SetBinaryPathResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBinaryPathResponse()..mergeFromBuffer(data, registry);
+  factory SetBinaryPathResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBinaryPathResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetBinaryPathResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetBinaryPathResponse.$_createMessage)
+    ..aOM<BinaryStatusMsg>(1, _omitFieldNames ? '' : 'status', subBuilder: BinaryStatusMsg.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBinaryPathResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBinaryPathResponse copyWith(void Function(SetBinaryPathResponse) updates) =>
+      super.copyWith((message) => updates(message as SetBinaryPathResponse)) as SetBinaryPathResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetBinaryPathResponse() / SetBinaryPathResponse.new instead')
+  static SetBinaryPathResponse create() => SetBinaryPathResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetBinaryPathResponse._();
+  @$core.override
+  SetBinaryPathResponse createEmptyInstance() => SetBinaryPathResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetBinaryPathResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBinaryPathResponse>(SetBinaryPathResponse.$_createMessage);
+  static SetBinaryPathResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   BinaryStatusMsg get status => $_getN(0);
@@ -7935,6 +8122,10 @@ class OrchestratorServiceApi {
   $async.Future<GetBinaryStatusResponse> getBinaryStatus($pb.ClientContext? ctx, GetBinaryStatusRequest request) =>
       _client.invoke<GetBinaryStatusResponse>(
           ctx, 'OrchestratorService', 'GetBinaryStatus', request, GetBinaryStatusResponse());
+
+  /// Run path as the binary of name from now on. An empty path returns to the default.
+  $async.Future<SetBinaryPathResponse> setBinaryPath($pb.ClientContext? ctx, SetBinaryPathRequest request) => _client
+      .invoke<SetBinaryPathResponse>(ctx, 'OrchestratorService', 'SetBinaryPath', request, SetBinaryPathResponse());
 
   /// Resolve a binary's on-disk path the same way the launcher does (variant-
   /// and test-build aware, honoring force_backend) and return its --version

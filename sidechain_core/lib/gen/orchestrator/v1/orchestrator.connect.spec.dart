@@ -45,6 +45,14 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.GetBinaryStatusResponse.new,
   );
 
+  /// Run path as the binary of name from now on. An empty path returns to the default.
+  static const setBinaryPath = connect.Spec(
+    '/$name/SetBinaryPath',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.SetBinaryPathRequest.new,
+    orchestratorv1orchestrator.SetBinaryPathResponse.new,
+  );
+
   /// Resolve a binary's on-disk path the same way the launcher does (variant-
   /// and test-build aware, honoring force_backend) and return its --version
   /// output. The frontend must never re-derive the path or shell out itself;

@@ -277,6 +277,7 @@ var webProcedures = map[string]bool{
 	"/orchestrator.v1.OrchestratorService/GetBTCPrice":                          true,
 	"/orchestrator.v1.OrchestratorService/GetBallotAutoReveal":                  true,
 	"/orchestrator.v1.OrchestratorService/GetBinaryStatus":                      true,
+	"/orchestrator.v1.OrchestratorService/SetBinaryPath":                        true,
 	"/orchestrator.v1.OrchestratorService/GetBinaryVersion":                     true,
 	"/orchestrator.v1.OrchestratorService/GetBmmContext":                        true,
 	"/orchestrator.v1.OrchestratorService/GetCoreMempoolInfo":                   true,

@@ -43,6 +43,8 @@ type OrchestratorSettings struct {
 	CoinShiftLTC map[string]CoinShiftLTCSettings `json:"coinshift_ltc,omitempty"`
 	// CoinShiftBCH is how CoinShift follows BCH, by network name ("regtest").
 	CoinShiftBCH map[string]CoinShiftBCHSettings `json:"coinshift_bch,omitempty"`
+	// BinaryPaths holds the file the user chose for a binary, by binary name.
+	BinaryPaths map[string]string `json:"binary_paths,omitempty"`
 }
 
 // CoinShiftBCHSettings is how CoinShift follows Bitcoin Cash on one network
@@ -222,7 +224,33 @@ func NewSettingsStore(bitwindowDir string) (*SettingsStore, error) {
 	if err != nil {
 		return nil, err
 	}
+	for name, path := range s.BinaryPaths {
+		ChooseBinaryPath(name, path)
+	}
 	return &SettingsStore{bitwindowDir: bitwindowDir, current: s}, nil
+}
+
+// SetBinaryPath persists the file the user chose for binaryName and runs it from now on.
+// An empty path returns to the default.
+func (s *SettingsStore) SetBinaryPath(binaryName, path string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.current
+	next.BinaryPaths = maps.Clone(next.BinaryPaths)
+	if path == "" {
+		delete(next.BinaryPaths, binaryName)
+	} else {
+		if next.BinaryPaths == nil {
+			next.BinaryPaths = map[string]string{}
+		}
+		next.BinaryPaths[binaryName] = path
+	}
+	if err := SaveSettings(s.bitwindowDir, next); err != nil {
+		return err
+	}
+	s.current = next
+	ChooseBinaryPath(binaryName, path)
+	return nil
 }
 
 func (s *SettingsStore) Get() OrchestratorSettings {

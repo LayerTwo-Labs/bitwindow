@@ -26,6 +26,7 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
   $async.Future<$0.WatchConnectionsResponse> watchConnections(
       $pb.ServerContext ctx, $0.WatchConnectionsRequest request);
   $async.Future<$0.GetBinaryStatusResponse> getBinaryStatus($pb.ServerContext ctx, $0.GetBinaryStatusRequest request);
+  $async.Future<$0.SetBinaryPathResponse> setBinaryPath($pb.ServerContext ctx, $0.SetBinaryPathRequest request);
   $async.Future<$0.GetBinaryVersionResponse> getBinaryVersion(
       $pb.ServerContext ctx, $0.GetBinaryVersionRequest request);
   $async.Future<$0.DownloadBinaryResponse> downloadBinary($pb.ServerContext ctx, $0.DownloadBinaryRequest request);
@@ -98,6 +99,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.WatchConnectionsRequest();
       case 'GetBinaryStatus':
         return $0.GetBinaryStatusRequest();
+      case 'SetBinaryPath':
+        return $0.SetBinaryPathRequest();
       case 'GetBinaryVersion':
         return $0.GetBinaryVersionRequest();
       case 'DownloadBinary':
@@ -200,6 +203,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return watchConnections(ctx, request as $0.WatchConnectionsRequest);
       case 'GetBinaryStatus':
         return getBinaryStatus(ctx, request as $0.GetBinaryStatusRequest);
+      case 'SetBinaryPath':
+        return setBinaryPath(ctx, request as $0.SetBinaryPathRequest);
       case 'GetBinaryVersion':
         return getBinaryVersion(ctx, request as $0.GetBinaryVersionRequest);
       case 'DownloadBinary':

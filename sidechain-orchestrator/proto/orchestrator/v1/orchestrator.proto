@@ -17,6 +17,9 @@ service OrchestratorService {
   // Get the status of a single binary.
   rpc GetBinaryStatus(GetBinaryStatusRequest) returns (GetBinaryStatusResponse);
 
+  // Run path as the binary of name from now on. An empty path returns to the default.
+  rpc SetBinaryPath(SetBinaryPathRequest) returns (SetBinaryPathResponse);
+
   // Resolve a binary's on-disk path the same way the launcher does (variant-
   // and test-build aware, honoring force_backend) and return its --version
   // output. The frontend must never re-derive the path or shell out itself;
@@ -323,6 +326,15 @@ message BinaryStatusMsg {
   string unavailable = 32;
   // BIP300 slot of a sidechain. 0 for a binary that is not a sidechain.
   int32 slot = 33;
+  // SHA256 of the archive the binary came from, recorded at download. Empty when unknown.
+  string archive_sha256 = 34;
+  // HEAD of the git checkout that holds a local build. Empty for a download.
+  string git_commit = 35;
+  // The executable and archive SHA256 that chains_config.json pins for this platform.
+  string pinned_sha256 = 36;
+  string pinned_archive_sha256 = 37;
+  // The user chose binary_path with SetBinaryPath.
+  bool binary_path_chosen = 38;
 }
 
 message StartupLogEntryMsg {
@@ -378,6 +390,16 @@ message GetBinaryStatusRequest {
 }
 
 message GetBinaryStatusResponse {
+  BinaryStatusMsg status = 1;
+}
+
+message SetBinaryPathRequest {
+  string name = 1;
+  // An executable file. Empty returns to the default binary.
+  string path = 2;
+}
+
+message SetBinaryPathResponse {
   BinaryStatusMsg status = 1;
 }
 

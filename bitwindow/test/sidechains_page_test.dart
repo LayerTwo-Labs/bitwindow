@@ -161,6 +161,13 @@ class _CoinShiftRPC extends MockCoinShiftRPC {
 
 class _Orchestrator implements OrchestratorRPC {
   final starts = <(String, bool)>[];
+  final paths = <(String, String)>[];
+
+  @override
+  Future<SetBinaryPathResponse> setBinaryPath(String name, String path) async {
+    paths.add((name, path));
+    return SetBinaryPathResponse();
+  }
 
   @override
   Future<GetBinaryVersionResponse> getBinaryVersion(String name, {bool forceBackend = false}) async =>
@@ -256,6 +263,7 @@ void main() {
   late SyncProvider sync;
   late FakeSidechainWindows windows;
   late _Orchestrator orchestrator;
+  late BackendStateProvider backendState;
   late List<int> openedWithdrawals;
   late _Router router;
 
@@ -280,6 +288,8 @@ void main() {
     GetIt.I.registerSingleton<SidechainWindows>(windows);
     orchestrator = _Orchestrator();
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    backendState = BackendStateProvider(orchestrator);
+    GetIt.I.registerSingleton<BackendStateProvider>(backendState);
     openedWithdrawals = [];
     sync = SyncProvider(startTimer: false);
     thunderRPC = _ThunderRPC();
@@ -670,8 +680,18 @@ void main() {
 
   Finder inSettings(Finder finder) => find.descendant(of: find.byType(SidechainSettingsTab), matching: finder);
 
-  testWidgets('Settings lists the chain details, its binary on disk and its download URL', (tester) async {
-    setUpChain(_thunder());
+  // What the orchestrator says of thunder's binary.
+  void thunderStatus(BinaryStatusMsg status) =>
+      backendState.applyWatchFrame(WatchBinariesResponse(binaries: [status..name = 'thunder']));
+
+  testWidgets('Settings lists the chain details, the binary the orchestrator runs and its source', (tester) async {
+    setUpChain(_thunder(downloaded: false));
+    thunderStatus(
+      BinaryStatusMsg(
+        binaryPath: '/home/me/thunder-rust/target/release/thunder_app',
+        repoUrl: 'https://github.com/LayerTwo-Labs/thunder-rust',
+      ),
+    );
     await pumpPage(tester);
     await openSubtab(tester, 'Settings');
 
@@ -684,22 +704,83 @@ void main() {
       ('Version', '1'),
       ('Hash ID 1', 'aa11'),
       ('Hash ID 2', 'bb22'),
-      ('Binary', '/tmp/thunder'),
+      ('Binary', '/home/me/thunder-rust/target/release/thunder_app'),
+      ('Source', 'https://github.com/LayerTwo-Labs/thunder-rust'),
       ('Download URL', url!),
     ]) {
       expect(inSettings(find.text(label)), findsOneWidget, reason: label);
-      expect(inSettings(find.text(value)), findsOneWidget, reason: label);
+      expect(inSettings(find.text(value)), findsWidgets, reason: label);
     }
-    expect(inSettings(find.byType(CopyButton)), findsNWidgets(4));
+    expect(inSettings(find.byType(CopyButton)), findsNWidgets(5));
+    expect(inSettings(_button('Open Containing Folder')), findsOneWidget);
+    expect(inSettings(_button('Use Default')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Settings says when the binary is not downloaded', (tester) async {
+  testWidgets('Settings says when there is no binary, and offers to select one', (tester) async {
     setUpChain(_thunder(downloaded: false));
     await pumpPage(tester);
     await openSubtab(tester, 'Settings');
 
-    expect(inSettings(find.text('Not downloaded')), findsOneWidget);
+    expect(inSettings(find.text('No binary: download it, or select a file you built')), findsOneWidget);
+    expect(inSettings(_button('Open Containing Folder')), findsNothing);
+    expect(inSettings(_button('Select File...')), findsOneWidget);
+  });
+
+  testWidgets('Select File... runs the picked file, and Use Default returns to the default', (tester) async {
+    final pick = pickBinaryFile;
+    addTearDown(() => pickBinaryFile = pick);
+    pickBinaryFile = () async => '/home/me/thunder_app';
+    setUpChain(_thunder());
+    thunderStatus(BinaryStatusMsg(binaryPath: '/data/bin/thunder'));
+    await pumpPage(tester);
+    await openSubtab(tester, 'Settings');
+
+    await tester.tap(inSettings(_button('Select File...')));
+    await tester.pumpAndSettle();
+    expect(orchestrator.paths, [('thunder', '/home/me/thunder_app')]);
+
+    thunderStatus(BinaryStatusMsg(binaryPath: '/home/me/thunder_app', binaryPathChosen: true));
+    await tester.pumpAndSettle();
+    expect(inSettings(find.text('/home/me/thunder_app')), findsOneWidget);
+    await tester.tap(inSettings(_button('Use Default')));
+    await tester.pumpAndSettle();
+    expect(orchestrator.paths.last, ('thunder', ''));
+  });
+
+  testWidgets('the hashes set what is expected beside what the binary is', (tester) async {
+    setUpChain(_thunder());
+    final exe = 'e' * 64;
+    thunderStatus(
+      BinaryStatusMsg(
+        binaryPath: '/data/bin/thunder',
+        sha256: exe,
+        pinnedSha256: exe,
+        gitCommit: 'BB22',
+        archiveSha256: 'cc33',
+      ),
+    );
+    await pumpPage(tester);
+    await openSubtab(tester, 'Settings');
+
+    final table = find.byKey(const ValueKey('sidechain_hash_table'));
+    Finder inTable(String text) => find.descendant(of: table, matching: find.text(text));
+    for (final text in ['Expected', 'This Binary', 'aa11', 'cc33', 'bb22', 'BB22']) {
+      expect(inTable(text), findsOneWidget, reason: text);
+    }
+    expect(inTable(exe), findsNWidgets(2));
+    expect(inTable('✓'), findsNWidgets(2));
+    expect(inTable('✗'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the software runs Locked; Latest is not offered yet', (tester) async {
+    setUpChain(_thunder());
+    await pumpPage(tester);
+    await openSubtab(tester, 'Settings');
+
+    expect(tester.widget<SailButton>(inSettings(_button('Locked (v1.0)'))).disabled, isFalse);
+    expect(tester.widget<SailButton>(inSettings(_button('Latest'))).disabled, isTrue);
   });
 
   testWidgets('before the slots are read the pane says so', (tester) async {

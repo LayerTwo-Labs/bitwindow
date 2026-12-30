@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
@@ -22,8 +23,10 @@ import 'package:bitwindow/widgets/network_unavailable_body.dart';
 import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:bitwindow/widgets/starters_tab.dart';
 import 'package:collection/collection.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:path/path.dart' as p;
 import 'package:sail_ui/pages/router.gr.dart' show BitcoinConfEditorRoute;
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
@@ -389,7 +392,7 @@ class _SidechainTitleBar extends StatelessWidget {
   }
 }
 
-/// The settings of one sidechain: its declared details, where its binary sits and where it downloads from.
+/// The settings of one sidechain: its declared details, the binary the orchestrator runs, its hashes and its source.
 class SidechainSettingsTab extends StatelessWidget {
   final ListSidechainsResponse_Sidechain info;
   final Sidechain? binary;
@@ -398,21 +401,241 @@ class SidechainSettingsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final path = binary?.metadata.binaryPath?.path;
-    final url = binary == null ? null : sidechainDownloadUrl(binary!);
-    return SingleChildScrollView(
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: SailDetailGroup(
-            children: [
-              ...sidechainDetailLines(info),
-              _copyLine('Binary', path ?? 'Not downloaded', copy: path != null, wrap: true),
-              _copyLine('Download URL', url ?? 'None for this platform', copy: url != null, wrap: true),
-            ],
+    final state = GetIt.I.get<BackendStateProvider>();
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final status = binary == null ? null : state.binaries[binary!.registryKey];
+        final url = binary == null ? null : sidechainDownloadUrl(binary!);
+        final repo = status?.repoUrl ?? binary?.repoUrl ?? '';
+        return SingleChildScrollView(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: SailColumn(
+                spacing: SailStyleValues.padding16,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SailDetailGroup(
+                    children: [
+                      ...sidechainDetailLines(info),
+                      const SailDetailLine.child(label: 'Software', child: SoftwareVersionToggle()),
+                      if (binary != null) SidechainBinaryLine(name: binary!.registryKey, status: status),
+                      SailDetailLine.child(
+                        label: 'Source',
+                        trailing: repo.isEmpty ? null : CopyButton(text: repo),
+                        child: repo.isEmpty
+                            ? SailText.primary13('None declared')
+                            : SailButton(
+                                label: repo,
+                                variant: ButtonVariant.link,
+                                small: true,
+                                onPressed: () => openUrl(Uri.parse(repo)),
+                              ),
+                      ),
+                      _copyLine('Download URL', url ?? 'None for this platform', copy: url != null, wrap: true),
+                    ],
+                  ),
+                  SidechainHashTable(info: info, status: status),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Locked runs the v1.0 software that the proposal's hashes name; Latest runs the newest release. Latest comes later.
+class SoftwareVersionToggle extends StatelessWidget {
+  const SoftwareVersionToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailRow(
+      spacing: SailStyleValues.padding04,
+      children: [
+        SailButton(label: 'Locked (v1.0)', small: true, onPressed: () async {}),
+        SailTooltip(
+          message: 'Running the latest release comes later',
+          child: SailButton(
+            label: 'Latest',
+            small: true,
+            variant: ButtonVariant.outline,
+            disabled: true,
+            onPressed: () async {},
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Picks an executable for a sidechain; null when the user cancels.
+@visibleForTesting
+Future<String?> Function() pickBinaryFile = () async =>
+    (await FilePicker.pickFile(dialogTitle: 'Choose the sidechain binary'))?.path;
+
+/// The binary the orchestrator runs, with buttons to show its folder, pick another file and return to the default.
+class SidechainBinaryLine extends StatefulWidget {
+  final String name;
+  final BinaryStatusMsg? status;
+
+  const SidechainBinaryLine({super.key, required this.name, required this.status});
+
+  @override
+  State<SidechainBinaryLine> createState() => _SidechainBinaryLineState();
+}
+
+class _SidechainBinaryLineState extends State<SidechainBinaryLine> {
+  String? error;
+
+  Future<void> _setPath(String path) async {
+    try {
+      await GetIt.I.get<OrchestratorRPC>().setBinaryPath(widget.name, path);
+      setState(() => error = null);
+    } catch (e) {
+      setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> _select() async {
+    final path = await pickBinaryFile();
+    if (path != null) {
+      await _setPath(path);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final path = widget.status?.binaryPath ?? '';
+    final chosen = widget.status?.binaryPathChosen ?? false;
+    return SailDetailLine.child(
+      label: 'Binary',
+      trailing: path.isEmpty ? null : CopyButton(text: path),
+      child: SailColumn(
+        spacing: SailStyleValues.padding04,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          SelectionArea(
+            child: SailText.primary13(
+              path.isEmpty ? 'No binary: download it, or select a file you built' : path,
+              monospace: path.isNotEmpty,
+              textAlign: TextAlign.end,
+              maxLines: 4,
+            ),
+          ),
+          Wrap(
+            spacing: SailStyleValues.padding04,
+            alignment: WrapAlignment.end,
+            children: [
+              if (path.isNotEmpty)
+                SailButton(
+                  label: 'Open Containing Folder',
+                  small: true,
+                  variant: ButtonVariant.outline,
+                  onPressed: () => openDir(Directory(p.dirname(path))),
+                ),
+              SailButton(label: 'Select File...', small: true, variant: ButtonVariant.outline, onPressed: _select),
+              if (chosen)
+                SailButton(
+                  label: 'Use Default',
+                  small: true,
+                  variant: ButtonVariant.outline,
+                  onPressed: () => _setPath(''),
+                ),
+            ],
+          ),
+          if (error != null) SailText.primary12(error!, color: context.sailTheme.colors.error, maxLines: 3),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the proposal and the chains config expect, beside what the binary on disk is.
+class SidechainHashTable extends StatelessWidget {
+  final ListSidechainsResponse_Sidechain info;
+  final BinaryStatusMsg? status;
+
+  const SidechainHashTable({super.key, required this.info, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.sailTheme;
+    Widget cell(String text, {bool mono = true, Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08, vertical: SailStyleValues.padding04),
+      child: SelectionArea(
+        child: SailText.primary12(text, monospace: mono && text.isNotEmpty, color: color, maxLines: 2),
+      ),
+    );
+    Widget heading(String text) => cell(text, mono: false, color: theme.colors.textSecondary);
+    TableRow row(String label, String expected, String actual, {required String noExpected, required String noActual}) {
+      final match = expected.isEmpty || actual.isEmpty ? null : expected.toLowerCase() == actual.toLowerCase();
+      return TableRow(
+        children: [
+          cell(label, mono: false),
+          cell(
+            expected.isEmpty ? noExpected : expected,
+            mono: expected.isNotEmpty,
+            color: expected.isEmpty ? theme.colors.textSecondary : null,
+          ),
+          cell(
+            actual.isEmpty ? noActual : actual,
+            mono: actual.isNotEmpty,
+            color: actual.isEmpty ? theme.colors.textSecondary : null,
+          ),
+          cell(
+            switch (match) {
+              null => '',
+              true => '✓',
+              false => '✗',
+            },
+            mono: false,
+            color: match == true ? theme.colors.success : theme.colors.error,
+          ),
+        ],
+      );
+    }
+
+    return SailCard(
+      title: 'Hashes',
+      subtitle: 'What the proposal and the chains config expect, beside the binary on disk.',
+      child: Table(
+        key: const ValueKey('sidechain_hash_table'),
+        columnWidths: const {
+          0: IntrinsicColumnWidth(),
+          1: FlexColumnWidth(),
+          2: FlexColumnWidth(),
+          3: IntrinsicColumnWidth(),
+        },
+        border: TableBorder(horizontalInside: BorderSide(color: theme.colors.border)),
+        children: [
+          TableRow(children: [heading(''), heading('Expected'), heading('This Binary'), heading('')]),
+          row(
+            'Tarball SHA-256 (Hash ID 1)',
+            info.hashid1,
+            status?.archiveSha256 ?? '',
+            noExpected: 'Not declared',
+            noActual: 'Not recorded: no download',
+          ),
+          row(
+            'Git Commit (Hash ID 2)',
+            info.hashid2,
+            status?.gitCommit ?? '',
+            noExpected: 'Not declared',
+            noActual: 'Unknown: not a local build',
+          ),
+          row(
+            'Executable SHA-256',
+            status?.pinnedSha256 ?? '',
+            status?.sha256 ?? '',
+            noExpected: 'Not pinned in chains_config.json',
+            noActual: 'No binary',
+          ),
+        ],
       ),
     );
   }

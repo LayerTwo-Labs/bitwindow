@@ -80,6 +80,15 @@ type BinaryStatus struct {
 	RemoteTimestamp time.Time // Last-Modified of the published download
 	LocalTimestamp  time.Time // mtime of the binary on disk
 	SHA256          string    // SHA256 of the binary on disk, empty when not downloaded
+	// ArchiveSHA256 is the SHA256 of the archive the binary came from, recorded at download.
+	ArchiveSHA256 string
+	// GitCommit is HEAD of the git checkout that holds a local build.
+	GitCommit string
+	// PinnedSHA256 and PinnedArchiveSHA256 are what chains_config.json pins for this platform.
+	PinnedSHA256        string
+	PinnedArchiveSHA256 string
+	// BinaryPathChosen says the user picked BinaryPath.
+	BinaryPathChosen bool
 	// Unavailable says why the build on disk cannot run on the network the
 	// node runs. Empty when it can, or when the build does not list its networks.
 	Unavailable string
@@ -167,6 +176,7 @@ type Orchestrator struct {
 	releases *ReleaseChecker
 
 	binaryHashes fileHashCache
+	gitCommits   gitCommitCache
 	cliNetworks  cliNetworkCache
 
 	BitcoinConf    *config.BitcoinConfManager
@@ -853,6 +863,9 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 			requestedPath = TestSidechainBinaryPath(o.DataDir, sv.BinaryName)
 		}
 	}
+	if chosen := ChosenBinaryPath(config.BinaryName); chosen != "" {
+		requestedPath = chosen
+	}
 	_, statErr := os.Stat(requestedPath)
 	inApp := o.process.AppRuns.Hosts(name)
 	downloaded := statErr == nil || inApp
@@ -867,6 +880,10 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 		Downloaded:   downloaded,
 		Version:      config.Version,
 		RepoURL:      config.RepoURL,
+
+		PinnedSHA256:        config.ArtifactPins[currentPlatform()].ExecutableSHA256,
+		PinnedArchiveSHA256: config.ArtifactPins[currentPlatform()].ArchiveSHA256,
+		BinaryPathChosen:    ChosenBinaryPath(config.BinaryName) != "",
 	}
 	if downloaded && !inApp {
 		status.BinaryPath = requestedPath
@@ -876,6 +893,11 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 			status.Error = err.Error()
 		}
 		status.SHA256 = sum
+		status.ArchiveSHA256 = archiveHashOf(requestedPath)
+		// A download under the data dir is no local build, whatever checkout holds the data dir.
+		if !strings.HasPrefix(requestedPath, o.DataDir+string(filepath.Separator)) {
+			status.GitCommit = o.gitCommits.Commit(requestedPath)
+		}
 	}
 
 	if config.ChainLayer == 2 && !inApp {

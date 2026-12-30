@@ -320,6 +320,9 @@ func (d *DownloadManager) install(ctx context.Context, config BinaryConfig, netw
 		if err := verifyArtifactPin(config, claim.target.BinPath, false); err != nil {
 			return err
 		}
+		if err := recordArchiveHash(claim.target.BinPath, archives[i]); err != nil {
+			d.log.Warn().Err(err).Str("binary", config.Name).Msg("record archive hash")
+		}
 	}
 	return nil
 }
