@@ -1,13 +1,14 @@
 'use client';
 
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityCard, useL1Activity } from '@/components/activity-card';
+import { ActivityCard, PendingCard, useL1Activity } from '@/components/activity-card';
 import { AllChainsCard } from '@/components/all-chains';
 import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsSection } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { useGetCoins } from '@/components/faucet';
+import { GettingStarted } from '@/components/getting-started';
 import { GraffitiCard } from '@/components/graffiti';
 import { HomePanelsProvider, topicsPanel, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { HomeStatCards, LatestBlocksPanel, MempoolPanel } from '@/components/home-stats';
@@ -19,7 +20,6 @@ import { Hero } from '@/components/modern/hero';
 import { Icon } from '@/components/modern/icon';
 import { Columns, Panel } from '@/components/modern/page';
 import { Action, ActionRow, Button, Card, GroupTitle, Row as ModernRow, PillTabs } from '@/components/modern/parts';
-import { OtherUnit } from '@/components/modern/unit';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
 import { MoveReceipt, useActivity } from '@/components/sidechain-activity';
@@ -48,11 +48,12 @@ import {
   widgetGroups,
 } from '@/lib/homepage';
 import { walletPath } from '@/lib/l1';
+import { publicMode } from '@/lib/mode';
 import { drivechainPath } from '@/lib/nav';
 import { notifications } from '@/lib/notifications';
 import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
-import { formatUsd } from '@/lib/price';
+import { usdValue } from '@/lib/price';
 import { useNetwork, useWallets } from '@/lib/queries';
 import quotes from '@/lib/quotes.json';
 import { useLockShell } from '@/lib/shell-lock';
@@ -516,7 +517,7 @@ function HomeHero() {
   const router = useAppRouter();
   const panels = useHomePanels();
   const network = useNetwork();
-  const { coin, ticker } = useMoney();
+  const { coin } = useMoney();
   const balance = useWalletBalance('l1');
   const wallets = useWallets();
   const price = usePrice();
@@ -528,15 +529,13 @@ function HomeHero() {
   const error = balance.error ? balance.error.message : null;
   const b = !noWallet && !error ? balance.data : undefined;
   const arriving = withdrawalsOnTheWayIn(moves.items).reduce((sum, m) => sum + m.amountSats, 0n);
-  const usd = price.price && price.price.usd > 0 ? `${ticker.symbol} ${formatUsd(price.price.usd)}` : null;
   return (
     <Hero
       balance={b ? coin(b.confirmedSats) : null}
       placeholder={noWallet ? 'No wallet' : '-'}
       loading={!noWallet && !error && !balance.data}
       error={error}
-      other={b ? <OtherUnit sats={b.confirmedSats} ticker={ticker} /> : undefined}
-      price={usd}
+      usd={b ? usdValue(b.confirmedSats, price.price) : null}
       notes={[
         ...(b && b.pendingSats > 0n ? [`${coin(b.pendingSats)} unconfirmed`] : []),
         ...(b && b.maturingSats > 0n ? [`${coin(b.maturingSats)} maturing`] : []),
@@ -566,7 +565,14 @@ function HomeHero() {
           )}
         </ActionRow>
       }
-      footer={sidechains ? <AllChainsCard /> : undefined}
+      footer={
+        sidechains ? (
+          <div className="flex flex-col gap-4">
+            <AllChainsCard />
+            {publicMode && <GettingStarted />}
+          </div>
+        ) : undefined
+      }
     />
   );
 }
@@ -617,6 +623,7 @@ export function Home({ panel }: { panel?: ReactNode }) {
   const receipts = useWalletPanels(activity.entries, activity.walletId);
   const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
   const [library, setLibrary] = useState(false);
+  const phone = usePhone();
   useLockShell(draft !== null);
   const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
   const widgets = draft ?? saved;
@@ -663,7 +670,20 @@ export function Home({ panel }: { panel?: ReactNode }) {
             }
           }}
           onAddWidget={() => setLibrary(true)}
-          header={<HomeHero />}
+          header={
+            <>
+              <HomeHero />
+              {phone && !draft && (
+                <PendingCard
+                  entries={activity.entries}
+                  onOpen={(entry) => {
+                    state.close();
+                    receipts.open(entry);
+                  }}
+                />
+              )}
+            </>
+          }
           footer={
             <HomeFooter
               quote={widgets.some((w) => w.widgetId === quoteId)}

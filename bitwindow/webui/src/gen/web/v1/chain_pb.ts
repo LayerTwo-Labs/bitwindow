@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web/v1/chain.proto.
  */
 export const file_web_v1_chain: GenFile = /*@__PURE__*/
-  fileDesc("ChJ3ZWIvdjEvY2hhaW4ucHJvdG8SBndlYi52MSJLCgdBZGRyZXNzEigKBWNoYWluGAEgASgOMg0ud2ViLnYxLkNoYWluQgq6SAeCAQQQASAAEhYKBXZhbHVlGAIgASgMQge6SAR6AhABIk0KA1RpcBIOCgZoZWlnaHQYASABKA0SDAoEaGFzaBgCIAEoDBIoCgR0aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLrAgoEVXR4bxIgCgdhZGRyZXNzGAEgASgLMg8ud2ViLnYxLkFkZHJlc3MSDAoEdHhpZBgCIAEoDBIMCgR2b3V0GAMgASgNEhIKCnZhbHVlX3NhdHMYBCABKAQSEwoGaGVpZ2h0GAUgASgNSACIAQESEgoKc3BlbnRfdHhpZBgGIAEoDBIxChB0aHVuZGVyX291dHBvaW50GAcgASgLMhcud2ViLnYxLlRodW5kZXJPdXRQb2ludBI1ChJ0cnV0aGNvaW5fb3V0cG9pbnQYCCABKAsyGS53ZWIudjEuVHJ1dGhjb2luT3V0UG9pbnQSLQoKd2l0aGRyYXdhbBgJIAEoCzIZLndlYi52MS5XaXRoZHJhd2FsQ29udGVudBIzChJjb2luc2hpZnRfb3V0cG9pbnQYCiABKAsyFy53ZWIudjEuVGh1bmRlck91dFBvaW50Eg8KB3N3YXBfaWQYCyABKAxCCQoHX2hlaWdodCJTChFXaXRoZHJhd2FsQ29udGVudBIiChFtYWluY2hhaW5fYWRkcmVzcxgBIAEoCUIHukgEcgIQARIaChJtYWluY2hhaW5fZmVlX3NhdHMYAiABKAQi5gIKD1RodW5kZXJPdXRQb2ludBIuCgdyZWd1bGFyGAEgASgLMhsud2ViLnYxLlRodW5kZXJPdXRQb2ludC5SZWZIABIvCghjb2luYmFzZRgCIAEoCzIbLndlYi52MS5UaHVuZGVyT3V0UG9pbnQuUmVmSAASLgoHZGVwb3NpdBgDIAEoCzIbLndlYi52MS5UaHVuZGVyT3V0UG9pbnQuUmVmSAASUQoXdW5zdWNjZXNzZnVsX3dpdGhkcmF3YWwYBCABKAsyLi53ZWIudjEuVGh1bmRlck91dFBvaW50LlVuc3VjY2Vzc2Z1bFdpdGhkcmF3YWxIABohCgNSZWYSDAoEdHhpZBgBIAEoDBIMCgR2b3V0GAIgASgNGkQKFlVuc3VjY2Vzc2Z1bFdpdGhkcmF3YWwSDAoEbTZpZBgBIAEoDBIOCgZoZWlnaHQYAiABKA0SDAoEdm91dBgDIAEoDUIGCgRraW5kItYDChFUcnV0aGNvaW5PdXRQb2ludBIwCgdyZWd1bGFyGAEgASgLMh0ud2ViLnYxLlRydXRoY29pbk91dFBvaW50LlJlZkgAEjEKCGNvaW5iYXNlGAIgASgLMh0ud2ViLnYxLlRydXRoY29pbk91dFBvaW50LlJlZkgAEjAKB2RlcG9zaXQYAyABKAsyHS53ZWIudjEuVHJ1dGhjb2luT3V0UG9pbnQuUmVmSAASMgoGcGF5b3V0GAUgASgLMiAud2ViLnYxLlRydXRoY29pbk91dFBvaW50LlBheW91dEgAElMKF3Vuc3VjY2Vzc2Z1bF93aXRoZHJhd2FsGAYgASgLMjAud2ViLnYxLlRydXRoY29pbk91dFBvaW50LlVuc3VjY2Vzc2Z1bFdpdGhkcmF3YWxIABohCgNSZWYSDAoEdHhpZBgBIAEoDBIMCgR2b3V0GAIgASgNGiQKBlBheW91dBIMCgRoYXNoGAEgASgMEgwKBHZvdXQYAiABKA0aRAoWVW5zdWNjZXNzZnVsV2l0aGRyYXdhbBIMCgRtNmlkGAEgASgMEg4KBmhlaWdodBgCIAEoDRIMCgR2b3V0GAMgASgNQgYKBGtpbmRKBAgEEAVKBAgHEAgiuAEKCkNoYWluU3RhdGUSHAoFY2hhaW4YASABKA4yDS53ZWIudjEuQ2hhaW4SFgoOY29uZmlybWVkX3NhdHMYAiABKAQSFAoMcGVuZGluZ19zYXRzGAMgASgDEhsKBXV0eG9zGAQgAygLMgwud2ViLnYxLlV0eG8SJwoOdXNlZF9hZGRyZXNzZXMYBSADKAsyDy53ZWIudjEuQWRkcmVzcxIYCgN0aXAYBiABKAsyCy53ZWIudjEuVGlwIjEKC1dhbGxldFN0YXRlEiIKBmNoYWlucxgBIAMoCzISLndlYi52MS5DaGFpblN0YXRlIu8BChFXYWxsZXRUcmFuc2FjdGlvbhIcCgVjaGFpbhgBIAEoDjINLndlYi52MS5DaGFpbhIMCgR0eGlkGAIgASgMEhMKBmhlaWdodBgDIAEoDUgAiAEBEigKBHRpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCG5ldF9zYXRzGAUgASgDEhAKCGZlZV9zYXRzGAYgASgEEi8KDnRydXRoY29pbl9raW5kGAcgASgOMhcud2ViLnYxLlRydXRoY29pblR4S2luZBIPCgdza2lwcGVkGAggASgIQgkKB19oZWlnaHQiSAoVR2V0V2FsbGV0U3RhdGVSZXF1ZXN0Ei8KCWFkZHJlc3NlcxgBIAMoCzIPLndlYi52MS5BZGRyZXNzQgu6SAiSAQUIARDoByI8ChZHZXRXYWxsZXRTdGF0ZVJlc3BvbnNlEiIKBXN0YXRlGAEgASgLMhMud2ViLnYxLldhbGxldFN0YXRlIncKF0xpc3RUcmFuc2FjdGlvbnNSZXF1ZXN0Ei8KCWFkZHJlc3NlcxgBIAMoCzIPLndlYi52MS5BZGRyZXNzQgu6SAiSAQUIARDoBxISCgpwYWdlX3Rva2VuGAIgASgJEhcKBWxpbWl0GAMgASgNQgi6SAUqAxj0AyJkChhMaXN0VHJhbnNhY3Rpb25zUmVzcG9uc2USLwoMdHJhbnNhY3Rpb25zGAEgAygLMhkud2ViLnYxLldhbGxldFRyYW5zYWN0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJeChZHZXRUcmFuc2FjdGlvbnNSZXF1ZXN0EigKBWNoYWluGAEgASgOMg0ud2ViLnYxLkNoYWluQgq6SAeCAQQQASAAEhoKBXR4aWRzGAIgAygMQgu6SAiSAQUIARDoByIrCg5SYXdUcmFuc2FjdGlvbhIMCgR0eGlkGAEgASgMEgsKA3JhdxgCIAEoDCJHChdHZXRUcmFuc2FjdGlvbnNSZXNwb25zZRIsCgx0cmFuc2FjdGlvbnMYASADKAsyFi53ZWIudjEuUmF3VHJhbnNhY3Rpb24iGAoWR2V0RmVlRXN0aW1hdGVzUmVxdWVzdCI7CgtGZWVFc3RpbWF0ZRIVCg10YXJnZXRfYmxvY2tzGAEgASgNEhUKDXNhdF9wZXJfdmJ5dGUYAiABKAEiWwoXR2V0RmVlRXN0aW1hdGVzUmVzcG9uc2USJgoJZXN0aW1hdGVzGAEgAygLMhMud2ViLnYxLkZlZUVzdGltYXRlEhgKA3RpcBgCIAEoCzILLndlYi52MS5UaXAiUgoQQnJvYWRjYXN0UmVxdWVzdBIoCgVjaGFpbhgBIAEoDjINLndlYi52MS5DaGFpbkIKukgHggEEEAEgABIUCgNyYXcYAiABKAxCB7pIBHoCEAEiIQoRQnJvYWRjYXN0UmVzcG9uc2USDAoEdHhpZBgBIAEoDCppCgVDaGFpbhIVChFDSEFJTl9VTlNQRUNJRklFRBAAEgwKCENIQUlOX0wxEAESEQoNQ0hBSU5fVEhVTkRFUhACEhMKD0NIQUlOX1RSVVRIQ09JThADEhMKD0NIQUlOX0NPSU5TSElGVBAEKpkFCg9UcnV0aGNvaW5UeEtpbmQSIQodVFJVVEhDT0lOX1RYX0tJTkRfVU5TUEVDSUZJRUQQABIeChpUUlVUSENPSU5fVFhfS0lORF9UUkFOU0ZFUhABEiQKIFRSVVRIQ09JTl9UWF9LSU5EX0NMQUlNX0RFQ0lTSU9OEAISIwofVFJVVEhDT0lOX1RYX0tJTkRfQ1JFQVRFX01BUktFVBADEhsKF1RSVVRIQ09JTl9UWF9LSU5EX1RSQURFEAQSIwofVFJVVEhDT0lOX1RYX0tJTkRfU1VCTUlUX0JBTExPVBAFEiMKH1RSVVRIQ09JTl9UWF9LSU5EX1JFVkVBTF9CQUxMT1QQBhIpCiVUUlVUSENPSU5fVFhfS0lORF9UUkFOU0ZFUl9SRVBVVEFUSU9OEAcSIgoeVFJVVEhDT0lOX1RYX0tJTkRfQU1QTElGWV9CRVRBEAgSIAocVFJVVEhDT0lOX1RYX0tJTkRfVEFLRV9PRkZFUhAJEiIKHlRSVVRIQ09JTl9UWF9LSU5EX0NBTkNFTF9PRkZFUhAKEiEKHVRSVVRIQ09JTl9UWF9LSU5EX1NFTkRfU0hBUkVTEAsSIgoeVFJVVEhDT0lOX1RYX0tJTkRfQ0hBTk5FTF9PUEVOEAwSIwofVFJVVEhDT0lOX1RYX0tJTkRfQ0hBTk5FTF9DTE9TRRANEiQKIFRSVVRIQ09JTl9UWF9LSU5EX0NIQU5ORUxfUFVOSVNIEA4SHQoZVFJVVEhDT0lOX1RYX0tJTkRfREVQT1NJVBAPEi0KKVRSVVRIQ09JTl9UWF9LSU5EX1VOU1VDQ0VTU0ZVTF9XSVRIRFJBV0FMEBASHAoYVFJVVEhDT0lOX1RYX0tJTkRfUEFZT1VUEBEyoAMKDENoYWluU2VydmljZRJPCg5HZXRXYWxsZXRTdGF0ZRIdLndlYi52MS5HZXRXYWxsZXRTdGF0ZVJlcXVlc3QaHi53ZWIudjEuR2V0V2FsbGV0U3RhdGVSZXNwb25zZRJVChBMaXN0VHJhbnNhY3Rpb25zEh8ud2ViLnYxLkxpc3RUcmFuc2FjdGlvbnNSZXF1ZXN0GiAud2ViLnYxLkxpc3RUcmFuc2FjdGlvbnNSZXNwb25zZRJSCg9HZXRUcmFuc2FjdGlvbnMSHi53ZWIudjEuR2V0VHJhbnNhY3Rpb25zUmVxdWVzdBofLndlYi52MS5HZXRUcmFuc2FjdGlvbnNSZXNwb25zZRJSCg9HZXRGZWVFc3RpbWF0ZXMSHi53ZWIudjEuR2V0RmVlRXN0aW1hdGVzUmVxdWVzdBofLndlYi52MS5HZXRGZWVFc3RpbWF0ZXNSZXNwb25zZRJACglCcm9hZGNhc3QSGC53ZWIudjEuQnJvYWRjYXN0UmVxdWVzdBoZLndlYi52MS5Ccm9hZGNhc3RSZXNwb25zZWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("ChJ3ZWIvdjEvY2hhaW4ucHJvdG8SBndlYi52MSJLCgdBZGRyZXNzEigKBWNoYWluGAEgASgOMg0ud2ViLnYxLkNoYWluQgq6SAeCAQQQASAAEhYKBXZhbHVlGAIgASgMQge6SAR6AhABIk0KA1RpcBIOCgZoZWlnaHQYASABKA0SDAoEaGFzaBgCIAEoDBIoCgR0aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKCBAoEVXR4bxIgCgdhZGRyZXNzGAEgASgLMg8ud2ViLnYxLkFkZHJlc3MSDAoEdHhpZBgCIAEoDBIMCgR2b3V0GAMgASgNEhIKCnZhbHVlX3NhdHMYBCABKAQSEwoGaGVpZ2h0GAUgASgNSACIAQESEgoKc3BlbnRfdHhpZBgGIAEoDBIxChB0aHVuZGVyX291dHBvaW50GAcgASgLMhcud2ViLnYxLlRodW5kZXJPdXRQb2ludBI1ChJ0cnV0aGNvaW5fb3V0cG9pbnQYCCABKAsyGS53ZWIudjEuVHJ1dGhjb2luT3V0UG9pbnQSLQoKd2l0aGRyYXdhbBgJIAEoCzIZLndlYi52MS5XaXRoZHJhd2FsQ29udGVudBIzChJjb2luc2hpZnRfb3V0cG9pbnQYCiABKAsyFy53ZWIudjEuVGh1bmRlck91dFBvaW50Eg8KB3N3YXBfaWQYCyABKAwSMgoRYml0bmFtZXNfb3V0cG9pbnQYDCABKAsyFy53ZWIudjEuVGh1bmRlck91dFBvaW50EicKB2JpdG5hbWUYDSABKAsyFi53ZWIudjEuQml0TmFtZUNvbnRlbnQSIAoTc3BlbmRhYmxlX2wxX2hlaWdodBgOIAEoDUgBiAEBQgkKB19oZWlnaHRCFgoUX3NwZW5kYWJsZV9sMV9oZWlnaHQimQEKDkJpdE5hbWVDb250ZW50EhMKCW5hbWVfaGFzaBgBIAEoDEgAEjkKC3Jlc2VydmF0aW9uGAIgASgLMiIud2ViLnYxLkJpdE5hbWVDb250ZW50LlJlc2VydmF0aW9uSAAaLwoLUmVzZXJ2YXRpb24SDAoEdHhpZBgBIAEoDBISCgpjb21taXRtZW50GAIgASgMQgYKBGtpbmQiUwoRV2l0aGRyYXdhbENvbnRlbnQSIgoRbWFpbmNoYWluX2FkZHJlc3MYASABKAlCB7pIBHICEAESGgoSbWFpbmNoYWluX2ZlZV9zYXRzGAIgASgEIuYCCg9UaHVuZGVyT3V0UG9pbnQSLgoHcmVndWxhchgBIAEoCzIbLndlYi52MS5UaHVuZGVyT3V0UG9pbnQuUmVmSAASLwoIY29pbmJhc2UYAiABKAsyGy53ZWIudjEuVGh1bmRlck91dFBvaW50LlJlZkgAEi4KB2RlcG9zaXQYAyABKAsyGy53ZWIudjEuVGh1bmRlck91dFBvaW50LlJlZkgAElEKF3Vuc3VjY2Vzc2Z1bF93aXRoZHJhd2FsGAQgASgLMi4ud2ViLnYxLlRodW5kZXJPdXRQb2ludC5VbnN1Y2Nlc3NmdWxXaXRoZHJhd2FsSAAaIQoDUmVmEgwKBHR4aWQYASABKAwSDAoEdm91dBgCIAEoDRpEChZVbnN1Y2Nlc3NmdWxXaXRoZHJhd2FsEgwKBG02aWQYASABKAwSDgoGaGVpZ2h0GAIgASgNEgwKBHZvdXQYAyABKA1CBgoEa2luZCLWAwoRVHJ1dGhjb2luT3V0UG9pbnQSMAoHcmVndWxhchgBIAEoCzIdLndlYi52MS5UcnV0aGNvaW5PdXRQb2ludC5SZWZIABIxCghjb2luYmFzZRgCIAEoCzIdLndlYi52MS5UcnV0aGNvaW5PdXRQb2ludC5SZWZIABIwCgdkZXBvc2l0GAMgASgLMh0ud2ViLnYxLlRydXRoY29pbk91dFBvaW50LlJlZkgAEjIKBnBheW91dBgFIAEoCzIgLndlYi52MS5UcnV0aGNvaW5PdXRQb2ludC5QYXlvdXRIABJTChd1bnN1Y2Nlc3NmdWxfd2l0aGRyYXdhbBgGIAEoCzIwLndlYi52MS5UcnV0aGNvaW5PdXRQb2ludC5VbnN1Y2Nlc3NmdWxXaXRoZHJhd2FsSAAaIQoDUmVmEgwKBHR4aWQYASABKAwSDAoEdm91dBgCIAEoDRokCgZQYXlvdXQSDAoEaGFzaBgBIAEoDBIMCgR2b3V0GAIgASgNGkQKFlVuc3VjY2Vzc2Z1bFdpdGhkcmF3YWwSDAoEbTZpZBgBIAEoDBIOCgZoZWlnaHQYAiABKA0SDAoEdm91dBgDIAEoDUIGCgRraW5kSgQIBBAFSgQIBxAIIrgBCgpDaGFpblN0YXRlEhwKBWNoYWluGAEgASgOMg0ud2ViLnYxLkNoYWluEhYKDmNvbmZpcm1lZF9zYXRzGAIgASgEEhQKDHBlbmRpbmdfc2F0cxgDIAEoAxIbCgV1dHhvcxgEIAMoCzIMLndlYi52MS5VdHhvEicKDnVzZWRfYWRkcmVzc2VzGAUgAygLMg8ud2ViLnYxLkFkZHJlc3MSGAoDdGlwGAYgASgLMgsud2ViLnYxLlRpcCIxCgtXYWxsZXRTdGF0ZRIiCgZjaGFpbnMYASADKAsyEi53ZWIudjEuQ2hhaW5TdGF0ZSKeAgoRV2FsbGV0VHJhbnNhY3Rpb24SHAoFY2hhaW4YASABKA4yDS53ZWIudjEuQ2hhaW4SDAoEdHhpZBgCIAEoDBITCgZoZWlnaHQYAyABKA1IAIgBARIoCgR0aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghuZXRfc2F0cxgFIAEoAxIQCghmZWVfc2F0cxgGIAEoBBIvCg50cnV0aGNvaW5fa2luZBgHIAEoDjIXLndlYi52MS5UcnV0aGNvaW5UeEtpbmQSDwoHc2tpcHBlZBgIIAEoCBItCg1iaXRuYW1lc19raW5kGAkgASgOMhYud2ViLnYxLkJpdE5hbWVzVHhLaW5kQgkKB19oZWlnaHQiSAoVR2V0V2FsbGV0U3RhdGVSZXF1ZXN0Ei8KCWFkZHJlc3NlcxgBIAMoCzIPLndlYi52MS5BZGRyZXNzQgu6SAiSAQUIARDoByI8ChZHZXRXYWxsZXRTdGF0ZVJlc3BvbnNlEiIKBXN0YXRlGAEgASgLMhMud2ViLnYxLldhbGxldFN0YXRlIncKF0xpc3RUcmFuc2FjdGlvbnNSZXF1ZXN0Ei8KCWFkZHJlc3NlcxgBIAMoCzIPLndlYi52MS5BZGRyZXNzQgu6SAiSAQUIARDoBxISCgpwYWdlX3Rva2VuGAIgASgJEhcKBWxpbWl0GAMgASgNQgi6SAUqAxj0AyJkChhMaXN0VHJhbnNhY3Rpb25zUmVzcG9uc2USLwoMdHJhbnNhY3Rpb25zGAEgAygLMhkud2ViLnYxLldhbGxldFRyYW5zYWN0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJeChZHZXRUcmFuc2FjdGlvbnNSZXF1ZXN0EigKBWNoYWluGAEgASgOMg0ud2ViLnYxLkNoYWluQgq6SAeCAQQQASAAEhoKBXR4aWRzGAIgAygMQgu6SAiSAQUIARDoByIrCg5SYXdUcmFuc2FjdGlvbhIMCgR0eGlkGAEgASgMEgsKA3JhdxgCIAEoDCJHChdHZXRUcmFuc2FjdGlvbnNSZXNwb25zZRIsCgx0cmFuc2FjdGlvbnMYASADKAsyFi53ZWIudjEuUmF3VHJhbnNhY3Rpb24iGAoWR2V0RmVlRXN0aW1hdGVzUmVxdWVzdCI7CgtGZWVFc3RpbWF0ZRIVCg10YXJnZXRfYmxvY2tzGAEgASgNEhUKDXNhdF9wZXJfdmJ5dGUYAiABKAEiWwoXR2V0RmVlRXN0aW1hdGVzUmVzcG9uc2USJgoJZXN0aW1hdGVzGAEgAygLMhMud2ViLnYxLkZlZUVzdGltYXRlEhgKA3RpcBgCIAEoCzILLndlYi52MS5UaXAiUgoQQnJvYWRjYXN0UmVxdWVzdBIoCgVjaGFpbhgBIAEoDjINLndlYi52MS5DaGFpbkIKukgHggEEEAEgABIUCgNyYXcYAiABKAxCB7pIBHoCEAEiIQoRQnJvYWRjYXN0UmVzcG9uc2USDAoEdHhpZBgBIAEoDCp9CgVDaGFpbhIVChFDSEFJTl9VTlNQRUNJRklFRBAAEgwKCENIQUlOX0wxEAESEQoNQ0hBSU5fVEhVTkRFUhACEhMKD0NIQUlOX1RSVVRIQ09JThADEhMKD0NIQUlOX0NPSU5TSElGVBAEEhIKDkNIQUlOX0JJVE5BTUVTEAUqqQIKDkJpdE5hbWVzVHhLaW5kEiEKHUJJVF9OQU1FU19UWF9LSU5EX1VOU1BFQ0lGSUVEEAASHgoaQklUX05BTUVTX1RYX0tJTkRfVFJBTlNGRVIQARIhCh1CSVRfTkFNRVNfVFhfS0lORF9SRVNFUlZBVElPThACEiIKHkJJVF9OQU1FU19UWF9LSU5EX1JFR0lTVFJBVElPThADEhwKGEJJVF9OQU1FU19UWF9LSU5EX1VQREFURRAEEiEKHUJJVF9OQU1FU19UWF9LSU5EX0JBVENIX0lDQU5OEAUSHQoZQklUX05BTUVTX1RYX0tJTkRfREVQT1NJVBAGEi0KKUJJVF9OQU1FU19UWF9LSU5EX1VOU1VDQ0VTU0ZVTF9XSVRIRFJBV0FMEAcqmQUKD1RydXRoY29pblR4S2luZBIhCh1UUlVUSENPSU5fVFhfS0lORF9VTlNQRUNJRklFRBAAEh4KGlRSVVRIQ09JTl9UWF9LSU5EX1RSQU5TRkVSEAESJAogVFJVVEhDT0lOX1RYX0tJTkRfQ0xBSU1fREVDSVNJT04QAhIjCh9UUlVUSENPSU5fVFhfS0lORF9DUkVBVEVfTUFSS0VUEAMSGwoXVFJVVEhDT0lOX1RYX0tJTkRfVFJBREUQBBIjCh9UUlVUSENPSU5fVFhfS0lORF9TVUJNSVRfQkFMTE9UEAUSIwofVFJVVEhDT0lOX1RYX0tJTkRfUkVWRUFMX0JBTExPVBAGEikKJVRSVVRIQ09JTl9UWF9LSU5EX1RSQU5TRkVSX1JFUFVUQVRJT04QBxIiCh5UUlVUSENPSU5fVFhfS0lORF9BTVBMSUZZX0JFVEEQCBIgChxUUlVUSENPSU5fVFhfS0lORF9UQUtFX09GRkVSEAkSIgoeVFJVVEhDT0lOX1RYX0tJTkRfQ0FOQ0VMX09GRkVSEAoSIQodVFJVVEhDT0lOX1RYX0tJTkRfU0VORF9TSEFSRVMQCxIiCh5UUlVUSENPSU5fVFhfS0lORF9DSEFOTkVMX09QRU4QDBIjCh9UUlVUSENPSU5fVFhfS0lORF9DSEFOTkVMX0NMT1NFEA0SJAogVFJVVEhDT0lOX1RYX0tJTkRfQ0hBTk5FTF9QVU5JU0gQDhIdChlUUlVUSENPSU5fVFhfS0lORF9ERVBPU0lUEA8SLQopVFJVVEhDT0lOX1RYX0tJTkRfVU5TVUNDRVNTRlVMX1dJVEhEUkFXQUwQEBIcChhUUlVUSENPSU5fVFhfS0lORF9QQVlPVVQQETKgAwoMQ2hhaW5TZXJ2aWNlEk8KDkdldFdhbGxldFN0YXRlEh0ud2ViLnYxLkdldFdhbGxldFN0YXRlUmVxdWVzdBoeLndlYi52MS5HZXRXYWxsZXRTdGF0ZVJlc3BvbnNlElUKEExpc3RUcmFuc2FjdGlvbnMSHy53ZWIudjEuTGlzdFRyYW5zYWN0aW9uc1JlcXVlc3QaIC53ZWIudjEuTGlzdFRyYW5zYWN0aW9uc1Jlc3BvbnNlElIKD0dldFRyYW5zYWN0aW9ucxIeLndlYi52MS5HZXRUcmFuc2FjdGlvbnNSZXF1ZXN0Gh8ud2ViLnYxLkdldFRyYW5zYWN0aW9uc1Jlc3BvbnNlElIKD0dldEZlZUVzdGltYXRlcxIeLndlYi52MS5HZXRGZWVFc3RpbWF0ZXNSZXF1ZXN0Gh8ud2ViLnYxLkdldEZlZUVzdGltYXRlc1Jlc3BvbnNlEkAKCUJyb2FkY2FzdBIYLndlYi52MS5Ccm9hZGNhc3RSZXF1ZXN0Ghkud2ViLnYxLkJyb2FkY2FzdFJlc3BvbnNlYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message web.v1.Address
@@ -25,7 +25,8 @@ export type Address = Message<"web.v1.Address"> & {
   chain: Chain;
 
   /**
-   * L1: the scriptPubKey. Thunder, Truthcoin and Coinshift: the 20 address bytes.
+   * L1: the scriptPubKey. Thunder, Truthcoin, Coinshift and BitNames: the 20
+   * address bytes.
    *
    * @generated from field: bytes value = 2;
    */
@@ -143,6 +144,30 @@ export type Utxo = Message<"web.v1.Utxo"> & {
    * @generated from field: bytes swap_id = 11;
    */
   swapId: Uint8Array;
+
+  /**
+   * Set for BitNames, which has the outpoint kinds of Thunder.
+   *
+   * @generated from field: web.v1.ThunderOutPoint bitnames_outpoint = 12;
+   */
+  bitnamesOutpoint?: ThunderOutPoint | undefined;
+
+  /**
+   * Set for a BitNames output that holds a name or a reservation. Only a
+   * BitNames transaction with that data can spend it.
+   *
+   * @generated from field: web.v1.BitNameContent bitname = 13;
+   */
+  bitname?: BitNameContent | undefined;
+
+  /**
+   * Set for a Thunder or BitNames deposit output whose L1 block the server
+   * knows: the deposit height plus the deposit maturity. The sidechain lets
+   * the next block spend the output at an L1 tip of this height or more.
+   *
+   * @generated from field: optional uint32 spendable_l1_height = 14;
+   */
+  spendableL1Height?: number | undefined;
 };
 
 /**
@@ -151,6 +176,65 @@ export type Utxo = Message<"web.v1.Utxo"> & {
  */
 export const UtxoSchema: GenMessage<Utxo> = /*@__PURE__*/
   messageDesc(file_web_v1_chain, 2);
+
+/**
+ * What a BitNames output holds other than value.
+ *
+ * @generated from message web.v1.BitNameContent
+ */
+export type BitNameContent = Message<"web.v1.BitNameContent"> & {
+  /**
+   * @generated from oneof web.v1.BitNameContent.kind
+   */
+  kind: {
+    /**
+     * The 32-byte hash of the name.
+     *
+     * @generated from field: bytes name_hash = 1;
+     */
+    value: Uint8Array;
+    case: "nameHash";
+  } | {
+    /**
+     * @generated from field: web.v1.BitNameContent.Reservation reservation = 2;
+     */
+    value: BitNameContent_Reservation;
+    case: "reservation";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message web.v1.BitNameContent.
+ * Use `create(BitNameContentSchema)` to create a new message.
+ */
+export const BitNameContentSchema: GenMessage<BitNameContent> = /*@__PURE__*/
+  messageDesc(file_web_v1_chain, 3);
+
+/**
+ * @generated from message web.v1.BitNameContent.Reservation
+ */
+export type BitNameContent_Reservation = Message<"web.v1.BitNameContent.Reservation"> & {
+  /**
+   * Txid of the reservation, in internal byte order.
+   *
+   * @generated from field: bytes txid = 1;
+   */
+  txid: Uint8Array;
+
+  /**
+   * 32 bytes.
+   *
+   * @generated from field: bytes commitment = 2;
+   */
+  commitment: Uint8Array;
+};
+
+/**
+ * Describes the message web.v1.BitNameContent.Reservation.
+ * Use `create(BitNameContent_ReservationSchema)` to create a new message.
+ */
+export const BitNameContent_ReservationSchema: GenMessage<BitNameContent_Reservation> = /*@__PURE__*/
+  messageDesc(file_web_v1_chain, 3, 0);
 
 /**
  * The L1 payout of a sidechain withdrawal output. value_sats of the Utxo
@@ -175,7 +259,7 @@ export type WithdrawalContent = Message<"web.v1.WithdrawalContent"> & {
  * Use `create(WithdrawalContentSchema)` to create a new message.
  */
 export const WithdrawalContentSchema: GenMessage<WithdrawalContent> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 3);
+  messageDesc(file_web_v1_chain, 4);
 
 /**
  * @generated from message web.v1.ThunderOutPoint
@@ -218,7 +302,7 @@ export type ThunderOutPoint = Message<"web.v1.ThunderOutPoint"> & {
  * Use `create(ThunderOutPointSchema)` to create a new message.
  */
 export const ThunderOutPointSchema: GenMessage<ThunderOutPoint> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 4);
+  messageDesc(file_web_v1_chain, 5);
 
 /**
  * @generated from message web.v1.ThunderOutPoint.Ref
@@ -242,7 +326,7 @@ export type ThunderOutPoint_Ref = Message<"web.v1.ThunderOutPoint.Ref"> & {
  * Use `create(ThunderOutPoint_RefSchema)` to create a new message.
  */
 export const ThunderOutPoint_RefSchema: GenMessage<ThunderOutPoint_Ref> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 4, 0);
+  messageDesc(file_web_v1_chain, 5, 0);
 
 /**
  * @generated from message web.v1.ThunderOutPoint.UnsuccessfulWithdrawal
@@ -271,7 +355,7 @@ export type ThunderOutPoint_UnsuccessfulWithdrawal = Message<"web.v1.ThunderOutP
  * Use `create(ThunderOutPoint_UnsuccessfulWithdrawalSchema)` to create a new message.
  */
 export const ThunderOutPoint_UnsuccessfulWithdrawalSchema: GenMessage<ThunderOutPoint_UnsuccessfulWithdrawal> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 4, 1);
+  messageDesc(file_web_v1_chain, 5, 1);
 
 /**
  * The oneof numbers are the borsh tags of the node plus one. A wallet never
@@ -325,7 +409,7 @@ export type TruthcoinOutPoint = Message<"web.v1.TruthcoinOutPoint"> & {
  * Use `create(TruthcoinOutPointSchema)` to create a new message.
  */
 export const TruthcoinOutPointSchema: GenMessage<TruthcoinOutPoint> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 5);
+  messageDesc(file_web_v1_chain, 6);
 
 /**
  * @generated from message web.v1.TruthcoinOutPoint.Ref
@@ -349,7 +433,7 @@ export type TruthcoinOutPoint_Ref = Message<"web.v1.TruthcoinOutPoint.Ref"> & {
  * Use `create(TruthcoinOutPoint_RefSchema)` to create a new message.
  */
 export const TruthcoinOutPoint_RefSchema: GenMessage<TruthcoinOutPoint_Ref> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 5, 0);
+  messageDesc(file_web_v1_chain, 6, 0);
 
 /**
  * @generated from message web.v1.TruthcoinOutPoint.Payout
@@ -371,7 +455,7 @@ export type TruthcoinOutPoint_Payout = Message<"web.v1.TruthcoinOutPoint.Payout"
  * Use `create(TruthcoinOutPoint_PayoutSchema)` to create a new message.
  */
 export const TruthcoinOutPoint_PayoutSchema: GenMessage<TruthcoinOutPoint_Payout> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 5, 1);
+  messageDesc(file_web_v1_chain, 6, 1);
 
 /**
  * @generated from message web.v1.TruthcoinOutPoint.UnsuccessfulWithdrawal
@@ -400,7 +484,7 @@ export type TruthcoinOutPoint_UnsuccessfulWithdrawal = Message<"web.v1.Truthcoin
  * Use `create(TruthcoinOutPoint_UnsuccessfulWithdrawalSchema)` to create a new message.
  */
 export const TruthcoinOutPoint_UnsuccessfulWithdrawalSchema: GenMessage<TruthcoinOutPoint_UnsuccessfulWithdrawal> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 5, 2);
+  messageDesc(file_web_v1_chain, 6, 2);
 
 /**
  * @generated from message web.v1.ChainState
@@ -446,7 +530,7 @@ export type ChainState = Message<"web.v1.ChainState"> & {
  * Use `create(ChainStateSchema)` to create a new message.
  */
 export const ChainStateSchema: GenMessage<ChainState> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 6);
+  messageDesc(file_web_v1_chain, 7);
 
 /**
  * @generated from message web.v1.WalletState
@@ -463,7 +547,7 @@ export type WalletState = Message<"web.v1.WalletState"> & {
  * Use `create(WalletStateSchema)` to create a new message.
  */
 export const WalletStateSchema: GenMessage<WalletState> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 7);
+  messageDesc(file_web_v1_chain, 8);
 
 /**
  * @generated from message web.v1.WalletTransaction
@@ -520,6 +604,13 @@ export type WalletTransaction = Message<"web.v1.WalletTransaction"> & {
    * @generated from field: bool skipped = 8;
    */
   skipped: boolean;
+
+  /**
+   * Set for BitNames.
+   *
+   * @generated from field: web.v1.BitNamesTxKind bitnames_kind = 9;
+   */
+  bitnamesKind: BitNamesTxKind;
 };
 
 /**
@@ -527,7 +618,7 @@ export type WalletTransaction = Message<"web.v1.WalletTransaction"> & {
  * Use `create(WalletTransactionSchema)` to create a new message.
  */
 export const WalletTransactionSchema: GenMessage<WalletTransaction> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 8);
+  messageDesc(file_web_v1_chain, 9);
 
 /**
  * @generated from message web.v1.GetWalletStateRequest
@@ -544,7 +635,7 @@ export type GetWalletStateRequest = Message<"web.v1.GetWalletStateRequest"> & {
  * Use `create(GetWalletStateRequestSchema)` to create a new message.
  */
 export const GetWalletStateRequestSchema: GenMessage<GetWalletStateRequest> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 9);
+  messageDesc(file_web_v1_chain, 10);
 
 /**
  * @generated from message web.v1.GetWalletStateResponse
@@ -561,7 +652,7 @@ export type GetWalletStateResponse = Message<"web.v1.GetWalletStateResponse"> & 
  * Use `create(GetWalletStateResponseSchema)` to create a new message.
  */
 export const GetWalletStateResponseSchema: GenMessage<GetWalletStateResponse> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 10);
+  messageDesc(file_web_v1_chain, 11);
 
 /**
  * @generated from message web.v1.ListTransactionsRequest
@@ -590,7 +681,7 @@ export type ListTransactionsRequest = Message<"web.v1.ListTransactionsRequest"> 
  * Use `create(ListTransactionsRequestSchema)` to create a new message.
  */
 export const ListTransactionsRequestSchema: GenMessage<ListTransactionsRequest> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 11);
+  messageDesc(file_web_v1_chain, 12);
 
 /**
  * @generated from message web.v1.ListTransactionsResponse
@@ -614,7 +705,7 @@ export type ListTransactionsResponse = Message<"web.v1.ListTransactionsResponse"
  * Use `create(ListTransactionsResponseSchema)` to create a new message.
  */
 export const ListTransactionsResponseSchema: GenMessage<ListTransactionsResponse> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 12);
+  messageDesc(file_web_v1_chain, 13);
 
 /**
  * @generated from message web.v1.GetTransactionsRequest
@@ -638,7 +729,7 @@ export type GetTransactionsRequest = Message<"web.v1.GetTransactionsRequest"> & 
  * Use `create(GetTransactionsRequestSchema)` to create a new message.
  */
 export const GetTransactionsRequestSchema: GenMessage<GetTransactionsRequest> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 13);
+  messageDesc(file_web_v1_chain, 14);
 
 /**
  * @generated from message web.v1.RawTransaction
@@ -660,7 +751,7 @@ export type RawTransaction = Message<"web.v1.RawTransaction"> & {
  * Use `create(RawTransactionSchema)` to create a new message.
  */
 export const RawTransactionSchema: GenMessage<RawTransaction> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 14);
+  messageDesc(file_web_v1_chain, 15);
 
 /**
  * @generated from message web.v1.GetTransactionsResponse
@@ -677,7 +768,7 @@ export type GetTransactionsResponse = Message<"web.v1.GetTransactionsResponse"> 
  * Use `create(GetTransactionsResponseSchema)` to create a new message.
  */
 export const GetTransactionsResponseSchema: GenMessage<GetTransactionsResponse> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 15);
+  messageDesc(file_web_v1_chain, 16);
 
 /**
  * @generated from message web.v1.GetFeeEstimatesRequest
@@ -690,7 +781,7 @@ export type GetFeeEstimatesRequest = Message<"web.v1.GetFeeEstimatesRequest"> & 
  * Use `create(GetFeeEstimatesRequestSchema)` to create a new message.
  */
 export const GetFeeEstimatesRequestSchema: GenMessage<GetFeeEstimatesRequest> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 16);
+  messageDesc(file_web_v1_chain, 17);
 
 /**
  * @generated from message web.v1.FeeEstimate
@@ -714,7 +805,7 @@ export type FeeEstimate = Message<"web.v1.FeeEstimate"> & {
  * Use `create(FeeEstimateSchema)` to create a new message.
  */
 export const FeeEstimateSchema: GenMessage<FeeEstimate> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 17);
+  messageDesc(file_web_v1_chain, 18);
 
 /**
  * @generated from message web.v1.GetFeeEstimatesResponse
@@ -738,7 +829,7 @@ export type GetFeeEstimatesResponse = Message<"web.v1.GetFeeEstimatesResponse"> 
  * Use `create(GetFeeEstimatesResponseSchema)` to create a new message.
  */
 export const GetFeeEstimatesResponseSchema: GenMessage<GetFeeEstimatesResponse> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 18);
+  messageDesc(file_web_v1_chain, 19);
 
 /**
  * @generated from message web.v1.BroadcastRequest
@@ -750,8 +841,8 @@ export type BroadcastRequest = Message<"web.v1.BroadcastRequest"> & {
   chain: Chain;
 
   /**
-   * L1: the signed raw transaction. Thunder, Truthcoin and Coinshift: the
-   * JSON of the authorized transaction.
+   * L1: the signed raw transaction. Thunder, Truthcoin, Coinshift and
+   * BitNames: the JSON of the authorized transaction.
    *
    * @generated from field: bytes raw = 2;
    */
@@ -763,7 +854,7 @@ export type BroadcastRequest = Message<"web.v1.BroadcastRequest"> & {
  * Use `create(BroadcastRequestSchema)` to create a new message.
  */
 export const BroadcastRequestSchema: GenMessage<BroadcastRequest> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 19);
+  messageDesc(file_web_v1_chain, 20);
 
 /**
  * @generated from message web.v1.BroadcastResponse
@@ -780,7 +871,7 @@ export type BroadcastResponse = Message<"web.v1.BroadcastResponse"> & {
  * Use `create(BroadcastResponseSchema)` to create a new message.
  */
 export const BroadcastResponseSchema: GenMessage<BroadcastResponse> = /*@__PURE__*/
-  messageDesc(file_web_v1_chain, 20);
+  messageDesc(file_web_v1_chain, 21);
 
 /**
  * @generated from enum web.v1.Chain
@@ -810,6 +901,11 @@ export enum Chain {
    * @generated from enum value: CHAIN_COINSHIFT = 4;
    */
   COINSHIFT = 4,
+
+  /**
+   * @generated from enum value: CHAIN_BITNAMES = 5;
+   */
+  BITNAMES = 5,
 }
 
 /**
@@ -817,6 +913,63 @@ export enum Chain {
  */
 export const ChainSchema: GenEnum<Chain> = /*@__PURE__*/
   enumDesc(file_web_v1_chain, 0);
+
+/**
+ * What a BitNames history row is.
+ *
+ * @generated from enum web.v1.BitNamesTxKind
+ */
+export enum BitNamesTxKind {
+  /**
+   * @generated from enum value: BIT_NAMES_TX_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A transaction with no data.
+   *
+   * @generated from enum value: BIT_NAMES_TX_KIND_TRANSFER = 1;
+   */
+  TRANSFER = 1,
+
+  /**
+   * @generated from enum value: BIT_NAMES_TX_KIND_RESERVATION = 2;
+   */
+  RESERVATION = 2,
+
+  /**
+   * @generated from enum value: BIT_NAMES_TX_KIND_REGISTRATION = 3;
+   */
+  REGISTRATION = 3,
+
+  /**
+   * @generated from enum value: BIT_NAMES_TX_KIND_UPDATE = 4;
+   */
+  UPDATE = 4,
+
+  /**
+   * @generated from enum value: BIT_NAMES_TX_KIND_BATCH_ICANN = 5;
+   */
+  BATCH_ICANN = 5,
+
+  /**
+   * These rows have no transaction: the txid is the hash of the outpoint.
+   *
+   * @generated from enum value: BIT_NAMES_TX_KIND_DEPOSIT = 6;
+   */
+  DEPOSIT = 6,
+
+  /**
+   * @generated from enum value: BIT_NAMES_TX_KIND_UNSUCCESSFUL_WITHDRAWAL = 7;
+   */
+  UNSUCCESSFUL_WITHDRAWAL = 7,
+}
+
+/**
+ * Describes the enum web.v1.BitNamesTxKind.
+ */
+export const BitNamesTxKindSchema: GenEnum<BitNamesTxKind> = /*@__PURE__*/
+  enumDesc(file_web_v1_chain, 1);
 
 /**
  * What a Truthcoin history row is.
@@ -923,7 +1076,7 @@ export enum TruthcoinTxKind {
  * Describes the enum web.v1.TruthcoinTxKind.
  */
 export const TruthcoinTxKindSchema: GenEnum<TruthcoinTxKind> = /*@__PURE__*/
-  enumDesc(file_web_v1_chain, 1);
+  enumDesc(file_web_v1_chain, 2);
 
 /**
  * @generated from service web.v1.ChainService

@@ -8,6 +8,34 @@ pub enum Error {
     AccountKeyNetwork,
     #[error("address range overflows")]
     AddressRange,
+    #[error("BitNames address must be 20 bytes, got {0}")]
+    BitNamesAddressLength(usize),
+    #[error("BitNames input {input} is not owned by its key index")]
+    BitNamesAddressMismatch { input: usize },
+    #[error("failed to authorize the BitNames transaction")]
+    BitNamesAuthorization(#[from] plain_bitnames_types::error::Authorization),
+    #[error("failed to derive a BitNames key")]
+    BitNamesBip32(#[from] plain_bitnames_types::bip32::Error),
+    #[error("failed to decrypt the message")]
+    BitNamesDecrypt,
+    #[error("invalid BitNames deposit address")]
+    BitNamesDepositAddress,
+    #[error("a name must not be empty")]
+    BitNamesEmptyName,
+    #[error("failed to encrypt the message")]
+    BitNamesEncrypt,
+    #[error("no BitNames signing key for key index {0}")]
+    BitNamesMissingKey(u32),
+    #[error("invalid BitNames message signature")]
+    BitNamesSignature,
+    #[error("invalid BitNames address")]
+    BitNamesParseAddress(#[from] plain_bitnames_types::error::ParseAddress),
+    #[error("invalid socket address {0:?}")]
+    BitNamesSocketAddr(String),
+    #[error("invalid encryption key")]
+    BitNamesXpubkey,
+    #[error("encryption key must be 64 bytes, got {0}")]
+    BitNamesXpubkeyLength(usize),
     #[error("Coinshift address must be 20 bytes, got {0}")]
     CoinshiftAddressLength(usize),
     #[error("Coinshift input {input} is not owned by its address index")]
@@ -72,6 +100,8 @@ pub enum Error {
     DescriptorIndex(#[from] miniscript::descriptor::ConversionError),
     #[error("failed to derive an address")]
     Descriptor(#[from] miniscript::Error),
+    #[error("a fee of {fee_sats} sats is below 1 sat/vB for {vsize} vB")]
+    FeeBelowRelay { fee_sats: u64, vsize: u64 },
     #[error("fee rate {sat_per_vb} sat/vB is not valid")]
     FeeRate { sat_per_vb: f64 },
     #[error("inputs hold {available_sats} sats, but outputs and fee need {needed_sats} sats")]

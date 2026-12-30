@@ -30,7 +30,8 @@ export function receiptTime(time: Date, now: Date = new Date()): string {
   return `${time.getDate()} ${monthNames[time.getMonth()]}${year} ${pad(time.getHours())}:${pad(time.getMinutes())}`;
 }
 
-export type ReceiptStepState = 'done' | 'current' | 'next' | 'failed';
+/** waiting is a step that only time ends, such as a deposit that matures. */
+export type ReceiptStepState = 'done' | 'current' | 'next' | 'failed' | 'waiting';
 
 /** One step of the history of a receipt. */
 export type ReceiptStep = {
@@ -46,6 +47,7 @@ const stepIcons: Record<ReceiptStepState, ModernIconName | null> = {
   current: 'clock',
   failed: 'x',
   next: null,
+  waiting: 'hourglass',
 };
 
 /** The steps of a receipt, as circles that a line joins. */
@@ -61,7 +63,11 @@ export function ReceiptHistory({ steps }: { steps: ReceiptStep[] }) {
               <span
                 className={cx(
                   'flex size-8 shrink-0 items-center justify-center rounded-full',
-                  step.state === 'current' ? 'bg-accent text-white' : 'bg-canvas text-ink',
+                  step.state === 'current'
+                    ? 'bg-accent text-white'
+                    : step.state === 'waiting'
+                      ? 'border-[1.5px] border-line text-ink-2'
+                      : 'bg-canvas text-ink',
                 )}
               >
                 {icon && <Icon name={icon} size={14} />}
@@ -104,6 +110,7 @@ export function Receipt({
   note,
   error,
   buttons,
+  children,
 }: {
   onClose: () => void;
   onBack?: () => void;
@@ -122,6 +129,8 @@ export function Receipt({
   note?: string | null;
   error?: string | null;
   buttons?: ReactNode;
+  /** Shows at the end, such as Other Actions. */
+  children?: ReactNode;
 }) {
   return (
     <Panel title="" onClose={onClose} onBack={onBack} menu={menu} footer={buttons}>
@@ -151,6 +160,7 @@ export function Receipt({
             {plainError(error)}
           </div>
         )}
+        {children}
       </div>
     </Panel>
   );

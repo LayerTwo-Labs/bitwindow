@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { createClient, type Transport } from '@connectrpc/connect';
 import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
+import { BitNamesService } from '@/gen/web/v1/bitnames_pb';
 import {
   type Address,
   AddressSchema,
@@ -13,25 +14,37 @@ import {
 } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
 import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
+import type { Claim } from '@/lib/bitnames';
+import { encodeEnvelope, messagePayload, signedText } from '@/lib/bitnames-chat';
+import { commentSignatureLen, encodeComment } from '@/lib/coin-news-codec';
 import { sideFeeSats } from '@/lib/sidechains';
+import { bitnamesAddressText, bitnamesOutPoint } from '@/lib/wallet/browser-bitnames';
 import { coinshiftAddressText, coinshiftOutPoint, escrowOf } from '@/lib/wallet/browser-coinshift';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
 import { publicReadClient } from '@/lib/wallet/public-read';
-import { depositTxid, thunderOutputMature } from '@/lib/wallet/thunder-maturity';
+import { bitnamesDepositTxid, bitnamesOutputMature, depositTxid, thunderOutputMature } from '@/lib/wallet/thunder-maturity';
 import { truthcoinDepositTxid, truthcoinOutputMature } from '@/lib/wallet/truthcoin-maturity';
 import { type PowNonce, workerPowNonce } from '@/lib/wallet/truthcoin-pow';
 import { splitSigned, tradePrevBlockHash, txInputCount, txValueOutputs } from '@/lib/wallet/truthcoin-tx';
 import {
+  type BitNamesWallet,
   type BrowserWalletApi,
   type ChainCoin,
   type ChainId,
+  type ClaimStore,
   type CoinOrigin,
   type CoinshiftWallet,
+  type DepositChain,
+  type DepositOutput,
   InsufficientFunds,
+  type L1Data,
+  type L1Fee,
   type L1SendPreview,
   type L1SendRequest,
   type SendPreview,
+  type SentMessage,
+  type SentStore,
   type TruthcoinBallotRequest,
   type TruthcoinSealed,
   type TruthcoinTradeRequest,
@@ -43,9 +56,21 @@ import {
 } from '@/lib/wallet/types';
 import type { SeedSource, VaultWallet } from '@/lib/wallet/vault';
 import {
+  type BitNamesUtxo,
+  bitnamesClaim,
+  bitnamesDecryptWith,
+  bitnamesEncrypt,
+  bitnamesEncryptionXpubkey,
+  bitnamesSignMessageWithKeys,
+  bitnamesTransfer,
+  bitnamesTransferWithKeys,
+  bitnamesUpdate,
+  bitnamesWithdrawal,
   buildDeposit,
+  buildL1Data,
   buildL1Send,
   type CoinshiftUtxo,
+  coinNewsSignComment,
   coinshiftPaymentCommitment,
   coinshiftSwapAccept,
   coinshiftSwapCancel,
@@ -57,6 +82,7 @@ import {
   type L1Utxo,
   l1Addresses,
   loadWalletCore,
+  parseBitnamesAddress,
   parseCoinshiftAddress,
   parseDeposit,
   parseThunderAddress,
@@ -67,15 +93,20 @@ import {
   type ThunderUtxo,
   type TruthcoinBallot,
   type TruthcoinOutPoint,
+  type TruthcoinSpentCoin,
+  type TruthcoinTrade,
   type TruthcoinUtxo,
   thunderDepositAddress,
   thunderTransfer,
   thunderWithdrawal,
   truthcoinAmplifyBeta,
+  truthcoinBuy,
+  truthcoinBuyFees,
   truthcoinDepositAddress,
   truthcoinRevealBallot,
   truthcoinSealBallot,
   truthcoinTrade,
+  truthcoinTradeChange,
   truthcoinTransfer,
   truthcoinTransferVotecoin,
   truthcoinWithdrawal,
@@ -85,14 +116,17 @@ import {
 /** Unused addresses the wallet watches after the last used one, on each branch. */
 export const gapLimit = 20;
 
-type Branch = 'receive' | 'change' | 'thunder' | 'truthcoin' | 'coinshift';
-const branches: Branch[] = ['receive', 'change', 'thunder', 'truthcoin', 'coinshift'];
+type Branch = 'receive' | 'change' | 'thunder' | 'truthcoin' | 'coinshift' | 'bitnames';
+const branches: Branch[] = ['receive', 'change', 'thunder', 'truthcoin', 'coinshift', 'bitnames'];
 
 /** The Truthcoin key index of the voter address. Receive and change addresses start after it. */
 const truthcoinVoterIndex = 0;
 
 /** The least Truthcoin fee rate, in sat per byte. */
 const truthcoinFeeRate = 1n;
+
+/** Change addresses after the first unused one whose signing keys a chat send prompt also derives. */
+const chatChangeLookahead = 20;
 
 interface WalletAddress {
   branch: Branch;
@@ -108,6 +142,7 @@ const branchChains: Record<Branch, Chain> = {
   thunder: Chain.THUNDER,
   truthcoin: Chain.TRUTHCOIN,
   coinshift: Chain.COINSHIFT,
+  bitnames: Chain.BITNAMES,
 };
 const chainOf = (branch: Branch) => branchChains[branch];
 const chainId = (chain: Chain): ChainId => (chain === Chain.THUNDER ? 'thunder' : 'l1');
@@ -219,8 +254,16 @@ interface LocalSend {
   tx: Omit<WalletTx, 'chain'>;
 }
 
-/** True when the server state of the chain of `send` shows it, or shows that it cannot confirm. */
-function serverKnows(send: LocalSend, state: ChainState | undefined): boolean {
+/** The outputs of local sends, as `outputKey`. */
+function localOutputs(sends: LocalSend[]): Set<string> {
+  return new Set(sends.flatMap((p) => p.owned.map((u) => outputKey(p.chain, u.txid, u.vout))));
+}
+
+/**
+ * True when the server state of the chain of `send` shows it, or shows that it cannot confirm. `local` holds the
+ * outputs of the other local sends, which the server does not show yet.
+ */
+function serverKnows(send: LocalSend, state: ChainState | undefined, local: ReadonlySet<string>): boolean {
   const txid = toHex(send.txid);
   const listed = new Map((state?.utxos ?? []).map((u) => [outputKey(send.chain, u.txid, u.vout), u]));
   if ((state?.utxos ?? []).some((u) => toHex(u.txid) === txid)) {
@@ -228,7 +271,7 @@ function serverKnows(send: LocalSend, state: ChainState | undefined): boolean {
   }
   return [...send.inputs].every((key) => {
     const u = listed.get(key);
-    return u === undefined || u.spentTxid.length > 0;
+    return u === undefined ? !local.has(key) : u.spentTxid.length > 0;
   });
 }
 
@@ -250,6 +293,10 @@ export interface BrowserWalletOptions {
   powNonce?: PowNonce;
   /** The seal change outputs that a signed reveal spends. Coin selection takes them last. */
   revealHolds?: () => RevealHold[];
+  /** Default: claims in memory. */
+  claims?: ClaimStore;
+  /** Default: sent messages in memory. */
+  sent?: SentStore;
 }
 
 /** The change of seal `sealTxid` at the voter key, which a signed reveal spends. */
@@ -258,7 +305,46 @@ export interface RevealHold {
   voterKeyIndex: number;
 }
 
+/** Claims that live as long as the wallet object. */
+function memoryClaims(): ClaimStore {
+  let claims: Claim[] = [];
+  return {
+    list: () => claims,
+    put: async (claim) => {
+      claims = [...claims, claim];
+    },
+    remove: async (reservationTxid) => {
+      claims = claims.filter((c) => c.reservationTxid !== reservationTxid);
+    },
+  };
+}
+
+/** Sent messages that live as long as the wallet object. */
+function memorySent(): SentStore {
+  let sent: SentMessage[] = [];
+  return {
+    list: () => sent,
+    put: async (m) => {
+      sent = [...sent, m];
+    },
+  };
+}
+
 /** A vault wallet of public mode. Keys stay in the browser; the server sees addresses and signed transactions. */
+function sendPreview({ preview }: L1Built): L1SendPreview {
+  return {
+    feeSats: preview.feeSats,
+    vsize: preview.vsize,
+    inputs: preview.inputs.map((i) => ({ txid: txidHex(Chain.L1, i.txid), vout: i.vout, valueSats: i.valueSats })),
+    outputs: preview.outputs.map((o) => ({ address: o.address, valueSats: o.valueSats, change: o.change })),
+  };
+}
+
+/** The bytes of data, with a zero signature for a comment the seed has yet to sign. */
+function draftBytes(data: L1Data): Uint8Array {
+  return data.kind === 'bytes' ? data.bytes : encodeComment(data.parent, new Uint8Array(commentSignatureLen), data.tlvs);
+}
+
 export class BrowserWallet implements BrowserWalletApi {
   readonly kind = 'browser';
   private readonly chain;
@@ -266,18 +352,25 @@ export class BrowserWallet implements BrowserWalletApi {
   private readonly watcher;
   private readonly read;
   private readonly swaps;
+  private readonly names;
+  private readonly claimStore: ClaimStore;
+  private readonly sentStore: SentStore;
+  /** Reservation txids of lost claims, whose outputs the wallet spends again. */
+  private readonly released = new Set<string>();
   private wallet: VaultWallet;
-  private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0, truthcoin: 0, coinshift: 0 };
-  private readonly addresses: Record<Branch, WalletAddress[]> = { receive: [], change: [], thunder: [], truthcoin: [], coinshift: [] };
+  private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0, truthcoin: 0, coinshift: 0, bitnames: 0 };
+  private readonly addresses: Record<Branch, WalletAddress[]> = { receive: [], change: [], thunder: [], truthcoin: [], coinshift: [], bitnames: [] };
   private readonly byKey = new Map<string, WalletAddress>();
   private readonly listeners = new Set<WalletListener>();
   private chains = new Map<Chain, ChainState>();
   private used = new Set<string>();
   /** Raw L1 transactions by display txid. A txid names one transaction, so entries never go stale. */
   private readonly rawTxs = new Map<string, Uint8Array>();
-  /** The L1 height of each Thunder deposit by display txid, null for one older than the activity window. */
+  /** The L1 height of each Truthcoin deposit by display txid, null for one older than the activity window. */
   private readonly depositHeights = new Map<string, number | null>();
   private pending: LocalSend[] = [];
+  /** The least change of each Truthcoin spend of the wallet by txid hex, null for a spend that is no trade. */
+  private readonly tradeChanges = new Map<string, bigint | null>();
   private closed = false;
   /** True while the wallet reopens the Watch stream with new addresses. */
   private reopening = false;
@@ -289,6 +382,9 @@ export class BrowserWallet implements BrowserWalletApi {
     this.drivechain = this.read.drivechain;
     this.watcher = createClient(WatchService, options.transport);
     this.swaps = createClient(CoinshiftService, options.transport);
+    this.names = createClient(BitNamesService, options.transport);
+    this.claimStore = options.claims ?? memoryClaims();
+    this.sentStore = options.sent ?? memorySent();
     this.wallet = options.wallet;
   }
 
@@ -375,6 +471,174 @@ export class BrowserWallet implements BrowserWalletApi {
     },
   };
 
+  readonly bitnames: BitNamesWallet = {
+    ownerHexes: () => new Set(this.addresses.bitnames.slice(0, this.counts.bitnames).map((a) => toHex(a.value))),
+    balance: async () => this.chainBalance(Chain.BITNAMES, await this.bitnamesMature(), (u) => this.bitnamesHeld(u)),
+    receiveAddress: async () => {
+      await this.ensureBitnames();
+      return this.firstUnused('bitnames').text;
+    },
+    names: () =>
+      (this.chains.get(Chain.BITNAMES)?.utxos ?? []).flatMap((u) =>
+        u.spentTxid.length === 0 && u.bitname?.kind.case === 'nameHash' && u.address
+          ? [{ nameHash: toHex(u.bitname.kind.value), owner: toHex(u.address.value), confirmed: u.height !== undefined }]
+          : [],
+      ),
+    claims: () => this.claimStore.list(),
+    claim: async (name, feeSats, paymailFeeSats) => {
+      await this.ensureBitnames();
+      const owner = this.firstUnused('bitnames');
+      const { coins, keys } = await this.bitnamesCoins(2n * feeSats);
+      const claimed = await this.withSeed((seed) => bitnamesClaim(seed, coins, { name, keyIndex: owner.index, feeSats, paymailFeeSats }));
+      const claim = {
+        name,
+        keyIndex: owner.index,
+        reservationTxid: toHex(claimed.reservationTxid),
+        registrationTxid: toHex(claimed.registrationTxid),
+        registrationTx: claimed.registration,
+        feeSats,
+        reservedAt: Math.floor(Date.now() / 1000),
+      };
+      await this.claimStore.put(claim);
+      const change = sum(coins.map((c) => c.valueSats)) - feeSats;
+      try {
+        await this.broadcast(Chain.BITNAMES, claimed.reservation, keys, [{ vout: 0, valueSats: change, address: owner.value }], feeSats);
+      } catch (err) {
+        await this.claimStore.remove(claim.reservationTxid);
+        throw err;
+      }
+      await this.names.submitBitNameRegistration({ reservationTxid: claimed.reservationTxid, registrationTx: claimed.registration });
+      return claim;
+    },
+    sendRegistration: async (claim) => {
+      const txid = fromHex(claim.reservationTxid);
+      const change = (this.chains.get(Chain.BITNAMES)?.utxos ?? []).find((u) => toHex(u.txid) === claim.reservationTxid && u.vout === 0);
+      const owned =
+        change?.address && change.valueSats > claim.feeSats
+          ? [{ vout: 0, valueSats: change.valueSats - claim.feeSats, address: change.address.value }]
+          : [];
+      const inputs = [0, 1].map((vout) => outputKey(Chain.BITNAMES, txid, vout));
+      await this.broadcast(Chain.BITNAMES, claim.registrationTx, inputs, owned, claim.feeSats);
+    },
+    release: (reservationTxid) => {
+      if (this.released.has(reservationTxid)) {
+        return;
+      }
+      this.released.add(reservationTxid);
+      this.notify();
+    },
+    send: async (to, amountSats, feeSats, memo) => {
+      const address = typeof to === 'string' ? parseBitnamesAddress(to.trim()) : to;
+      const needed = amountSats + feeSats;
+      const { coins, keys } = await this.bitnamesCoins(needed);
+      const changeAddress = this.firstUnused('bitnames').value;
+      const raw = await this.withSeed((seed) =>
+        bitnamesTransfer(seed, coins, [{ address, valueSats: amountSats, memo }], feeSats, changeAddress),
+      );
+      const owned = [
+        ...(this.byKey.has(addressKey(Chain.BITNAMES, address)) ? [{ vout: 0, valueSats: amountSats, address }] : []),
+        ...[this.sideChange(coins, needed, changeAddress, 1)].flatMap((c) => (c ? [c] : [])),
+      ];
+      return this.broadcast(Chain.BITNAMES, raw, keys, owned, feeSats);
+    },
+    update: async (nameHash, data, feeSats) => {
+      const name = this.nameUtxo(nameHash);
+      const a = this.ownAddress(name);
+      const { coins, keys } = await this.bitnamesCoins(feeSats);
+      const changeAddress = this.firstUnused('bitnames').value;
+      const { encryptionKey, ...rest } = data;
+      const raw = await this.withSeed((seed) =>
+        bitnamesUpdate(
+          seed,
+          { outpoint: bitnamesOutPoint(name), address: a.value, keyIndex: a.index },
+          coins,
+          { ...rest, encryptionXpubkey: encryptionKey === 'own' ? { set: bitnamesEncryptionXpubkey(seed, a.index) } : encryptionKey },
+          feeSats,
+          changeAddress,
+        ),
+      );
+      const change = this.sideChange(coins, feeSats, changeAddress, 1);
+      return this.broadcast(Chain.BITNAMES, raw, [outputKey(Chain.BITNAMES, name.txid, name.vout), ...keys], change ? [change] : [], feeSats);
+    },
+    withdraw: async (l1Address, amountSats, feeSats, mainchainFeeSats) => {
+      const needed = amountSats + feeSats + mainchainFeeSats;
+      const { coins, keys } = await this.bitnamesCoins(needed);
+      const changeAddress = this.firstUnused('bitnames').value;
+      const raw = await this.withSeed((seed) =>
+        bitnamesWithdrawal(seed, this.network, coins, { mainchainAddress: l1Address, amountSats, feeSats, mainchainFeeSats, changeAddress }),
+      );
+      const change = this.sideChange(coins, needed, changeAddress, 1);
+      return this.broadcast(Chain.BITNAMES, raw, keys, change ? [change] : [], feeSats);
+    },
+    decrypt: (ownerHex, memo) => {
+      const owner = this.byKey.get(addressKey(Chain.BITNAMES, fromHex(ownerHex)));
+      const secret = owner && this.wallet.view.bitnamesMessageKeys[owner.index];
+      if (secret === undefined) {
+        return undefined;
+      }
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bitnamesDecryptWith(secret, memo));
+      } catch {
+        return undefined;
+      }
+    },
+    sendMessage: async (m) => {
+      const name = this.nameUtxo(m.from.nameHash);
+      const signer = this.ownAddress(name);
+      const needed = m.amountSats + m.feeSats;
+      const { coins, keys } = await this.bitnamesCoins(needed);
+      const changeAddress = this.firstUnused('bitnames').value;
+      const payload = messagePayload(m.from.nameHash, m.to.nameHash, m.text);
+      const need = [signer.index, ...coins.map((c) => c.keyIndex)];
+      const raw = await this.options.seeds.withChatKeys(this.wallet.id, { need, derive: this.chatKeyIndexes() }, (signingKeys) => {
+        const auth = bitnamesSignMessageWithKeys(signingKeys, signer.index, signedText(payload));
+        const envelope = encodeEnvelope({ ...payload, key: auth.verifying_key, signature: auth.signature, name: m.from.name });
+        const memo = bitnamesEncrypt(m.to.encryptionKey, new TextEncoder().encode(envelope));
+        return bitnamesTransferWithKeys(signingKeys, coins, [{ address: m.to.owner, valueSats: m.amountSats, memo }], m.feeSats, changeAddress);
+      });
+      const owned = [
+        ...(this.byKey.has(addressKey(Chain.BITNAMES, m.to.owner)) ? [{ vout: 0, valueSats: m.amountSats, address: m.to.owner }] : []),
+        ...[this.sideChange(coins, needed, changeAddress, 1)].flatMap((c) => (c ? [c] : [])),
+      ];
+      const txid = await this.broadcast(Chain.BITNAMES, raw, keys, owned, m.feeSats);
+      const sent = { txid, recipient: m.to.name, text: m.text, amountSats: m.amountSats, sentAt: Math.floor(Date.now() / 1000) };
+      await this.sentStore.put(sent);
+      return sent;
+    },
+    sentMessages: () => this.sentStore.list(),
+    confirmedTxids: async () => {
+      const addresses = this.request().filter((a) => a.chain === Chain.BITNAMES);
+      const out = new Set<string>();
+      let pageToken = '';
+      do {
+        const res = await this.chain.listTransactions({ addresses, pageToken, limit: 500 });
+        for (const tx of res.transactions) {
+          if (tx.height !== undefined) {
+            out.add(toHex(tx.txid));
+          }
+        }
+        pageToken = res.nextPageToken;
+      } while (pageToken !== '');
+      return out;
+    },
+  };
+
+  /** Key indexes of the BitNames coins of the wallet and of the next change addresses. Chat sends sign with them. */
+  private chatKeyIndexes(): number[] {
+    const held = this.spendable(Chain.BITNAMES).map((u) => this.ownAddress(u).index);
+    const next = this.firstUnused('bitnames').index;
+    const ahead = Array.from({ length: chatChangeLookahead }, (_, i) => next + i).filter((i) => i < this.counts.bitnames);
+    return [...new Set([...held, ...ahead])];
+  }
+
+  private nameUtxo(nameHash: string): Utxo {
+    const name = this.spendable(Chain.BITNAMES).find((u) => u.bitname?.kind.case === 'nameHash' && toHex(u.bitname.kind.value) === nameHash);
+    if (name === undefined) {
+      throw new Error('the name is not in this wallet');
+    }
+    return name;
+  }
+
   /** Scans the addresses of the wallet and starts to watch them. Call close when done. */
   static async open(options: BrowserWalletOptions): Promise<BrowserWallet> {
     await loadWalletCore();
@@ -441,7 +705,34 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   async truthcoinBalance(): Promise<WalletBalance> {
-    return this.chainBalance(Chain.TRUTHCOIN, await this.truthcoinMature());
+    const b = this.chainBalance(Chain.TRUTHCOIN, await this.truthcoinMature());
+    return { ...b, pendingSats: b.pendingSats + (await this.unsettledTradeChangeSats()) };
+  }
+
+  /** The least change of the own Truthcoin trades that no block settled. A trade has no outputs until its block. */
+  private async unsettledTradeChangeSats(): Promise<bigint> {
+    const local = new Map(
+      this.pending.filter((p) => p.chain === Chain.TRUTHCOIN).flatMap((p) => [...p.inputs].map((key) => [key, toHex(p.txid)] as const)),
+    );
+    const spenders = new Map<string, TruthcoinSpentCoin[]>();
+    for (const u of this.withLocalChange(Chain.TRUTHCOIN)) {
+      const txid = u.spentTxid.length > 0 ? toHex(u.spentTxid) : local.get(outputKey(Chain.TRUTHCOIN, u.txid, u.vout));
+      if (txid !== undefined) {
+        spenders.set(txid, [...(spenders.get(txid) ?? []), { address: this.ownAddress(u).value, valueSats: u.valueSats }]);
+      }
+    }
+    let sats = 0n;
+    for (const [txid, coins] of spenders) {
+      if (!this.tradeChanges.has(txid)) {
+        const { transactionJson } = await this.read.truthcoin.getTransaction({ txid });
+        if (transactionJson === 'null') {
+          continue;
+        }
+        this.tradeChanges.set(txid, truthcoinTradeChange(transactionJson, coins) ?? null);
+      }
+      sats += this.tradeChanges.get(txid) ?? 0n;
+    }
+    return sats;
   }
 
   async truthcoinSend(to: string, amountSats: bigint, feeRate = truthcoinFeeRate): Promise<string> {
@@ -474,10 +765,42 @@ export class BrowserWallet implements BrowserWalletApi {
       prevBlockHash: tradePrevBlockHash(this.chains.get(Chain.TRUTHCOIN)?.tip, Number(count)),
     };
     const txPowNonce = request.pow ? await (this.options.powNonce ?? workerPowNonce)(trade, request.pow) : undefined;
-    return this.signTruthcoin(
-      (seed, utxos) => truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index),
-      coins,
+    if (request.maxCostSats <= 0n) {
+      return this.signTruthcoin(
+        (seed, utxos) => truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index),
+        coins,
+      );
+    }
+    const change = this.firstUnused('truthcoin').value;
+    const buy = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
+      truthcoinBuy(seed, coins.coins, { ...trade, txPowNonce }, trader.index, truthcoinFeeRate, change),
     );
+    if ('coin' in buy) {
+      return this.broadcastTruthcoin(buy.trade, [coins.keys[buy.coin]]);
+    }
+    const split = await this.broadcastTruthcoin(buy.split, coins.keys);
+    return this.broadcastTruthcoin(buy.trade, [outputKey(Chain.TRUTHCOIN, fromHex(split), 0)]);
+  }
+
+  async truthcoinBuyMinerFeeSats(request: TruthcoinTradeRequest): Promise<bigint> {
+    const { coins } = await this.truthcoinCoins();
+    const trade: TruthcoinTrade = {
+      marketId: fromHex(request.marketId),
+      legs: [{ outcomeIndex: request.outcomeIndex, shares: request.shares }],
+      trader: new Uint8Array(20),
+      maxCost: request.maxCostSats,
+      prevBlockHash: new Uint8Array(32),
+      txPowNonce: request.pow ? 0n : undefined,
+    };
+    try {
+      const fees = truthcoinBuyFees(coins, trade, truthcoinFeeRate);
+      return fees.tradeFeeSats + fees.splitFeeSats;
+    } catch (err) {
+      if (err instanceof InsufficientFunds) {
+        return err.neededSats - request.maxCostSats;
+      }
+      throw err;
+    }
   }
 
   async truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed> {
@@ -552,17 +875,36 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   async previewL1(request: L1SendRequest): Promise<L1SendPreview> {
-    const { preview } = this.buildRequest(request);
-    return {
-      feeSats: preview.feeSats,
-      vsize: preview.vsize,
-      inputs: preview.inputs.map((i) => ({ txid: txidHex(Chain.L1, i.txid), vout: i.vout, valueSats: i.valueSats })),
-      outputs: preview.outputs.map((o) => ({ address: o.address, valueSats: o.valueSats, change: o.change })),
-    };
+    return sendPreview(this.buildRequest(request));
   }
 
   async sendL1(request: L1SendRequest): Promise<string> {
     return this.signAndBroadcast(this.buildRequest(request));
+  }
+
+  async previewL1Data(data: L1Data, fee: L1Fee): Promise<L1SendPreview> {
+    return sendPreview(this.buildData(this.l1Coins(), draftBytes(data), fee));
+  }
+
+  async sendL1Data(data: L1Data, fee: L1Fee): Promise<string> {
+    const draft = this.buildData(this.l1Coins(), draftBytes(data), fee);
+    if (data.kind === 'bytes') {
+      return this.signAndBroadcast(draft);
+    }
+    // The signature does not change the size, so the signed send spends the coins of the draft.
+    const chosen = new Set(draft.preview.inputs.map((i) => `${toHex(i.txid)}:${i.vout}`));
+    const coins = this.l1Coins().filter((c) => chosen.has(`${toHex(c.txid)}:${c.vout}`));
+    const prev = await this.prevTxs(draft);
+    const { built, raw } = await this.options.seeds.withSeed(this.wallet.id, (seed) => {
+      const signed = encodeComment(data.parent, coinNewsSignComment(seed, data.parent, data.tlvs), data.tlvs);
+      const built = this.buildData(coins, signed, fee);
+      return { built, raw: signL1(built.psbt, seed, prev) };
+    });
+    return this.broadcastL1(built, raw);
+  }
+
+  private buildData(coins: L1Utxo[], bytes: Uint8Array, fee: L1Fee): L1Built {
+    return buildL1Data(this.wallet.viewBytes, coins, bytes, fee, this.firstUnused('change').index);
   }
 
   async deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]> {
@@ -612,7 +954,7 @@ export class BrowserWallet implements BrowserWalletApi {
     return this.chainBalance(c, c === Chain.THUNDER ? await this.thunderMature() : () => true);
   }
 
-  private chainBalance(c: Chain, mature: (u: Utxo) => boolean): WalletBalance {
+  private chainBalance(c: Chain, mature: (u: Utxo) => boolean, held: (u: Utxo) => boolean = () => false): WalletBalance {
     const spent = this.locallySpent(c);
     const own = new Set([
       ...(this.chains.get(c)?.utxos ?? []).filter((u) => u.spentTxid.length > 0).map((u) => toHex(u.spentTxid)),
@@ -622,7 +964,7 @@ export class BrowserWallet implements BrowserWalletApi {
     let pendingSats = 0n;
     let maturingSats = 0n;
     for (const u of this.withLocalChange(c)) {
-      if (u.spentTxid.length > 0 || u.swapId.length > 0 || spent.has(outputKey(c, u.txid, u.vout))) {
+      if (u.spentTxid.length > 0 || u.swapId.length > 0 || held(u) || spent.has(outputKey(c, u.txid, u.vout))) {
         continue;
       }
       if (!mature(u)) {
@@ -782,7 +1124,14 @@ export class BrowserWallet implements BrowserWalletApi {
       return;
     }
     const fixed = this.viewAddresses(branch);
-    const text = branch === 'truthcoin' ? truthcoinAddressText : branch === 'coinshift' ? coinshiftAddressText : thunderAddressText;
+    const text =
+      branch === 'truthcoin'
+        ? truthcoinAddressText
+        : branch === 'coinshift'
+          ? coinshiftAddressText
+          : branch === 'bitnames'
+            ? bitnamesAddressText
+            : thunderAddressText;
     const made: WalletAddress[] =
       fixed !== undefined
         ? fixed.slice(start, count).map((value, i) => ({ branch, index: start + i, value, text: text(value) }))
@@ -807,6 +1156,8 @@ export class BrowserWallet implements BrowserWalletApi {
         return this.wallet.view.truthcoinAddresses;
       case 'coinshift':
         return this.wallet.view.coinshiftAddresses;
+      case 'bitnames':
+        return this.wallet.view.bitnamesAddresses;
       default:
         return undefined;
     }
@@ -888,7 +1239,12 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private dropSeenSends(): void {
-    this.pending = this.pending.filter((p) => !serverKnows(p, this.chains.get(p.chain)));
+    let count: number;
+    do {
+      count = this.pending.length;
+      const local = localOutputs(this.pending);
+      this.pending = this.pending.filter((p) => !serverKnows(p, this.chains.get(p.chain), local));
+    } while (this.pending.length !== count);
   }
 
   private locallySpent(chain: Chain): Set<string> {
@@ -1013,11 +1369,24 @@ export class BrowserWallet implements BrowserWalletApi {
     return { coins, keys };
   }
 
-  /** Whether Thunder lets the next block spend a Thunder output. Reads the heights of new deposits from the drivechain activity. */
+  /** Whether Thunder lets the next block spend a Thunder output. */
   private async thunderMature(): Promise<(u: Utxo) => boolean> {
-    await this.loadDepositHeights((this.chains.get(Chain.THUNDER)?.utxos ?? []).map(depositTxid));
-    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder'), depositHeights: this.depositHeights };
+    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder') };
     return (u) => thunderOutputMature(u, heights);
+  }
+
+  /** Whether BitNames lets the next block spend a BitNames output. */
+  private async bitnamesMature(): Promise<(u: Utxo) => boolean> {
+    const heights = { l1Tip: this.tipHeight('l1'), bitnamesTip: this.chains.get(Chain.BITNAMES)?.tip?.height ?? 0 };
+    return (u) => bitnamesOutputMature(u, heights);
+  }
+
+  depositOutputs(chain: DepositChain): DepositOutput[] {
+    const c = chain === 'thunder' ? Chain.THUNDER : Chain.BITNAMES;
+    return this.spendable(c).flatMap((u) => {
+      const txid = c === Chain.THUNDER ? depositTxid(u) : bitnamesDepositTxid(u);
+      return txid === undefined ? [] : [{ txid, valueSats: u.valueSats, spendableL1Height: u.spendableL1Height }];
+    });
   }
 
   /** Reads the L1 heights of new deposits from the drivechain activity. */
@@ -1042,7 +1411,11 @@ export class BrowserWallet implements BrowserWalletApi {
     const mature = await this.truthcoinMature();
     const holds = new Set((this.options.revealHolds?.() ?? []).map((h) => `${toHex(h.sealTxid)}:${h.voterKeyIndex}`));
     const held = (u: Utxo) => holds.has(`${toHex(u.txid)}:${this.ownAddress(u).index}`);
-    const utxos = this.spendable(Chain.TRUTHCOIN).filter(mature).sort((a, b) =>
+    const spent = this.locallySpent(Chain.TRUTHCOIN);
+    const unspent = this.withLocalChange(Chain.TRUTHCOIN).filter(
+      (u) => u.spentTxid.length === 0 && !spent.has(outputKey(Chain.TRUTHCOIN, u.txid, u.vout)),
+    );
+    const utxos = unspent.filter(mature).sort((a, b) =>
       held(a) !== held(b) ? (held(a) ? 1 : -1) : a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0,
     );
     return {
@@ -1053,6 +1426,7 @@ export class BrowserWallet implements BrowserWalletApi {
           address: a.value,
           valueSats: u.valueSats,
           keyIndex: a.index,
+          held: held(u),
           withdrawal: u.withdrawal && {
             mainchainAddress: u.withdrawal.mainchainAddress,
             mainchainFeeSats: u.withdrawal.mainchainFeeSats,
@@ -1117,6 +1491,50 @@ export class BrowserWallet implements BrowserWalletApi {
     await this.scan();
     this.reopening = true;
     this.abort?.abort();
+  }
+
+  /** Adds the BitNames addresses to the wallet at its first BitNames receive, then watches them. */
+  private async ensureBitnames(): Promise<void> {
+    if (this.wallet.view.bitnamesAddresses.length > 0) {
+      return;
+    }
+    this.wallet = await this.options.seeds.addBitnamesAddresses(this.wallet.id);
+    await this.scan();
+    this.reopening = true;
+    this.abort?.abort();
+  }
+
+  /** True for a BitNames output that is no value coin: a name, a reservation, a withdrawal, or the change of an open claim. */
+  private bitnamesHeld(u: Utxo): boolean {
+    if (u.bitname !== undefined || u.withdrawal !== undefined) {
+      return true;
+    }
+    const txid = toHex(u.txid);
+    return !this.released.has(txid) && this.claimStore.list().some((c) => c.reservationTxid === txid);
+  }
+
+  /** The largest mature BitNames value coins in a block until they pay `neededSats`. The node refuses to spend a mempool output. */
+  private async bitnamesCoins(neededSats: bigint): Promise<{ coins: BitNamesUtxo[]; keys: string[] }> {
+    const mature = await this.bitnamesMature();
+    const utxos = this.spendable(Chain.BITNAMES)
+      .filter((u) => u.height !== undefined && !this.bitnamesHeld(u) && mature(u))
+      .sort((a, b) => (a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0));
+    const coins: BitNamesUtxo[] = [];
+    const keys: string[] = [];
+    let total = 0n;
+    for (const u of utxos) {
+      if (total >= neededSats) {
+        break;
+      }
+      const a = this.ownAddress(u);
+      coins.push({ outpoint: bitnamesOutPoint(u), address: a.value, valueSats: u.valueSats, keyIndex: a.index });
+      keys.push(outputKey(Chain.BITNAMES, u.txid, u.vout));
+      total += u.valueSats;
+    }
+    if (total < neededSats) {
+      throw new InsufficientFunds(neededSats, total);
+    }
+    return { coins, keys };
   }
 
   /** The largest Coinshift coins that no swap locks, until they pay `neededSats`. */
@@ -1281,9 +1699,18 @@ export class BrowserWallet implements BrowserWalletApi {
 
   /** Gets the raw previous transactions, asks the passkey, signs, drops the seed, then broadcasts. */
   private async signAndBroadcast(built: L1Built): Promise<string> {
-    const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
-    const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
+    const prev = await this.prevTxs(built);
     const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
+    return this.broadcastL1(built, raw);
+  }
+
+  /** The raw previous transaction of each input of built. */
+  private async prevTxs(built: L1Built): Promise<Uint8Array[]> {
+    const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
+    return (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
+  }
+
+  private broadcastL1(built: L1Built, raw: Uint8Array): Promise<string> {
     const owned = built.preview.outputs.flatMap((o, vout) =>
       this.byKey.has(addressKey(Chain.L1, o.scriptPubkey)) ? [{ vout, valueSats: o.valueSats, address: o.scriptPubkey }] : [],
     );
@@ -1325,6 +1752,7 @@ export class BrowserWallet implements BrowserWalletApi {
           thunderOutpoint: chain === Chain.THUNDER ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
           truthcoinOutpoint: chain === Chain.TRUTHCOIN ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
           coinshiftOutpoint: chain === Chain.COINSHIFT ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
+          bitnamesOutpoint: chain === Chain.BITNAMES ? { kind: { case: 'regular', value: { txid, vout: o.vout } } } : undefined,
         }),
       ),
       tx: {
@@ -1335,7 +1763,7 @@ export class BrowserWallet implements BrowserWalletApi {
         confirmed: false,
       },
     };
-    if (!serverKnows(send, state)) {
+    if (!serverKnows(send, state, localOutputs(this.pending))) {
       this.pending.push(send);
     }
     this.notify();

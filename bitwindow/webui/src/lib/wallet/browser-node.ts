@@ -10,8 +10,10 @@ import {
   type Transport,
 } from '@connectrpc/connect';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
+import { BitnamesService } from '@/gen/bitnames/v1/bitnames_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
+import { MiscService } from '@/gen/misc/v1/misc_pb';
 import {
   type BinaryStatusMsgSchema,
   BinaryType,
@@ -36,11 +38,12 @@ import {
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
-import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
 import { nodeSwaps } from '@/lib/wallet/browser-coinshift';
+import { newsNode } from '@/lib/wallet/browser-news';
+import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
 import { calculateMerkleTree, convert } from '@/lib/wallet/browser-utils';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
-import { decodeRawTransaction } from '@/lib/wallet/decode';
+import { decodeRawTransaction, type OutputOwner } from '@/lib/wallet/decode';
 import type { PublicSession } from '@/lib/wallet/public-session';
 import type { BrowserWalletApi, ChainId, L1SendRequest, WalletUtxo } from '@/lib/wallet/types';
 import { loadWalletCore, mnemonicFromEntropy, mnemonicValidate } from '@/lib/wallet-core';
@@ -120,6 +123,7 @@ export const browserNodeMethods = {
     'claimSwap',
     'cancelSwap',
   ]),
+  bitnames: served(BitnamesService, ['getBalance', 'getNewAddress', 'transfer', 'withdraw']),
   bitwindowd: served(BitwindowdService, [
     'listTransactionNotes',
     'setTransactionNote',
@@ -132,6 +136,7 @@ export const browserNodeMethods = {
   wallet: served(WalletService, ['getUTXOMetadata', 'setUTXOMetadata', 'getCoinSelectionStrategy', 'setCoinSelectionStrategy']),
   utils: served(UtilsService, ['calculateMerkleTree', 'convert']),
   bitcoin: served(BitcoinService, ['estimateSmartFee']),
+  misc: served(MiscService, ['broadcastNews', 'commentNews', 'reactNews', 'estimateNewsFee']),
 } as const;
 
 type Served = typeof browserNodeMethods;
@@ -366,11 +371,17 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       getNodeMode: () => ({ mode: NodeMode.LIGHT, lightModeAvailable: true, remoteEnforcerAvailable: true }),
       decodeTransaction: async (req) => {
         const input = req.input.trim();
+        const owner = async (): Promise<OutputOwner> => {
+          await loadWalletCore();
+          const state = session.snapshot();
+          const own = state.status === 'open' ? state.wallet.l1Addresses().map((a) => [a.address, a.change] as const) : [];
+          return { network: await session.walletNetwork(), own: new Map(own) };
+        };
         if (/^[0-9a-fA-F]{64}$/.test(input)) {
-          return decodeRawTransaction(await session.rawTransaction(input), DecodedForm.TXID);
+          return decodeRawTransaction(await session.rawTransaction(input), DecodedForm.TXID, await owner());
         }
         if (/^([0-9a-fA-F]{2})+$/.test(input)) {
-          return decodeRawTransaction(input);
+          return decodeRawTransaction(input, DecodedForm.RAW_TX, await owner());
         }
         return unsupported('a PSBT');
       },
@@ -633,15 +644,17 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             yield { heartbeat: true };
             continue;
           }
-          const [thunder, truthcoin, coinshift] = await Promise.all([
+          const [thunder, truthcoin, coinshift, bitnames] = await Promise.all([
             readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal })),
             readError(() => session.read.truthcoin.getBlockCount({}, { signal: ctx.signal })),
             readError(() => session.read.coinshift.getBlockCount({}, { signal: ctx.signal })),
+            readError(() => session.read.bitnames.getBlockCount({}, { signal: ctx.signal })),
           ]);
           const reads = new Map([
             ['thunder', thunder],
             ['truthcoin', truthcoin],
             ['coinshift', coinshift],
+            ['bitnames', bitnames],
           ]);
           yield { binaries: serverBinaries(frame.status, titles, reads) };
         }
@@ -652,7 +665,9 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             ? await wallet().truthcoinBalance()
             : req.sidechain === BinaryType.COINSHIFT
               ? await wallet().coinshift.balance()
-              : await balanceSats(wallet(), 'thunder');
+              : req.sidechain === BinaryType.BITNAMES
+                ? await wallet().bitnames.balance()
+                : await balanceSats(wallet(), 'thunder');
         return { confirmedSats: b.confirmedSats, pendingSats: b.pendingSats > 0n ? b.pendingSats : 0n };
       },
       getBallotAutoReveal: () => {
@@ -715,6 +730,19 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       setSwapPayment: () => ({}),
       claimSwap: async (req) => ({ txid: await wallet().coinshift.claimSwap(req.swapId, req.l1Txid, req.claimerAddress) }),
       cancelSwap: async (req) => ({ txid: await wallet().coinshift.cancelSwap(req.swapId, sideFeeSats) }),
+    },
+    bitnames: {
+      getBalance: async () => {
+        const b = await wallet().bitnames.balance();
+        return { availableSats: b.confirmedSats, totalSats: b.confirmedSats + b.pendingSats };
+      },
+      getNewAddress: async () => ({ address: await wallet().bitnames.receiveAddress() }),
+      transfer: async (req) => ({
+        txid: await wallet().bitnames.send(req.address, req.amountSats, req.feeSats === 0n ? sideFeeSats : req.feeSats),
+      }),
+      withdraw: async (req) => ({
+        txid: await wallet().bitnames.withdraw(req.address, req.amountSats, req.sideFeeSats, req.mainFeeSats),
+      }),
     },
     bitwindowd: {
       listTransactionNotes: (req) => {
@@ -824,6 +852,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
           : { errors: ['the server has no fee estimates'] };
       },
     },
+    misc: newsNode(wallet, () => session.read.misc),
   };
 }
 
@@ -835,10 +864,12 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(ThunderService, impl.thunder);
     router.service(TruthcoinService, impl.truthcoin);
     router.service(CoinShiftService, impl.coinshift);
+    router.service(BitnamesService, impl.bitnames);
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
     router.service(UtilsService, impl.utils);
     router.service(BitcoinService, impl.bitcoin);
+    router.service(MiscService, impl.misc);
   };
 }
 

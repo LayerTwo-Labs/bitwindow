@@ -23,6 +23,7 @@ const entry = (slot: number | null): ActivityEntry => ({
   timestamp: false,
   tx: null,
   move: null,
+  bitnames: null,
 });
 
 function view(e: ActivityEntry) {
@@ -44,5 +45,18 @@ describe('ActivityRow', () => {
     const { container } = view(entry(null));
     expect(container.querySelector('.text-tint-thunder\\!')).toBeNull();
     expect(container.querySelector('.bg-accent')).not.toBeNull();
+  });
+
+  it('draws a lost BitNames claim with the negative circle', () => {
+    const { container } = view({
+      ...entry(null),
+      title: 'carol is taken',
+      state: 'Claim lost',
+      pending: false,
+      bitnames: { kind: 'claim', nameHash: 'ab'.repeat(32), state: 'lost' },
+    });
+    expect(screen.getByText('carol is taken')).toBeTruthy();
+    expect(screen.getByText('Claim lost')).toBeTruthy();
+    expect(container.querySelector('.bg-negative')).not.toBeNull();
   });
 });

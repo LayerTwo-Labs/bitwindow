@@ -5,10 +5,10 @@ use bitcoin::{
     consensus::serialize, hashes::Hash as _, transaction::Version,
 };
 use bitwindow_wallet_core::{
-    build_deposit, build_l1_send, l1_addresses, mnemonic_generate, mnemonic_validate,
-    parse_thunder_address, proto::WalletSeed, sign_l1, sign_message, thunder_deposit_address,
-    thunder_transfer, truthcoin_addresses, truthcoin_trade_quote, truthcoin_transfer,
-    wallet_view_from_seed,
+    bitnames_addresses, bitnames_claim, bitnames_update, build_deposit, build_l1_send,
+    l1_addresses, mnemonic_generate, mnemonic_validate, parse_thunder_address, proto::WalletSeed,
+    sign_l1, sign_message, thunder_deposit_address, thunder_transfer, truthcoin_addresses,
+    truthcoin_trade_quote, truthcoin_transfer, wallet_view_from_seed,
 };
 use js_sys::{Array, BigInt, Object, Reflect, Uint8Array};
 use prost::Message as _;
@@ -209,4 +209,67 @@ fn truthcoin_transfer_signs() {
     .into();
     let quote = truthcoin_trade_quote(vec![0, 0], 7.0, 0.005, legs).unwrap();
     assert!(get(&quote, "netCostSats").is_bigint());
+}
+
+#[wasm_bindgen_test]
+fn bitnames_claim_and_update_sign() {
+    let addresses: Array = bitnames_addresses(&seed(), 0, 2).unwrap().unchecked_into();
+    let address = Uint8Array::new(&addresses.get(0)).to_vec();
+    let utxo = |vout: u32| {
+        object(&[
+            (
+                "outpoint",
+                object(&[(
+                    "regular",
+                    object(&[("txid", bytes(&[1; 32])), ("vout", JsValue::from(vout))]),
+                )]),
+            ),
+            ("address", bytes(&address)),
+            ("valueSats", sats(6_000)),
+            ("keyIndex", JsValue::from(0)),
+        ])
+    };
+    let claim = object(&[
+        ("name", JsValue::from_str("dave")),
+        ("keyIndex", JsValue::from(0)),
+        ("feeSats", sats(1_000)),
+    ]);
+    let claimed = bitnames_claim(&seed(), Array::of1(&utxo(0)).into(), claim).unwrap();
+    let txid = Uint8Array::new(&get(&claimed, "reservationTxid")).to_vec();
+    let registration = Uint8Array::new(&get(&claimed, "registration")).to_vec();
+    let json: serde_json::Value = serde_json::from_slice(&registration).unwrap();
+    let hex: String = txid.iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(
+        json["transaction"]["inputs"][0]["Regular"]["txid"],
+        hex.as_str()
+    );
+
+    let name_utxo = object(&[
+        (
+            "outpoint",
+            object(&[(
+                "regular",
+                object(&[("txid", bytes(&[2; 32])), ("vout", JsValue::from(1))]),
+            )]),
+        ),
+        ("address", bytes(&address)),
+        ("keyIndex", JsValue::from(0)),
+    ]);
+    let data = object(&[
+        ("paymailFeeSats", object(&[("set", sats(1_500))])),
+        ("commitment", JsValue::from_str("delete")),
+    ]);
+    let tx = bitnames_update(
+        &seed(),
+        name_utxo,
+        Array::of1(&utxo(3)).into(),
+        data,
+        310,
+        &address,
+    )
+    .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&tx).unwrap();
+    let updates = &json["transaction"]["data"]["BitNameUpdate"];
+    assert_eq!(updates["paymail_fee_sats"]["Set"], 1_500);
+    assert_eq!(updates["socket_addr_v4"], "Retain");
 }

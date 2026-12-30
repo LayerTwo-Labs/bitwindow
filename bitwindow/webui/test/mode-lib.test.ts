@@ -35,20 +35,21 @@ describe('parseMode', () => {
 });
 
 describe('slotInMode', () => {
-  it('keeps only the Thunder slot in public mode, and every slot in node mode', () => {
+  it('keeps only the slots of the browser wallet in public mode, and every slot in node mode', () => {
     expect(slotInMode(9, 'public')).toBe(true);
-    expect(slotInMode(2, 'public')).toBe(false);
+    expect(slotInMode(2, 'public')).toBe(true);
+    expect(slotInMode(4, 'public')).toBe(false);
     expect(slotInMode(77, 'public')).toBe(false);
     expect(slotInMode(2, 'node')).toBe(true);
   });
 });
 
 describe('paymentInMode', () => {
-  it('builds fee bumps and news posts only in node mode', () => {
-    for (const payment of ['feeBump', 'news'] as const) {
-      expect(paymentInMode(payment, 'node')).toBe(true);
-      expect(paymentInMode(payment, 'public')).toBe(false);
-    }
+  it('builds fee bumps only in node mode, and news posts in both modes', () => {
+    expect(paymentInMode('feeBump', 'node')).toBe(true);
+    expect(paymentInMode('feeBump', 'public')).toBe(false);
+    expect(paymentInMode('news', 'node')).toBe(true);
+    expect(paymentInMode('news', 'public')).toBe(true);
   });
 });
 

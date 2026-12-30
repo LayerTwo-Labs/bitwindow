@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Panel } from '@/components/modern/page';
 import { Button, SwitchRow } from '@/components/modern/parts';
+import { cx } from '@/components/ui';
 import type { EstimateNewsFeeResponse } from '@/gen/misc/v1/misc_pb';
+import { walletAvatarBackground } from '@/lib/wallet-gradient';
 
 export type FeeQuote = { pending: boolean; estimate: EstimateNewsFeeResponse | null; error: string | null };
 
@@ -83,5 +85,32 @@ export function StoryLinkWarning({ link, onClose }: { link: URL; onClose: () => 
         <SwitchRow title="Do Not Warn Me Again" value={off} onChange={setOff} />
       </div>
     </Panel>
+  );
+}
+
+/** The first letter of a topic in a grey circle. Pending fills it with the accent colour. */
+export function TopicLetter({ topic, pending = false }: { topic: string; pending?: boolean }) {
+  return (
+    <span
+      className={cx(
+        'flex size-9 shrink-0 items-center justify-center rounded-full text-[15px] leading-[20px] font-medium',
+        pending ? 'bg-accent text-white' : 'bg-canvas text-ink',
+      )}
+    >
+      {topic.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/** A round wallet-avatar gradient that seed always gives, with an optional letter. */
+export function SeedAvatar({ seed, letter, size = 32 }: { seed: string; letter?: string; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: size, height: size, backgroundImage: walletAvatarBackground('', seed, size) }}
+      className="flex shrink-0 items-center justify-center rounded-full text-[14px] font-medium text-white"
+    >
+      {letter}
+    </span>
   );
 }

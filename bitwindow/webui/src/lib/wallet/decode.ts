@@ -2,6 +2,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf';
 import { DecodedForm, type DecodeTransactionResponseSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { sha256 } from '@/lib/sha256';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
+import { l1OutputScript, type WalletNetwork } from '@/lib/wallet-core';
 
 export type DecodedTransaction = MessageInitShape<typeof DecodeTransactionResponseSchema>;
 
@@ -42,8 +43,17 @@ class Reader {
 
 const reversedHex = (bytes: Uint8Array) => toHex(bytes.slice().reverse());
 
-/** Decodes a raw L1 transaction in hex with no node. Input values and addresses stay unknown. */
-export function decodeRawTransaction(hex: string, form: DecodedForm = DecodedForm.RAW_TX): DecodedTransaction {
+/** The network of output addresses, and each wallet address mapped to true for change. */
+export interface OutputOwner {
+  network: WalletNetwork;
+  own: ReadonlyMap<string, boolean>;
+}
+
+/**
+ * Decodes a raw L1 transaction in hex with no node. Input values and addresses stay unknown.
+ * `owner` adds the address, script type and owner of each output.
+ */
+export function decodeRawTransaction(hex: string, form: DecodedForm = DecodedForm.RAW_TX, owner?: OutputOwner): DecodedTransaction {
   const raw = hex.trim();
   const bytes = fromHex(raw);
   const r = new Reader(bytes);
@@ -67,7 +77,14 @@ export function decodeRawTransaction(hex: string, form: DecodedForm = DecodedFor
   });
   const outputs = Array.from({ length: r.varint() }, (_, index) => {
     const valueSats = r.le(8);
-    return { index, valueSats, scriptPubkeyHex: toHex(r.script()) };
+    const script = r.script();
+    const out = { index, valueSats, scriptPubkeyHex: toHex(script) };
+    if (owner === undefined) {
+      return out;
+    }
+    const { address = '', scriptType } = l1OutputScript(script, owner.network);
+    const change = owner.own.get(address);
+    return { ...out, address, scriptType, isMine: change !== undefined, isChange: change === true };
   });
   const bodyEnd = r.pos;
   if (segwit) {
@@ -96,3 +113,4 @@ export function decodeRawTransaction(hex: string, form: DecodedForm = DecodedFor
     raw,
   };
 }
+

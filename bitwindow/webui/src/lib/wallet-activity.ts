@@ -1,6 +1,7 @@
 import type { ReceiptStep } from '@/components/modern/receipt';
 import { receiptTime } from '@/components/modern/receipt';
 import { type ActivityItem, activityGroup, activityTime, csvTime, leavesWallet } from '@/lib/activity';
+import type { ClaimState } from '@/lib/bitnames';
 import { confirmationsText } from '@/lib/format';
 import { inPeriod, isImmature, type L1Tx, type Period, txStatus } from '@/lib/l1';
 import { moveState } from '@/lib/moves';
@@ -40,7 +41,15 @@ export type ActivityEntry = {
   tx: L1Tx | null;
   /** The deposit or the withdrawal, or null. */
   move: ActivityItem | null;
+  /** The BitNames claim or chat message, or null. */
+  bitnames: BitNamesActivity | null;
 };
+
+/** What a BitNames row of the Activity shows: a claim of a nickname, a chat message, or an L1 payment to a nickname. */
+export type BitNamesActivity =
+  | { kind: 'claim'; nameHash: string; state: ClaimState['kind'] }
+  | { kind: 'message'; peer: string }
+  | { kind: 'payment' };
 
 /** The withdrawals of moves that are on their way to the L1 wallet. */
 export function withdrawalsOnTheWayIn(moves: ActivityItem[]): ActivityItem[] {
@@ -85,7 +94,7 @@ function txState(tx: L1Tx): string | null {
   if (tx.confirmations > 0) {
     return null;
   }
-  return tx.bmmSlot !== null ? `BMM bid · Slot ${tx.bmmSlot}` : confirmationsText(0);
+  return tx.bmmSlot !== null ? `BMM bid · Slot ${tx.bmmSlot}` : 'Waiting for confirmation';
 }
 
 /**
@@ -114,6 +123,7 @@ export function l1Entries(
     timestamp: false,
     tx: null,
     move: m,
+    bitnames: null,
   }));
   for (const wtx of txs) {
     const tx = history.get(wtx.txid);
@@ -151,6 +161,7 @@ export function l1Entries(
       timestamp: stamp,
       tx,
       move: deposit,
+      bitnames: null,
     });
   }
   return out;

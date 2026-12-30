@@ -5,13 +5,16 @@ import { AuthService, type Session } from '@/gen/web/v1/auth_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { type VaultKey, VaultService, type Wallet as WalletRow } from '@/gen/web/v1/vault_pb';
 import { WalletKind, WalletSeedSchema, type WalletView, WalletViewSchema } from '@/gen/web/v1/wallet_data_pb';
+import { vaultClaims, vaultSent } from '@/lib/wallet/browser-bitnames';
 import { BrowserWallet } from '@/lib/wallet/browser-wallet';
 import { equalBytes, own, toBase64Url, wipe } from '@/lib/wallet/bytes';
 import {
   aad,
+  type ChatKeyStore,
   type DeviceKeyStore,
   deriveKek,
   importKey,
+  indexedDbChatKeys,
   indexedDbDeviceKeys,
   newDeviceKey,
   open,
@@ -21,6 +24,10 @@ import {
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf, type SignInMode } from '@/lib/wallet/webauthn';
 import {
+  type BitNamesSigningKey,
+  bitnamesAddresses,
+  bitnamesEncryptionSecrets,
+  bitnamesSigningKeys,
   coinshiftAddresses,
   loadWalletCore,
   mnemonicGenerate,
@@ -38,6 +45,10 @@ export interface VaultDeps {
   passkeys?: Passkeys;
   /** Default: IndexedDB. */
   deviceKeys?: DeviceKeyStore;
+  /** Default: IndexedDB. */
+  chatKeys?: ChatKeyStore;
+  /** Unix milliseconds. Default: Date.now. */
+  now?: () => number;
   /** The WebAuthn relying party id of the server. Unset means the page domain. */
   rpId?: string;
 }
@@ -70,13 +81,30 @@ export interface SeedSource {
   addTruthcoinAddresses(walletId: string): Promise<VaultWallet>;
   /** Asks the passkey and adds the Coinshift addresses to the view of a wallet. */
   addCoinshiftAddresses(walletId: string): Promise<VaultWallet>;
+  /** Asks the passkey and adds the BitNames addresses and message decrypt keys to the view of a wallet. */
+  addBitnamesAddresses(walletId: string): Promise<VaultWallet>;
+  /**
+   * Gives the BitNames signing keys of `need` to `use`. It asks the passkey only when this device holds no keys of the
+   * wallet that cover `need` and are younger than 24 hours. A prompt derives the keys of `need` and `derive`.
+   */
+  withChatKeys<T>(
+    walletId: string,
+    keys: { need: number[]; derive: number[] },
+    use: (signingKeys: BitNamesSigningKey[]) => T | Promise<T>,
+  ): Promise<T>;
 }
+
+/** How long chat signing keys stay on the device after the passkey prompt. */
+export const chatKeyLifetimeMs = 24 * 60 * 60 * 1000;
 
 /** The Truthcoin addresses that a wallet view holds, from key index 0. */
 export const truthcoinAddressCount = 1000;
 
 /** The Coinshift addresses that a wallet view holds after its first Coinshift receive. */
 export const coinshiftAddressCount = 1000;
+
+/** The BitNames addresses that a wallet view holds after its first BitNames receive. */
+export const bitnamesAddressCount = 1000;
 
 export interface VaultUserData {
   id: string;
@@ -92,6 +120,29 @@ const vaultKeyAad = (credentialId: Uint8Array, kind: string) => aad('vault_keys'
 const walletAad = (walletId: string, kind: 'view' | 'seed') => aad('wallets', walletId, kind);
 const userDataAad = (id: string, kind: number) => aad('user_data', id, String(kind));
 const deviceAad = (accountId: string) => aad('sessions', accountId, viewKeyKind);
+const chatKeysAad = (walletId: string, expiresAt: number) => aad('chat_keys', walletId, String(expiresAt));
+
+const chatKeyBytes = 32;
+
+/** key index (u32 BE) || key (32), for each key. */
+function encodeChatKeys(keys: BitNamesSigningKey[]): Uint8Array {
+  const out = new Uint8Array(keys.length * (4 + chatKeyBytes));
+  const view = new DataView(out.buffer);
+  keys.forEach((k, i) => {
+    view.setUint32(i * (4 + chatKeyBytes), k.keyIndex);
+    out.set(k.key, i * (4 + chatKeyBytes) + 4);
+  });
+  return out;
+}
+
+function decodeChatKeys(raw: Uint8Array): BitNamesSigningKey[] {
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const keys: BitNamesSigningKey[] = [];
+  for (let at = 0; at + 4 + chatKeyBytes <= raw.length; at += 4 + chatKeyBytes) {
+    keys.push({ keyIndex: view.getUint32(at), key: raw.slice(at + 4, at + 4 + chatKeyBytes) });
+  }
+  return keys;
+}
 
 /** The `user_data.kind` of an item: its oneof field number. */
 export function userDataKind(item: UserDataItem): number {
@@ -117,6 +168,8 @@ interface Context {
   clients: Clients;
   passkeys: () => Passkeys;
   deviceKeys: DeviceKeyStore;
+  chatKeys: ChatKeyStore;
+  now: () => number;
 }
 
 function context(deps: VaultDeps): Context {
@@ -125,6 +178,8 @@ function context(deps: VaultDeps): Context {
     clients: clients(deps.transport),
     passkeys: () => deps.passkeys ?? browserPasskeys(),
     deviceKeys: deps.deviceKeys ?? indexedDbDeviceKeys(),
+    chatKeys: deps.chatKeys ?? indexedDbChatKeys(),
+    now: deps.now ?? Date.now,
   };
 }
 
@@ -302,6 +357,7 @@ class PasskeyVault implements Vault, SeedSource {
     const viewRaw = await open(deviceKey, session.deviceWrappedViewKey, deviceAad(session.accountId), 'sessions');
     const vault = new PasskeyVault(ctx, session.accountId, session.credentialId, await importKey(viewRaw));
     await vault.refresh();
+    await vault.deleteExpiredChatKeys();
     return vault;
   }
 
@@ -359,10 +415,13 @@ class PasskeyVault implements Vault, SeedSource {
             ? [{ sealTxid: item.value.sealTxid, voterKeyIndex: item.value.voterKeyIndex }]
             : [],
         ),
+      claims: vaultClaims(this, walletId),
+      sent: vaultSent(this, walletId),
     });
   }
 
   async deleteWallet(walletId: string): Promise<void> {
+    await this.ctx.chatKeys.delete(this.accountId, walletId);
     await this.ctx.clients.vault.deleteWallet({ id: walletId });
     await this.refresh();
   }
@@ -418,28 +477,108 @@ class PasskeyVault implements Vault, SeedSource {
     return this.addViewAddresses(walletId, 'coinshiftAddresses', (seed) => coinshiftAddresses(seed, 0, coinshiftAddressCount));
   }
 
+  async addBitnamesAddresses(walletId: string): Promise<VaultWallet> {
+    const view = this.wallet(walletId).view;
+    if (view.bitnamesAddresses.length > 0 && view.bitnamesMessageKeys.length > 0) {
+      return this.wallet(walletId);
+    }
+    await loadWalletCore();
+    const derived = await this.withSeed(walletId, (seed) => ({
+      addresses: bitnamesAddresses(seed, 0, bitnamesAddressCount),
+      messageKeys: bitnamesEncryptionSecrets(seed, 0, bitnamesAddressCount),
+    }));
+    view.bitnamesAddresses = derived.addresses;
+    view.bitnamesMessageKeys = derived.messageKeys;
+    return this.putView(walletId, view);
+  }
+
+  async withChatKeys<T>(
+    walletId: string,
+    keys: { need: number[]; derive: number[] },
+    use: (signingKeys: BitNamesSigningKey[]) => T | Promise<T>,
+  ): Promise<T> {
+    const deviceKey = await this.ctx.deviceKeys.get(this.accountId);
+    if (deviceKey === undefined) {
+      throw new Error('this device has no device key for the account');
+    }
+    let signingKeys = await this.storedChatKeys(walletId, deviceKey);
+    if (signingKeys === undefined || !keys.need.every((i) => signingKeys?.some((k) => k.keyIndex === i))) {
+      await loadWalletCore();
+      const indexes = [...new Set([...keys.need, ...keys.derive])];
+      signingKeys = await this.withSeed(walletId, (seed) => bitnamesSigningKeys(seed, indexes));
+      const expiresAt = this.ctx.now() + chatKeyLifetimeMs;
+      const raw = encodeChatKeys(signingKeys);
+      try {
+        const ciphertext = await seal(deviceKey, raw, chatKeysAad(walletId, expiresAt));
+        await this.ctx.chatKeys.put(this.accountId, walletId, { ciphertext, expiresAt });
+      } finally {
+        wipe(raw);
+      }
+    }
+    try {
+      return await use(signingKeys);
+    } finally {
+      for (const k of signingKeys) {
+        wipe(k.key);
+      }
+    }
+  }
+
+  private async deleteExpiredChatKeys(): Promise<void> {
+    for (const w of this.openWallets) {
+      const stored = await this.ctx.chatKeys.get(this.accountId, w.id);
+      if (stored !== undefined && stored.expiresAt <= this.ctx.now()) {
+        await this.ctx.chatKeys.delete(this.accountId, w.id);
+      }
+    }
+  }
+
+  /** The chat signing keys of a wallet on this device. It deletes expired keys. */
+  private async storedChatKeys(walletId: string, deviceKey: CryptoKey): Promise<BitNamesSigningKey[] | undefined> {
+    const stored = await this.ctx.chatKeys.get(this.accountId, walletId);
+    if (stored === undefined) {
+      return undefined;
+    }
+    if (stored.expiresAt <= this.ctx.now()) {
+      await this.ctx.chatKeys.delete(this.accountId, walletId);
+      return undefined;
+    }
+    const raw = await open(deviceKey, stored.ciphertext, chatKeysAad(walletId, stored.expiresAt), 'chat_keys');
+    try {
+      return decodeChatKeys(raw);
+    } finally {
+      wipe(raw);
+    }
+  }
+
   /** Derives the `field` addresses of a wallet view that has none, and stores the view. */
   private async addViewAddresses(
     walletId: string,
     field: 'truthcoinAddresses' | 'coinshiftAddresses',
     derive: (walletSeed: Uint8Array) => Uint8Array[],
   ): Promise<VaultWallet> {
-    const row = this.walletRows.find((w) => w.id === walletId);
-    if (row === undefined) {
-      throw new Error(`no wallet ${walletId} in the vault`);
-    }
     const view = this.wallet(walletId).view;
     if (view[field].length === 0) {
       await loadWalletCore();
       view[field] = await this.withSeed(walletId, derive);
-      await this.ctx.clients.vault.putWallet({
-        id: walletId,
-        position: row.position,
-        viewCiphertext: await seal(this.viewKey, toBinary(WalletViewSchema, view), walletAad(walletId, 'view')),
-        seedCiphertext: row.seedCiphertext,
-      });
-      await this.refresh();
+      return this.putView(walletId, view);
     }
+    return this.wallet(walletId);
+  }
+
+  /** Seals and stores the view of a wallet. */
+  private async putView(walletId: string, view: WalletView): Promise<VaultWallet> {
+    const row = this.walletRows.find((w) => w.id === walletId);
+    if (row === undefined) {
+      throw new Error(`no wallet ${walletId} in the vault`);
+    }
+    await this.ctx.clients.vault.putWallet({
+      id: walletId,
+      position: row.position,
+      viewCiphertext: await seal(this.viewKey, toBinary(WalletViewSchema, view), walletAad(walletId, 'view')),
+      seedCiphertext: row.seedCiphertext,
+    });
+    await this.refresh();
     return this.wallet(walletId);
   }
 
@@ -474,6 +613,7 @@ class PasskeyVault implements Vault, SeedSource {
 
   async signOut(): Promise<void> {
     await this.ctx.clients.auth.logout({});
+    await this.ctx.chatKeys.deleteAccount(this.accountId);
     await this.ctx.deviceKeys.delete(this.accountId);
   }
 

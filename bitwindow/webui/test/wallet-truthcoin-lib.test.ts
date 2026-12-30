@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { create } from '@bufbuild/protobuf';
 import { createClient } from '@connectrpc/connect';
@@ -8,7 +9,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
-import { indexedDbDeviceKeys } from '@/lib/wallet';
+import { buyLimitSats } from '@/lib/truthcoin';
+import { indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { autoReveal } from '@/lib/wallet/browser-truthcoin';
 import { truthcoinAddressText } from '@/lib/wallet/browser-wallet';
@@ -33,7 +35,7 @@ async function setup() {
   const auth = new FakeAuthenticator();
   const browser = server.browser();
   const session = new PublicSession({
-    vault: { transport: browser.transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()) },
+    vault: { transport: browser.transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()), chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()) },
     read: publicReadClient(browser.transport),
   });
   await session.createPasskey();
@@ -69,6 +71,16 @@ function fundTruthcoin(server: WebApiDouble, address: Uint8Array, sats: bigint, 
 async function rescan(session: PublicSession) {
   await session.switchWallet(session.open().walletId);
 }
+
+const binaryMarket = JSON.stringify({
+  beta: 1_000_000,
+  trading_fee_rate: 0.005,
+  outcomes: [
+    { outcome_index: 0, price: 0.5 },
+    { outcome_index: 1, price: 0.5 },
+  ],
+  tx_pow_difficulty: 0,
+});
 
 const signed = (raw: Uint8Array) => JSON.parse(new TextDecoder().decode(raw));
 const ballots = (server: WebApiDouble) =>
@@ -124,6 +136,100 @@ describe('browser Truthcoin wallet', () => {
     await expect(truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 10, maxCost: 2000n })).rejects.toThrow(
       '11 blocks old',
     );
+  });
+
+  it('places bet after bet from one coin before a block, each from the change of the split before it', async () => {
+    const { server, session, truthcoin, orchestrator, addresses } = await setup();
+    fundTruthcoin(server, addresses[1], 100_000n, 1);
+    await rescan(session);
+    server.truthcoin.markets.set(
+      marketId,
+      JSON.stringify({
+        beta: 1_000_000,
+        trading_fee_rate: 0.005,
+        outcomes: [
+          { outcome_index: 0, price: 0.5 },
+          { outcome_index: 1, price: 0.5 },
+        ],
+        tx_pow_difficulty: 0,
+      }),
+    );
+    const balance = () => orchestrator.getSidechainBalance({ sidechain: BinaryType.TRUTHCOIN });
+    const regular = (input: [{ Regular: { txid: string; vout: number } }, string]) => input[0].Regular;
+    const value = (tx: { outputs: { address: string; content: { Value: number } }[] }, vout: number) => BigInt(tx.outputs[vout].content.Value);
+
+    for (let bet = 0; bet < 3; bet++) {
+      await truthcoin.marketBuy({ marketId, outcomeIndex: bet % 2, sharesAmount: 1000, maxCost: 2000n });
+    }
+    const raws = server.broadcasts.slice(-6).map((b) => b.raw);
+    const sent = raws.map((raw) => signed(raw).transaction);
+    const txidOf = (raw: Uint8Array) => createHash('sha256').update(raw).digest('hex');
+    const splitTxids = [raws[0], raws[2], raws[4]].map(txidOf);
+    const tradeTxids = [raws[1], raws[3], raws[5]].map(txidOf);
+    const splits = [sent[0], sent[2], sent[4]];
+    const trades = [sent[1], sent[3], sent[5]];
+    for (const [i, trade] of trades.entries()) {
+      expect(trade.outputs).toEqual([]);
+      expect(trade.inputs).toHaveLength(1);
+      expect(regular(trade.inputs[0]).vout).toBe(0);
+      expect(value(splits[i], 0)).toBeGreaterThanOrEqual(2000n + 1000n);
+      if (i > 0) {
+        expect(splits[i].inputs).toHaveLength(1);
+        expect(regular(splits[i].inputs[0])).toEqual({ txid: splitTxids[i - 1], vout: 1 });
+      }
+    }
+    const change = value(splits[2], 1);
+    expect(await balance()).toMatchObject({ confirmedSats: change, pendingSats: 0n });
+
+    const coin = (address: Uint8Array, txid: string, vout: number, sats: bigint, spentBy?: string) =>
+      create(UtxoSchema, {
+        address: { chain: Chain.TRUTHCOIN, value: address },
+        txid: fromHex(txid),
+        vout,
+        valueSats: sats,
+        spentTxid: spentBy === undefined ? undefined : fromHex(spentBy),
+        truthcoinOutpoint: { kind: { case: 'regular', value: { txid: fromHex(txid), vout } } },
+      });
+    const [funded] = server.utxos;
+    funded.spentTxid = fromHex(splitTxids[0]);
+    const bytesOf = (text: string) => addresses.find((a) => truthcoinAddressText(a) === text) ?? new Uint8Array();
+    for (const [i, split] of splits.entries()) {
+      server.utxos.push(coin(bytesOf(split.outputs[0].address), splitTxids[i], 0, value(split, 0), tradeTxids[i]));
+      server.utxos.push(coin(bytesOf(split.outputs[1].address), splitTxids[i], 1, value(split, 1), splitTxids[i + 1]));
+    }
+    await rescan(session);
+    expect(await balance()).toMatchObject({ confirmedSats: change, pendingSats: 0n });
+  });
+
+  it('quotes the miner fees of the split and the trade that a buy signs', async () => {
+    const { server, session, truthcoin, addresses } = await setup();
+    fundTruthcoin(server, addresses[1], 100_000n, 1);
+    await rescan(session);
+    server.truthcoin.markets.set(marketId, binaryMarket);
+    const preview = JSON.parse((await truthcoin.marketBuyPreview({ marketId, outcomeIndex: 1, sharesAmount: 1000n })).resultJson);
+    const maxCost = BigInt(buyLimitSats(preview.cost_sats));
+    await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost });
+    const [split] = server.broadcasts.slice(-2).map((b) => signed(b.raw).transaction);
+    const [paid, change] = split.outputs.map((o: { content: { Value: number } }) => BigInt(o.content.Value));
+    const tradeFee = paid - maxCost;
+    expect(BigInt(preview.miner_fee_sats)).toBe(tradeFee + 100_000n - paid - change);
+    expect(BigInt(preview.miner_fee_sats)).toBeGreaterThan(tradeFee);
+  });
+
+  it('counts the change of a sell that spends the change of a local buy as pending', async () => {
+    const { server, session, truthcoin, orchestrator, addresses } = await setup();
+    fundTruthcoin(server, addresses[1], 100_000n, 1);
+    await rescan(session);
+    server.truthcoin.markets.set(marketId, binaryMarket);
+    await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost: 2000n });
+    const change = BigInt(signed(server.broadcasts.at(-2)?.raw ?? new Uint8Array()).transaction.outputs[1].content.Value);
+    await truthcoin.marketSell({ marketId, outcomeIndex: 1, sharesAmount: 500n, minProceeds: 100n, sellerAddress: truthcoinAddressText(addresses[1]) });
+    const sell = signed(server.broadcasts.at(-1)?.raw ?? new Uint8Array()).transaction;
+    expect(sell.inputs).toHaveLength(1);
+    const balance = await orchestrator.getSidechainBalance({ sidechain: BinaryType.TRUTHCOIN });
+    expect(balance.confirmedSats).toBe(0n);
+    expect(balance.pendingSats).toBeGreaterThan(change - 2000n);
+    expect(balance.pendingSats).toBeLessThanOrEqual(change + 100n);
   });
 
   it('writes the ballot salt to the vault before the broadcast, then reveals from the seal change with no prompt', async () => {
@@ -182,12 +288,17 @@ describe('browser Truthcoin wallet', () => {
         truthcoinOutpoint: { kind: { case: 'regular', value: { txid: sealTxid, vout: 0 } } },
       }),
     );
-    fundTruthcoin(server, addresses[2], 30_000n, 5);
+    fundTruthcoin(server, addresses[2], 300_000n, 5);
     await rescan(session);
 
     await truthcoin.transfer({ address: truthcoinAddressText(addresses[3]), amountSats: 10_000n });
     const send = signed(server.broadcasts.at(-1)?.raw ?? new Uint8Array()).transaction;
     expect(send.inputs.map((i: [{ Regular: { txid: string } }]) => i[0].Regular.txid)).toEqual([toHex(new Uint8Array(32).fill(5))]);
+
+    server.truthcoin.markets.set(marketId, binaryMarket);
+    await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost: BigInt(change) - 1000n });
+    const buy = signed(server.broadcasts.at(-1)?.raw ?? new Uint8Array()).transaction;
+    expect(buy.inputs.map((i: [{ Regular: { txid: string } }]) => i[0].Regular.txid)).not.toContain(txid);
 
     server.truthcoin.slotStatusJson = '{"current_period":43}';
     server.truthcoin.periods.set(42, JSON.stringify({ period_id: 42, status: 'Closed', decisions: [] }));

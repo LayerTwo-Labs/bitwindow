@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { type TruthcoinBallot as BallotRow, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
-import { parsePeriod, parseVotes } from '@/lib/truthcoin';
+import { buyLimitSats, parsePeriod, parseVotes } from '@/lib/truthcoin';
 import type { BrowserNodeImpl } from '@/lib/wallet/browser-node';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicSession } from '@/lib/wallet/public-session';
@@ -131,7 +131,15 @@ export function truthcoinNode(session: PublicSession): BrowserNodeImpl['truthcoi
     }),
     marketBuyPreview: async (req) => {
       const market = await quoteMarket(session, req.marketId);
-      return { resultJson: buyQuoteJson(quote(market, req.outcomeIndex, req.sharesAmount), market.beta, req.outcomeIndex) };
+      const q = quote(market, req.outcomeIndex, req.sharesAmount);
+      const minerFeeSats = await wallet().truthcoinBuyMinerFeeSats({
+        marketId: req.marketId,
+        outcomeIndex: req.outcomeIndex,
+        shares: req.sharesAmount,
+        maxCostSats: BigInt(buyLimitSats(Number(q.netCostSats))),
+        pow: market.pow,
+      });
+      return { resultJson: buyQuoteJson(q, market.beta, req.outcomeIndex, minerFeeSats) };
     },
     marketSellPreview: async (req) => {
       const market = await quoteMarket(session, req.marketId);

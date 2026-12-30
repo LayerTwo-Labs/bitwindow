@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { L1Tx } from '@/lib/l1';
 import type { WalletTx } from '@/lib/wallet/types';
 import {
+  entryDetail,
   filterEntries,
   groupEntries,
   l1Entries,
@@ -70,6 +71,12 @@ describe('l1Entries', () => {
       ['Deposited to Thunder', 'deposit', true],
       ['BMM Bid', 'sent', false],
     ]);
+  });
+
+  it('says a pending row waits for confirmation, and a confirmed row shows its time', () => {
+    const pending = l1Entries([wtx('p', -1000n, null)], new Map([['p', tx('p', { confirmations: 0 })]]), [], new Set());
+    expect(entryDetail(pending[0], now)).toBe('Waiting for confirmation');
+    expect(entryDetail(entries[0], now)).not.toContain('confirmation');
   });
 
   it('names a deposit by its sidechain, finds it by that name, and keeps its slot for the chain icon', () => {

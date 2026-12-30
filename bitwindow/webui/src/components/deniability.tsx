@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field, FieldButton, Fields } from '@/components/modern/field';
-import { ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
+import { DonePanel, ListCard, type MenuItem, Panel, ToolPage } from '@/components/modern/page';
 import {
   Amount,
   BigValue,
@@ -448,14 +448,9 @@ export function DenyPanel({
   };
 
   const stepPanel = (title: string, children: ReactNode) => (
-    <Panel
-      title={title}
-      onClose={onClose}
-      onBack={() => setStep(null)}
-      footer={<Button label="Done" onClick={() => setStep(null)} />}
-    >
+    <DonePanel title={title} onDone={() => setStep(null)}>
       <Fields>{children}</Fields>
-    </Panel>
+    </DonePanel>
   );
   const numberField = (label: string, key: keyof DenialFields) => (
     <Field label={label} value={fields[key]} onChange={set(key)} placeholder="0" inputMode="numeric" />

@@ -8,7 +8,10 @@ import {
   noStoriesText,
   parseTopicLine,
   refusedLineTexts,
+  splitHeadline,
   storyBody,
+  storyLine,
+  storyText,
   topicError,
 } from '@/lib/news';
 
@@ -73,6 +76,57 @@ describe('stories', () => {
     const news = [create(CoinNewsSchema, { topic: 'a1a1a1a1', outdated: true })];
     expect(noStoriesText(news, [topic('a1a1a1a1', 'US Weekly')], ['a1a1a1a1'], true)).toBe(
       'No stories in the last 7 days. 1 older story is outdated.',
+    );
+  });
+});
+
+describe('splitHeadline', () => {
+  it('ends the headline after the first sentence', () => {
+    expect(splitHeadline('How do I deposit? Whenever I try it fails. Help.')).toEqual({
+      headline: 'How do I deposit?',
+      body: 'Whenever I try it fails. Help.',
+    });
+  });
+
+  it('keeps a point inside a number in the headline', () => {
+    expect(splitHeadline('Fees fall to 1.5 sat/vB. More later')).toEqual({ headline: 'Fees fall to 1.5 sat/vB.', body: 'More later' });
+  });
+
+  it('makes all the text the headline when no sentence ends', () => {
+    expect(splitHeadline('Tokyo exchange adds ECX deposits')).toEqual({ headline: 'Tokyo exchange adds ECX deposits', body: '' });
+  });
+});
+
+describe('storyText', () => {
+  it('joins a headline cut at 64 bytes to its content', () => {
+    const typed = 'How do i actually deposit to sidechains on signet ? Whenever i try there is no option.';
+    const headline = typed.slice(0, headlineEnd(typed));
+    expect(storyText({ headline, content: storyBody(typed), url: '' })).toBe(typed);
+  });
+
+  it('puts the line break back after a headline that ended at a line break', () => {
+    const typed = 'Headline\nThe body';
+    expect(storyText({ headline: 'Headline', content: storyBody(typed), url: '' })).toBe(typed);
+  });
+
+  it('leaves out content that is only the link', () => {
+    expect(storyText({ headline: 'A link', content: 'https://a.example', url: 'https://a.example' })).toBe('A link');
+  });
+});
+
+describe('storyLine', () => {
+  const sats = (n: bigint) => `${n} sats`;
+  const time = { seconds: 1n, nanos: 0 };
+
+  it('adds the fee when it is more than zero', () => {
+    const story = create(CoinNewsSchema, { feeSats: 2100n, createTime: time });
+    expect(storyLine(story, 'Japan Weekly', '6 h ago', sats)).toBe('Japan Weekly · 6 h ago · 2100 sats');
+  });
+
+  it('leaves out a zero fee and the fee of a pending story', () => {
+    expect(storyLine(create(CoinNewsSchema, { feeSats: 0n }), 'US Weekly', '2 h ago', sats)).toBe('US Weekly · 2 h ago');
+    expect(storyLine(create(CoinNewsSchema, { feeSats: 500n, pending: true }), 'US Weekly', 'Pending', sats)).toBe(
+      'US Weekly · Pending',
     );
   });
 });

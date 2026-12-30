@@ -143,6 +143,9 @@ pub struct Utxo {
     pub key_index: u32,
     #[serde(default)]
     pub withdrawal: Option<UtxoWithdrawal>,
+    /// The input of a signed reveal. A buy spends it only when no other coin can pay.
+    #[serde(default)]
+    pub held: bool,
 }
 
 impl Utxo {
@@ -542,7 +545,7 @@ impl From<TxPow> for TxPowConfig {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Trade {
     #[serde(with = "serde_bytes")]
@@ -600,29 +603,38 @@ pub fn trade_pow_nonce(
     Ok((start..end).find(|&nonce| config.verify(&pow_data, nonce)))
 }
 
-/// Signed trade. A sell from a trader with no input needs `actor`, the trader's key.
-pub fn trade(
+impl Trade {
+    fn tx_data(&self) -> Result<(TxData, Address), Error> {
+        let TradeData {
+            market_id,
+            deltas,
+            trader,
+            prev_block_hash,
+        } = self.data()?;
+        trading::check_deltas(&deltas, usize::MAX)?;
+        let data = TxData::Trade {
+            market_id,
+            deltas,
+            trader,
+            max_cost: self.max_cost,
+            tx_pow_nonce: self.tx_pow_nonce,
+            prev_block_hash,
+        };
+        Ok((data, trader))
+    }
+
+    fn cost(&self) -> u64 {
+        self.max_cost.max(0).unsigned_abs()
+    }
+}
+
+fn signed_trade(
     seed: &Seed,
     utxos: &[Utxo],
-    trade: &Trade,
+    data: &TxData,
+    cost: u64,
     actor: Option<Actor>,
 ) -> Result<AuthorizedTransaction, Error> {
-    let TradeData {
-        market_id,
-        deltas,
-        trader,
-        prev_block_hash,
-    } = trade.data()?;
-    trading::check_deltas(&deltas, usize::MAX)?;
-    let data = TxData::Trade {
-        market_id,
-        deltas,
-        trader,
-        max_cost: trade.max_cost,
-        tx_pow_nonce: trade.tx_pow_nonce,
-        prev_block_hash,
-    };
-    let cost = trade.max_cost.max(0).unsigned_abs();
     funded(
         seed,
         utxos,
@@ -632,6 +644,208 @@ pub fn trade(
         actor,
         |inputs| Ok(unfunded_tx(inputs, Vec::new(), Some(data.clone()))),
     )
+}
+
+/// Signed trade. A sell from a trader with no input needs `actor`, the trader's key.
+pub fn trade(
+    seed: &Seed,
+    utxos: &[Utxo],
+    trade: &Trade,
+    actor: Option<Actor>,
+) -> Result<AuthorizedTransaction, Error> {
+    let (data, _) = trade.tx_data()?;
+    signed_trade(seed, utxos, &data, trade.cost(), actor)
+}
+
+/// A signed buy that spends one output of exactly its max cost and miner fee
+#[derive(Debug)]
+pub enum Buy {
+    /// `split` pays that output, and `trade` spends it
+    Split {
+        split: Box<AuthorizedTransaction>,
+        trade: AuthorizedTransaction,
+    },
+    /// `trade` spends the coin at index `coin`, which holds that output already
+    Exact {
+        coin: usize,
+        trade: AuthorizedTransaction,
+    },
+}
+
+/// Signed buy that spends one output of exactly its max cost and miner fee, so that no change
+/// waits for the block that settles it. Without such a coin, a transfer at `fee_rate` from `utxos`
+/// pays that output to the trader, the key `trader_key_index`, and its change pays the next buy
+/// before that block.
+pub fn buy(
+    seed: &Seed,
+    utxos: &[Utxo],
+    trade: &Trade,
+    trader_key_index: u32,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<Buy, Error> {
+    let (data, trader) = trade.tx_data()?;
+    let cost = trade.cost();
+    let probe = Transaction {
+        inputs: vec![(
+            OutPoint::Regular {
+                txid: [0; 32].into(),
+                vout: 0,
+            },
+            Default::default(),
+        )]
+        .into(),
+        proof: Default::default(),
+        outputs: Vec::new().into(),
+        data: Some(data.clone()),
+    };
+    let input_sats = cost
+        .checked_add(fee::trade_miner_fee(&probe, false)?.to_sat())
+        .ok_or(Error::AmountOverflow)?;
+    let exact = |held: bool| -> Result<Option<Buy>, Error> {
+        let Some(coin) = utxos.iter().position(|utxo| {
+            utxo.held == held && utxo.withdrawal.is_none() && utxo.value_sats == input_sats
+        }) else {
+            return Ok(None);
+        };
+        Ok(Some(Buy::Exact {
+            coin,
+            trade: signed_trade(seed, &utxos[coin..=coin], &data, cost, None)?,
+        }))
+    };
+    let split = |coins: &[Utxo]| -> Result<Buy, Error> {
+        let split = transfer(
+            seed,
+            coins,
+            &[Recipient {
+                address: trader.0.to_vec(),
+                value_sats: input_sats,
+            }],
+            fee_rate,
+            change_address,
+        )?;
+        let input = Utxo {
+            outpoint: TruthcoinOutPoint::Regular(OutPointRef {
+                txid: split.transaction.txid().0.to_vec(),
+                vout: 0,
+            }),
+            address: trader.0.to_vec(),
+            value_sats: input_sats,
+            key_index: trader_key_index,
+            withdrawal: None,
+            held: false,
+        };
+        let trade = signed_trade(seed, &[input], &data, cost, None)?;
+        Ok(Buy::Split {
+            split: Box::new(split),
+            trade,
+        })
+    };
+    if let Some(buy) = exact(false)? {
+        return Ok(buy);
+    }
+    let unheld: Vec<Utxo> = utxos.iter().filter(|utxo| !utxo.held).cloned().collect();
+    match split(&unheld) {
+        Err(Error::InsufficientFunds { .. }) => {}
+        res => return res,
+    }
+    if let Some(buy) = exact(true)? {
+        return Ok(buy);
+    }
+    split(utxos)
+}
+
+/// Miner fees of the buy that [`buy`] signs with these coins
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuyFees {
+    pub trade_fee_sats: u64,
+    /// Zero when a coin holds the exact input
+    pub split_fee_sats: u64,
+}
+
+/// The miner fees of [`buy`] with `utxos`, with no seed. Fees depend on sizes, and a key of
+/// another seed signs a transaction of the same size.
+pub fn buy_fees(utxos: &[Utxo], trade: &Trade, fee_rate: u64) -> Result<BuyFees, Error> {
+    let seed: Seed = zeroize::Zeroizing::new([7; 64]);
+    let utxos = utxos
+        .iter()
+        .map(|utxo| {
+            Ok(Utxo {
+                address: address(&seed, utxo.key_index)?.0.to_vec(),
+                ..utxo.clone()
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let trade = Trade {
+        trader: address(&seed, 0)?.0.to_vec(),
+        ..trade.clone()
+    };
+    let trade_fee = |tx: &AuthorizedTransaction| -> Result<u64, Error> {
+        Ok(fee::trade_miner_fee(&tx.transaction, false)?.to_sat())
+    };
+    Ok(
+        match buy(&seed, &utxos, &trade, 0, fee_rate, &address(&seed, 0)?.0)? {
+            Buy::Exact { trade, .. } => BuyFees {
+                trade_fee_sats: trade_fee(&trade)?,
+                split_fee_sats: 0,
+            },
+            Buy::Split { split, trade } => {
+                let spent: HashSet<OutPoint> = split
+                    .transaction
+                    .inputs
+                    .iter()
+                    .map(|(outpoint, _)| *outpoint)
+                    .collect();
+                let mut in_sats = 0;
+                for utxo in &utxos {
+                    if spent.contains(&utxo.outpoint.to_outpoint()?) {
+                        in_sats = sum_sats([in_sats, utxo.value_sats])?;
+                    }
+                }
+                let out_sats = sum_sats(
+                    split
+                        .transaction
+                        .outputs
+                        .iter()
+                        .map(|output| output.get_value().to_sat()),
+                )?;
+                BuyFees {
+                    trade_fee_sats: trade_fee(&trade)?,
+                    split_fee_sats: in_sats.checked_sub(out_sats).ok_or(Error::AmountOverflow)?,
+                }
+            }
+        },
+    )
+}
+
+/// An output that a transaction spends
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpentCoin {
+    #[serde(with = "serde_bytes")]
+    pub address: Vec<u8>,
+    pub value_sats: u64,
+}
+
+/// The least change that the node pays the trader of a trade at the block that settles it: the
+/// `coins` it spends, less its consensus miner fee and its max cost. None for a transaction that
+/// is no trade.
+pub fn trade_change(tx: &Transaction, coins: &[SpentCoin]) -> Result<Option<u64>, Error> {
+    let Some(TxData::Trade { max_cost, .. }) = tx.data else {
+        return Ok(None);
+    };
+    let addresses = coins
+        .iter()
+        .map(|coin| parse_address_bytes(&coin.address))
+        .collect::<Result<HashSet<_>, _>>()?;
+    let actor_proof = authorization::actor_to_prove(tx, &addresses).is_some();
+    let fee = fee::trade_miner_fee(tx, actor_proof)?.to_sat();
+    let input = sum_sats(coins.iter().map(|coin| coin.value_sats))?;
+    let change = i128::from(input) - i128::from(fee) - i128::from(max_cost);
+    Ok(Some(
+        u64::try_from(change.max(0)).map_err(|_| Error::AmountOverflow)?,
+    ))
 }
 
 #[derive(Debug, Deserialize)]

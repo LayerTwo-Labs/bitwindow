@@ -424,7 +424,15 @@ export function maxPayoutSats(positions: AddressPosition[]): number {
 }
 
 /** The quote of a buy. totalCostSats holds the trading fee. */
-export type BuyQuote = { shares: number; costSats: number; feeSats: number; totalCostSats: number; newPrice: number };
+export type BuyQuote = {
+  shares: number;
+  costSats: number;
+  feeSats: number;
+  totalCostSats: number;
+  newPrice: number;
+  /** The miner fees of the buy transactions. */
+  minerFeeSats: number;
+};
 
 export function parseBuyQuote(json: string, shares: number): BuyQuote {
   const r = obj(JSON.parse(json));
@@ -436,6 +444,7 @@ export function parseBuyQuote(json: string, shares: number): BuyQuote {
     feeSats: fee,
     totalCostSats: total,
     newPrice: num(r.new_price),
+    minerFeeSats: r.miner_fee_sats === undefined ? tradeMinerFeeSats : num(r.miner_fee_sats),
   };
 }
 

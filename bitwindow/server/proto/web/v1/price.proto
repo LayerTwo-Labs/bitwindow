@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// The USD price history of the coin of the network. Prices are public market
+// data, so the calls need no session.
+service PriceService {
+  // The OHLC candles of one period, oldest first. A line chart uses the close.
+  rpc GetPriceHistory(GetPriceHistoryRequest) returns (GetPriceHistoryResponse);
+}
+
+enum PricePeriod {
+  PRICE_PERIOD_UNSPECIFIED = 0;
+  // The last 24 hours, in 15 minute candles.
+  PRICE_PERIOD_DAY = 1;
+  // The last 7 days, in 1 hour candles.
+  PRICE_PERIOD_WEEK = 2;
+  // The last 30 days, in 4 hour candles.
+  PRICE_PERIOD_MONTH = 3;
+  // The last 365 days, in 1 day candles.
+  PRICE_PERIOD_YEAR = 4;
+  // All samples of the server: 1 day candles up to 365 days of history, else
+  // 1 week candles.
+  PRICE_PERIOD_ALL = 5;
+}
+
+// The USD price of one whole coin in one time bucket.
+message PriceCandle {
+  // Start of the bucket, in UTC. Weeks start on Monday.
+  google.protobuf.Timestamp start = 1;
+  // The first sample of the bucket.
+  double open = 2;
+  double high = 3;
+  double low = 4;
+  // The last sample of the bucket.
+  double close = 5;
+}
+
+message PricePoint {
+  google.protobuf.Timestamp time = 1;
+  // USD price of one whole coin.
+  double usd = 2;
+}
+
+message GetPriceHistoryRequest {
+  PricePeriod period = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message GetPriceHistoryResponse {
+  // Unit symbol of the coin, "ECX".
+  string symbol = 1;
+  // The length of each candle.
+  google.protobuf.Duration bucket = 2;
+  // Oldest first. A bucket with no sample has no candle.
+  repeated PriceCandle candles = 3;
+  // The price at the start of the period: the last sample before the start,
+  // else the first sample in the period. Unset when the server has no sample.
+  PricePoint first = 4;
+  // The newest sample. Unset when the server has no sample.
+  PricePoint last = 5;
+}

@@ -30,8 +30,17 @@ const BNB_ROUNDS: usize = 100_000;
 const P2WPKH_DUST_SATS: u64 = 294;
 /// The witness item count, which `max_weight_to_satisfy` leaves out.
 const WITNESS_COUNT_WEIGHT: u64 = 1;
-/// Largest OP_RETURN data that nodes relay by default before Bitcoin Core 30.
-const MAX_OP_RETURN_LEN: usize = 80;
+/// Largest OP_RETURN data that Bitcoin Core 30 relays by default (`-datacarriersize`).
+const MAX_OP_RETURN_LEN: usize = 100_000;
+
+/// The miner fee of an L1 send.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Fee {
+    RateSatVb(f64),
+    /// The exact fee. Change below dust adds to it.
+    Sats(u64),
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,6 +125,46 @@ pub fn addresses(
         .collect()
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputScript {
+    /// Unset for a script with no address, such as OP_RETURN
+    pub address: Option<String>,
+    /// The btcd/Core name, such as `witness_v0_keyhash` or `nulldata`
+    pub script_type: &'static str,
+}
+
+pub fn output_script(network: Network, script_pubkey: &[u8]) -> OutputScript {
+    let script = bitcoin::Script::from_bytes(script_pubkey);
+    let script_type = if script.is_p2pkh() {
+        "pubkeyhash"
+    } else if script.is_p2sh() {
+        "scripthash"
+    } else if script.is_p2wpkh() {
+        "witness_v0_keyhash"
+    } else if script.is_p2wsh() {
+        "witness_v0_scripthash"
+    } else if script.is_p2tr() {
+        "witness_v1_taproot"
+    } else if script.is_witness_program() {
+        "witness_unknown"
+    } else if script.is_op_return() {
+        "nulldata"
+    } else if script.is_p2pk() {
+        "pubkey"
+    } else if script.is_multisig() {
+        "multisig"
+    } else {
+        "nonstandard"
+    };
+    OutputScript {
+        address: bitcoin::Address::from_script(script, network.bitcoin())
+            .ok()
+            .map(|address| address.to_string()),
+        script_type,
+    }
+}
+
 pub fn parse_address(network: Network, address: &str) -> Result<bitcoin::Address, Error> {
     bitcoin::Address::from_str(address)?
         .require_network(network.bitcoin())
@@ -148,7 +197,7 @@ pub fn build(
     account: &Account,
     utxos: &[Utxo],
     outputs: Vec<TxOut>,
-    fee_rate_sat_vb: f64,
+    fee: Fee,
     change_index: u32,
 ) -> Result<Built, Error> {
     if utxos.is_empty() {
@@ -157,7 +206,11 @@ pub fn build(
     if outputs.is_empty() {
         return Err(Error::NoRecipients);
     }
-    let rate = fee_rate(fee_rate_sat_vb)?;
+    // A fixed fee funds like an output with no weight, at a zero fee rate.
+    let (rate, fixed_fee_sats) = match fee {
+        Fee::RateSatVb(sat_per_vb) => (fee_rate(sat_per_vb)?, None),
+        Fee::Sats(sats) => (FeeRate::ZERO, Some(sats)),
+    };
     let input_descriptors = utxos
         .iter()
         .map(|utxo| account.descriptor(utxo.change, utxo.index))
@@ -192,21 +245,27 @@ pub fn build(
         outputs: TargetOutputs::fund_outputs(
             outputs
                 .iter()
-                .map(|out| (out.weight().to_wu(), out.value.to_sat())),
+                .map(|out| (out.weight().to_wu(), out.value.to_sat()))
+                .chain(fixed_fee_sats.map(|sats| (0, sats))),
         ),
     };
     let change_policy =
         ChangePolicy::min_value_and_waste(drain_weights, P2WPKH_DUST_SATS, rate, rate);
     let mut selector = CoinSelector::new(&candidates);
-    let bnb = selector.run_bnb(
-        LowestFee {
-            target,
-            long_term_feerate: rate,
-            change_policy,
-        },
-        BNB_ROUNDS,
-    );
-    if bnb.is_err() {
+    // At a fixed fee every selection pays the same, and the LowestFee bound
+    // fails its f32 `ideal_fee >= 0` assert at a zero rate.
+    let bnb_selected = fixed_fee_sats.is_none()
+        && selector
+            .run_bnb(
+                LowestFee {
+                    target,
+                    long_term_feerate: rate,
+                    change_policy,
+                },
+                BNB_ROUNDS,
+            )
+            .is_ok();
+    if !bnb_selected {
         selector.sort_candidates_by_descending_value_pwu();
         selector
             .select_until_target_met(target)
@@ -266,6 +325,10 @@ pub fn build(
         .checked_sub(outputs_sats)
         .ok_or(Error::AmountOverflow)?;
     let weight = selector.weight(target.outputs, drain.weights);
+    let vsize = weight.div_ceil(4);
+    if fixed_fee_sats.is_some() && fee_sats < vsize {
+        return Err(Error::FeeBelowRelay { fee_sats, vsize });
+    }
     let preview = Preview {
         inputs: selected
             .iter()
@@ -293,7 +356,7 @@ pub fn build(
             })
             .collect(),
         fee_sats,
-        vsize: weight.div_ceil(4),
+        vsize,
     };
     Ok(Built {
         psbt: psbt.serialize(),
@@ -333,7 +396,30 @@ pub fn build_send(
     if let Some(data) = op_return {
         outputs.push(op_return_output(data)?);
     }
-    build(account, utxos, outputs, fee_rate_sat_vb, change_index)
+    build(
+        account,
+        utxos,
+        outputs,
+        Fee::RateSatVb(fee_rate_sat_vb),
+        change_index,
+    )
+}
+
+/// Put `data` in an OP_RETURN, with change as the only other output.
+pub fn build_data(
+    account: &Account,
+    utxos: &[Utxo],
+    data: &[u8],
+    fee: Fee,
+    change_index: u32,
+) -> Result<Built, Error> {
+    build(
+        account,
+        utxos,
+        vec![op_return_output(data)?],
+        fee,
+        change_index,
+    )
 }
 
 fn op_return_output(data: &[u8]) -> Result<TxOut, Error> {

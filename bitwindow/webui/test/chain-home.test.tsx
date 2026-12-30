@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChainOverview } from '@/components/chain';
 import { ChainActivityPage } from '@/components/chain-history';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainEventKind, DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -76,6 +77,7 @@ function renderHome({
       listSidechainDeposits: () => ({ deposits }),
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
+    service(BitwindowdService, { getPrice: () => ({ usd: 15.62 }) });
     service(ThunderService, {
       getBalance: () => ({ availableSats: 50_000_000n, totalSats: 51_000_000n }),
       listWalletTransactions: () => ({
@@ -166,7 +168,8 @@ describe('ChainOverview', () => {
   it('shows the balance and the activity of the wallet', async () => {
     renderHome();
     await waitFor(() => expect(screen.getByText('0.5000,0000 ECX')).toBeTruthy());
-    expect(screen.getByText('50 000 000 szats')).toBeTruthy();
+    expect(await screen.findByText('$7.81')).toBeTruthy();
+    expect(screen.queryByText('ECX $15.62')).toBeNull();
     expect(screen.getByText('0.0100,0000 ECX pending')).toBeTruthy();
     const side = await activityCard();
     await waitFor(() => expect(within(side).getByText('Received')).toBeTruthy());

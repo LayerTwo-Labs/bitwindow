@@ -21,17 +21,22 @@ import { PanelLayer } from '@/components/modern/layer';
 import { useMenuEntries } from '@/components/more';
 import { NodePanel } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
+import { trendStroke, usePriceHistory } from '@/components/price-page';
 import { WalletAvatar } from '@/components/settings-wallet';
 import { cx, StatusDot } from '@/components/ui';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useAppRouter } from '@/lib/app-router';
-import { addBalances, balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
+import { balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
+import { useChainBalances } from '@/lib/chain-balances';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
+import { pricePollMs, usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
+import { pricePillText } from '@/lib/price';
+import { type LinePoint, priceSeries, sparkPath, trendOf } from '@/lib/price-history';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -44,7 +49,6 @@ import {
 } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import type { WalletBalance } from '@/lib/wallet/types';
-import { useWalletBalance } from '@/lib/wallet-hooks';
 
 const pageIcons: Record<ShellPage, typeof HouseIcon> = { home: HouseIcon, activity: ClockIcon, more: DotsIcon };
 
@@ -97,14 +101,71 @@ export function RoundButton({
   );
 }
 
-/** A chain icon on a 40 px tile, with the state dot on its corner. */
-export function ChainTile({ icon, framed, tone }: { icon: ReactNode; framed: boolean; tone?: Tone | null }) {
+/** The coin price in the top bar, such as "ECX $15.62". Nothing while no price is known. onClick opens the price page. */
+export function PricePill({ onClick }: { onClick?: () => void }) {
+  const { price, symbol } = usePrice();
+  const text = pricePillText(symbol, price);
+  if (!text) {
+    return null;
+  }
+  return publicMode ? <PublicPricePill text={text} onClick={onClick} /> : <PricePillView text={text} points={[]} onClick={onClick} />;
+}
+
+function PublicPricePill({ text, onClick }: { text: string; onClick?: () => void }) {
+  const history = usePriceHistory('1D', pricePollMs);
+  const points = history.data ? (priceSeries(history.data)?.points ?? []) : [];
+  return <PricePillView text={text} points={points} onClick={onClick} />;
+}
+
+const sparkWidth = 40;
+const sparkHeight = 16;
+const sparkStroke = 1.5;
+
+/** The pill with the text and, from 2 points, a line of the points in the trend colour. */
+export function PricePillView({ text, points, onClick }: { text: string; points: readonly LinePoint[]; onClick?: () => void }) {
+  const className = 'flex h-11 shrink-0 items-center gap-2.5 rounded-full bg-surface px-4 text-[16px] whitespace-nowrap text-ink';
+  const body = (
+    <>
+      {text}
+      {points.length >= 2 && (
+        <svg aria-hidden="true" data-testid="price-spark" width={sparkWidth} height={sparkHeight} className="shrink-0 overflow-visible">
+          <path
+            d={sparkPath(points, sparkWidth, sparkHeight, sparkStroke / 2)}
+            fill="none"
+            stroke={trendStroke[trendOf(points[points.length - 1].usd - points[0].usd)]}
+            strokeWidth={sparkStroke}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+    </>
+  );
+  return onClick ? (
+    <button type="button" className={cx(className, 'hover:brightness-95 dark:hover:brightness-125')} onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <span className={className}>{body}</span>
+  );
+}
+
+/** A chain icon on a tile, 40 px by default, with the state dot on its corner. */
+export function ChainTile({
+  icon,
+  framed,
+  tone,
+  size = 40,
+}: {
+  icon: ReactNode;
+  framed: boolean;
+  tone?: Tone | null;
+  size?: number;
+}) {
   return (
     <span
-      className={cx(
-        'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-control',
-        framed && 'border border-line bg-surface',
-      )}
+      style={{ width: size, height: size }}
+      className={cx('relative flex shrink-0 items-center justify-center rounded-control', framed && 'border border-line bg-surface')}
     >
       {icon}
       {tone && <StatusDot tone={tone} className="absolute top-1 right-1" />}
@@ -405,6 +466,7 @@ export function TopBar({
   wallet,
   nodeOpen,
   onNode,
+  onPrice,
   onSearch,
 }: {
   /** Greys the bar and turns it off. */
@@ -413,6 +475,8 @@ export function TopBar({
   wallet: ReactNode;
   nodeOpen: boolean;
   onNode: () => void;
+  /** Undefined shows the price with no button. */
+  onPrice?: () => void;
   onSearch: () => void;
 }) {
   const router = useAppRouter();
@@ -423,6 +487,7 @@ export function TopBar({
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-2">
         <NodePill state={state} open={nodeOpen} onClick={onNode} />
+        <PricePill onClick={onPrice} />
         {!publicMode && <NotificationBell />}
         <RoundButton label="Settings" onClick={() => router.push('/settings')}>
           <GearIcon size={18} />
@@ -656,18 +721,18 @@ export function ChainPickerSheet({
   const money = useMoney();
   const network = useNetwork();
   const slots = useSlots().data;
-  const l1 = useWalletBalance('l1');
-  const thunder = useWalletBalance('thunder');
   const [node, setNode] = useState(false);
   const active = wallets.find((w) => w.id === activeWalletId);
   const others = wallets.filter((w) => w.id !== activeWalletId);
   const totals = useOtherWalletTotals(others);
   const showSidechains = sidechains && active?.watchOnly !== true;
   const { yours, others: inactive } = railChains(binaries, place.chain, railFilter(network.id, slots));
+  const balances = useChainBalances();
   const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(totalSats(b)) : null);
   const notesText = (b: WalletBalance | undefined, pending: PendingWord) =>
     b ? balanceNotes(b, money.coin, pending).join('  ·  ') || undefined : undefined;
-  const all = l1.data && (thunder.data || thunder.error) ? addBalances([l1.data, ...(thunder.data ? [thunder.data] : [])]) : null;
+  const chainBalance = (name: string) => balances.sidechains.get(name);
+  const all = balances.all;
   const closeNode = useCallback(() => setNode(false), []);
   if (node) {
     return (
@@ -702,8 +767,8 @@ export function ChainPickerSheet({
               href="/"
               leading={<L1Tile framed tone={publicMode ? null : l1Connected(binaries) ? 'success' : 'warning'} />}
               title={network.ticker.name}
-              value={balanceText(l1.data)}
-              subtitle={notesText(l1.data, 'unconfirmed')}
+              value={balanceText(balances.l1)}
+              subtitle={notesText(balances.l1, 'unconfirmed')}
               selected={place.chain === '' && !place.drivechain}
               chevron={!(place.chain === '' && !place.drivechain)}
               onClick={close}
@@ -715,8 +780,8 @@ export function ChainPickerSheet({
                   href={chainPath(b.name)}
                   leading={<ChainTile framed tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
                   title={chainTitle(b)}
-                  value={b.name === 'thunder' ? balanceText(thunder.data) : null}
-                  subtitle={b.name === 'thunder' ? notesText(thunder.data, 'pending') : undefined}
+                  value={balanceText(chainBalance(b.name))}
+                  subtitle={notesText(chainBalance(b.name), 'pending')}
                   selected={b.name === place.chain}
                   chevron={b.name !== place.chain}
                   onClick={close}

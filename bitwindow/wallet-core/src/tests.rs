@@ -12,7 +12,7 @@ use thunder_types::{
 };
 
 use crate::{
-    Error, coinshift,
+    Error, bitnames, coinnews, coinshift,
     deposit::{self, Ctip, MAX_DESTINATION_LEN, Treasury, TreasuryOpcode},
     keys::{self, Account},
     l1, message,
@@ -93,6 +93,19 @@ fn l1_addresses_hold_scripts() -> anyhow::Result<()> {
         l1::addresses(&ecash, false, u32::MAX, 2),
         Err(Error::AddressRange)
     ));
+    Ok(())
+}
+
+#[test]
+fn output_script_names_address_and_type() -> anyhow::Result<()> {
+    let signet = account(Network::Signet);
+    let address = signet.address(false, 3)?;
+    let paid = l1::output_script(Network::Signet, address.script_pubkey().as_bytes());
+    anyhow::ensure!(paid.address.as_deref() == Some("tb1qynpgs6wap6h9uvy7j0xlesew2w82qn038zm5km"));
+    anyhow::ensure!(paid.script_type == "witness_v0_keyhash");
+    let data = l1::output_script(Network::Signet, &[0x6a, 0x02, 0x68, 0x69]);
+    anyhow::ensure!(data.address.is_none());
+    anyhow::ensure!(data.script_type == "nulldata");
     Ok(())
 }
 
@@ -506,13 +519,117 @@ fn l1_send_rejects_bad_op_return() -> anyhow::Result<()> {
             &recipients,
             1.0,
             0,
-            Some(&[0; 81])
+            Some(&[0; 100_001])
         ),
-        Err(Error::OpReturnLength { len: 81, max: 80 })
+        Err(Error::OpReturnLength {
+            len: 100_001,
+            max: 100_000
+        })
     ));
     anyhow::ensure!(matches!(
         l1::build_send(&account, &utxos(&funding), &[], 1.0, 0, Some(&[0; 56])),
         Err(Error::NoRecipients)
+    ));
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_pays_the_exact_fee() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000, 50_000]);
+    let data = [0xcd; 313];
+    let built = l1::build_data(&account, &utxos(&funding), &data, l1::Fee::Sats(4_321), 5)?;
+    let outputs = &built.preview.outputs;
+    anyhow::ensure!(outputs.len() == 2);
+    let script = ScriptBuf::from_bytes(outputs[0].script_pubkey.clone());
+    anyhow::ensure!(script.is_op_return());
+    anyhow::ensure!(outputs[0].value_sats == 0);
+    anyhow::ensure!(outputs[1].change);
+    anyhow::ensure!(built.preview.fee_sats == 4_321);
+
+    let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+    let tx = verify_consensus(&raw, &funding)?;
+    anyhow::ensure!(tx.output[0].script_pubkey.as_bytes().ends_with(&data));
+    anyhow::ensure!(tx.vsize() as u64 <= built.preview.vsize);
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_pays_the_exact_fee_from_whole_coins() -> anyhow::Result<()> {
+    let account = account(Network::ECash);
+    for values in [vec![100_000_000], vec![100_000_000; 5]] {
+        let funding = funding_tx(&account, &values);
+        let built = l1::build_data(
+            &account,
+            &utxos(&funding),
+            &[0xab; 20],
+            l1::Fee::Sats(6_886),
+            0,
+        )?;
+        anyhow::ensure!(built.preview.fee_sats == 6_886);
+        anyhow::ensure!(built.preview.inputs.len() == 1);
+        anyhow::ensure!(built.preview.outputs[1].value_sats == 100_000_000 - 6_886);
+    }
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_at_a_fee_rate() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000]);
+    let built = l1::build_data(
+        &account,
+        &utxos(&funding),
+        b"CN",
+        l1::Fee::RateSatVb(3.0),
+        0,
+    )?;
+    anyhow::ensure!(built.preview.fee_sats >= 3 * built.preview.vsize);
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_rejects_a_fee_below_relay() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000]);
+    anyhow::ensure!(matches!(
+        l1::build_data(&account, &utxos(&funding), b"CN", l1::Fee::Sats(10), 0),
+        Err(Error::FeeBelowRelay { fee_sats: 10, .. })
+    ));
+    Ok(())
+}
+
+#[test]
+fn coin_news_comment_hash_matches_the_node() -> anyhow::Result<()> {
+    let parent: [u8; 12] = std::array::from_fn(|i| i as u8 + 1);
+    let tlvs = <Vec<u8> as bitcoin::hex::FromHex>::from_hex("02094e69636520706f7374")?;
+    anyhow::ensure!(
+        bitcoin::hex::DisplayHex::to_lower_hex_string(
+            &coinnews::comment_sig_hash(&parent, &tlvs)[..]
+        ) == "ebf0089c5e9b6f2d64ca097721b757c9a22bc26260067f6b133094966148469b"
+    );
+    Ok(())
+}
+
+#[test]
+fn coin_news_comment_signature_verifies() -> anyhow::Result<()> {
+    let parent: [u8; 12] = std::array::from_fn(|i| i as u8 + 1);
+    let tlvs = <Vec<u8> as bitcoin::hex::FromHex>::from_hex("02094e69636520706f7374")?;
+    let signed = coinnews::sign_comment(&seed(), &parent, &tlvs)?;
+    let again = coinnews::sign_comment(&seed(), &parent, b"")?;
+    anyhow::ensure!(signed.author == again.author);
+    let secp = bitcoin::secp256k1::Secp256k1::verification_only();
+    secp.verify_schnorr(
+        &bitcoin::secp256k1::schnorr::Signature::from_slice(&signed.sig)?,
+        &bitcoin::secp256k1::Message::from_digest(coinnews::comment_sig_hash(&parent, &tlvs)),
+        &bitcoin::secp256k1::XOnlyPublicKey::from_slice(&signed.author)?,
+    )?;
+    anyhow::ensure!(matches!(
+        coinnews::sign_comment(&seed(), &parent[..11], &tlvs),
+        Err(Error::HashLength {
+            field: "parent",
+            len: 11
+        })
     ));
     Ok(())
 }
@@ -891,6 +1008,7 @@ fn truthcoin_utxo(key_index: u32, vout: u32, value_sats: u64) -> truthcoin::Utxo
         value_sats,
         key_index,
         withdrawal: None,
+        held: false,
     }
 }
 
@@ -1071,6 +1189,228 @@ fn truthcoin_sell_proves_the_trader() -> anyhow::Result<()> {
 
     let own_input = truthcoin::trade(&seed, &[truthcoin_utxo(0, 0, 5_000)], &trade, None)?;
     anyhow::ensure!(own_input.actor_proof.is_none());
+    Ok(())
+}
+
+fn buy_trade(trader: &truthcoin_dc_types::Address, max_cost: i64) -> truthcoin::Trade {
+    truthcoin::Trade {
+        legs: vec![truthcoin::Leg {
+            outcome_index: 1,
+            shares: 5,
+        }],
+        max_cost,
+        ..sell_trade(trader)
+    }
+}
+
+fn value_of(tx: &truthcoin_dc_types::AuthorizedTransaction, vout: usize) -> u64 {
+    truthcoin_dc_types::GetValue::get_value(&tx.transaction.outputs.0[vout]).to_sat()
+}
+
+#[test]
+fn truthcoin_buy_splits_its_exact_input_and_chains_the_change() -> anyhow::Result<()> {
+    use truthcoin_dc_types::transaction::OutPoint;
+    let seed = seed();
+    let trader = truthcoin::address(&seed, 1)?;
+    let change = truthcoin::address(&seed, 2)?;
+    let truthcoin::Buy::Split { split, trade } = truthcoin::buy(
+        &seed,
+        &[truthcoin_utxo(1, 0, 100_000)],
+        &buy_trade(&trader, 9_000),
+        1,
+        1,
+        &change.0,
+    )?
+    else {
+        anyhow::bail!("no split");
+    };
+    verify_truthcoin(&split)?;
+    verify_truthcoin(&trade)?;
+    let split_txid = split.transaction.txid();
+    let trade_fee = truthcoin_dc_types::fee::trade_miner_fee(&trade.transaction, false)?.to_sat();
+    let split_fee = truthcoin_dc_types::fee::tx_size(&split.transaction, false)?;
+    anyhow::ensure!(split.transaction.outputs.0[0].address == trader);
+    anyhow::ensure!(value_of(&split, 0) == 9_000 + trade_fee);
+    anyhow::ensure!(split.transaction.outputs.0[1].address == change);
+    anyhow::ensure!(value_of(&split, 1) == 100_000 - 9_000 - trade_fee - split_fee);
+    let spent: Vec<OutPoint> = trade.transaction.inputs.0.iter().map(|(o, _)| *o).collect();
+    anyhow::ensure!(
+        spent
+            == vec![OutPoint::Regular {
+                txid: split_txid,
+                vout: 0
+            }]
+    );
+    anyhow::ensure!(trade.transaction.outputs.is_empty());
+
+    let mut split_change = truthcoin_utxo(2, 1, value_of(&split, 1));
+    split_change.outpoint = truthcoin::TruthcoinOutPoint::Regular(truthcoin::OutPointRef {
+        txid: split_txid.0.to_vec(),
+        vout: 1,
+    });
+    let truthcoin::Buy::Split {
+        split: next_split,
+        trade: next_trade,
+    } = truthcoin::buy(
+        &seed,
+        &[split_change],
+        &buy_trade(&change, 9_000),
+        2,
+        1,
+        &trader.0,
+    )?
+    else {
+        anyhow::bail!("no second split");
+    };
+    anyhow::ensure!(
+        next_split.transaction.inputs.0[0].0
+            == OutPoint::Regular {
+                txid: split_txid,
+                vout: 1
+            }
+    );
+    verify_truthcoin(&next_trade)?;
+    Ok(())
+}
+
+#[test]
+fn truthcoin_buy_spends_an_exact_coin_with_no_split() -> anyhow::Result<()> {
+    let seed = seed();
+    let trader = truthcoin::address(&seed, 1)?;
+    let change = truthcoin::address(&seed, 2)?;
+    let buy = buy_trade(&trader, 9_000);
+    let truthcoin::Buy::Split { split, .. } = truthcoin::buy(
+        &seed,
+        &[truthcoin_utxo(1, 0, 100_000)],
+        &buy,
+        1,
+        1,
+        &change.0,
+    )?
+    else {
+        anyhow::bail!("no split");
+    };
+    let coins = [
+        truthcoin_utxo(2, 0, 100_000),
+        truthcoin_utxo(3, 1, value_of(&split, 0)),
+    ];
+    let truthcoin::Buy::Exact { coin, trade } =
+        truthcoin::buy(&seed, &coins, &buy, 1, 1, &change.0)?
+    else {
+        anyhow::bail!("a split for an exact coin");
+    };
+    anyhow::ensure!(coin == 1);
+    verify_truthcoin(&trade)?;
+    anyhow::ensure!(trade.transaction.inputs.len() == 1);
+    Ok(())
+}
+
+fn exact_input(trade: &truthcoin::Trade) -> anyhow::Result<u64> {
+    let change = truthcoin::address(&seed(), 2)?;
+    let truthcoin::Buy::Split { split, .. } = truthcoin::buy(
+        &seed(),
+        &[truthcoin_utxo(1, 0, 100_000)],
+        trade,
+        1,
+        1,
+        &change.0,
+    )?
+    else {
+        anyhow::bail!("no split");
+    };
+    Ok(value_of(&split, 0))
+}
+
+#[test]
+fn truthcoin_buy_spends_a_held_coin_last() -> anyhow::Result<()> {
+    let seed = seed();
+    let trade = buy_trade(&truthcoin::address(&seed, 1)?, 9_000);
+    let change = truthcoin::address(&seed, 2)?;
+    let held = truthcoin::Utxo {
+        held: true,
+        ..truthcoin_utxo(3, 1, exact_input(&trade)?)
+    };
+    let unheld = truthcoin_utxo(1, 0, 100_000);
+    let buy = truthcoin::buy(
+        &seed,
+        &[unheld.clone(), held.clone()],
+        &trade,
+        1,
+        1,
+        &change.0,
+    )?;
+    let truthcoin::Buy::Split { split, .. } = buy else {
+        anyhow::bail!("the buy spent the held coin: {buy:?}");
+    };
+    anyhow::ensure!(split.transaction.inputs.len() == 1);
+
+    let small = truthcoin_utxo(1, 0, 1_000);
+    let buy = truthcoin::buy(&seed, &[small, held], &trade, 1, 1, &change.0)?;
+    anyhow::ensure!(
+        matches!(buy, truthcoin::Buy::Exact { coin: 1, .. }),
+        "{buy:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn truthcoin_buy_fees_match_the_signed_buy() -> anyhow::Result<()> {
+    let seed = seed();
+    let trade = buy_trade(&truthcoin::address(&seed, 1)?, 9_000);
+    let change = truthcoin::address(&seed, 2)?;
+    let coins: Vec<_> = (0..3).map(|vout| truthcoin_utxo(1, vout, 4_000)).collect();
+    let fees = truthcoin::buy_fees(&coins, &trade, 1)?;
+    let truthcoin::Buy::Split {
+        split,
+        trade: signed,
+    } = truthcoin::buy(&seed, &coins, &trade, 1, 1, &change.0)?
+    else {
+        anyhow::bail!("no split");
+    };
+    let out: u64 = (0..split.transaction.outputs.len())
+        .map(|vout| value_of(&split, vout))
+        .sum();
+    anyhow::ensure!(fees.split_fee_sats == 12_000 - out);
+    anyhow::ensure!(
+        fees.trade_fee_sats
+            == truthcoin_dc_types::fee::trade_miner_fee(&signed.transaction, false)?.to_sat()
+    );
+
+    let exact = [truthcoin_utxo(1, 0, exact_input(&trade)?)];
+    let fees = truthcoin::buy_fees(&exact, &trade, 1)?;
+    anyhow::ensure!(fees.split_fee_sats == 0);
+    Ok(())
+}
+
+#[test]
+fn truthcoin_trade_change_takes_the_fee_of_its_size() -> anyhow::Result<()> {
+    let seed = seed();
+    let trader = truthcoin::address(&seed, 1)?;
+    let trade = truthcoin::Trade {
+        legs: vec![truthcoin::Leg {
+            outcome_index: 1,
+            shares: 5,
+        }],
+        max_cost: 9_000,
+        ..sell_trade(&trader)
+    };
+    let utxos: Vec<_> = (0..12).map(|vout| truthcoin_utxo(1, vout, 1_000)).collect();
+    let tx = truthcoin::trade(&seed, &utxos, &trade, None)?;
+    let spent = tx.transaction.inputs.len();
+    let coins: Vec<_> = utxos[..spent]
+        .iter()
+        .map(|u| truthcoin::SpentCoin {
+            address: u.address.clone(),
+            value_sats: u.value_sats,
+        })
+        .collect();
+    let fee = truthcoin_dc_types::fee::tx_size(&tx.transaction, false)?;
+    anyhow::ensure!(fee > truthcoin_dc_types::math::trading::TRADE_MINER_FEE_SATS);
+    let change = truthcoin::trade_change(&tx.transaction, &coins)?;
+    anyhow::ensure!(change == Some(spent as u64 * 1_000 - fee - 9_000));
+
+    let send = truthcoin_dc_types::Transaction::default();
+    anyhow::ensure!(truthcoin::trade_change(&send, &coins)?.is_none());
     Ok(())
 }
 
@@ -1841,5 +2181,401 @@ fn coinshift_swap_cancel_refunds_the_creator() -> anyhow::Result<()> {
         coinshift::swap_cancel(&seed(), &[], &cancel(1, 100)),
         Err(Error::NoInputs)
     ));
+    Ok(())
+}
+
+fn bitnames_utxo(key_index: u32, vout: u32, value_sats: u64) -> bitnames::Utxo {
+    bitnames::Utxo {
+        outpoint: thunder::ThunderOutPoint::Regular(thunder::OutPointRef {
+            txid: vec![9; 32],
+            vout,
+        }),
+        address: bitnames::address(&seed(), key_index).unwrap().0.to_vec(),
+        value_sats,
+        key_index,
+    }
+}
+
+fn verify_bitnames(
+    tx: &plain_bitnames_types::AuthorizedTransaction,
+) -> anyhow::Result<plain_bitnames_types::AuthorizedTransaction> {
+    let json = serde_json::to_vec(tx)?;
+    let parsed: plain_bitnames_types::AuthorizedTransaction = serde_json::from_slice(&json)?;
+    let ctxt = plain_bitnames_types::authorization::BatchVerificationContext::new(&mut rand::rng());
+    plain_bitnames_types::authorization::verify_authorized_transaction(&ctxt, &parsed)?;
+    anyhow::ensure!(parsed.transaction.txid() == tx.transaction.txid());
+    Ok(parsed)
+}
+
+fn bitnames_value(output: &plain_bitnames_types::Output) -> Option<u64> {
+    match output.content {
+        plain_bitnames_types::OutputContent::Bitcoin(v) => Some(v.0.to_sat()),
+        _ => None,
+    }
+}
+
+#[test]
+fn bitnames_addresses_are_stable() -> anyhow::Result<()> {
+    let address = bitnames::address(&seed(), 0)?;
+    anyhow::ensure!(
+        address
+            == plain_bitnames_types::authorization::get_address(
+                (&plain_bitnames_types::bip32::derive_signing_key(seed().as_slice(), 0)?).into()
+            )
+    );
+    anyhow::ensure!(address.to_string() == BITNAMES_ADDRESS_0, "{address}");
+    let deposit = bitnames::deposit_address(&address.0)?;
+    anyhow::ensure!(deposit.starts_with("s2_"));
+    anyhow::ensure!(bitnames::parse_address(&deposit)? == address);
+    anyhow::ensure!(bitnames::parse_address(&address.to_string())? == address);
+    anyhow::ensure!(bitnames::parse_address(&format!("{deposit}0")).is_err());
+    Ok(())
+}
+
+const BITNAMES_ADDRESS_0: &str = "SSnQgXNf4FW9TCH1S3Q72xDhoAH";
+
+#[test]
+fn bitnames_claim_presigns_the_registration() -> anyhow::Result<()> {
+    use plain_bitnames_types::{OutPoint, OutputContent, TxData, reservation};
+
+    let claim = bitnames::Claim {
+        name: "dave".to_owned(),
+        key_index: 3,
+        fee_sats: 1_000,
+        paymail_fee_sats: Some(1_000),
+    };
+    let utxos = [bitnames_utxo(0, 0, 6_000), bitnames_utxo(1, 1, 4_000)];
+    let claimed = bitnames::claim(&seed(), &utxos, &claim)?;
+    let owner = bitnames::address(&seed(), 3)?;
+    anyhow::ensure!(claimed.name_hash == *blake3::hash(b"dave").as_bytes());
+
+    let reservation = verify_bitnames(&claimed.reservation)?;
+    let registration = verify_bitnames(&claimed.registration)?;
+    let reservation_txid = reservation.transaction.txid();
+    anyhow::ensure!(reservation.transaction.inputs.len() == 2);
+    let outputs = reservation.transaction.outputs.as_slice();
+    anyhow::ensure!(outputs.len() == 2);
+    anyhow::ensure!(outputs[0].address == owner && bitnames_value(&outputs[0]) == Some(9_000));
+    anyhow::ensure!(
+        outputs[1].address == owner
+            && matches!(outputs[1].content, OutputContent::BitNameReservation)
+    );
+
+    let inputs: Vec<OutPoint> = registration.transaction.inputs.iter().copied().collect();
+    anyhow::ensure!(
+        inputs
+            == [
+                OutPoint::Regular {
+                    txid: reservation_txid,
+                    vout: 0
+                },
+                OutPoint::Regular {
+                    txid: reservation_txid,
+                    vout: 1
+                },
+            ]
+    );
+    anyhow::ensure!(
+        registration
+            .authorizations
+            .iter()
+            .all(|a| plain_bitnames_types::authorization::get_address(a.verifying_key) == owner)
+    );
+    let outputs = registration.transaction.outputs.as_slice();
+    anyhow::ensure!(bitnames_value(&outputs[0]) == Some(8_000));
+    anyhow::ensure!(
+        outputs[1].address == owner && matches!(outputs[1].content, OutputContent::BitName)
+    );
+    anyhow::ensure!(
+        registration.transaction.implied_reservation_commitment()
+            == reservation.transaction.reservation_commitment()
+    );
+    let Some(TxData::BitNameRegistration {
+        bitname_data,
+        revealed_nonce,
+        ..
+    }) = &registration.transaction.data
+    else {
+        anyhow::bail!("not a registration");
+    };
+    let key = plain_bitnames_types::bip32::derive_signing_key(seed().as_slice(), 3)?;
+    anyhow::ensure!(*revealed_nonce == reservation::nonce(key, &claimed.name_hash));
+    let xpubkey = bitname_data
+        .xpubkey
+        .as_ref()
+        .ok_or_else(|| anyhow::anyhow!("no xpubkey"))?;
+    anyhow::ensure!(
+        bitnames::encryption_xpubkey(&seed(), 3)?[..32] == *xpubkey.pubkey.compress().0.as_bytes()
+    );
+    anyhow::ensure!(bitname_data.paymail_fee_sats == Some(1_000));
+
+    let again = bitnames::claim(&seed(), &utxos, &claim)?;
+    anyhow::ensure!(again.reservation.transaction.txid() == reservation_txid);
+    Ok(())
+}
+
+#[test]
+fn bitnames_registration_json_form() -> anyhow::Result<()> {
+    let claim = bitnames::Claim {
+        name: "dave".to_owned(),
+        key_index: 0,
+        fee_sats: 500,
+        paymail_fee_sats: None,
+    };
+    let claimed = bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 1_000)], &claim)?;
+    let json: serde_json::Value = serde_json::to_value(&claimed.registration)?;
+    let keys: Vec<&str> = json
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    anyhow::ensure!(keys == ["authorizations", "transaction"], "{keys:?}");
+    let auths = json["authorizations"].as_array().unwrap();
+    anyhow::ensure!(auths.len() == 2);
+    anyhow::ensure!(auths[0]["verifying_key"].is_string() && auths[0]["signature"].is_string());
+    let tx = &json["transaction"];
+    let reservation_txid = hex(&claimed.reservation.transaction.txid().0);
+    anyhow::ensure!(
+        tx["inputs"][0]["Regular"]["txid"] == reservation_txid.as_str(),
+        "{tx}"
+    );
+    anyhow::ensure!(tx["inputs"][1]["Regular"]["vout"] == 1);
+    anyhow::ensure!(
+        tx["outputs"].as_array().unwrap().len() == 1,
+        "no change at zero"
+    );
+    anyhow::ensure!(tx["outputs"][0]["content"] == "BitName");
+    let data = &tx["data"]["BitNameRegistration"];
+    anyhow::ensure!(
+        data["name_hash"] == hex(blake3::hash(b"dave").as_bytes()).as_str(),
+        "{data}"
+    );
+    anyhow::ensure!(data["revealed_nonce"].as_str().map(str::len) == Some(64));
+    anyhow::ensure!(data["bitname_data"]["paymail_fee_sats"].is_null(), "{data}");
+    Ok(())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[test]
+fn bitnames_claim_rejects_bad_input() -> anyhow::Result<()> {
+    let claim = bitnames::Claim {
+        name: "dave".to_owned(),
+        key_index: 0,
+        fee_sats: 1_000,
+        paymail_fee_sats: Some(1_000),
+    };
+    let err = bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 1_500)], &claim).unwrap_err();
+    anyhow::ensure!(
+        matches!(
+            err,
+            Error::InsufficientFunds {
+                needed_sats: 2_000,
+                ..
+            }
+        ),
+        "{err}"
+    );
+    let mut stolen = bitnames_utxo(0, 0, 9_000);
+    stolen.key_index = 1;
+    let err = bitnames::claim(&seed(), &[stolen], &claim).unwrap_err();
+    anyhow::ensure!(
+        matches!(err, Error::BitNamesAddressMismatch { input: 0 }),
+        "{err}"
+    );
+    let empty = bitnames::Claim {
+        name: String::new(),
+        ..claim
+    };
+    anyhow::ensure!(bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 9_000)], &empty).is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_transfer_keeps_the_memo() -> anyhow::Result<()> {
+    let to = bitnames::address(&seed(), 7)?;
+    let change = bitnames::address(&seed(), 8)?;
+    let tx = bitnames::transfer(
+        &seed(),
+        &[bitnames_utxo(0, 0, 5_000)],
+        &[bitnames::Recipient {
+            address: to.0.to_vec(),
+            value_sats: 1_500,
+            memo: Some(b"hi".to_vec()),
+        }],
+        100,
+        &change.0,
+    )?;
+    let tx = verify_bitnames(&tx)?;
+    let outputs = tx.transaction.outputs.as_slice();
+    anyhow::ensure!(outputs[0].address == to && outputs[0].memo == b"hi");
+    anyhow::ensure!(outputs[1].address == change && bitnames_value(&outputs[1]) == Some(3_400));
+    Ok(())
+}
+
+#[test]
+fn bitnames_update_spends_the_name() -> anyhow::Result<()> {
+    use plain_bitnames_types::{OutputContent, TxData, Update};
+
+    let owner = bitnames::address(&seed(), 2)?;
+    let name_utxo = bitnames::NameUtxo {
+        outpoint: thunder::ThunderOutPoint::Regular(thunder::OutPointRef {
+            txid: vec![4; 32],
+            vout: 1,
+        }),
+        address: owner.0.to_vec(),
+        key_index: 2,
+    };
+    let data = bitnames::DataUpdate {
+        socket_addr_v6: bitnames::FieldUpdate::Set("[2001:db8::1]:6002".to_owned()),
+        paymail_fee_sats: bitnames::FieldUpdate::Set(1_500),
+        commitment: bitnames::FieldUpdate::Delete,
+        ..Default::default()
+    };
+    let tx = bitnames::update(
+        &seed(),
+        &name_utxo,
+        &[bitnames_utxo(0, 0, 1_000)],
+        data,
+        310,
+        &owner.0,
+    )?;
+    let tx = verify_bitnames(&tx)?;
+    anyhow::ensure!(tx.transaction.inputs.len() == 2);
+    let outputs = tx.transaction.outputs.as_slice();
+    anyhow::ensure!(
+        outputs[0].address == owner && matches!(outputs[0].content, OutputContent::BitName)
+    );
+    anyhow::ensure!(bitnames_value(&outputs[1]) == Some(690));
+    let Some(TxData::BitNameUpdate(updates)) = &tx.transaction.data else {
+        anyhow::bail!("not an update");
+    };
+    anyhow::ensure!(matches!(updates.paymail_fee_sats, Update::Set(1_500)));
+    anyhow::ensure!(matches!(updates.commitment, Update::Delete));
+    anyhow::ensure!(matches!(updates.socket_addr_v4, Update::Retain));
+    let bad = bitnames::DataUpdate {
+        socket_addr_v4: bitnames::FieldUpdate::Set("nope".to_owned()),
+        ..Default::default()
+    };
+    anyhow::ensure!(
+        bitnames::update(
+            &seed(),
+            &name_utxo,
+            &[bitnames_utxo(0, 0, 1_000)],
+            bad,
+            310,
+            &owner.0
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn bitnames_messages_round_trip() -> anyhow::Result<()> {
+    let xpubkey = bitnames::encryption_xpubkey(&seed(), 5)?;
+    let ciphertext = bitnames::encrypt(&xpubkey, b"hello dave")?;
+    anyhow::ensure!(bitnames::decrypt(&seed(), 5, &ciphertext)? == b"hello dave");
+    anyhow::ensure!(bitnames::decrypt(&seed(), 6, &ciphertext).is_err());
+    anyhow::ensure!(bitnames::encrypt(&xpubkey[..32], b"x").is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_withdrawal_signs() -> anyhow::Result<()> {
+    use plain_bitnames_types::OutputContent;
+
+    let change = bitnames::address(&seed(), 1)?;
+    let mainchain_address = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
+    let tx = bitnames::withdrawal(
+        &seed(),
+        Network::Regtest,
+        &[bitnames_utxo(0, 0, 10_000)],
+        &bitnames::Withdrawal {
+            mainchain_address: mainchain_address.to_owned(),
+            amount_sats: 5_000,
+            fee_sats: 100,
+            mainchain_fee_sats: 1_000,
+            change_address: change.0.to_vec(),
+        },
+    )?;
+    let tx = verify_bitnames(&tx)?;
+    let outputs = tx.transaction.outputs.as_slice();
+    anyhow::ensure!(outputs.len() == 2);
+    let OutputContent::Withdrawal(w) = &outputs[0].content else {
+        anyhow::bail!("expected a withdrawal");
+    };
+    anyhow::ensure!(w.value.to_sat() == 5_000 && w.main_fee.to_sat() == 1_000);
+    anyhow::ensure!(w.main_address.assume_checked_ref().to_string() == mainchain_address);
+    anyhow::ensure!(bitnames_value(&outputs[1]) == Some(3_900));
+    anyhow::ensure!(
+        bitnames::withdrawal(
+            &seed(),
+            Network::Signet,
+            &[bitnames_utxo(0, 0, 10_000)],
+            &bitnames::Withdrawal {
+                mainchain_address: mainchain_address.to_owned(),
+                amount_sats: 5_000,
+                fee_sats: 100,
+                mainchain_fee_sats: 1_000,
+                change_address: change.0.to_vec(),
+            },
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn bitnames_message_signature_round_trip() -> anyhow::Result<()> {
+    let auth = bitnames::sign_message(&seed(), 3, "bitnames-message:{}")?;
+    let json: serde_json::Value = serde_json::from_slice(&auth)?;
+    anyhow::ensure!(json["verifying_key"].is_string() && json["signature"].is_string());
+    anyhow::ensure!(
+        bitnames::verify_message(&auth, "bitnames-message:{}")? == bitnames::address(&seed(), 3)?
+    );
+    anyhow::ensure!(bitnames::verify_message(&auth, "bitnames-message:{ }").is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_secret_decrypts() -> anyhow::Result<()> {
+    let ciphertext = bitnames::encrypt(&bitnames::encryption_xpubkey(&seed(), 5)?, b"hi")?;
+    let secret = bitnames::encryption_secret(&seed(), 5)?;
+    anyhow::ensure!(bitnames::decrypt_with(&secret, &ciphertext)? == b"hi");
+    let other = bitnames::encryption_secret(&seed(), 6)?;
+    anyhow::ensure!(bitnames::decrypt_with(&other, &ciphertext).is_err());
+    anyhow::ensure!(bitnames::decrypt_with(&secret[..31], &ciphertext).is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_signs_with_keys_and_no_seed() -> anyhow::Result<()> {
+    let keys = bitnames::SigningKeys(
+        bitnames::signing_keys(&seed(), &[0, 3])?
+            .into_iter()
+            .map(|(key_index, key)| bitnames::IndexedKey { key_index, key })
+            .collect(),
+    );
+    anyhow::ensure!(keys.0.iter().all(|k| k.key.len() == 32));
+    let to = bitnames::address(&seed(), 7)?;
+    let tx = bitnames::transfer(
+        &keys,
+        &[bitnames_utxo(0, 0, 5_000)],
+        &[bitnames::Recipient {
+            address: to.0.to_vec(),
+            value_sats: 500,
+            memo: Some(b"m".to_vec()),
+        }],
+        100,
+        &to.0,
+    )?;
+    verify_bitnames(&tx)?;
+    let auth = bitnames::sign_message(&keys, 3, "hi")?;
+    anyhow::ensure!(bitnames::verify_message(&auth, "hi")? == bitnames::address(&seed(), 3)?);
+    anyhow::ensure!(bitnames::sign_message(&keys, 4, "hi").is_err());
     Ok(())
 }

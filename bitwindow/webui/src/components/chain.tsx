@@ -1,20 +1,16 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { AllChainsCard } from '@/components/all-chains';
+import { BitNamesPage } from '@/components/bitnames';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
-import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
+import { useChainHero } from '@/components/chain-hero';
+import { ChainActivityPage, EntryGroups, EntryReceipt } from '@/components/chain-history';
 import { ChainMorePage } from '@/components/chain-more';
 import { PrefetchSwaps, SwapsPage } from '@/components/coinshift-swaps';
-import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
-import { errorText } from '@/components/l1-overview';
-import { Hero } from '@/components/modern/hero';
 import { Columns, } from '@/components/modern/page';
 import {
   Action,
-  ActionRow,
   Card,
   CardError,
   Empty,
@@ -23,8 +19,6 @@ import {
   SkeletonRows,
   Link as TextLink,
 } from '@/components/modern/parts';
-import { OtherUnit } from '@/components/modern/unit';
-import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
 import { TruthcoinHomeCards } from '@/components/truthcoin-home';
@@ -35,31 +29,25 @@ import { Portfolio } from '@/components/truthcoin-portfolio';
 import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
-import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useAppRouter } from '@/lib/app-router';
-import { useChainApi } from '@/lib/chain-api';
+import { parseBitNamesView } from '@/lib/bitnames';
 import {
   type ChainEntry,
   firstChainEntries,
   groupChainEntries,
 } from '@/lib/chain-home';
-import { truthcoinFeatureInMode } from '@/lib/mode';
+import { publicMode, truthcoinFeatureInMode } from '@/lib/mode';
 import { chainActivityPath, coinshiftSwapsPath } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
-import { keys, useBinaries, } from '@/lib/queries';
-import { useClient } from '@/lib/rpc';
-import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
-import { useMoney } from '@/lib/unit';
 import type { ChainCoin } from '@/lib/wallet';
-import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 import { parseWithdrawalView } from '@/lib/withdrawal-explorer';
 
 type Open =
   | { kind: 'send' }
   | { kind: 'receive' }
   | { kind: 'move' }
-  | { kind: 'entry'; txid: string }
+  | { kind: 'entry'; txid: string; entry?: ChainEntry }
   | { kind: 'coins' }
   | { kind: 'coin'; coin: ChainCoin; back: boolean }
   | null;
@@ -79,6 +67,9 @@ export function ChainPage() {
   }
   if (name === 'coinshift' && params.get('tab') === 'swaps') {
     return <SwapsPage />;
+  }
+  if (name === 'bitnames' && publicMode) {
+    return <BitNamesPage view={parseBitNamesView(params)} />;
   }
   if (name !== 'truthcoin') {
     return <ChainOverview key={name} name={name} />;
@@ -159,77 +150,21 @@ function ActivityCard({
 
 /** The Home page of one sidechain: its balance, the round actions, the drivechain events and its activity. */
 export function ChainOverview({ name }: { name: string }) {
-  const { ticker, coin } = useMoney();
-  const binaries = useBinaries();
-  const binary = binaries.data?.find((b) => b.name === name);
-  const title = binary ? chainTitle(binary) : name;
-  const slot = binary && binary.slot > 0 ? binary.slot : null;
-  const api = useChainApi(name);
-  const thunder = name === 'thunder';
-  const type = binaryTypeOf(name);
-  const orchestrator = useClient(OrchestratorService);
-  const nodeBalance = useQuery({
-    queryKey: [...keys.chain(name), 'balance'],
-    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
-    enabled: type !== null && !thunder,
-  });
-  const history = useChainHistory(name);
-  const walletBalance = useWalletBalance('thunder');
-  const queryClient = useQueryClient();
-  const walletSend = useWalletSend('thunder');
-  const walletAddress = useReceiveAddress('thunder');
   const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
+  const close = () => setOpen(null);
+  const { title, ticker, missing, history, panel: heroPanel, hero } = useChainHero(name, open, setOpen, close, undefined, (entry) =>
+    setOpen({ kind: 'entry', txid: entry.txid, entry }),
+  );
   const router = useAppRouter();
   const phone = usePhone();
   const truthcoinPhone = phone && name === 'truthcoin';
+  const thunder = name === 'thunder';
   const entries = history.entries;
 
-  const balance = thunder ? walletBalance : nodeBalance;
-  const confirmed = balance.data?.confirmedSats ?? null;
-  const pending = balance.data?.pendingSats ?? 0n;
-  const maturing = thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
-  const arriving = entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
-  const missing = binaries.data !== undefined && !binary;
-
-  const addressQuery = useQuery({
-    queryKey: [...keys.chain(name), 'receiveAddress'],
-    queryFn: async () => (api ? api.newAddress() : null),
-    enabled: !thunder && api !== null && open?.kind === 'receive',
-    staleTime: Infinity,
-  });
-  const receive = thunder ? walletAddress : addressQuery;
-
-  const transfer = api?.transfer;
-  const onSend = thunder
-    ? (to: string, amountSats: bigint) => walletSend.mutateAsync({ to, amountSats })
-    : transfer
-      ? async (to: string, amountSats: bigint) => {
-          const txid = await transfer({ address: to, amountSats });
-          await queryClient.invalidateQueries({ queryKey: keys.chain(name) });
-          return txid;
-        }
-      : null;
-
-  const close = () => setOpen(null);
-  const selected = open?.kind === 'entry' ? entries.find((e) => e.txid === open.txid) : undefined;
-  let panel = null;
-  if (open?.kind === 'send' && api && onSend) {
-    panel = <SendPanel title={title} available={confirmed} maturing={maturing} fee={api.withdrawFee} ticker={ticker} onSend={onSend} onClose={close} />;
-  } else if (open?.kind === 'receive') {
-    panel = (
-      <ReceivePanel
-        title={title}
-        address={receive.data ?? null}
-        error={receive.error ? errorText(receive.error) : null}
-        loading={receive.isFetching}
-        onNew={() => void receive.refetch()}
-        onClose={close}
-      />
-    );
-  } else if (open?.kind === 'move' && slot !== null) {
-    panel = <MovePanel slot={slot} withdraw onClose={close} />;
-  } else if (open?.kind === 'entry' && selected) {
+  const selected = open?.kind === 'entry' ? (entries.find((e) => e.txid === open.txid) ?? open.entry) : undefined;
+  let panel = heroPanel;
+  if (open?.kind === 'entry' && selected) {
     panel = (
       <EntryReceipt entry={selected} chain={name} onClose={close} />
     );
@@ -259,33 +194,17 @@ export function ChainOverview({ name }: { name: string }) {
           </Card>
         ) : (
           <>
-            <Hero
-              balance={confirmed === null ? null : coin(confirmed)}
-              loading={balance.isPending && !balance.error}
-              loadingText={`Waiting for ${title}`}
-              error={balance.error ? errorText(balance.error) : null}
-              other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
-              notes={[
-                ...(pending > 0n ? [`${coin(pending)} pending`] : []),
-                ...(maturing > 0n ? [`${coin(maturing)} maturing`] : []),
-                ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
-              ]}
-              actions={
-                <ActionRow>
-                  <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
-                  <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
-                  <Action icon="arrowRightLeft" label="Peg" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
-                  {name === 'coinshift' && <Action icon="arrowDownUp" label="Swap" onClick={() => router.push(coinshiftSwapsPath)} />}
-                  {name === 'truthcoin' && !truthcoinPhone
-                    ? [
-                        <Action key="markets" icon="scatterChart" label="Markets" onClick={() => router.push(truthcoinPath('markets'))} />,
-                        <Action key="voting" icon="badgeCheck" label="Voting" onClick={() => router.push(truthcoinPath('voting'))} />,
-                      ]
-                    : null}
-                </ActionRow>
-              }
-              footer={<AllChainsCard />}
-            />
+            {hero([
+              ...(name === 'coinshift'
+                ? [<Action key="swap" icon="arrowDownUp" label="Swap" onClick={() => router.push(coinshiftSwapsPath)} />]
+                : []),
+              ...(name === 'truthcoin' && !truthcoinPhone
+                ? [
+                    <Action key="markets" icon="scatterChart" label="Markets" onClick={() => router.push(truthcoinPath('markets'))} />,
+                    <Action key="voting" icon="badgeCheck" label="Voting" onClick={() => router.push(truthcoinPath('voting'))} />,
+                  ]
+                : []),
+            ])}
             {truthcoinPhone ? (
               <TruthcoinHomeCards />
             ) : (

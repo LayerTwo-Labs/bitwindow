@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { create, toBinary } from '@bufbuild/protobuf';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DrivechainEventKind, DrivechainEventSchema, ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
+import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { SidechainDepositSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
@@ -12,6 +12,7 @@ import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { chainEntries } from '@/lib/chain-home';
 import {
   InsufficientFunds,
+  indexedDbChatKeys,
   indexedDbDeviceKeys,
   signIn,
   type VaultDeps,
@@ -60,6 +61,7 @@ async function setup() {
     transport: server.browser().transport,
     passkeys: auth,
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+    chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
   };
   const vault = await accountWithWallet(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
   const view = vault.wallets()[0];
@@ -225,20 +227,17 @@ describe('browser wallet', () => {
         vout: 0,
         valueSats: 50_000_000n,
         height: 40,
+        spendableL1Height: 5392,
         thunderOutpoint: { kind: { case: 'deposit', value: { txid: l1Txid, vout: 1 } } },
       }),
     );
-    server.activity = [
-      create(DrivechainEventSchema, {
-        kind: DrivechainEventKind.DEPOSIT,
-        blockHeight: 5342,
-        txid: toHex(l1Txid.slice().reverse()),
-      }),
-    ];
     server.tips.set(Chain.L1, 5391);
     const wallet = await vault.openWallet(view.id);
     try {
       expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 0n, pendingSats: 0n, maturingSats: 50_000_000n });
+      expect(wallet.depositOutputs('thunder')).toEqual([
+        { txid: toHex(l1Txid.slice().reverse()), valueSats: 50_000_000n, spendableL1Height: 5392 },
+      ]);
       expect((await wallet.coins('thunder')).map((c) => c.spendable)).toEqual([false]);
       const thunderTo = thunderAddressText(new Uint8Array(20).fill(9));
       await expect(wallet.send('thunder', thunderTo, 10_000n)).rejects.toThrow(InsufficientFunds);

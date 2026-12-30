@@ -25,6 +25,8 @@ message UserDataItem {
     CoinNewsReaction coin_news_reaction = 11;
     ConsolidationRun consolidation_run = 12;
     TruthcoinBallot truthcoin_ballot = 13;
+    BitNameClaim bitname_claim = 14;
+    BitNamesMessage bitnames_message = 15;
   }
 }
 
@@ -225,4 +227,32 @@ message TruthcoinBallot {
   // Empty until the reveal is broadcast.
   bytes reveal_txid = 7;
   google.protobuf.Timestamp sealed_at = 8;
+}
+
+// A claim of a BitName: the reservation and the registration that the wallet
+// signed together. The registration is the copy the browser sends if the
+// server does not.
+message BitNameClaim {
+  string name = 1;
+  // BitNames transaction key index of the owner address.
+  uint32 key_index = 2;
+  // Txid in internal byte order.
+  bytes reservation_txid = 3;
+  // JSON of the signed registration.
+  bytes registration_tx = 4;
+  // Txid in internal byte order.
+  bytes registration_txid = 5;
+  uint64 fee_sats = 6;
+  google.protobuf.Timestamp reserved_at = 7;
+}
+
+// A BitNames message the wallet sent. Only the receiver can decrypt the memo.
+message BitNamesMessage {
+  // Txid in internal byte order.
+  bytes txid = 1;
+  // Plaintext name of the receiver.
+  string recipient = 2;
+  string text = 3;
+  uint64 amount_sats = 4;
+  google.protobuf.Timestamp sent_at = 5;
 }

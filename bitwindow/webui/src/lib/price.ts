@@ -2,12 +2,27 @@ import type { GetPriceResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { groupThousands } from '@/lib/format';
 import { compactDuration } from '@/lib/network';
 
+/** "18.21" under one thousand, "97 001" from one thousand. */
+export function usdDigits(usd: number): string {
+  if (Math.abs(usd) < 1000) {
+    return usd.toFixed(2);
+  }
+  return groupThousands(Math.round(usd));
+}
+
 /** "$18.21" under one thousand dollars, "$97 001" from one thousand. */
 export function formatUsd(usd: number): string {
-  if (Math.abs(usd) < 1000) {
-    return `$${usd.toFixed(2)}`;
-  }
-  return `$${groupThousands(Math.round(usd))}`;
+  return `$${usdDigits(usd)}`;
+}
+
+/** The USD value of sats at the price, such as "$93.72". Null while no price is known. */
+export function usdValue(sats: bigint, price: GetPriceResponse | undefined): string | null {
+  return price && price.usd > 0 ? formatUsd((Number(sats) / 1e8) * price.usd) : null;
+}
+
+/** The price pill text, such as "ECX $15.62". Null while no price is known. */
+export function pricePillText(symbol: string, price: GetPriceResponse | undefined): string | null {
+  return price && price.usd > 0 ? `${symbol} ${formatUsd(price.usd)}` : null;
 }
 
 /** "Bitcoin Price" on mainnet, "ECX Price" on each other network. */

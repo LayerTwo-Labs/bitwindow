@@ -9,6 +9,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 base64 = "0.22"
+blake3 = "1.4.1"
 bdk_coin_select = "0.4.1"
 bincode = "1.3.3"
 bip39 = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
@@ -31,6 +32,10 @@ zeroize = "1.8"
 [dependencies.coinshift_types]
 git = "https://github.com/LayerTwo-Labs/coinshift-rs"
 rev = "a9c98fd167b6c1bf53c26e10651a3546956db881"
+
+[dependencies.plain_bitnames_types]
+git = "https://github.com/clankerino/plain-bitnames"
+rev = "0a48f9bc1c85ac76f5f00b640dc9ea7adabf7260"
 
 [dependencies.thunder_types]
 git = "https://github.com/clankerino/thunder-rust"

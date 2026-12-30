@@ -1,0 +1,255 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "web/v1/chain.proto";
+
+service BitNamesService {
+  // One BitName, by the hash of its name.
+  rpc GetBitName(GetBitNameRequest) returns (GetBitNameResponse);
+  // Registered BitNames, newest first.
+  rpc ListBitNames(ListBitNamesRequest) returns (ListBitNamesResponse);
+  // The counts of the explorer tiles.
+  rpc GetBitNamesStats(GetBitNamesStatsRequest) returns (GetBitNamesStatsResponse);
+  // The mempool and the latest blocks, newest first.
+  rpc ListBitNamesBlocks(ListBitNamesBlocksRequest) returns (ListBitNamesBlocksResponse);
+  // Holds a signed registration, and broadcasts it after its reservation
+  // gets MIN_RESERVATION_AGE blocks.
+  rpc SubmitBitNameRegistration(SubmitBitNameRegistrationRequest) returns (SubmitBitNameRegistrationResponse);
+  // The state of registrations, by reservation txid.
+  rpc GetBitNameRegistrations(GetBitNameRegistrationsRequest) returns (GetBitNameRegistrationsResponse);
+  // Outputs with a memo and L1 deposit outputs to the addresses, spent and
+  // mempool outputs too, newest first.
+  rpc ListBitNamesPaymail(ListBitNamesPaymailRequest) returns (ListBitNamesPaymailResponse);
+  // Reads bitname_commit from an address, before a BitName holds it.
+  rpc ReadBitNameCommitment(ReadBitNameCommitmentRequest) returns (ReadBitNameCommitmentResponse);
+}
+
+// The mutable data of a BitName. Unset fields are empty.
+message BitNameData {
+  // 32 bytes.
+  optional bytes commitment = 1;
+  // "a.b.c.d:port".
+  optional string socket_addr_v4 = 2;
+  // "[addr]:port".
+  optional string socket_addr_v6 = 3;
+  optional uint64 paymail_fee_sats = 4;
+  // 64 bytes: the encryption public key, then the chaincode.
+  optional bytes encryption_xpubkey = 5;
+}
+
+enum BitNameEventKind {
+  BIT_NAME_EVENT_KIND_UNSPECIFIED = 0;
+  BIT_NAME_EVENT_KIND_REGISTERED = 1;
+  BIT_NAME_EVENT_KIND_UPDATED = 2;
+  // The name output moved to another address.
+  BIT_NAME_EVENT_KIND_TRANSFERRED = 3;
+  // An older reservation took the name.
+  BIT_NAME_EVENT_KIND_SEIZED = 4;
+}
+
+message BitNameEvent {
+  BitNameEventKind kind = 1;
+  // Txid in internal byte order.
+  bytes txid = 2;
+  // BitNames height.
+  uint32 height = 3;
+}
+
+message BitName {
+  // 32 bytes.
+  bytes name_hash = 1;
+  // Set only for a name that the chain holds in plaintext, such as an ICANN
+  // name.
+  string plaintext_name = 2;
+  // 20 address bytes of the owner.
+  bytes owner = 3;
+  BitNameData data = 4;
+  // The output that holds the name.
+  Utxo utxo = 5;
+  // BitNames height of the registration.
+  uint32 registered_height = 6;
+  // L1 height of the block that BMMs the registration.
+  uint32 registered_l1_height = 7;
+  google.protobuf.Timestamp registered_at = 8;
+  // Newest first.
+  repeated BitNameEvent history = 9;
+  // The prev main height of the BitNames block that holds the reservation of
+  // the owner. An older reservation can take the name in a block whose prev
+  // main height is reservation_l1_height + MAX_RESERVATION_AGE or lower.
+  uint32 reservation_l1_height = 10;
+}
+
+message GetBitNameRequest {
+  bytes name_hash = 1 [(buf.validate.field).bytes.len = 32];
+}
+
+message GetBitNameResponse {
+  // Unset when nobody holds the name.
+  BitName bitname = 1;
+  Tip bitnames_tip = 2;
+  Tip l1_tip = 3;
+}
+
+message ListBitNamesRequest {
+  // Empty for the first page.
+  string page_token = 1;
+  uint32 limit = 2 [(buf.validate.field).uint32.lte = 500];
+}
+
+message ListBitNamesResponse {
+  repeated BitName bitnames = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetBitNamesStatsRequest {}
+
+message GetBitNamesStatsResponse {
+  // Reservations and registrations in the mempool.
+  uint32 pending_count = 1;
+  // Registrations in blocks of the last 24 hours.
+  uint32 registered_24h_count = 2;
+}
+
+message ListBitNamesBlocksRequest {
+  // Unset for the tip.
+  optional uint32 before_height = 1;
+  uint32 limit = 2 [(buf.validate.field).uint32.lte = 100];
+}
+
+message BitNamesBlock {
+  uint32 height = 1;
+  // Block hash in internal byte order.
+  bytes hash = 2;
+  google.protobuf.Timestamp time = 3;
+  uint32 registered_count = 4;
+  uint64 fee_sats = 5;
+}
+
+message ListBitNamesBlocksResponse {
+  // Reservations and registrations in the mempool.
+  uint32 mempool_pending_count = 1;
+  uint64 mempool_fee_sats = 2;
+  repeated BitNamesBlock blocks = 3;
+}
+
+message SubmitBitNameRegistrationRequest {
+  // Txid of the reservation that the registration spends, in internal byte
+  // order.
+  bytes reservation_txid = 1 [(buf.validate.field).bytes.len = 32];
+  // JSON of the signed registration, as Broadcast takes it.
+  bytes registration_tx = 2 [(buf.validate.field).bytes = {
+    min_len: 1
+    max_len: 65536
+  }];
+}
+
+message SubmitBitNameRegistrationResponse {
+  // Txid in internal byte order.
+  bytes registration_txid = 1;
+}
+
+enum BitNameRegistrationState {
+  BIT_NAME_REGISTRATION_STATE_UNSPECIFIED = 0;
+  // The server holds no registration for the reservation.
+  BIT_NAME_REGISTRATION_STATE_UNKNOWN = 1;
+  // The server waits for the reservation to get MIN_RESERVATION_AGE blocks.
+  BIT_NAME_REGISTRATION_STATE_WAITING = 2;
+  // The server broadcast the registration.
+  BIT_NAME_REGISTRATION_STATE_BROADCAST = 3;
+  // The node refused the registration, or the reservation expired.
+  BIT_NAME_REGISTRATION_STATE_FAILED = 4;
+}
+
+message BitNameRegistration {
+  // Txid in internal byte order.
+  bytes reservation_txid = 1;
+  BitNameRegistrationState state = 2;
+  // Unset while no block holds the reservation.
+  optional uint32 reservation_height = 3;
+  // Txid in internal byte order. Empty for an unknown registration.
+  bytes registration_txid = 4;
+  // Unset while no block holds the registration.
+  optional uint32 registration_height = 5;
+  // L1 height of the block that BMMs the registration.
+  optional uint32 registration_l1_height = 6;
+  // The node error text for a failed registration.
+  string error = 7;
+}
+
+message GetBitNameRegistrationsRequest {
+  // Txids in internal byte order.
+  repeated bytes reservation_txids = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 100
+    items: {
+      bytes: {len: 32}
+    }
+  }];
+}
+
+message GetBitNameRegistrationsResponse {
+  // One for each requested txid, in request order.
+  repeated BitNameRegistration registrations = 1;
+  Tip bitnames_tip = 2;
+  Tip l1_tip = 3;
+}
+
+message ListBitNamesPaymailRequest {
+  // 20-byte BitNames addresses.
+  repeated bytes addresses = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 1000
+    items: {
+      bytes: {len: 20}
+    }
+  }];
+}
+
+message Paymail {
+  // Txid in internal byte order.
+  bytes txid = 1;
+  uint32 vout = 2;
+  // 20 bytes.
+  bytes address = 3;
+  uint64 value_sats = 4;
+  // ECIES ciphertext. Empty for a deposit.
+  bytes memo = 5;
+  // Unset for a mempool output.
+  optional uint32 height = 6;
+  // Block time, or the first-seen time for a mempool output.
+  google.protobuf.Timestamp time = 7;
+  // True for an output that an L1 deposit made. A deposit has no memo and no
+  // sender.
+  bool deposit = 8;
+  // L1 height of the block that holds the deposit. Unset for other outputs.
+  // BitNames lets a block spend the deposit once its prev main height is
+  // deposit_l1_height + 50 or higher.
+  optional uint32 deposit_l1_height = 9;
+}
+
+message ListBitNamesPaymailResponse {
+  repeated Paymail paymail = 1;
+  Tip bitnames_tip = 2;
+  Tip l1_tip = 3;
+}
+
+message ReadBitNameCommitmentRequest {
+  // Socket address, as host:port.
+  string address = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 300
+  }];
+}
+
+message ReadBitNameCommitmentResponse {
+  // BLAKE3 digest of the RFC 8785 form of the served JSON. 32 bytes.
+  bytes commitment = 1;
+  // The ipv4 address the host resolves to, as host:port. Empty for none.
+  string socket_addr_v4 = 2;
+  // The ipv6 address the host resolves to, as host:port. Empty for none.
+  string socket_addr_v6 = 3;
+}

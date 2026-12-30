@@ -16,7 +16,7 @@ import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_p
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { keys } from '@/lib/queries';
 import { refreshOnSession } from '@/lib/rpc';
-import { InsufficientFunds, indexedDbDeviceKeys } from '@/lib/wallet';
+import { InsufficientFunds, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/lib/wallet/browser-node';
 import { orderCoins } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -57,17 +57,18 @@ function setup(immediate = false) {
   const auth = new FakeAuthenticator();
   const browser = server.browser();
   const deviceKeys = indexedDbDeviceKeys('bitwindow-web', new IDBFactory());
+  const chatKeys = indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory());
   const active = storage();
   const session = (transport = browser.transport, store = active) =>
     new PublicSession({
-      vault: { transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()) },
+      vault: { transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()), chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()) },
       read: publicReadClient(nodeReads('signet')),
       storage: store,
       immediateSignIn: async () => immediate,
     });
   const sameDevice = (transport = browser.transport, store = active) =>
     new PublicSession({
-      vault: { transport, passkeys: auth, deviceKeys },
+      vault: { transport, passkeys: auth, deviceKeys, chatKeys },
       read: publicReadClient(nodeReads('signet')),
       storage: store,
       immediateSignIn: async () => immediate,
@@ -365,6 +366,7 @@ describe('PublicSession', () => {
         transport: server.browser().transport,
         passkeys: new FakeAuthenticator(),
         deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+        chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
       },
       read: publicReadClient(nodeReads('testnet4')),
     });
@@ -428,6 +430,37 @@ describe('browser node', () => {
     expect(decoded).toMatchObject({ txid, totalOutputSats: 5_000_000_000n });
     expect(decoded.inputs).toHaveLength(1);
     expect(decoded.outputs).toHaveLength(1);
+  });
+
+  it('decodes each output with its address, its script type and its owner', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.createPasskey();
+    await s.addWallet({ name: 'Main', mnemonic });
+    const { vault, walletId } = s.open();
+    const [change] = l1Addresses(vault.wallet(walletId).viewBytes, true, 0, 1);
+    const output = (sats: number, script: Uint8Array) => {
+      const value = new Uint8Array(8);
+      new DataView(value.buffer).setBigUint64(0, BigInt(sats), true);
+      return [...value, script.length, ...script];
+    };
+    const raw = Uint8Array.from([
+      ...[2, 0, 0, 0, 1],
+      ...new Uint8Array(32).fill(1),
+      ...[0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 3],
+      ...output(1000, fromHex('0014751e76e8199196d454941c45d1b3a323f1433bd6')),
+      ...output(0, fromHex('6a026869')),
+      ...output(5000, change.scriptPubkey),
+      ...[0, 0, 0, 0],
+    ]);
+    const txid = toHex((await sha256d(raw)).reverse());
+    server.rawTransactions.set(toHex(fromHex(txid).reverse()), raw);
+    const decoded = await nodeClients(s).walletManager.decodeTransaction({ input: txid });
+    expect(decoded.outputs.map((o) => [o.address, o.scriptType, o.isMine, o.isChange])).toEqual([
+      [otherL1, 'witness_v0_keyhash', false, false],
+      ['', 'nulldata', false, false],
+      [change.address, 'witness_v0_keyhash', true, true],
+    ]);
   });
 
   it('creates a wallet from a seed in the mode that the node mode reports', async () => {
@@ -558,7 +591,7 @@ describe('browser node', () => {
     expect(tx.fee).toBeCloseTo(-0.00000141);
   });
 
-  it('refreshes the Thunder reads at each wallet change', async () => {
+  it('refreshes the Thunder reads and the Truthcoin buy quotes at each wallet change', async () => {
     const { server, session } = setup();
     const s = session();
     await s.createPasskey();
@@ -567,10 +600,13 @@ describe('browser node', () => {
     await vi.waitFor(() => expect(server.watchOpens.length).toBeGreaterThan(0));
     const queryClient = new QueryClient();
     const thunder = [...keys.chain('thunder'), 'walletBalance', 'thunder'];
+    const quote = [...keys.chain('truthcoin'), 'buyQuote', 'm1', 1, 1000];
     queryClient.setQueryData(thunder, 0n);
+    queryClient.setQueryData(quote, {});
     const stop = refreshOnSession(s, queryClient);
     server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(server.watchOpens.at(-1) ?? []) } }));
     await vi.waitFor(() => expect(queryClient.getQueryState(thunder)?.isInvalidated).toBe(true));
+    expect(queryClient.getQueryState(quote)?.isInvalidated).toBe(true);
     stop();
     s.open().wallet.close();
   });

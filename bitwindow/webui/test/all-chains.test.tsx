@@ -10,13 +10,15 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/app-router', () => ({ useAppRouter: () => ({ push }) }));
 vi.mock('@/lib/queries', () => ({ useWallets: () => ({ data: { wallets: [{ id: 'w' }] } }) }));
 vi.mock('@/lib/unit', () => ({ useMoney: () => ({ coin: (sats: bigint) => `${sats} sats` }) }));
-vi.mock('@/lib/wallet-hooks', () => ({
-  useWalletBalance: (chain: string) => ({ data: balances.get(chain), error: null }),
-}));
+vi.mock('@/lib/chain-balances', async () => {
+  const { addBalances } = await import('@/lib/balance');
+  return { useChainBalances: () => ({ all: balances.size > 0 ? addBalances([...balances.values()]) : null }) };
+});
 
 describe('AllChainsCard', () => {
   afterEach(() => {
     cleanup();
+    balances.clear();
     push.mockClear();
   });
 
@@ -26,6 +28,15 @@ describe('AllChainsCard', () => {
     render(<AllChainsCard />);
     expect(screen.getByText('210012506 sats')).toBeTruthy();
     expect(screen.getByText('20000 sats unconfirmed · 100000000 sats maturing', { normalizer: (t) => t.replace(/\s+/g, ' ') })).toBeTruthy();
+  });
+
+  it('aligns the icon, the label, the value and the chevron to the top', () => {
+    balances.set('l1', { confirmedSats: 5n, pendingSats: 2n, maturingSats: 0n });
+    balances.set('thunder', { confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n });
+    render(<AllChainsCard />);
+    const card = screen.getByRole('button');
+    expect(card.className).toContain('items-start');
+    expect(card.className).not.toContain('items-center');
   });
 
   it('shows no grey line when every coin can be spent', () => {

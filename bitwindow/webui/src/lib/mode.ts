@@ -52,6 +52,7 @@ export const publicPaths: ReadonlySet<string> = new Set([
   '/converter',
   '/learn',
   '/merchants',
+  '/price',
 ]);
 
 /** True when the page exists in mode. */
@@ -60,7 +61,12 @@ export function pageInMode(path: string, mode: AppMode = appMode): boolean {
 }
 
 /** The sidechains of public mode: the sidechains of the browser wallet. */
-export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'> | 'truthcoin' | 'coinshift'>(['thunder', 'truthcoin', 'coinshift']);
+export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'> | 'truthcoin' | 'coinshift' | 'bitnames'>([
+  'thunder',
+  'truthcoin',
+  'coinshift',
+  'bitnames',
+]);
 
 export function chainInMode(name: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicChains.has(name);
@@ -85,7 +91,7 @@ export function walletActionInMode(action: WalletAction, mode: AppMode = appMode
 /** A payment that only the node wallet builds: a fee bump or CPFP child, or a coin news post, comment or reaction. */
 export type NodePayment = 'feeBump' | 'news';
 
-const publicPayments: ReadonlySet<NodePayment> = new Set();
+const publicPayments: ReadonlySet<NodePayment> = new Set(['news']);
 
 /** True when the wallet of mode builds the payment. */
 export function paymentInMode(payment: NodePayment, mode: AppMode = appMode): boolean {

@@ -8,7 +8,7 @@ import { SwapState as NodeSwapState } from '@/gen/coinshift/v1/coinshift_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { ListSwapsResponseSchema, SwapSchema, SwapState } from '@/gen/web/v1/coinshift_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
-import { InsufficientFunds, indexedDbDeviceKeys, signIn, type VaultDeps } from '@/lib/wallet';
+import { InsufficientFunds, indexedDbChatKeys, indexedDbDeviceKeys, signIn, type VaultDeps } from '@/lib/wallet';
 import { coinshiftAddressText, nodeSwaps } from '@/lib/wallet/browser-coinshift';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { coinshiftAddresses, loadWalletCore } from '@/lib/wallet-core';
@@ -28,6 +28,7 @@ async function setup() {
     transport: server.browser().transport,
     passkeys: auth,
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+    chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
   };
   const vault = await accountWithWallet(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
   return { server, auth, deps, vault, view: vault.wallets()[0] };
