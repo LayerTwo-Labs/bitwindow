@@ -135,5 +135,7 @@ describe('NEXT_PUBLIC_BITWINDOW_CHAINS', () => {
     expect([...mode.publicChains]).toEqual(['thunder']);
     expect(mode.slotInMode(9)).toBe(true);
     expect(mode.slotInMode(2)).toBe(false);
+    const { useBitNamesActivity } = await import('@/lib/bitnames-activity');
+    expect(useBitNamesActivity()).toEqual([]);
   });
 });
