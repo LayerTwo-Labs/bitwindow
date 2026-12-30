@@ -1,0 +1,115 @@
+'use client';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { AllChainsCard } from '@/components/all-chains';
+import { useChainHistory } from '@/components/chain-history';
+import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
+import { errorText } from '@/components/l1-overview';
+import { Hero } from '@/components/modern/hero';
+import { Action, ActionRow } from '@/components/modern/parts';
+import { OtherUnit } from '@/components/modern/unit';
+import { MovePanel } from '@/components/sidechain-move';
+import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { useChainApi } from '@/lib/chain-api';
+import { keys, useBinaries } from '@/lib/queries';
+import { useClient } from '@/lib/rpc';
+import { binaryTypeOf, chainTitle } from '@/lib/sidechains';
+import { useMoney } from '@/lib/unit';
+import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
+
+/** A panel that the Hero actions open. */
+export type HeroOpen = { kind: 'send' } | { kind: 'receive' } | { kind: 'move' };
+
+/** The balance Hero of a sidechain Home with Send, Receive and Peg, and the panels of these actions. */
+export function useChainHero(name: string, open: { kind: string } | null, setOpen: (open: HeroOpen) => void, close: () => void) {
+  const { ticker, coin } = useMoney();
+  const binaries = useBinaries();
+  const binary = binaries.data?.find((b) => b.name === name);
+  const title = binary ? chainTitle(binary) : name;
+  const slot = binary && binary.slot > 0 ? binary.slot : null;
+  const api = useChainApi(name);
+  const thunder = name === 'thunder';
+  const type = binaryTypeOf(name);
+  const orchestrator = useClient(OrchestratorService);
+  const nodeBalance = useQuery({
+    queryKey: [...keys.chain(name), 'balance'],
+    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
+    enabled: type !== null && !thunder,
+  });
+  const history = useChainHistory(name);
+  const walletBalance = useWalletBalance('thunder');
+  const queryClient = useQueryClient();
+  const walletSend = useWalletSend('thunder');
+  const walletAddress = useReceiveAddress('thunder');
+
+  const balance = thunder ? walletBalance : nodeBalance;
+  const confirmed = balance.data?.confirmedSats ?? null;
+  const pending = balance.data?.pendingSats ?? 0n;
+  const maturing = thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
+  const arriving = history.entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
+  const missing = binaries.data !== undefined && !binary;
+
+  const addressQuery = useQuery({
+    queryKey: [...keys.chain(name), 'receiveAddress'],
+    queryFn: async () => (api ? api.newAddress() : null),
+    enabled: !thunder && api !== null && open?.kind === 'receive',
+    staleTime: Infinity,
+  });
+  const receive = thunder ? walletAddress : addressQuery;
+
+  const transfer = api?.transfer;
+  const onSend = thunder
+    ? (to: string, amountSats: bigint) => walletSend.mutateAsync({ to, amountSats })
+    : transfer
+      ? async (to: string, amountSats: bigint) => {
+          const txid = await transfer({ address: to, amountSats });
+          await queryClient.invalidateQueries({ queryKey: keys.chain(name) });
+          return txid;
+        }
+      : null;
+
+  let panel: ReactNode = null;
+  if (open?.kind === 'send' && api && onSend) {
+    panel = <SendPanel title={title} available={confirmed} maturing={maturing} fee={api.withdrawFee} ticker={ticker} onSend={onSend} onClose={close} />;
+  } else if (open?.kind === 'receive') {
+    panel = (
+      <ReceivePanel
+        title={title}
+        address={receive.data ?? null}
+        error={receive.error ? errorText(receive.error) : null}
+        loading={receive.isFetching}
+        onNew={() => void receive.refetch()}
+        onClose={close}
+      />
+    );
+  } else if (open?.kind === 'move' && slot !== null) {
+    panel = <MovePanel slot={slot} withdraw onClose={close} />;
+  }
+
+  const hero = (more: ReactNode[] = []) => (
+    <Hero
+      balance={confirmed === null ? null : coin(confirmed)}
+      loading={balance.isPending && !balance.error}
+      loadingText={`Waiting for ${title}`}
+      error={balance.error ? errorText(balance.error) : null}
+      other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
+      notes={[
+        ...(pending > 0n ? [`${coin(pending)} pending`] : []),
+        ...(maturing > 0n ? [`${coin(maturing)} maturing`] : []),
+        ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
+      ]}
+      actions={
+        <ActionRow>
+          <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
+          <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
+          <Action icon="arrowRightLeft" label="Peg" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
+          {more}
+        </ActionRow>
+      }
+      footer={<AllChainsCard />}
+    />
+  );
+
+  return { title, ticker, missing, history, panel, hero };
+}
