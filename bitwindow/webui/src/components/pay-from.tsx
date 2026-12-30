@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { FieldRow } from '@/components/modern/field';
 import type { ModernIconName } from '@/components/modern/icon';
-import { Panel } from '@/components/modern/page';
-import { Button, CardError, ChoiceRow, Empty, FormError, GroupTitle, Link, shortOutput } from '@/components/modern/parts';
+import { DonePanel, } from '@/components/modern/page';
+import { CardError, ChoiceRow, Empty, GroupTitle, Link, shortOutput } from '@/components/modern/parts';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { strategies, strategyKey, strategyOf } from '@/lib/coin-selection';
@@ -41,7 +41,6 @@ export function PayFromPanel({
   sendError,
   onSelect,
   onBack,
-  onClose,
 }: {
   /** The free coins of the wallet. */
   coins: UnspentOutput[];
@@ -52,7 +51,6 @@ export function PayFromPanel({
   sendError: string | null;
   onSelect: (keys: string[]) => void;
   onBack: () => void;
-  onClose: () => void;
 }) {
   const wallet = useBitwindowdClient(WalletService);
   const queryClient = useQueryClient();
@@ -86,17 +84,7 @@ export function PayFromPanel({
     onSelect(picked.has(key) ? [...picked].filter((k) => k !== key) : [...picked, key]);
 
   return (
-    <Panel
-      title="Pay From"
-      onBack={onBack}
-      onClose={onClose}
-      footer={
-        <>
-          <FormError error={error ?? sendError} />
-          <Button label="Done" onClick={onBack} />
-        </>
-      }
-    >
+    <DonePanel title="Pay From" onDone={onBack} error={error ?? sendError}>
       <ChoiceRow
         icon="coins"
         title="Any UTXO"
@@ -150,6 +138,6 @@ export function PayFromPanel({
           <Link label="Show More" onClick={() => setShown(shown + page)} />
         </div>
       )}
-    </Panel>
+    </DonePanel>
   );
 }

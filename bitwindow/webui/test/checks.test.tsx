@@ -327,7 +327,7 @@ describe('Checks', () => {
     expect(await within(cash()).findByText('Failed to cash check: wallet is locked')).toBeTruthy();
     await waitFor(() => expect(within(cash()).getByRole('button', { name: 'Cash Check' })).toHaveProperty('disabled', false));
     fireEvent.click(within(cash()).getByRole('button', { name: 'Cash Check' }));
-    expect(await within(cash()).findByText('Your Check Was Cashed')).toBeTruthy();
+    expect(await screen.findByText('Your Check Was Cashed')).toBeTruthy();
     expect(within(cash()).getByText('0.0004,9700 ECX')).toBeTruthy();
     fireEvent.click(within(cash()).getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cash a Check' }));

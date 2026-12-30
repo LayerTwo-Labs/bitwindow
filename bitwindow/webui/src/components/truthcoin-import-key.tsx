@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { PasswordField } from '@/components/modern/field';
-import { Panel } from '@/components/modern/page';
+import { DonePanel, Panel } from '@/components/modern/page';
 import { Button, CardError, Done, FormError, ValueRow } from '@/components/modern/parts';
 import { GreyText } from '@/components/modern/trade';
 import { copyText } from '@/components/ui';
@@ -58,13 +58,13 @@ export function ImportKeyPanel({ onClose }: { onClose: () => void }) {
   };
   if (address) {
     return (
-      <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+      <DonePanel onDone={onClose}>
         <Done title="Key Imported" address={address}>
           <GreyText>The wallet now signs for this address. Its coins and Votecoin show after the next block.</GreyText>
           <ValueRow label="Address" value={shortId(address)} title={address} onClick={() => void copyText(address)} />
           <CardError error={error} />
         </Done>
-      </Panel>
+      </DonePanel>
     );
   }
   return (

@@ -7,7 +7,7 @@ import { errorText } from '@/components/l1-overview';
 import { ConfirmPanel } from '@/components/modern/ask';
 import { CopyButton } from '@/components/modern/copy';
 import { Field, FieldButton } from '@/components/modern/field';
-import { ListCard, Panel, ToolPage } from '@/components/modern/page';
+import { DonePanel, ListCard, Panel, ToolPage } from '@/components/modern/page';
 import {
   Action,
   ActionRow,
@@ -760,7 +760,7 @@ function CashCheckPanel({
 
   if (result) {
     return (
-      <Panel title="Cash a Check" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+      <DonePanel title="Cash a Check" onDone={onClose}>
         <Done title="Your Check Was Cashed">
           <p className="line-clamp-2 text-[16px] leading-[1.25] text-ink-2">Funds are on their way to your wallet</p>
           <div className="h-3" />
@@ -779,7 +779,7 @@ function CashCheckPanel({
             }
           />
         </Done>
-      </Panel>
+      </DonePanel>
     );
   }
 

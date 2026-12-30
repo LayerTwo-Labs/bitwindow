@@ -2,7 +2,18 @@
 
 import { createContext, isValidElement, type ReactNode, type Ref, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/modern/field';
-import { CardError, CardHead, Empty, FilterPill, type Lines, PageHead, RoundButton, SkeletonRows } from '@/components/modern/parts';
+import {
+  Button,
+  CardError,
+  CardHead,
+  Empty,
+  FilterPill,
+  FormError,
+  type Lines,
+  PageHead,
+  RoundButton,
+  SkeletonRows,
+} from '@/components/modern/parts';
 import { useSheetMotion } from '@/components/sheet-motion';
 import { cx, Menu } from '@/components/ui';
 import { useAppRouter } from '@/lib/app-router';
@@ -153,7 +164,7 @@ export function Columns({
   );
 }
 
-/** A side panel: a close button and a title over children, which scroll. */
+/** A side panel: a close button and a title over children, which scroll. A panel with a Done button is a DonePanel. */
 export function Panel({
   title,
   onClose,
@@ -176,6 +187,77 @@ export function Panel({
   busy?: boolean;
   children?: ReactNode;
 }) {
+  return (
+    <PanelShell
+      title={title}
+      onClose={onClose}
+      onLeave={onBack}
+      head={onBack ? 'back' : 'close'}
+      menu={menu}
+      footer={footer}
+      busy={busy}
+    >
+      {children}
+    </PanelShell>
+  );
+}
+
+/** A panel that ends with a Done button. Done is its only way out: it has no close or back button. */
+export function DonePanel({
+  title = '',
+  onDone,
+  onDismiss,
+  error,
+  children,
+}: {
+  title?: string;
+  /** Null dims the Done button. */
+  onDone: (() => void) | null;
+  /** What Escape and a tap outside the sheet do. Undefined does onDone. */
+  onDismiss?: () => void;
+  /** Shows above the Done button. */
+  error?: string | null;
+  children?: ReactNode;
+}) {
+  const dismiss = onDismiss ?? onDone;
+  return (
+    <PanelShell
+      title={title}
+      onClose={dismiss}
+      onLeave={undefined}
+      head="none"
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Done" onClick={onDone} />
+        </>
+      }
+    >
+      {children}
+    </PanelShell>
+  );
+}
+
+function PanelShell({
+  title,
+  onClose,
+  onLeave,
+  head,
+  menu,
+  footer,
+  busy = false,
+  children,
+}: {
+  title: string;
+  onClose: (() => void) | null;
+  /** What Escape and the back arrow do in place of onClose. */
+  onLeave: (() => void) | undefined;
+  head: 'close' | 'back' | 'none';
+  menu?: MenuItem[];
+  footer?: ReactNode;
+  busy?: boolean;
+  children?: ReactNode;
+}) {
   const sheet = useContext(SheetContext);
   useEffect(() => {
     sheet?.setCloser(onClose && !busy ? onClose : null);
@@ -185,7 +267,7 @@ export function Panel({
     sheet?.reopen();
   }, [sheet]);
   const close = onClose && sheet ? sheet.close : onClose;
-  const leave = onBack ?? close;
+  const leave = onLeave ?? close;
   useEffect(() => {
     if (!leave || busy) {
       return;
@@ -205,11 +287,11 @@ export function Panel({
     >
       {place === 'sheet' && <div className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-[3px] bg-line sm:hidden" />}
       <div className="flex shrink-0 items-center px-5 py-4">
-        {leave ? (
+        {leave && head !== 'none' ? (
           <div className={cx(busy && 'opacity-45')}>
             <RoundButton
-              icon={onBack ? 'arrowLeft' : 'x'}
-              label={onBack ? 'Back' : 'Close'}
+              icon={head === 'back' ? 'arrowLeft' : 'x'}
+              label={head === 'back' ? 'Back' : 'Close'}
               iconSize={16}
               onCard
               onClick={busy ? null : leave}
