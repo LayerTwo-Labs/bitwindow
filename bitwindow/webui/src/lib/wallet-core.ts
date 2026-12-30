@@ -1,5 +1,5 @@
 import init, * as wasm from '@/gen/wallet-core/wallet_core';
-import { InsufficientFunds } from '@/lib/wallet/types';
+import { InsufficientFunds, type L1Fee } from '@/lib/wallet/types';
 
 const shortfall = /^inputs hold (\d+) sats, but outputs and fee need (\d+) sats/;
 
@@ -143,8 +143,18 @@ export function l1Addresses(view: Uint8Array, change: boolean, start: number, co
   return wasm.l1Addresses(view, change, start, count);
 }
 
+/** Unsigned send of `data` in one OP_RETURN, with change last at change address `changeIndex`. */
+export function buildL1Data(view: Uint8Array, utxos: L1Utxo[], data: Uint8Array, fee: L1Fee, changeIndex: number): L1Built {
+  return withFunds(() => wasm.buildL1Data(view, utxos, data, fee, changeIndex));
+}
+
+/** The author key and signature of a CoinNews comment on `parent` with TLV section `tlvs`. */
+export function coinNewsSignComment(walletSeed: Uint8Array, parent: Uint8Array, tlvs: Uint8Array): Uint8Array {
+  return wasm.coinNewsSignComment(walletSeed, parent, tlvs);
+}
+
 /**
- * Unsigned send. `opReturn` adds a 0-value OP_RETURN output with that data (80 bytes at most) after the recipients.
+ * Unsigned send. `opReturn` adds a 0-value OP_RETURN output with that data after the recipients.
  * Change goes to change address `changeIndex`, as the last output.
  */
 export function buildL1Send(

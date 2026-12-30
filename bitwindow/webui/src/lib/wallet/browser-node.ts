@@ -12,6 +12,7 @@ import {
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
+import { MiscService } from '@/gen/misc/v1/misc_pb';
 import {
   type BinaryStatusMsgSchema,
   BinaryType,
@@ -36,8 +37,9 @@ import {
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { chainInMode } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
-import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
 import { nodeSwaps } from '@/lib/wallet/browser-coinshift';
+import { newsNode } from '@/lib/wallet/browser-news';
+import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
 import { calculateMerkleTree, convert } from '@/lib/wallet/browser-utils';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { decodeRawTransaction } from '@/lib/wallet/decode';
@@ -132,6 +134,7 @@ export const browserNodeMethods = {
   wallet: served(WalletService, ['getUTXOMetadata', 'setUTXOMetadata', 'getCoinSelectionStrategy', 'setCoinSelectionStrategy']),
   utils: served(UtilsService, ['calculateMerkleTree', 'convert']),
   bitcoin: served(BitcoinService, ['estimateSmartFee']),
+  misc: served(MiscService, ['broadcastNews', 'commentNews', 'reactNews', 'estimateNewsFee']),
 } as const;
 
 type Served = typeof browserNodeMethods;
@@ -824,6 +827,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
           : { errors: ['the server has no fee estimates'] };
       },
     },
+    misc: newsNode(wallet, () => session.read.misc),
   };
 }
 
@@ -839,6 +843,7 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(WalletService, impl.wallet);
     router.service(UtilsService, impl.utils);
     router.service(BitcoinService, impl.bitcoin);
+    router.service(MiscService, impl.misc);
   };
 }
 

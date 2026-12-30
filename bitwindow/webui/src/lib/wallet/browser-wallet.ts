@@ -13,6 +13,7 @@ import {
 } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
 import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
+import { commentSignatureLen, encodeComment } from '@/lib/coin-news-codec';
 import { sideFeeSats } from '@/lib/sidechains';
 import { coinshiftAddressText, coinshiftOutPoint, escrowOf } from '@/lib/wallet/browser-coinshift';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -29,6 +30,8 @@ import {
   type CoinOrigin,
   type CoinshiftWallet,
   InsufficientFunds,
+  type L1Data,
+  type L1Fee,
   type L1SendPreview,
   type L1SendRequest,
   type SendPreview,
@@ -44,8 +47,10 @@ import {
 import type { SeedSource, VaultWallet } from '@/lib/wallet/vault';
 import {
   buildDeposit,
+  buildL1Data,
   buildL1Send,
   type CoinshiftUtxo,
+  coinNewsSignComment,
   coinshiftPaymentCommitment,
   coinshiftSwapAccept,
   coinshiftSwapCancel,
@@ -259,6 +264,20 @@ export interface RevealHold {
 }
 
 /** A vault wallet of public mode. Keys stay in the browser; the server sees addresses and signed transactions. */
+function sendPreview({ preview }: L1Built): L1SendPreview {
+  return {
+    feeSats: preview.feeSats,
+    vsize: preview.vsize,
+    inputs: preview.inputs.map((i) => ({ txid: txidHex(Chain.L1, i.txid), vout: i.vout, valueSats: i.valueSats })),
+    outputs: preview.outputs.map((o) => ({ address: o.address, valueSats: o.valueSats, change: o.change })),
+  };
+}
+
+/** The bytes of data, with a zero signature for a comment the seed has yet to sign. */
+function draftBytes(data: L1Data): Uint8Array {
+  return data.kind === 'bytes' ? data.bytes : encodeComment(data.parent, new Uint8Array(commentSignatureLen), data.tlvs);
+}
+
 export class BrowserWallet implements BrowserWalletApi {
   readonly kind = 'browser';
   private readonly chain;
@@ -552,17 +571,36 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   async previewL1(request: L1SendRequest): Promise<L1SendPreview> {
-    const { preview } = this.buildRequest(request);
-    return {
-      feeSats: preview.feeSats,
-      vsize: preview.vsize,
-      inputs: preview.inputs.map((i) => ({ txid: txidHex(Chain.L1, i.txid), vout: i.vout, valueSats: i.valueSats })),
-      outputs: preview.outputs.map((o) => ({ address: o.address, valueSats: o.valueSats, change: o.change })),
-    };
+    return sendPreview(this.buildRequest(request));
   }
 
   async sendL1(request: L1SendRequest): Promise<string> {
     return this.signAndBroadcast(this.buildRequest(request));
+  }
+
+  async previewL1Data(data: L1Data, fee: L1Fee): Promise<L1SendPreview> {
+    return sendPreview(this.buildData(this.l1Coins(), draftBytes(data), fee));
+  }
+
+  async sendL1Data(data: L1Data, fee: L1Fee): Promise<string> {
+    const draft = this.buildData(this.l1Coins(), draftBytes(data), fee);
+    if (data.kind === 'bytes') {
+      return this.signAndBroadcast(draft);
+    }
+    // The signature does not change the size, so the signed send spends the coins of the draft.
+    const chosen = new Set(draft.preview.inputs.map((i) => `${toHex(i.txid)}:${i.vout}`));
+    const coins = this.l1Coins().filter((c) => chosen.has(`${toHex(c.txid)}:${c.vout}`));
+    const prev = await this.prevTxs(draft);
+    const { built, raw } = await this.options.seeds.withSeed(this.wallet.id, (seed) => {
+      const signed = encodeComment(data.parent, coinNewsSignComment(seed, data.parent, data.tlvs), data.tlvs);
+      const built = this.buildData(coins, signed, fee);
+      return { built, raw: signL1(built.psbt, seed, prev) };
+    });
+    return this.broadcastL1(built, raw);
+  }
+
+  private buildData(coins: L1Utxo[], bytes: Uint8Array, fee: L1Fee): L1Built {
+    return buildL1Data(this.wallet.viewBytes, coins, bytes, fee, this.firstUnused('change').index);
   }
 
   async deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]> {
@@ -1281,9 +1319,18 @@ export class BrowserWallet implements BrowserWalletApi {
 
   /** Gets the raw previous transactions, asks the passkey, signs, drops the seed, then broadcasts. */
   private async signAndBroadcast(built: L1Built): Promise<string> {
-    const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
-    const prev = (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
+    const prev = await this.prevTxs(built);
     const raw = await this.options.seeds.withSeed(this.wallet.id, (seed) => signL1(built.psbt, seed, prev));
+    return this.broadcastL1(built, raw);
+  }
+
+  /** The raw previous transaction of each input of built. */
+  private async prevTxs(built: L1Built): Promise<Uint8Array[]> {
+    const txids = [...new Map(built.preview.inputs.map((i) => [toHex(i.txid), i.txid])).values()];
+    return (await this.chain.getTransactions({ chain: Chain.L1, txids })).transactions.map((t) => t.raw);
+  }
+
+  private broadcastL1(built: L1Built, raw: Uint8Array): Promise<string> {
     const owned = built.preview.outputs.flatMap((o, vout) =>
       this.byKey.has(addressKey(Chain.L1, o.scriptPubkey)) ? [{ vout, valueSats: o.valueSats, address: o.scriptPubkey }] : [],
     );

@@ -85,7 +85,7 @@ export function walletActionInMode(action: WalletAction, mode: AppMode = appMode
 /** A payment that only the node wallet builds: a fee bump or CPFP child, or a coin news post, comment or reaction. */
 export type NodePayment = 'feeBump' | 'news';
 
-const publicPayments: ReadonlySet<NodePayment> = new Set();
+const publicPayments: ReadonlySet<NodePayment> = new Set(['news']);
 
 /** True when the wallet of mode builds the payment. */
 export function paymentInMode(payment: NodePayment, mode: AppMode = appMode): boolean {
