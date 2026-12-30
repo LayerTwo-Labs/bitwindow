@@ -784,6 +784,10 @@ void main() {
         RegtestTab.coinshift: 'Activate CoinShift',
       },
     );
+    for (final tab in RegtestTab.values.skip(1)) {
+      expect(RegtestScript.inTab(tab)[2].title, 'Find a Block', reason: tab.title);
+      expect(RegtestScript.inTab(tab)[2].description, 'Use Blind Merged Mining to find an L2 block.');
+    }
     expect(
       {for (final tab in RegtestTab.values) ...RegtestScript.inTab(tab)},
       RegtestScript.values.toSet(),
@@ -1382,6 +1386,23 @@ void main() {
       _log(scripts),
       containsAllInOrder(['Bitcoin Core and the enforcer are at block 0', 'The BTC guest chain is at block 0']),
     );
+  });
+
+  test('Find a Block activates the chain if needed, then BMMs one block each run', () async {
+    final chain = _Chain();
+    final (scripts, miner) = _setup(chain);
+
+    await scripts.run(RegtestScript.findBlockThunder);
+    expect(scripts.status[RegtestScript.findBlockThunder], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls, containsAllInOrder(['start thunder', 'propose 9', 'bid']));
+    expect(_log(scripts), contains('Thunder is at height 1'));
+
+    chain.calls.clear();
+    await scripts.run(RegtestScript.findBlockThunder);
+    expect(chain.calls.where((c) => c.startsWith('propose')), isEmpty, reason: 'the slot is active');
+    expect(chain.calls.where((c) => c == 'bid'), hasLength(1));
+    expect(_log(scripts), contains('Thunder is at height 2'));
+    expect(miner.held, isFalse);
   });
 
   test('Register Two Names reserves, matures and registers the first two free names', () async {
