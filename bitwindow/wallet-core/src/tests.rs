@@ -12,7 +12,7 @@ use thunder_types::{
 };
 
 use crate::{
-    Error, coinshift,
+    Error, coinnews, coinshift,
     deposit::{self, Ctip, MAX_DESTINATION_LEN, Treasury, TreasuryOpcode},
     keys::{self, Account},
     l1, message,
@@ -506,13 +506,98 @@ fn l1_send_rejects_bad_op_return() -> anyhow::Result<()> {
             &recipients,
             1.0,
             0,
-            Some(&[0; 81])
+            Some(&[0; 100_001])
         ),
-        Err(Error::OpReturnLength { len: 81, max: 80 })
+        Err(Error::OpReturnLength {
+            len: 100_001,
+            max: 100_000
+        })
     ));
     anyhow::ensure!(matches!(
         l1::build_send(&account, &utxos(&funding), &[], 1.0, 0, Some(&[0; 56])),
         Err(Error::NoRecipients)
+    ));
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_pays_the_exact_fee() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000, 50_000]);
+    let data = [0xcd; 313];
+    let built = l1::build_data(&account, &utxos(&funding), &data, l1::Fee::Sats(4_321), 5)?;
+    let outputs = &built.preview.outputs;
+    anyhow::ensure!(outputs.len() == 2);
+    let script = ScriptBuf::from_bytes(outputs[0].script_pubkey.clone());
+    anyhow::ensure!(script.is_op_return());
+    anyhow::ensure!(outputs[0].value_sats == 0);
+    anyhow::ensure!(outputs[1].change);
+    anyhow::ensure!(built.preview.fee_sats == 4_321);
+
+    let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+    let tx = verify_consensus(&raw, &funding)?;
+    anyhow::ensure!(tx.output[0].script_pubkey.as_bytes().ends_with(&data));
+    anyhow::ensure!(tx.vsize() as u64 <= built.preview.vsize);
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_at_a_fee_rate() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000]);
+    let built = l1::build_data(
+        &account,
+        &utxos(&funding),
+        b"CN",
+        l1::Fee::RateSatVb(3.0),
+        0,
+    )?;
+    anyhow::ensure!(built.preview.fee_sats >= 3 * built.preview.vsize);
+    Ok(())
+}
+
+#[test]
+fn l1_data_send_rejects_a_fee_below_relay() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let funding = funding_tx(&account, &[30_000]);
+    anyhow::ensure!(matches!(
+        l1::build_data(&account, &utxos(&funding), b"CN", l1::Fee::Sats(10), 0),
+        Err(Error::FeeBelowRelay { fee_sats: 10, .. })
+    ));
+    Ok(())
+}
+
+#[test]
+fn coin_news_comment_hash_matches_the_node() -> anyhow::Result<()> {
+    let parent: [u8; 12] = std::array::from_fn(|i| i as u8 + 1);
+    let tlvs = <Vec<u8> as bitcoin::hex::FromHex>::from_hex("02094e69636520706f7374")?;
+    anyhow::ensure!(
+        bitcoin::hex::DisplayHex::to_lower_hex_string(
+            &coinnews::comment_sig_hash(&parent, &tlvs)[..]
+        ) == "ebf0089c5e9b6f2d64ca097721b757c9a22bc26260067f6b133094966148469b"
+    );
+    Ok(())
+}
+
+#[test]
+fn coin_news_comment_signature_verifies() -> anyhow::Result<()> {
+    let parent: [u8; 12] = std::array::from_fn(|i| i as u8 + 1);
+    let tlvs = <Vec<u8> as bitcoin::hex::FromHex>::from_hex("02094e69636520706f7374")?;
+    let signed = coinnews::sign_comment(&seed(), &parent, &tlvs)?;
+    let again = coinnews::sign_comment(&seed(), &parent, b"")?;
+    anyhow::ensure!(signed.author == again.author);
+    let secp = bitcoin::secp256k1::Secp256k1::verification_only();
+    secp.verify_schnorr(
+        &bitcoin::secp256k1::schnorr::Signature::from_slice(&signed.sig)?,
+        &bitcoin::secp256k1::Message::from_digest(coinnews::comment_sig_hash(&parent, &tlvs)),
+        &bitcoin::secp256k1::XOnlyPublicKey::from_slice(&signed.author)?,
+    )?;
+    anyhow::ensure!(matches!(
+        coinnews::sign_comment(&seed(), &parent[..11], &tlvs),
+        Err(Error::HashLength {
+            field: "parent",
+            len: 11
+        })
     ));
     Ok(())
 }
