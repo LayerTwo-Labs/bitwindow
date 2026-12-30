@@ -60,7 +60,12 @@ export function pageInMode(path: string, mode: AppMode = appMode): boolean {
 }
 
 /** The sidechains of public mode: the sidechains of the browser wallet. */
-export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'> | 'truthcoin' | 'coinshift'>(['thunder', 'truthcoin', 'coinshift']);
+export const publicChains: ReadonlySet<string> = new Set<Exclude<ChainId, 'l1'> | 'truthcoin' | 'coinshift' | 'bitnames'>([
+  'thunder',
+  'truthcoin',
+  'coinshift',
+  'bitnames',
+]);
 
 export function chainInMode(name: string, mode: AppMode = appMode): boolean {
   return mode === 'node' || publicChains.has(name);

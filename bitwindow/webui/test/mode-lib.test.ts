@@ -35,9 +35,10 @@ describe('parseMode', () => {
 });
 
 describe('slotInMode', () => {
-  it('keeps only the Thunder slot in public mode, and every slot in node mode', () => {
+  it('keeps only the slots of the browser wallet in public mode, and every slot in node mode', () => {
     expect(slotInMode(9, 'public')).toBe(true);
-    expect(slotInMode(2, 'public')).toBe(false);
+    expect(slotInMode(2, 'public')).toBe(true);
+    expect(slotInMode(4, 'public')).toBe(false);
     expect(slotInMode(77, 'public')).toBe(false);
     expect(slotInMode(2, 'node')).toBe(true);
   });

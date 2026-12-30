@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
-import { indexedDbDeviceKeys } from '@/lib/wallet';
+import { indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { autoReveal } from '@/lib/wallet/browser-truthcoin';
 import { truthcoinAddressText } from '@/lib/wallet/browser-wallet';
@@ -33,7 +33,7 @@ async function setup() {
   const auth = new FakeAuthenticator();
   const browser = server.browser();
   const session = new PublicSession({
-    vault: { transport: browser.transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()) },
+    vault: { transport: browser.transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()), chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()) },
     read: publicReadClient(browser.transport),
   });
   await session.createPasskey();
