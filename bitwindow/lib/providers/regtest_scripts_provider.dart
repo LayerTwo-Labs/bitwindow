@@ -31,6 +31,8 @@ enum RegtestTab {
   final String title;
 }
 
+const findBlockDescription = 'Use Blind Merged Mining to find an L2 block.';
+
 enum RegtestScript {
   resetEnvironment(
     'Reset Environment',
@@ -64,11 +66,13 @@ enum RegtestScript {
     'Propose and activate Thunder (slot 9), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.thunder,
   ),
+  findBlockThunder('Find a Block', findBlockDescription, RegtestTab.thunder),
   activateZSide(
     'Activate ZSide',
     'Propose and activate ZSide (slot 98), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.zside,
   ),
+  findBlockZSide('Find a Block', findBlockDescription, RegtestTab.zside),
   zSideRoundTrip(
     'ZSide: Deposit, Shield, Deshield',
     'Deposit 0.21 ECX to ZSide, shield 0.10, send 0.01 to a new shielded address, deshield 0.02, '
@@ -80,6 +84,7 @@ enum RegtestScript {
     'Propose and activate BitNames II (slot 3), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.bitnames,
   ),
+  findBlockBitNames2('Find a Block', findBlockDescription, RegtestTab.bitnames),
   registerTwoBitNames(
     'Register Two Names',
     'Reserve two free BitNames II names, let each reservation mature, then register them with a paymail fee.',
@@ -90,6 +95,7 @@ enum RegtestScript {
     'Propose and activate Truthcoin (slot 13), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.truthcoin,
   ),
+  findBlockTruthcoin('Find a Block', findBlockDescription, RegtestTab.truthcoin),
   truthcoinActivity(
     'Truthcoin Activity',
     'Activate Truthcoin (slot 13) and deposit 0.21 ECX, then create markets, trade and vote until you press Cancel.',
@@ -101,6 +107,7 @@ enum RegtestScript {
         'then relay the real BTC, LTC, BCH and XMR headers to CoinShift (or the BTC guest\'s, in test mode).',
     RegtestTab.coinshift,
   ),
+  findBlockCoinShift('Find a Block', findBlockDescription, RegtestTab.coinshift),
   btcGuestMine(
     'BTC Guest: Mine & Relay',
     'Mine 6 blocks on the BTC guest chain, relay the new headers to CoinShift and BMM them in.',
@@ -420,6 +427,16 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _bitDrive();
         case RegtestScript.activateThunder:
           await _activate(RegtestChain.thunder);
+        case RegtestScript.findBlockThunder:
+          await _startChain(RegtestChain.thunder);
+        case RegtestScript.findBlockZSide:
+          await _startChain(RegtestChain.zside);
+        case RegtestScript.findBlockBitNames2:
+          await _startChain(RegtestChain.bitnames2);
+        case RegtestScript.findBlockTruthcoin:
+          await _startChain(RegtestChain.truthcoin);
+        case RegtestScript.findBlockCoinShift:
+          await _startChain(RegtestChain.coinshift);
         case RegtestScript.activateZSide:
           await _activate(RegtestChain.zside);
         case RegtestScript.activateBitNames2:
@@ -871,7 +888,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   /// True when someone registered [name]: the node gives its ID.
   Future<bool> _bitNameTaken(String name) async => await _api.bitnames('bitname_id', [name]) != null;
 
-  /// Starts the node, activates its slot and mines its first block.
+  /// Starts the node, activates its slot if it is not active, and BMMs one block. Find a Block is just this.
   Future<void> _startChain(RegtestChain chain) async {
     final title = chain.title;
     try {
