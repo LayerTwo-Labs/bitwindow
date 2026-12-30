@@ -372,6 +372,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       decodeTransaction: async (req) => {
         const input = req.input.trim();
         const owner = async (): Promise<OutputOwner> => {
+          await loadWalletCore();
           const state = session.snapshot();
           const own = state.status === 'open' ? state.wallet.l1Addresses().map((a) => [a.address, a.change] as const) : [];
           return { network: await session.walletNetwork(), own: new Map(own) };
