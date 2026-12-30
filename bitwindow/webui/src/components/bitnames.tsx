@@ -285,42 +285,56 @@ function FindPanel({
   const hash = name === '' ? '' : nameHashHex(name);
   const record = useBitName(hash);
   const claim = useClaimName();
-  const own = names.find((n) => n.nameHash === hash);
-  const bitname = record.data?.bitname;
-  const ready = hash !== '' && record.data !== undefined && owners !== undefined && name === text.trim();
-  const result = ready ? findResult(recordOf(bitname), own?.claim ? own.state : undefined, owners) : null;
+  const loaded = hash !== '' && record.data !== undefined ? { name, hash, bitname: record.data.bitname } : null;
+  const [last, setLast] = useState(loaded);
+  if (loaded && (loaded.hash !== last?.hash || loaded.bitname !== last.bitname)) {
+    setLast(loaded);
+  } else if (name === '' && last !== null) {
+    setLast(null);
+  }
+  const shown = text.trim() === '' ? null : (loaded ?? last);
+  const shownName = shown?.name ?? '';
+  const shownHash = shown?.hash ?? '';
+  const stale = shownName !== text.trim();
+  const own = names.find((n) => n.nameHash === shownHash);
+  const bitname = shown?.bitname;
+  const result = shown && owners ? findResult(recordOf(bitname), own?.claim ? own.state : undefined, owners) : null;
   const postage = postageOf(bitname);
   const key = bitname?.data?.encryptionXpubkey;
   let body: ReactNode = null;
   let footer: ReactNode;
   switch (result?.kind) {
     case 'available':
-      body = <FactRow icon="circleCheck" title={`${name} is available`} />;
+      body = <FactRow icon="circleCheck" title={`${shownName} is available`} />;
       footer = (
         <Button
           label="Get nickname"
           loading={claim.isPending}
-          onClick={() => claim.mutate(name, { onSuccess: () => onClaimed(hash) })}
+          onClick={() => {
+            if (!stale) {
+              claim.mutate(shownName, { onSuccess: () => onClaimed(shownHash) });
+            }
+          }}
         />
       );
       break;
     case 'taken':
       body = (
         <>
-          <FactRow icon="atSign" title={`${name} is taken`} subtitle="You can send BTC and messages to this nickname." />
+          <FactRow icon="atSign" title={`${shownName} is taken`} subtitle="You can send BTC and messages to this nickname." />
           {postage !== undefined && <ValueRow label="Postage fee" value={sats(postage)} />}
           {key && <ValueRow label="Encryption key" value={shortId(toHex(key))} />}
         </>
       );
-      footer = <Button label="Send message" onClick={() => onMessage(name)} />;
+      footer = <Button label="Send message" onClick={() => onMessage(shownName)} />;
       break;
     case 'yours':
-      body = <Row leading={<IconCircle icon="atSign" marked />} title={`${name} is yours`} trailing={null} onClick={null} dim={false} />;
-      footer = <Button label="Open nickname" secondary onClick={() => onOpenName(hash)} />;
+      body = <Row leading={<IconCircle icon="atSign" marked />} title={`${shownName} is yours`} trailing={null} onClick={null} dim={false} />;
+      footer = <Button label="Open nickname" secondary onClick={() => onOpenName(shownHash)} />;
       break;
     case 'confirming':
       body = (
-        <FactRow icon="hourglass" accent title={`${name} is confirming`} subtitle={`${result.confirmations} of 2 confirmations`} />
+        <FactRow icon="hourglass" accent title={`${shownName} is confirming`} subtitle={`${result.confirmations} of 2 confirmations`} />
       );
       break;
   }

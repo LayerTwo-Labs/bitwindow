@@ -41,6 +41,7 @@ const world = vi.hoisted(() => ({
   claims: [] as Claim[],
   names: [] as { nameHash: string; owner: string; confirmed: boolean }[],
   records: new Map<string, unknown>(),
+  gates: new Map<string, Promise<void>>(),
   claim: vi.fn(),
   plain: new Map<string, string>(),
   paymail: [] as Paymail[],
@@ -77,11 +78,14 @@ const session = {
   subscribe: () => () => {},
   snapshot: () => state,
   bitnames: {
-    getBitName: async (req: { nameHash: Uint8Array }) => ({
+    getBitName: async (req: { nameHash: Uint8Array }) => {
+      await world.gates.get(toHex(req.nameHash));
+      return {
       bitname: world.records.get(toHex(req.nameHash)),
       bitnamesTip: { height: 100 },
       l1Tip: { height: 1000 },
-    }),
+      };
+    },
     getBitNameRegistrations: async (req: { reservationTxids: Uint8Array[] }) => ({
       registrations: req.reservationTxids.map((t) => ({ reservationTxid: t, state: BitNameRegistrationState.WAITING, reservationHeight: 99 })),
       bitnamesTip: { height: 100 },
@@ -121,6 +125,7 @@ afterEach(() => {
   world.claims = [];
   world.names = [];
   world.records.clear();
+  world.gates.clear();
   world.claim.mockReset();
   world.plain.clear();
   world.paymail = [];
@@ -178,6 +183,38 @@ describe('BitNames Home', () => {
     expect(await screen.findByText('dave is available')).toBeTruthy();
     fireEvent.click(screen.getByText('Get nickname', { selector: 'button' }));
     await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n));
+  });
+
+  it('keeps the last result while the next name loads, and a tap then claims nothing', async () => {
+    let open: () => void = () => {};
+    world.gates.set(
+      toHex(bitnamesNameHash('davey')),
+      new Promise<void>((resolve) => {
+        open = resolve;
+      }),
+    );
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    const field = screen.getByLabelText('Name');
+    fireEvent.change(field, { target: { value: 'dave' } });
+    expect(await screen.findByText('dave is available')).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'davey' } });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(screen.getByText('dave is available')).toBeTruthy();
+    fireEvent.click(screen.getByText('Get nickname', { selector: 'button' }));
+    expect(world.claim).not.toHaveBeenCalled();
+    open();
+    expect(await screen.findByText('davey is available')).toBeTruthy();
+    expect(screen.queryByText('dave is available')).toBeNull();
+  });
+
+  it('clears the result when the field is empty', async () => {
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    const field = screen.getByLabelText('Name');
+    fireEvent.change(field, { target: { value: 'dave' } });
+    expect(await screen.findByText('dave is available')).toBeTruthy();
+    fireEvent.change(field, { target: { value: '' } });
+    expect(screen.queryByText('dave is available')).toBeNull();
+    expect(screen.queryByText('Get nickname', { selector: 'button' })).toBeNull();
   });
 
   it('shows a taken name with its postage', async () => {
