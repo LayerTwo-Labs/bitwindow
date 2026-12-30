@@ -41,6 +41,18 @@ describe('CountField', () => {
     expect(onMax).toHaveBeenCalled();
   });
 
+  it('sizes the input with a hidden copy of its text in the same grid cell', () => {
+    render(<Harness />);
+    const input = screen.getByRole('textbox', { name: 'Count' });
+    const sizer = input.previousElementSibling;
+    expect(sizer?.getAttribute('aria-hidden')).toBe('true');
+    expect(sizer?.textContent).toBe('0');
+    fireEvent.change(input, { target: { value: '500000' } });
+    expect(sizer?.textContent).toBe('500,000');
+    expect(input.className).toContain('col-start-1 row-start-1');
+    expect(sizer?.className).toContain('col-start-1 row-start-1');
+  });
+
   it('leaves out Max with no handler', () => {
     render(<Harness />);
     expect(screen.queryByRole('button', { name: 'Max' })).toBeNull();
