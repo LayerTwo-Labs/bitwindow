@@ -38,7 +38,11 @@ export function MoveEnd({
       {onClick && <Icon name="chevronRight" size={14} className="shrink-0 text-ink-2" />}
     </button>
   );
-  return menu ? <Menu items={menu} align="left" trigger={(toggle) => body(toggle)} /> : body();
+  return menu ? (
+    <Menu items={menu} align="left" large={menu.some((item) => item.icon !== undefined)} trigger={(toggle) => body(toggle)} />
+  ) : (
+    body()
+  );
 }
 
 /** Two ends of a move, under each other, with a round button between them that turns the direction. */

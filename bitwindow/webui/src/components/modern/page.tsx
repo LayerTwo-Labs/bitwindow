@@ -22,7 +22,7 @@ import { backPath } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 
 /** One item of a filter or "…" menu. */
-export type MenuItem = { label: string; onSelect: () => void; checked?: boolean };
+export type MenuItem = { label: string; onSelect: () => void; checked?: boolean; icon?: ReactNode };
 
 /** The search of a page: the text that the page filters by, and the hint of its field. */
 export type Search = { query: string; onQuery: (query: string) => void; placeholder: string; onSubmit?: () => void };

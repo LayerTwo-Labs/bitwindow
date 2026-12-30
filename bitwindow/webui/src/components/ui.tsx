@@ -1,7 +1,7 @@
 'use client';
 
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CloseIcon, DotsIcon, EyeIcon, EyeSlashIcon } from '@/components/icons';
+import { CheckIcon, CloseIcon, DotsIcon, EyeIcon, EyeSlashIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';
 
 export function cx(...names: (string | false | null | undefined)[]): string {
@@ -227,6 +227,7 @@ export function Popover({
   align = 'right',
   className,
   panelClassName,
+  rounded = 'rounded-card',
   role,
 }: {
   trigger: (toggle: () => void) => ReactNode;
@@ -234,6 +235,8 @@ export function Popover({
   align?: 'left' | 'right';
   className?: string;
   panelClassName?: string;
+  /** The radius class of the panel. */
+  rounded?: string;
   role?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -262,7 +265,8 @@ export function Popover({
         <div
           role={role}
           className={cx(
-            'absolute top-full z-30 mt-2 rounded-card bg-surface shadow-[0_6px_24px_rgba(0,0,0,0.12)]',
+            'absolute top-full z-30 mt-2 bg-surface shadow-[0_6px_24px_rgba(0,0,0,0.12)]',
+            rounded,
             align === 'right' ? 'right-0' : 'left-0',
             panelClassName,
           )}
@@ -274,16 +278,18 @@ export function Popover({
   );
 }
 
-/** A small menu under a trigger. It closes on a pick, an outside click or Escape. */
+/** A menu under a trigger. It closes on a pick, an outside click or Escape. large gives 56 px rows with an icon and a check. */
 export function Menu({
   trigger,
   items,
   align = 'right',
+  large = false,
   className,
 }: {
   trigger: (open: () => void) => ReactNode;
-  items: { label: string; onSelect: () => void; checked?: boolean }[];
+  items: { label: string; onSelect: () => void; checked?: boolean; icon?: ReactNode }[];
   align?: 'left' | 'right';
+  large?: boolean;
   className?: string;
 }) {
   return (
@@ -292,7 +298,8 @@ export function Menu({
       align={align}
       className={className}
       role="menu"
-      panelClassName="max-h-[calc(100dvh-5rem)] min-w-[200px] overflow-y-auto py-1"
+      rounded={large ? 'rounded-[24px]' : 'rounded-card'}
+      panelClassName={cx('max-h-[calc(100dvh-5rem)] overflow-y-auto', large ? 'min-w-[280px] py-2' : 'min-w-[200px] py-1')}
     >
       {(close) =>
         items.map((item) => (
@@ -300,14 +307,27 @@ export function Menu({
             key={item.label}
             type="button"
             role="menuitem"
-            className="flex w-full items-center justify-between gap-4 px-3 py-[7px] text-left text-[13px] whitespace-nowrap hover:bg-canvas"
+            className={cx(
+              'flex w-full items-center text-left whitespace-nowrap hover:bg-canvas',
+              large ? 'h-14 gap-3 px-4 text-[17px]' : 'justify-between gap-4 px-3 py-[7px] text-[13px]',
+            )}
             onClick={() => {
               close();
               item.onSelect();
             }}
           >
-            {item.label}
-            {item.checked && <span className="h-[6px] w-[6px] rounded-full bg-accent" />}
+            {large ? (
+              <>
+                {item.icon}
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <span className="flex w-5 shrink-0 justify-end">{item.checked && <CheckIcon size={20} />}</span>
+              </>
+            ) : (
+              <>
+                {item.label}
+                {item.checked && <span className="h-[6px] w-[6px] rounded-full bg-accent" />}
+              </>
+            )}
           </button>
         ))
       }

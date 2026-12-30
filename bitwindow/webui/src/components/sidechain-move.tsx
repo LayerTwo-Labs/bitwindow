@@ -2,6 +2,7 @@
 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { ChainIcon } from '@/components/chain-icon';
 import { sendLimits } from '@/components/chain-transfer';
 import { errorText } from '@/components/l1-overview';
 import { EditRow } from '@/components/modern/edit-row';
@@ -10,6 +11,7 @@ import { MoveEnd, MoveEnds, SpeedCard } from '@/components/modern/move';
 import { DonePanel, Panel } from '@/components/modern/page';
 import { Button, Done, FormError, Link, SumRow, ValueRow } from '@/components/modern/parts';
 import { CoinAmountField } from '@/components/modern/unit';
+import { ChainTile } from '@/components/modern-shell';
 import { useFeeRate } from '@/components/send';
 import { TxidRow } from '@/components/txid-row';
 import { Menu } from '@/components/ui';
@@ -323,6 +325,7 @@ export function MovePanel({
       subtitle={sats(chainSats)}
       menu={active.map((c) => ({
         label: slotLabel(c.slot, c.title),
+        icon: <ChainTile framed size={32} icon={<ChainIcon name={chainOfSlot(c.slot)} size={14} />} />,
         checked: c.slot === chainSlot,
         onSelect: () => {
           if (c.slot !== chainSlot) {

@@ -108,14 +108,22 @@ export function PricePill() {
   ) : null;
 }
 
-/** A chain icon on a 40 px tile, with the state dot on its corner. */
-export function ChainTile({ icon, framed, tone }: { icon: ReactNode; framed: boolean; tone?: Tone | null }) {
+/** A chain icon on a tile, 40 px by default, with the state dot on its corner. */
+export function ChainTile({
+  icon,
+  framed,
+  tone,
+  size = 40,
+}: {
+  icon: ReactNode;
+  framed: boolean;
+  tone?: Tone | null;
+  size?: number;
+}) {
   return (
     <span
-      className={cx(
-        'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-control',
-        framed && 'border border-line bg-surface',
-      )}
+      style={{ width: size, height: size }}
+      className={cx('relative flex shrink-0 items-center justify-center rounded-control', framed && 'border border-line bg-surface')}
     >
       {icon}
       {tone && <StatusDot tone={tone} className="absolute top-1 right-1" />}
