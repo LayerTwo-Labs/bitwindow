@@ -72,6 +72,8 @@ pub enum Error {
     DescriptorIndex(#[from] miniscript::descriptor::ConversionError),
     #[error("failed to derive an address")]
     Descriptor(#[from] miniscript::Error),
+    #[error("a fee of {fee_sats} sats is below 1 sat/vB for {vsize} vB")]
+    FeeBelowRelay { fee_sats: u64, vsize: u64 },
     #[error("fee rate {sat_per_vb} sat/vB is not valid")]
     FeeRate { sat_per_vb: f64 },
     #[error("inputs hold {available_sats} sats, but outputs and fee need {needed_sats} sats")]

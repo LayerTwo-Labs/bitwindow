@@ -1,3 +1,4 @@
+mod coinnews;
 mod coinshift;
 mod deposit;
 mod error;
@@ -111,6 +112,23 @@ pub fn build_l1_send(
     to_js(&built)
 }
 
+/// Unsigned send of `data` in one OP_RETURN, with change last. `fee` is `{ rateSatVb }` or `{ sats }`.
+/// Returns `{ psbt, preview }`.
+#[wasm_bindgen(js_name = buildL1Data)]
+pub fn build_l1_data(
+    view: &[u8],
+    utxos: JsValue,
+    data: &[u8],
+    fee: JsValue,
+    change_index: u32,
+) -> Result<JsValue, JsError> {
+    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let utxos: Vec<l1::Utxo> = from_js(utxos)?;
+    let fee: l1::Fee = from_js(fee)?;
+    let built = l1::build_data(&account, &utxos, data, fee, change_index).map_err(js_error)?;
+    to_js(&built)
+}
+
 /// Unsigned BIP300 deposit to sidechain `slot`. `ctip` is `{ txid, vout, raw }` of the slot's current
 /// treasury output; the deposit uses its OP_DRIVECHAIN opcode. Returns `{ psbt, preview }`.
 #[wasm_bindgen(js_name = buildDeposit)]
@@ -159,6 +177,15 @@ pub fn sign_l1(psbt: &[u8], seed: &[u8], prev_txs: JsValue) -> Result<Vec<u8>, J
     let prev_txs: Vec<Vec<u8>> = prev_txs.into_iter().map(|tx| tx.into_vec()).collect();
     let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
     l1::sign(psbt, &seed, &prev_txs).map_err(js_error)
+}
+
+/// The CoinNews author key and signature of a comment on item `parent` with TLV section `tlvs`,
+/// by the `WalletSeed` message bytes `seed`. Returns `author_xpk(32) ‖ sig(64)`.
+#[wasm_bindgen(js_name = coinNewsSignComment)]
+pub fn coin_news_sign_comment(seed: &[u8], parent: &[u8], tlvs: &[u8]) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let signed = coinnews::sign_comment(&seed, parent, tlvs).map_err(js_error)?;
+    Ok([signed.author.as_slice(), signed.sig.as_slice()].concat())
 }
 
 /// BIP137 base64 signature of `message` by the L1 address at `change`/`index`.

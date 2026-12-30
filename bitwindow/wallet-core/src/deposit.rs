@@ -204,7 +204,13 @@ pub fn build(
     change_index: u32,
 ) -> Result<Built, Error> {
     let outputs = outputs(treasury, destination_text, amount_sats)?;
-    l1::build(account, utxos, outputs, fee_rate_sat_vb, change_index)
+    l1::build(
+        account,
+        utxos,
+        outputs,
+        l1::Fee::RateSatVb(fee_rate_sat_vb),
+        change_index,
+    )
 }
 
 /// A BIP300 deposit read off a raw transaction.
