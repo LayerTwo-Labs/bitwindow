@@ -260,7 +260,8 @@ class BackendStateProvider extends ChangeNotifier {
       // bitwindowd state is managed by BinaryProvider (daemon binary), not the orchestrator stream.
       'thunder' => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
       'zside' => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
-      'bitnames' => GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null,
+      'bitnames' => bitnamesClient(BinaryType.BINARY_TYPE_BITNAMES),
+      'bitnames2' => bitnamesClient(BinaryType.BINARY_TYPE_BITNAMES2),
       'bitassets' => GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null,
       'truthcoin' => GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null,
       'photon' => GetIt.I.isRegistered<PhotonRPC>() ? GetIt.I.get<PhotonRPC>() : null,

@@ -871,6 +871,12 @@ class BitnameDetails {
 }
 
 /// BitNames II's node: the BitNames service under the orchestrator's `/bitnames2` prefix.
+/// The BitNames client of [type], from any scope. BitNames II's client also stands as [BitnamesRPC] while its pages show.
+BitnamesRPC? bitnamesClient(BinaryType type) => GetIt.I
+    .findAll<BitnamesRPC>(inAllScopes: true, instantiateLazySingletons: true)
+    .where((rpc) => rpc.binaryType == type)
+    .firstOrNull;
+
 class Bitnames2Live extends BitnamesLive {
   Bitnames2Live() : super(binaryType: BinaryType.BINARY_TYPE_BITNAMES2, pathPrefix: '/bitnames2');
 }
