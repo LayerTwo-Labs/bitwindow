@@ -47,7 +47,7 @@ type Open =
   | { kind: 'send' }
   | { kind: 'receive' }
   | { kind: 'move' }
-  | { kind: 'entry'; txid: string }
+  | { kind: 'entry'; txid: string; entry?: ChainEntry }
   | { kind: 'coins' }
   | { kind: 'coin'; coin: ChainCoin; back: boolean }
   | null;
@@ -153,14 +153,16 @@ export function ChainOverview({ name }: { name: string }) {
   const coins = useChainCoins('thunder');
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
-  const { title, ticker, missing, history, panel: heroPanel, hero } = useChainHero(name, open, setOpen, close);
+  const { title, ticker, missing, history, panel: heroPanel, hero } = useChainHero(name, open, setOpen, close, undefined, (entry) =>
+    setOpen({ kind: 'entry', txid: entry.txid, entry }),
+  );
   const router = useAppRouter();
   const phone = usePhone();
   const truthcoinPhone = phone && name === 'truthcoin';
   const thunder = name === 'thunder';
   const entries = history.entries;
 
-  const selected = open?.kind === 'entry' ? entries.find((e) => e.txid === open.txid) : undefined;
+  const selected = open?.kind === 'entry' ? (entries.find((e) => e.txid === open.txid) ?? open.entry) : undefined;
   let panel = heroPanel;
   if (open?.kind === 'entry' && selected) {
     panel = (

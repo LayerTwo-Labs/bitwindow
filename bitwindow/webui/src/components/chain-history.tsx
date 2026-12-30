@@ -31,6 +31,7 @@ import {
 } from '@/lib/chain-home';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { downloadCsv, toCsv } from '@/lib/csv';
+import { depositBlocksLeft } from '@/lib/deposit-maturity';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { shortId } from '@/lib/format';
 import { type Period, periods } from '@/lib/l1';
@@ -40,7 +41,7 @@ import { parsePendingBundle } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import type { WalletTx } from '@/lib/wallet';
 import { type ActivityEntryType, type ActivitySort, activitySorts, entryTypes } from '@/lib/wallet-activity';
-import { useOwnThunderAddresses, useWalletTransactions } from '@/lib/wallet-hooks';
+import { useDepositOutputs, useOwnThunderAddresses, useWalletTransactions } from '@/lib/wallet-hooks';
 
 function chainTxOf(tx: WalletTx): ChainWalletTx {
   return {
@@ -191,6 +192,11 @@ export function EntryReceipt({
   const paid = paidSats(e);
   const feeOnly = !incoming && -e.sats <= fee;
   const color = chainHexColor(chain);
+  const deposits = useDepositOutputs(chain === 'bitnames' ? 'bitnames' : 'thunder');
+  const maturity =
+    deposits && (chain === 'thunder' || chain === 'bitnames')
+      ? depositBlocksLeft(e.txid, deposits.outputs, deposits.l1Tip, chain === 'thunder' && e.kind === 'deposit' && e.arriving === null)
+      : null;
   return (
     <Receipt
       onClose={onClose}
@@ -214,7 +220,7 @@ export function EntryReceipt({
           <ValueRow label="TXID" value={shortId(e.txid)} title={e.txid} onClick={() => void copyText(e.txid)} />
         </>
       }
-      steps={chainReceiptSteps(e, now)}
+      steps={chainReceiptSteps(e, now, maturity)}
     />
   );
 }

@@ -12,9 +12,12 @@ export function withdrawalVoteThreshold(networkId: string): number {
   return networkId === 'ecash' ? 6048 : 5;
 }
 
+/** The minutes that one mainchain block takes. */
+export const l1BlockMinutes = 10;
+
 /** The time that blocks mainchain blocks take, in its largest unit, such as [6, "week"]. */
 function blockTime(blocks: number): [number, string] {
-  const minutes = blocks * 10;
+  const minutes = blocks * l1BlockMinutes;
   if (minutes < 120) {
     return [minutes, 'minute'];
   }

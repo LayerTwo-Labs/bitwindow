@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { MessagesPage } from '@/components/bitnames-chat';
 import { type HeroOpen, useChainHero } from '@/components/chain-hero';
+import { EntryReceipt } from '@/components/chain-history';
 import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';
 import { Icon } from '@/components/modern/icon';
@@ -52,6 +53,7 @@ import {
   useYourNames,
   type YourName,
 } from '@/lib/bitnames-queries';
+import type { ChainEntry } from '@/lib/chain-home';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import { useTransactionNotes } from '@/lib/labels';
@@ -86,6 +88,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 
 type Open =
   | HeroOpen
+  | { kind: 'deposit'; entry: ChainEntry }
   | { kind: 'pegIn' }
   | { kind: 'find'; name: string }
   | { kind: 'claim'; nameHash: string }
@@ -122,7 +125,9 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
   const blocks = () => router.push(bitnamesPath({ kind: 'blocks' }));
   const openMessages = (peer: string | null) => router.push(bitnamesPath({ kind: 'messages', peer }));
   const balance = useBitNamesBalance();
-  const { panel: heroPanel, hero, arriving } = useChainHero('bitnames', open, setOpen, close, balance);
+  const { panel: heroPanel, hero, arriving } = useChainHero('bitnames', open, setOpen, close, balance, (entry) =>
+    setOpen({ kind: 'deposit', entry }),
+  );
   const l1Txs = useL1Transactions();
   const ownAddresses = useMemo(() => new Set([...(yours.data?.owners ?? [])].map((h) => bitnamesAddressText(fromHex(h)))), [yours.data]);
   const pegs = (l1Txs.data ?? []).some((tx) => pegWaits(tx, ownAddresses));
@@ -134,7 +139,9 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
     : undefined;
 
   let panel: ReactNode = heroPanel;
-  if (open?.kind === 'pegIn') {
+  if (open?.kind === 'deposit') {
+    panel = <EntryReceipt entry={open.entry} chain="bitnames" onClose={close} />;
+  } else if (open?.kind === 'pegIn') {
     panel = <MovePanel slot={bitnamesSlot} withdraw={false} onClose={close} />;
   } else if (open?.kind === 'find') {
     panel = (

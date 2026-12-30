@@ -27,6 +27,23 @@ describe('ReceiptHistory', () => {
     expect(items.map((i) => i.textContent)).toEqual(['CreatedToday', 'Miners vote1 of 4', 'Paid out']);
     expect((items[1].querySelector('[style]') as HTMLElement).style.width).toBe('25%');
   });
+
+  it('draws a waiting step as an open circle with an hourglass, and its title in the main colour', () => {
+    render(
+      <ReceiptHistory
+        steps={[
+          { title: 'Confirmed', detail: '4 blocks', state: 'done' },
+          { title: 'Maturing', detail: '46 blocks left', state: 'waiting' },
+        ]}
+      />,
+    );
+    const items = within(screen.getByRole('list', { name: 'History' })).getAllByRole('listitem');
+    const circle = items[1].querySelector('span') as HTMLElement;
+    expect(circle.className).toContain('border-line');
+    expect(circle.className).not.toContain('bg-canvas');
+    expect(circle.querySelector('svg')).toBeTruthy();
+    expect(screen.getByText('Maturing').className).not.toContain('text-ink-2');
+  });
 });
 
 describe('Receipt', () => {

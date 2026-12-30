@@ -23,6 +23,7 @@ import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { toHex } from '@/lib/wallet/bytes';
 import type { BitNamesWallet, SentMessage } from '@/lib/wallet/types';
 import { bitnamesAddresses, bitnamesNameHash, bitnamesSignMessage, loadWalletCore } from '@/lib/wallet-core';
+import type { DepositOutputs } from '@/lib/wallet-hooks';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -59,6 +60,7 @@ const world = vi.hoisted(() => ({
   commitmentReads: [] as string[],
   balance: { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n },
   l1: [] as TransactionEntry[],
+  deposits: null as DepositOutputs | null,
 }));
 
 function wallet(): BitNamesWallet {
@@ -120,6 +122,10 @@ vi.mock('@/components/sidechain-move', () => ({
   MovePanel: ({ slot }: { slot: number | null }) => <section aria-label="Peg">{`slot ${slot}`}</section>,
 }));
 vi.mock('@/lib/labels', () => ({ useTransactionNotes: () => ({ walletId: undefined }) }));
+vi.mock('@/lib/wallet-hooks', async (original) => ({
+  ...(await original<typeof import('@/lib/wallet-hooks')>()),
+  useDepositOutputs: () => world.deposits,
+}));
 vi.mock('@/lib/phone', () => ({ usePhone: () => false }));
 vi.mock('@/lib/core-network', () => ({ useExplorer: () => undefined }));
 vi.mock('@/components/faucet', () => ({ useGetCoins: () => ({ shown: false, claiming: false, claim: vi.fn() }) }));
@@ -145,6 +151,7 @@ afterEach(() => {
   world.commitmentReads = [];
   world.balance = { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n };
   world.l1 = [];
+  world.deposits = null;
   window.localStorage.clear();
 });
 
@@ -302,6 +309,32 @@ describe('BitNames Home', () => {
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
     expect(world.claim).not.toHaveBeenCalled();
+  });
+
+  it('shows a maturing deposit in a card in place of the maturing line, and opens its receipt', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 100_000_000n };
+    world.deposits = { outputs: [{ txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1046 }], l1Tip: 1000 };
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
+    expect(await screen.findByText('Deposit maturing')).toBeTruthy();
+    expect(screen.getByText('1.0000,0000 ECX ready in 46 blocks (about 8 h)')).toBeTruthy();
+    expect(screen.queryByText(/ECX maturing$/)).toBeNull();
+    fireEvent.click(screen.getByText('Deposit maturing'));
+    const history = await screen.findByRole('list', { name: 'History' });
+    expect(history.textContent).toContain('Maturing46 blocks left');
+  });
+
+  it('keeps the maturing line and shows no card for two maturing deposits', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 200_000_000n };
+    world.deposits = {
+      outputs: [
+        { txid: 'ab'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1046 },
+        { txid: 'cd'.repeat(32), valueSats: 100_000_000n, spendableL1Height: 1049 },
+      ],
+      l1Tip: 1000,
+    };
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
+    expect(await screen.findByText('2.0000,0000 ECX maturing')).toBeTruthy();
+    expect(screen.queryByText('Deposit maturing')).toBeNull();
   });
 
   it('shows a taken name with its postage', async () => {

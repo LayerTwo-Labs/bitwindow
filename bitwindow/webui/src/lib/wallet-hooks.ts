@@ -6,6 +6,7 @@ import { publicMode } from '@/lib/mode';
 import { keys } from '@/lib/queries';
 import { useNodeTransports, usePublicSession } from '@/lib/rpc';
 import { type ChainId, connectNodeWallet, type Wallet } from '@/lib/wallet';
+import type { DepositChain, DepositOutput } from '@/lib/wallet/types';
 
 const walletKey = ['l1', 'wallet'] as const;
 
@@ -51,6 +52,25 @@ function useBrowserThunderAddresses(): ReadonlySet<string> | null {
 
 /** The Thunder addresses of the browser wallet, read again with its Thunder history. Null in node mode. */
 export const useOwnThunderAddresses: () => ReadonlySet<string> | null = publicMode ? useBrowserThunderAddresses : () => null;
+
+/** The deposit outputs of a chain with the L1 tip they mature against. */
+export type DepositOutputs = { outputs: DepositOutput[]; l1Tip: number };
+
+function useBrowserDepositOutputs(chain: DepositChain): DepositOutputs | null {
+  const session = usePublicSession();
+  const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const wallet = state.status === 'open' ? state.wallet : null;
+  const query = useQuery({
+    queryKey: [...keys.chain(chain), 'depositOutputs'],
+    queryFn: wallet ? () => ({ outputs: wallet.depositOutputs(chain), l1Tip: wallet.tipHeight('l1') }) : skipToken,
+  });
+  return query.data ?? null;
+}
+
+/** The deposit outputs of the browser wallet on chain. Null in node mode, where the node gives no deposit outputs. */
+export const useDepositOutputs: (chain: DepositChain) => DepositOutputs | null = publicMode
+  ? useBrowserDepositOutputs
+  : () => null;
 
 /** The balance of the wallet on chain. */
 export function useWalletBalance(chain: ChainId) {

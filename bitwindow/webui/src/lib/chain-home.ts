@@ -4,6 +4,7 @@ import { Kind, type Transaction } from '@/gen/explorer/v1/explorer_pb';
 import type { SidechainDeposit } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { activityGroup, activityTime, blocksText, csvTime } from '@/lib/activity';
 import type { ChainWalletTx } from '@/lib/chain-api';
+import { maturityStep } from '@/lib/deposit-maturity';
 import { inPeriod, type Period } from '@/lib/l1';
 import { paysOwnAddress } from '@/lib/sidechains';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -225,19 +226,18 @@ export function chainReceiptTitle(e: ChainEntry, amount: string): string {
   return incoming ? `Received ${amount} on` : `Sent ${amount} to`;
 }
 
-/** The history of e: seen or sent, then the block. */
-export function chainReceiptSteps(e: ChainEntry, now: Date): ReceiptStep[] {
+/** The history of e: seen or sent, then the block, then the maturity of a deposit with maturityBlocks L1 blocks left. */
+export function chainReceiptSteps(e: ChainEntry, now: Date, maturityBlocks: number | null = null): ReceiptStep[] {
   const at = e.time === null ? '' : receiptTime(e.time, now);
   const first: ReceiptStep = { title: e.sats >= 0n ? 'Seen by Your Node' : 'Sent', detail: at, state: 'done' };
   if (e.dropped) {
     return [first, { title: 'No Longer in This Wallet', detail: 'No block took it', state: 'failed' }];
   }
-  return [
-    first,
-    e.confirmed
-      ? { title: 'Confirmed', detail: e.confirmations === null ? '' : blocksText(e.confirmations), state: 'done' }
-      : { title: 'Confirmed', detail: 'Waits for the next block', state: 'current' },
-  ];
+  if (!e.confirmed) {
+    return [first, { title: 'Confirmed', detail: 'Waits for the next block', state: 'current' }];
+  }
+  const confirmed: ReceiptStep = { title: 'Confirmed', detail: e.confirmations === null ? '' : blocksText(e.confirmations), state: 'done' };
+  return maturityBlocks === null ? [first, confirmed] : [first, confirmed, maturityStep(maturityBlocks)];
 }
 
 /** The filter type of e. */
