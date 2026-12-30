@@ -3,11 +3,14 @@ import { InsufficientFunds, type L1Fee } from '@/lib/wallet/types';
 
 const shortfall = /^inputs hold (\d+) sats, but outputs and fee need (\d+) sats/;
 
-/** Runs build, with the coin shortfall of the wallet core as InsufficientFunds. */
+/** Runs build, with the coin shortfall of the wallet core as InsufficientFunds and a panic as a plain error. */
 function withFunds<T>(build: () => T): T {
   try {
     return build();
   } catch (err) {
+    if (err instanceof WebAssembly.RuntimeError) {
+      throw new Error('The wallet could not build the transaction. Reload the page and try again.');
+    }
     const m = err instanceof Error ? shortfall.exec(err.message) : null;
     if (m) {
       throw new InsufficientFunds(BigInt(m[2]), BigInt(m[1]));
