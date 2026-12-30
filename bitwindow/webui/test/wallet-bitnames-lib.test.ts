@@ -75,7 +75,7 @@ describe('browser BitNames wallet', () => {
     expect(await wallet.bitnames.balance()).toEqual({ confirmedSats: 8_000n, pendingSats: 0n, maturingSats: 0n });
 
     const prompts = auth.prompts;
-    const claim = await wallet.bitnames.claim('dave', 1_000n);
+    const claim = await wallet.bitnames.claim('dave', 1_000n, 1_000n);
     expect(auth.prompts).toBe(prompts + 1);
     expect(claim.name).toBe('dave');
     expect(server.broadcasts.at(-1)?.chain).toBe(Chain.BITNAMES);
@@ -91,6 +91,7 @@ describe('browser BitNames wallet', () => {
       { txid: claim.reservationTxid, vout: 1 },
     ]);
     expect(reg.transaction.data.BitNameRegistration.name_hash).toBe(toHex(bitnamesNameHash('dave')));
+    expect(reg.transaction.data.BitNameRegistration.bitname_data.paymail_fee_sats).toBe(1000);
     wallet.close();
 
     // The server state shows the reservation: its change stays out of new spends until the claim is lost.
@@ -140,7 +141,7 @@ describe('browser BitNames wallet', () => {
     expect(await wallet.bitnames.balance()).toEqual({ confirmedSats: 0n, pendingSats: 0n, maturingSats: 5_000n });
     expect(wallet.depositOutputs('bitnames')).toEqual([{ txid: toHex(l1Txid.slice().reverse()), valueSats: 5_000n, spendableL1Height: 5392 }]);
     expect(wallet.depositOutputs('thunder')).toEqual([]);
-    await expect(wallet.bitnames.claim('dave', 1_000n)).rejects.toThrow(InsufficientFunds);
+    await expect(wallet.bitnames.claim('dave', 1_000n, 1_000n)).rejects.toThrow(InsufficientFunds);
     expect(server.broadcasts).toHaveLength(0);
     wallet.close();
 
@@ -155,7 +156,7 @@ describe('browser BitNames wallet', () => {
     fund(server, view.view.bitnamesAddresses[0], 5_000n, new Uint8Array(32).fill(1));
     const wallet = await vault.openWallet(view.id);
     server.refuseBroadcast = 'conflict';
-    await expect(wallet.bitnames.claim('dave', 1_000n)).rejects.toThrow('conflict');
+    await expect(wallet.bitnames.claim('dave', 1_000n, 1_000n)).rejects.toThrow('conflict');
     expect(wallet.bitnames.claims()).toEqual([]);
     expect(server.submittedRegistrations.size).toBe(0);
     wallet.close();

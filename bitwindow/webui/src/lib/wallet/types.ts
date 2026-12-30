@@ -288,8 +288,11 @@ export interface BitNamesWallet {
   receiveAddress(): Promise<string>;
   names(): OwnedName[];
   claims(): Claim[];
-  /** Signs the reservation and the registration with one passkey prompt, broadcasts the reservation, and gives the registration to the server. */
-  claim(name: string, feeSats: bigint): Promise<Claim>;
+  /**
+   * Signs the reservation and the registration with one passkey prompt, broadcasts the reservation, and gives the registration to the server.
+   * The registration sets postage `paymailFeeSats`, or none when unset.
+   */
+  claim(name: string, feeSats: bigint, paymailFeeSats: bigint | undefined): Promise<Claim>;
   /** Broadcasts the registration copy of `claim`. */
   sendRegistration(claim: Claim): Promise<void>;
   /** Frees the change of a lost claim for new spends. */

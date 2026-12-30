@@ -352,6 +352,8 @@ pub struct Claim {
     pub key_index: u32,
     /// The fee of each of the two transactions.
     pub fee_sats: u64,
+    /// The postage the registration sets. None sets no postage.
+    pub paymail_fee_sats: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -409,6 +411,7 @@ pub fn claim(seed: &Seed, utxos: &[Utxo], claim: &Claim) -> Result<Claimed, Erro
             revealed_nonce: nonce,
             bitname_data: Box::new(MutableBitNameData {
                 xpubkey: Some(xpubkey),
+                paymail_fee_sats: claim.paymail_fee_sats,
                 ..Default::default()
             }),
         }),

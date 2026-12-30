@@ -2164,6 +2164,7 @@ fn bitnames_claim_presigns_the_registration() -> anyhow::Result<()> {
         name: "dave".to_owned(),
         key_index: 3,
         fee_sats: 1_000,
+        paymail_fee_sats: Some(1_000),
     };
     let utxos = [bitnames_utxo(0, 0, 6_000), bitnames_utxo(1, 1, 4_000)];
     let claimed = bitnames::claim(&seed(), &utxos, &claim)?;
@@ -2228,6 +2229,7 @@ fn bitnames_claim_presigns_the_registration() -> anyhow::Result<()> {
     anyhow::ensure!(
         bitnames::encryption_xpubkey(&seed(), 3)?[..32] == *xpubkey.pubkey.compress().0.as_bytes()
     );
+    anyhow::ensure!(bitname_data.paymail_fee_sats == Some(1_000));
 
     let again = bitnames::claim(&seed(), &utxos, &claim)?;
     anyhow::ensure!(again.reservation.transaction.txid() == reservation_txid);
@@ -2240,6 +2242,7 @@ fn bitnames_registration_json_form() -> anyhow::Result<()> {
         name: "dave".to_owned(),
         key_index: 0,
         fee_sats: 500,
+        paymail_fee_sats: None,
     };
     let claimed = bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 1_000)], &claim)?;
     let json: serde_json::Value = serde_json::to_value(&claimed.registration)?;
@@ -2271,6 +2274,7 @@ fn bitnames_registration_json_form() -> anyhow::Result<()> {
         "{data}"
     );
     anyhow::ensure!(data["revealed_nonce"].as_str().map(str::len) == Some(64));
+    anyhow::ensure!(data["bitname_data"]["paymail_fee_sats"].is_null(), "{data}");
     Ok(())
 }
 
@@ -2284,6 +2288,7 @@ fn bitnames_claim_rejects_bad_input() -> anyhow::Result<()> {
         name: "dave".to_owned(),
         key_index: 0,
         fee_sats: 1_000,
+        paymail_fee_sats: Some(1_000),
     };
     let err = bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 1_500)], &claim).unwrap_err();
     anyhow::ensure!(
