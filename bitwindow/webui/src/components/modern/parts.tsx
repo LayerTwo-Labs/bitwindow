@@ -359,6 +359,7 @@ export function ValueRow({
   valueClassName,
   onClick,
   title,
+  chevron = false,
 }: {
   label: ReactNode;
   value: ReactNode;
@@ -366,6 +367,8 @@ export function ValueRow({
   onClick?: Tap;
   /** The full value, as a tooltip. */
   title?: string;
+  /** Shows a chevron after the value. */
+  chevron?: boolean;
 }) {
   const body = (
     <>
@@ -373,6 +376,7 @@ export function ValueRow({
       <span className={cx('line-clamp-6 min-w-0 flex-1 text-right break-words', valueClassName)} title={title}>
         {value}
       </span>
+      {chevron && <span className="flex h-[1.25em] items-center"><Chevron /></span>}
     </>
   );
   const className = 'flex w-full items-start gap-4 rounded-[6px] py-2 text-[14px] leading-[1.25]';

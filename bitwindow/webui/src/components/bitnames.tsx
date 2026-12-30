@@ -7,7 +7,7 @@ import { EntryReceipt } from '@/components/chain-history';
 import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';
 import { Icon } from '@/components/modern/icon';
-import { Columns, Panel } from '@/components/modern/page';
+import { Columns, DonePanel, Panel } from '@/components/modern/page';
 import {
   Action,
   Amount,
@@ -40,6 +40,7 @@ import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult,
 import { bitnamesSlot, type NicknameDeposit, nicknameDeposit, payTargetOf, pegWaits } from '@/lib/bitnames-pay';
 import {
   bitnamesFeeSats,
+  DEFAULT_POSTAGE_SATS,
   nameHashHex,
   recordOf,
   useAllBitNames,
@@ -321,6 +322,9 @@ function FindPanel({
   const record = useBitName(hash);
   const claim = useClaimName();
   const { ticker } = useMoney();
+  const [postageText, setPostageText] = useState(String(DEFAULT_POSTAGE_SATS));
+  const [postageStep, setPostageStep] = useState(false);
+  const postageSats = postageText.trim() === '' ? undefined : parseSats(postageText);
   const loaded = hash !== '' && record.data !== undefined ? { name, hash, bitname: record.data.bitname } : null;
   const [last, setLast] = useState(loaded);
   if (loaded && (loaded.hash !== last?.hash || loaded.bitname !== last.bitname)) {
@@ -356,6 +360,12 @@ function FindPanel({
                 subtitle={`A nickname costs ${sats(cost)}. Peg ${ticker.symbol} from ${ticker.name} to BitNames first.`}
               />
             ))}
+          <ValueRow
+            label="Postage fee"
+            value={postageSats === undefined || postageSats === null ? '' : sats(postageSats)}
+            chevron
+            onClick={() => setPostageStep(true)}
+          />
         </>
       );
       footer = !short ? (
@@ -364,7 +374,7 @@ function FindPanel({
           loading={claim.isPending}
           onClick={() => {
             if (!stale) {
-              claim.mutate(shownName, { onSuccess: () => onClaimed(shownHash) });
+              claim.mutate({ name: shownName, postageSats: postageSats ?? undefined }, { onSuccess: () => onClaimed(shownHash) });
             }
           }}
         />
@@ -394,6 +404,16 @@ function FindPanel({
         <FactRow icon="hourglass" accent title={`${shownName} is confirming`} subtitle={`${result.confirmations} of 2 confirmations`} />
       );
       break;
+  }
+  if (postageStep) {
+    return (
+      <DonePanel title="Postage fee" onDone={postageSats === null ? null : () => setPostageStep(false)}>
+        <div className="flex flex-col gap-4">
+          <p className="text-[16px] leading-[1.35]">Postage is the amount other people must pay you for sending you a message.</p>
+          <Field label="Postage in sats" value={postageText} onChange={setPostageText} inputMode="numeric" autoFocus />
+        </div>
+      </DonePanel>
+    );
   }
   return (
     <Panel title="Get a nickname" onClose={onClose} footer={footer} busy={claim.isPending}>
