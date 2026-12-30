@@ -78,7 +78,6 @@ SailSVGAsset _icon(RegtestScript script) => switch (script) {
   RegtestScript.registerTwoBitNames => SailSVGAsset.atSign,
   RegtestScript.activateThunder ||
   RegtestScript.activateZSide ||
-  RegtestScript.activateBitNames ||
   RegtestScript.activateBitNames2 ||
   RegtestScript.activateTruthcoin ||
   RegtestScript.activateCoinShift => SailSVGAsset.play,

@@ -99,7 +99,7 @@ void main() {
     final list = RegExp(r'for chain in ([^;]*);').firstMatch(script)![1]!;
 
     expect(RegExp(r'\w+:\w+').allMatches(list).map((m) => m[0]).toSet(), {
-      for (final m in hostedModules) '${m.chain.registryKey}:${m.appName}',
+      for (final m in hostedModules) '${m.chain.registryKey}:${m.appName.replaceAll(' ', '_')}',
     });
   });
 }

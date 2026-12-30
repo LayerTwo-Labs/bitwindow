@@ -57,20 +57,20 @@ class _NotConnected extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const ModernCard(
-    title: 'BitNames Required',
+    title: 'BitNames II Required',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ModernFactRow(
           icon: SailSVGAsset.iconWarning,
-          title: 'BitNames sidechain is not connected',
-          subtitle: 'Chat requires BitNames sidechain to be running',
+          title: 'BitNames II sidechain is not connected',
+          subtitle: 'Chat requires the BitNames II sidechain to be running',
         ),
         SizedBox(height: 8),
         ModernText(
           'To use the Chat feature, you need to:\n'
           '1. Go to the Sidechains tab\n'
-          '2. Download and start BitNames\n'
+          '2. Download and start BitNames II\n'
           '3. Register at least one BitName identity',
           maxLines: 10,
         ),
@@ -146,7 +146,7 @@ class _BitNamesCard extends StatelessWidget {
             ModernRow(
               icon: SailSVGAsset.plus,
               title: 'Register BitName',
-              subtitle: 'Registering a BitName costs ${activeTicker.subunit} on the BitNames sidechain',
+              subtitle: 'Registering a BitName costs ${activeTicker.subunit} on the BitNames II sidechain',
               onTap: model.isClaiming
                   ? null
                   : () => ModernColumns.show(
@@ -159,9 +159,9 @@ class _BitNamesCard extends StatelessWidget {
           else if (GetIt.I.get<BitcoinConfProvider>().networkSupportsSidechains)
             ModernRow(
               icon: SailSVGAsset.arrowDown,
-              title: 'Deposit to BitNames',
-              subtitle: 'You need BitNames sidechain balance to register a BitName',
-              onTap: () => showDepositModal(context, BitNames().slot, 'BitNames'),
+              title: 'Deposit to BitNames II',
+              subtitle: 'You need BitNames II sidechain balance to register a BitName',
+              onTap: () => showDepositModal(context, BitNamesII().slot, 'BitNames II'),
             ),
         ],
       ),
@@ -470,7 +470,7 @@ class _RegisterPanelState extends State<_RegisterPanel> {
         label: 'BitName',
         hint: 'e.g., alice',
       ),
-      const ModernNote('This will reserve and register the name on the BitNames sidechain.'),
+      const ModernNote('This will reserve and register the name on the BitNames II sidechain.'),
     ],
   );
 }
