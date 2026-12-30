@@ -1295,6 +1295,7 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
     BinaryType.BINARY_TYPE_TRUTHCOIN => GetIt.I.get<TruthcoinRPC>(),
     BinaryType.BINARY_TYPE_ZSIDE => GetIt.I.get<ZSideRPC>(),
     BinaryType.BINARY_TYPE_BITNAMES => GetIt.I.get<BitnamesRPC>(),
+    BinaryType.BINARY_TYPE_BITNAMES2 => GetIt.I.get<Bitnames2Live>(),
     _ => GetIt.I.get<CoinShiftRPC>(),
   };
 
