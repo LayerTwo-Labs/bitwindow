@@ -551,6 +551,9 @@ function WhyPanel({ onBack }: { onBack: () => void }) {
 }
 
 /** "Claim your nickname": what a nickname gives, and the button that opens the find panel. */
+/** The BitNames coins that a claim spends. */
+const claimSats = 2n * bitnamesFeeSats;
+
 /** The deposit step of a nickname claim, from the BitNames balance, the maturing deposits and the L1 pegs. */
 export function useNicknameDeposit(): NicknameDeposit {
   const balance = useBitNamesBalance();
@@ -560,6 +563,7 @@ export function useNicknameDeposit(): NicknameDeposit {
   const own = useMemo(() => new Set([...(yours.data?.owners ?? [])].map((h) => bitnamesAddressText(fromHex(h)))), [yours.data]);
   return nicknameDeposit(
     balance.data?.confirmedSats ?? 0n,
+    claimSats,
     outputs ? maturingDeposits(outputs.outputs, outputs.l1Tip) : [],
     (l1Txs.data ?? []).filter((tx) => pegWaits(tx, own)),
   );
