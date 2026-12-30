@@ -11,6 +11,7 @@ import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import {
   BinaryStatusMsgSchema,
+  BinaryType,
   GetSyncStatusResponseSchema,
   OrchestratorService,
   SidechainType,
@@ -59,6 +60,8 @@ const enforcer = create(BinaryStatusMsgSchema, { name: 'enforcer', chainLayer: 1
 const transport = createRouterTransport(({ service }) => {
   service(OrchestratorService, {
     getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
+    getSidechainBalance: (req) =>
+      req.sidechain === BinaryType.ZSIDE ? { confirmedSats: 25_000_000n, pendingSats: 1_000_000n } : { confirmedSats: 0n },
     async *watchBinaries() {
       yield { binaries: [zside, bitcoind, thunder, enforcer, bitnames, photon] };
       await new Promise(() => {});
@@ -467,6 +470,15 @@ describe('phone chain picker', () => {
     await waitFor(() => expect(l1.textContent).toBe('eCash1.0000,00001.0000,0000 ECX maturing'));
     const thunder = await within(sheet).findByRole('link', { name: /^Thunder/ });
     await waitFor(() => expect(thunder.textContent).toBe('Thunder0.5000,00000.5000,0000 ECX pending'));
+  });
+
+  it('shows the balance of each running sidechain row and adds it to the wallet total', async () => {
+    renderShell('/', true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
+    const sheet = screen.getByRole('dialog', { name: 'Chains' });
+    const zside = await within(sheet).findByRole('link', { name: /^ZSide/ });
+    await waitFor(() => expect(zside.textContent).toBe('ZSide0.2600,00000.0100,0000 ECX pending'));
+    expect(await within(sheet).findByText('1.7600,0000 ECX')).toBeTruthy();
   });
 
   it('offers the new wallet actions for a wallet with no encryption', async () => {
