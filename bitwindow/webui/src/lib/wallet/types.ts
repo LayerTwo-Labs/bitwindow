@@ -120,6 +120,18 @@ export interface WalletDeposit {
   time?: number;
 }
 
+/** A sidechain whose deposit outputs mature some L1 blocks after the deposit. */
+export type DepositChain = 'thunder' | 'bitnames';
+
+/** A sidechain deposit output of the wallet that no transaction spends. */
+export interface DepositOutput {
+  /** The L1 deposit txid, hex in display order. */
+  txid: string;
+  valueSats: bigint;
+  /** The L1 tip height from which the sidechain lets the next block spend it. Unset when the server does not know the L1 block. */
+  spendableL1Height?: number;
+}
+
 /** An L1 send with any number of recipients, from the coins `inputs` or from all coins. */
 export interface L1SendRequest {
   recipients: { address: string; valueSats: bigint }[];
@@ -221,6 +233,8 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   sendL1Data(data: L1Data, fee: L1Fee): Promise<string>;
   /** The sidechain deposits of the wallet, newest first. `l1Txs` saves a read of the L1 transactions. */
   deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]>;
+  /** The unspent deposit outputs of the wallet on chain, mature or not. */
+  depositOutputs(chain: DepositChain): DepositOutput[];
   readonly coinshift: CoinshiftWallet;
   readonly bitnames: BitNamesWallet;
 }

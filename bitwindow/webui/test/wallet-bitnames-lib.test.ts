@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 import { create, toBinary } from '@bufbuild/protobuf';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DrivechainEventKind, DrivechainEventSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import { decodeEnvelope, signedText } from '@/lib/bitnames-chat';
@@ -132,13 +131,15 @@ describe('browser BitNames wallet', () => {
         vout: 0,
         valueSats: 5_000n,
         height: 40,
+        spendableL1Height: 5392,
         bitnamesOutpoint: { kind: { case: 'deposit', value: { txid: l1Txid, vout: 1 } } },
       }),
     );
-    server.activity = [create(DrivechainEventSchema, { kind: DrivechainEventKind.DEPOSIT, blockHeight: 5342, txid: toHex(l1Txid.slice().reverse()) })];
     server.tips.set(Chain.L1, 5391);
     let wallet = await vault.openWallet(view.id);
     expect(await wallet.bitnames.balance()).toEqual({ confirmedSats: 0n, pendingSats: 0n, maturingSats: 5_000n });
+    expect(wallet.depositOutputs('bitnames')).toEqual([{ txid: toHex(l1Txid.slice().reverse()), valueSats: 5_000n, spendableL1Height: 5392 }]);
+    expect(wallet.depositOutputs('thunder')).toEqual([]);
     await expect(wallet.bitnames.claim('dave', 1_000n)).rejects.toThrow(InsufficientFunds);
     expect(server.broadcasts).toHaveLength(0);
     wallet.close();
