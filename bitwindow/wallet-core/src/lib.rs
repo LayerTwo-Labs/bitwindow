@@ -372,6 +372,58 @@ pub fn truthcoin_trade(
     truthcoin_json(&tx)
 }
 
+/// Signed buy as `{ split, trade }` or `{ coin, trade }`, with the JSON bytes of each
+/// transaction. `split` pays the exact input of `trade` to the key `traderKeyIndex` at `feeRate`,
+/// with its change to `changeAddress`: broadcast it first. `coin` is the index in `utxos` of the
+/// coin that holds that input already.
+#[wasm_bindgen(js_name = truthcoinBuy)]
+pub fn truthcoin_buy(
+    seed: &[u8],
+    utxos: JsValue,
+    trade: JsValue,
+    trader_key_index: u32,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<JsValue, JsError> {
+    #[derive(Serialize)]
+    #[serde(untagged)]
+    enum SignedBuy {
+        Split {
+            #[serde(with = "serde_bytes")]
+            split: Vec<u8>,
+            #[serde(with = "serde_bytes")]
+            trade: Vec<u8>,
+        },
+        Exact {
+            coin: u32,
+            #[serde(with = "serde_bytes")]
+            trade: Vec<u8>,
+        },
+    }
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let trade: truthcoin::Trade = from_js(trade)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let buy = truthcoin::buy(
+        &seed,
+        &utxos,
+        &trade,
+        trader_key_index,
+        fee_rate,
+        change_address,
+    )
+    .map_err(js_error)?;
+    to_js(&match buy {
+        truthcoin::Buy::Split { split, trade } => SignedBuy::Split {
+            split: truthcoin_json(&split)?,
+            trade: truthcoin_json(&trade)?,
+        },
+        truthcoin::Buy::Exact { coin, trade } => SignedBuy::Exact {
+            coin: coin as u32,
+            trade: truthcoin_json(&trade)?,
+        },
+    })
+}
+
 /// The least change that the node pays at the block that settles a trade, or undefined for a
 /// transaction that is no trade. `get_transaction_json` is the `get_transaction` result of the
 /// node, `{ tx, block_hash }`. `coins` are the `{ address, valueSats }` outputs that it spends.

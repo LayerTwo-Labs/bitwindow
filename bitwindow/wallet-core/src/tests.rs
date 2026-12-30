@@ -1159,6 +1159,119 @@ fn truthcoin_sell_proves_the_trader() -> anyhow::Result<()> {
     Ok(())
 }
 
+fn buy_trade(trader: &truthcoin_dc_types::Address, max_cost: i64) -> truthcoin::Trade {
+    truthcoin::Trade {
+        legs: vec![truthcoin::Leg {
+            outcome_index: 1,
+            shares: 5,
+        }],
+        max_cost,
+        ..sell_trade(trader)
+    }
+}
+
+fn value_of(tx: &truthcoin_dc_types::AuthorizedTransaction, vout: usize) -> u64 {
+    truthcoin_dc_types::GetValue::get_value(&tx.transaction.outputs.0[vout]).to_sat()
+}
+
+#[test]
+fn truthcoin_buy_splits_its_exact_input_and_chains_the_change() -> anyhow::Result<()> {
+    use truthcoin_dc_types::transaction::OutPoint;
+    let seed = seed();
+    let trader = truthcoin::address(&seed, 1)?;
+    let change = truthcoin::address(&seed, 2)?;
+    let truthcoin::Buy::Split { split, trade } = truthcoin::buy(
+        &seed,
+        &[truthcoin_utxo(1, 0, 100_000)],
+        &buy_trade(&trader, 9_000),
+        1,
+        1,
+        &change.0,
+    )?
+    else {
+        anyhow::bail!("no split");
+    };
+    verify_truthcoin(&split)?;
+    verify_truthcoin(&trade)?;
+    let split_txid = split.transaction.txid();
+    let trade_fee = truthcoin_dc_types::fee::trade_miner_fee(&trade.transaction, false)?.to_sat();
+    let split_fee = truthcoin_dc_types::fee::tx_size(&split.transaction, false)?;
+    anyhow::ensure!(split.transaction.outputs.0[0].address == trader);
+    anyhow::ensure!(value_of(&split, 0) == 9_000 + trade_fee);
+    anyhow::ensure!(split.transaction.outputs.0[1].address == change);
+    anyhow::ensure!(value_of(&split, 1) == 100_000 - 9_000 - trade_fee - split_fee);
+    let spent: Vec<OutPoint> = trade.transaction.inputs.0.iter().map(|(o, _)| *o).collect();
+    anyhow::ensure!(
+        spent
+            == vec![OutPoint::Regular {
+                txid: split_txid,
+                vout: 0
+            }]
+    );
+    anyhow::ensure!(trade.transaction.outputs.is_empty());
+
+    let mut split_change = truthcoin_utxo(2, 1, value_of(&split, 1));
+    split_change.outpoint = truthcoin::TruthcoinOutPoint::Regular(truthcoin::OutPointRef {
+        txid: split_txid.0.to_vec(),
+        vout: 1,
+    });
+    let truthcoin::Buy::Split {
+        split: next_split,
+        trade: next_trade,
+    } = truthcoin::buy(
+        &seed,
+        &[split_change],
+        &buy_trade(&change, 9_000),
+        2,
+        1,
+        &trader.0,
+    )?
+    else {
+        anyhow::bail!("no second split");
+    };
+    anyhow::ensure!(
+        next_split.transaction.inputs.0[0].0
+            == OutPoint::Regular {
+                txid: split_txid,
+                vout: 1
+            }
+    );
+    verify_truthcoin(&next_trade)?;
+    Ok(())
+}
+
+#[test]
+fn truthcoin_buy_spends_an_exact_coin_with_no_split() -> anyhow::Result<()> {
+    let seed = seed();
+    let trader = truthcoin::address(&seed, 1)?;
+    let change = truthcoin::address(&seed, 2)?;
+    let buy = buy_trade(&trader, 9_000);
+    let truthcoin::Buy::Split { split, .. } = truthcoin::buy(
+        &seed,
+        &[truthcoin_utxo(1, 0, 100_000)],
+        &buy,
+        1,
+        1,
+        &change.0,
+    )?
+    else {
+        anyhow::bail!("no split");
+    };
+    let coins = [
+        truthcoin_utxo(2, 0, 100_000),
+        truthcoin_utxo(3, 1, value_of(&split, 0)),
+    ];
+    let truthcoin::Buy::Exact { coin, trade } =
+        truthcoin::buy(&seed, &coins, &buy, 1, 1, &change.0)?
+    else {
+        anyhow::bail!("a split for an exact coin");
+    };
+    anyhow::ensure!(coin == 1);
+    verify_truthcoin(&trade)?;
+    anyhow::ensure!(trade.transaction.inputs.len() == 1);
+    Ok(())
+}
+
 #[test]
 fn truthcoin_trade_change_takes_the_fee_of_its_size() -> anyhow::Result<()> {
     let seed = seed();

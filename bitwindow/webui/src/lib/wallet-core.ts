@@ -402,6 +402,25 @@ export function truthcoinTrade(
   return withFunds(() => wasm.truthcoinTrade(walletSeed, utxos, trade, traderKeyIndex));
 }
 
+/** A signed buy, as the JSON bytes of each transaction. It spends one output of exactly its max cost and miner fee. */
+export type TruthcoinSignedBuy =
+  /** `split` pays that output: broadcast it first. */
+  | { split: Uint8Array; trade: Uint8Array }
+  /** The coin at index `coin` of the utxos holds that output already. */
+  | { coin: number; trade: Uint8Array };
+
+/** Signed buy. A split pays its input to the key `traderKeyIndex` at `feeRate`, with its change to `changeAddress`. */
+export function truthcoinBuy(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  trade: TruthcoinTrade,
+  traderKeyIndex: number,
+  feeRate: bigint,
+  changeAddress: Uint8Array,
+): TruthcoinSignedBuy {
+  return withFunds(() => wasm.truthcoinBuy(walletSeed, utxos, trade, traderKeyIndex, feeRate, changeAddress));
+}
+
 /**
  * The least change that the node pays at the block that settles a trade, or undefined for a transaction that is no
  * trade. `getTransactionJson` is the node `get_transaction` result of a transaction that spends `coins`.
