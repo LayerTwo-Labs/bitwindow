@@ -20,6 +20,12 @@ export function storyMeta(news: CoinNews, topicName: string | null, date: string
   return [topicName, kind, news.nsfw ? 'NSFW' : null, date].filter((part) => part !== null).join(' · ');
 }
 
+/** The meta line of a story row: storyMeta, then the fee when it is more than zero. A pending story has no fee. */
+export function storyLine(news: CoinNews, topicName: string, age: string, sats: (sats: bigint) => string): string {
+  const meta = storyMeta(news, topicName, age);
+  return !news.pending && news.feeSats > 0n ? `${meta} · ${sats(news.feeSats)}` : meta;
+}
+
 /** The time of a story by format, or "Pending" for a story in the mempool. */
 export function storyTime(news: { pending: boolean; createTime?: { seconds: bigint } }, format: (time: Date) => string): string {
   return news.pending ? 'Pending' : format(new Date(Number(news.createTime?.seconds ?? 0n) * 1000));
@@ -131,6 +137,27 @@ export function storyBody(text: string): string {
     }
   }
   return rest;
+}
+
+/** The text that the author typed: the headline, then the content. A headline that headlineEnd cut at 64 bytes runs on without a line break. */
+export function storyText(news: { headline: string; content: string; url: string }): string {
+  const content = news.content.trim() === news.url.trim() ? '' : news.content;
+  if (content === '') {
+    return news.headline;
+  }
+  const [first] = content;
+  const cut = encoder.encode(news.headline).length + encoder.encode(first).length > headlineMaxBytes;
+  return cut ? `${news.headline}${content}` : `${news.headline}\n${content}`;
+}
+
+/** text split after its first sentence. Text with no sentence end is all headline. */
+export function splitHeadline(text: string): { headline: string; body: string } {
+  const end = /[.!?](\s|$)/.exec(text);
+  if (!end) {
+    return { headline: text.trim(), body: '' };
+  }
+  const at = end.index + 1;
+  return { headline: text.slice(0, at).trim(), body: text.slice(at).trim() };
 }
 
 /** The web address of link, or null when it is not an http or https address. */

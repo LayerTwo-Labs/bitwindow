@@ -157,6 +157,7 @@ export function Row({
   onClick,
   dim = true,
   label,
+  alignTop = false,
 }: {
   /** Null, with no leading, starts the row with its title. */
   icon?: ModernIconName;
@@ -177,6 +178,8 @@ export function Row({
   dim?: boolean;
   /** The accessible name, where the title is not text. */
   label?: string;
+  /** Puts the leading and the chevron at the top, for a title of many lines. */
+  alignTop?: boolean;
 }) {
   const lead = leading ?? (icon ? <IconCircle icon={icon} accent={accent} /> : null);
   const hasSubtitle = subtitle !== undefined && subtitle !== '' && subtitle !== null;
@@ -214,7 +217,8 @@ export function Row({
     </>
   );
   const className = cx(
-    'flex w-full items-center gap-3 rounded-[12px] py-2.5',
+    'flex w-full gap-3 rounded-[12px] py-2.5',
+    alignTop ? 'items-start' : 'items-center',
     !onClick && dim && 'opacity-45',
   );
   if (!onClick) {

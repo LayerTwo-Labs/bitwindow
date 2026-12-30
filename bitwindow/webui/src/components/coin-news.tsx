@@ -4,8 +4,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { HomePanelsProvider, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { ListCard, type MenuItem, ToolPage } from '@/components/modern/page';
 import { CardError, Empty, Link, PillTabs, RoundButton, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
-import { CoinAmount } from '@/components/modern/unit';
 import { BroadcastNewsPanel } from '@/components/news-broadcast';
+import { TopicLetter } from '@/components/news-parts';
 import { StoryPanel } from '@/components/news-story';
 import { cx } from '@/components/ui';
 import type { CoinNews, Topic } from '@/gen/misc/v1/misc_pb';
@@ -16,14 +16,15 @@ import {
   noStoriesText,
   shownTopics,
   storyKey,
-  storyMeta,
+  storyLine,
+  storyText,
   storyTime,
   toggleHidden,
   topicLabel,
-  webLink,
 } from '@/lib/news';
 import { useNews, usePrefetchComments } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
+import { useMoney } from '@/lib/unit';
 
 const hiddenTopicsKey = 'bitwindow.coinNews.hiddenTopics';
 const readStoriesKey = 'bitwindow.coinNews.readStories';
@@ -91,30 +92,22 @@ function useShownNews() {
   };
 }
 
-function TopicLetter({ topic }: { topic: string }) {
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-canvas text-[14px] font-medium">
-      {topic.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
 /** One story: its topic, its age and its headline. */
 function StoryCard({ story, topic, onOpen }: { story: CoinNews; topic: string; onOpen: () => void }) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-full w-full flex-col rounded-[20px] bg-surface p-4 text-left hover:brightness-[0.98]"
+      className="flex h-full w-full flex-col gap-3 rounded-[20px] bg-surface px-4 pt-4 pb-5 text-left hover:brightness-[0.98]"
     >
       <span className="flex items-center gap-2.5">
-        <TopicLetter topic={topic} />
+        <TopicLetter topic={topic} pending={story.pending} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-medium">{topic}</span>
-          <span className="text-[13px] text-ink-2">{storyAge(story, new Date())}</span>
+          <span className="truncate text-[15px] leading-[20px] font-medium">{topic}</span>
+          <span className="text-[13px] leading-[17px] text-ink-2">{storyAge(story, new Date())}</span>
         </span>
       </span>
-      <span className="mt-3 text-[16px] leading-[1.25] font-medium break-words">{story.headline}</span>
+      <span className="text-[16px] leading-[21px] break-words whitespace-pre-wrap">{storyText(story)}</span>
     </button>
   );
 }
@@ -212,21 +205,19 @@ function StoryRow({
   onOpen,
 }: {
   story: CoinNews;
-  topic: string | null;
+  topic: string;
   read: boolean;
   onOpen: () => void;
 }) {
-  const host = webLink(story.url)?.host;
+  const { subunits } = useMoney();
   return (
     <Row
-      icon="bookOpen"
-      accent={story.pending}
-      title={story.headline}
+      leading={<TopicLetter topic={topic ?? story.topic} pending={story.pending} />}
+      alignTop
+      title={<span className="whitespace-pre-wrap">{storyText(story)}</span>}
       titleLines="all"
       titleClassName={read ? 'text-ink-2' : undefined}
-      subtitle={[storyMeta(story, topic, storyAge(story, new Date())), host].filter(Boolean).join(' · ')}
-      trailing={<CoinAmount sats={story.feeSats} />}
-      chevron
+      subtitle={storyLine(story, topic, storyAge(story, new Date()), subunits)}
       onClick={onOpen}
     />
   );
@@ -334,7 +325,7 @@ function CoinNewsList({ panel, phonePage }: { panel: ReactNode; phonePage: boole
             <StoryRow
               key={storyKey(s)}
               story={s}
-              topic={topic ? null : label(s.topic)}
+              topic={label(s.topic)}
               read={read.includes(storyKey(s))}
               onOpen={() => open(storyKey(s))}
             />
