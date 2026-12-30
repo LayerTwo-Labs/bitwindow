@@ -162,6 +162,14 @@ class _CoinShiftRPC extends MockCoinShiftRPC {
 class _Orchestrator implements OrchestratorRPC {
   final starts = <(String, bool)>[];
   final paths = <(String, String)>[];
+  final statusAsks = <(String, bool)>[];
+  BinaryStatusMsg binaryStatus = BinaryStatusMsg();
+
+  @override
+  Future<GetBinaryStatusResponse> getBinaryStatus(String name, {bool forceBackend = false}) async {
+    statusAsks.add((name, forceBackend));
+    return GetBinaryStatusResponse(status: binaryStatus);
+  }
 
   @override
   Future<SetBinaryPathResponse> setBinaryPath(String name, String path) async {
@@ -680,9 +688,11 @@ void main() {
 
   Finder inSettings(Finder finder) => find.descendant(of: find.byType(SidechainSettingsTab), matching: finder);
 
-  // What the orchestrator says of thunder's binary.
-  void thunderStatus(BinaryStatusMsg status) =>
-      backendState.applyWatchFrame(WatchBinariesResponse(binaries: [status..name = 'thunder']));
+  // What the orchestrator says of thunder's node binary. The frame tells the tab to ask again.
+  void thunderStatus(BinaryStatusMsg status) {
+    orchestrator.binaryStatus = status..name = 'thunder';
+    backendState.applyWatchFrame(WatchBinariesResponse(binaries: [status]));
+  }
 
   testWidgets('Settings lists the chain details, the binary the orchestrator runs and its source', (tester) async {
     setUpChain(_thunder(downloaded: false));
@@ -714,6 +724,8 @@ void main() {
     expect(inSettings(find.byType(CopyButton)), findsNWidgets(5));
     expect(inSettings(_button('Open Containing Folder')), findsOneWidget);
     expect(inSettings(_button('Use Default')), findsNothing);
+    // The node binary, not the test app build that the poll of the app reads.
+    expect(orchestrator.statusAsks, everyElement(('thunder', true)));
     expect(tester.takeException(), isNull);
   });
 
@@ -770,8 +782,8 @@ void main() {
       'Local',
       'Match',
       'Hash 1\nTarball-Sha256',
-      'Git Commit (Hash ID 2)',
-      'Executable SHA-256',
+      'Hash 2\nGit Commit',
+      'Executable\nSha256',
       'aa11',
       'cc33',
       'bb22',

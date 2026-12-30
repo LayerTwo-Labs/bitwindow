@@ -393,19 +393,71 @@ class _SidechainTitleBar extends StatelessWidget {
 }
 
 /// The settings of one sidechain: its declared details, the binary the orchestrator runs, its hashes and its source.
-class SidechainSettingsTab extends StatelessWidget {
+class SidechainSettingsTab extends StatefulWidget {
   final ListSidechainsResponse_Sidechain info;
   final Sidechain? binary;
 
   const SidechainSettingsTab({super.key, required this.info, required this.binary});
 
   @override
+  State<SidechainSettingsTab> createState() => _SidechainSettingsTabState();
+}
+
+class _SidechainSettingsTabState extends State<SidechainSettingsTab> {
+  final _state = GetIt.I.get<BackendStateProvider>();
+
+  /// The status of the node binary itself. The poll of the app reads a chain's test app build in its place.
+  BinaryStatusMsg? _status;
+  bool _fetching = false;
+
+  ListSidechainsResponse_Sidechain get info => widget.info;
+  Sidechain? get binary => widget.binary;
+
+  @override
+  void initState() {
+    super.initState();
+    _state.addListener(_fetch);
+    unawaited(_fetch());
+  }
+
+  @override
+  void didUpdateWidget(SidechainSettingsTab old) {
+    super.didUpdateWidget(old);
+    if (old.binary?.registryKey != binary?.registryKey) {
+      _status = null;
+      unawaited(_fetch());
+    }
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_fetch);
+    super.dispose();
+  }
+
+  Future<void> _fetch() async {
+    final name = binary?.registryKey;
+    if (name == null || _fetching) {
+      return;
+    }
+    _fetching = true;
+    try {
+      final status = (await GetIt.I.get<OrchestratorRPC>().getBinaryStatus(name, forceBackend: true)).status;
+      if (mounted && name == binary?.registryKey) {
+        setState(() => _status = status);
+      }
+    } catch (_) {
+      // The next change of the binaries asks again.
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final state = GetIt.I.get<BackendStateProvider>();
-    return ListenableBuilder(
-      listenable: state,
-      builder: (context, _) {
-        final status = binary == null ? null : state.binaries[binary!.registryKey];
+    return Builder(
+      builder: (context) {
+        final status = _status;
         final url = binary == null ? null : sidechainDownloadUrl(binary!);
         final repo = status?.repoUrl ?? binary?.repoUrl ?? '';
         return SingleChildScrollView(
@@ -427,7 +479,8 @@ class SidechainSettingsTab extends StatelessWidget {
                       SettingsLine.copy(label: 'Hash ID 1', value: info.hashid1),
                       SettingsLine.copy(label: 'Hash ID 2', value: info.hashid2),
                       const SettingsLine(label: 'Software', child: SoftwareVersionToggle()),
-                      if (binary != null) SidechainBinaryLine(name: binary!.registryKey, status: status),
+                      if (binary != null)
+                        SidechainBinaryLine(name: binary!.registryKey, status: status, onChanged: _fetch),
                       SettingsLine(
                         label: 'Source',
                         trailing: repo.isEmpty ? null : _settingsCopy(repo),
@@ -525,7 +578,10 @@ class SidechainBinaryLine extends StatefulWidget {
   final String name;
   final BinaryStatusMsg? status;
 
-  const SidechainBinaryLine({super.key, required this.name, required this.status});
+  /// Runs after the binary changed, to read its new status.
+  final Future<void> Function() onChanged;
+
+  const SidechainBinaryLine({super.key, required this.name, required this.status, required this.onChanged});
 
   @override
   State<SidechainBinaryLine> createState() => _SidechainBinaryLineState();
@@ -538,6 +594,7 @@ class _SidechainBinaryLineState extends State<SidechainBinaryLine> {
     try {
       await GetIt.I.get<OrchestratorRPC>().setBinaryPath(widget.name, path);
       setState(() => error = null);
+      await widget.onChanged();
     } catch (e) {
       setState(() => error = e.toString());
     }
@@ -612,14 +669,14 @@ class SidechainHashTable extends StatelessWidget {
         noLocal: 'Not recorded: no download',
       ),
       (
-        name: 'Git Commit (Hash ID 2)',
+        name: 'Hash 2\nGit Commit',
         expected: _declared(info.hashid2),
         local: status?.gitCommit ?? '',
         noExpected: 'Not declared',
         noLocal: 'Unknown: not a local build',
       ),
       (
-        name: 'Executable SHA-256',
+        name: 'Executable\nSha256',
         expected: status?.pinnedSha256 ?? '',
         local: status?.sha256 ?? '',
         noExpected: 'Not pinned in chains_config.json',
