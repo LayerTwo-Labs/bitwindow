@@ -555,6 +555,25 @@ fn l1_data_send_pays_the_exact_fee() -> anyhow::Result<()> {
 }
 
 #[test]
+fn l1_data_send_pays_the_exact_fee_from_whole_coins() -> anyhow::Result<()> {
+    let account = account(Network::ECash);
+    for values in [vec![100_000_000], vec![100_000_000; 5]] {
+        let funding = funding_tx(&account, &values);
+        let built = l1::build_data(
+            &account,
+            &utxos(&funding),
+            &[0xab; 20],
+            l1::Fee::Sats(6_886),
+            0,
+        )?;
+        anyhow::ensure!(built.preview.fee_sats == 6_886);
+        anyhow::ensure!(built.preview.inputs.len() == 1);
+        anyhow::ensure!(built.preview.outputs[1].value_sats == 100_000_000 - 6_886);
+    }
+    Ok(())
+}
+
+#[test]
 fn l1_data_send_at_a_fee_rate() -> anyhow::Result<()> {
     let account = account(Network::Signet);
     let funding = funding_tx(&account, &[30_000]);
