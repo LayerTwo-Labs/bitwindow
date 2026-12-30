@@ -83,6 +83,24 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Run path as the binary of name from now on. An empty path returns to the default.
+  Future<orchestratorv1orchestrator.SetBinaryPathResponse> setBinaryPath(
+    orchestratorv1orchestrator.SetBinaryPathRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.setBinaryPath,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Resolve a binary's on-disk path the same way the launcher does (variant-
   /// and test-build aware, honoring force_backend) and return its --version
   /// output. The frontend must never re-derive the path or shell out itself;

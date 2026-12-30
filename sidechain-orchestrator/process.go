@@ -314,6 +314,10 @@ func NewProcessManager(dataDir string, pidManager *PidFileManager, log zerolog.L
 func (pm *ProcessManager) resolvePaths(config BinaryConfig, forceBackend bool) (binPath, pidName string) {
 	binPath = BinaryPath(pm.dataDir, config.BinaryName)
 	pidName = config.BinaryName
+	// The file the user chose is the binary, whatever variant is on.
+	if ChosenBinaryPath(config.BinaryName) != "" {
+		return binPath, pidName
+	}
 
 	if pm.CoreVariant != nil {
 		if v, ok := pm.CoreVariant(config); ok {

@@ -320,9 +320,12 @@ func LogDir(dataDir string) string {
 	return filepath.Join(dataDir, "logs")
 }
 
-// BinaryPath returns the full path to a binary executable, or the local build
-// that BinaryOverrideEnv(binaryName) names.
+// BinaryPath returns the full path to a binary executable: the file the user
+// chose, else the local build that BinaryOverrideEnv(binaryName) names.
 func BinaryPath(dataDir, binaryName string) string {
+	if path := ChosenBinaryPath(binaryName); path != "" {
+		return path
+	}
 	if path := os.Getenv(BinaryOverrideEnv(binaryName)); path != "" {
 		return path
 	}

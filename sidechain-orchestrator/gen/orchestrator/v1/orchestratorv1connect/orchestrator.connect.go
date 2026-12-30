@@ -36,6 +36,9 @@ const (
 	// OrchestratorServiceGetBinaryStatusProcedure is the procedure name of the OrchestratorService's
 	// GetBinaryStatus RPC.
 	OrchestratorServiceGetBinaryStatusProcedure = "/orchestrator.v1.OrchestratorService/GetBinaryStatus"
+	// OrchestratorServiceSetBinaryPathProcedure is the procedure name of the OrchestratorService's
+	// SetBinaryPath RPC.
+	OrchestratorServiceSetBinaryPathProcedure = "/orchestrator.v1.OrchestratorService/SetBinaryPath"
 	// OrchestratorServiceGetBinaryVersionProcedure is the procedure name of the OrchestratorService's
 	// GetBinaryVersion RPC.
 	OrchestratorServiceGetBinaryVersionProcedure = "/orchestrator.v1.OrchestratorService/GetBinaryVersion"
@@ -194,6 +197,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetBinaryStatus"),
 			Procedure:  OrchestratorServiceGetBinaryStatusProcedure,
+		}
+	})
+	orchestratorServiceSetBinaryPathSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("SetBinaryPath"),
+			Procedure:  OrchestratorServiceSetBinaryPathProcedure,
 		}
 	})
 	orchestratorServiceGetBinaryVersionSpec = sync.OnceValue(func() connect.Spec {
@@ -511,6 +521,8 @@ type OrchestratorServiceClient interface {
 	WatchConnections(context.Context, *v1.WatchConnectionsRequest) (OrchestratorServiceWatchConnectionsClientStream, error)
 	// Get the status of a single binary.
 	GetBinaryStatus(context.Context, *v1.GetBinaryStatusRequest) (*v1.GetBinaryStatusResponse, error)
+	// Run path as the binary of name from now on. An empty path returns to the default.
+	SetBinaryPath(context.Context, *v1.SetBinaryPathRequest) (*v1.SetBinaryPathResponse, error)
 	// Resolve a binary's on-disk path the same way the launcher does (variant-
 	// and test-build aware, honoring force_backend) and return its --version
 	// output. The frontend must never re-derive the path or shell out itself;
@@ -910,6 +922,8 @@ type OrchestratorServiceHandler interface {
 	WatchConnections(context.Context, *v1.WatchConnectionsRequest, OrchestratorServiceWatchConnectionsServerStream) error
 	// Get the status of a single binary.
 	GetBinaryStatus(context.Context, *v1.GetBinaryStatusRequest) (*v1.GetBinaryStatusResponse, error)
+	// Run path as the binary of name from now on. An empty path returns to the default.
+	SetBinaryPath(context.Context, *v1.SetBinaryPathRequest) (*v1.SetBinaryPathResponse, error)
 	// Resolve a binary's on-disk path the same way the launcher does (variant-
 	// and test-build aware, honoring force_backend) and return its --version
 	// output. The frontend must never re-derive the path or shell out itself;
@@ -1068,6 +1082,7 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceWatchBinariesSpec(), Handler: adapter.watchBinaries},
 		connect.Method{Spec: orchestratorServiceWatchConnectionsSpec(), Handler: adapter.watchConnections},
 		connect.Method{Spec: orchestratorServiceGetBinaryStatusSpec(), Handler: adapter.getBinaryStatus},
+		connect.Method{Spec: orchestratorServiceSetBinaryPathSpec(), Handler: adapter.setBinaryPath},
 		connect.Method{Spec: orchestratorServiceGetBinaryVersionSpec(), Handler: adapter.getBinaryVersion},
 		connect.Method{Spec: orchestratorServiceDownloadBinarySpec(), Handler: adapter.downloadBinary},
 		connect.Method{Spec: orchestratorServiceStartBinarySpec(), Handler: adapter.startBinary},
@@ -1309,6 +1324,10 @@ func (UnimplementedOrchestratorServiceHandler) GetBinaryStatus(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetBinaryStatus is not implemented")
 }
 
+func (UnimplementedOrchestratorServiceHandler) SetBinaryPath(context.Context, *v1.SetBinaryPathRequest) (*v1.SetBinaryPathResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.SetBinaryPath is not implemented")
+}
+
 func (UnimplementedOrchestratorServiceHandler) GetBinaryVersion(context.Context, *v1.GetBinaryVersionRequest) (*v1.GetBinaryVersionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetBinaryVersion is not implemented")
 }
@@ -1512,6 +1531,14 @@ func (c *orchestratorServiceClient) WatchConnections(ctx context.Context, req *v
 func (c *orchestratorServiceClient) GetBinaryStatus(ctx context.Context, req *v1.GetBinaryStatusRequest) (*v1.GetBinaryStatusResponse, error) {
 	var res v1.GetBinaryStatusResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceGetBinaryStatusSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) SetBinaryPath(ctx context.Context, req *v1.SetBinaryPathRequest) (*v1.SetBinaryPathResponse, error) {
+	var res v1.SetBinaryPathResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceSetBinaryPathSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1897,6 +1924,18 @@ func (h orchestratorServiceHandler) getBinaryStatus(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.GetBinaryStatus(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) setBinaryPath(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetBinaryPathRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetBinaryPath(ctx, &req)
 	if err != nil {
 		return err
 	}

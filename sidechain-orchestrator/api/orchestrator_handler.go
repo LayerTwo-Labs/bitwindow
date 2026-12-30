@@ -101,6 +101,14 @@ func (h *Handler) GetBinaryStatus(ctx context.Context, req *pb.GetBinaryStatusRe
 	}, nil
 }
 
+func (h *Handler) SetBinaryPath(ctx context.Context, req *pb.SetBinaryPathRequest) (*pb.SetBinaryPathResponse, error) {
+	s, err := h.orch.SetBinaryPath(req.Name, req.Path)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	return &pb.SetBinaryPathResponse{Status: statusToProto(s)}, nil
+}
+
 func (h *Handler) GetBinaryVersion(ctx context.Context, req *pb.GetBinaryVersionRequest) (*pb.GetBinaryVersionResponse, error) {
 	version, binPath, isTest, err := h.orch.BinaryVersion(req.Name, req.ForceBackend)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -1292,6 +1300,11 @@ func statusToProto(s orchestrator.BinaryStatus) *pb.BinaryStatusMsg {
 		RepoUrl:                 s.RepoURL,
 		StartupLogs:             startupLogs,
 		Sha256:                  s.SHA256,
+		ArchiveSha256:           s.ArchiveSHA256,
+		GitCommit:               s.GitCommit,
+		PinnedSha256:            s.PinnedSHA256,
+		PinnedArchiveSha256:     s.PinnedArchiveSHA256,
+		BinaryPathChosen:        s.BinaryPathChosen,
 	}
 }
 

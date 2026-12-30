@@ -144,6 +144,11 @@ class OrchestratorRPC {
     return _unaryClient.getBinaryStatus(GetBinaryStatusRequest(name: name, forceBackend: forceBackend));
   }
 
+  /// Runs [path] as the binary of [name] from now on. An empty path returns to the default.
+  Future<SetBinaryPathResponse> setBinaryPath(String name, String path) {
+    return _unaryClient.setBinaryPath(SetBinaryPathRequest(name: name, path: path));
+  }
+
   /// Resolve a binary's path + --version server-side. The orchestrator owns
   /// path resolution (variant- and test-build aware), so the frontend never
   /// guesses. Sidechains pass forceBackend: true to read the prod Rust node.
