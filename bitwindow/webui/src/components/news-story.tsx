@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';
-import { Panel } from '@/components/modern/page';
+import { Panel, PanelAside } from '@/components/modern/page';
 import { Icon } from '@/components/modern/icon';
 import { Button, CardError, Empty, FormError, Link, PillTabs, Spinner, SumRow } from '@/components/modern/parts';
 import { ReceiptButtons } from '@/components/modern/receipt';
@@ -27,6 +27,7 @@ import {
   webLink,
 } from '@/lib/news';
 import { commentsQuery, overviewKeys, useNews } from '@/lib/overview-queries';
+import { usePhone } from '@/lib/phone';
 import { useWallets } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { useMoney } from '@/lib/unit';
@@ -83,6 +84,7 @@ type Reacting = { itemId: string; reactions: Reaction[]; emoji: string; onSent: 
 export function StoryPanel({ storyKey: key, onClose }: { storyKey: string; onClose: () => void }) {
   const news = useNews();
   const [reacting, setReacting] = useState<Reacting | null>(null);
+  const phone = usePhone();
   const story = news.news.find((n) => n.itemId === key || storyKey(n) === key);
   if (!story) {
     return (
@@ -91,24 +93,31 @@ export function StoryPanel({ storyKey: key, onClose }: { storyKey: string; onClo
       </Panel>
     );
   }
-  if (reacting) {
-    return (
-      <ReactPanel
-        key={`${reacting.itemId}:${reacting.emoji}`}
-        reacting={reacting}
-        onBack={() => setReacting(null)}
-        onClose={onClose}
-      />
-    );
+  const back = () => setReacting(null);
+  const reactPanel = reacting && (
+    <ReactPanel
+      key={`${reacting.itemId}:${reacting.emoji}`}
+      reacting={reacting}
+      onBack={back}
+      onClose={phone ? back : onClose}
+    />
+  );
+  if (reactPanel && !phone) {
+    return reactPanel;
   }
   const topic = news.topics.find((t) => t.topic === story.topic);
   return (
-    <Story
-      story={story}
-      topicName={topic ? topicLabel(topic, news.topics) : null}
-      onReact={setReacting}
-      onClose={onClose}
-    />
+    <>
+      <Story
+        story={story}
+        topicName={topic ? topicLabel(topic, news.topics) : null}
+        onReact={setReacting}
+        onClose={onClose}
+      />
+      {reactPanel && (
+        <PanelAside className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-32px)] flex-col">{reactPanel}</PanelAside>
+      )}
+    </>
   );
 }
 

@@ -13,8 +13,20 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), use
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
+function setPhone() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === '(max-width: 639px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
 
 const topics = [{ topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7 }];
 const chainTopics = [...topics, { topic: 'b2b2b2b2', name: 'Japan Weekly', confirmed: true, retentionDays: 7 }];
@@ -211,4 +223,18 @@ describe('CoinNewsPage', () => {
     await waitFor(() => expect(reactions).toEqual([{ parentId: 'item', emoji: '👍', feeSats: 2000n }]));
   });
 
+  it('opens React on a phone as a sheet over the story', async () => {
+    setPhone();
+    setup();
+    fireEvent.click(await screen.findByText(/A story on chain/));
+    const story = await screen.findByRole('region', { name: 'Story' });
+    fireEvent.click(within(story).getByRole('button', { name: /🔥 300/ }));
+    const panel = await screen.findByRole('region', { name: 'React' });
+    expect(screen.getByRole('region', { name: 'Story' })).toBe(story);
+    expect(panel.closest('aside')?.className).toMatch(/bottom-0/);
+    expect(panel.closest('aside')?.className).not.toMatch(/top-0/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'React' })).toBeNull());
+    expect(screen.getByRole('region', { name: 'Story' })).toBe(story);
+  });
 });
