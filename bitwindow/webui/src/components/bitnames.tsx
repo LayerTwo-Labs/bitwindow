@@ -36,13 +36,14 @@ import { copyText } from '@/components/ui';
 import { type BitName, BitNameEventKind } from '@/gen/web/v1/bitnames_pb';
 import { useAppRouter } from '@/lib/app-router';
 import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult, hostWithPort } from '@/lib/bitnames';
-import { payTargetOf } from '@/lib/bitnames-pay';
+import { bitnamesSlot, payTargetOf } from '@/lib/bitnames-pay';
 import {
   bitnamesFeeSats,
   nameHashHex,
   recordOf,
   useAllBitNames,
   useBitName,
+  useBitNamesBalance,
   useBitNamesBlocks,
   useBitNamesStats,
   useClaimKeeper,
@@ -57,6 +58,7 @@ import { useTransactionNotes } from '@/lib/labels';
 import { usePhone } from '@/lib/phone';
 import { useNetwork } from '@/lib/queries';
 import { usePublicSession } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { toHex } from '@/lib/wallet/bytes';
 import type { NameDataChange } from '@/lib/wallet/types';
@@ -83,6 +85,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 
 type Open =
   | HeroOpen
+  | { kind: 'pegIn' }
   | { kind: 'find'; name: string }
   | { kind: 'claim'; nameHash: string }
   | { kind: 'why'; nameHash: string };
@@ -117,16 +120,24 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
   const openName = (nameHash: string) => router.push(bitnamesPath({ kind: 'name', nameHash }));
   const blocks = () => router.push(bitnamesPath({ kind: 'blocks' }));
   const openMessages = (peer: string | null) => router.push(bitnamesPath({ kind: 'messages', peer }));
-  const { panel: heroPanel, hero } = useChainHero('bitnames', open, setOpen, close);
+  const balance = useBitNamesBalance();
+  const { panel: heroPanel, hero, arriving } = useChainHero('bitnames', open, setOpen, close, balance);
+  const funds = balance.data
+    ? { confirmed: balance.data.confirmedSats, waiting: balance.data.pendingSats + balance.data.maturingSats + arriving > 0n }
+    : undefined;
 
   let panel: ReactNode = heroPanel;
-  if (open?.kind === 'find') {
+  if (open?.kind === 'pegIn') {
+    panel = <MovePanel slot={bitnamesSlot} withdraw={false} onClose={close} />;
+  } else if (open?.kind === 'find') {
     panel = (
       <FindPanel
         key="find"
         initial={open.name}
         names={names}
         owners={yours.data?.owners}
+        funds={funds}
+        onPeg={() => setOpen({ kind: 'pegIn' })}
         onClaimed={(nameHash) => setOpen({ kind: 'claim', nameHash })}
         onOpenName={openName}
         onMessage={openMessages}
@@ -164,7 +175,7 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
   ));
 
   return (
-    <Columns panel={panel} phonePage={open?.kind === 'move'}>
+    <Columns panel={panel} phonePage={open?.kind === 'move' || open?.kind === 'pegIn'}>
       <div className="flex flex-col gap-4">
         <PageHead title="BitNames" actions={<RoundButton icon="search" label="Search" onClick={() => setOpen({ kind: 'find', name: '' })} />} />
         {hero([
@@ -269,6 +280,8 @@ function FindPanel({
   initial,
   names,
   owners,
+  funds,
+  onPeg,
   onClaimed,
   onOpenName,
   onMessage,
@@ -277,6 +290,9 @@ function FindPanel({
   initial: string;
   names: YourName[];
   owners: ReadonlySet<string> | undefined;
+  /** Undefined while the balance loads. Waiting is true while a peg to BitNames is not spendable yet. */
+  funds: { confirmed: bigint; waiting: boolean } | undefined;
+  onPeg: () => void;
   onClaimed: (nameHash: string) => void;
   onOpenName: (nameHash: string) => void;
   onMessage: (name: string) => void;
@@ -287,6 +303,7 @@ function FindPanel({
   const hash = name === '' ? '' : nameHashHex(name);
   const record = useBitName(hash);
   const claim = useClaimName();
+  const { ticker } = useMoney();
   const loaded = hash !== '' && record.data !== undefined ? { name, hash, bitname: record.data.bitname } : null;
   const [last, setLast] = useState(loaded);
   if (loaded && (loaded.hash !== last?.hash || loaded.bitname !== last.bitname)) {
@@ -306,9 +323,25 @@ function FindPanel({
   let body: ReactNode = null;
   let footer: ReactNode;
   switch (result?.kind) {
-    case 'available':
-      body = <FactRow icon="circleCheck" positive title={`${shownName} is available`} />;
-      footer = (
+    case 'available': {
+      const cost = 2n * bitnamesFeeSats;
+      const short = funds !== undefined && funds.confirmed < cost;
+      body = (
+        <>
+          <FactRow icon="circleCheck" positive title={`${shownName} is available`} />
+          {short &&
+            (funds.waiting ? (
+              <FactRow icon="hourglass" accent title="Waiting for your peg" subtitle="Credited to BitNames after 2 blocks." />
+            ) : (
+              <FactRow
+                icon="wallet"
+                title="BitNames wallet is empty"
+                subtitle={`A nickname costs ${sats(cost)}. Peg ${ticker.symbol} from ${ticker.name} to BitNames first.`}
+              />
+            ))}
+        </>
+      );
+      footer = !short ? (
         <Button
           label="Get nickname"
           loading={claim.isPending}
@@ -318,8 +351,13 @@ function FindPanel({
             }
           }}
         />
+      ) : funds.waiting ? (
+        <Button label="Get nickname" onClick={null} />
+      ) : (
+        <Button label={`Peg ${ticker.symbol}`} onClick={onPeg} />
       );
       break;
+    }
     case 'taken':
       body = (
         <>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { BitName, BitNameRegistration } from '@/gen/web/v1/bitnames_pb';
 import { type Claim, type ClaimState, claimState, fallbackDue, type NameRecord, type Tips } from '@/lib/bitnames';
@@ -128,6 +128,12 @@ export function useBitName(nameHash: string) {
     enabled: nameHash !== '',
     queryFn: () => session.bitnames.getBitName({ nameHash: fromHex(nameHash) }),
   });
+}
+
+/** The BitNames balance of the browser wallet. Maturing holds deposits that BitNames does not let spend yet. */
+export function useBitNamesBalance() {
+  const wallet = useBitNamesWallet();
+  return useQuery({ queryKey: bitnamesKey('walletBalance'), queryFn: wallet ? () => wallet.balance() : skipToken });
 }
 
 export function useBitNamesStats() {
