@@ -15,6 +15,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
+
 const topics = [{ topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7 }];
 const chainTopics = [...topics, { topic: 'b2b2b2b2', name: 'Japan Weekly', confirmed: true, retentionDays: 7 }];
 
@@ -22,6 +23,7 @@ function setup() {
   const broadcasts: { topic: string; headline: string; content: string }[] = [];
   const subscribed: string[] = [];
   const comments: { parentId: string; body: string; feeSats: bigint }[] = [];
+  const reactions: { parentId: string; emoji: string; feeSats: bigint }[] = [];
   const bitwindowd = createRouterTransport(({ service }) => {
     service(MiscService, {
       listTopics: () => ({ topics }),
@@ -59,6 +61,10 @@ function setup() {
         comments.push({ parentId: req.parentId, body: req.body, feeSats: req.feeSats });
         return { txid: 'ef'.repeat(32) };
       },
+      reactNews(req) {
+        reactions.push({ parentId: req.parentId, emoji: req.emoji, feeSats: req.feeSats });
+        return { txid: 'aa'.repeat(32) };
+      },
       setTopicSubscribed(req) {
         subscribed.push(req.topic);
         return {};
@@ -81,7 +87,7 @@ function setup() {
       <CoinNewsPage />
     </RpcProvider>,
   );
-  return { broadcasts, subscribed, comments };
+  return { broadcasts, subscribed, comments, reactions };
 }
 
 describe('CoinNewsPage', () => {
@@ -192,4 +198,17 @@ describe('CoinNewsPage', () => {
     fireEvent.click(send);
     await waitFor(() => expect(comments).toEqual([{ parentId: 'item', body: 'Nice post', feeSats: 3000n }]));
   });
+
+  it('reacts at the fee, with the fee as the total', async () => {
+    const { reactions } = setup();
+    fireEvent.click(await screen.findByText(/A story on chain/));
+    const story = await screen.findByRole('region', { name: 'Story' });
+    fireEvent.click(within(story).getByRole('button', { name: /🔥 300/ }));
+    const panel = await screen.findByRole('region', { name: 'React' });
+    await waitFor(() => expect((within(panel).getByRole('textbox') as HTMLInputElement).value).toBe('2 000'));
+    expect(within(panel).getByText('Total').nextElementSibling?.textContent).toBe('2 000 szats');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(reactions).toEqual([{ parentId: 'item', emoji: '👍', feeSats: 2000n }]));
+  });
+
 });

@@ -60,15 +60,17 @@ export function NewsFeeRow({
     <div className="flex flex-col py-2">
       <label className="flex items-center gap-2 text-[16px] leading-[1.25]">
         <span className="text-ink-2">Fee</span>
-        <input
-          inputMode="decimal"
-          value={value}
-          placeholder={placeholder}
-          spellCheck={false}
-          onChange={(e) => onChange(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-right text-ink outline-none placeholder:text-ink-2"
-        />
-        {value !== '' && <span>{unit}</span>}
+        <span className="flex min-w-0 flex-1 items-center">
+          <input
+            inputMode="decimal"
+            value={value}
+            placeholder={placeholder}
+            spellCheck={false}
+            onChange={(e) => onChange(e.target.value)}
+            className="min-w-0 flex-1 bg-transparent text-right text-ink outline-none placeholder:text-ink-2"
+          />
+          {value !== '' && <span className="whitespace-pre">{` ${unit}`}</span>}
+        </span>
       </label>
       {detail && <span className="pt-1 text-[14px] leading-[1.25] text-ink-2">{detail}</span>}
     </div>
@@ -412,7 +414,6 @@ function ReactPanel({ reacting, onBack, onClose }: { reacting: Reacting; onBack:
   }, [estimate.data]);
   const estimateError = estimate.error ? errorText(estimate.error) : null;
   const feeSats = parseSats(fee) ?? 0;
-  const total = Number(reacting.reactions.find((r) => r.emoji === emoji)?.feeSats ?? 0n);
 
   const send = async () => {
     const sats = parseSats(fee);
@@ -450,7 +451,7 @@ function ReactPanel({ reacting, onBack, onClose }: { reacting: Reacting; onBack:
       </div>
       <div className="h-2" />
       <NewsFeeRow value={fee} onChange={(v) => setFee(satsField(v))} unit={ticker.subunit} />
-      <SumRow label="Total" value={`${emoji} ${subunits(total)} → ${subunits(total + feeSats)}`} />
+      <SumRow label="Total" value={subunits(feeSats)} />
     </Panel>
   );
 }
