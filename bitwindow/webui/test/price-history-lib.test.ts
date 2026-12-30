@@ -5,6 +5,7 @@ import { GetPriceHistoryResponseSchema, PricePeriod } from '@/gen/web/v1/price_p
 import {
   candleTimeText,
   changeText,
+  mergeCandles,
   nearestIndex,
   ohlcValues,
   parseChartKind,
@@ -118,5 +119,50 @@ describe('parseChartKind', () => {
     expect(parseChartKind('line')).toBe('line');
     expect(parseChartKind(null)).toBe('line');
     expect(parseChartKind('bars')).toBe('line');
+  });
+});
+
+describe('mergeCandles', () => {
+  const candle = (i: number, open: number, high: number, low: number, close: number) => ({
+    start: start + i * hour,
+    end: start + (i + 1) * hour,
+    open,
+    high,
+    low,
+    close,
+  });
+  const candles = [
+    candle(0, 10, 12, 9, 11),
+    candle(1, 11, 15, 10, 14),
+    candle(2, 14, 14.5, 8, 9),
+    candle(3, 9, 10, 7, 9.5),
+    candle(4, 9.5, 11, 9, 10.5),
+  ];
+
+  it('keeps the candles when they fit', () => {
+    expect(mergeCandles(candles, 5)).toEqual(candles);
+    expect(mergeCandles(candles, 10)).toEqual(candles);
+  });
+
+  it('merges runs into exact candles', () => {
+    expect(mergeCandles(candles, 2)).toEqual([
+      { start, end: start + 3 * hour, open: 10, high: 15, low: 8, close: 9 },
+      { start: start + 3 * hour, end: start + 5 * hour, open: 9, high: 11, low: 7, close: 10.5 },
+    ]);
+    expect(mergeCandles(candles, 1)).toEqual([{ start, end: start + 5 * hour, open: 10, high: 15, low: 7, close: 10.5 }]);
+  });
+
+  it('returns no more candles than the limit', () => {
+    const many = Array.from({ length: 365 }, (_, i) => candle(i, 1, 2, 0.5, 1.5));
+    for (const limit of [1, 7, 30, 35, 36, 100, 364]) {
+      const merged = mergeCandles(many, limit);
+      expect(merged.length).toBeLessThanOrEqual(limit);
+      expect(merged[0].start).toBe(many[0].start);
+      expect(merged[merged.length - 1].end).toBe(many[364].end);
+    }
+  });
+
+  it('returns an empty list for no candle', () => {
+    expect(mergeCandles([], 30)).toEqual([]);
   });
 });

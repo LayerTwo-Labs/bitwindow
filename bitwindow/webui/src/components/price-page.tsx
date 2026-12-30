@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { type PointerEvent, useState, useSyncExternalStore } from 'react';
-import { errorText } from '@/components/l1-overview';
 import { Icon } from '@/components/modern/icon';
 import type { ModernIconName } from '@/components/modern/icon-paths';
 import { useBack } from '@/components/modern/page';
@@ -17,12 +16,15 @@ import {
   type Candle,
   type ChartKind,
   type ChartPeriod,
+  candleBodyShare,
+  candleStepPx,
   candleTimeText,
   changeText,
   chartKindKey,
   chartPeriods,
   defaultPeriod,
   type LinePoint,
+  mergeCandles,
   nearestIndex,
   ohlcValues,
   type PriceSeries,
@@ -76,13 +78,12 @@ const trendStroke = { up: 'var(--color-positive)', down: 'var(--color-negative)'
 const trendText = { up: 'text-positive', down: 'text-negative' } as const;
 
 /**
- * The price, the chart and its controls. series is undefined while it loads and null when the server has no
- * history. onCard draws the parts for a surface panel, not for the page background.
+ * The price, the chart and its controls. series is undefined while it loads or after a failed read, and null when
+ * the server has no history. onCard draws the parts for a surface panel, not for the page background.
  */
 export function PriceView({
   price,
   series,
-  error,
   period,
   onPeriod,
   kind,
@@ -91,7 +92,6 @@ export function PriceView({
 }: {
   price: number | null;
   series: PriceSeries | null | undefined;
-  error: string | null;
   period: ChartPeriod;
   onPeriod: (period: ChartPeriod) => void;
   kind: ChartKind;
@@ -105,7 +105,7 @@ export function PriceView({
   const big = held ?? shown;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
+      <div data-testid="price-block" className="flex h-[92px] shrink-0 flex-col gap-1">
         <span className="h-12 text-[40px] leading-[48px] font-medium">{big === null ? '' : formatUsd(big)}</span>
         {hold?.kind === 'candle' ? (
           <>
@@ -121,20 +121,15 @@ export function PriceView({
           </>
         ) : (
           <span
-            className={cx(
-              'min-h-5 text-[15px] leading-5',
-              error ? 'text-negative' : hold || !series ? 'text-ink-2' : trendText[trend],
-            )}
+            className={cx('min-h-5 text-[15px] leading-5', hold || !series ? 'text-ink-2' : trendText[trend])}
           >
             {hold?.kind === 'point' && series
               ? pointTimeText(hold.point, series.bucketMs)
-              : error
-                ? error
-                : series === null
-                  ? 'No price history yet.'
-                  : series && shown !== null
-                    ? changeText(shown, series.open, period)
-                    : ''}
+              : series === null
+                ? 'No price history yet.'
+                : series && shown !== null
+                  ? changeText(shown, series.open, period)
+                  : ''}
           </span>
         )}
       </div>
@@ -221,6 +216,7 @@ function PriceChart({
 }) {
   const [ref, { width }] = useElementSize<HTMLDivElement>();
   const ready = series !== null && width > 0;
+  const candles = series && width > 0 ? mergeCandles(series.candles, Math.floor(width / candleStepPx)) : [];
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (!series) {
       return;
@@ -232,9 +228,7 @@ function PriceChart({
       const at = times[0] + fraction * (times[times.length - 1] - times[0]);
       onHold({ kind: 'point', point: series.points[nearestIndex(times, at)] });
     } else {
-      const first = series.candles[0].start;
-      const at = first + fraction * (series.candles[series.candles.length - 1].end - first);
-      onHold({ kind: 'candle', candle: series.candles[nearestIndex(series.candles.map(mid), at)] });
+      onHold({ kind: 'candle', candle: candles[Math.min(candles.length - 1, Math.floor(fraction * candles.length))] });
     }
   };
   return (
@@ -258,15 +252,13 @@ function PriceChart({
           {kind === 'line' ? (
             <LinePlot series={series} width={width} trend={trend} hold={hold?.kind === 'point' ? hold.point : null} onCard={onCard} />
           ) : (
-            <CandlePlot series={series} width={width} hold={hold?.kind === 'candle' ? hold.candle : null} />
+            <CandlePlot candles={candles} width={width} hold={hold?.kind === 'candle' ? hold.candle : null} />
           )}
         </svg>
       )}
     </div>
   );
 }
-
-const mid = (c: Candle) => (c.start + c.end) / 2;
 
 function scale(low: number, high: number, pad: number) {
   const span = high - low;
@@ -314,25 +306,23 @@ function LinePlot({
   );
 }
 
-function CandlePlot({ series, width, hold }: { series: PriceSeries; width: number; hold: Candle | null }) {
-  const { candles } = series;
+function CandlePlot({ candles, width, hold }: { candles: Candle[]; width: number; hold: Candle | null }) {
   const y = scale(Math.min(...candles.map((c) => c.low)), Math.max(...candles.map((c) => c.high)), 4);
-  const first = candles[0].start;
-  const span = Math.max(1, candles[candles.length - 1].end - first);
-  const x = (at: number) => ((at - first) / span) * width;
-  const body = Math.max(3, (series.bucketMs / span) * width * 0.6);
+  const step = width / candles.length;
+  const body = step * candleBodyShare;
+  const x = (i: number) => (i + 0.5) * step;
+  const held = hold ? candles.findIndex((c) => c.start === hold.start) : -1;
   return (
     <>
-      {hold && <rect x={x(mid(hold))} y={0} width={1} height={chartHeight} fill="var(--color-ink-2)" />}
-      {candles.map((c) => {
+      {held >= 0 && <rect x={x(held)} y={0} width={1} height={chartHeight} fill="var(--color-ink-2)" />}
+      {candles.map((c, i) => {
         const color = trendStroke[trendOf(c.close - c.open)];
-        const cx = x(mid(c));
         const top = y(Math.max(c.open, c.close));
         return (
           <g key={c.start} fill={color}>
-            <rect x={cx - 0.75} y={y(c.high)} width={1.5} height={Math.max(1, y(c.low) - y(c.high))} />
+            <rect x={x(i) - 0.75} y={y(c.high)} width={1.5} height={Math.max(1, y(c.low) - y(c.high))} />
             <rect
-              x={cx - body / 2}
+              x={x(i) - body / 2}
               y={top}
               width={body}
               height={Math.max(2, y(Math.min(c.open, c.close)) - top)}
@@ -351,12 +341,11 @@ function PriceDetail({ onCard = false }: { onCard?: boolean }) {
   const [kind, setKind] = useChartKind();
   const { price } = usePrice();
   const history = usePriceHistory(period);
-  const series = history.data ? priceSeries(history.data) : history.isPending ? undefined : null;
+  const series = history.data ? priceSeries(history.data) : undefined;
   return (
     <PriceView
       price={price && price.usd > 0 ? price.usd : null}
       series={series}
-      error={history.error ? errorText(history.error) : null}
       period={period}
       onPeriod={setPeriod}
       kind={kind}
