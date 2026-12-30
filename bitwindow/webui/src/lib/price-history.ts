@@ -106,7 +106,7 @@ export function candleTimeText(candle: Candle): string {
   if (span === dayMs) {
     return formatDate(start);
   }
-  return `${formatDate(start)} – ${formatDate(new Date(candle.end - dayMs))}`;
+  return `${formatDate(start)} – ${formatDate(new Date(candle.end - 1))}`;
 }
 
 export type OhlcLabel = 'O' | 'H' | 'L' | 'C';
