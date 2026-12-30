@@ -30,8 +30,19 @@ class _RPC extends MockBitnamesRPC {
   Future<List<BitnameEntry>> listBitNames() async => [_bo, _satoshi];
 
   @override
-  Future<List<SidechainUTXO>> listUTXOs() async => [];
+  // This wallet holds both names.
+  Future<List<SidechainUTXO>> listUTXOs() async => [_nameCoin(_bo), _nameCoin(_satoshi)];
 }
+
+BitnamesUTXO _nameCoin(BitnameEntry entry) => BitnamesUTXO.fromJson({
+  'outpoint': {
+    'Regular': {'txid': entry.hash, 'vout': 0},
+  },
+  'output': {
+    'address': 'mine',
+    'content': {'BitName': entry.hash},
+  },
+});
 
 const _screenKey = ValueKey('bitnames-tab-screen');
 
