@@ -8,7 +8,8 @@ import { SectionHead, StatCard } from '@/components/modern/parts';
 import { MovePanel } from '@/components/sidechain-move';
 import { useAppRouter } from '@/lib/app-router';
 import { bitnamesPath, closeGettingStartedCard, type GettingStartedCard, shownGettingStartedCards } from '@/lib/bitnames';
-import { bitnamesSlot, nicknameCardDetail } from '@/lib/bitnames-pay';
+import { bitnamesSlot, type NicknameDeposit, nicknameCardDetail } from '@/lib/bitnames-pay';
+import { sidechainShown } from '@/lib/mode';
 import { useYourNames } from '@/lib/bitnames-queries';
 
 const thunderSlot = 9;
@@ -16,12 +17,20 @@ const startersPath = '/sidechains?view=starters';
 
 /** The first steps of a new wallet on Home. It shows until the user has a nickname or closes each card. */
 export function GettingStarted() {
-  const router = useAppRouter();
-  const panels = useHomePanels();
+  return sidechainShown('bitnames') ? <GettingStartedWithNickname /> : <GettingStartedCards hasNickname={false} deposit={null} />;
+}
+
+function GettingStartedWithNickname() {
   const yours = useYourNames();
   const deposit = useNicknameDeposit();
-  const [, setClosed] = useState(0);
   const hasNickname = yours.data?.names.some((n) => n.state.kind !== 'lost') ?? true;
+  return <GettingStartedCards hasNickname={hasNickname} deposit={deposit} />;
+}
+
+function GettingStartedCards({ hasNickname, deposit }: { hasNickname: boolean; deposit: NicknameDeposit | null }) {
+  const router = useAppRouter();
+  const panels = useHomePanels();
+  const [, setClosed] = useState(0);
   const shown = shownGettingStartedCards(localStorage, hasNickname);
   if (shown.length === 0) {
     return null;
@@ -37,7 +46,7 @@ export function GettingStarted() {
     />
   );
   const cards: Record<GettingStartedCard, ReactNode> = {
-    nickname: (
+    nickname: deposit && (
       <StatCard
         title="Claim your nickname"
         icon="atSign"

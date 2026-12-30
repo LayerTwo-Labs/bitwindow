@@ -17,6 +17,7 @@ import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
 import type { Claim } from '@/lib/bitnames';
 import { encodeEnvelope, messagePayload, signedText } from '@/lib/bitnames-chat';
 import { commentSignatureLen, encodeComment } from '@/lib/coin-news-codec';
+import { publicChains, type WebSidechain } from '@/lib/mode';
 import { sideFeeSats } from '@/lib/sidechains';
 import { bitnamesAddressText, bitnamesOutPoint } from '@/lib/wallet/browser-bitnames';
 import { coinshiftAddressText, coinshiftOutPoint, escrowOf } from '@/lib/wallet/browser-coinshift';
@@ -116,8 +117,15 @@ import {
 /** Unused addresses the wallet watches after the last used one, on each branch. */
 export const gapLimit = 20;
 
-type Branch = 'receive' | 'change' | 'thunder' | 'truthcoin' | 'coinshift' | 'bitnames';
-const branches: Branch[] = ['receive', 'change', 'thunder', 'truthcoin', 'coinshift', 'bitnames'];
+type Branch = 'receive' | 'change' | WebSidechain;
+const allBranches: Branch[] = ['receive', 'change', 'thunder', 'truthcoin', 'coinshift', 'bitnames'];
+
+/** The branches that the wallet watches: L1 and each sidechain in chains. */
+export function watchedBranches(chains: ReadonlySet<WebSidechain>): Branch[] {
+  return allBranches.filter((b) => b === 'receive' || b === 'change' || chains.has(b));
+}
+
+const branches = watchedBranches(publicChains);
 
 /** The Truthcoin key index of the voter address. Receive and change addresses start after it. */
 const truthcoinVoterIndex = 0;
@@ -993,6 +1001,9 @@ export class BrowserWallet implements BrowserWalletApi {
 
   async transactions(chain: ChainId): Promise<WalletTx[]> {
     const addresses = this.request().filter((a) => a.chain === toChain(chain));
+    if (addresses.length === 0) {
+      return [];
+    }
     const out: WalletTx[] = [];
     let pageToken = '';
     do {

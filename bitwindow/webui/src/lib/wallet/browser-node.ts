@@ -36,7 +36,7 @@ import {
   WalletType,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
-import { chainInMode } from '@/lib/mode';
+import { chainInMode, publicChains, type WebSidechain } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
 import { nodeSwaps } from '@/lib/wallet/browser-coinshift';
 import { newsNode } from '@/lib/wallet/browser-news';
@@ -257,6 +257,7 @@ export function serverBinaries(
   sync: GetSyncStatusResponse,
   titles: ReadonlyMap<number, string>,
   reads: ReadonlyMap<string, string>,
+  chains: ReadonlySet<WebSidechain> = publicChains,
 ): BinaryStatus[] {
   const daemon = (name: string, error: string | undefined): BinaryStatus => ({
     name,
@@ -268,7 +269,7 @@ export function serverBinaries(
   const out = [daemon('bitcoind', sync.mainchain?.error), daemon('enforcer', sync.enforcer?.error)];
   for (const [slot, title] of titles) {
     const name = chainOfSlot(slot);
-    if (name === '' || !chainInMode(name)) {
+    if (!chainInMode(name, 'public', chains)) {
       continue;
     }
     const error = reads.get(name) ?? 'no sync status';
@@ -644,18 +645,13 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             yield { heartbeat: true };
             continue;
           }
-          const [thunder, truthcoin, coinshift, bitnames] = await Promise.all([
-            readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal })),
-            readError(() => session.read.truthcoin.getBlockCount({}, { signal: ctx.signal })),
-            readError(() => session.read.coinshift.getBlockCount({}, { signal: ctx.signal })),
-            readError(() => session.read.bitnames.getBlockCount({}, { signal: ctx.signal })),
-          ]);
-          const reads = new Map([
-            ['thunder', thunder],
-            ['truthcoin', truthcoin],
-            ['coinshift', coinshift],
-            ['bitnames', bitnames],
-          ]);
+          const reads = new Map(
+            await Promise.all(
+              [...publicChains].map(
+                async (chain) => [chain, await readError(() => session.read[chain].getBlockCount({}, { signal: ctx.signal }))] as const,
+              ),
+            ),
+          );
           yield { binaries: serverBinaries(frame.status, titles, reads) };
         }
       },
