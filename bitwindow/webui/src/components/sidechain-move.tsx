@@ -16,6 +16,7 @@ import { Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { bitnamesSlot, type PayTarget, payDepositAddress } from '@/lib/bitnames-pay';
 import { useChainApi } from '@/lib/chain-api';
 import { slotIconName } from '@/lib/chain-icons';
 import { depositFeeSats, depositTxVBytes } from '@/lib/deposit';
@@ -36,6 +37,7 @@ import {
   sidechainBinaries,
 } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
+import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import {
   useDepositToSidechain,
   useReceiveAddress,
@@ -54,8 +56,21 @@ export function depositFeeTargetLabel(target: number): string {
 
 type Moved = { txid: string; sats: bigint; to: string; arrives: string };
 
-/** Moves coins between L1 and a sidechain. A move goes out of the sidechain while withdraw is true. */
-export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; withdraw: boolean; onClose: () => void }) {
+/**
+ * Moves coins between L1 and a sidechain. A move goes out of the sidechain while withdraw is true. With nickname, the
+ * move is a deposit to the BitNames owner address of the nickname.
+ */
+export function MovePanel({
+  slot,
+  withdraw,
+  nickname,
+  onClose,
+}: {
+  slot: number | null;
+  withdraw: boolean;
+  nickname?: PayTarget;
+  onClose: () => void;
+}) {
   const network = useNetwork();
   const ticker = network.ticker;
   const money = useMoney();
@@ -71,7 +86,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
   const sendDeposit = useDepositToSidechain();
   const sendWithdrawal = useWithdrawFromSidechain();
   const active = [...(slots.data?.values() ?? [])].filter((c) => slotInMode(c.slot)).sort((a, b) => a.slot - b.slot);
-  const [picked, setPicked] = useState<number | null>(slot);
+  const [picked, setPicked] = useState<number | null>(nickname ? bitnamesSlot : slot);
   const [deposit, setDeposit] = useState(!withdraw);
   const [amount, setAmount] = useState('');
   const [address, setAddress] = useState('');
@@ -170,7 +185,9 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: one read for each chain, direction and node start.
   useEffect(() => {
-    if (deposit) {
+    if (nickname) {
+      fill(payDepositAddress(bitnamesAddressText(nickname.owner)));
+    } else if (deposit) {
       void readAddress();
     }
   }, [chainSlot, deposit, running]);
@@ -268,8 +285,14 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       setMoved({
         txid,
         sats: amountSats,
-        to: deposit ? name : l1,
-        arrives: !deposit ? slowWithdrawalTime(network.id) : known ? 'After about 2 blocks' : 'At once, later, or never',
+        to: nickname ? nickname.name : deposit ? name : l1,
+        arrives: nickname
+          ? `After 50 ${l1} blocks (about 8 hours)`
+          : !deposit
+            ? slowWithdrawalTime(network.id)
+            : known
+              ? 'After about 2 blocks'
+              : 'At once, later, or never',
       });
     } catch (e) {
       setError(errorText(e));
@@ -281,7 +304,7 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
   if (moved) {
     return (
       <DonePanel onDone={onClose}>
-        <Done title={`${coin(moved.sats)} is on the way to ${moved.to}`}>
+        <Done title={nickname ? `Sent ${coin(moved.sats)} to ${moved.to}` : `${coin(moved.sats)} is on the way to ${moved.to}`}>
           <ValueRow label="Arrives" value={moved.arrives} />
           <TxidRow txid={moved.txid} layer={deposit ? 'l1' : 'sidechain'} />
         </Done>
@@ -290,7 +313,9 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
   }
 
   const sats = (value: bigint | null) => (value === null ? '—' : coin(value));
-  const chainEnd = (
+  const chainEnd = nickname ? (
+    <MoveEnd icon="atSign" iconClassName={chainColor('bitnames').icon} title={label} subtitle={`@${nickname.name}`} menu={null} />
+  ) : (
     <MoveEnd
       icon={chainSlot === null ? 'layers' : slotIconName(chainSlot)}
       iconClassName={chainColor(chainOfSlot(chainSlot ?? -1)).icon}
@@ -330,8 +355,9 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       }
     />
   );
-  const note =
-    deposit && chainSlot !== null && !known
+  const note = nickname
+    ? null
+    : deposit && chainSlot !== null && !known
       ? `${name} runs its own software, which BitWindow does not control. Your coins may show up there at once, later, or never.`
       : deposit
         ? `Your deposit is credited to ${name} after 2 blocks.`
@@ -346,9 +372,9 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       busy={busy}
       footer={
         <>
-          <div className="line-clamp-5 pb-3 text-center text-[14px] leading-[1.25]">{note}</div>
+          {note && <div className="line-clamp-5 pb-3 text-center text-[14px] leading-[1.25]">{note}</div>}
           <FormError error={shownError} />
-          <Button label="Peg" loading={busy} onClick={canMove ? () => void move() : null} />
+          <Button label={nickname ? `Send ${l1}` : 'Peg'} loading={busy} onClick={canMove ? () => void move() : null} />
         </>
       }
     >
@@ -364,10 +390,14 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
       <MoveEnds
         first={deposit ? l1End : chainEnd}
         second={deposit ? chainEnd : l1End}
-        onTurn={() => {
-          setDeposit(!deposit);
-          reset();
-        }}
+        onTurn={
+          nickname
+            ? null
+            : () => {
+                setDeposit(!deposit);
+                reset();
+              }
+        }
       />
       <div className="h-4 shrink-0" />
       {!deposit && (
@@ -413,7 +443,9 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
           trigger={(toggle) => <SumRow label="Fee Target" value={depositFeeTargetLabel(target)} onClick={toggle} />}
         />
       )}
-      {!addressOpen && to !== '' && to === filled ? (
+      {nickname ? (
+        <SumRow label="Owner Address" value={shortId(bitnamesAddressText(nickname.owner), 6)} />
+      ) : !addressOpen && to !== '' && to === filled ? (
         <SumRow label="To Address" value={shortId(to, 6)} onClick={() => setAddressOpen(true)} />
       ) : (
         <FieldRow

@@ -460,6 +460,7 @@ export function Button({
   label,
   onClick,
   secondary = false,
+  onCanvas = false,
   destructive = false,
   loading = false,
   loadingLabel,
@@ -472,6 +473,8 @@ export function Button({
   /** Shows before the label. */
   icon?: ModernIconName;
   secondary?: boolean;
+  /** A secondary button on the page background, not on a card. */
+  onCanvas?: boolean;
   destructive?: boolean;
   loading?: boolean;
   /** Shows beside the spinner while the button loads. */
@@ -492,7 +495,7 @@ export function Button({
           : destructive
             ? 'bg-sunken text-negative hover:brightness-95'
             : secondary
-              ? 'bg-canvas text-ink hover:brightness-95'
+              ? cx(onCanvas ? 'bg-sunken' : 'bg-canvas', 'text-ink hover:brightness-95')
               : 'bg-ink text-surface hover:bg-ink/90',
       )}
     >
