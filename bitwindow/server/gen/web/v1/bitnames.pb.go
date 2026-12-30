@@ -1258,14 +1258,21 @@ type Paymail struct {
 	// 20 bytes.
 	Address   []byte `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
 	ValueSats uint64 `protobuf:"varint,4,opt,name=value_sats,json=valueSats,proto3" json:"value_sats,omitempty"`
-	// ECIES ciphertext.
+	// ECIES ciphertext. Empty for a deposit.
 	Memo []byte `protobuf:"bytes,5,opt,name=memo,proto3" json:"memo,omitempty"`
 	// Unset for a mempool output.
 	Height *uint32 `protobuf:"varint,6,opt,name=height,proto3,oneof" json:"height,omitempty"`
 	// Block time, or the first-seen time for a mempool output.
-	Time          *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=time,proto3" json:"time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Time *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=time,proto3" json:"time,omitempty"`
+	// True for an output that an L1 deposit made. A deposit has no memo and no
+	// sender.
+	Deposit bool `protobuf:"varint,8,opt,name=deposit,proto3" json:"deposit,omitempty"`
+	// L1 height of the block that holds the deposit. Unset for other outputs.
+	// BitNames lets a block spend the deposit once its prev main height is
+	// deposit_l1_height + 50 or higher.
+	DepositL1Height *uint32 `protobuf:"varint,9,opt,name=deposit_l1_height,json=depositL1Height,proto3,oneof" json:"deposit_l1_height,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Paymail) Reset() {
@@ -1347,10 +1354,25 @@ func (x *Paymail) GetTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Paymail) GetDeposit() bool {
+	if x != nil {
+		return x.Deposit
+	}
+	return false
+}
+
+func (x *Paymail) GetDepositL1Height() uint32 {
+	if x != nil && x.DepositL1Height != nil {
+		return *x.DepositL1Height
+	}
+	return 0
+}
+
 type ListBitNamesPaymailResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Paymail       []*Paymail             `protobuf:"bytes,1,rep,name=paymail,proto3" json:"paymail,omitempty"`
 	BitnamesTip   *Tip                   `protobuf:"bytes,2,opt,name=bitnames_tip,json=bitnamesTip,proto3" json:"bitnames_tip,omitempty"`
+	L1Tip         *Tip                   `protobuf:"bytes,3,opt,name=l1_tip,json=l1Tip,proto3" json:"l1_tip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1395,6 +1417,13 @@ func (x *ListBitNamesPaymailResponse) GetPaymail() []*Paymail {
 func (x *ListBitNamesPaymailResponse) GetBitnamesTip() *Tip {
 	if x != nil {
 		return x.BitnamesTip
+	}
+	return nil
+}
+
+func (x *ListBitNamesPaymailResponse) GetL1Tip() *Tip {
+	if x != nil {
+		return x.L1Tip
 	}
 	return nil
 }
@@ -1596,7 +1625,7 @@ const file_web_v1_bitnames_proto_rawDesc = "" +
 	"\fbitnames_tip\x18\x02 \x01(\v2\v.web.v1.TipR\vbitnamesTip\x12\"\n" +
 	"\x06l1_tip\x18\x03 \x01(\v2\v.web.v1.TipR\x05l1Tip\"M\n" +
 	"\x1aListBitNamesPaymailRequest\x12/\n" +
-	"\taddresses\x18\x01 \x03(\fB\x11\xbaH\x0e\x92\x01\v\b\x01\x10\xe8\a\"\x04z\x02h\x14R\taddresses\"\xd6\x01\n" +
+	"\taddresses\x18\x01 \x03(\fB\x11\xbaH\x0e\x92\x01\v\b\x01\x10\xe8\a\"\x04z\x02h\x14R\taddresses\"\xb7\x02\n" +
 	"\aPaymail\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\fR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x02 \x01(\rR\x04vout\x12\x18\n" +
@@ -1605,11 +1634,15 @@ const file_web_v1_bitnames_proto_rawDesc = "" +
 	"value_sats\x18\x04 \x01(\x04R\tvalueSats\x12\x12\n" +
 	"\x04memo\x18\x05 \x01(\fR\x04memo\x12\x1b\n" +
 	"\x06height\x18\x06 \x01(\rH\x00R\x06height\x88\x01\x01\x12.\n" +
-	"\x04time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x04timeB\t\n" +
-	"\a_height\"x\n" +
+	"\x04time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x18\n" +
+	"\adeposit\x18\b \x01(\bR\adeposit\x12/\n" +
+	"\x11deposit_l1_height\x18\t \x01(\rH\x01R\x0fdepositL1Height\x88\x01\x01B\t\n" +
+	"\a_heightB\x14\n" +
+	"\x12_deposit_l1_height\"\x9c\x01\n" +
 	"\x1bListBitNamesPaymailResponse\x12)\n" +
 	"\apaymail\x18\x01 \x03(\v2\x0f.web.v1.PaymailR\apaymail\x12.\n" +
-	"\fbitnames_tip\x18\x02 \x01(\v2\v.web.v1.TipR\vbitnamesTip\"D\n" +
+	"\fbitnames_tip\x18\x02 \x01(\v2\v.web.v1.TipR\vbitnamesTip\x12\"\n" +
+	"\x06l1_tip\x18\x03 \x01(\v2\v.web.v1.TipR\x05l1Tip\"D\n" +
 	"\x1cReadBitNameCommitmentRequest\x12$\n" +
 	"\aaddress\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xac\x02R\aaddress\"\x8b\x01\n" +
@@ -1706,27 +1739,28 @@ var file_web_v1_bitnames_proto_depIdxs = []int32{
 	25, // 15: web.v1.Paymail.time:type_name -> google.protobuf.Timestamp
 	20, // 16: web.v1.ListBitNamesPaymailResponse.paymail:type_name -> web.v1.Paymail
 	26, // 17: web.v1.ListBitNamesPaymailResponse.bitnames_tip:type_name -> web.v1.Tip
-	5,  // 18: web.v1.BitNamesService.GetBitName:input_type -> web.v1.GetBitNameRequest
-	7,  // 19: web.v1.BitNamesService.ListBitNames:input_type -> web.v1.ListBitNamesRequest
-	9,  // 20: web.v1.BitNamesService.GetBitNamesStats:input_type -> web.v1.GetBitNamesStatsRequest
-	11, // 21: web.v1.BitNamesService.ListBitNamesBlocks:input_type -> web.v1.ListBitNamesBlocksRequest
-	14, // 22: web.v1.BitNamesService.SubmitBitNameRegistration:input_type -> web.v1.SubmitBitNameRegistrationRequest
-	17, // 23: web.v1.BitNamesService.GetBitNameRegistrations:input_type -> web.v1.GetBitNameRegistrationsRequest
-	19, // 24: web.v1.BitNamesService.ListBitNamesPaymail:input_type -> web.v1.ListBitNamesPaymailRequest
-	22, // 25: web.v1.BitNamesService.ReadBitNameCommitment:input_type -> web.v1.ReadBitNameCommitmentRequest
-	6,  // 26: web.v1.BitNamesService.GetBitName:output_type -> web.v1.GetBitNameResponse
-	8,  // 27: web.v1.BitNamesService.ListBitNames:output_type -> web.v1.ListBitNamesResponse
-	10, // 28: web.v1.BitNamesService.GetBitNamesStats:output_type -> web.v1.GetBitNamesStatsResponse
-	13, // 29: web.v1.BitNamesService.ListBitNamesBlocks:output_type -> web.v1.ListBitNamesBlocksResponse
-	15, // 30: web.v1.BitNamesService.SubmitBitNameRegistration:output_type -> web.v1.SubmitBitNameRegistrationResponse
-	18, // 31: web.v1.BitNamesService.GetBitNameRegistrations:output_type -> web.v1.GetBitNameRegistrationsResponse
-	21, // 32: web.v1.BitNamesService.ListBitNamesPaymail:output_type -> web.v1.ListBitNamesPaymailResponse
-	23, // 33: web.v1.BitNamesService.ReadBitNameCommitment:output_type -> web.v1.ReadBitNameCommitmentResponse
-	26, // [26:34] is the sub-list for method output_type
-	18, // [18:26] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	26, // 18: web.v1.ListBitNamesPaymailResponse.l1_tip:type_name -> web.v1.Tip
+	5,  // 19: web.v1.BitNamesService.GetBitName:input_type -> web.v1.GetBitNameRequest
+	7,  // 20: web.v1.BitNamesService.ListBitNames:input_type -> web.v1.ListBitNamesRequest
+	9,  // 21: web.v1.BitNamesService.GetBitNamesStats:input_type -> web.v1.GetBitNamesStatsRequest
+	11, // 22: web.v1.BitNamesService.ListBitNamesBlocks:input_type -> web.v1.ListBitNamesBlocksRequest
+	14, // 23: web.v1.BitNamesService.SubmitBitNameRegistration:input_type -> web.v1.SubmitBitNameRegistrationRequest
+	17, // 24: web.v1.BitNamesService.GetBitNameRegistrations:input_type -> web.v1.GetBitNameRegistrationsRequest
+	19, // 25: web.v1.BitNamesService.ListBitNamesPaymail:input_type -> web.v1.ListBitNamesPaymailRequest
+	22, // 26: web.v1.BitNamesService.ReadBitNameCommitment:input_type -> web.v1.ReadBitNameCommitmentRequest
+	6,  // 27: web.v1.BitNamesService.GetBitName:output_type -> web.v1.GetBitNameResponse
+	8,  // 28: web.v1.BitNamesService.ListBitNames:output_type -> web.v1.ListBitNamesResponse
+	10, // 29: web.v1.BitNamesService.GetBitNamesStats:output_type -> web.v1.GetBitNamesStatsResponse
+	13, // 30: web.v1.BitNamesService.ListBitNamesBlocks:output_type -> web.v1.ListBitNamesBlocksResponse
+	15, // 31: web.v1.BitNamesService.SubmitBitNameRegistration:output_type -> web.v1.SubmitBitNameRegistrationResponse
+	18, // 32: web.v1.BitNamesService.GetBitNameRegistrations:output_type -> web.v1.GetBitNameRegistrationsResponse
+	21, // 33: web.v1.BitNamesService.ListBitNamesPaymail:output_type -> web.v1.ListBitNamesPaymailResponse
+	23, // 34: web.v1.BitNamesService.ReadBitNameCommitment:output_type -> web.v1.ReadBitNameCommitmentResponse
+	27, // [27:35] is the sub-list for method output_type
+	19, // [19:27] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_web_v1_bitnames_proto_init() }

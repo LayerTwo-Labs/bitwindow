@@ -20,8 +20,8 @@ service BitNamesService {
   rpc SubmitBitNameRegistration(SubmitBitNameRegistrationRequest) returns (SubmitBitNameRegistrationResponse);
   // The state of registrations, by reservation txid.
   rpc GetBitNameRegistrations(GetBitNameRegistrationsRequest) returns (GetBitNameRegistrationsResponse);
-  // Outputs with a memo to the addresses, spent and mempool outputs too,
-  // newest first.
+  // Outputs with a memo and L1 deposit outputs to the addresses, spent and
+  // mempool outputs too, newest first.
   rpc ListBitNamesPaymail(ListBitNamesPaymailRequest) returns (ListBitNamesPaymailResponse);
   // Reads bitname_commit from an address, before a BitName holds it.
   rpc ReadBitNameCommitment(ReadBitNameCommitmentRequest) returns (ReadBitNameCommitmentResponse);
@@ -216,17 +216,25 @@ message Paymail {
   // 20 bytes.
   bytes address = 3;
   uint64 value_sats = 4;
-  // ECIES ciphertext.
+  // ECIES ciphertext. Empty for a deposit.
   bytes memo = 5;
   // Unset for a mempool output.
   optional uint32 height = 6;
   // Block time, or the first-seen time for a mempool output.
   google.protobuf.Timestamp time = 7;
+  // True for an output that an L1 deposit made. A deposit has no memo and no
+  // sender.
+  bool deposit = 8;
+  // L1 height of the block that holds the deposit. Unset for other outputs.
+  // BitNames lets a block spend the deposit once its prev main height is
+  // deposit_l1_height + 50 or higher.
+  optional uint32 deposit_l1_height = 9;
 }
 
 message ListBitNamesPaymailResponse {
   repeated Paymail paymail = 1;
   Tip bitnames_tip = 2;
+  Tip l1_tip = 3;
 }
 
 message ReadBitNameCommitmentRequest {
