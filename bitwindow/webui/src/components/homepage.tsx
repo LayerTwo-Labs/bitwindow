@@ -548,7 +548,7 @@ function HomeHero() {
           <Action icon="arrowDown" label="Receive" onClick={() => router.push('/receive')} />
           {sidechains && <Action
               icon="arrowRightLeft"
-              label="Move"
+              label="Peg"
               onClick={() => panels.show((close) => <MovePanel slot={null} withdraw={false} onClose={close} />, true)}
             />}
           {coins.shown && (

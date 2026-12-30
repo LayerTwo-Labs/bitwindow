@@ -86,7 +86,7 @@ describe('MovePanel', () => {
     expect(await screen.findByRole('button', { name: /To Address/ })).toBeTruthy();
     await screen.findByRole('button', { name: 'Edit Mainchain Fee' });
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.01' } });
-    const move = screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement;
+    const move = screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement;
     await waitFor(() => expect(move.disabled).toBe(false));
     fireEvent.click(move);
     expect(await screen.findByText('0.0100,0000 ECX is on the way to Thunder')).toBeTruthy();
@@ -104,7 +104,7 @@ describe('MovePanel', () => {
     const fee = await screen.findByRole('button', { name: 'Edit Mainchain Fee' });
     await waitFor(() => expect(fee.textContent).toMatch(/\d\.\d{4},\d{4} ECX/));
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1000000' } });
-    const move = screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement;
+    const move = screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement;
     await waitFor(() => expect(move.disabled).toBe(false));
     fireEvent.click(move);
     expect(await screen.findByText('1 000 000 szats is on the way to Thunder')).toBeTruthy();
@@ -117,7 +117,7 @@ describe('MovePanel', () => {
     expect(screen.getByRole('button', { name: /Fast/ }).hasAttribute('disabled')).toBe(true);
     expect(await screen.findByRole('button', { name: /To Address/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.002' } });
-    const move = screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement;
+    const move = screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement;
     await waitFor(() => expect(move.disabled).toBe(false));
     fireEvent.click(move);
     expect(await screen.findByText('0.0020,0000 ECX is on the way to eCash')).toBeTruthy();
@@ -128,7 +128,7 @@ describe('MovePanel', () => {
   it('tells that a stopped chain must run before a withdrawal', async () => {
     renderMove({ withdraw: true, running: false });
     expect(await screen.findByText('Thunder must run before you can move coins out of it.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('turns the direction', async () => {

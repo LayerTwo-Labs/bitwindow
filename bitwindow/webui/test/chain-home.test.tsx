@@ -223,8 +223,8 @@ describe('ChainOverview', () => {
 
   it('opens Move for the slot', async () => {
     renderHome();
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Peg' }));
     expect(screen.getByRole('region', { name: 'Move' }).textContent).toBe('slot 9 withdraw');
   });
 });

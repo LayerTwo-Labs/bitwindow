@@ -341,14 +341,14 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
 
   return (
     <Panel
-      title="Move"
+      title="Peg"
       onClose={onClose}
       busy={busy}
       footer={
         <>
           <div className="line-clamp-5 pb-3 text-center text-[14px] leading-[1.25]">{note}</div>
           <FormError error={shownError} />
-          <Button label="Move" loading={busy} onClick={canMove ? () => void move() : null} />
+          <Button label="Peg" loading={busy} onClick={canMove ? () => void move() : null} />
         </>
       }
     >

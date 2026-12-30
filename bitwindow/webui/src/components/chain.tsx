@@ -274,7 +274,7 @@ export function ChainOverview({ name }: { name: string }) {
                 <ActionRow>
                   <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
                   <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
-                  <Action icon="arrowRightLeft" label="Move" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
+                  <Action icon="arrowRightLeft" label="Peg" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
                   {name === 'coinshift' && <Action icon="arrowDownUp" label="Swap" onClick={() => router.push(coinshiftSwapsPath)} />}
                   {name === 'truthcoin' && !truthcoinPhone
                     ? [
