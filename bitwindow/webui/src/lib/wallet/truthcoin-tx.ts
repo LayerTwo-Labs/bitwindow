@@ -25,11 +25,12 @@ export function priceAfter(shares: bigint[], beta: number, index: number): numbe
 }
 
 /** A buy quote in the JSON form of the node market_buy preview. */
-export function buyQuoteJson(quote: TruthcoinTradeQuote, beta: number, outcomeIndex: number): string {
+export function buyQuoteJson(quote: TruthcoinTradeQuote, beta: number, outcomeIndex: number, minerFeeSats: bigint): string {
   return JSON.stringify({
     cost_sats: Number(quote.netCostSats),
     trading_fee_sats: Number(quote.feeSats),
     new_price: priceAfter(quote.newShares, beta, outcomeIndex),
+    miner_fee_sats: Number(minerFeeSats),
   });
 }
 

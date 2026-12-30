@@ -545,7 +545,7 @@ impl From<TxPow> for TxPowConfig {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Trade {
     #[serde(with = "serde_bytes")]
@@ -753,6 +753,70 @@ pub fn buy(
         return Ok(buy);
     }
     split(utxos)
+}
+
+/// Miner fees of the buy that [`buy`] signs with these coins
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuyFees {
+    pub trade_fee_sats: u64,
+    /// Zero when a coin holds the exact input
+    pub split_fee_sats: u64,
+}
+
+/// The miner fees of [`buy`] with `utxos`, with no seed. Fees depend on sizes, and a key of
+/// another seed signs a transaction of the same size.
+pub fn buy_fees(utxos: &[Utxo], trade: &Trade, fee_rate: u64) -> Result<BuyFees, Error> {
+    let seed: Seed = zeroize::Zeroizing::new([7; 64]);
+    let utxos = utxos
+        .iter()
+        .map(|utxo| {
+            Ok(Utxo {
+                address: address(&seed, utxo.key_index)?.0.to_vec(),
+                ..utxo.clone()
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let trade = Trade {
+        trader: address(&seed, 0)?.0.to_vec(),
+        ..trade.clone()
+    };
+    let trade_fee = |tx: &AuthorizedTransaction| -> Result<u64, Error> {
+        Ok(fee::trade_miner_fee(&tx.transaction, false)?.to_sat())
+    };
+    Ok(
+        match buy(&seed, &utxos, &trade, 0, fee_rate, &address(&seed, 0)?.0)? {
+            Buy::Exact { trade, .. } => BuyFees {
+                trade_fee_sats: trade_fee(&trade)?,
+                split_fee_sats: 0,
+            },
+            Buy::Split { split, trade } => {
+                let spent: HashSet<OutPoint> = split
+                    .transaction
+                    .inputs
+                    .iter()
+                    .map(|(outpoint, _)| *outpoint)
+                    .collect();
+                let mut in_sats = 0;
+                for utxo in &utxos {
+                    if spent.contains(&utxo.outpoint.to_outpoint()?) {
+                        in_sats = sum_sats([in_sats, utxo.value_sats])?;
+                    }
+                }
+                let out_sats = sum_sats(
+                    split
+                        .transaction
+                        .outputs
+                        .iter()
+                        .map(|output| output.get_value().to_sat()),
+                )?;
+                BuyFees {
+                    trade_fee_sats: trade_fee(&trade)?,
+                    split_fee_sats: in_sats.checked_sub(out_sats).ok_or(Error::AmountOverflow)?,
+                }
+            }
+        },
+    )
 }
 
 /// An output that a transaction spends

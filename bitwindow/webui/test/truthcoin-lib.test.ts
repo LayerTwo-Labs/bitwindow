@@ -173,8 +173,9 @@ describe('marketMenuItems', () => {
 describe('trade quotes', () => {
   it('splits the fee out of the buy cost', () => {
     const quote = parseBuyQuote(JSON.stringify({ cost_sats: 660, trading_fee_sats: 10, new_price: 0.7 }), 1000);
-    expect(quote).toEqual({ shares: 1000, costSats: 650, feeSats: 10, totalCostSats: 660, newPrice: 0.7 });
+    expect(quote).toEqual({ shares: 1000, costSats: 650, feeSats: 10, totalCostSats: 660, newPrice: 0.7, minerFeeSats: 1000 });
     expect(averagePrice(quote)).toBe(0.65);
+    expect(parseBuyQuote(JSON.stringify({ cost_sats: 660, trading_fee_sats: 10, new_price: 0.7, miner_fee_sats: 1700 }), 1000).minerFeeSats).toBe(1700);
   });
 
   it('reads the sell proceeds', () => {

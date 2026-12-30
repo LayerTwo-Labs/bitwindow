@@ -94,12 +94,14 @@ import {
   type TruthcoinBallot,
   type TruthcoinOutPoint,
   type TruthcoinSpentCoin,
+  type TruthcoinTrade,
   type TruthcoinUtxo,
   thunderDepositAddress,
   thunderTransfer,
   thunderWithdrawal,
   truthcoinAmplifyBeta,
   truthcoinBuy,
+  truthcoinBuyFees,
   truthcoinDepositAddress,
   truthcoinRevealBallot,
   truthcoinSealBallot,
@@ -778,6 +780,27 @@ export class BrowserWallet implements BrowserWalletApi {
     }
     const split = await this.broadcastTruthcoin(buy.split, coins.keys);
     return this.broadcastTruthcoin(buy.trade, [outputKey(Chain.TRUTHCOIN, fromHex(split), 0)]);
+  }
+
+  async truthcoinBuyMinerFeeSats(request: TruthcoinTradeRequest): Promise<bigint> {
+    const { coins } = await this.truthcoinCoins();
+    const trade: TruthcoinTrade = {
+      marketId: fromHex(request.marketId),
+      legs: [{ outcomeIndex: request.outcomeIndex, shares: request.shares }],
+      trader: new Uint8Array(20),
+      maxCost: request.maxCostSats,
+      prevBlockHash: new Uint8Array(32),
+      txPowNonce: request.pow ? 0n : undefined,
+    };
+    try {
+      const fees = truthcoinBuyFees(coins, trade, truthcoinFeeRate);
+      return fees.tradeFeeSats + fees.splitFeeSats;
+    } catch (err) {
+      if (err instanceof InsufficientFunds) {
+        return err.neededSats - request.maxCostSats;
+      }
+      throw err;
+    }
   }
 
   async truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed> {
