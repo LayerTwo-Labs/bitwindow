@@ -231,3 +231,61 @@ func TestCoinShiftLTCSettingsRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, BTCHeadersReal, loaded.CoinShiftLTC["regtest"].Headers)
 }
+
+func coinShiftBCHSettings(t *testing.T, o *Orchestrator, s CoinShiftBCHSettings) {
+	t.Helper()
+	if o.Settings == nil {
+		o.Settings = &SettingsStore{bitwindowDir: o.BitwindowDir, current: defaultOrchestratorSettings()}
+	}
+	o.Settings.current.CoinShiftBCH = map[string]CoinShiftBCHSettings{string(config.NetworkRegtest): s}
+}
+
+func TestCoinShiftBCHHeadersAreTheirOwnMode(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkRegtest)
+	require.Equal(t, BTCHeadersReal, o.CoinShiftBCHHeaders())
+	var opts StartOpts
+	prepareArgs(t, o, BinaryConfig{Name: "coinshift", ChainLayer: 2}, &opts)
+	require.Contains(t, opts.TargetArgs, "--bch-headers=real")
+	require.Contains(t, opts.TargetArgs, "--ltc-headers=real")
+	require.Contains(t, opts.TargetArgs, "--btc-headers=test")
+	coinShiftBCHSettings(t, o, CoinShiftBCHSettings{Headers: BTCHeadersTest})
+	require.Equal(t, []string{"--bch-headers=test"}, o.coinShiftBCHArgs())
+}
+
+func TestCoinShiftRealBCHHeadersSources(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkRegtest)
+	coinShiftBCHSettings(t, o, CoinShiftBCHSettings{Headers: BTCHeadersReal})
+	require.Equal(t, []string{"--bch-headers=real"}, o.coinShiftBCHArgs())
+	coinShiftBCHSettings(t, o, CoinShiftBCHSettings{Headers: BTCHeadersReal, ElectrumURL: "ssl://bch.loping.net:50002"})
+	require.Equal(t, []string{"--bch-headers=real", "--bch-electrum-url=ssl://bch.loping.net:50002"}, o.coinShiftBCHArgs())
+	coinShiftBCHSettings(t, o, CoinShiftBCHSettings{
+		Headers: BTCHeadersReal, RPCURL: "http://127.0.0.1:8332", RPCCookie: "/bch/.cookie",
+	})
+	require.Equal(t, []string{"--bch-headers=real", "--bch-rpc-url=http://127.0.0.1:8332", "--bch-rpc-cookie=/bch/.cookie"}, o.coinShiftBCHArgs())
+	// the env wins over the setting
+	t.Setenv(CoinShiftBCHHeadersEnv, BTCHeadersTest)
+	require.Equal(t, []string{"--bch-headers=test"}, o.coinShiftBCHArgs())
+}
+
+func TestNoBCHFlagsOffRegtestOrWithoutTheLocalBuild(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkSignet)
+	require.Empty(t, o.coinShiftBCHArgs())
+	o = guestOrchestrator(t, config.NetworkRegtest)
+	t.Setenv(btcguest.CoinShiftBinEnv, "")
+	require.Empty(t, o.coinShiftBCHArgs())
+	var opts StartOpts
+	prepareArgs(t, o, BinaryConfig{Name: "thunder", ChainLayer: 2}, &opts)
+	for _, arg := range opts.TargetArgs {
+		require.NotContains(t, arg, "bch-")
+	}
+}
+
+func TestCoinShiftBCHSettingsRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := defaultOrchestratorSettings()
+	s.CoinShiftBCH = map[string]CoinShiftBCHSettings{"regtest": {Headers: BTCHeadersTest, ElectrumURL: "ssl://x:1"}}
+	require.NoError(t, SaveSettings(dir, s))
+	loaded, err := LoadSettings(dir)
+	require.NoError(t, err)
+	require.Equal(t, CoinShiftBCHSettings{Headers: BTCHeadersTest, ElectrumURL: "ssl://x:1"}, loaded.CoinShiftBCH["regtest"])
+}

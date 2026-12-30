@@ -54,6 +54,19 @@ abstract class CoinShiftRPC extends ThunderRPC {
   /// relays them, in one transaction.
   Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders});
 
+  /// The tip of the BCH header chain.
+  Future<BtcHeaderInfo> getBchHeaderTip();
+
+  /// Which BCH header chain this node tracks (test or real) and its source's tip.
+  Future<BtcChainInfo> getBchChainInfo();
+
+  /// Best-chain BCH headers from [startHeight], ascending.
+  Future<List<BtcHeaderInfo>> listBchHeaders(int startHeight, int maxCount);
+
+  /// Relays new real BCH headers from the node's source, or in test mode forges [maxHeaders] (default 6) and
+  /// relays them, in one transaction.
+  Future<RelayBtcHeadersResult> relayBchHeaders({int? maxHeaders});
+
   /// The tip of the XMR header chain.
   Future<XmrHeaderInfo> getXmrHeaderTip();
 
@@ -370,6 +383,25 @@ class CoinShiftLive extends CoinShiftRPC {
   @override
   Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders}) async => RelayBtcHeadersResult.fromJson(
     await callRAW('relay_ltc_headers', [maxHeaders]) as Map<String, dynamic>,
+  );
+
+  @override
+  Future<BtcHeaderInfo> getBchHeaderTip() async =>
+      BtcHeaderInfo.fromJson(await callRAW('bch_header_tip', []) as Map<String, dynamic>);
+
+  @override
+  Future<BtcChainInfo> getBchChainInfo() async =>
+      BtcChainInfo.fromJson(await callRAW('bch_chain_info', []) as Map<String, dynamic>);
+
+  @override
+  Future<List<BtcHeaderInfo>> listBchHeaders(int startHeight, int maxCount) async {
+    final rows = await callRAW('bch_headers', [startHeight, maxCount]) as List<dynamic>? ?? [];
+    return [for (final row in rows) BtcHeaderInfo.fromJson(row as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<RelayBtcHeadersResult> relayBchHeaders({int? maxHeaders}) async => RelayBtcHeadersResult.fromJson(
+    await callRAW('relay_bch_headers', [maxHeaders]) as Map<String, dynamic>,
   );
 
   @override

@@ -93,7 +93,7 @@ enum RegtestScript {
   activateCoinShift(
     'Activate CoinShift',
     'Propose and activate CoinShift (slot 15), deposit 0.21 ECX, withdraw 0.18 ECX back, '
-        'then relay the real BTC, LTC and XMR headers to CoinShift (or the BTC guest\'s, in test mode).',
+        'then relay the real BTC, LTC, BCH and XMR headers to CoinShift (or the BTC guest\'s, in test mode).',
     RegtestTab.coinshift,
   ),
   btcGuestMine(
@@ -245,6 +245,7 @@ abstract class RegtestScriptsBackend {
   Future<({BtcGuest guest, String oldTip})> reorgBtcGuest(int depth, int blocks);
   Future<RelayBtcHeadersResult> relayBtcHeaders();
   Future<RelayBtcHeadersResult> relayLtcHeaders();
+  Future<RelayBtcHeadersResult> relayBchHeaders();
   Future<RelayBtcHeadersResult> relayXmrHeaders();
   Future<BtcTip> btcHeaderTip();
 
@@ -571,13 +572,14 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     }
   }
 
-  /// Relays the live BTC, LTC and XMR headers and BMMs them in; a source that fails is logged, not fatal.
+  /// Relays the live BTC, LTC, BCH and XMR headers and BMMs them in; a source that fails is logged, not fatal.
   Future<void> _followRealHeaders(RegtestChain chain) async {
     // A fresh ECX block, so the new headers are not ahead of the ECX clock.
     await _mine(1);
     for (final (symbol, relay, rounds) in [
       ('BTC', _api.relayBtcHeaders, relayMaxBmms),
       ('LTC', _api.relayLtcHeaders, relayMaxBmms),
+      ('BCH', _api.relayBchHeaders, relayMaxBmms),
       ('XMR', _api.relayXmrHeaders, xmrRelayMaxBmms),
     ]) {
       for (var i = 0; i < rounds; i++) {
@@ -1356,6 +1358,9 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<RelayBtcHeadersResult> relayLtcHeaders() => GetIt.I.get<CoinShiftRPC>().relayLtcHeaders();
+
+  @override
+  Future<RelayBtcHeadersResult> relayBchHeaders() => GetIt.I.get<CoinShiftRPC>().relayBchHeaders();
 
   @override
   Future<RelayBtcHeadersResult> relayXmrHeaders() => GetIt.I.get<CoinShiftRPC>().relayXmrHeaders();

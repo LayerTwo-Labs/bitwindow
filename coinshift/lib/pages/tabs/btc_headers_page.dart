@@ -8,9 +8,9 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// The guest-chain headers CoinShift holds, in sub-tabs (Classic only): an Overview, then BTC, LTC and XMR. Each shows
-/// its newest 100 best-chain headers under a line that says which chain they are: test headers (from the local regtest
-/// BTC guest, or forged by CoinShift for LTC), or real mainnet headers.
+/// The guest-chain headers CoinShift holds, in sub-tabs (Classic only): an Overview, then BTC, LTC, BCH and XMR. Each
+/// shows its newest 100 best-chain headers under a line that says which chain they are: test headers (from the local
+/// regtest BTC guest, or forged by CoinShift for LTC and BCH), or real mainnet headers.
 @RoutePage()
 class BtcHeadersPage extends StatelessWidget {
   const BtcHeadersPage({super.key});
@@ -41,6 +41,7 @@ class BtcHeadersPage extends StatelessWidget {
 enum GuestChain {
   btc('BTC', 80),
   ltc('LTC', 80),
+  bch('BCH', 80),
 
   /// A Monero hashing blob has varints: 76 bytes on average (notes/coinshift-xmr-headers.md)
   xmr('XMR', 76);
@@ -265,6 +266,7 @@ class HeadersOverviewViewModel extends BaseViewModel {
         _tips[chain] = switch (chain) {
           GuestChain.btc => await _rpc.getBtcHeaderTip().then((t) => (t.height, t.time)),
           GuestChain.ltc => await _rpc.getLtcHeaderTip().then((t) => (t.height, t.time)),
+          GuestChain.bch => await _rpc.getBchHeaderTip().then((t) => (t.height, t.time)),
           GuestChain.xmr => await _rpc.getXmrHeaderTip().then((t) => (t.height, t.timestamp)),
         };
         // the source tip comes from a public API: read it on every [GuestHeadersViewModel.chainEvery]th refresh
@@ -272,6 +274,7 @@ class HeadersOverviewViewModel extends BaseViewModel {
           _infos[chain] = switch (chain) {
             GuestChain.btc => await _rpc.getBtcChainInfo(),
             GuestChain.ltc => await _rpc.getLtcChainInfo(),
+            GuestChain.bch => await _rpc.getBchChainInfo(),
             GuestChain.xmr => await _rpc.getXmrChainInfo(),
           };
         }
@@ -301,7 +304,7 @@ String formatHeaderTime(int unixSeconds) {
 class GuestHeadersViewModel extends BaseViewModel {
   static const shown = 100;
 
-  /// Test LTC headers one Forge press makes.
+  /// Test LTC or BCH headers one Forge press makes.
   static const forgeCount = 6;
 
   final GuestChain chain;
@@ -328,18 +331,34 @@ class GuestHeadersViewModel extends BaseViewModel {
     _timer = Timer.periodic(pollInterval, (_) => unawaited(refresh()));
   }
 
-  bool get _ltc => chain == GuestChain.ltc;
+  Future<BtcHeaderInfo> _tip() => switch (chain) {
+    GuestChain.ltc => _rpc.getLtcHeaderTip(),
+    GuestChain.bch => _rpc.getBchHeaderTip(),
+    _ => _rpc.getBtcHeaderTip(),
+  };
+
+  Future<List<BtcHeaderInfo>> _list(int start) => switch (chain) {
+    GuestChain.ltc => _rpc.listLtcHeaders(start, shown),
+    GuestChain.bch => _rpc.listBchHeaders(start, shown),
+    _ => _rpc.listBtcHeaders(start, shown),
+  };
+
+  Future<BtcChainInfo> _chainInfo() => switch (chain) {
+    GuestChain.ltc => _rpc.getLtcChainInfo(),
+    GuestChain.bch => _rpc.getBchChainInfo(),
+    _ => _rpc.getBtcChainInfo(),
+  };
 
   Future<void> refresh() async {
     try {
-      final newTip = _ltc ? await _rpc.getLtcHeaderTip() : await _rpc.getBtcHeaderTip();
+      final newTip = await _tip();
       final start = max(0, newTip.height - (shown - 1));
-      final rows = _ltc ? await _rpc.listLtcHeaders(start, shown) : await _rpc.listBtcHeaders(start, shown);
+      final rows = await _list(start);
       tip = newTip;
       headers = rows.reversed.toList();
       if (chainInfo == null || _refreshes % chainEvery == 0) {
         try {
-          chainInfo = _ltc ? await _rpc.getLtcChainInfo() : await _rpc.getBtcChainInfo();
+          chainInfo = await _chainInfo();
         } catch (_) {
           // an older node has no chain info: the headers still show
         }
@@ -352,14 +371,17 @@ class GuestHeadersViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  /// Relays the source's new headers: real ones, or the BTC guest's; LTC in test mode forges [forgeCount].
+  /// Relays the source's new headers: real ones, or the BTC guest's; LTC and BCH in test mode forge [forgeCount].
   Future<void> relay() async {
     final symbol = chain.symbol;
     try {
       final forged = chainInfo?.isForged ?? false;
-      final r = chain == GuestChain.ltc
-          ? await _rpc.relayLtcHeaders(maxHeaders: forged ? forgeCount : null)
-          : await _rpc.relayBtcHeaders();
+      final maxHeaders = forged ? forgeCount : null;
+      final r = switch (chain) {
+        GuestChain.ltc => await _rpc.relayLtcHeaders(maxHeaders: maxHeaders),
+        GuestChain.bch => await _rpc.relayBchHeaders(maxHeaders: maxHeaders),
+        _ => await _rpc.relayBtcHeaders(),
+      };
       relayNote = switch (r) {
         RelayBtcHeadersResult(txid: final txid?) =>
           '${forged ? 'Forged' : 'Relayed'} $symbol headers ${r.firstHeight}..${r.lastHeight} in $txid; the next ECX block adds them',

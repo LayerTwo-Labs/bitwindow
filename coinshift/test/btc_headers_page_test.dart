@@ -114,6 +114,7 @@ void main() {
 
     setUp(() {
       withLtcHeaders(rpc(), 0, 4);
+      withBchHeaders(rpc(), 0, 6);
       withXmrHeaders(rpc(), 3832543, 3832545);
     });
 
@@ -123,7 +124,7 @@ void main() {
       await openTab(tester, 'LTC');
     }
 
-    testWidgets('the Headers tab opens on an Overview of every chain, then BTC, LTC and XMR', (tester) async {
+    testWidgets('the Headers tab opens on an Overview of every chain, then BTC, LTC, BCH and XMR', (tester) async {
       await tester.pumpSailPage(const BtcHeadersPage());
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
@@ -136,7 +137,13 @@ void main() {
       expect(find.text('1.0 KB'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
       expect(find.text('400 B'), findsOneWidget);
-      expect(find.text('Test headers, forged on relay'), findsOneWidget);
+      // BCH: 0..6, forged
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('560 B'), findsOneWidget);
+      expect(find.text('Test headers, forged on relay'), findsNWidgets(2));
+      final tabs = ['Overview', 'BTC', 'LTC', 'BCH', 'XMR'];
+      final xs = [for (final tab in tabs) tester.getTopLeft(find.text(tab).first).dx];
+      expect(xs, orderedEquals([...xs]..sort()));
       // XMR: the checkpoint 3832543 and 2 more, 76 bytes each, in sync with its monerod
       expect(find.text('XMR'), findsNWidgets(2));
       expect(find.text('3'), findsOneWidget);
@@ -251,6 +258,103 @@ void main() {
       await model.refresh();
       expect(model.headers.map((h) => h.height), [4, 3, 2, 1, 0]);
       expect(model.chainInfo?.isLtc, isTrue);
+      model.dispose();
+    });
+  });
+
+  group('BCH', () {
+    MockCoinShiftRPC rpc() => GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC;
+
+    setUp(() => withBchHeaders(rpc(), 0, 4));
+
+    Future<void> openBch(WidgetTester tester) async {
+      await tester.pumpSailPage(const BtcHeadersPage());
+      await tester.pump(const Duration(milliseconds: 50));
+      await openTab(tester, 'BCH');
+    }
+
+    testWidgets('the BCH sub-tab shows forged test headers and forges more', (tester) async {
+      await openBch(tester);
+
+      expect(
+        find.text('Test headers: forged by CoinShift under Bitcoin Cash regtest rules (not real Bitcoin Cash)'),
+        findsOneWidget,
+      );
+      expect(find.text('CoinShift tip 4; new test headers are forged when you relay'), findsOneWidget);
+      expect(find.textContaining('Tip 4  bcbcbc00'), findsOneWidget);
+      expect(find.textContaining('Tip 12'), findsNothing);
+
+      rpc().bchRelayResult = RelayBtcHeadersResult(
+        txid: 'ef' * 32,
+        count: 6,
+        firstHeight: 5,
+        lastHeight: 10,
+        sourceTipHeight: 10,
+        sourceTipHash: '',
+      );
+      await tester.tap(find.text('Forge 6 BCH headers'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(rpc().bchRelayCalls, [6]);
+      expect(rpc().ltcRelayCalls, isEmpty);
+      expect(find.text('Forged BCH headers 5..10 in ${'ef' * 32}; the next ECX block adds them'), findsOneWidget);
+    });
+
+    testWidgets('the BCH sub-tab says it shows real Bitcoin Cash headers from an Electrum server', (tester) async {
+      withBchHeaders(rpc(), 983808, 983820);
+      rpc().bchChainInfo = const BtcChainInfo(
+        chain: 'bch',
+        mode: 'real',
+        guestNetwork: 'bitcoincash',
+        anchorHeight: 983808,
+        anchorHash: '0000000000000000010d38a51c334207a3855b8a526a7da748da46864681a6c3',
+        tipHeight: 983820,
+        sourceKind: 'electrum',
+        sourceHost: 'bch.imaginary.cash:50002',
+        sourceTip: 983850,
+      );
+      await openBch(tester);
+
+      expect(
+        find.text(
+          'Real Bitcoin Cash mainnet headers from the Electrum server at bch.imaginary.cash:50002, checkpoint 983808',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('CoinShift tip 983820 / source tip 983850 (syncing)'), findsOneWidget);
+
+      await tester.tap(find.text('Relay BCH headers'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(rpc().bchRelayCalls, [null]);
+      expect(find.text('No new BCH headers to relay'), findsOneWidget);
+    });
+
+    test('a real BCH chain read from your own node names Bitcoin Cash Node', () {
+      const info = BtcChainInfo(
+        chain: 'bch',
+        mode: 'real',
+        guestNetwork: 'bitcoincash',
+        anchorHeight: 983808,
+        anchorHash: '',
+        tipHeight: 983808,
+        sourceKind: 'core',
+        sourceHost: '127.0.0.1:8332',
+      );
+      expect(
+        info.modeLine,
+        'Real Bitcoin Cash mainnet headers from the Bitcoin Cash Node at 127.0.0.1:8332, checkpoint 983808',
+      );
+      expect(info.symbol, 'BCH');
+    });
+
+    test('the BCH view model lists the BCH headers newest first', () async {
+      final model = GuestHeadersViewModel(chain: GuestChain.bch, pollInterval: const Duration(hours: 1));
+      await model.refresh();
+      expect(model.headers.map((h) => h.height), [4, 3, 2, 1, 0]);
+      expect(model.chainInfo?.isBch, isTrue);
       model.dispose();
     });
   });
