@@ -769,7 +769,7 @@ void main() {
       'Expected',
       'Local',
       'Match',
-      'Tarball SHA-256 (Hash ID 1)',
+      'Hash 1\nTarball-Sha256',
       'Git Commit (Hash ID 2)',
       'Executable SHA-256',
       'aa11',
