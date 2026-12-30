@@ -200,6 +200,22 @@ describe('browser Truthcoin wallet', () => {
     expect(await balance()).toMatchObject({ confirmedSats: change, pendingSats: 0n });
   });
 
+  it('counts the change of a sell that spends the change of a local buy as pending', async () => {
+    const { server, session, truthcoin, orchestrator, addresses } = await setup();
+    fundTruthcoin(server, addresses[1], 100_000n, 1);
+    await rescan(session);
+    server.truthcoin.markets.set(marketId, binaryMarket);
+    await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost: 2000n });
+    const change = BigInt(signed(server.broadcasts.at(-2)?.raw ?? new Uint8Array()).transaction.outputs[1].content.Value);
+    await truthcoin.marketSell({ marketId, outcomeIndex: 1, sharesAmount: 500n, minProceeds: 100n, sellerAddress: truthcoinAddressText(addresses[1]) });
+    const sell = signed(server.broadcasts.at(-1)?.raw ?? new Uint8Array()).transaction;
+    expect(sell.inputs).toHaveLength(1);
+    const balance = await orchestrator.getSidechainBalance({ sidechain: BinaryType.TRUTHCOIN });
+    expect(balance.confirmedSats).toBe(0n);
+    expect(balance.pendingSats).toBeGreaterThan(change - 2000n);
+    expect(balance.pendingSats).toBeLessThanOrEqual(change + 100n);
+  });
+
   it('writes the ballot salt to the vault before the broadcast, then reveals from the seal change with no prompt', async () => {
     const { server, auth, session, truthcoin, addresses } = await setup();
     fundTruthcoin(server, addresses[1], 100_000n, 2);
