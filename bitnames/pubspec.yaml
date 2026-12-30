@@ -15,6 +15,9 @@ dependencies:
     path: ../sail_ui
   sidechain_core:
     path: ../sidechain_core
+  crypto: ^3.0.8
+  pointycastle:
+    path: ../third_party/pointycastle
   thirds:
     path: ../third_party/thirds
 

@@ -2795,198 +2795,106 @@ class ReserveBitNameResponse extends $pb.GeneratedMessage {
   void clearTxid() => $_clearField(1);
 }
 
-class GetNewEncryptionKeyRequest extends $pb.GeneratedMessage {
-  factory GetNewEncryptionKeyRequest() => GetNewEncryptionKeyRequest._();
+class GetNewXpubkeyRequest extends $pb.GeneratedMessage {
+  factory GetNewXpubkeyRequest() => GetNewXpubkeyRequest._();
 
-  GetNewEncryptionKeyRequest._();
+  GetNewXpubkeyRequest._();
 
-  factory GetNewEncryptionKeyRequest.fromBuffer($core.List<$core.int> data,
+  factory GetNewXpubkeyRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewEncryptionKeyRequest()..mergeFromBuffer(data, registry);
-  factory GetNewEncryptionKeyRequest.fromJson($core.String json,
+      GetNewXpubkeyRequest()..mergeFromBuffer(data, registry);
+  factory GetNewXpubkeyRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewEncryptionKeyRequest()..mergeFromJson(json, registry);
+      GetNewXpubkeyRequest()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetNewEncryptionKeyRequest',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetNewXpubkeyRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
-      createEmptyInstance: GetNewEncryptionKeyRequest.$_createMessage)
+      createEmptyInstance: GetNewXpubkeyRequest.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewEncryptionKeyRequest clone() => deepCopy();
+  GetNewXpubkeyRequest clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewEncryptionKeyRequest copyWith(void Function(GetNewEncryptionKeyRequest) updates) =>
-      super.copyWith((message) => updates(message as GetNewEncryptionKeyRequest)) as GetNewEncryptionKeyRequest;
+  GetNewXpubkeyRequest copyWith(void Function(GetNewXpubkeyRequest) updates) =>
+      super.copyWith((message) => updates(message as GetNewXpubkeyRequest)) as GetNewXpubkeyRequest;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetNewEncryptionKeyRequest() / GetNewEncryptionKeyRequest.new instead')
-  static GetNewEncryptionKeyRequest create() => GetNewEncryptionKeyRequest._();
-  static $pb.GeneratedMessage $_createMessage() => GetNewEncryptionKeyRequest._();
+  @$core.Deprecated('Use GetNewXpubkeyRequest() / GetNewXpubkeyRequest.new instead')
+  static GetNewXpubkeyRequest create() => GetNewXpubkeyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetNewXpubkeyRequest._();
   @$core.override
-  GetNewEncryptionKeyRequest createEmptyInstance() => GetNewEncryptionKeyRequest._();
+  GetNewXpubkeyRequest createEmptyInstance() => GetNewXpubkeyRequest._();
   @$core.pragma('dart2js:noInline')
-  static GetNewEncryptionKeyRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetNewEncryptionKeyRequest>(GetNewEncryptionKeyRequest.$_createMessage);
-  static GetNewEncryptionKeyRequest? _defaultInstance;
+  static GetNewXpubkeyRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetNewXpubkeyRequest>(GetNewXpubkeyRequest.$_createMessage);
+  static GetNewXpubkeyRequest? _defaultInstance;
 }
 
-class GetNewEncryptionKeyResponse extends $pb.GeneratedMessage {
-  factory GetNewEncryptionKeyResponse({
-    $core.String? key,
+class GetNewXpubkeyResponse extends $pb.GeneratedMessage {
+  factory GetNewXpubkeyResponse({
+    $core.String? xpubkey,
   }) {
-    final result = GetNewEncryptionKeyResponse._();
-    if (key != null) result.key = key;
+    final result = GetNewXpubkeyResponse._();
+    if (xpubkey != null) result.xpubkey = xpubkey;
     return result;
   }
 
-  GetNewEncryptionKeyResponse._();
+  GetNewXpubkeyResponse._();
 
-  factory GetNewEncryptionKeyResponse.fromBuffer($core.List<$core.int> data,
+  factory GetNewXpubkeyResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewEncryptionKeyResponse()..mergeFromBuffer(data, registry);
-  factory GetNewEncryptionKeyResponse.fromJson($core.String json,
+      GetNewXpubkeyResponse()..mergeFromBuffer(data, registry);
+  factory GetNewXpubkeyResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewEncryptionKeyResponse()..mergeFromJson(json, registry);
+      GetNewXpubkeyResponse()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetNewEncryptionKeyResponse',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetNewXpubkeyResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
-      createEmptyInstance: GetNewEncryptionKeyResponse.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'key')
+      createEmptyInstance: GetNewXpubkeyResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'xpubkey')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewEncryptionKeyResponse clone() => deepCopy();
+  GetNewXpubkeyResponse clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewEncryptionKeyResponse copyWith(void Function(GetNewEncryptionKeyResponse) updates) =>
-      super.copyWith((message) => updates(message as GetNewEncryptionKeyResponse)) as GetNewEncryptionKeyResponse;
+  GetNewXpubkeyResponse copyWith(void Function(GetNewXpubkeyResponse) updates) =>
+      super.copyWith((message) => updates(message as GetNewXpubkeyResponse)) as GetNewXpubkeyResponse;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetNewEncryptionKeyResponse() / GetNewEncryptionKeyResponse.new instead')
-  static GetNewEncryptionKeyResponse create() => GetNewEncryptionKeyResponse._();
-  static $pb.GeneratedMessage $_createMessage() => GetNewEncryptionKeyResponse._();
+  @$core.Deprecated('Use GetNewXpubkeyResponse() / GetNewXpubkeyResponse.new instead')
+  static GetNewXpubkeyResponse create() => GetNewXpubkeyResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetNewXpubkeyResponse._();
   @$core.override
-  GetNewEncryptionKeyResponse createEmptyInstance() => GetNewEncryptionKeyResponse._();
+  GetNewXpubkeyResponse createEmptyInstance() => GetNewXpubkeyResponse._();
   @$core.pragma('dart2js:noInline')
-  static GetNewEncryptionKeyResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetNewEncryptionKeyResponse>(GetNewEncryptionKeyResponse.$_createMessage);
-  static GetNewEncryptionKeyResponse? _defaultInstance;
+  static GetNewXpubkeyResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetNewXpubkeyResponse>(GetNewXpubkeyResponse.$_createMessage);
+  static GetNewXpubkeyResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.String get key => $_getSZ(0);
+  $core.String get xpubkey => $_getSZ(0);
   @$pb.TagNumber(1)
-  set key($core.String value) => $_setString(0, value);
+  set xpubkey($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
-  $core.bool hasKey() => $_has(0);
+  $core.bool hasXpubkey() => $_has(0);
   @$pb.TagNumber(1)
-  void clearKey() => $_clearField(1);
-}
-
-class GetNewVerifyingKeyRequest extends $pb.GeneratedMessage {
-  factory GetNewVerifyingKeyRequest() => GetNewVerifyingKeyRequest._();
-
-  GetNewVerifyingKeyRequest._();
-
-  factory GetNewVerifyingKeyRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewVerifyingKeyRequest()..mergeFromBuffer(data, registry);
-  factory GetNewVerifyingKeyRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewVerifyingKeyRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetNewVerifyingKeyRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
-      createEmptyInstance: GetNewVerifyingKeyRequest.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewVerifyingKeyRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewVerifyingKeyRequest copyWith(void Function(GetNewVerifyingKeyRequest) updates) =>
-      super.copyWith((message) => updates(message as GetNewVerifyingKeyRequest)) as GetNewVerifyingKeyRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetNewVerifyingKeyRequest() / GetNewVerifyingKeyRequest.new instead')
-  static GetNewVerifyingKeyRequest create() => GetNewVerifyingKeyRequest._();
-  static $pb.GeneratedMessage $_createMessage() => GetNewVerifyingKeyRequest._();
-  @$core.override
-  GetNewVerifyingKeyRequest createEmptyInstance() => GetNewVerifyingKeyRequest._();
-  @$core.pragma('dart2js:noInline')
-  static GetNewVerifyingKeyRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetNewVerifyingKeyRequest>(GetNewVerifyingKeyRequest.$_createMessage);
-  static GetNewVerifyingKeyRequest? _defaultInstance;
-}
-
-class GetNewVerifyingKeyResponse extends $pb.GeneratedMessage {
-  factory GetNewVerifyingKeyResponse({
-    $core.String? key,
-  }) {
-    final result = GetNewVerifyingKeyResponse._();
-    if (key != null) result.key = key;
-    return result;
-  }
-
-  GetNewVerifyingKeyResponse._();
-
-  factory GetNewVerifyingKeyResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewVerifyingKeyResponse()..mergeFromBuffer(data, registry);
-  factory GetNewVerifyingKeyResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetNewVerifyingKeyResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetNewVerifyingKeyResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
-      createEmptyInstance: GetNewVerifyingKeyResponse.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'key')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewVerifyingKeyResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetNewVerifyingKeyResponse copyWith(void Function(GetNewVerifyingKeyResponse) updates) =>
-      super.copyWith((message) => updates(message as GetNewVerifyingKeyResponse)) as GetNewVerifyingKeyResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use GetNewVerifyingKeyResponse() / GetNewVerifyingKeyResponse.new instead')
-  static GetNewVerifyingKeyResponse create() => GetNewVerifyingKeyResponse._();
-  static $pb.GeneratedMessage $_createMessage() => GetNewVerifyingKeyResponse._();
-  @$core.override
-  GetNewVerifyingKeyResponse createEmptyInstance() => GetNewVerifyingKeyResponse._();
-  @$core.pragma('dart2js:noInline')
-  static GetNewVerifyingKeyResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetNewVerifyingKeyResponse>(GetNewVerifyingKeyResponse.$_createMessage);
-  static GetNewVerifyingKeyResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get key => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set key($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasKey() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearKey() => $_clearField(1);
+  void clearXpubkey() => $_clearField(1);
 }
 
 class DecryptMsgRequest extends $pb.GeneratedMessage {
   factory DecryptMsgRequest({
     $core.String? ciphertext,
-    $core.String? encryptionPubkey,
+    $core.String? pubkey,
   }) {
     final result = DecryptMsgRequest._();
     if (ciphertext != null) result.ciphertext = ciphertext;
-    if (encryptionPubkey != null) result.encryptionPubkey = encryptionPubkey;
+    if (pubkey != null) result.pubkey = pubkey;
     return result;
   }
 
@@ -3003,7 +2911,7 @@ class DecryptMsgRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
       createEmptyInstance: DecryptMsgRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'ciphertext')
-    ..aOS(2, _omitFieldNames ? '' : 'encryptionPubkey')
+    ..aOS(2, _omitFieldNames ? '' : 'pubkey')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3035,14 +2943,15 @@ class DecryptMsgRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearCiphertext() => $_clearField(1);
 
+  /// An xpubkey or a public key of this wallet.
   @$pb.TagNumber(2)
-  $core.String get encryptionPubkey => $_getSZ(1);
+  $core.String get pubkey => $_getSZ(1);
   @$pb.TagNumber(2)
-  set encryptionPubkey($core.String value) => $_setString(1, value);
+  set pubkey($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasEncryptionPubkey() => $_has(1);
+  $core.bool hasPubkey() => $_has(1);
   @$pb.TagNumber(2)
-  void clearEncryptionPubkey() => $_clearField(2);
+  void clearPubkey() => $_clearField(2);
 }
 
 class DecryptMsgResponse extends $pb.GeneratedMessage {
@@ -3102,11 +3011,11 @@ class DecryptMsgResponse extends $pb.GeneratedMessage {
 class EncryptMsgRequest extends $pb.GeneratedMessage {
   factory EncryptMsgRequest({
     $core.String? msg,
-    $core.String? encryptionPubkey,
+    $core.String? pubkey,
   }) {
     final result = EncryptMsgRequest._();
     if (msg != null) result.msg = msg;
-    if (encryptionPubkey != null) result.encryptionPubkey = encryptionPubkey;
+    if (pubkey != null) result.pubkey = pubkey;
     return result;
   }
 
@@ -3123,7 +3032,7 @@ class EncryptMsgRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
       createEmptyInstance: EncryptMsgRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'msg')
-    ..aOS(2, _omitFieldNames ? '' : 'encryptionPubkey')
+    ..aOS(2, _omitFieldNames ? '' : 'pubkey')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3155,14 +3064,15 @@ class EncryptMsgRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearMsg() => $_clearField(1);
 
+  /// An xpubkey or a public key.
   @$pb.TagNumber(2)
-  $core.String get encryptionPubkey => $_getSZ(1);
+  $core.String get pubkey => $_getSZ(1);
   @$pb.TagNumber(2)
-  set encryptionPubkey($core.String value) => $_setString(1, value);
+  set pubkey($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasEncryptionPubkey() => $_has(1);
+  $core.bool hasPubkey() => $_has(1);
   @$pb.TagNumber(2)
-  void clearEncryptionPubkey() => $_clearField(2);
+  void clearPubkey() => $_clearField(2);
 }
 
 class EncryptMsgResponse extends $pb.GeneratedMessage {
@@ -3812,11 +3722,11 @@ class ReadCommitmentResponse extends $pb.GeneratedMessage {
 class SignArbitraryMsgRequest extends $pb.GeneratedMessage {
   factory SignArbitraryMsgRequest({
     $core.String? msg,
-    $core.String? verifyingKey,
+    $core.String? pubkey,
   }) {
     final result = SignArbitraryMsgRequest._();
     if (msg != null) result.msg = msg;
-    if (verifyingKey != null) result.verifyingKey = verifyingKey;
+    if (pubkey != null) result.pubkey = pubkey;
     return result;
   }
 
@@ -3833,7 +3743,7 @@ class SignArbitraryMsgRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
       createEmptyInstance: SignArbitraryMsgRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'msg')
-    ..aOS(2, _omitFieldNames ? '' : 'verifyingKey')
+    ..aOS(2, _omitFieldNames ? '' : 'pubkey')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3865,14 +3775,15 @@ class SignArbitraryMsgRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearMsg() => $_clearField(1);
 
+  /// An xpubkey or a public key of this wallet.
   @$pb.TagNumber(2)
-  $core.String get verifyingKey => $_getSZ(1);
+  $core.String get pubkey => $_getSZ(1);
   @$pb.TagNumber(2)
-  set verifyingKey($core.String value) => $_setString(1, value);
+  set pubkey($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasVerifyingKey() => $_has(1);
+  $core.bool hasPubkey() => $_has(1);
   @$pb.TagNumber(2)
-  void clearVerifyingKey() => $_clearField(2);
+  void clearPubkey() => $_clearField(2);
 }
 
 class SignArbitraryMsgResponse extends $pb.GeneratedMessage {
@@ -3927,6 +3838,139 @@ class SignArbitraryMsgResponse extends $pb.GeneratedMessage {
   $core.bool hasSignature() => $_has(0);
   @$pb.TagNumber(1)
   void clearSignature() => $_clearField(1);
+}
+
+class VerifySignatureRequest extends $pb.GeneratedMessage {
+  factory VerifySignatureRequest({
+    $core.String? msg,
+    $core.String? signature,
+    $core.String? pubkey,
+  }) {
+    final result = VerifySignatureRequest._();
+    if (msg != null) result.msg = msg;
+    if (signature != null) result.signature = signature;
+    if (pubkey != null) result.pubkey = pubkey;
+    return result;
+  }
+
+  VerifySignatureRequest._();
+
+  factory VerifySignatureRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VerifySignatureRequest()..mergeFromBuffer(data, registry);
+  factory VerifySignatureRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VerifySignatureRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VerifySignatureRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
+      createEmptyInstance: VerifySignatureRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'msg')
+    ..aOS(2, _omitFieldNames ? '' : 'signature')
+    ..aOS(3, _omitFieldNames ? '' : 'pubkey')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VerifySignatureRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VerifySignatureRequest copyWith(void Function(VerifySignatureRequest) updates) =>
+      super.copyWith((message) => updates(message as VerifySignatureRequest)) as VerifySignatureRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VerifySignatureRequest() / VerifySignatureRequest.new instead')
+  static VerifySignatureRequest create() => VerifySignatureRequest._();
+  static $pb.GeneratedMessage $_createMessage() => VerifySignatureRequest._();
+  @$core.override
+  VerifySignatureRequest createEmptyInstance() => VerifySignatureRequest._();
+  @$core.pragma('dart2js:noInline')
+  static VerifySignatureRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<VerifySignatureRequest>(VerifySignatureRequest.$_createMessage);
+  static VerifySignatureRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get msg => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set msg($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMsg() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMsg() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get signature => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set signature($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSignature() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSignature() => $_clearField(2);
+
+  /// An xpubkey or a public key.
+  @$pb.TagNumber(3)
+  $core.String get pubkey => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set pubkey($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPubkey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPubkey() => $_clearField(3);
+}
+
+class VerifySignatureResponse extends $pb.GeneratedMessage {
+  factory VerifySignatureResponse({
+    $core.bool? valid,
+  }) {
+    final result = VerifySignatureResponse._();
+    if (valid != null) result.valid = valid;
+    return result;
+  }
+
+  VerifySignatureResponse._();
+
+  factory VerifySignatureResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VerifySignatureResponse()..mergeFromBuffer(data, registry);
+  factory VerifySignatureResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VerifySignatureResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VerifySignatureResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitnames.v1'),
+      createEmptyInstance: VerifySignatureResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'valid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VerifySignatureResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VerifySignatureResponse copyWith(void Function(VerifySignatureResponse) updates) =>
+      super.copyWith((message) => updates(message as VerifySignatureResponse)) as VerifySignatureResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VerifySignatureResponse() / VerifySignatureResponse.new instead')
+  static VerifySignatureResponse create() => VerifySignatureResponse._();
+  static $pb.GeneratedMessage $_createMessage() => VerifySignatureResponse._();
+  @$core.override
+  VerifySignatureResponse createEmptyInstance() => VerifySignatureResponse._();
+  @$core.pragma('dart2js:noInline')
+  static VerifySignatureResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<VerifySignatureResponse>(VerifySignatureResponse.$_createMessage);
+  static VerifySignatureResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get valid => $_getBF(0);
+  @$pb.TagNumber(1)
+  set valid($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasValid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearValid() => $_clearField(1);
 }
 
 class SignArbitraryMsgAsAddrRequest extends $pb.GeneratedMessage {
@@ -4457,17 +4501,9 @@ class BitnamesServiceApi {
   $async.Future<ReserveBitNameResponse> reserveBitName($pb.ClientContext? ctx, ReserveBitNameRequest request) => _client
       .invoke<ReserveBitNameResponse>(ctx, 'BitnamesService', 'ReserveBitName', request, ReserveBitNameResponse());
 
-  /// Get a new encryption key.
-  $async.Future<GetNewEncryptionKeyResponse> getNewEncryptionKey(
-          $pb.ClientContext? ctx, GetNewEncryptionKeyRequest request) =>
-      _client.invoke<GetNewEncryptionKeyResponse>(
-          ctx, 'BitnamesService', 'GetNewEncryptionKey', request, GetNewEncryptionKeyResponse());
-
-  /// Get a new verifying key.
-  $async.Future<GetNewVerifyingKeyResponse> getNewVerifyingKey(
-          $pb.ClientContext? ctx, GetNewVerifyingKeyRequest request) =>
-      _client.invoke<GetNewVerifyingKeyResponse>(
-          ctx, 'BitnamesService', 'GetNewVerifyingKey', request, GetNewVerifyingKeyResponse());
+  /// Get a new xpubkey, the one key of a BitName that encrypts and signs.
+  $async.Future<GetNewXpubkeyResponse> getNewXpubkey($pb.ClientContext? ctx, GetNewXpubkeyRequest request) =>
+      _client.invoke<GetNewXpubkeyResponse>(ctx, 'BitnamesService', 'GetNewXpubkey', request, GetNewXpubkeyResponse());
 
   /// Decrypt a message.
   $async.Future<DecryptMsgResponse> decryptMsg($pb.ClientContext? ctx, DecryptMsgRequest request) =>
@@ -4511,6 +4547,11 @@ class BitnamesServiceApi {
           $pb.ClientContext? ctx, SignArbitraryMsgAsAddrRequest request) =>
       _client.invoke<SignArbitraryMsgAsAddrResponse>(
           ctx, 'BitnamesService', 'SignArbitraryMsgAsAddr', request, SignArbitraryMsgAsAddrResponse());
+
+  /// Verify a signature of an arbitrary message.
+  $async.Future<VerifySignatureResponse> verifySignature($pb.ClientContext? ctx, VerifySignatureRequest request) =>
+      _client.invoke<VerifySignatureResponse>(
+          ctx, 'BitnamesService', 'VerifySignature', request, VerifySignatureResponse());
 
   /// Get wallet addresses.
   $async.Future<GetWalletAddressesResponse> getWalletAddresses(

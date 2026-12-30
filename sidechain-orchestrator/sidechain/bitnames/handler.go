@@ -307,35 +307,42 @@ func (h *Handler) ReserveBitName(ctx context.Context, req *pb.ReserveBitNameRequ
 	return &pb.ReserveBitNameResponse{Txid: txid}, nil
 }
 
-func (h *Handler) GetNewEncryptionKey(ctx context.Context, req *pb.GetNewEncryptionKeyRequest) (*pb.GetNewEncryptionKeyResponse, error) {
+func (h *Handler) GetNewXpubkey(ctx context.Context, req *pb.GetNewXpubkeyRequest) (*pb.GetNewXpubkeyResponse, error) {
 	var key string
-	if err := h.proxy.Client.Call(ctx, "get_new_encryption_key", nil, &key); err != nil {
+	if err := h.proxy.Client.Call(ctx, "get_new_xpubkey", nil, &key); err != nil {
 		return nil, err
 	}
-	return &pb.GetNewEncryptionKeyResponse{Key: key}, nil
+	return &pb.GetNewXpubkeyResponse{Xpubkey: key}, nil
 }
 
-func (h *Handler) GetNewVerifyingKey(ctx context.Context, req *pb.GetNewVerifyingKeyRequest) (*pb.GetNewVerifyingKeyResponse, error) {
-	var key string
-	if err := h.proxy.Client.Call(ctx, "get_new_verifying_key", nil, &key); err != nil {
-		return nil, err
+// publicKey reads the key of a message request, or fails with InvalidArgument.
+func publicKey(key string) (string, error) {
+	pubkey, err := PublicKeyOf(key)
+	if err != nil {
+		return "", connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	return &pb.GetNewVerifyingKeyResponse{Key: key}, nil
+	return pubkey, nil
 }
 
 func (h *Handler) DecryptMsg(ctx context.Context, req *pb.DecryptMsgRequest) (*pb.DecryptMsgResponse, error) {
+	pubkey, err := publicKey(req.Pubkey)
+	if err != nil {
+		return nil, err
+	}
 	var plaintext string
-	params := []any{req.EncryptionPubkey, req.Ciphertext, true}
-	if err := h.proxy.Client.Call(ctx, "decrypt_msg", params, &plaintext); err != nil {
+	if err := h.proxy.Client.Call(ctx, "decrypt_msg", []any{pubkey, req.Ciphertext}, &plaintext); err != nil {
 		return nil, err
 	}
 	return &pb.DecryptMsgResponse{Plaintext: plaintext}, nil
 }
 
 func (h *Handler) EncryptMsg(ctx context.Context, req *pb.EncryptMsgRequest) (*pb.EncryptMsgResponse, error) {
+	pubkey, err := publicKey(req.Pubkey)
+	if err != nil {
+		return nil, err
+	}
 	var ciphertext string
-	params := []any{req.EncryptionPubkey, req.Msg}
-	if err := h.proxy.Client.Call(ctx, "encrypt_msg", params, &ciphertext); err != nil {
+	if err := h.proxy.Client.Call(ctx, "encrypt_msg", []any{pubkey, req.Msg}, &ciphertext); err != nil {
 		return nil, err
 	}
 	return &pb.EncryptMsgResponse{Ciphertext: ciphertext}, nil
@@ -434,12 +441,28 @@ func (h *Handler) ReadCommitment(ctx context.Context, req *pb.ReadCommitmentRequ
 }
 
 func (h *Handler) SignArbitraryMsg(ctx context.Context, req *pb.SignArbitraryMsgRequest) (*pb.SignArbitraryMsgResponse, error) {
+	pubkey, err := publicKey(req.Pubkey)
+	if err != nil {
+		return nil, err
+	}
 	var signature string
-	params := []any{req.VerifyingKey, req.Msg}
-	if err := h.proxy.Client.Call(ctx, "sign_arbitrary_msg", params, &signature); err != nil {
+	if err := h.proxy.Client.Call(ctx, "sign_arbitrary_msg", []any{pubkey, req.Msg}, &signature); err != nil {
 		return nil, err
 	}
 	return &pb.SignArbitraryMsgResponse{Signature: signature}, nil
+}
+
+func (h *Handler) VerifySignature(ctx context.Context, req *pb.VerifySignatureRequest) (*pb.VerifySignatureResponse, error) {
+	pubkey, err := publicKey(req.Pubkey)
+	if err != nil {
+		return nil, err
+	}
+	var valid bool
+	params := []any{req.Signature, pubkey, "arbitrary", req.Msg}
+	if err := h.proxy.Client.Call(ctx, "verify_signature", params, &valid); err != nil {
+		return nil, err
+	}
+	return &pb.VerifySignatureResponse{Valid: valid}, nil
 }
 
 func (h *Handler) SignArbitraryMsgAsAddr(ctx context.Context, req *pb.SignArbitraryMsgAsAddrRequest) (*pb.SignArbitraryMsgAsAddrResponse, error) {

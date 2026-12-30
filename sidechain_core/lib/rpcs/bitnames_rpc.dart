@@ -68,11 +68,8 @@ abstract class BitnamesRPC extends SidechainRPC {
   /// Get total sidechain wealth in sats
   Future<int> getSidechainWealth();
 
-  /// Get a new encryption key
-  Future<String> getNewEncryptionKey();
-
-  /// Get a new verifying/signing key
-  Future<String> getNewVerifyingKey();
+  /// Get a new xpubkey, the one key of a BitName that encrypts and signs.
+  Future<String> getNewXpubkey();
 
   /// Create a deposit to an address
   Future<String> createDeposit({
@@ -81,16 +78,16 @@ abstract class BitnamesRPC extends SidechainRPC {
     required int valueSats,
   });
 
-  /// Decrypt a message with the specified encryption key
+  /// Decrypt a hex ciphertext with the secret key of [pubkey], an xpubkey of this wallet.
   Future<String> decryptMsg({
     required String ciphertext,
-    required String encryptionPubkey,
+    required String pubkey,
   });
 
-  /// Encrypt a message to the specified encryption pubkey
+  /// Encrypt a message to [pubkey], an xpubkey.
   Future<String> encryptMsg({
     required String msg,
-    required String encryptionPubkey,
+    required String pubkey,
   });
 
   /// Get a new address
@@ -129,10 +126,17 @@ abstract class BitnamesRPC extends SidechainRPC {
   /// Read a data commitment from an address that serves bitname_commit
   Future<ReadCommitmentResult> readCommitment(String address);
 
-  /// Sign an arbitrary message with the specified verifying key
+  /// Sign an arbitrary message with the secret key of [pubkey], an xpubkey of this wallet.
   Future<String> signArbitraryMsg({
     required String msg,
-    required String verifyingKey,
+    required String pubkey,
+  });
+
+  /// True when [signature] signs [msg] with the key of [pubkey].
+  Future<bool> verifySignature({
+    required String msg,
+    required String signature,
+    required String pubkey,
   });
 
   /// Sign an arbitrary message with the secret key for the specified address
@@ -431,15 +435,9 @@ class BitnamesLive extends BitnamesRPC {
   }
 
   @override
-  Future<String> getNewEncryptionKey() async {
-    final resp = await _client.getNewEncryptionKey(pb.GetNewEncryptionKeyRequest());
-    return resp.key;
-  }
-
-  @override
-  Future<String> getNewVerifyingKey() async {
-    final resp = await _client.getNewVerifyingKey(pb.GetNewVerifyingKeyRequest());
-    return resp.key;
+  Future<String> getNewXpubkey() async {
+    final resp = await _client.getNewXpubkey(pb.GetNewXpubkeyRequest());
+    return resp.xpubkey;
   }
 
   @override
@@ -461,12 +459,12 @@ class BitnamesLive extends BitnamesRPC {
   @override
   Future<String> decryptMsg({
     required String ciphertext,
-    required String encryptionPubkey,
+    required String pubkey,
   }) async {
     final resp = await _client.decryptMsg(
       pb.DecryptMsgRequest(
         ciphertext: ciphertext,
-        encryptionPubkey: encryptionPubkey,
+        pubkey: pubkey,
       ),
     );
     // The backend returns raw hex; convert to string
@@ -478,12 +476,12 @@ class BitnamesLive extends BitnamesRPC {
   @override
   Future<String> encryptMsg({
     required String msg,
-    required String encryptionPubkey,
+    required String pubkey,
   }) async {
     final resp = await _client.encryptMsg(
       pb.EncryptMsgRequest(
         msg: msg,
-        encryptionPubkey: encryptionPubkey,
+        pubkey: pubkey,
       ),
     );
     return resp.ciphertext;
@@ -543,15 +541,27 @@ class BitnamesLive extends BitnamesRPC {
   @override
   Future<String> signArbitraryMsg({
     required String msg,
-    required String verifyingKey,
+    required String pubkey,
   }) async {
     final resp = await _client.signArbitraryMsg(
       pb.SignArbitraryMsgRequest(
         msg: msg,
-        verifyingKey: verifyingKey,
+        pubkey: pubkey,
       ),
     );
     return resp.signature;
+  }
+
+  @override
+  Future<bool> verifySignature({
+    required String msg,
+    required String signature,
+    required String pubkey,
+  }) async {
+    final resp = await _client.verifySignature(
+      pb.VerifySignatureRequest(msg: msg, signature: signature, pubkey: pubkey),
+    );
+    return resp.valid;
   }
 
   @override
@@ -716,9 +726,9 @@ final bitnamesRPCMethods = [
 // Models for Bitnames RPC responses
 class BitNameData {
   final String? commitment;
-  final String? encryptionPubkey;
+  /// The one key of the name, which encrypts and signs ("BNsXPub…").
+  final String? xpubkey;
   final int? paymailFeeSats;
-  final String? signingPubkey;
   final String? socketAddrV4;
   final String? socketAddrV6;
 
@@ -726,27 +736,24 @@ class BitNameData {
 
   BitNameData({
     this.commitment,
-    this.encryptionPubkey,
+    this.xpubkey,
     this.paymailFeeSats,
-    this.signingPubkey,
     this.socketAddrV4,
     this.socketAddrV6,
   });
 
   Map<String, dynamic> toJson() => {
     if (commitment != null) 'commitment': commitment,
-    if (encryptionPubkey != null) 'encryption_pubkey': encryptionPubkey,
+    if (xpubkey != null) 'xpubkey': xpubkey,
     if (paymailFeeSats != null) 'paymail_fee_sats': paymailFeeSats,
-    if (signingPubkey != null) 'signing_pubkey': signingPubkey,
     if (socketAddrV4 != null) 'socket_addr_v4': socketAddrV4,
     if (socketAddrV6 != null) 'socket_addr_v6': socketAddrV6,
   };
 
   factory BitNameData.fromJson(Map<String, dynamic> json) => BitNameData(
     commitment: json['commitment'] as String?,
-    encryptionPubkey: json['encryption_pubkey'] as String?,
+    xpubkey: json['xpubkey'] as String?,
     paymailFeeSats: json['paymail_fee_sats'] as int?,
-    signingPubkey: json['signing_pubkey'] as String?,
     socketAddrV4: json['socket_addr_v4'] as String?,
     socketAddrV6: json['socket_addr_v6'] as String?,
   );
@@ -835,8 +842,8 @@ class BitnameDetails {
   final String? commitment;
   final String? socketAddrV4;
   final String? socketAddrV6;
-  final String? encryptionPubkey;
-  final String? signingPubkey;
+  /// The one key of the name, which encrypts and signs ("BNsXPub…").
+  final String? xpubkey;
   final int? paymailFeeSats;
 
   BitnameDetails({
@@ -845,8 +852,7 @@ class BitnameDetails {
     this.commitment,
     this.socketAddrV4,
     this.socketAddrV6,
-    this.encryptionPubkey,
-    this.signingPubkey,
+    this.xpubkey,
     this.paymailFeeSats,
   });
 
@@ -856,8 +862,7 @@ class BitnameDetails {
     commitment: json['commitment'] as String?,
     socketAddrV4: json['socket_addr_v4'] as String?,
     socketAddrV6: json['socket_addr_v6'] as String?,
-    encryptionPubkey: json['encryption_pubkey'] as String?,
-    signingPubkey: json['signing_pubkey'] as String?,
+    xpubkey: json['xpubkey'] as String?,
     paymailFeeSats: json['paymail_fee_sats'] as int?,
   );
 }

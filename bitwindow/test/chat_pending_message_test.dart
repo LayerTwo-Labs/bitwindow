@@ -114,7 +114,7 @@ void identityTests() {
       provider.selectIdentity(
         BitnameEntry(
           hash: 'first',
-          details: BitnameDetails(seqId: '1', encryptionPubkey: 'first-key'),
+          details: BitnameDetails(seqId: '1', xpubkey: 'first-key'),
         ),
       );
       expect(provider.currentConversation.map((message) => message.id), ['first-key']);
@@ -122,7 +122,7 @@ void identityTests() {
       provider.selectIdentity(
         BitnameEntry(
           hash: 'second',
-          details: BitnameDetails(seqId: '2', encryptionPubkey: 'second-key'),
+          details: BitnameDetails(seqId: '2', xpubkey: 'second-key'),
         ),
       );
       expect(provider.currentConversation.map((message) => message.id), ['second-key']);

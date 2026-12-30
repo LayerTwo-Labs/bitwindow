@@ -96,12 +96,9 @@ const (
 	// BitnamesServiceReserveBitNameProcedure is the procedure name of the BitnamesService's
 	// ReserveBitName RPC.
 	BitnamesServiceReserveBitNameProcedure = "/bitnames.v1.BitnamesService/ReserveBitName"
-	// BitnamesServiceGetNewEncryptionKeyProcedure is the procedure name of the BitnamesService's
-	// GetNewEncryptionKey RPC.
-	BitnamesServiceGetNewEncryptionKeyProcedure = "/bitnames.v1.BitnamesService/GetNewEncryptionKey"
-	// BitnamesServiceGetNewVerifyingKeyProcedure is the procedure name of the BitnamesService's
-	// GetNewVerifyingKey RPC.
-	BitnamesServiceGetNewVerifyingKeyProcedure = "/bitnames.v1.BitnamesService/GetNewVerifyingKey"
+	// BitnamesServiceGetNewXpubkeyProcedure is the procedure name of the BitnamesService's
+	// GetNewXpubkey RPC.
+	BitnamesServiceGetNewXpubkeyProcedure = "/bitnames.v1.BitnamesService/GetNewXpubkey"
 	// BitnamesServiceDecryptMsgProcedure is the procedure name of the BitnamesService's DecryptMsg RPC.
 	BitnamesServiceDecryptMsgProcedure = "/bitnames.v1.BitnamesService/DecryptMsg"
 	// BitnamesServiceEncryptMsgProcedure is the procedure name of the BitnamesService's EncryptMsg RPC.
@@ -126,6 +123,9 @@ const (
 	// BitnamesServiceSignArbitraryMsgAsAddrProcedure is the procedure name of the BitnamesService's
 	// SignArbitraryMsgAsAddr RPC.
 	BitnamesServiceSignArbitraryMsgAsAddrProcedure = "/bitnames.v1.BitnamesService/SignArbitraryMsgAsAddr"
+	// BitnamesServiceVerifySignatureProcedure is the procedure name of the BitnamesService's
+	// VerifySignature RPC.
+	BitnamesServiceVerifySignatureProcedure = "/bitnames.v1.BitnamesService/VerifySignature"
 	// BitnamesServiceGetWalletAddressesProcedure is the procedure name of the BitnamesService's
 	// GetWalletAddresses RPC.
 	BitnamesServiceGetWalletAddressesProcedure = "/bitnames.v1.BitnamesService/GetWalletAddresses"
@@ -326,18 +326,11 @@ var (
 			Procedure:  BitnamesServiceReserveBitNameProcedure,
 		}
 	})
-	bitnamesServiceGetNewEncryptionKeySpec = sync.OnceValue(func() connect.Spec {
+	bitnamesServiceGetNewXpubkeySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_bitnames_v1_bitnames_proto.Services().ByName("BitnamesService").Methods().ByName("GetNewEncryptionKey"),
-			Procedure:  BitnamesServiceGetNewEncryptionKeyProcedure,
-		}
-	})
-	bitnamesServiceGetNewVerifyingKeySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_bitnames_v1_bitnames_proto.Services().ByName("BitnamesService").Methods().ByName("GetNewVerifyingKey"),
-			Procedure:  BitnamesServiceGetNewVerifyingKeyProcedure,
+			Schema:     v1.File_bitnames_v1_bitnames_proto.Services().ByName("BitnamesService").Methods().ByName("GetNewXpubkey"),
+			Procedure:  BitnamesServiceGetNewXpubkeyProcedure,
 		}
 	})
 	bitnamesServiceDecryptMsgSpec = sync.OnceValue(func() connect.Spec {
@@ -401,6 +394,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_bitnames_v1_bitnames_proto.Services().ByName("BitnamesService").Methods().ByName("SignArbitraryMsgAsAddr"),
 			Procedure:  BitnamesServiceSignArbitraryMsgAsAddrProcedure,
+		}
+	})
+	bitnamesServiceVerifySignatureSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_bitnames_v1_bitnames_proto.Services().ByName("BitnamesService").Methods().ByName("VerifySignature"),
+			Procedure:  BitnamesServiceVerifySignatureProcedure,
 		}
 	})
 	bitnamesServiceGetWalletAddressesSpec = sync.OnceValue(func() connect.Spec {
@@ -482,10 +482,8 @@ type BitnamesServiceClient interface {
 	RegisterBitName(context.Context, *v1.RegisterBitNameRequest) (*v1.RegisterBitNameResponse, error)
 	// Reserve a BitName.
 	ReserveBitName(context.Context, *v1.ReserveBitNameRequest) (*v1.ReserveBitNameResponse, error)
-	// Get a new encryption key.
-	GetNewEncryptionKey(context.Context, *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error)
-	// Get a new verifying key.
-	GetNewVerifyingKey(context.Context, *v1.GetNewVerifyingKeyRequest) (*v1.GetNewVerifyingKeyResponse, error)
+	// Get a new xpubkey, the one key of a BitName that encrypts and signs.
+	GetNewXpubkey(context.Context, *v1.GetNewXpubkeyRequest) (*v1.GetNewXpubkeyResponse, error)
 	// Decrypt a message.
 	DecryptMsg(context.Context, *v1.DecryptMsgRequest) (*v1.DecryptMsgResponse, error)
 	// Encrypt a message.
@@ -505,6 +503,8 @@ type BitnamesServiceClient interface {
 	SignArbitraryMsg(context.Context, *v1.SignArbitraryMsgRequest) (*v1.SignArbitraryMsgResponse, error)
 	// Sign an arbitrary message as a specific address.
 	SignArbitraryMsgAsAddr(context.Context, *v1.SignArbitraryMsgAsAddrRequest) (*v1.SignArbitraryMsgAsAddrResponse, error)
+	// Verify a signature of an arbitrary message.
+	VerifySignature(context.Context, *v1.VerifySignatureRequest) (*v1.VerifySignatureResponse, error)
 	// Get wallet addresses.
 	GetWalletAddresses(context.Context, *v1.GetWalletAddressesRequest) (*v1.GetWalletAddressesResponse, error)
 	// List owned UTXOs.
@@ -575,10 +575,8 @@ type BitnamesServiceHandler interface {
 	RegisterBitName(context.Context, *v1.RegisterBitNameRequest) (*v1.RegisterBitNameResponse, error)
 	// Reserve a BitName.
 	ReserveBitName(context.Context, *v1.ReserveBitNameRequest) (*v1.ReserveBitNameResponse, error)
-	// Get a new encryption key.
-	GetNewEncryptionKey(context.Context, *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error)
-	// Get a new verifying key.
-	GetNewVerifyingKey(context.Context, *v1.GetNewVerifyingKeyRequest) (*v1.GetNewVerifyingKeyResponse, error)
+	// Get a new xpubkey, the one key of a BitName that encrypts and signs.
+	GetNewXpubkey(context.Context, *v1.GetNewXpubkeyRequest) (*v1.GetNewXpubkeyResponse, error)
 	// Decrypt a message.
 	DecryptMsg(context.Context, *v1.DecryptMsgRequest) (*v1.DecryptMsgResponse, error)
 	// Encrypt a message.
@@ -598,6 +596,8 @@ type BitnamesServiceHandler interface {
 	SignArbitraryMsg(context.Context, *v1.SignArbitraryMsgRequest) (*v1.SignArbitraryMsgResponse, error)
 	// Sign an arbitrary message as a specific address.
 	SignArbitraryMsgAsAddr(context.Context, *v1.SignArbitraryMsgAsAddrRequest) (*v1.SignArbitraryMsgAsAddrResponse, error)
+	// Verify a signature of an arbitrary message.
+	VerifySignature(context.Context, *v1.VerifySignatureRequest) (*v1.VerifySignatureResponse, error)
 	// Get wallet addresses.
 	GetWalletAddresses(context.Context, *v1.GetWalletAddressesRequest) (*v1.GetWalletAddressesResponse, error)
 	// List owned UTXOs.
@@ -638,8 +638,7 @@ func RegisterBitnamesServiceHandler(server *connect.Server, svc BitnamesServiceH
 		connect.Method{Spec: bitnamesServiceListBitNamesSpec(), Handler: adapter.listBitNames},
 		connect.Method{Spec: bitnamesServiceRegisterBitNameSpec(), Handler: adapter.registerBitName},
 		connect.Method{Spec: bitnamesServiceReserveBitNameSpec(), Handler: adapter.reserveBitName},
-		connect.Method{Spec: bitnamesServiceGetNewEncryptionKeySpec(), Handler: adapter.getNewEncryptionKey},
-		connect.Method{Spec: bitnamesServiceGetNewVerifyingKeySpec(), Handler: adapter.getNewVerifyingKey},
+		connect.Method{Spec: bitnamesServiceGetNewXpubkeySpec(), Handler: adapter.getNewXpubkey},
 		connect.Method{Spec: bitnamesServiceDecryptMsgSpec(), Handler: adapter.decryptMsg},
 		connect.Method{Spec: bitnamesServiceEncryptMsgSpec(), Handler: adapter.encryptMsg},
 		connect.Method{Spec: bitnamesServiceGetPaymailSpec(), Handler: adapter.getPaymail},
@@ -649,6 +648,7 @@ func RegisterBitnamesServiceHandler(server *connect.Server, svc BitnamesServiceH
 		connect.Method{Spec: bitnamesServiceReadCommitmentSpec(), Handler: adapter.readCommitment},
 		connect.Method{Spec: bitnamesServiceSignArbitraryMsgSpec(), Handler: adapter.signArbitraryMsg},
 		connect.Method{Spec: bitnamesServiceSignArbitraryMsgAsAddrSpec(), Handler: adapter.signArbitraryMsgAsAddr},
+		connect.Method{Spec: bitnamesServiceVerifySignatureSpec(), Handler: adapter.verifySignature},
 		connect.Method{Spec: bitnamesServiceGetWalletAddressesSpec(), Handler: adapter.getWalletAddresses},
 		connect.Method{Spec: bitnamesServiceMyUtxosSpec(), Handler: adapter.myUtxos},
 		connect.Method{Spec: bitnamesServiceOpenapiSchemaSpec(), Handler: adapter.openapiSchema},
@@ -766,12 +766,8 @@ func (UnimplementedBitnamesServiceHandler) ReserveBitName(context.Context, *v1.R
 	return nil, connect.NewError(connect.CodeUnimplemented, "bitnames.v1.BitnamesService.ReserveBitName is not implemented")
 }
 
-func (UnimplementedBitnamesServiceHandler) GetNewEncryptionKey(context.Context, *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "bitnames.v1.BitnamesService.GetNewEncryptionKey is not implemented")
-}
-
-func (UnimplementedBitnamesServiceHandler) GetNewVerifyingKey(context.Context, *v1.GetNewVerifyingKeyRequest) (*v1.GetNewVerifyingKeyResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "bitnames.v1.BitnamesService.GetNewVerifyingKey is not implemented")
+func (UnimplementedBitnamesServiceHandler) GetNewXpubkey(context.Context, *v1.GetNewXpubkeyRequest) (*v1.GetNewXpubkeyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "bitnames.v1.BitnamesService.GetNewXpubkey is not implemented")
 }
 
 func (UnimplementedBitnamesServiceHandler) DecryptMsg(context.Context, *v1.DecryptMsgRequest) (*v1.DecryptMsgResponse, error) {
@@ -808,6 +804,10 @@ func (UnimplementedBitnamesServiceHandler) SignArbitraryMsg(context.Context, *v1
 
 func (UnimplementedBitnamesServiceHandler) SignArbitraryMsgAsAddr(context.Context, *v1.SignArbitraryMsgAsAddrRequest) (*v1.SignArbitraryMsgAsAddrResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "bitnames.v1.BitnamesService.SignArbitraryMsgAsAddr is not implemented")
+}
+
+func (UnimplementedBitnamesServiceHandler) VerifySignature(context.Context, *v1.VerifySignatureRequest) (*v1.VerifySignatureResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "bitnames.v1.BitnamesService.VerifySignature is not implemented")
 }
 
 func (UnimplementedBitnamesServiceHandler) GetWalletAddresses(context.Context, *v1.GetWalletAddressesRequest) (*v1.GetWalletAddressesResponse, error) {
@@ -1042,17 +1042,9 @@ func (c *bitnamesServiceClient) ReserveBitName(ctx context.Context, req *v1.Rese
 	return &res, nil
 }
 
-func (c *bitnamesServiceClient) GetNewEncryptionKey(ctx context.Context, req *v1.GetNewEncryptionKeyRequest) (*v1.GetNewEncryptionKeyResponse, error) {
-	var res v1.GetNewEncryptionKeyResponse
-	if err := c.client.CallUnary(ctx, bitnamesServiceGetNewEncryptionKeySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bitnamesServiceClient) GetNewVerifyingKey(ctx context.Context, req *v1.GetNewVerifyingKeyRequest) (*v1.GetNewVerifyingKeyResponse, error) {
-	var res v1.GetNewVerifyingKeyResponse
-	if err := c.client.CallUnary(ctx, bitnamesServiceGetNewVerifyingKeySpec(), req, &res); err != nil {
+func (c *bitnamesServiceClient) GetNewXpubkey(ctx context.Context, req *v1.GetNewXpubkeyRequest) (*v1.GetNewXpubkeyResponse, error) {
+	var res v1.GetNewXpubkeyResponse
+	if err := c.client.CallUnary(ctx, bitnamesServiceGetNewXpubkeySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1125,6 +1117,14 @@ func (c *bitnamesServiceClient) SignArbitraryMsg(ctx context.Context, req *v1.Si
 func (c *bitnamesServiceClient) SignArbitraryMsgAsAddr(ctx context.Context, req *v1.SignArbitraryMsgAsAddrRequest) (*v1.SignArbitraryMsgAsAddrResponse, error) {
 	var res v1.SignArbitraryMsgAsAddrResponse
 	if err := c.client.CallUnary(ctx, bitnamesServiceSignArbitraryMsgAsAddrSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bitnamesServiceClient) VerifySignature(ctx context.Context, req *v1.VerifySignatureRequest) (*v1.VerifySignatureResponse, error) {
+	var res v1.VerifySignatureResponse
+	if err := c.client.CallUnary(ctx, bitnamesServiceVerifySignatureSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1480,24 +1480,12 @@ func (h bitnamesServiceHandler) reserveBitName(ctx context.Context, _ connect.Sp
 	return stream.Send(res)
 }
 
-func (h bitnamesServiceHandler) getNewEncryptionKey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.GetNewEncryptionKeyRequest
+func (h bitnamesServiceHandler) getNewXpubkey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetNewXpubkeyRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetNewEncryptionKey(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bitnamesServiceHandler) getNewVerifyingKey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.GetNewVerifyingKeyRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.GetNewVerifyingKey(ctx, &req)
+	res, err := h.svc.GetNewXpubkey(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -1606,6 +1594,18 @@ func (h bitnamesServiceHandler) signArbitraryMsgAsAddr(ctx context.Context, _ co
 		return err
 	}
 	res, err := h.svc.SignArbitraryMsgAsAddr(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bitnamesServiceHandler) verifySignature(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.VerifySignatureRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VerifySignature(ctx, &req)
 	if err != nil {
 		return err
 	}

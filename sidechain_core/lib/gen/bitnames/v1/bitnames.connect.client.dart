@@ -4,10 +4,11 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bitnames.pb.dart" as bitnamesv1bitnames;
 import "bitnames.connect.spec.dart" as specs;
 
-extension type BitnamesServiceClient (connect.Transport _transport) {
+extension type BitnamesServiceClient(connect.Transport _transport) {
   /// Get wallet balance (total and available).
   Future<bitnamesv1bitnames.GetBalanceResponse> getBalance(
     bitnamesv1bitnames.GetBalanceRequest input, {
@@ -494,34 +495,16 @@ extension type BitnamesServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// Get a new encryption key.
-  Future<bitnamesv1bitnames.GetNewEncryptionKeyResponse> getNewEncryptionKey(
-    bitnamesv1bitnames.GetNewEncryptionKeyRequest input, {
+  /// Get a new xpubkey, the one key of a BitName that encrypts and signs.
+  Future<bitnamesv1bitnames.GetNewXpubkeyResponse> getNewXpubkey(
+    bitnamesv1bitnames.GetNewXpubkeyRequest input, {
     connect.Headers? headers,
     connect.AbortSignal? signal,
     Function(connect.Headers)? onHeader,
     Function(connect.Headers)? onTrailer,
   }) {
     return connect.Client(_transport).unary(
-      specs.BitnamesService.getNewEncryptionKey,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Get a new verifying key.
-  Future<bitnamesv1bitnames.GetNewVerifyingKeyResponse> getNewVerifyingKey(
-    bitnamesv1bitnames.GetNewVerifyingKeyRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.BitnamesService.getNewVerifyingKey,
+      specs.BitnamesService.getNewXpubkey,
       input,
       signal: signal,
       headers: headers,
@@ -685,6 +668,24 @@ extension type BitnamesServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.BitnamesService.signArbitraryMsgAsAddr,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Verify a signature of an arbitrary message.
+  Future<bitnamesv1bitnames.VerifySignatureResponse> verifySignature(
+    bitnamesv1bitnames.VerifySignatureRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitnamesService.verifySignature,
       input,
       signal: signal,
       headers: headers,

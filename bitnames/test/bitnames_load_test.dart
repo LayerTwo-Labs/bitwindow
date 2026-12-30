@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bitnames/pages/tabs/reserve_register_page.dart';
+import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,7 +67,7 @@ void main() {
   });
 
   testWidgets('a list error stops the skeleton and shows a retry control', (tester) async {
-    await tester.pumpSailPage(const BitnamesTabPage());
+    await tester.pumpSailPage(const MyNamesTabPage());
     expect(find.byType(SailSkeletonizer), findsNWidgets(2));
     expect(tester.widgetList<SailSkeletonizer>(find.byType(SailSkeletonizer)).every((item) => item.enabled), isTrue);
 
@@ -101,7 +101,7 @@ void main() {
   });
 
   testWidgets('an empty list ends the initial load', (tester) async {
-    await tester.pumpSailPage(const BitnamesTabPage());
+    await tester.pumpSailPage(const MyNamesTabPage());
     rpc.reply.complete([]);
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
@@ -114,7 +114,7 @@ void main() {
   });
 
   testWidgets('a failed list refresh keeps the Reserve success', (tester) async {
-    await tester.pumpSailPage(const BitnamesTabPage());
+    await tester.pumpSailPage(const MyNamesTabPage());
     final entry = BitnameEntry(
       hash: 'a' * 64,
       details: BitnameDetails(seqId: '1739-0029'),
@@ -217,7 +217,7 @@ void main() {
     expect(provider.getFriendlyName(hash), 'alice');
   });
 
-  test('Your Bitnames lists the names that the wallet coins hold', () async {
+  test('My Names lists the names that the wallet coins hold', () async {
     final owned = 'a' * 64;
     final reservedHere = 'b' * 64;
     final heldElsewhere = 'c' * 64;

@@ -1,7 +1,10 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitnames/bitnames_module.dart';
-import 'package:bitnames/pages/tabs/messaging_page.dart';
-import 'package:bitnames/pages/tabs/reserve_register_page.dart';
+import 'package:bitnames/pages/tabs/activity_page.dart';
+import 'package:bitnames/pages/tabs/clipboard_page.dart';
+import 'package:bitnames/pages/tabs/lookup_page.dart';
+import 'package:bitnames/pages/tabs/my_names_page.dart';
+import 'package:bitnames/pages/tabs/paymail_page.dart';
 import 'package:sail_ui/shell/shell.dart';
 
 part 'router.gr.dart';
