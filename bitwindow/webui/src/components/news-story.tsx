@@ -78,6 +78,9 @@ export function NewsFeeRow({
   );
 }
 
+/** The close of the story under the React sheet: Escape closes only the sheet. */
+function keepStory() {}
+
 type Reacting = { itemId: string; reactions: Reaction[]; emoji: string; onSent: () => Promise<void> };
 
 /** One story from the news list, by its storyKey, with its comments. */
@@ -112,7 +115,7 @@ export function StoryPanel({ storyKey: key, onClose }: { storyKey: string; onClo
         story={story}
         topicName={topic ? topicLabel(topic, news.topics) : null}
         onReact={setReacting}
-        onClose={onClose}
+        onClose={reactPanel ? keepStory : onClose}
       />
       {reactPanel && (
         <PanelAside className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-32px)] flex-col">{reactPanel}</PanelAside>

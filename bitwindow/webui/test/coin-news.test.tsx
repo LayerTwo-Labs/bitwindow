@@ -236,5 +236,10 @@ describe('CoinNewsPage', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'React' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Story' })).toBe(story);
+    fireEvent.click(within(story).getByRole('button', { name: /🔥 300/ }));
+    await screen.findByRole('region', { name: 'React' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'React' })).toBeNull());
+    expect(screen.getByRole('region', { name: 'Story' })).toBe(story);
   });
 });
