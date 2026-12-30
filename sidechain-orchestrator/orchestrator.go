@@ -1527,9 +1527,9 @@ func (o *Orchestrator) appendSidechainArgs(ctx context.Context, cfg BinaryConfig
 		return err
 	}
 	if cfg.BinaryName == BitNamesII {
-		// BitNames II draws its own window, as BitWindow has no page for it.
 		extra = slices.DeleteFunc(extra, func(arg string) bool { return arg == "--headless" })
 		extra = append(extra, "--datadir="+bitNamesIIDirs().RootDir())
+		opts.TargetArgs = replaceCLIFlag(opts.TargetArgs, "--zmq-addr", bitNamesIIZMQArg())
 	}
 	// A caller that passes -grpcurlbin=/its/own means it, so match the flag
 	// name rather than the whole string.

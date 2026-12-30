@@ -6,10 +6,12 @@ import (
 	"os"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
 )
 
 // BitNamesII starts the redesigned BitNames in place of BitNames, on regtest only.
-// It keeps the slot, ports and process name of BitNames, and has its own datadir.
+// It keeps the slot, RPC port and process name of BitNames. It has its own datadir, and
+// its own window, as BitWindow has no page for it.
 const BitNamesII = "bitnames-ii"
 
 // selectBitNamesII makes "bitnames" run the local BitNames II build until the user stops it.
@@ -53,6 +55,12 @@ func dirConfigOf(cfg BinaryConfig) (config.BinaryDirConfig, bool) {
 		return dirs, ok
 	}
 	return bitNamesIIDirs(), true
+}
+
+// bitNamesIIZMQArg sits below the ports the system gives to outgoing connections,
+// where one of those can block the start.
+func bitNamesIIZMQArg() string {
+	return fmt.Sprintf("--zmq-addr=127.0.0.1:%d", instance.Port(26002))
 }
 
 func bitNamesIIDirs() config.BinaryDirConfig {

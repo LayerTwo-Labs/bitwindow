@@ -84,7 +84,7 @@ enum RegtestScript {
   activateBitNamesII(
     'Activate BitNames II',
     'Open the new BitNames in its own window, in place of BitNames (slot 2), deposit 0.21 ECX, '
-        'then withdraw 0.18 ECX back.',
+        'then withdraw 0.18 ECX back. The old BitNames then needs Reset Environment to work again.',
     RegtestTab.bitnamesII,
   ),
   openBitNamesII(

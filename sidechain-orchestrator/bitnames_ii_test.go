@@ -65,13 +65,13 @@ func TestBitNamesIIOpensItsOwnWindowOnItsOwnDatadir(t *testing.T) {
 	args := func() []string {
 		cfg, err := o.getConfig("bitnames")
 		require.NoError(t, err)
-		opts := StartOpts{ForceBackend: true}
+		opts := StartOpts{ForceBackend: true, TargetArgs: []string{"--zmq-addr=127.0.0.1:38002"}}
 		require.NoError(t, o.appendSidechainArgs(t.Context(), cfg, &opts))
 		return opts.TargetArgs
 	}
-	assert.Equal(t, []string{"--headless"}, args())
+	assert.Equal(t, []string{"--zmq-addr=127.0.0.1:38002", "--headless"}, args())
 	require.NoError(t, o.selectBitNamesII())
-	assert.Equal(t, []string{"--datadir=" + bitNamesIIDirs().RootDir()}, args())
+	assert.Equal(t, []string{"--zmq-addr=127.0.0.1:26002", "--datadir=" + bitNamesIIDirs().RootDir()}, args())
 }
 
 func TestBitNamesIINeedsRegtestAndABuild(t *testing.T) {
