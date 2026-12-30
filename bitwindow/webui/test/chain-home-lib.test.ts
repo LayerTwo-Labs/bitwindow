@@ -170,6 +170,19 @@ describe('chain entry text', () => {
     ]);
     expect(chainReceiptSteps(entry({ dropped: true, confirmed: false }), now)[1].title).toBe('No Longer in This Wallet');
   });
+
+  it('adds the maturity of a deposit as the third step, and none before the block', () => {
+    const steps = (blocks: number | null, confirmed = true) =>
+      chainReceiptSteps(entry({ kind: 'deposit', confirmed, confirmations: 4, time: null }), now, blocks).map((s) => [s.title, s.detail, s.state]);
+    expect(steps(46)).toEqual([
+      ['Seen by Your Node', '', 'done'],
+      ['Confirmed', '4 blocks', 'done'],
+      ['Maturing', '46 blocks left', 'waiting'],
+    ]);
+    expect(steps(0)[2]).toEqual(['Matured', 'Ready to spend', 'done']);
+    expect(steps(null)).toHaveLength(2);
+    expect(steps(46, false)).toHaveLength(2);
+  });
 });
 
 describe('sidechainConfirmations', () => {

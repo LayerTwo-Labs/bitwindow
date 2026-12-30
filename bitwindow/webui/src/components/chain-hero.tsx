@@ -6,11 +6,14 @@ import { AllChainsCard } from '@/components/all-chains';
 import { useChainHistory } from '@/components/chain-history';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { errorText } from '@/components/l1-overview';
+import { MaturingDepositCard } from '@/components/maturing-deposit';
 import { Hero } from '@/components/modern/hero';
 import { Action, ActionRow } from '@/components/modern/parts';
 import { MovePanel } from '@/components/sidechain-move';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useChainApi } from '@/lib/chain-api';
+import type { ChainEntry } from '@/lib/chain-home';
+import { cardDeposit, depositEntry } from '@/lib/deposit-maturity';
 import { usePrice } from '@/lib/overview-queries';
 import { usdValue } from '@/lib/price';
 import { keys, useBinaries } from '@/lib/queries';
@@ -18,7 +21,7 @@ import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import type { WalletBalance } from '@/lib/wallet/types';
-import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
+import { useDepositOutputs, useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 
 /** A panel that the Hero actions open. */
 export type HeroOpen = { kind: 'send' } | { kind: 'receive' } | { kind: 'move' };
@@ -30,13 +33,14 @@ export interface HeroBalance {
   error: Error | null;
 }
 
-/** The balance Hero of a sidechain Home with Send, Receive and Peg, and the panels of these actions. */
+/** The balance Hero of a sidechain Home with Send, Receive and Peg, the maturing deposit card, and the panels of these actions. */
 export function useChainHero(
   name: string,
   open: { kind: string } | null,
   setOpen: (open: HeroOpen) => void,
   close: () => void,
-  own?: HeroBalance,
+  own: HeroBalance | undefined,
+  onOpenDeposit: (entry: ChainEntry) => void,
 ) {
   const { ticker, coin } = useMoney();
   const binaries = useBinaries();
@@ -58,11 +62,14 @@ export function useChainHero(
   const queryClient = useQueryClient();
   const walletSend = useWalletSend('thunder');
   const walletAddress = useReceiveAddress('thunder');
+  const depositOutputs = useDepositOutputs(name === 'bitnames' ? 'bitnames' : 'thunder');
 
   const balance = own ?? (thunder ? walletBalance : nodeBalance);
   const confirmed = balance.data?.confirmedSats ?? null;
   const pending = balance.data?.pendingSats ?? 0n;
   const maturing = own ? (own.data?.maturingSats ?? 0n) : thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
+  const card = (thunder || name === 'bitnames') && depositOutputs ? cardDeposit(depositOutputs.outputs, depositOutputs.l1Tip) : null;
+  const maturingNote = card ? maturing - card.output.valueSats : maturing;
   const arriving = history.entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
   const missing = binaries.data !== undefined && !binary;
 
@@ -112,7 +119,7 @@ export function useChainHero(
       usd={confirmed === null ? null : usdValue(confirmed, price.price)}
       notes={[
         ...(pending > 0n ? [`${coin(pending)} pending`] : []),
-        ...(maturing > 0n ? [`${coin(maturing)} maturing`] : []),
+        ...(maturingNote > 0n ? [`${coin(maturingNote)} maturing`] : []),
         ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
       ]}
       actions={
@@ -123,7 +130,18 @@ export function useChainHero(
           {more}
         </ActionRow>
       }
-      footer={<AllChainsCard />}
+      footer={
+        <div className="flex flex-col gap-4">
+          {card && (
+            <MaturingDepositCard
+              amount={coin(card.output.valueSats)}
+              blocks={card.blocks}
+              onOpen={() => onOpenDeposit(depositEntry(history.entries, card.output))}
+            />
+          )}
+          <AllChainsCard />
+        </div>
+      }
     />
   );
 
