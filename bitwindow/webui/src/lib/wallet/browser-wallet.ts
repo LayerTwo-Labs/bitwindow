@@ -1489,11 +1489,11 @@ export class BrowserWallet implements BrowserWalletApi {
     return !this.released.has(txid) && this.claimStore.list().some((c) => c.reservationTxid === txid);
   }
 
-  /** The largest mature BitNames value coins until they pay `neededSats`. */
+  /** The largest mature BitNames value coins in a block until they pay `neededSats`. The node refuses to spend a mempool output. */
   private async bitnamesCoins(neededSats: bigint): Promise<{ coins: BitNamesUtxo[]; keys: string[] }> {
     const mature = await this.bitnamesMature();
     const utxos = this.spendable(Chain.BITNAMES)
-      .filter((u) => !this.bitnamesHeld(u) && mature(u))
+      .filter((u) => u.height !== undefined && !this.bitnamesHeld(u) && mature(u))
       .sort((a, b) => (a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0));
     const coins: BitNamesUtxo[] = [];
     const keys: string[] = [];

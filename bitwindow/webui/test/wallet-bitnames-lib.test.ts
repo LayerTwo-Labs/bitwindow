@@ -276,6 +276,20 @@ describe('browser BitNames wallet', () => {
     wallet.close();
   });
 
+  it('spends no output that is still in the mempool, because the node refuses it', async () => {
+    const { server, vault, view } = await setup();
+    const [first] = view.view.bitnamesAddresses;
+    fund(server, first, 5_000n, new Uint8Array(32).fill(1));
+    const mempool = new Uint8Array(32).fill(2);
+    fund(server, view.view.bitnamesAddresses[2], 9_000n, mempool);
+    server.utxos[server.utxos.length - 1].height = undefined;
+    const wallet = await vault.openWallet(view.id);
+    await wallet.bitnames.send(new Uint8Array(20).fill(9), 1_000n, 100n);
+    const sent = json(server.broadcasts.at(-1)?.raw).transaction;
+    expect(sent.inputs.map((i: { Regular: { txid: string } }) => i.Regular.txid)).toEqual([toHex(new Uint8Array(32).fill(1))]);
+    wallet.close();
+  });
+
   it('keeps only BitNames signing keys on the device, and deletes them at sign-out', async () => {
     const { server, vault, view, deps } = await setup();
     const [first, second] = view.view.bitnamesAddresses;
