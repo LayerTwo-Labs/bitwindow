@@ -7,7 +7,7 @@ import { errorText } from '@/components/l1-overview';
 import { EditRow } from '@/components/modern/edit-row';
 import { FieldRow } from '@/components/modern/field';
 import { MoveEnd, MoveEnds, SpeedCard } from '@/components/modern/move';
-import { Panel } from '@/components/modern/page';
+import { DonePanel, Panel } from '@/components/modern/page';
 import { Button, Done, FormError, Link, SumRow, ValueRow } from '@/components/modern/parts';
 import { CoinAmountField } from '@/components/modern/unit';
 import { useFeeRate } from '@/components/send';
@@ -280,12 +280,12 @@ export function MovePanel({ slot, withdraw, onClose }: { slot: number | null; wi
 
   if (moved) {
     return (
-      <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+      <DonePanel onDone={onClose}>
         <Done title={`${coin(moved.sats)} is on the way to ${moved.to}`}>
           <ValueRow label="Arrives" value={moved.arrives} />
           <TxidRow txid={moved.txid} layer={deposit ? 'l1' : 'sidechain'} />
         </Done>
-      </Panel>
+      </DonePanel>
     );
   }
 

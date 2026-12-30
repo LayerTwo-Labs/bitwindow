@@ -162,7 +162,7 @@ describe('DeniabilityPage', () => {
 
     press(region('Deny'), /^Stop After/);
     fill(region('Stop After'), 'Hops', '2');
-    press(region('Stop After'), 'Back');
+    press(region('Stop After'), 'Done');
     press(region('Deny'), /^Random Delay Up To/);
     fill(region('Random Delay Up To'), 'Minutes', '1');
     press(region('Random Delay Up To'), 'Done');

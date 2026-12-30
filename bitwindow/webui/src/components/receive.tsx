@@ -7,7 +7,7 @@ import { errorText } from '@/components/l1-overview';
 import { copyLabel, useCopy } from '@/components/modern/copy';
 import { FieldRow, SavedRow } from '@/components/modern/field';
 import { SearchListCard } from '@/components/modern/list-card';
-import { Columns, type MenuItem, Panel, type Pill, useBack } from '@/components/modern/page';
+import { Columns, DonePanel, type MenuItem, Panel, type Pill, useBack } from '@/components/modern/page';
 import {
   Address,
   Button,
@@ -151,7 +151,7 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
   if (view === 'type') {
     const path = model.entry?.derivationPath ?? '';
     return (
-      <Panel title="Address Type" onBack={home} onClose={onClose} footer={<Button label="Done" onClick={home} />}>
+      <DonePanel title="Address Type" onDone={home}>
         {model.types.map((t) => {
           const text = addressTypeText(t, model.address);
           return (
@@ -169,7 +169,7 @@ export function ReceivePanel({ onClose }: { onClose: () => void }) {
         {path && <ValueRow label="Path" value={path} onClick={() => copy(path)} />}
         {model.entry && lastUsedSeconds(model.entry) === 0n && <ValueRow label="Last Used" value="Never used" />}
         <CardError error={model.addressError ?? copyError} />
-      </Panel>
+      </DonePanel>
     );
   }
 

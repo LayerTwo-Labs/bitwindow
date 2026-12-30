@@ -7,7 +7,7 @@ import { bookLabel, SaveToBookPanel } from '@/components/address-book';
 import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
 import { AmountField, FieldButton, FieldRow } from '@/components/modern/field';
-import { Panel, useBack } from '@/components/modern/page';
+import { DonePanel, Panel, useBack } from '@/components/modern/page';
 import {
   Amount,
   Button,
@@ -439,17 +439,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     const r = parsed.find((x) => x.id === view.id);
     if (r) {
       return (
-        <Panel
-          title="Recipient"
-          onBack={back}
-          onClose={onClose}
-          footer={
-            <>
-              <FormError error={sendError} />
-              <Button label="Done" onClick={back} />
-            </>
-          }
-        >
+        <DonePanel title="Recipient" onDone={back} error={sendError}>
           {!single && amountField(r)}
           {addressField(r, () => setView({ kind: 'book', id: r.id, from: 'recipient' }))}
           <Row
@@ -474,24 +464,14 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
               }}
             />
           )}
-        </Panel>
+        </DonePanel>
       );
     }
   }
 
   if (view.kind === 'fee') {
     return (
-      <Panel
-        title="Fee"
-        onBack={back}
-        onClose={onClose}
-        footer={
-          <>
-            <FormError error={fee.error ? errorText(fee.error) : null} />
-            <Button label="Done" onClick={back} />
-          </>
-        }
-      >
+      <DonePanel title="Fee" onDone={back} error={fee.error ? errorText(fee.error) : null}>
         {sendFeeTargets.map((t) => (
           <ChoiceRow
             key={t}
@@ -535,7 +515,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
             />
           </>
         )}
-      </Panel>
+      </DonePanel>
     );
   }
 
@@ -550,7 +530,6 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
         sendError={sendError}
         onSelect={(keys) => setCoins(keys.join(','))}
         onBack={back}
-        onClose={onClose}
       />
     );
   }
@@ -678,14 +657,14 @@ function PasteLink({ onPaste }: { onPaste: (text: string) => void }) {
 
 function SentPanel({ sent, amount, onClose }: { sent: Sent; amount: string; onClose: () => void }) {
   return (
-    <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+    <DonePanel onDone={onClose}>
       <Done
         title={sent.address === null ? `Sent ${amount} to ${sent.recipients} recipients` : `Sent ${amount} to`}
         address={sent.address ?? undefined}
       >
         <TxidRow txid={sent.txid} />
       </Done>
-    </Panel>
+    </DonePanel>
   );
 }
 

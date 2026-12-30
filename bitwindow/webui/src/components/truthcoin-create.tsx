@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field, FieldButton, FieldPair, Fields, Labelled, Select } from '@/components/modern/field';
 import { OptionFields } from '@/components/modern/option-fields';
-import { Panel, ToolPage, useBack } from '@/components/modern/page';
+import { DonePanel, Panel, ToolPage, useBack } from '@/components/modern/page';
 import { Button, Card, CardError, Done, FactRow, FormError, GroupTitle, Note, RoundButton, Row, ValueRow } from '@/components/modern/parts';
 import { GreyText, noValue, TradeConfirm } from '@/components/modern/trade';
 
@@ -291,9 +291,9 @@ export function MarketCreate() {
     );
   } else if (shown?.kind === 'done') {
     panel = (
-      <Panel title="Create Market" onClose={() => setShown(null)} footer={<Button label="Done" onClick={back} />}>
+      <DonePanel title="Create Market" onDone={back} onDismiss={() => setShown(null)}>
         <Done title={`Market created: ${shown.txid.slice(0, 16)}`} />
-      </Panel>
+      </DonePanel>
     );
   }
 
@@ -471,15 +471,11 @@ function DecisionPanel({
   );
   const labels = draft.optionLabels;
   return (
-    <Panel
+    <DonePanel
       title={adds ? 'Add Decision' : 'New Decision'}
-      onClose={onClose}
-      footer={
-        <>
-          <FormError error={error} />
-          <Button label="Done" onClick={blank || error !== null ? null : onDone} />
-        </>
-      }
+      onDone={blank || error !== null ? null : onDone}
+      onDismiss={onClose}
+      error={error}
     >
       {adds && (
         <>
@@ -530,6 +526,6 @@ function DecisionPanel({
           </Labelled>
         )}
       </Fields>
-    </Panel>
+    </DonePanel>
   );
 }

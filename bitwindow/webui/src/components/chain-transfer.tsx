@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { CopyButton } from '@/components/modern/copy';
 import { FieldRow } from '@/components/modern/field';
-import { Panel } from '@/components/modern/page';
+import { DonePanel, Panel } from '@/components/modern/page';
 import { Button, Done, FactRow, FormError, SumRow, ValueRow } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
 import { ReceiptButtons } from '@/components/modern/receipt';
@@ -113,11 +113,11 @@ export function SendPanel({
   };
   if (sent) {
     return (
-      <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+      <DonePanel onDone={onClose}>
         <Done title={`Sent ${money.coin(sent.sats)} to`} address={sent.address}>
           <ValueRow label="TXID" value={shortId(sent.txid)} title={sent.txid} onClick={() => void copyText(sent.txid)} />
         </Done>
-      </Panel>
+      </DonePanel>
     );
   }
   return (
