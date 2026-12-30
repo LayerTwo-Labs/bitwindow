@@ -54,13 +54,13 @@ const world = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   update: vi.fn(),
   commitmentReads: [] as string[],
-  sideBalance: { confirmedSats: 0n, pendingSats: 0n },
+  balance: { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n },
 }));
 
 function wallet(): BitNamesWallet {
   return {
     ownerHexes: () => new Set([toHex(own)]),
-    balance: vi.fn(),
+    balance: async () => world.balance,
     receiveAddress: vi.fn(),
     names: () => world.names,
     claims: () => world.claims,
@@ -139,13 +139,12 @@ afterEach(() => {
   world.sendMessage.mockReset();
   world.update.mockReset();
   world.commitmentReads = [];
-  world.sideBalance = { confirmedSats: 0n, pendingSats: 0n };
+  world.balance = { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n };
   window.localStorage.clear();
 });
 
 const node = createRouterTransport(({ service }) => {
   service(OrchestratorService, {
-    getSidechainBalance: () => world.sideBalance,
     getDatadirNetwork: () => ({ selectedId: 'regtest' }),
   });
 });
@@ -173,7 +172,6 @@ function bitname(name: string, owner: Uint8Array, paymailFeeSats?: bigint, encry
 
 describe('BitNames Home', () => {
   it('shows the balance and pegs from the Hero', async () => {
-    world.sideBalance = { confirmedSats: 5_000_000n, pendingSats: 0n };
     render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
     expect(await screen.findByText('0.0500,0000 ECX')).toBeTruthy();
     for (const label of ['Send', 'Receive', 'Get nickname', 'Messaging']) {
@@ -252,6 +250,33 @@ describe('BitNames Home', () => {
     fireEvent.change(field, { target: { value: '' } });
     expect(screen.queryByText('dave is available')).toBeNull();
     expect(screen.queryByText('Get nickname', { selector: 'button' })).toBeNull();
+  });
+
+  it('asks for a peg when the BitNames wallet cannot pay the claim', async () => {
+    world.balance = { confirmedSats: 1_999n, pendingSats: 0n, maturingSats: 0n };
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
+    expect(await screen.findByText('dave is available')).toBeTruthy();
+    expect(await screen.findByText('BitNames wallet is empty')).toBeTruthy();
+    expect(screen.getByText('A nickname costs 2 000 sats. Peg ECX from eCash to BitNames first.')).toBeTruthy();
+    expect(screen.queryByText('Get nickname', { selector: 'button' })).toBeNull();
+    fireEvent.click(screen.getByText('Peg ECX', { selector: 'button' }));
+    expect((await screen.findByRole('region', { name: 'Peg' })).textContent).toBe('slot 2');
+    expect(world.claim).not.toHaveBeenCalled();
+  });
+
+  it('waits for a maturing peg with a dim Get nickname', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 1_000_000n };
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    expect(await screen.findByText('0.0100,0000 ECX maturing')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
+    expect(await screen.findByText('Waiting for your peg')).toBeTruthy();
+    expect(screen.getByText('Credited to BitNames after 2 blocks.')).toBeTruthy();
+    expect(screen.queryByText('BitNames wallet is empty')).toBeNull();
+    const button = screen.getByText('Get nickname', { selector: 'button' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(world.claim).not.toHaveBeenCalled();
   });
 
   it('shows a taken name with its postage', async () => {

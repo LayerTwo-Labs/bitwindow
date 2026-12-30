@@ -16,13 +16,27 @@ import { keys, useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
+import type { WalletBalance } from '@/lib/wallet/types';
 import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
 
 /** A panel that the Hero actions open. */
 export type HeroOpen = { kind: 'send' } | { kind: 'receive' } | { kind: 'move' };
 
+/** A balance read that replaces the node balance of the chain. */
+export interface HeroBalance {
+  data?: WalletBalance;
+  isPending: boolean;
+  error: Error | null;
+}
+
 /** The balance Hero of a sidechain Home with Send, Receive and Peg, and the panels of these actions. */
-export function useChainHero(name: string, open: { kind: string } | null, setOpen: (open: HeroOpen) => void, close: () => void) {
+export function useChainHero(
+  name: string,
+  open: { kind: string } | null,
+  setOpen: (open: HeroOpen) => void,
+  close: () => void,
+  own?: HeroBalance,
+) {
   const { ticker, coin } = useMoney();
   const binaries = useBinaries();
   const binary = binaries.data?.find((b) => b.name === name);
@@ -35,7 +49,7 @@ export function useChainHero(name: string, open: { kind: string } | null, setOpe
   const nodeBalance = useQuery({
     queryKey: [...keys.chain(name), 'balance'],
     queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
-    enabled: type !== null && !thunder,
+    enabled: type !== null && !thunder && own === undefined,
   });
   const history = useChainHistory(name);
   const walletBalance = useWalletBalance('thunder');
@@ -43,10 +57,10 @@ export function useChainHero(name: string, open: { kind: string } | null, setOpe
   const walletSend = useWalletSend('thunder');
   const walletAddress = useReceiveAddress('thunder');
 
-  const balance = thunder ? walletBalance : nodeBalance;
+  const balance = own ?? (thunder ? walletBalance : nodeBalance);
   const confirmed = balance.data?.confirmedSats ?? null;
   const pending = balance.data?.pendingSats ?? 0n;
-  const maturing = thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
+  const maturing = own ? (own.data?.maturingSats ?? 0n) : thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
   const arriving = history.entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
   const missing = binaries.data !== undefined && !binary;
 
@@ -111,5 +125,5 @@ export function useChainHero(name: string, open: { kind: string } | null, setOpe
     />
   );
 
-  return { title, ticker, missing, history, panel, hero };
+  return { title, ticker, missing, history, arriving, panel, hero };
 }
