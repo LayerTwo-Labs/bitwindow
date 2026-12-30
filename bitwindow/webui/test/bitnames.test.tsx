@@ -1,0 +1,332 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { create, toBinary } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BitNamesPage } from '@/components/bitnames';
+import { BitNameRegistrationState, BitNameSchema, type Paymail } from '@/gen/web/v1/bitnames_pb';
+import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
+import type { Claim } from '@/lib/bitnames';
+import { encodeEnvelope, messagePayload, signedText } from '@/lib/bitnames-chat';
+import { toHex } from '@/lib/wallet/bytes';
+import type { BitNamesWallet, SentMessage } from '@/lib/wallet/types';
+import { bitnamesAddresses, bitnamesNameHash, bitnamesSignMessage, loadWalletCore } from '@/lib/wallet-core';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+  usePathname: () => '/chain',
+  useSearchParams: () => new URLSearchParams('name=bitnames'),
+}));
+
+const own = new Uint8Array(20).fill(1);
+const other = new Uint8Array(20).fill(2);
+
+const carol: Claim = {
+  name: 'carol',
+  keyIndex: 1,
+  reservationTxid: 'cc'.repeat(32),
+  registrationTxid: 'dd'.repeat(32),
+  registrationTx: new Uint8Array([1]),
+  feeSats: 1000n,
+  reservedAt: 1_700_000_000,
+};
+
+const world = vi.hoisted(() => ({
+  claims: [] as Claim[],
+  names: [] as { nameHash: string; owner: string; confirmed: boolean }[],
+  records: new Map<string, unknown>(),
+  claim: vi.fn(),
+  plain: new Map<string, string>(),
+  paymail: [] as Paymail[],
+  sent: [] as SentMessage[],
+  confirmed: new Set<string>(),
+  sendMessage: vi.fn(),
+  update: vi.fn(),
+  commitmentReads: [] as string[],
+}));
+
+function wallet(): BitNamesWallet {
+  return {
+    ownerHexes: () => new Set([toHex(own)]),
+    balance: vi.fn(),
+    receiveAddress: vi.fn(),
+    names: () => world.names,
+    claims: () => world.claims,
+    claim: world.claim,
+    sendRegistration: vi.fn(async () => {}),
+    release: vi.fn(),
+    send: vi.fn(),
+    update: world.update,
+    withdraw: vi.fn(),
+    decrypt: (_owner, memo) => world.plain.get(toHex(memo)),
+    sendMessage: world.sendMessage,
+    sentMessages: () => world.sent,
+    confirmedTxids: async () => world.confirmed,
+  };
+}
+
+const state = { status: 'open', wallet: { bitnames: wallet() } };
+
+const session = {
+  subscribe: () => () => {},
+  snapshot: () => state,
+  bitnames: {
+    getBitName: async (req: { nameHash: Uint8Array }) => ({
+      bitname: world.records.get(toHex(req.nameHash)),
+      bitnamesTip: { height: 100 },
+      l1Tip: { height: 1000 },
+    }),
+    getBitNameRegistrations: async (req: { reservationTxids: Uint8Array[] }) => ({
+      registrations: req.reservationTxids.map((t) => ({ reservationTxid: t, state: BitNameRegistrationState.WAITING, reservationHeight: 99 })),
+      bitnamesTip: { height: 100 },
+      l1Tip: { height: 1000 },
+    }),
+    getBitNamesStats: async () => ({ pendingCount: 12, registered24hCount: 48 }),
+    listBitNames: async () => ({ bitnames: [world.records.get(toHex(bitnamesNameHash('satoshi')))].filter(Boolean) }),
+    listBitNamesPaymail: async () => ({ paymail: world.paymail }),
+    readBitNameCommitment: async (req: { address: string }) => {
+      world.commitmentReads.push(req.address);
+      return { commitment: new Uint8Array(32).fill(5), socketAddrV4: '203.0.113.7:6002', socketAddrV6: '' };
+    },
+    listBitNamesBlocks: async () => ({
+      mempoolPendingCount: 3,
+      mempoolFeeSats: 420n,
+      blocks: [{ height: 5002, registeredCount: 4, feeSats: 1260n }],
+    }),
+  },
+};
+
+vi.mock('@/lib/rpc', () => ({ usePublicSession: () => session }));
+vi.mock('@/lib/labels', () => ({ useTransactionNotes: () => ({ walletId: undefined }) }));
+vi.mock('@/lib/phone', () => ({ usePhone: () => false }));
+vi.mock('@/lib/core-network', () => ({ useExplorer: () => undefined }));
+vi.mock('@/components/faucet', () => ({ useGetCoins: () => ({ shown: false, claiming: false, claim: vi.fn() }) }));
+
+beforeAll(async () => {
+  await loadWalletCore(await readFile(join(__dirname, '../src/gen/wallet-core/wallet_core_bg.wasm')));
+});
+
+afterEach(() => {
+  cleanup();
+  push.mockReset();
+  world.claims = [];
+  world.names = [];
+  world.records.clear();
+  world.claim.mockReset();
+  world.plain.clear();
+  world.paymail = [];
+  world.sent = [];
+  world.confirmed = new Set();
+  world.sendMessage.mockReset();
+  world.update.mockReset();
+  world.commitmentReads = [];
+  window.localStorage.clear();
+});
+
+function withQueries(children: ReactNode) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+}
+
+function bitname(name: string, owner: Uint8Array, paymailFeeSats?: bigint, encryptionXpubkey?: Uint8Array) {
+  return create(BitNameSchema, {
+    nameHash: bitnamesNameHash(name),
+    plaintextName: name,
+    owner,
+    registeredHeight: 90,
+    reservationL1Height: 500,
+    data: { paymailFeeSats, encryptionXpubkey },
+  });
+}
+
+describe('BitNames Home', () => {
+  it('shows your nicknames, the explorer tiles and all BitNames', async () => {
+    world.claims = [carol];
+    const alice = toHex(bitnamesNameHash('alice'));
+    world.names = [{ nameHash: alice, owner: toHex(own), confirmed: true }];
+    world.records.set(alice, bitname('alice', own, 1000n));
+    world.records.set(toHex(bitnamesNameHash('satoshi')), bitname('satoshi', other));
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
+    expect(await screen.findByText('carol')).toBeTruthy();
+    expect(screen.getByText('Confirming')).toBeTruthy();
+    expect(screen.getByText('1/2')).toBeTruthy();
+    expect(screen.getByText('1 000 sats')).toBeTruthy();
+    expect(screen.getByText('postage')).toBeTruthy();
+    expect(await screen.findByText('12')).toBeTruthy();
+    expect(screen.getByText('registered in last 24H')).toBeTruthy();
+    expect(screen.getByText('All BitNames')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('carol'));
+    expect(await screen.findByText('Registering carol')).toBeTruthy();
+    expect(screen.getByText('2 000 sats')).toBeTruthy();
+    fireEvent.click(screen.getByText('Why is this taking time?'));
+    expect(await screen.findByText(/oldest claim wins/)).toBeTruthy();
+  });
+
+  it('finds a free name and claims it', async () => {
+    world.claim.mockResolvedValue(carol);
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
+    expect(await screen.findByText('dave is available')).toBeTruthy();
+    fireEvent.click(screen.getByText('Get nickname', { selector: 'button' }));
+    await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n));
+  });
+
+  it('shows a taken name with its postage', async () => {
+    world.records.set(toHex(bitnamesNameHash('satoshi')), bitname('satoshi', other, 500n));
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'satoshi' } });
+    expect(await screen.findByText('satoshi is taken')).toBeTruthy();
+    expect(screen.getByText('500 sats')).toBeTruthy();
+    fireEvent.click(screen.getByText('Send message'));
+    expect(push).toHaveBeenCalledWith('/chain?name=bitnames&tab=messages&peer=satoshi');
+  });
+
+  it('lists the blocks', async () => {
+    render(withQueries(<BitNamesPage view={{ kind: 'blocks' }} />));
+    expect(await screen.findByText('3 pending BitNames')).toBeTruthy();
+    expect(screen.getByText('5 002')).toBeTruthy();
+    expect(screen.getByText('1 260 sats')).toBeTruthy();
+  });
+});
+
+
+const seed = () =>
+  toBinary(
+    WalletSeedSchema,
+    create(WalletSeedSchema, { mnemonic: 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' }),
+  );
+
+/** Alice is a nickname of the wallet with 500 sats postage. Bob signs with key 0 of the test seed. */
+function chatWorld() {
+  const alice = toHex(bitnamesNameHash('alice'));
+  world.names = [{ nameHash: alice, owner: toHex(own), confirmed: true }];
+  world.records.set(alice, bitname('alice', own, 500n, new Uint8Array(64).fill(7)));
+  const bobOwner = bitnamesAddresses(seed(), 0, 1)[0];
+  world.records.set(toHex(bitnamesNameHash('bob')), bitname('bob', bobOwner, 500n, new Uint8Array(64).fill(8)));
+  world.records.set(toHex(bitnamesNameHash('carl')), bitname('carl', other, undefined, new Uint8Array(64).fill(9)));
+}
+
+function receive(text: string, sats: bigint) {
+  const p = messagePayload(toHex(bitnamesNameHash('bob')), toHex(bitnamesNameHash('alice')), text);
+  const auth = bitnamesSignMessage(seed(), 0, signedText(p));
+  const memo = new Uint8Array([world.paymail.length + 1]);
+  world.plain.set(toHex(memo), encodeEnvelope({ ...p, key: auth.verifying_key, signature: auth.signature }));
+  world.paymail.push({
+    txid: new Uint8Array(32).fill(world.paymail.length + 1),
+    vout: 0,
+    address: own,
+    valueSats: sats,
+    memo,
+    time: timestampFromDate(new Date()),
+  } as Paymail);
+}
+
+describe('BitNames messages', () => {
+  it('asks for a nickname first', async () => {
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: null }} />));
+    expect(await screen.findByText('No nickname yet')).toBeTruthy();
+    fireEvent.click(screen.getByText('Claim your nickname'));
+    expect(push).toHaveBeenCalledWith('/chain?name=bitnames&find=1');
+  });
+
+  it('shows the empty inbox', async () => {
+    chatWorld();
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: null }} />));
+    expect(await screen.findByText('No messages yet')).toBeTruthy();
+    expect(screen.getByText('Private messages sent to your nickname appear here.')).toBeTruthy();
+  });
+
+  it('lists a chat with its unread count, then opens it', async () => {
+    chatWorld();
+    receive('Here is my share, thanks for covering.', 15_000n);
+    world.sent = [{ txid: 'ee'.repeat(32), recipient: 'bob', text: 'Got it, thanks.', amountSats: 500n, sentAt: Math.floor(Date.now() / 1000) - 60 }];
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: null }} />));
+    expect(await screen.findByText('Here is my share, thanks for covering.')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    cleanup();
+
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: 'bob' }} />));
+    expect(await screen.findByLabelText('Message')).toBeTruthy();
+    expect(await screen.findByText('15 000 sats')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getAllByText('Got it, thanks.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('500 sats')).toBeNull();
+  });
+
+  it('sends with the postage, and offers Try again after a failure', async () => {
+    chatWorld();
+    world.sendMessage.mockRejectedValue(new Error('broadcast failed'));
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: 'bob' }} />));
+    expect(await screen.findByText(/Postage 500 sats, network fee/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Let me know what time.' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    await waitFor(() => expect(world.sendMessage).toHaveBeenCalled());
+    expect(world.sendMessage.mock.calls[0][0]).toMatchObject({
+      from: { name: 'alice' },
+      to: { name: 'bob' },
+      text: 'Let me know what time.',
+      amountSats: 500n,
+    });
+    expect(await screen.findByText('Failed to send')).toBeTruthy();
+    world.sendMessage.mockResolvedValue({});
+    fireEvent.click(screen.getByText('Try again'));
+    await waitFor(() => expect(world.sendMessage).toHaveBeenCalledTimes(2));
+  });
+
+  it('adds sats only at or above the postage', async () => {
+    chatWorld();
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: 'bob' }} />));
+    await screen.findByText(/Postage 500 sats/);
+    fireEvent.click(screen.getByLabelText('Amount'));
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'hi' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '100' } });
+    expect((await screen.findByRole('alert')).textContent).toBe('Must be at least 500 sats to cover postage.');
+    fireEvent.click(screen.getByLabelText('Send'));
+    expect(world.sendMessage).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '15 000' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    await waitFor(() => expect(world.sendMessage.mock.calls[0]?.[0]).toMatchObject({ amountSats: 15_000n }));
+  });
+
+  it('checks the To name of a new message', async () => {
+    chatWorld();
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: null }} />));
+    fireEvent.click(await screen.findByText('New message'));
+    const to = await screen.findByLabelText('To');
+    fireEvent.change(to, { target: { value: 'bobb' } });
+    expect(await screen.findByText('Nickname bobb not found.')).toBeTruthy();
+    fireEvent.change(to, { target: { value: 'carl' } });
+    expect(await screen.findByText('No postage set, so carl cannot receive messages.')).toBeTruthy();
+    fireEvent.change(to, { target: { value: 'bob' } });
+    expect(await screen.findByText('Nickname found, 500 sats postage.')).toBeTruthy();
+  });
+
+  it('offers Send message on the page of another nickname', async () => {
+    chatWorld();
+    render(withQueries(<BitNamesPage view={{ kind: 'name', nameHash: toHex(bitnamesNameHash('bob')) }} />));
+    fireEvent.click(await screen.findByText('Send message'));
+    expect(push).toHaveBeenCalledWith('/chain?name=bitnames&tab=messages&peer=bob');
+  });
+});
+
+describe('BitNames Advanced', () => {
+  it('commits to the record the domain serves', async () => {
+    chatWorld();
+    world.update.mockResolvedValue('ff'.repeat(32));
+    render(withQueries(<BitNamesPage view={{ kind: 'name', nameHash: toHex(bitnamesNameHash('alice')) }} />));
+    fireEvent.click(await screen.findByText('Advanced'));
+    fireEvent.change(await screen.findByLabelText('Domain'), { target: { value: 'example.com' } });
+    fireEvent.click(screen.getByText('Save changes'));
+    await waitFor(() => expect(world.update).toHaveBeenCalled());
+    expect(world.commitmentReads).toEqual(['example.com:6002']);
+    expect(world.update.mock.calls[0][1]).toMatchObject({
+      commitment: { set: new Uint8Array(32).fill(5) },
+      socketAddrV4: { set: '203.0.113.7:6002' },
+      socketAddrV6: 'retain',
+    });
+  });
+});

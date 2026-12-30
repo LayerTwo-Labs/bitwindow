@@ -104,6 +104,7 @@ export function Receipt({
   note,
   error,
   buttons,
+  children,
 }: {
   onClose: () => void;
   onBack?: () => void;
@@ -122,6 +123,8 @@ export function Receipt({
   note?: string | null;
   error?: string | null;
   buttons?: ReactNode;
+  /** Shows at the end, such as Other Actions. */
+  children?: ReactNode;
 }) {
   return (
     <Panel title="" onClose={onClose} onBack={onBack} menu={menu} footer={buttons}>
@@ -151,6 +154,7 @@ export function Receipt({
             {plainError(error)}
           </div>
         )}
+        {children}
       </div>
     </Panel>
   );
