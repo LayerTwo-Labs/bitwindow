@@ -765,7 +765,18 @@ void main() {
 
     final table = find.byKey(const ValueKey('sidechain_hash_table'));
     Finder inTable(String text) => find.descendant(of: table, matching: find.text(text));
-    for (final text in ['Expected', 'Local', 'aa11', 'cc33', 'bb22', 'BB22']) {
+    for (final text in [
+      'Expected',
+      'Local',
+      'Match',
+      'Tarball SHA-256 (Hash ID 1)',
+      'Git Commit (Hash ID 2)',
+      'Executable SHA-256',
+      'aa11',
+      'cc33',
+      'bb22',
+      'BB22',
+    ]) {
       expect(inTable(text), findsOneWidget, reason: text);
     }
     expect(inTable(exe), findsNWidgets(2));

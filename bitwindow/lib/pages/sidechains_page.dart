@@ -418,6 +418,7 @@ class SidechainSettingsTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SailDetailGroup(
+                    spacing: SailStyleValues.padding04,
                     children: [
                       SettingsLine(label: 'Number', child: _settingsText('${info.slot}')),
                       SettingsLine(label: 'Title', child: _settingsText(info.title)),
@@ -429,15 +430,16 @@ class SidechainSettingsTab extends StatelessWidget {
                       if (binary != null) SidechainBinaryLine(name: binary!.registryKey, status: status),
                       SettingsLine(
                         label: 'Source',
-                        trailing: repo.isEmpty ? null : CopyButton(text: repo),
+                        trailing: repo.isEmpty ? null : _settingsCopy(repo),
                         child: repo.isEmpty
                             ? _settingsText('None declared')
-                            : SailButton(
-                                label: repo,
-                                variant: ButtonVariant.link,
-                                small: true,
-                                padding: EdgeInsets.zero,
-                                onPressed: () => openUrl(Uri.parse(repo)),
+                            : SailTappable(
+                                onTap: () => openUrl(Uri.parse(repo)),
+                                child: SailText.primary12(
+                                  repo,
+                                  color: context.sailTheme.colors.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
                               ),
                       ),
                       url == null
@@ -467,14 +469,14 @@ class SettingsLine extends StatelessWidget {
   /// A monospace value with a copy button after it.
   SettingsLine.copy({super.key, required this.label, required String value})
     : child = _settingsText(value, monospace: true),
-      trailing = CopyButton(text: value);
+      trailing = _settingsCopy(value);
 
   @override
   Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 120, child: SailText.secondary13(label)),
+        SizedBox(width: 120, child: SailText.secondary12(label)),
         Flexible(child: child),
         if (trailing != null) ...[const SizedBox(width: SailStyleValues.padding08), trailing!],
       ],
@@ -482,9 +484,12 @@ class SettingsLine extends StatelessWidget {
   }
 }
 
-/// A selectable value of a Settings line, from the left.
+/// A copy button no taller than a line of text, so it adds no space to its row.
+Widget _settingsCopy(String text) => CopyButton(text: text, padding: const EdgeInsets.all(1));
+
+/// A selectable value of a Settings line, from the left. The whole tab reads at 12 px, the size of its buttons.
 Widget _settingsText(String value, {bool monospace = false}) =>
-    SelectionArea(child: SailText.primary13(value, monospace: monospace, maxLines: 4));
+    SelectionArea(child: SailText.primary12(value, monospace: monospace, maxLines: 4));
 
 /// Locked runs the v1.0 software that the proposal's hashes name; Latest runs the newest release. Latest comes later.
 class SoftwareVersionToggle extends StatelessWidget {
@@ -495,12 +500,11 @@ class SoftwareVersionToggle extends StatelessWidget {
     return SailRow(
       spacing: SailStyleValues.padding04,
       children: [
-        SailButton(label: 'Locked (v1.0)', small: true, onPressed: () async {}),
+        SailButton(label: 'Locked (v1.0)', onPressed: () async {}),
         SailTooltip(
           message: 'Running the latest release comes later',
           child: SailButton(
             label: 'Latest',
-            small: true,
             variant: ButtonVariant.outline,
             disabled: true,
             onPressed: () async {},
@@ -552,7 +556,7 @@ class _SidechainBinaryLineState extends State<SidechainBinaryLine> {
     final chosen = widget.status?.binaryPathChosen ?? false;
     return SettingsLine(
       label: 'Binary',
-      trailing: path.isEmpty ? null : CopyButton(text: path),
+      trailing: path.isEmpty ? null : _settingsCopy(path),
       child: SailColumn(
         spacing: SailStyleValues.padding04,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,15 +571,13 @@ class _SidechainBinaryLineState extends State<SidechainBinaryLine> {
               if (path.isNotEmpty)
                 SailButton(
                   label: 'Open Containing Folder',
-                  small: true,
                   variant: ButtonVariant.outline,
                   onPressed: () => openDir(Directory(p.dirname(path))),
                 ),
-              SailButton(label: 'Select File...', small: true, variant: ButtonVariant.outline, onPressed: _select),
+              SailButton(label: 'Select File...', variant: ButtonVariant.outline, onPressed: _select),
               if (chosen)
                 SailButton(
                   label: 'Use Default',
-                  small: true,
                   variant: ButtonVariant.outline,
                   onPressed: () => _setPath(''),
                 ),
@@ -601,39 +603,44 @@ class SidechainHashTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
-    Widget cell(String text, {bool mono = true, Color? color}) => Padding(
+    final hashes = [
+      (
+        name: 'Tarball SHA-256 (Hash ID 1)',
+        expected: _declared(info.hashid1),
+        local: status?.archiveSha256 ?? '',
+        noExpected: 'Not declared',
+        noLocal: 'Not recorded: no download',
+      ),
+      (
+        name: 'Git Commit (Hash ID 2)',
+        expected: _declared(info.hashid2),
+        local: status?.gitCommit ?? '',
+        noExpected: 'Not declared',
+        noLocal: 'Unknown: not a local build',
+      ),
+      (
+        name: 'Executable SHA-256',
+        expected: status?.pinnedSha256 ?? '',
+        local: status?.sha256 ?? '',
+        noExpected: 'Not pinned in chains_config.json',
+        noLocal: 'No binary',
+      ),
+    ];
+    Widget cell(String text, {bool mono = false, Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08, vertical: SailStyleValues.padding04),
       child: SelectionArea(
-        child: SailText.primary12(text, monospace: mono && text.isNotEmpty, color: color, maxLines: 2),
+        child: SailText.primary12(text, monospace: mono, color: color, maxLines: 3),
       ),
     );
-    Widget heading(String text) => cell(text, mono: false, color: theme.colors.textSecondary);
-    TableRow row(String label, String expected, String actual, {required String noExpected, required String noActual}) {
-      final match = expected.isEmpty || actual.isEmpty ? null : expected.toLowerCase() == actual.toLowerCase();
-      return TableRow(
-        children: [
-          cell(label, mono: false),
-          cell(
-            expected.isEmpty ? noExpected : expected,
-            mono: expected.isNotEmpty,
-            color: expected.isEmpty ? theme.colors.textSecondary : null,
-          ),
-          cell(
-            actual.isEmpty ? noActual : actual,
-            mono: actual.isNotEmpty,
-            color: actual.isEmpty ? theme.colors.textSecondary : null,
-          ),
-          cell(
-            switch (match) {
-              null => '',
-              true => '✓',
-              false => '✗',
-            },
-            mono: false,
-            color: match == true ? theme.colors.success : theme.colors.error,
-          ),
-        ],
-      );
+    Widget heading(String text) => cell(text, color: theme.colors.textSecondary);
+    Widget value(String text, String missing) =>
+        text.isEmpty ? cell(missing, color: theme.colors.textSecondary) : cell(text, mono: true);
+    Widget mark(String expected, String local) {
+      if (expected.isEmpty || local.isEmpty) {
+        return cell('');
+      }
+      final same = expected.toLowerCase() == local.toLowerCase();
+      return cell(same ? '✓' : '✗', color: same ? theme.colors.success : theme.colors.error);
     }
 
     return SailCard(
@@ -645,32 +652,14 @@ class SidechainHashTable extends StatelessWidget {
           0: IntrinsicColumnWidth(),
           1: FlexColumnWidth(),
           2: FlexColumnWidth(),
-          3: IntrinsicColumnWidth(),
+          3: FlexColumnWidth(),
         },
         border: TableBorder(horizontalInside: BorderSide(color: theme.colors.border)),
         children: [
-          TableRow(children: [heading(''), heading('Expected'), heading('Local'), heading('')]),
-          row(
-            'Tarball SHA-256 (Hash ID 1)',
-            _declared(info.hashid1),
-            status?.archiveSha256 ?? '',
-            noExpected: 'Not declared',
-            noActual: 'Not recorded: no download',
-          ),
-          row(
-            'Git Commit (Hash ID 2)',
-            _declared(info.hashid2),
-            status?.gitCommit ?? '',
-            noExpected: 'Not declared',
-            noActual: 'Unknown: not a local build',
-          ),
-          row(
-            'Executable SHA-256',
-            status?.pinnedSha256 ?? '',
-            status?.sha256 ?? '',
-            noExpected: 'Not pinned in chains_config.json',
-            noActual: 'No binary',
-          ),
+          TableRow(children: [heading(''), for (final h in hashes) heading(h.name)]),
+          TableRow(children: [heading('Expected'), for (final h in hashes) value(h.expected, h.noExpected)]),
+          TableRow(children: [heading('Local'), for (final h in hashes) value(h.local, h.noLocal)]),
+          TableRow(children: [heading('Match'), for (final h in hashes) mark(h.expected, h.local)]),
         ],
       ),
     );
