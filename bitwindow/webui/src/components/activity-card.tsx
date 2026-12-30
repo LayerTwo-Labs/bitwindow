@@ -111,3 +111,24 @@ export function ActivityCard({ onOpen, onSeeAll }: { onOpen: (entry: ActivityEnt
     </section>
   );
 }
+
+/** The pending rows of the wallet, for Home on a phone. Empty while nothing waits. */
+export function PendingCard({ entries, onOpen }: { entries: ActivityEntry[]; onOpen: (entry: ActivityEntry) => void }) {
+  const pending = entries.filter((e) => e.pending);
+  if (pending.length === 0) {
+    return null;
+  }
+  const now = new Date();
+  return (
+    <section aria-label="Pending" className="flex flex-col gap-4 pt-4">
+      <h2 className="pt-3 text-[18px] leading-[23px] font-medium">Pending</h2>
+      <ul className="flex flex-col rounded-[20px] bg-surface px-4 py-2">
+        {pending.map((entry) => (
+          <li key={entry.id}>
+            <ActivityRow entry={entry} now={now} onClick={() => onOpen(entry)} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

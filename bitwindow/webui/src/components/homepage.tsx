@@ -1,7 +1,7 @@
 'use client';
 
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityCard, useL1Activity } from '@/components/activity-card';
+import { ActivityCard, PendingCard, useL1Activity } from '@/components/activity-card';
 import { AllChainsCard } from '@/components/all-chains';
 import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsSection } from '@/components/coin-news';
@@ -617,6 +617,7 @@ export function Home({ panel }: { panel?: ReactNode }) {
   const receipts = useWalletPanels(activity.entries, activity.walletId);
   const [draft, setDraft] = useState<WidgetConfig[] | null>(null);
   const [library, setLibrary] = useState(false);
+  const phone = usePhone();
   useLockShell(draft !== null);
   const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
   const widgets = draft ?? saved;
@@ -663,7 +664,20 @@ export function Home({ panel }: { panel?: ReactNode }) {
             }
           }}
           onAddWidget={() => setLibrary(true)}
-          header={<HomeHero />}
+          header={
+            <>
+              <HomeHero />
+              {phone && !draft && (
+                <PendingCard
+                  entries={activity.entries}
+                  onOpen={(entry) => {
+                    state.close();
+                    receipts.open(entry);
+                  }}
+                />
+              )}
+            </>
+          }
           footer={
             <HomeFooter
               quote={widgets.some((w) => w.widgetId === quoteId)}
