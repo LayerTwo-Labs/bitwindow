@@ -774,6 +774,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('an all-zero proposal hash reads as not declared, with no mark', (tester) async {
+    setUpChain(_thunder());
+    sidechains.sidechains[9] = SidechainOverview(
+      ListSidechainsResponse_Sidechain(title: 'Thunder', slot: 9, hashid1: '0' * 64, hashid2: '0' * 40),
+      [],
+      [],
+    );
+    thunderStatus(BinaryStatusMsg(binaryPath: '/data/bin/thunder', gitCommit: 'd16fb58'));
+    await pumpPage(tester);
+    await openSubtab(tester, 'Settings');
+
+    final table = find.byKey(const ValueKey('sidechain_hash_table'));
+    expect(find.descendant(of: table, matching: find.text('Not declared')), findsNWidgets(2));
+    expect(find.descendant(of: table, matching: find.text('✗')), findsNothing);
+  });
+
   testWidgets('the software runs Locked; Latest is not offered yet', (tester) async {
     setUpChain(_thunder());
     await pumpPage(tester);
