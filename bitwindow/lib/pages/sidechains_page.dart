@@ -605,7 +605,7 @@ class SidechainHashTable extends StatelessWidget {
     final theme = context.sailTheme;
     final hashes = [
       (
-        name: 'Tarball SHA-256 (Hash ID 1)',
+        name: 'Hash 1\nTarball-Sha256',
         expected: _declared(info.hashid1),
         local: status?.archiveSha256 ?? '',
         noExpected: 'Not declared',
@@ -645,7 +645,6 @@ class SidechainHashTable extends StatelessWidget {
 
     return SailCard(
       title: 'Hashes',
-      subtitle: 'What the proposal and the chains config expect, beside the local binary.',
       child: Table(
         key: const ValueKey('sidechain_hash_table'),
         columnWidths: const {
