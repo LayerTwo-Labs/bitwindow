@@ -25,6 +25,7 @@ import {
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
 import { PasskeyLanding, SetUpPasskeyWallet } from '@/components/passkey-landing';
+import { PriceColumn } from '@/components/price-page';
 import { WalletAvatar } from '@/components/settings-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu } from '@/components/ui';
@@ -41,7 +42,16 @@ import { useAppRouter, useSamePageScroll } from '@/lib/app-router';
 import { ChainPickerContext } from '@/lib/chain-picker';
 import { useTrackHistory } from '@/lib/history-depth';
 import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
-import { coversWindow, morePath, type NavPlace, navPlace, needsWallet, pushedPage, warmPaths } from '@/lib/nav';
+import {
+  coversWindow,
+  morePath,
+  type NavPlace,
+  navPlace,
+  needsWallet,
+  pricePath,
+  pushedPage,
+  warmPaths,
+} from '@/lib/nav';
 import { usePrefetchHomeReads } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import {
@@ -221,7 +231,10 @@ export function ModernLayout({
   const [search, setSearch] = useState(false);
   const [picker, setPicker] = useState(false);
   const openPicker = useCallback(() => setPicker(true), []);
-  const [node, setNode] = useState(false);
+  const [column, setColumn] = useState<'node' | 'price' | null>(null);
+  const router = useAppRouter();
+  const toggle = (next: 'node' | 'price') => setColumn(column === next ? null : next);
+  const openPrice = publicMode ? () => (phone ? router.push(pricePath) : toggle('price')) : undefined;
   const walletMenu = (
     <Menu
       align="right"
@@ -236,14 +249,15 @@ export function ModernLayout({
         {full || (phone && locked) ? (
           phone && <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
         ) : phone ? (
-          <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={openPicker} />
+          <PhoneHeader place={place} binaries={binaries} walletName={walletName} onPicker={openPicker} onPrice={openPrice} />
         ) : (
           <TopBar
             locked={locked}
             state={state}
             wallet={walletMenu}
-            nodeOpen={node}
-            onNode={() => setNode(!node)}
+            nodeOpen={column === 'node'}
+            onNode={() => toggle('node')}
+            onPrice={openPrice}
             onSearch={() => setSearch(true)}
           />
         )}
@@ -252,12 +266,13 @@ export function ModernLayout({
             className={cx(
               'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-4 pt-2 pb-6 sm:mb-6 sm:px-6 sm:pb-0',
               full ? 'sm:pt-6' : 'sm:pt-0',
-              node && !phone && !full && 'sm:pr-4',
+              column && !phone && !full && 'sm:pr-4',
             )}
           >
             <ChainPickerContext.Provider value={phone ? openPicker : null}>{children}</ChainPickerContext.Provider>
           </main>
-          {node && !phone && !full && <NodeColumn onClose={() => setNode(false)} />}
+          {column === 'node' && !phone && !full && <NodeColumn onClose={() => setColumn(null)} />}
+          {column === 'price' && !phone && !full && <PriceColumn />}
           {phone && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent" />
           )}
@@ -287,17 +302,19 @@ function PhoneHeader({
   binaries,
   walletName,
   onPicker,
+  onPrice,
 }: {
   place: NavPlace;
   binaries: BinaryStatusMsg[] | null;
   walletName: string;
   onPicker: () => void;
+  onPrice?: () => void;
 }) {
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(8px,env(safe-area-inset-top))] pb-2">
       <ChainPickerButton place={place} binaries={binaries} walletName={walletName} onClick={onPicker} />
       <span className="flex shrink-0 items-center gap-2">
-        <PricePill />
+        <PricePill onClick={onPrice} />
         <NotificationBell />
       </span>
     </header>

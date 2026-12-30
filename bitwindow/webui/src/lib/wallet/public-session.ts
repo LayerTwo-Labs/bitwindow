@@ -4,6 +4,7 @@ import { BmmService } from '@/gen/web/v1/bmm_pb';
 import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
+import { PriceService } from '@/gen/web/v1/price_pb';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
@@ -124,6 +125,11 @@ export class PublicSession {
   /** The BitNames names and claims of the server. */
   get bitnames(): Client<typeof BitNamesService> {
     return createClient(BitNamesService, this.deps.vault.transport);
+  }
+
+  /** The coin price history of the server. */
+  get prices(): Client<typeof PriceService> {
+    return createClient(PriceService, this.deps.vault.transport);
   }
 
   /** The node reads of the server. */

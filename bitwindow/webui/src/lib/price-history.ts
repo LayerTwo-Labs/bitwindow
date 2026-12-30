@@ -1,0 +1,133 @@
+import { timestampMs } from '@bufbuild/protobuf/wkt';
+import { type GetPriceHistoryResponse, PricePeriod } from '@/gen/web/v1/price_pb';
+import { formatClock, formatDate, formatDateTime } from '@/lib/format';
+import { formatUsd, usdDigits } from '@/lib/price';
+
+export type ChartPeriod = '1D' | '1W' | '1M' | '1Y' | 'All';
+
+export const chartPeriods: readonly ChartPeriod[] = ['1D', '1W', '1M', '1Y', 'All'];
+
+export const defaultPeriod: ChartPeriod = '1M';
+
+export const periodOfChart: Record<ChartPeriod, PricePeriod> = {
+  '1D': PricePeriod.DAY,
+  '1W': PricePeriod.WEEK,
+  '1M': PricePeriod.MONTH,
+  '1Y': PricePeriod.YEAR,
+  All: PricePeriod.ALL,
+};
+
+const periodSuffix: Record<ChartPeriod, string> = {
+  '1D': 'today',
+  '1W': 'past week',
+  '1M': 'past month',
+  '1Y': 'past year',
+  All: 'all time',
+};
+
+export type ChartKind = 'line' | 'candles';
+
+export const chartKindKey = 'bitwindow.priceChart';
+
+export function parseChartKind(text: string | null): ChartKind {
+  return text === 'candles' ? 'candles' : 'line';
+}
+
+/** The USD prices of one bucket. Times are in ms. */
+export interface Candle {
+  start: number;
+  end: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+/** One point of the line: the close of a bucket at the time of its last sample. */
+export interface LinePoint {
+  at: number;
+  /** The start of the bucket. */
+  start: number;
+  usd: number;
+}
+
+export type Trend = 'up' | 'down';
+
+export interface PriceSeries {
+  bucketMs: number;
+  candles: Candle[];
+  points: LinePoint[];
+  /** The price at the start of the period. */
+  open: number;
+}
+
+const dayMs = 86_400_000;
+
+/** The candles and the line of a response. Null when the server has no candle for the period. */
+export function priceSeries(res: GetPriceHistoryResponse): PriceSeries | null {
+  if (res.candles.length === 0) {
+    return null;
+  }
+  const bucket = res.bucket;
+  const bucketMs = bucket ? Number(bucket.seconds) * 1000 + Math.floor(bucket.nanos / 1e6) : 0;
+  const lastAt = res.last?.time ? timestampMs(res.last.time) : Number.POSITIVE_INFINITY;
+  const candles = res.candles.map((c) => {
+    const start = c.start ? timestampMs(c.start) : 0;
+    return { start, end: start + bucketMs, open: c.open, high: c.high, low: c.low, close: c.close };
+  });
+  const points = candles.map((c) => ({ at: Math.min(c.end, lastAt), start: c.start, usd: c.close }));
+  return { bucketMs, candles, points, open: res.first?.usd ?? candles[0].open };
+}
+
+/** "up" from no change, else "down". */
+export function trendOf(change: number): Trend {
+  return change >= 0 ? 'up' : 'down';
+}
+
+/** "+$0.50 (3.3%) past month". */
+export function changeText(price: number, open: number, period: ChartPeriod): string {
+  const change = price - open;
+  const percent = open > 0 ? Math.abs(change / open) * 100 : 0;
+  return `${change >= 0 ? '+' : '-'}${formatUsd(Math.abs(change))} (${percent.toFixed(1)}%) ${periodSuffix[period]}`;
+}
+
+/** The time of a point of the line: the date and the clock under one day per bucket, else the date. */
+export function pointTimeText(point: LinePoint, bucketMs: number): string {
+  return bucketMs < dayMs ? formatDateTime(new Date(point.at)) : formatDate(new Date(point.start));
+}
+
+/** "29 Dec 2026, 12:00 – 16:00" under one day per bucket, "29 Dec 2026" for a day, else the first and the last day. */
+export function candleTimeText(candle: Candle): string {
+  const start = new Date(candle.start);
+  const span = candle.end - candle.start;
+  if (span < dayMs) {
+    return `${formatDate(start)}, ${formatClock(start)} – ${formatClock(new Date(candle.end))}`;
+  }
+  if (span === dayMs) {
+    return formatDate(start);
+  }
+  return `${formatDate(start)} – ${formatDate(new Date(candle.end - dayMs))}`;
+}
+
+export type OhlcLabel = 'O' | 'H' | 'L' | 'C';
+
+/** The open, high, low and close of a candle, such as ["O", "15.52"]. */
+export function ohlcValues(candle: Candle): [OhlcLabel, string][] {
+  return [
+    ['O', usdDigits(candle.open)],
+    ['H', usdDigits(candle.high)],
+    ['L', usdDigits(candle.low)],
+    ['C', usdDigits(candle.close)],
+  ];
+}
+
+/** The index of the item with the time nearest to at. Items are oldest first. */
+export function nearestIndex(times: readonly number[], at: number): number {
+  let best = 0;
+  for (let i = 1; i < times.length; i++) {
+    if (Math.abs(times[i] - at) < Math.abs(times[best] - at)) {
+      best = i;
+    }
+  }
+  return best;
+}

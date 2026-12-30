@@ -99,13 +99,21 @@ export function RoundButton({
   );
 }
 
-/** The coin price in the top bar, such as "ECX $15.62". Nothing while no price is known. */
-export function PricePill() {
+/** The coin price in the top bar, such as "ECX $15.62". Nothing while no price is known. onClick opens the price page. */
+export function PricePill({ onClick }: { onClick?: () => void }) {
   const { price, symbol } = usePrice();
   const text = pricePillText(symbol, price);
-  return text ? (
-    <span className="flex h-11 shrink-0 items-center rounded-full bg-surface px-4 text-[16px] whitespace-nowrap text-ink">{text}</span>
-  ) : null;
+  if (!text) {
+    return null;
+  }
+  const className = 'flex h-11 shrink-0 items-center rounded-full bg-surface px-4 text-[16px] whitespace-nowrap text-ink';
+  return onClick ? (
+    <button type="button" className={cx(className, 'hover:brightness-95 dark:hover:brightness-125')} onClick={onClick}>
+      {text}
+    </button>
+  ) : (
+    <span className={className}>{text}</span>
+  );
 }
 
 /** A chain icon on a tile, 40 px by default, with the state dot on its corner. */
@@ -424,6 +432,7 @@ export function TopBar({
   wallet,
   nodeOpen,
   onNode,
+  onPrice,
   onSearch,
 }: {
   /** Greys the bar and turns it off. */
@@ -432,6 +441,8 @@ export function TopBar({
   wallet: ReactNode;
   nodeOpen: boolean;
   onNode: () => void;
+  /** Undefined shows the price with no button. */
+  onPrice?: () => void;
   onSearch: () => void;
 }) {
   const router = useAppRouter();
@@ -442,7 +453,7 @@ export function TopBar({
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-2">
         <NodePill state={state} open={nodeOpen} onClick={onNode} />
-        <PricePill />
+        <PricePill onClick={onPrice} />
         {!publicMode && <NotificationBell />}
         <RoundButton label="Settings" onClick={() => router.push('/settings')}>
           <GearIcon size={18} />

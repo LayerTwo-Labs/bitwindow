@@ -66,9 +66,14 @@ export function formatClock(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** "31 Oct 2026". */
+export function formatDate(date: Date): string {
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+}
+
 /** "31 Oct 2026, 18:42". */
 export function formatDateTime(date: Date): string {
-  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}, ${formatClock(date)}`;
+  return `${formatDate(date)}, ${formatClock(date)}`;
 }
 
 /** "3 hours ago". */
