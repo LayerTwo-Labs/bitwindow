@@ -271,7 +271,7 @@ describe('BitNames Home', () => {
     expect(await screen.findByText('0.0100,0000 ECX maturing')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
     expect(await screen.findByText('Waiting for your peg')).toBeTruthy();
-    expect(screen.getByText('Credited to BitNames after 2 blocks.')).toBeTruthy();
+    expect(screen.getByText('Your ECX is ready to spend after 50 eCash blocks.')).toBeTruthy();
     expect(screen.queryByText('BitNames wallet is empty')).toBeNull();
     const button = screen.getByText('Get nickname', { selector: 'button' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);

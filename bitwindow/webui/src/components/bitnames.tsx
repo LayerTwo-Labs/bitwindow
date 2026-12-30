@@ -61,6 +61,7 @@ import { usePublicSession } from '@/lib/rpc';
 import { useMoney } from '@/lib/unit';
 import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { toHex } from '@/lib/wallet/bytes';
+import { depositMaturity } from '@/lib/wallet/thunder-maturity';
 import type { NameDataChange } from '@/lib/wallet/types';
 
 const chainColor = chainHexColor('bitnames');
@@ -331,7 +332,7 @@ function FindPanel({
           <FactRow icon="circleCheck" positive title={`${shownName} is available`} />
           {short &&
             (funds.waiting ? (
-              <FactRow icon="hourglass" accent title="Waiting for your peg" subtitle="Credited to BitNames after 2 blocks." />
+              <FactRow icon="hourglass" accent title="Waiting for your peg" subtitle={`Your ${ticker.symbol} is ready to spend after ${depositMaturity} ${ticker.name} blocks.`} />
             ) : (
               <FactRow
                 icon="wallet"
