@@ -36,7 +36,7 @@ import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type Shell
 import { pricePollMs, usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { pricePillText } from '@/lib/price';
-import { type LinePoint, lastHourPoints, priceSeries, sparkPath, trendOf } from '@/lib/price-history';
+import { type LinePoint, priceSeries, sparkPath, trendOf } from '@/lib/price-history';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -113,7 +113,7 @@ export function PricePill({ onClick }: { onClick?: () => void }) {
 
 function PublicPricePill({ text, onClick }: { text: string; onClick?: () => void }) {
   const history = usePriceHistory('1D', pricePollMs);
-  const points = lastHourPoints(history.data ? priceSeries(history.data) : null);
+  const points = history.data ? (priceSeries(history.data)?.points ?? []) : [];
   return <PricePillView text={text} points={points} onClick={onClick} />;
 }
 

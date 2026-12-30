@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PricePillView } from '@/components/modern-shell';
-import { type LinePoint, lastHourPoints, type PriceSeries } from '@/lib/price-history';
+import type { LinePoint } from '@/lib/price-history';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/' }));
 
@@ -43,17 +43,5 @@ describe('PricePillView', () => {
     render(<PricePillView text="ECX $15.62" points={points(15.5, 15.62)} onClick={open} />);
     fireEvent.click(screen.getByRole('button', { name: 'ECX $15.62' }));
     expect(open).toHaveBeenCalledOnce();
-  });
-});
-
-describe('lastHourPoints', () => {
-  it('keeps the points of the hour up to the last point', () => {
-    const all = points(1, 2, 3, 4, 5, 6);
-    const series: PriceSeries = { bucketMs: 15 * minute, candles: [], points: all, open: 1 };
-    expect(lastHourPoints(series).map((p) => p.usd)).toEqual([2, 3, 4, 5, 6]);
-  });
-
-  it('is empty with no history', () => {
-    expect(lastHourPoints(null)).toEqual([]);
   });
 });
