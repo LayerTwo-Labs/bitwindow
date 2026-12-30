@@ -1008,6 +1008,7 @@ fn truthcoin_utxo(key_index: u32, vout: u32, value_sats: u64) -> truthcoin::Utxo
         value_sats,
         key_index,
         withdrawal: None,
+        held: false,
     }
 }
 
@@ -1301,6 +1302,54 @@ fn truthcoin_buy_spends_an_exact_coin_with_no_split() -> anyhow::Result<()> {
     anyhow::ensure!(coin == 1);
     verify_truthcoin(&trade)?;
     anyhow::ensure!(trade.transaction.inputs.len() == 1);
+    Ok(())
+}
+
+fn exact_input(trade: &truthcoin::Trade) -> anyhow::Result<u64> {
+    let change = truthcoin::address(&seed(), 2)?;
+    let truthcoin::Buy::Split { split, .. } = truthcoin::buy(
+        &seed(),
+        &[truthcoin_utxo(1, 0, 100_000)],
+        trade,
+        1,
+        1,
+        &change.0,
+    )?
+    else {
+        anyhow::bail!("no split");
+    };
+    Ok(value_of(&split, 0))
+}
+
+#[test]
+fn truthcoin_buy_spends_a_held_coin_last() -> anyhow::Result<()> {
+    let seed = seed();
+    let trade = buy_trade(&truthcoin::address(&seed, 1)?, 9_000);
+    let change = truthcoin::address(&seed, 2)?;
+    let held = truthcoin::Utxo {
+        held: true,
+        ..truthcoin_utxo(3, 1, exact_input(&trade)?)
+    };
+    let unheld = truthcoin_utxo(1, 0, 100_000);
+    let buy = truthcoin::buy(
+        &seed,
+        &[unheld.clone(), held.clone()],
+        &trade,
+        1,
+        1,
+        &change.0,
+    )?;
+    let truthcoin::Buy::Split { split, .. } = buy else {
+        anyhow::bail!("the buy spent the held coin: {buy:?}");
+    };
+    anyhow::ensure!(split.transaction.inputs.len() == 1);
+
+    let small = truthcoin_utxo(1, 0, 1_000);
+    let buy = truthcoin::buy(&seed, &[small, held], &trade, 1, 1, &change.0)?;
+    anyhow::ensure!(
+        matches!(buy, truthcoin::Buy::Exact { coin: 1, .. }),
+        "{buy:?}"
+    );
     Ok(())
 }
 

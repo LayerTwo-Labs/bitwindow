@@ -1403,6 +1403,7 @@ export class BrowserWallet implements BrowserWalletApi {
           address: a.value,
           valueSats: u.valueSats,
           keyIndex: a.index,
+          held: held(u),
           withdrawal: u.withdrawal && {
             mainchainAddress: u.withdrawal.mainchainAddress,
             mainchainFeeSats: u.withdrawal.mainchainFeeSats,

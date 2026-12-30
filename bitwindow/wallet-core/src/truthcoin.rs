@@ -143,6 +143,9 @@ pub struct Utxo {
     pub key_index: u32,
     #[serde(default)]
     pub withdrawal: Option<UtxoWithdrawal>,
+    /// The input of a signed reveal. A buy spends it only when no other coin can pay.
+    #[serde(default)]
+    pub held: bool,
 }
 
 impl Utxo {
@@ -699,40 +702,57 @@ pub fn buy(
     let input_sats = cost
         .checked_add(fee::trade_miner_fee(&probe, false)?.to_sat())
         .ok_or(Error::AmountOverflow)?;
-    if let Some(coin) = utxos
-        .iter()
-        .position(|utxo| utxo.withdrawal.is_none() && utxo.value_sats == input_sats)
-    {
-        return Ok(Buy::Exact {
+    let exact = |held: bool| -> Result<Option<Buy>, Error> {
+        let Some(coin) = utxos.iter().position(|utxo| {
+            utxo.held == held && utxo.withdrawal.is_none() && utxo.value_sats == input_sats
+        }) else {
+            return Ok(None);
+        };
+        Ok(Some(Buy::Exact {
             coin,
             trade: signed_trade(seed, &utxos[coin..=coin], &data, cost, None)?,
-        });
-    }
-    let split = transfer(
-        seed,
-        utxos,
-        &[Recipient {
+        }))
+    };
+    let split = |coins: &[Utxo]| -> Result<Buy, Error> {
+        let split = transfer(
+            seed,
+            coins,
+            &[Recipient {
+                address: trader.0.to_vec(),
+                value_sats: input_sats,
+            }],
+            fee_rate,
+            change_address,
+        )?;
+        let input = Utxo {
+            outpoint: TruthcoinOutPoint::Regular(OutPointRef {
+                txid: split.transaction.txid().0.to_vec(),
+                vout: 0,
+            }),
             address: trader.0.to_vec(),
             value_sats: input_sats,
-        }],
-        fee_rate,
-        change_address,
-    )?;
-    let input = Utxo {
-        outpoint: TruthcoinOutPoint::Regular(OutPointRef {
-            txid: split.transaction.txid().0.to_vec(),
-            vout: 0,
-        }),
-        address: trader.0.to_vec(),
-        value_sats: input_sats,
-        key_index: trader_key_index,
-        withdrawal: None,
+            key_index: trader_key_index,
+            withdrawal: None,
+            held: false,
+        };
+        let trade = signed_trade(seed, &[input], &data, cost, None)?;
+        Ok(Buy::Split {
+            split: Box::new(split),
+            trade,
+        })
     };
-    let trade = signed_trade(seed, &[input], &data, cost, None)?;
-    Ok(Buy::Split {
-        split: Box::new(split),
-        trade,
-    })
+    if let Some(buy) = exact(false)? {
+        return Ok(buy);
+    }
+    let unheld: Vec<Utxo> = utxos.iter().filter(|utxo| !utxo.held).cloned().collect();
+    match split(&unheld) {
+        Err(Error::InsufficientFunds { .. }) => {}
+        res => return res,
+    }
+    if let Some(buy) = exact(true)? {
+        return Ok(buy);
+    }
+    split(utxos)
 }
 
 /// An output that a transaction spends
