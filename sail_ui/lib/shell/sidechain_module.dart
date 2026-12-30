@@ -87,6 +87,10 @@ abstract class SidechainModule {
   /// Registers the providers that only this chain uses. BitWindow also calls it, in a scope of its own.
   Future<void> registerChainProviders(GetIt getIt, Directory applicationDir, Logger log) async {}
 
+  /// Registers what only the chain on screen may resolve, such as its client under a type another chain shares.
+  /// BitWindow calls it in the view scope, on top of every session.
+  void registerView(GetIt getIt) {}
+
   /// Registers the services that only the app of this chain runs, never BitWindow.
   Future<void> registerAppProviders(GetIt getIt, Logger log) async {}
 

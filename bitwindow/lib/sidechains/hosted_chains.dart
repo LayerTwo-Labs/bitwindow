@@ -170,6 +170,7 @@ class SidechainSession {
     getIt.registerSingleton<GenericSidechainConfProvider>(conf);
     getIt.registerSingleton<SidechainHomepageProvider>(homepage);
     getIt.registerSingleton<WithdrawalHistoryProvider>(withdrawals);
+    module.registerView(getIt);
   }
 
   Future<void> _close() async {
