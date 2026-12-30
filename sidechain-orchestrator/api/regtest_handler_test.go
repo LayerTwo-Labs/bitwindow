@@ -16,6 +16,8 @@ func guestHandler(t *testing.T, network string, bin string) *Handler {
 	t.Helper()
 	t.Setenv(btcguest.BinEnv, bin)
 	t.Setenv(btcguest.CoinShiftBinEnv, "/opt/coinshift/coinshift_app")
+	// the guest exists only in BTC test mode; real headers are the default
+	t.Setenv(orchestrator.CoinShiftBTCHeadersEnv, orchestrator.BTCHeadersTest)
 	return NewHandler(&orchestrator.Orchestrator{Network: network, BitwindowDir: t.TempDir()})
 }
 
