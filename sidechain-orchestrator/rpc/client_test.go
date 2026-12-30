@@ -145,7 +145,7 @@ func TestMethodTimeoutGivesConnectBlockTheLongOne(t *testing.T) {
 }
 
 func TestMethodTimeoutGivesHeaderRelaysTheirOwn(t *testing.T) {
-	for _, method := range []string{"relay_btc_headers", "relay_ltc_headers", "relay_xmr_headers"} {
+	for _, method := range []string{"relay_btc_headers", "relay_ltc_headers", "relay_bch_headers", "relay_xmr_headers"} {
 		assert.Equal(t, RelayHeadersTimeout, MethodTimeout(method), method)
 	}
 	assert.Equal(t, CallTimeout, MethodTimeout("submit_btc_headers"))

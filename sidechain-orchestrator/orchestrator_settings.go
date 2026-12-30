@@ -41,6 +41,22 @@ type OrchestratorSettings struct {
 	CoinShiftBTC map[string]CoinShiftBTCSettings `json:"coinshift_btc,omitempty"`
 	// CoinShiftLTC is how CoinShift follows LTC, by network name ("regtest").
 	CoinShiftLTC map[string]CoinShiftLTCSettings `json:"coinshift_ltc,omitempty"`
+	// CoinShiftBCH is how CoinShift follows BCH, by network name ("regtest").
+	CoinShiftBCH map[string]CoinShiftBCHSettings `json:"coinshift_bch,omitempty"`
+}
+
+// CoinShiftBCHSettings is how CoinShift follows Bitcoin Cash on one network
+// (notes/coinshift-bch-headers.md). Switching the mode needs a regtest reset.
+type CoinShiftBCHSettings struct {
+	// Headers is "real" (Bitcoin Cash mainnet headers from a checkpoint, the
+	// default) or "test" (headers CoinShift forges).
+	Headers string `json:"headers,omitempty"`
+	// ElectrumURL is the Electrum Cash (Fulcrum) server of the real mode,
+	// ssl://host:port. Empty is CoinShift's default public server.
+	ElectrumURL string `json:"electrum_url,omitempty"`
+	// RPCURL and RPCCookie point the real mode at your own Bitcoin Cash Node.
+	RPCURL    string `json:"rpc_url,omitempty"`
+	RPCCookie string `json:"rpc_cookie,omitempty"`
 }
 
 // CoinShiftLTCSettings is how CoinShift follows LTC on one network

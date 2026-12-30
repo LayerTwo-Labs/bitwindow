@@ -49,6 +49,30 @@ MockCoinShiftRPC withLtcHeaders(MockCoinShiftRPC rpc, int anchor, int tip) {
     ];
 }
 
+/// Gives [rpc] a forged-looking BCH header chain from [anchor] to [tip], one header per height.
+MockCoinShiftRPC withBchHeaders(MockCoinShiftRPC rpc, int anchor, int tip) {
+  String hash(int h) => h == tip ? 'bcbcbc00${'0' * 56}' : h.toRadixString(16).padLeft(64, 'c');
+  return rpc
+    ..bchHeaders = [
+      for (var h = anchor; h <= tip; h++)
+        BtcHeaderInfo(
+          height: h,
+          hash: hash(h),
+          prevHash: h == anchor ? '0' * 64 : hash(h - 1),
+          version: 0x43534831,
+          merkleRoot: '',
+          time: 1798522703 + h,
+          bits: '207fffff',
+          nonce: 0,
+          chainwork: (2 * (h - anchor + 1)).toRadixString(16).padLeft(64, '0'),
+          medianTimePast: 1798522703,
+          arrivedL2Height: h == anchor ? -1 : h,
+          inBestChain: true,
+          raw: '',
+        ),
+    ];
+}
+
 /// Gives [rpc] an XMR header chain from [anchor] to [tip], one header per height, 2 minutes apart.
 MockCoinShiftRPC withXmrHeaders(MockCoinShiftRPC rpc, int anchor, int tip) {
   String id(int h) => h == tip ? 'e229401c${'0' * 50}be01aa' : h.toRadixString(16).padLeft(64, 'd');
