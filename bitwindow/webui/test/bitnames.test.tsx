@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create, toBinary } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { createRouterTransport } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -9,10 +10,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BitNamesPage } from '@/components/bitnames';
 import { GettingStarted } from '@/components/getting-started';
 import { HomePanelsProvider } from '@/components/home-panels';
+import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { BitNameRegistrationState, BitNameSchema, type Paymail, PaymailSchema } from '@/gen/web/v1/bitnames_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import type { Claim } from '@/lib/bitnames';
 import { encodeEnvelope, messagePayload, paymentsPeer, signedText } from '@/lib/bitnames-chat';
+import { keys } from '@/lib/queries';
+import { RpcProvider } from '@/lib/rpc';
 import { toHex } from '@/lib/wallet/bytes';
 import type { BitNamesWallet, SentMessage } from '@/lib/wallet/types';
 import { bitnamesAddresses, bitnamesNameHash, bitnamesSignMessage, loadWalletCore } from '@/lib/wallet-core';
@@ -50,6 +54,7 @@ const world = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   update: vi.fn(),
   commitmentReads: [] as string[],
+  sideBalance: { confirmedSats: 0n, pendingSats: 0n },
 }));
 
 function wallet(): BitNamesWallet {
@@ -106,9 +111,9 @@ const session = {
   },
 };
 
-vi.mock('@/lib/rpc', () => ({
-  usePublicSession: () => session,
-  useClient: () => ({ getDatadirNetwork: async () => ({ selectedId: 'regtest' }) }),
+vi.mock('@/lib/rpc', async (original) => ({ ...(await original<typeof import('@/lib/rpc')>()), usePublicSession: () => session }));
+vi.mock('@/components/sidechain-move', () => ({
+  MovePanel: ({ slot }: { slot: number | null }) => <section aria-label="Peg">{`slot ${slot}`}</section>,
 }));
 vi.mock('@/lib/labels', () => ({ useTransactionNotes: () => ({ walletId: undefined }) }));
 vi.mock('@/lib/phone', () => ({ usePhone: () => false }));
@@ -134,11 +139,25 @@ afterEach(() => {
   world.sendMessage.mockReset();
   world.update.mockReset();
   world.commitmentReads = [];
+  world.sideBalance = { confirmedSats: 0n, pendingSats: 0n };
   window.localStorage.clear();
 });
 
+const node = createRouterTransport(({ service }) => {
+  service(OrchestratorService, {
+    getSidechainBalance: () => world.sideBalance,
+    getDatadirNetwork: () => ({ selectedId: 'regtest' }),
+  });
+});
+
 function withQueries(children: ReactNode) {
-  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(keys.binaries, [create(BinaryStatusMsgSchema, { name: 'bitnames', displayName: 'BitNames', slot: 2, connected: true })]);
+  return (
+    <RpcProvider transport={node} bitwindowdTransport={node}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </RpcProvider>
+  );
 }
 
 function bitname(name: string, owner: Uint8Array, paymailFeeSats?: bigint, encryptionXpubkey?: Uint8Array) {
@@ -153,6 +172,17 @@ function bitname(name: string, owner: Uint8Array, paymailFeeSats?: bigint, encry
 }
 
 describe('BitNames Home', () => {
+  it('shows the balance and pegs from the Hero', async () => {
+    world.sideBalance = { confirmedSats: 5_000_000n, pendingSats: 0n };
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: false }} />));
+    expect(await screen.findByText('0.0500,0000 ECX')).toBeTruthy();
+    for (const label of ['Send', 'Receive', 'Get nickname', 'Messaging']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    fireEvent.click(screen.getByText('Peg'));
+    expect((await screen.findByRole('region', { name: 'Peg' })).textContent).toBe('slot 2');
+  });
+
   it('shows your nicknames, the explorer tiles and all BitNames', async () => {
     world.claims = [carol];
     const alice = toHex(bitnamesNameHash('alice'));
