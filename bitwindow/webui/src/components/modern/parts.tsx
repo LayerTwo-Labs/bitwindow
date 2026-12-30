@@ -89,6 +89,7 @@ export function IconCircle({
   icon,
   accent = false,
   negative = false,
+  positive = false,
   size = 44,
   marked = false,
   className,
@@ -98,6 +99,8 @@ export function IconCircle({
   accent?: boolean;
   /** Fills the circle with the negative colour, for a row that failed. */
   negative?: boolean;
+  /** Fills the circle with the positive colour, for a row that succeeded. */
+  positive?: boolean;
   size?: number;
   /** Puts a check badge on the bottom right, for a row of the wallet. */
   marked?: boolean;
@@ -108,7 +111,7 @@ export function IconCircle({
       style={{ width: size, height: size }}
       className={cx(
         'relative flex shrink-0 items-center justify-center rounded-full',
-        accent ? 'bg-accent text-white' : negative ? 'bg-negative text-white' : 'bg-canvas text-ink',
+        accent ? 'bg-accent text-white' : negative ? 'bg-negative text-white' : positive ? 'bg-positive text-white' : 'bg-canvas text-ink',
         className,
       )}
     >
@@ -325,6 +328,7 @@ export function FactRow({
   detail,
   trailing,
   accent = false,
+  positive = false,
 }: {
   icon: ModernIconName;
   title: ReactNode;
@@ -333,10 +337,11 @@ export function FactRow({
   detail?: ReactNode;
   trailing?: ReactNode;
   accent?: boolean;
+  positive?: boolean;
 }) {
   return (
     <div className="flex items-center gap-3 py-2.5">
-      <IconCircle icon={icon} accent={accent} />
+      <IconCircle icon={icon} accent={accent} positive={positive} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="truncate text-[16px] leading-[1.25]">{title}</div>
         {subtitle && <div className="line-clamp-2 text-[14px] leading-[1.25] text-ink-2">{subtitle}</div>}

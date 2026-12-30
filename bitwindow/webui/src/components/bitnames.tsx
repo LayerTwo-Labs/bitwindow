@@ -305,7 +305,7 @@ function FindPanel({
   let footer: ReactNode;
   switch (result?.kind) {
     case 'available':
-      body = <FactRow icon="circleCheck" title={`${shownName} is available`} />;
+      body = <FactRow icon="circleCheck" positive title={`${shownName} is available`} />;
       footer = (
         <Button
           label="Get nickname"

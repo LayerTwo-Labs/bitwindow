@@ -185,6 +185,13 @@ describe('BitNames Home', () => {
     await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n));
   });
 
+  it('shows a free name with a green check', async () => {
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
+    const title = await screen.findByText('dave is available');
+    expect(title.parentElement?.previousElementSibling?.className).toContain('bg-positive');
+  });
+
   it('keeps the last result while the next name loads, and a tap then claims nothing', async () => {
     let open: () => void = () => {};
     world.gates.set(
