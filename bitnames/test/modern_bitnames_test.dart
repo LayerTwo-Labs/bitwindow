@@ -215,8 +215,8 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('modern_panel_back')));
 
     await tester.enterText(field('Postage in sats'), 'many');
-    await tap(tester, find.text('Private Messages'));
-    expect(find.text('enc1${'w' * 58}'), findsOneWidget);
+    await tap(tester, find.text('Private and Signed Messages'));
+    expect(find.text('xpub${'w' * 58}'), findsOneWidget);
     await tap(tester, find.text('Publish the Key'));
     await tap(tester, find.byKey(const ValueKey('modern_panel_back')));
     expect(find.text('On'), findsOneWidget);
@@ -282,7 +282,7 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await modernShot('names_register_$end');
-      await tap(tester, find.text('Private Messages'));
+      await tap(tester, find.text('Private and Signed Messages'));
       await modernShot('names_key_$end');
       await tap(tester, find.byKey(const ValueKey('modern_panel_back')));
       await tap(tester, find.byKey(const ValueKey('pill_Reserve')));

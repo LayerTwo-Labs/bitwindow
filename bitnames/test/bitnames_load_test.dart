@@ -68,7 +68,7 @@ void main() {
 
   testWidgets('a list error stops the skeleton and shows a retry control', (tester) async {
     await tester.pumpSailPage(const MyNamesTabPage());
-    expect(find.byType(SailSkeletonizer), findsNWidgets(2));
+    expect(find.byType(SailSkeletonizer), findsOneWidget);
     expect(tester.widgetList<SailSkeletonizer>(find.byType(SailSkeletonizer)).every((item) => item.enabled), isTrue);
 
     rpc.reply.completeError(StateError('The node rejected the list request.'));
