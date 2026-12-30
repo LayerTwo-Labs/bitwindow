@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { create } from '@bufbuild/protobuf';
 import { createRouterTransport } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MovePanel } from '@/components/sidechain-move';
@@ -105,6 +105,22 @@ describe('MovePanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /TXID/ }));
     expect(open).toHaveBeenCalledWith(`https://explorer.test/tx/${'a'.repeat(64)}`, '_blank', 'noopener,noreferrer');
     open.mockRestore();
+  });
+
+  it('lists the chains in large rows with a tile, and a check on the selected chain', async () => {
+    renderMove({ withdraw: false });
+    fireEvent.click(await screen.findByRole('button', { name: /^Thunder/ }));
+    const menu = screen.getByRole('menu');
+    expect(menu.className).toContain('min-w-[280px]');
+    expect(menu.className).toContain('rounded-[24px]');
+    const row = await within(menu).findByRole('menuitem', { name: /Thunder/ });
+    expect(row.className).toContain('h-14');
+    expect(row.className).toContain('text-[17px]');
+    const tile = row.firstElementChild as HTMLElement;
+    expect(tile.style.width).toBe('32px');
+    expect(tile.className).toContain('border-line');
+    expect(row.lastElementChild?.querySelector('svg')).not.toBeNull();
+    expect(row.querySelector('.bg-accent')).toBeNull();
   });
 
   it('takes the amount in szats and keeps the mainchain fee in the coin', async () => {
