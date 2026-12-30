@@ -386,9 +386,13 @@ type Utxo struct {
 	BitnamesOutpoint *ThunderOutPoint `protobuf:"bytes,12,opt,name=bitnames_outpoint,json=bitnamesOutpoint,proto3" json:"bitnames_outpoint,omitempty"`
 	// Set for a BitNames output that holds a name or a reservation. Only a
 	// BitNames transaction with that data can spend it.
-	Bitname       *BitNameContent `protobuf:"bytes,13,opt,name=bitname,proto3" json:"bitname,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Bitname *BitNameContent `protobuf:"bytes,13,opt,name=bitname,proto3" json:"bitname,omitempty"`
+	// Set for a Thunder or BitNames deposit output whose L1 block the server
+	// knows: the deposit height plus the deposit maturity. The sidechain lets
+	// the next block spend the output at an L1 tip of this height or more.
+	SpendableL1Height *uint32 `protobuf:"varint,14,opt,name=spendable_l1_height,json=spendableL1Height,proto3,oneof" json:"spendable_l1_height,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Utxo) Reset() {
@@ -510,6 +514,13 @@ func (x *Utxo) GetBitname() *BitNameContent {
 		return x.Bitname
 	}
 	return nil
+}
+
+func (x *Utxo) GetSpendableL1Height() uint32 {
+	if x != nil && x.SpendableL1Height != nil {
+		return *x.SpendableL1Height
+	}
+	return 0
 }
 
 // What a BitNames output holds other than value.
@@ -2081,7 +2092,7 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	"\x03Tip\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\rR\x06height\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\fR\x04hash\x12.\n" +
-	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\xe1\x04\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\xae\x05\n" +
 	"\x04Utxo\x12)\n" +
 	"\aaddress\x18\x01 \x01(\v2\x0f.web.v1.AddressR\aaddress\x12\x12\n" +
 	"\x04txid\x18\x02 \x01(\fR\x04txid\x12\x12\n" +
@@ -2100,8 +2111,10 @@ const file_web_v1_chain_proto_rawDesc = "" +
 	" \x01(\v2\x17.web.v1.ThunderOutPointR\x11coinshiftOutpoint\x12\x17\n" +
 	"\aswap_id\x18\v \x01(\fR\x06swapId\x12D\n" +
 	"\x11bitnames_outpoint\x18\f \x01(\v2\x17.web.v1.ThunderOutPointR\x10bitnamesOutpoint\x120\n" +
-	"\abitname\x18\r \x01(\v2\x16.web.v1.BitNameContentR\abitnameB\t\n" +
-	"\a_height\"\xc2\x01\n" +
+	"\abitname\x18\r \x01(\v2\x16.web.v1.BitNameContentR\abitname\x123\n" +
+	"\x13spendable_l1_height\x18\x0e \x01(\rH\x01R\x11spendableL1Height\x88\x01\x01B\t\n" +
+	"\a_heightB\x16\n" +
+	"\x14_spendable_l1_height\"\xc2\x01\n" +
 	"\x0eBitNameContent\x12\x1d\n" +
 	"\tname_hash\x18\x01 \x01(\fH\x00R\bnameHash\x12F\n" +
 	"\vreservation\x18\x02 \x01(\v2\".web.v1.BitNameContent.ReservationH\x00R\vreservation\x1aA\n" +

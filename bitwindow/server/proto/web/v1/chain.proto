@@ -69,6 +69,10 @@ message Utxo {
   // Set for a BitNames output that holds a name or a reservation. Only a
   // BitNames transaction with that data can spend it.
   BitNameContent bitname = 13;
+  // Set for a Thunder or BitNames deposit output whose L1 block the server
+  // knows: the deposit height plus the deposit maturity. The sidechain lets
+  // the next block spend the output at an L1 tip of this height or more.
+  optional uint32 spendable_l1_height = 14;
 }
 
 // What a BitNames output holds other than value.
