@@ -234,6 +234,48 @@ describe('BitNames Home', () => {
     await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n, 1000n));
   });
 
+  async function openPostage() {
+    world.claim.mockResolvedValue(carol);
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
+    expect(await screen.findByText('dave is available')).toBeTruthy();
+    expect(screen.getByText('Postage fee')).toBeTruthy();
+    expect(screen.getByText('1 000 sats')).toBeTruthy();
+    fireEvent.click(screen.getByText('Postage fee'));
+    expect(await screen.findByText('Postage is the amount other people must pay you for sending you a message.')).toBeTruthy();
+    expect((screen.getByLabelText('Postage in sats') as HTMLInputElement).value).toBe('1000');
+    expect(screen.queryByLabelText('Close')).toBeNull();
+  }
+
+  const done = () => screen.getByText('Done', { selector: 'button' }) as HTMLButtonElement;
+
+  it('claims with the postage the user sets in the Postage fee step', async () => {
+    await openPostage();
+    fireEvent.change(screen.getByLabelText('Postage in sats'), { target: { value: '2 500' } });
+    fireEvent.click(done());
+    expect(await screen.findByText('2 500 sats')).toBeTruthy();
+    fireEvent.click(screen.getByText('Get nickname', { selector: 'button' }));
+    await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n, 2500n));
+  });
+
+  it('claims with no postage when the user empties the field', async () => {
+    await openPostage();
+    fireEvent.change(screen.getByLabelText('Postage in sats'), { target: { value: '' } });
+    fireEvent.click(done());
+    expect(await screen.findByText('dave is available')).toBeTruthy();
+    expect(screen.queryByText('1 000 sats')).toBeNull();
+    fireEvent.click(screen.getByText('Get nickname', { selector: 'button' }));
+    await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n, undefined));
+  });
+
+  it('disables Done for a postage that is not a number', async () => {
+    await openPostage();
+    fireEvent.change(screen.getByLabelText('Postage in sats'), { target: { value: '12a' } });
+    expect(done().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Postage in sats'), { target: { value: '12' } });
+    expect(done().disabled).toBe(false);
+  });
+
   it('shows a free name with a green check', async () => {
     render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });

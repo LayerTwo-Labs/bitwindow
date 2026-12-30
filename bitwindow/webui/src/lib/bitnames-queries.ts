@@ -163,16 +163,16 @@ function useRefresh() {
   return () => queryClient.invalidateQueries({ queryKey: bitnamesKey() });
 }
 
-/** Signs and sends a claim of a name. Gives the claim. */
+/** Signs and sends a claim of a name that sets postage `postageSats`, or none when unset. Gives the claim. */
 export function useClaimName() {
   const wallet = useBitNamesWallet();
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: (name: string) => {
+    mutationFn: ({ name, postageSats }: { name: string; postageSats: bigint | undefined }) => {
       if (!wallet) {
         throw new Error('the wallet is not connected');
       }
-      return wallet.claim(name, bitnamesFeeSats, DEFAULT_POSTAGE_SATS);
+      return wallet.claim(name, bitnamesFeeSats, postageSats);
     },
     onSuccess: refresh,
   });
