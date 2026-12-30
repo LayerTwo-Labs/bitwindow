@@ -41,7 +41,7 @@ import { type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletm
 import { useAppRouter, useSamePageScroll } from '@/lib/app-router';
 import { ChainPickerContext } from '@/lib/chain-picker';
 import { useTrackHistory } from '@/lib/history-depth';
-import { pageInMode, publicMode, type WalletAction, walletActionInMode } from '@/lib/mode';
+import { publicMode, routeInMode, type WalletAction, walletActionInMode } from '@/lib/mode';
 import {
   coversWindow,
   morePath,
@@ -128,8 +128,9 @@ function PublicShell({ children }: { children: ReactNode }) {
   const session = usePublicSession();
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const path = usePathname();
+  const chainName = useSearchParams().get('name') ?? '';
   const router = useAppRouter();
-  const shown = pageInMode(path);
+  const shown = routeInMode(path, chainName);
   useEffect(() => {
     if (!shown) {
       router.replace('/');

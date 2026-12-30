@@ -1,5 +1,6 @@
 import { type BitNameRegistration, BitNameRegistrationState } from '@/gen/web/v1/bitnames_pb';
 import { paymentsPeer } from '@/lib/bitnames-chat';
+import { publicChains, type WebSidechain } from '@/lib/mode';
 import type { BitNamesActivity } from '@/lib/wallet-activity';
 
 /** BitNames sidechain blocks before a reservation can register. */
@@ -132,9 +133,21 @@ export function closeGettingStartedCard(store: CardFlagStore, card: GettingStart
   store.setItem(closedKey(card), '1');
 }
 
-/** The Getting started cards that Home shows: none when the user has a nickname, else the cards the user did not close. */
-export function shownGettingStartedCards(store: CardFlagStore, hasNickname: boolean): GettingStartedCard[] {
-  return hasNickname ? [] : gettingStartedCards.filter((card) => store.getItem(closedKey(card)) !== '1');
+const cardChains: Record<GettingStartedCard, WebSidechain | null> = { nickname: 'bitnames', deposit: 'thunder', recovery: null };
+
+/** The Getting started cards that Home shows: none when the user has a nickname, else the cards of chains that the user did not close. */
+export function shownGettingStartedCards(
+  store: CardFlagStore,
+  hasNickname: boolean,
+  chains: ReadonlySet<WebSidechain> = publicChains,
+): GettingStartedCard[] {
+  if (hasNickname) {
+    return [];
+  }
+  return gettingStartedCards.filter((card) => {
+    const chain = cardChains[card];
+    return (chain === null || chains.has(chain)) && store.getItem(closedKey(card)) !== '1';
+  });
 }
 
 /** A page of the BitNames chain. */

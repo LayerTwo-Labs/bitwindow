@@ -105,6 +105,12 @@ describe('Getting started cards', () => {
     closeGettingStartedCard(store, 'recovery');
     expect(shownGettingStartedCards(store, false)).toEqual([]);
   });
+
+  it('leaves out the cards of a hidden chain', () => {
+    const store = memoryStore();
+    expect(shownGettingStartedCards(store, false, new Set(['thunder']))).toEqual(['deposit', 'recovery']);
+    expect(shownGettingStartedCards(store, false, new Set())).toEqual(['recovery']);
+  });
 });
 
 describe('BitNames paths', () => {

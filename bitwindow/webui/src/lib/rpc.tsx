@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { gatewayUrl, publicMode } from '@/lib/mode';
+import { gatewayUrl, publicMode, sidechainShown } from '@/lib/mode';
 import { notifications } from '@/lib/notifications';
 import { keys } from '@/lib/queries';
 import { logout } from '@/lib/session';
@@ -37,10 +37,12 @@ function buildPublic(): { session: PublicSession; transports: Transports } {
       removeItem: (key) => window.localStorage.removeItem(key),
     },
   });
-  watchAutoReveal(session, {
-    revealed: () => notifications.add({ title: 'Ballot revealed automatically', content: '', kind: 'success' }),
-    failed: (err) => notifications.add({ title: err.message, content: '', kind: 'error' }),
-  });
+  if (sidechainShown('truthcoin')) {
+    watchAutoReveal(session, {
+      revealed: () => notifications.add({ title: 'Ballot revealed automatically', content: '', kind: 'success' }),
+      failed: (err) => notifications.add({ title: err.message, content: '', kind: 'error' }),
+    });
+  }
   const node = publicNodeTransport({
     wallet: browserNodeTransport(session),
     local: browserNodeProcedures,

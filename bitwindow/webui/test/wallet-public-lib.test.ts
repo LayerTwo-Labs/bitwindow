@@ -14,11 +14,12 @@ import { GetSyncStatusResponseSchema, OrchestratorService, SidechainType } from 
 import { NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_pb';
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
+import type { WebSidechain } from '@/lib/mode';
 import { keys } from '@/lib/queries';
 import { refreshOnSession } from '@/lib/rpc';
 import { InsufficientFunds, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/lib/wallet/browser-node';
-import { orderCoins } from '@/lib/wallet/browser-wallet';
+import { orderCoins, watchedBranches } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import { PublicSession, passkeyStep, walletNetwork } from '@/lib/wallet/public-session';
@@ -670,6 +671,33 @@ describe('serverBinaries', () => {
     expect(thunder).toMatchObject({ name: 'thunder', slot: 9, displayName: 'Thunder', connected: true });
     expect(serverBinaries(sync, titles, new Map([['thunder', 'down']]))[2]).toMatchObject({ connected: false, connectionError: 'down' });
     expect(serverBinaries(sync, new Map(), new Map())).toHaveLength(2);
+  });
+
+  it('lists only the sidechains of the build', () => {
+    const sync = create(GetSyncStatusResponseSchema, { mainchain: { blocks: 10 } });
+    const titles = new Map([
+      [2, 'BitNames'],
+      [9, 'Thunder'],
+      [13, 'Truthcoin'],
+    ]);
+    const names = (chains: ReadonlySet<WebSidechain>) => serverBinaries(sync, titles, new Map(), chains).map((b) => b.name);
+    expect(names(new Set(['thunder']))).toEqual(['bitcoind', 'enforcer', 'thunder']);
+    expect(names(new Set(['thunder', 'truthcoin', 'coinshift', 'bitnames']))).toEqual(['bitcoind', 'enforcer', 'bitnames', 'thunder', 'truthcoin']);
+  });
+});
+
+describe('watchedBranches', () => {
+  it('watches L1 and only the sidechains of the build', () => {
+    expect(watchedBranches(new Set(['thunder']))).toEqual(['receive', 'change', 'thunder']);
+    expect(watchedBranches(new Set())).toEqual(['receive', 'change']);
+    expect(watchedBranches(new Set(['thunder', 'truthcoin', 'coinshift', 'bitnames']))).toEqual([
+      'receive',
+      'change',
+      'thunder',
+      'truthcoin',
+      'coinshift',
+      'bitnames',
+    ]);
   });
 });
 

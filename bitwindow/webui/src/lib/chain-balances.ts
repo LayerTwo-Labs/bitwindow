@@ -3,6 +3,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { addBalances } from '@/lib/balance';
+import { sidechainShown } from '@/lib/mode';
 import { keys, useBinaries, useNetwork, useSlots, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, railChains, railFilter, sidechainsOnNetwork } from '@/lib/sidechains';
@@ -43,8 +44,9 @@ export function useChainBalances(): ChainBalances {
       };
     }),
   });
-  const sidechains = new Map<string, WalletBalance | undefined>([['thunder', thunder.data]]);
-  let settled = l1.data !== undefined && (thunder.data !== undefined || thunder.error !== null);
+  const thunderShown = sidechainShown('thunder');
+  const sidechains = new Map<string, WalletBalance | undefined>(thunderShown ? [['thunder', thunder.data]] : []);
+  let settled = l1.data !== undefined && (!thunderShown || thunder.data !== undefined || thunder.error !== null);
   others.forEach((name, i) => {
     const r = results[i];
     sidechains.set(name, r.data ? { confirmedSats: r.data.confirmedSats, pendingSats: r.data.pendingSats, maturingSats: 0n } : undefined);
