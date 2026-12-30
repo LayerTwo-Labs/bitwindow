@@ -143,6 +143,11 @@ export function l1Addresses(view: Uint8Array, change: boolean, start: number, co
   return wasm.l1Addresses(view, change, start, count);
 }
 
+/** The address of an L1 output script on `network`, unset for OP_RETURN, and its btcd script type, such as `nulldata`. */
+export function l1OutputScript(scriptPubkey: Uint8Array, network: WalletNetwork): { address?: string; scriptType: string } {
+  return wasm.l1OutputScript(scriptPubkey, network);
+}
+
 /** Unsigned send of `data` in one OP_RETURN, with change last at change address `changeIndex`. */
 export function buildL1Data(view: Uint8Array, utxos: L1Utxo[], data: Uint8Array, fee: L1Fee, changeIndex: number): L1Built {
   return withFunds(() => wasm.buildL1Data(view, utxos, data, fee, changeIndex));

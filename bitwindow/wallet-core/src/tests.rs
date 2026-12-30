@@ -97,6 +97,19 @@ fn l1_addresses_hold_scripts() -> anyhow::Result<()> {
 }
 
 #[test]
+fn output_script_names_address_and_type() -> anyhow::Result<()> {
+    let signet = account(Network::Signet);
+    let address = signet.address(false, 3)?;
+    let paid = l1::output_script(Network::Signet, address.script_pubkey().as_bytes());
+    anyhow::ensure!(paid.address.as_deref() == Some("tb1qynpgs6wap6h9uvy7j0xlesew2w82qn038zm5km"));
+    anyhow::ensure!(paid.script_type == "witness_v0_keyhash");
+    let data = l1::output_script(Network::Signet, &[0x6a, 0x02, 0x68, 0x69]);
+    anyhow::ensure!(data.address.is_none());
+    anyhow::ensure!(data.script_type == "nulldata");
+    Ok(())
+}
+
+#[test]
 fn wallet_view_round_trip() -> anyhow::Result<()> {
     let view = view(Network::Signet);
     let decoded = WalletView::decode(view.encode_to_vec().as_slice())?;

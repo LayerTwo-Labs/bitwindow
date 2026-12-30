@@ -36,6 +36,7 @@ import {
 import { shortId } from '@/lib/format';
 import { useClient } from '@/lib/rpc';
 import { fieldBytes, type ParsedTransaction, parseTransactionHex, TxParseError } from '@/lib/tx-bytes';
+import { opReturnText } from '@/lib/tx-diagram';
 import { useMoney } from '@/lib/unit';
 
 type Step =
@@ -91,6 +92,7 @@ export function TransactionPanel({
       <Panel title={`Output ${output.index}`} onClose={onClose} onBack={pop}>
         <BigValue value={coin(output.valueSats)} />
         {output.address && copyRow('Address', output.address)}
+        {output.scriptType === 'nulldata' && copyRow('OP_RETURN', opReturnText(output.scriptPubkeyHex))}
         {output.isMine && <ValueRow label="Owner" value={output.isChange ? 'Your change' : 'Your wallet'} />}
         <ValueRow label="Type" value={output.scriptType} />
       </Panel>
@@ -128,7 +130,7 @@ export function TransactionPanel({
           <Row
             key={output.index}
             icon="arrowUp"
-            title={output.address ? middleEllipsis(output.address, 8) : 'Unknown'}
+            title={outputTitle(output)}
             subtitle={[output.isMine ? (output.isChange ? 'Your change' : 'Your wallet') : null, output.scriptType]
               .filter(Boolean)
               .join(' · ')}
@@ -187,6 +189,13 @@ export function TransactionPanel({
       )}
     </Panel>
   );
+}
+
+function outputTitle(output: TransactionOutput): string {
+  if (output.address) {
+    return middleEllipsis(output.address, 8);
+  }
+  return output.scriptType === 'nulldata' ? `OP_RETURN: ${opReturnText(output.scriptPubkeyHex)}` : 'Unknown';
 }
 
 function copyRowShort(label: string, value: string) {
