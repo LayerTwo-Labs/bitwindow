@@ -317,30 +317,29 @@ func (c *Client) SetSeedFromMnemonic(ctx context.Context, mnemonic string) error
 // Encryption / Signing
 // ---------------------------------------------------------------------------
 
-// GetNewEncryptionKey generates a new encryption keypair and returns the public key.
-func (c *Client) GetNewEncryptionKey(ctx context.Context) (string, error) {
-	return unmarshal[string](c, ctx, "get_new_encryption_key", nil)
+// GetNewXpubkey returns a new xpubkey of the wallet.
+func (c *Client) GetNewXpubkey(ctx context.Context) (string, error) {
+	return unmarshal[string](c, ctx, "get_new_xpubkey", nil)
 }
 
-// GetNewVerifyingKey generates a new signing keypair and returns the verifying key.
-func (c *Client) GetNewVerifyingKey(ctx context.Context) (string, error) {
-	return unmarshal[string](c, ctx, "get_new_verifying_key", nil)
+// EncryptMsg encrypts a message to a public key ("bn-cpk1…").
+func (c *Client) EncryptMsg(ctx context.Context, pubkey, msg string) (string, error) {
+	return unmarshal[string](c, ctx, "encrypt_msg", []interface{}{pubkey, msg})
 }
 
-// EncryptMsg encrypts a message to the given encryption public key.
-func (c *Client) EncryptMsg(ctx context.Context, encryptionPubkey, msg string) (string, error) {
-	return unmarshal[string](c, ctx, "encrypt_msg", []interface{}{encryptionPubkey, msg})
+// DecryptMsg decrypts a hex ciphertext with the secret key of a public key, and returns hex.
+func (c *Client) DecryptMsg(ctx context.Context, pubkey, ciphertext string) (string, error) {
+	return unmarshal[string](c, ctx, "decrypt_msg", []interface{}{pubkey, ciphertext})
 }
 
-// DecryptMsg decrypts a ciphertext with the given encryption public key.
-// Returns the hex-encoded plaintext (caller must decode if needed).
-func (c *Client) DecryptMsg(ctx context.Context, encryptionPubkey, ciphertext string) (string, error) {
-	return unmarshal[string](c, ctx, "decrypt_msg", []interface{}{encryptionPubkey, ciphertext, true})
+// SignArbitraryMsg signs a message with the secret key of a public key.
+func (c *Client) SignArbitraryMsg(ctx context.Context, msg, pubkey string) (string, error) {
+	return unmarshal[string](c, ctx, "sign_arbitrary_msg", []interface{}{pubkey, msg})
 }
 
-// SignArbitraryMsg signs a message with the specified verifying key.
-func (c *Client) SignArbitraryMsg(ctx context.Context, msg, verifyingKey string) (string, error) {
-	return unmarshal[string](c, ctx, "sign_arbitrary_msg", []interface{}{verifyingKey, msg})
+// VerifySignature checks a signature of an arbitrary message.
+func (c *Client) VerifySignature(ctx context.Context, msg, signature, pubkey string) (bool, error) {
+	return unmarshal[bool](c, ctx, "verify_signature", []interface{}{signature, pubkey, "arbitrary", msg})
 }
 
 // SignArbitraryMsgAsAddr signs a message with the secret key for the given address.

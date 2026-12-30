@@ -71,10 +71,10 @@ class ChatProvider extends ChangeNotifier {
     return message.isOutgoing
         ? (message.senderBitname != null
               ? message.senderBitname == identity.hash
-              : message.senderPubkey == identity.details.encryptionPubkey)
+              : message.senderPubkey == identity.details.xpubkey)
         : (message.recipientBitname != null
               ? message.recipientBitname == identity.hash
-              : message.recipientPubkey == identity.details.encryptionPubkey);
+              : message.recipientPubkey == identity.details.xpubkey);
   }
 
   /// The newest message between the selected identity and [contact].
@@ -373,7 +373,7 @@ class ChatProvider extends ChangeNotifier {
       await bitnamesRPC.reserveBitName(plaintextName);
 
       // Get encryption key for paymail
-      final encryptionPubkey = await bitnamesRPC.getNewEncryptionKey();
+      final xpubkey = await bitnamesRPC.getNewXpubkey();
 
       // Retry register until reservation is mined (stay in "Reserving" state)
       String? txid;
@@ -383,7 +383,7 @@ class ChatProvider extends ChangeNotifier {
         try {
           txid = await bitnamesRPC.registerBitName(
             plaintextName,
-            BitNameData(encryptionPubkey: encryptionPubkey, paymailFeeSats: 1000),
+            BitNameData(xpubkey: xpubkey, paymailFeeSats: 1000),
           );
         } catch (e) {
           final errorStr = e.toString().toLowerCase();
@@ -551,7 +551,7 @@ class ChatProvider extends ChangeNotifier {
 
   /// Add contact directly from a BitnameEntry (no lookup needed)
   Future<void> addContactFromEntry(BitnameEntry entry, {String? plaintextName}) async {
-    if (entry.details.encryptionPubkey == null) {
+    if (entry.details.xpubkey == null) {
       _error = 'BitName has no encryption key';
       notifyListeners();
       return;
@@ -574,7 +574,7 @@ class ChatProvider extends ChangeNotifier {
       // A listing row carries no name when the chain never saw the plaintext.
       // The name the caller matched, then the names this wallet holds, answer it.
       plaintextName: entry.plaintextName ?? plaintextName ?? knownPlaintextName(entry.hash),
-      encryptionPubkey: entry.details.encryptionPubkey!,
+      encryptionPubkey: entry.details.xpubkey!,
       address: address,
       paymailFeeSats: entry.details.paymailFeeSats,
       isManual: true,
@@ -628,7 +628,7 @@ class ChatProvider extends ChangeNotifier {
     if (identity == null ||
         (message.recipientBitname != null
             ? message.recipientBitname != identity.hash
-            : message.recipientPubkey != identity.details.encryptionPubkey)) {
+            : message.recipientPubkey != identity.details.xpubkey)) {
       return false;
     }
     return _withContact(message, contact);
@@ -697,7 +697,7 @@ class ChatProvider extends ChangeNotifier {
     bool pending = false,
   }) async {
     final walletChange = _walletChange;
-    final myEncryptionPubkey = identity.details.encryptionPubkey;
+    final myEncryptionPubkey = identity.details.xpubkey;
     if (myEncryptionPubkey == null) {
       return [];
     }
@@ -751,7 +751,7 @@ class ChatProvider extends ChangeNotifier {
 
     final String plaintext;
     try {
-      plaintext = await bitnamesRPC.decryptMsg(ciphertext: ciphertext, encryptionPubkey: myEncryptionPubkey);
+      plaintext = await bitnamesRPC.decryptMsg(ciphertext: ciphertext, pubkey: myEncryptionPubkey);
     } catch (_) {
       return;
     }
@@ -784,7 +784,7 @@ class ChatProvider extends ChangeNotifier {
       if (walletChange != _walletChange) {
         return;
       }
-      if (sender?.encryptionPubkey == null) {
+      if (sender?.xpubkey == null) {
         throw const FormatException('The sender BitName has no encryption key');
       }
       messageId = memoMessage.storeId;
@@ -805,7 +805,7 @@ class ChatProvider extends ChangeNotifier {
         plaintextName:
             oldContact?.plaintextName ??
             _allBitNames.firstWhereOrNull((b) => b.hash == memoMessage.sender)?.plaintextName,
-        encryptionPubkey: sender!.encryptionPubkey!,
+        encryptionPubkey: sender!.xpubkey!,
         address: owner,
         paymailFeeSats: sender.paymailFeeSats,
         isManual: oldContact?.isManual ?? false,
@@ -852,7 +852,7 @@ class ChatProvider extends ChangeNotifier {
     }
     final quotedPostage = selectedContact.paymailFeeSats ?? defaultPostageSats;
 
-    final senderKey = identity.details.encryptionPubkey;
+    final senderKey = identity.details.xpubkey;
     if (senderKey == null) {
       _sendError = 'The selected identity has no encryption key';
       notifyListeners();
@@ -876,7 +876,7 @@ class ChatProvider extends ChangeNotifier {
       if (walletChange != _walletChange) {
         return null;
       }
-      if (recipient?.encryptionPubkey == null) {
+      if (recipient?.xpubkey == null) {
         throw const FormatException('The recipient BitName has no encryption key');
       }
       final value = recipient!.paymailFeeSats;
@@ -903,7 +903,7 @@ class ChatProvider extends ChangeNotifier {
       );
       final ciphertext = await bitnamesRPC.encryptMsg(
         msg: memoMessage.encode(),
-        encryptionPubkey: recipient.encryptionPubkey!,
+        pubkey: recipient.xpubkey!,
       );
       if (walletChange != _walletChange) {
         return null;
@@ -922,7 +922,7 @@ class ChatProvider extends ChangeNotifier {
         id: memoMessage.storeId,
         content: content,
         senderPubkey: senderKey,
-        recipientPubkey: recipient.encryptionPubkey!,
+        recipientPubkey: recipient.xpubkey!,
         senderBitname: identity.hash,
         recipientBitname: recipientHash,
         timestamp: DateTime.now(),
@@ -940,7 +940,7 @@ class ChatProvider extends ChangeNotifier {
       final contactIndex = _contacts.indexWhere((c) => c.id == selectedContact.id);
       if (contactIndex >= 0) {
         final contact = _contacts[contactIndex].copyWith(
-          encryptionPubkey: recipient.encryptionPubkey,
+          encryptionPubkey: recipient.xpubkey,
           address: address,
           paymailFeeSats: value,
         );
@@ -999,7 +999,7 @@ class ChatProvider extends ChangeNotifier {
           !m.isOutgoing &&
           (m.recipientBitname != null
               ? m.recipientBitname == identity.hash
-              : m.recipientPubkey == identity.details.encryptionPubkey) &&
+              : m.recipientPubkey == identity.details.xpubkey) &&
           !stillPending.contains(m.txid ?? m.id),
     );
     if (_messages.length != before) {
@@ -1047,7 +1047,7 @@ class ChatProvider extends ChangeNotifier {
     try {
       final hash = BitnamesMessage.nameHash(nameOrHash);
       final data = await bitnamesRPC.getBitNameData(hash);
-      if (data == null || data.encryptionPubkey == null) {
+      if (data == null || data.xpubkey == null) {
         return null;
       }
 
@@ -1063,7 +1063,7 @@ class ChatProvider extends ChangeNotifier {
         id: hash,
         name: hash,
         plaintextName: typed ?? knownPlaintextName(hash),
-        encryptionPubkey: data.encryptionPubkey!,
+        encryptionPubkey: data.xpubkey!,
         address: address,
         paymailFeeSats: data.paymailFeeSats,
         isManual: true,

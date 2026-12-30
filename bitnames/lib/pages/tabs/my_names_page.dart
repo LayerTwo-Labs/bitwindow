@@ -13,8 +13,8 @@ import 'package:sidechain_core/utils/data_server_address.dart';
 import 'package:thirds/blake3.dart';
 
 @RoutePage()
-class BitnamesTabPage extends StatelessWidget {
-  const BitnamesTabPage({super.key});
+class MyNamesTabPage extends StatelessWidget {
+  const MyNamesTabPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +46,7 @@ class BitnamesTabPage extends StatelessWidget {
                   children: [
                     Expanded(child: _YourBitnamesCard(model: model)),
                     const SizedBox(height: SailStyleValues.padding12),
-                    Expanded(child: _AllBitnamesCard(model: model)),
+                    _WalletCard(model: model),
                   ],
                 ),
               ),
@@ -82,7 +82,7 @@ class _PhoneLayout extends StatelessWidget {
             subtitle: _registerSubtitle,
             child: _RegisterForm(model: model),
           ),
-          SizedBox(height: 420, child: _AllBitnamesCard(model: model)),
+          _WalletCard(model: model),
         ],
       ),
     );
@@ -118,8 +118,8 @@ class _YourBitnamesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = SailStyleValues.phoneLayout(context);
     return SailCard(
-      title: 'Your BitNames',
-      subtitle: 'View your registered bitnames',
+      title: 'My Names',
+      subtitle: 'The names this wallet holds. Select one to see its details.',
       error: model.loadError,
       widgetHeaderEnd: SailRow(
         spacing: SailStyleValues.padding08,
@@ -143,29 +143,53 @@ class _YourBitnamesCard extends StatelessWidget {
   }
 }
 
-class _AllBitnamesCard extends StatelessWidget {
+/// The coins that pay for names and PayMail, and where to receive more.
+class _WalletCard extends StatefulWidget {
   final BitnamesViewModel model;
 
-  const _AllBitnamesCard({required this.model});
+  const _WalletCard({required this.model});
+
+  @override
+  State<_WalletCard> createState() => _WalletCardState();
+}
+
+class _WalletCardState extends State<_WalletCard> {
+  String? address;
+  String? error;
+
+  Future<void> _newAddress() async {
+    try {
+      final next = await widget.model.bitnamesRPC.getNewAddress();
+      setState(() {
+        address = next;
+        error = null;
+      });
+    } catch (e) {
+      setState(() => error = e.toString());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final provider = widget.model.provider;
+    final reservations = provider.reservations;
     return SailCard(
-      title: 'All BitNames',
-      subtitle: 'View and manage all registered bitnames',
-      error: model.loadError,
-      widgetHeaderEnd: SailRow(
-        spacing: SailStyleValues.padding08,
-        mainAxisSize: MainAxisSize.min,
+      title: 'Wallet',
+      subtitle: 'Coins pay for names and PayMail. Your names live in this wallet\'s seed.',
+      error: error,
+      widgetHeaderEnd: SailButton(label: 'Receive coins', variant: ButtonVariant.outline, onPressed: _newAddress),
+      child: SailDetailGroup(
         children: [
-          SizedBox(
-            width: 220,
-            child: SailTextField(hintText: 'Search bitnames...', controller: model.searchController),
+          SailStackedDetail(label: 'Balance', value: formatBitcoin(satoshiToBTC(provider.balanceSats))),
+          SailStackedDetail(
+            label: 'Reservations',
+            value: reservations == 0
+                ? 'None waiting'
+                : '$reservations waiting to be registered: use Register with the same name',
           ),
-          if (model.loadError != null) SailButton(label: 'Retry', onPressed: model.provider.fetch),
+          if (address != null) SailStackedDetail(label: 'Receive at', value: address!),
         ],
       ),
-      child: _BitnamesTable(model: model, entries: model.entries),
     );
   }
 }
@@ -195,8 +219,7 @@ class _BitnamesTable extends StatelessWidget {
           SailTableHeaderCell(name: 'Hash'),
           SailTableHeaderCell(name: 'Sequence ID'),
           SailTableHeaderCell(name: 'Commitment'),
-          SailTableHeaderCell(name: 'Encryption Key'),
-          SailTableHeaderCell(name: 'Signing Key'),
+          SailTableHeaderCell(name: 'Public Key'),
           SailTableHeaderCell(name: 'Paymail Fee', alignment: Alignment.centerRight),
         ],
         rowBuilder: (context, row, selected) {
@@ -206,9 +229,11 @@ class _BitnamesTable extends StatelessWidget {
             SailTableCell(value: '${entry.hash.substring(0, 10)}..', copyValue: entry.hash),
             SailTableCell(value: entry.details.seqId),
             _shortCell(entry.details.commitment, 21),
-            _shortCell(entry.details.encryptionPubkey, 16),
-            _shortCell(entry.details.signingPubkey, 16),
-            SailTableCell(value: entry.details.paymailFeeSats?.toString() ?? '-', alignment: Alignment.centerRight),
+            _shortCell(entry.details.xpubkey, 16),
+            SailTableCell(
+              value: entry.details.paymailFeeSats?.toString() ?? '-',
+              alignment: Alignment.centerRight,
+            ),
           ];
         },
         contextMenuItems: (rowId) {
@@ -386,29 +411,16 @@ class _RegisterForm extends StatelessWidget {
           errorText: model.postageError,
         ),
         _CheckboxWithHelp(
-          label: 'Private Messages',
-          message: 'People can send you a message only you can read.',
-          value: model.useEncryptionKey,
-          onChanged: model.setUseEncryptionKey,
+          label: 'Private and signed messages',
+          message: 'People can send you a message only you can read, and check that a message really comes from you.',
+          value: model.useXpubkey,
+          onChanged: model.setUseXpubkey,
         ),
-        if (model.useEncryptionKey && model.encryptionKey != null)
+        if (model.useXpubkey && model.xpubkey != null)
           SailTextField(
-            label: 'Encryption Pubkey',
-            controller: TextEditingController(text: model.encryptionKey),
-            hintText: 'Encryption Pubkey',
-            readOnly: true,
-          ),
-        _CheckboxWithHelp(
-          label: 'Signed Messages',
-          message: 'People can check that a message really comes from you.',
-          value: model.useSigningKey,
-          onChanged: model.setUseSigningKey,
-        ),
-        if (model.useSigningKey && model.signingKey != null)
-          SailTextField(
-            label: 'Signing Pubkey',
-            controller: TextEditingController(text: model.signingKey),
-            hintText: 'Signing Pubkey',
+            label: 'Public Key',
+            controller: TextEditingController(text: model.xpubkey),
+            hintText: 'Public Key',
             readOnly: true,
           ),
         if (model.registerError != null) SailText.primary13(model.registerError!, color: theme.colors.error),
@@ -504,8 +516,7 @@ List<(String, String)> bitnameFields(BitnameEntry entry, {bool grouped = false})
   if (entry.details.socketAddrV4 case final value?) ('Socket Address (IPv4)', value),
   if (entry.details.socketAddrV6 case final value?) ('Socket Address (IPv6)', value),
   if (entry.details.socketAddrHost case final value?) ('Host', value),
-  if (entry.details.encryptionPubkey case final value?) ('Encryption Public Key', value),
-  if (entry.details.signingPubkey case final value?) ('Signing Public Key', value),
+  if (entry.details.xpubkey case final value?) ('Public Key', value),
   if (entry.details.paymailFeeSats case final value?)
     ('Paymail Fee (sats)', grouped ? formatWithThousandSpacers(value) : '$value'),
 ];
@@ -682,8 +693,7 @@ class BitnamesViewModel extends BaseViewModel {
   final TextEditingController paymailFeeController = TextEditingController();
 
   // Keys
-  String? encryptionKey;
-  String? signingKey;
+  String? xpubkey;
 
   // Register state
   bool registerLoading = false;
@@ -695,8 +705,7 @@ class BitnamesViewModel extends BaseViewModel {
   BitnameEntry? detailsEntry;
 
   // New state variables
-  bool useEncryptionKey = false;
-  bool useSigningKey = false;
+  bool useXpubkey = false;
 
   // The JSON the address served, and the state of that read
   String? commitmentData;
@@ -737,20 +746,12 @@ class BitnamesViewModel extends BaseViewModel {
   }
 
   Future<void> generateKeysWithRetry() async {
-    encryptionKey = null;
-    signingKey = null;
+    xpubkey = null;
 
-    while (encryptionKey == null || signingKey == null) {
+    while (xpubkey == null) {
       try {
-        if (encryptionKey == null) {
-          encryptionKey = await bitnamesRPC.getNewEncryptionKey();
-          notifyListeners();
-        }
-
-        if (signingKey == null) {
-          signingKey = await bitnamesRPC.getNewVerifyingKey();
-          notifyListeners();
-        }
+        xpubkey = await bitnamesRPC.getNewXpubkey();
+        notifyListeners();
       } catch (e) {
         // If there's an error, wait a bit before retrying
         await Future.delayed(const Duration(milliseconds: 500));
@@ -787,12 +788,8 @@ class BitnamesViewModel extends BaseViewModel {
       if (entry.details.seqId.toLowerCase().contains(searchText)) {
         return true;
       }
-      // Search in encryption key
-      if (entry.details.encryptionPubkey?.toLowerCase().contains(searchText) ?? false) {
-        return true;
-      }
-      // Search in signing key
-      if (entry.details.signingPubkey?.toLowerCase().contains(searchText) ?? false) {
+      // Search in public key
+      if (entry.details.xpubkey?.toLowerCase().contains(searchText) ?? false) {
         return true;
       }
       // Search in paymail fee
@@ -818,13 +815,8 @@ class BitnamesViewModel extends BaseViewModel {
     return provider.entries.any((entry) => entry.hash == hash) ? 'Registered' : 'Not registered';
   }
 
-  void setUseEncryptionKey(bool value) {
-    useEncryptionKey = value;
-    notifyListeners();
-  }
-
-  void setUseSigningKey(bool value) {
-    useSigningKey = value;
+  void setUseXpubkey(bool value) {
+    useXpubkey = value;
     notifyListeners();
   }
 
@@ -903,10 +895,9 @@ class BitnamesViewModel extends BaseViewModel {
       notifyListeners();
     }
     // generateKeysWithRetry never gives up, so it runs after the button frees.
-    // The checkboxes stay off until it answers, so no stale key reaches a form.
+    // The checkbox stays off until it answers, so no stale key reaches a form.
     if (registerError == null && postageError == null) {
-      useEncryptionKey = false;
-      useSigningKey = false;
+      useXpubkey = false;
       notifyListeners();
       await generateKeysWithRetry();
     }
@@ -962,9 +953,8 @@ class BitnamesViewModel extends BaseViewModel {
         name,
         BitNameData(
           commitment: commitment,
-          encryptionPubkey: useEncryptionKey ? encryptionKey : null,
+          xpubkey: useXpubkey ? xpubkey : null,
           paymailFeeSats: paymailFeeSats,
-          signingPubkey: useSigningKey ? signingKey : null,
           socketAddrV4: ipv4,
           socketAddrV6: ipv6,
         ),
@@ -984,8 +974,7 @@ class BitnamesViewModel extends BaseViewModel {
       ipv4Controller.clear();
       ipv6Controller.clear();
       paymailFeeController.clear();
-      useEncryptionKey = false;
-      useSigningKey = false;
+      useXpubkey = false;
       commitmentData = null;
       readError = null;
     } catch (e) {

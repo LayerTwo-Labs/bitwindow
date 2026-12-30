@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bitnames/pages/tabs/reserve_register_page.dart';
+import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -37,8 +37,8 @@ class ModernBitnames extends StatelessWidget {
             ),
             ModernAction(
               icon: SailSVGAsset.messageCircle,
-              label: 'Messaging',
-              onTap: () => GetIt.I.get<ChainNavigator>().openTab(const BitnamesMessagingRoute()),
+              label: 'PayMail',
+              onTap: () => GetIt.I.get<ChainNavigator>().openTab(const PaymailTabRoute()),
             ),
           ],
         ),
@@ -220,36 +220,18 @@ class BitnameFormPanel extends StatelessWidget {
       const SizedBox(height: 4),
       ModernRow(
         icon: SailSVGAsset.shield,
-        title: 'Private Messages',
-        subtitle: 'Encryption key of this wallet',
-        trailing: ModernAmount(model.useEncryptionKey ? 'On' : 'Off', '', chevron: true),
+        title: 'Private and Signed Messages',
+        subtitle: 'Public key of this wallet',
+        trailing: ModernAmount(model.useXpubkey ? 'On' : 'Off', '', chevron: true),
         onTap: () async => ModernPanelStack.of(context).push(
           (_) => PublishKeyPanel(
-            title: 'Private Messages',
+            title: 'Private and Signed Messages',
             icon: SailSVGAsset.shield,
-            help: 'People can send you a message only you can read.',
-            value: model.useEncryptionKey,
-            onChanged: model.setUseEncryptionKey,
-            keyLabel: 'Encryption Pubkey',
-            pubkey: model.encryptionKey,
-            close: close,
-          ),
-        ),
-      ),
-      ModernRow(
-        icon: SailSVGAsset.badgeCheck,
-        title: 'Signed Messages',
-        subtitle: 'Signing key of this wallet',
-        trailing: ModernAmount(model.useSigningKey ? 'On' : 'Off', '', chevron: true),
-        onTap: () async => ModernPanelStack.of(context).push(
-          (_) => PublishKeyPanel(
-            title: 'Signed Messages',
-            icon: SailSVGAsset.badgeCheck,
-            help: 'People can check that a message really comes from you.',
-            value: model.useSigningKey,
-            onChanged: model.setUseSigningKey,
-            keyLabel: 'Signing Pubkey',
-            pubkey: model.signingKey,
+            help: 'People can send you a message only you can read, and check that a message really comes from you.',
+            value: model.useXpubkey,
+            onChanged: model.setUseXpubkey,
+            keyLabel: 'Public Key',
+            pubkey: model.xpubkey,
             close: close,
           ),
         ),

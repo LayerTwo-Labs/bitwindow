@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:bitnames/pages/tabs/reserve_register_page.dart';
+import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

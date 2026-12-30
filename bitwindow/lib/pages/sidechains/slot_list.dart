@@ -13,9 +13,28 @@ const double _rowHeight = 22;
 const double _numberWidth = 36;
 
 /// The slot number of a row, such as "9:".
-Widget _number(int slot, Color? color) => SizedBox(
+Widget _number(int slot, Color? color, {bool bold = false}) => SizedBox(
   width: _numberWidth,
-  child: SailText.primary12('$slot:', monospace: true, color: color),
+  child: bold ? _selectedText('$slot:') : SailText.primary12('$slot:', monospace: true, color: color),
+);
+
+/// The weight of the selected row; the monospace font hardly shows a lighter bold.
+const selectedSlotWeight = FontWeight.w800;
+
+Widget _selectedText(String text) => Builder(
+  builder: (context) {
+    final theme = SailTheme.of(context);
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: SailStyleValues.twelve.copyWith(
+        color: theme.colors.text,
+        fontWeight: selectedSlotWeight,
+        fontFamily: theme.chrome.textFamily(monospace: true),
+      ),
+    );
+  },
 );
 
 /// Every sidechain slot, one row each: number, name and escrow balance.
@@ -174,9 +193,10 @@ class _SlotListRowState extends State<_SlotListRow> {
           onLongPressStart: (details) => _showMenu(details.globalPosition),
           child: Container(
             key: ValueKey('slot_row_$slot'),
-            color: widget.selected
+            // A chain row keeps its colour when selected, and shows the selection in bold.
+            color: widget.selected && shade == null
                 ? selection
-                : hovered
+                : hovered && !widget.selected
                 ? Color.alphaBlend(selection.withValues(alpha: 0.5), shade ?? const Color(0x00000000))
                 : shade,
             padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
@@ -194,11 +214,21 @@ class _SlotListRowState extends State<_SlotListRow> {
                           ),
                         ),
                 ),
-                _number(slot, null),
-                Expanded(child: SailText.primary12(title, monospace: true, maxLines: 1)),
+                _number(slot, null, bold: widget.selected),
+                Expanded(
+                  child: widget.selected
+                      ? _selectedText(title)
+                      : SailText.primary12(title, monospace: true, maxLines: 1),
+                ),
                 if (button != null) ...[const SizedBox(width: SailStyleValues.padding08), button],
                 const SizedBox(width: SailStyleValues.padding08),
-                SailText.primary12(widget.formatter.formatSats(overview.info.balanceSatoshi.toInt()), monospace: true),
+                if (widget.selected)
+                  _selectedText(widget.formatter.formatSats(overview.info.balanceSatoshi.toInt()))
+                else
+                  SailText.primary12(
+                    widget.formatter.formatSats(overview.info.balanceSatoshi.toInt()),
+                    monospace: true,
+                  ),
               ],
             ),
           ),

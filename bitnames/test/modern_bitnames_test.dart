@@ -1,4 +1,4 @@
-import 'package:bitnames/pages/tabs/reserve_register_page.dart';
+import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitnames/widgets/modern_bitnames.dart';
 import 'package:flutter/widgets.dart';
@@ -21,7 +21,7 @@ BitnameEntry _name(String name, {int? postage, String? commitment, String? seqId
     seqId: seqId ?? '7',
     commitment: commitment,
     socketAddrV4: commitment == null ? null : '203.0.113.7:6002',
-    encryptionPubkey: commitment == null ? null : 'enc1${'q' * 58}',
+    xpubkey: commitment == null ? null : 'xpub${'q' * 58}',
     paymailFeeSats: postage,
   ),
 );
@@ -58,10 +58,7 @@ class _RPC extends MockBitnamesRPC {
   Future<List<SidechainUTXO>> listUTXOs() async => [_coin(_alice), _coin(_shop)];
 
   @override
-  Future<String> getNewEncryptionKey() async => 'enc1${'w' * 58}';
-
-  @override
-  Future<String> getNewVerifyingKey() async => 'ver1${'z' * 58}';
+  Future<String> getNewXpubkey() async => 'xpub${'w' * 58}';
 
   @override
   Future<String> reserveBitName(String name) async {
@@ -123,7 +120,7 @@ void main() {
   }) async {
     provider = BitnamesProvider();
     GetIt.I.registerSingleton<BitnamesProvider>(provider);
-    await pumpModern(tester, const BitnamesTabPage(), size: size, phone: phone, dark: dark, shell: true);
+    await pumpModern(tester, const MyNamesTabPage(), size: size, phone: phone, dark: dark, shell: true);
     await tester.pumpAndSettle();
   }
 
@@ -153,9 +150,9 @@ void main() {
 
     await tap(
       tester,
-      find.descendant(of: find.widgetWithText(ModernAction, 'Messaging'), matching: find.byType(SailTappable)),
+      find.descendant(of: find.widgetWithText(ModernAction, 'PayMail'), matching: find.byType(SailTappable)),
     );
-    expect(navigator.tabs, ['BitnamesMessagingRoute']);
+    expect(navigator.tabs, ['PaymailTabRoute']);
   });
 
   testWidgets('one search filters both lists', (tester) async {
@@ -235,8 +232,7 @@ void main() {
     expect(data!.commitment, '9f86${'0' * 56}0a08');
     expect(data.socketAddrV4, '203.0.113.7:6002');
     expect(data.paymailFeeSats, 200);
-    expect(data.encryptionPubkey, 'enc1${'w' * 58}');
-    expect(data.signingPubkey, isNull);
+    expect(data.xpubkey, 'xpub${'w' * 58}');
     expect(find.text('On'), findsNothing);
     await tester.pump(const Duration(seconds: 10));
   });

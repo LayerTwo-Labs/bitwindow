@@ -823,7 +823,7 @@ class AddContactViewModel extends BaseViewModel {
 
   /// Adds [entry], and returns the problem when a chat with it is not possible.
   Future<String?> add(BitnameEntry entry) async {
-    if (entry.details.encryptionPubkey == null) {
+    if (entry.details.xpubkey == null) {
       return 'This BitName has no encryption key set - cannot chat';
     }
     setBusy(true);

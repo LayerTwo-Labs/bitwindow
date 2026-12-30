@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bitnames.pb.dart" as bitnamesv1bitnames;
 
 abstract final class BitnamesService {
@@ -226,20 +227,12 @@ abstract final class BitnamesService {
     bitnamesv1bitnames.ReserveBitNameResponse.new,
   );
 
-  /// Get a new encryption key.
-  static const getNewEncryptionKey = connect.Spec(
-    '/$name/GetNewEncryptionKey',
+  /// Get a new xpubkey, the one key of a BitName that encrypts and signs.
+  static const getNewXpubkey = connect.Spec(
+    '/$name/GetNewXpubkey',
     connect.StreamType.unary,
-    bitnamesv1bitnames.GetNewEncryptionKeyRequest.new,
-    bitnamesv1bitnames.GetNewEncryptionKeyResponse.new,
-  );
-
-  /// Get a new verifying key.
-  static const getNewVerifyingKey = connect.Spec(
-    '/$name/GetNewVerifyingKey',
-    connect.StreamType.unary,
-    bitnamesv1bitnames.GetNewVerifyingKeyRequest.new,
-    bitnamesv1bitnames.GetNewVerifyingKeyResponse.new,
+    bitnamesv1bitnames.GetNewXpubkeyRequest.new,
+    bitnamesv1bitnames.GetNewXpubkeyResponse.new,
   );
 
   /// Decrypt a message.
@@ -313,6 +306,14 @@ abstract final class BitnamesService {
     connect.StreamType.unary,
     bitnamesv1bitnames.SignArbitraryMsgAsAddrRequest.new,
     bitnamesv1bitnames.SignArbitraryMsgAsAddrResponse.new,
+  );
+
+  /// Verify a signature of an arbitrary message.
+  static const verifySignature = connect.Spec(
+    '/$name/VerifySignature',
+    connect.StreamType.unary,
+    bitnamesv1bitnames.VerifySignatureRequest.new,
+    bitnamesv1bitnames.VerifySignatureResponse.new,
   );
 
   /// Get wallet addresses.

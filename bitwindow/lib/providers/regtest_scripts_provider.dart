@@ -16,6 +16,7 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/block_producer.pb.dart';
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
+import 'package:thirds/blake3.dart';
 
 /// A tab of the Regtest Scripts page.
 enum RegtestTab {
@@ -78,6 +79,11 @@ enum RegtestScript {
   activateBitNames(
     'Activate BitNames',
     'Propose and activate BitNames (slot 2), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
+    RegtestTab.bitnames,
+  ),
+  registerTwoBitNames(
+    'Register Two Names',
+    'Reserve two free names, let each reservation mature, then register them with a key and a paymail fee.',
     RegtestTab.bitnames,
   ),
   activateTruthcoin(
@@ -259,6 +265,12 @@ abstract class RegtestScriptsBackend {
   /// Calls one RPC method of the Truthcoin node.
   Future<dynamic> truthcoin(String method, [List<dynamic>? params]);
 
+  /// Calls one RPC method of the BitNames node.
+  Future<dynamic> bitnames(String method, [List<dynamic>? params]);
+
+  /// Saves the plaintext of a BitName, so every app shows it in place of its hash.
+  Future<void> rememberBitName(String name);
+
   Future<List<RegtestCoin>> coins(String walletId);
   Future<void> createDenial(String txid, int vout, int hops, int delaySeconds);
   Future<String> send(String walletId, String address, int sats);
@@ -299,6 +311,15 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   /// A side fee adds a coinbase output, so building the bundle leaves no empty utreexo root.
   static const withdrawSideFeeSats = 1000000;
   static const maturityBlocks = 50;
+
+  /// The names the BitNames script registers: the first two that are free.
+  static const bitnamesCandidates = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'grace', 'heidi'];
+
+  /// The paymail fees of the first and second name.
+  static const bitnamesFees = [1000, 5000];
+
+  /// The BitNames balance the script needs for its fees; less makes it deposit first.
+  static const bitnamesMinSats = 1000000;
   static const activationMaxBlocks = 12;
   static const bundleMaxBmms = 10;
   static const payoutMaxBlocks = 13;
@@ -404,6 +425,8 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _activate(RegtestChain.zside);
         case RegtestScript.activateBitNames:
           await _activate(RegtestChain.bitnames);
+        case RegtestScript.registerTwoBitNames:
+          await _registerTwoBitNames();
         case RegtestScript.activateTruthcoin:
           await _activate(RegtestChain.truthcoin);
         case RegtestScript.activateCoinShift:
@@ -781,6 +804,73 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
       await _sleep(const Duration(seconds: 2));
     }
   }
+
+  /// Reserves two free names, BMMs until each reservation matures, then registers them.
+  Future<void> _registerTwoBitNames() async {
+    const chain = RegtestChain.bitnames;
+    await _startChain(chain);
+
+    _check();
+    if ((await _api.balance(chain)).availableSats < bitnamesMinSats) {
+      await _deposit(chain);
+      _check();
+      await _mine(maturityBlocks);
+      _log('Mined $maturityBlocks blocks so the deposit matures');
+      await _bmmUntil(chain, (b) => b.availableSats >= bitnamesMinSats, 'make the deposit spendable');
+    }
+
+    final taken = await _bitNameHashes();
+    final names = bitnamesCandidates.where((n) => !taken.contains(_bitNameHash(n))).take(2).toList();
+    if (names.length < 2) {
+      throw Exception('every test name is already registered');
+    }
+    final (first, second) = (names[0], names[1]);
+
+    // A reservation can be registered once it is a block old.
+    _check();
+    await _reserve(first);
+    await _bmm(chain);
+    _check();
+    await _reserve(second);
+    await _bmm(chain);
+    _check();
+    await _register(first, bitnamesFees[0]);
+    await _bmm(chain);
+    _check();
+    await _register(second, bitnamesFees[1]);
+    await _bmm(chain);
+
+    final registered = await _bitNameHashes();
+    for (final name in names) {
+      if (!registered.contains(_bitNameHash(name))) {
+        throw Exception('$name is not registered');
+      }
+    }
+    _log('$first and $second are registered');
+  }
+
+  Future<void> _reserve(String name) async {
+    final txid = await _api.bitnames('reserve_bitname', [name]);
+    await _api.rememberBitName(name);
+    _log('Reserved $name ($txid)');
+  }
+
+  Future<void> _register(String name, int feeSats) async {
+    final xpubkey = await _api.bitnames('get_new_xpubkey');
+    final txid = await _api.bitnames('register_bitname', [
+      name,
+      {'xpubkey': xpubkey, 'paymail_fee_sats': feeSats},
+    ]);
+    _log('Registered $name with a paymail fee of $feeSats sats ($txid)');
+  }
+
+  /// The hashes of every registered BitName.
+  Future<Set<String>> _bitNameHashes() async {
+    final list = await _api.bitnames('bitnames') as List<dynamic>;
+    return {for (final entry in list) ((entry as List<dynamic>)[0] as String).toLowerCase()};
+  }
+
+  String _bitNameHash(String name) => blake3Hex(utf8.encode(name)).toLowerCase();
 
   /// Starts the node, activates its slot and mines its first block.
   Future<void> _startChain(RegtestChain chain) async {
@@ -1548,4 +1638,11 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
   @override
   Future<dynamic> truthcoin(String method, [List<dynamic>? params]) =>
       GetIt.I.get<TruthcoinRPC>().callRAW(method, params);
+
+  @override
+  Future<dynamic> bitnames(String method, [List<dynamic>? params]) =>
+      GetIt.I.get<BitnamesRPC>().callRAW(method, params);
+
+  @override
+  Future<void> rememberBitName(String name) => HashNameMappingSetting().saveMapping(name);
 }

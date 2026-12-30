@@ -64,7 +64,7 @@ class _ChatRPC extends MockBitnamesRPC {
     } while (!isEd25519Point(publicKey));
     final key = bytesToBech32('bn-svk', publicKey, Bech32Variant.bech32m);
     final address = BitnamesMessage.addressForKey(key);
-    names[hash] = BitNameData(encryptionPubkey: encryptionKey ?? 'encryption-$name', paymailFeeSats: 1500);
+    names[hash] = BitNameData(xpubkey: encryptionKey ?? 'encryption-$name', paymailFeeSats: 1500);
     owners[hash] = address;
     keys[address] = publicKey;
     return BitnameEntry(
@@ -72,7 +72,7 @@ class _ChatRPC extends MockBitnamesRPC {
       plaintextName: name,
       details: BitnameDetails(
         seqId: '$seed',
-        encryptionPubkey: names[hash]!.encryptionPubkey,
+        xpubkey: names[hash]!.xpubkey,
         paymailFeeSats: names[hash]!.paymailFeeSats,
       ),
     );
@@ -111,18 +111,18 @@ class _ChatRPC extends MockBitnamesRPC {
   }
 
   @override
-  Future<String> encryptMsg({required String msg, required String encryptionPubkey}) async {
+  Future<String> encryptMsg({required String msg, required String pubkey}) async {
     await encryptWait?.future;
-    final ciphertext = hexEncode(utf8.encode('${ciphertexts.length}:$encryptionPubkey'));
-    ciphertexts[ciphertext] = (encryptionPubkey, msg);
+    final ciphertext = hexEncode(utf8.encode('${ciphertexts.length}:$pubkey'));
+    ciphertexts[ciphertext] = (pubkey, msg);
     return ciphertext;
   }
 
   @override
-  Future<String> decryptMsg({required String ciphertext, required String encryptionPubkey}) async {
+  Future<String> decryptMsg({required String ciphertext, required String pubkey}) async {
     await decryptWait?.future;
     final stored = ciphertexts[ciphertext];
-    if (stored == null || stored.$1 != encryptionPubkey) {
+    if (stored == null || stored.$1 != pubkey) {
       throw const FormatException('The key cannot decrypt this memo');
     }
     return stored.$2;
@@ -157,7 +157,7 @@ class _ChatRPC extends MockBitnamesRPC {
   }
 
   Future<Map<String, dynamic>> output(String text, BitnameEntry recipient, {bool hexMemo = false}) async {
-    final memo = await encryptMsg(msg: text, encryptionPubkey: recipient.details.encryptionPubkey!);
+    final memo = await encryptMsg(msg: text, pubkey: recipient.details.xpubkey!);
     return {
       'address': owners[recipient.hash],
       'sender_address': 'untrusted-input-owner',
@@ -266,8 +266,8 @@ void main() {
           ChatMessage(
             id: id,
             content: 'Private $id',
-            senderPubkey: bob.details.encryptionPubkey!,
-            recipientPubkey: alice.details.encryptionPubkey!,
+            senderPubkey: bob.details.xpubkey!,
+            recipientPubkey: alice.details.xpubkey!,
             senderBitname: bob.hash,
             recipientBitname: alice.hash,
             timestamp: DateTime.utc(2026, 1, 1),
@@ -282,7 +282,7 @@ void main() {
           ChatContact(
             id: alice.hash,
             name: 'Alice',
-            encryptionPubkey: alice.details.encryptionPubkey!,
+            encryptionPubkey: alice.details.xpubkey!,
             address: rpc.owners[alice.hash]!,
             paymailFeeSats: alice.details.paymailFeeSats,
             isManual: true,
@@ -425,7 +425,7 @@ void main() {
       model.selectIdentity(bob);
       model.selectContact(provider.contacts.single);
       rpc.online = true;
-      rpc.names[alice.hash] = BitNameData(encryptionPubkey: alice.details.encryptionPubkey, paymailFeeSats: 2500);
+      rpc.names[alice.hash] = BitNameData(xpubkey: alice.details.xpubkey, paymailFeeSats: 2500);
       model.messageController.text = 'Private draft B';
       await model.sendMessage();
       expect(model.sendError, contains('The postage increased'));
@@ -447,7 +447,7 @@ void main() {
     GetIt.I.registerSingleton<ChatProvider>(provider);
     final model = ChatViewModel();
     try {
-      rpc.names[alice.hash] = BitNameData(encryptionPubkey: alice.details.encryptionPubkey);
+      rpc.names[alice.hash] = BitNameData(xpubkey: alice.details.xpubkey);
       model.messageController.text = 'Private draft A';
 
       await model.sendMessage();
@@ -622,7 +622,7 @@ void main() {
 
     expect(provider.error, isNull);
     expect(provider.messages.single.content, 'Hello');
-    expect(provider.messages.single.senderPubkey, alice.details.encryptionPubkey);
+    expect(provider.messages.single.senderPubkey, alice.details.xpubkey);
     expect(provider.contacts.single.id, alice.hash);
     expect(provider.contacts.single.address, rpc.owners[alice.hash]);
     provider.selectContact(provider.contacts.single);
@@ -648,8 +648,8 @@ void main() {
 
     expect(provider.error, isNull);
     expect(provider.messages.single.isPending, isFalse);
-    expect(provider.messages.single.senderPubkey, alice.details.encryptionPubkey);
-    expect(provider.contacts.single.encryptionPubkey, alice.details.encryptionPubkey);
+    expect(provider.messages.single.senderPubkey, alice.details.xpubkey);
+    expect(provider.contacts.single.encryptionPubkey, alice.details.xpubkey);
   });
 
   for (final receipt in ['pending', 'confirmed', 'stored outpoint']) {
@@ -908,7 +908,7 @@ void main() {
   });
 
   test('unsigned mail with a shared key belongs to the paid identity', () async {
-    carol = rpc.addIdentity('carol', 3, encryptionKey: bob.details.encryptionPubkey);
+    carol = rpc.addIdentity('carol', 3, encryptionKey: bob.details.xpubkey);
     rpc.settled = {'carol:0': await rpc.output('For Carol', carol)};
 
     await provider.fetchPaymail();
@@ -929,7 +929,7 @@ void main() {
   });
 
   test('unsigned mail with a shared key and owner keeps one incoming record', () async {
-    carol = rpc.addIdentity('carol', 3, encryptionKey: bob.details.encryptionPubkey);
+    carol = rpc.addIdentity('carol', 3, encryptionKey: bob.details.xpubkey);
     rpc.owners[carol.hash] = rpc.owners[bob.hash]!;
     final output = await rpc.output('Legacy text', bob);
     rpc.pending = {'shared:0': output};
@@ -965,8 +965,8 @@ void main() {
 
   for (final state in ['pending', 'confirmed']) {
     test('signed $state mail cannot pay a different recipient address', () async {
-      rpc.names[bob.hash] = BitNameData(encryptionPubkey: bob.details.encryptionPubkey, paymailFeeSats: 5000);
-      rpc.names[carol.hash] = BitNameData(encryptionPubkey: carol.details.encryptionPubkey, paymailFeeSats: 1000);
+      rpc.names[bob.hash] = BitNameData(xpubkey: bob.details.xpubkey, paymailFeeSats: 5000);
+      rpc.names[carol.hash] = BitNameData(xpubkey: carol.details.xpubkey, paymailFeeSats: 1000);
       expect(rpc.owners[bob.hash], isNot(rpc.owners[carol.hash]));
       final output = await rpc.output((await signed()).encode(), bob);
       output['address'] = rpc.owners[carol.hash];
@@ -985,8 +985,8 @@ void main() {
     });
 
     test('signed $state mail keeps the lower fee at a shared recipient address', () async {
-      rpc.names[bob.hash] = BitNameData(encryptionPubkey: bob.details.encryptionPubkey, paymailFeeSats: 5000);
-      rpc.names[carol.hash] = BitNameData(encryptionPubkey: carol.details.encryptionPubkey, paymailFeeSats: 1000);
+      rpc.names[bob.hash] = BitNameData(xpubkey: bob.details.xpubkey, paymailFeeSats: 5000);
+      rpc.names[carol.hash] = BitNameData(xpubkey: carol.details.xpubkey, paymailFeeSats: 1000);
       rpc.owners[bob.hash] = rpc.owners[carol.hash]!;
       final output = await rpc.output((await signed()).encode(), bob);
       output['content'] = {'BitcoinSats': 1000};
@@ -1028,7 +1028,7 @@ void main() {
       ChatContact(
         id: carol.hash,
         name: 'Carol',
-        encryptionPubkey: carol.details.encryptionPubkey!,
+        encryptionPubkey: carol.details.xpubkey!,
         address: rpc.owners[carol.hash]!,
       ),
     );
@@ -1038,7 +1038,7 @@ void main() {
     expect(sent.sender, bob.hash);
     expect(sent.recipient, alice.hash);
     expect(rpc.transfers.single.address, rpc.owners[alice.hash]);
-    expect(provider.messages.single.senderPubkey, bob.details.encryptionPubkey);
+    expect(provider.messages.single.senderPubkey, bob.details.xpubkey);
     expect(provider.contacts.single.lastMessage, isNull);
     provider.selectIdentity(bob);
     expect(provider.contacts.single.lastMessage, 'Reply');
@@ -1119,7 +1119,7 @@ void main() {
   }
 
   test('two identities with one key keep separate conversations and read states', () async {
-    carol = rpc.addIdentity('carol', 3, encryptionKey: bob.details.encryptionPubkey);
+    carol = rpc.addIdentity('carol', 3, encryptionKey: bob.details.xpubkey);
     rpc.pending = {
       'bob:0': await rpc.output((await signed(text: 'For Bob')).encode(), bob),
       'carol:0': await rpc.output((await signed(recipient: carol, text: 'For Carol')).encode(), carol),
@@ -1302,7 +1302,7 @@ void main() {
       id: 'old:0',
       content: 'Old text',
       senderPubkey: 'old-payment-address',
-      recipientPubkey: bob.details.encryptionPubkey!,
+      recipientPubkey: bob.details.xpubkey!,
       timestamp: DateTime.fromMillisecondsSinceEpoch(0),
       isOutgoing: false,
       read: true,
@@ -1323,7 +1323,7 @@ void main() {
       ChatContact(
         id: alice.hash,
         name: 'Alice',
-        encryptionPubkey: alice.details.encryptionPubkey!,
+        encryptionPubkey: alice.details.xpubkey!,
         address: 'old-payment-address',
         lastMessage: old.content,
         isManual: true,
@@ -1355,7 +1355,7 @@ void main() {
     final contact = await provider.lookupBitName('alice');
     await provider.addContact(contact!);
     provider.selectContact(contact);
-    rpc.names[alice.hash] = BitNameData(encryptionPubkey: alice.details.encryptionPubkey);
+    rpc.names[alice.hash] = BitNameData(xpubkey: alice.details.xpubkey);
     expect(await provider.sendMessage('Hello Alice'), isNull);
     expect(rpc.transfers, isEmpty);
     expect(provider.sendError, contains('The recipient BitName has no inbox'));
@@ -1365,7 +1365,7 @@ void main() {
     final contact = await provider.lookupBitName('alice');
     await provider.addContact(contact!);
     provider.selectContact(contact);
-    rpc.names[alice.hash] = BitNameData(encryptionPubkey: alice.details.encryptionPubkey, paymailFeeSats: 0);
+    rpc.names[alice.hash] = BitNameData(xpubkey: alice.details.xpubkey, paymailFeeSats: 0);
     expect(await provider.sendMessage('Hello Alice'), 'tx-1');
     expect(rpc.transfers.single.value, 0);
     expect(provider.messages.single.valueSats, 0);
@@ -1376,7 +1376,7 @@ void main() {
     await provider.addContact(contact!);
     provider.selectContact(contact);
     expect(provider.messageCostSats, 1600);
-    rpc.names[alice.hash] = BitNameData(encryptionPubkey: alice.details.encryptionPubkey, paymailFeeSats: 2500);
+    rpc.names[alice.hash] = BitNameData(xpubkey: alice.details.xpubkey, paymailFeeSats: 2500);
 
     final txid = await provider.sendMessage('Hello Alice');
 
@@ -1401,7 +1401,7 @@ void main() {
     await provider.addContact(contact!);
     provider.selectContact(contact);
     expect(provider.messageCostSats, 1600);
-    rpc.names[alice.hash] = BitNameData(encryptionPubkey: alice.details.encryptionPubkey, paymailFeeSats: 1000);
+    rpc.names[alice.hash] = BitNameData(xpubkey: alice.details.xpubkey, paymailFeeSats: 1000);
 
     expect(await provider.sendMessage('Hello Alice'), 'tx-1');
     expect(rpc.transfers.single.value, 1000);
@@ -1524,7 +1524,7 @@ void main() {
       id: alice.hash,
       name: alice.hash,
       plaintextName: 'Alice',
-      encryptionPubkey: alice.details.encryptionPubkey!,
+      encryptionPubkey: alice.details.xpubkey!,
       address: rpc.owners[alice.hash]!,
       isManual: true,
       lastMessage: 'Private legacy text',
@@ -1536,8 +1536,8 @@ void main() {
         ChatMessage(
           id: 'legacy:0',
           content: 'Private legacy text',
-          senderPubkey: bob.details.encryptionPubkey!,
-          recipientPubkey: alice.details.encryptionPubkey!,
+          senderPubkey: bob.details.xpubkey!,
+          recipientPubkey: alice.details.xpubkey!,
           timestamp: DateTime.fromMillisecondsSinceEpoch(0),
           isOutgoing: true,
         ).toJson(),

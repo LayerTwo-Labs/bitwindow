@@ -19,7 +19,7 @@ String _hash(String name) => blake3Hex(utf8.encode(name));
 BitnameEntry _entry(String name, {bool key = true}) => BitnameEntry(
   hash: _hash(name),
   plaintextName: name,
-  details: BitnameDetails(seqId: '1', encryptionPubkey: key ? 'key-$name' : null, paymailFeeSats: 200),
+  details: BitnameDetails(seqId: '1', xpubkey: key ? 'key-$name' : null, paymailFeeSats: 200),
 );
 
 ChatContact _contact(String name, int postage) => ChatContact(
