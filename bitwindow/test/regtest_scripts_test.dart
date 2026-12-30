@@ -224,6 +224,25 @@ class _Chain implements RegtestScriptsBackend {
     return const RelayBtcHeadersResult(count: 0, sourceTipHeight: 3233670, sourceTipHash: '');
   }
 
+  /// BCH relays left that relay 42 headers; then the Electrum server is in sync.
+  int bchRelays = 1;
+
+  @override
+  Future<RelayBtcHeadersResult> relayBchHeaders() async {
+    calls.add('relay-bch');
+    if (bchRelays-- > 0) {
+      return const RelayBtcHeadersResult(
+        txid: 'btx',
+        count: 42,
+        firstHeight: 983809,
+        lastHeight: 983850,
+        sourceTipHeight: 983850,
+        sourceTipHash: '',
+      );
+    }
+    return const RelayBtcHeadersResult(count: 0, sourceTipHeight: 983850, sourceTipHash: '');
+  }
+
   /// XMR relays left that relay 100 headers; then the monerod is in sync.
   int xmrRelays = 2;
 
@@ -1100,7 +1119,7 @@ void main() {
     );
   });
 
-  test('Activate CoinShift with no BTC guest relays the real BTC, LTC and XMR headers', () async {
+  test('Activate CoinShift with no BTC guest relays the real BTC, LTC, BCH and XMR headers', () async {
     final chain = _Chain()..guestConfigured = false;
     final (scripts, _) = _setup(chain);
 
@@ -1108,10 +1127,12 @@ void main() {
 
     expect(scripts.status[RegtestScript.activateCoinShift], ScriptStatus.done, reason: _log(scripts).join('\n'));
     expect(chain.calls.where((c) => c.startsWith('guest')), isEmpty);
-    expect(chain.calls, containsAllInOrder(['relay', 'relay-ltc', 'relay-xmr']));
+    expect(chain.calls, containsAllInOrder(['relay', 'relay-ltc', 'relay-bch', 'relay-xmr']));
     expect(_log(scripts), contains('No BTC guest: CoinShift follows real headers'));
     expect(_log(scripts), contains('Relayed 6 LTC headers (3233665–3233670) in ltx'));
     expect(_log(scripts), contains('CoinShift follows LTC block 3233670'));
+    expect(_log(scripts), contains('Relayed 42 BCH headers (983809–983850) in btx'));
+    expect(_log(scripts), contains('CoinShift follows BCH block 983850'));
     // XMR catches up 100 headers an ECX block
     expect(
       _log(scripts),

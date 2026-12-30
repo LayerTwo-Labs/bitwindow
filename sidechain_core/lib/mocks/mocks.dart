@@ -1694,6 +1694,51 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
         RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.hash ?? '');
   }
 
+  /// The BCH headers the mock serves, ascending from its anchor.
+  List<BtcHeaderInfo> bchHeaders = [];
+
+  @override
+  Future<BtcHeaderInfo> getBchHeaderTip() async {
+    if (bchHeaders.isEmpty) {
+      throw Exception('no BCH headers');
+    }
+    return bchHeaders.last;
+  }
+
+  @override
+  Future<List<BtcHeaderInfo>> listBchHeaders(int startHeight, int maxCount) async =>
+      bchHeaders.where((h) => h.height >= startHeight).take(maxCount).toList();
+
+  /// What getBchChainInfo serves; null means forged test headers at the mock's BCH tip.
+  BtcChainInfo? bchChainInfo;
+
+  @override
+  Future<BtcChainInfo> getBchChainInfo() async =>
+      bchChainInfo ??
+      BtcChainInfo(
+        chain: 'bch',
+        mode: 'test',
+        guestNetwork: 'regtest',
+        anchorHeight: bchHeaders.isEmpty ? 0 : bchHeaders.first.height,
+        anchorHash: bchHeaders.isEmpty ? '' : bchHeaders.first.hash,
+        tipHeight: bchHeaders.isEmpty ? 0 : bchHeaders.last.height,
+        sourceKind: 'forge',
+      );
+
+  /// The arguments of each relayBchHeaders call.
+  List<int?> bchRelayCalls = [];
+
+  /// What relayBchHeaders answers; null relays nothing.
+  RelayBtcHeadersResult? bchRelayResult;
+
+  @override
+  Future<RelayBtcHeadersResult> relayBchHeaders({int? maxHeaders}) async {
+    bchRelayCalls.add(maxHeaders);
+    final tip = bchHeaders.isEmpty ? null : bchHeaders.last;
+    return bchRelayResult ??
+        RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.hash ?? '');
+  }
+
   /// The XMR headers the mock serves, ascending from its checkpoint.
   List<XmrHeaderInfo> xmrHeaders = [];
 
