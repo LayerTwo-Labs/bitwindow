@@ -13,8 +13,8 @@ import { MovePanel } from '@/components/sidechain-move';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useChainApi } from '@/lib/chain-api';
 import type { ChainEntry } from '@/lib/chain-home';
-import { cardDeposit, depositEntry } from '@/lib/deposit-maturity';
-import { usePrice } from '@/lib/overview-queries';
+import { depositEntry, maturingDeposits } from '@/lib/deposit-maturity';
+import { useL1BlockSeconds, usePrice } from '@/lib/overview-queries';
 import { usdValue } from '@/lib/price';
 import { keys, useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -33,7 +33,7 @@ export interface HeroBalance {
   error: Error | null;
 }
 
-/** The balance Hero of a sidechain Home with Send, Receive and Peg, the maturing deposit card, and the panels of these actions. */
+/** The balance Hero of a sidechain Home with Send, Receive and Peg, the maturing deposit cards, and the panels of these actions. */
 export function useChainHero(
   name: string,
   open: { kind: string } | null,
@@ -68,8 +68,8 @@ export function useChainHero(
   const confirmed = balance.data?.confirmedSats ?? null;
   const pending = balance.data?.pendingSats ?? 0n;
   const maturing = own ? (own.data?.maturingSats ?? 0n) : thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
-  const card = (thunder || name === 'bitnames') && depositOutputs ? cardDeposit(depositOutputs.outputs, depositOutputs.l1Tip) : null;
-  const maturingNote = card ? maturing - card.output.valueSats : maturing;
+  const blockSeconds = useL1BlockSeconds();
+  const cards = (thunder || name === 'bitnames') && depositOutputs ? maturingDeposits(depositOutputs.outputs, depositOutputs.l1Tip) : [];
   const arriving = history.entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
   const missing = binaries.data !== undefined && !binary;
 
@@ -119,7 +119,7 @@ export function useChainHero(
       usd={confirmed === null ? null : usdValue(confirmed, price.price)}
       notes={[
         ...(pending > 0n ? [`${coin(pending)} pending`] : []),
-        ...(maturingNote > 0n ? [`${coin(maturingNote)} maturing`] : []),
+        ...(maturing > 0n && cards.length === 0 ? [`${coin(maturing)} maturing`] : []),
         ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
       ]}
       actions={
@@ -132,13 +132,15 @@ export function useChainHero(
       }
       footer={
         <div className="flex flex-col gap-4">
-          {card && (
+          {cards.map((card, i) => (
             <MaturingDepositCard
+              key={`${card.output.txid}:${i}`}
               amount={coin(card.output.valueSats)}
               blocks={card.blocks}
+              blockSeconds={blockSeconds}
               onOpen={() => onOpenDeposit(depositEntry(history.entries, card.output))}
             />
-          )}
+          ))}
           <AllChainsCard />
         </div>
       }

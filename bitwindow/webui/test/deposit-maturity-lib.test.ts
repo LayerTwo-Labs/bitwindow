@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ChainEntry } from '@/lib/chain-home';
 import {
   aboutTime,
+  averageBlockSeconds,
   blocksLeft,
-  cardDeposit,
   depositBlocksLeft,
   depositEntry,
+  maturingDeposits,
   maturingText,
   maturityStep,
 } from '@/lib/deposit-maturity';
@@ -28,36 +29,70 @@ describe('blocksLeft', () => {
   });
 });
 
+describe('averageBlockSeconds', () => {
+  const blocks = (n: number, spacing: number) => Array.from({ length: n }, (_, i) => ({ height: 1000 - i, time: 2_000_000 - i * spacing }));
+
+  it('averages the newest 20 intervals in any order', () => {
+    expect(averageBlockSeconds(blocks(50, 246).reverse())).toBe(246);
+    const slowOld = [...blocks(21, 240), { height: 979, time: 2_000_000 - 20 * 240 - 6000 }];
+    expect(averageBlockSeconds(slowOld)).toBe(240);
+  });
+
+  it('spreads the time over a gap in the heights', () => {
+    expect(averageBlockSeconds([{ height: 10, time: 1000 }, { height: 6, time: 0 }])).toBe(250);
+  });
+
+  it('is null with fewer than two blocks or no time between them', () => {
+    expect(averageBlockSeconds([])).toBeNull();
+    expect(averageBlockSeconds(blocks(1, 600))).toBeNull();
+    expect(averageBlockSeconds([{ height: 2, time: 0 }, { height: 1, time: 0 }])).toBeNull();
+  });
+});
+
 describe('aboutTime', () => {
-  it('gives minutes under an hour and whole hours from an hour', () => {
-    expect(aboutTime(1)).toBe('about 10 min');
-    expect(aboutTime(5)).toBe('about 50 min');
-    expect(aboutTime(6)).toBe('about 1 h');
-    expect(aboutTime(46)).toBe('about 8 h');
-    expect(aboutTime(50)).toBe('about 8 h');
+  it('gives minutes under an hour and whole hours from an hour, at the measured block time', () => {
+    expect(aboutTime(1, 246)).toBe('about 4 min');
+    expect(aboutTime(14, 246)).toBe('about 57 min');
+    expect(aboutTime(15, 246)).toBe('about 1 h');
+    expect(aboutTime(46, 246)).toBe('about 3 h');
+  });
+
+  it('uses 10 minutes a block when no block time is known', () => {
+    expect(aboutTime(5, null)).toBe('about 50 min');
+    expect(aboutTime(6, null)).toBe('about 1 h');
+    expect(aboutTime(46, null)).toBe('about 8 h');
   });
 
   it('rounds to the nearest hour', () => {
-    expect(aboutTime(8)).toBe('about 1 h');
-    expect(aboutTime(9)).toBe('about 2 h');
+    expect(aboutTime(8, null)).toBe('about 1 h');
+    expect(aboutTime(9, null)).toBe('about 2 h');
   });
 });
 
 describe('maturingText', () => {
   it('writes the amount, the blocks and the time', () => {
-    expect(maturingText('1.0000,0000 ECX', 46)).toBe('1.0000,0000 ECX ready in 46 blocks (about 8 h)');
+    expect(maturingText('1.0000,0000 ECX', 46, 246)).toBe('1.0000,0000 ECX ready in 46 blocks (about 3 h)');
+  });
+
+  it('writes one block in the singular', () => {
+    expect(maturingText('1.0000,0000 ECX', 1, 246)).toBe('1.0000,0000 ECX ready in 1 block (about 4 min)');
   });
 });
 
-describe('cardDeposit', () => {
-  it('gives the only maturing deposit', () => {
-    expect(cardDeposit([output(150), { ...output(), txid: 'ff'.repeat(32) }], 104)).toEqual({ output: output(150), blocks: 46 });
+describe('maturingDeposits', () => {
+  const other = 'ff'.repeat(32);
+
+  it('gives each maturing deposit, the first to mature first', () => {
+    expect(maturingDeposits([output(160), { ...output(150), txid: other }, output(100)], 104)).toEqual([
+      { output: { ...output(150), txid: other }, blocks: 46 },
+      { output: output(160), blocks: 56 },
+    ]);
   });
 
-  it('gives none with no maturing deposit, and none with more than one', () => {
-    expect(cardDeposit([output(100)], 104)).toBeNull();
-    expect(cardDeposit([], 104)).toBeNull();
-    expect(cardDeposit([output(150), { ...output(160), txid: 'ff'.repeat(32) }], 104)).toBeNull();
+  it('gives one for one, and none with no maturing deposit', () => {
+    expect(maturingDeposits([output(150), { ...output(), txid: other }], 104)).toEqual([{ output: output(150), blocks: 46 }]);
+    expect(maturingDeposits([output(100)], 104)).toEqual([]);
+    expect(maturingDeposits([], 104)).toEqual([]);
   });
 });
 
@@ -99,6 +134,7 @@ describe('depositEntry', () => {
 describe('maturityStep', () => {
   it('is maturing with the blocks left, then matured', () => {
     expect(maturityStep(46)).toEqual({ title: 'Maturing', detail: '46 blocks left', state: 'waiting' });
+    expect(maturityStep(1)).toEqual({ title: 'Maturing', detail: '1 block left', state: 'waiting' });
     expect(maturityStep(0)).toEqual({ title: 'Matured', detail: 'Ready to spend', state: 'done' });
   });
 });
