@@ -7,6 +7,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BitNamesPage } from '@/components/bitnames';
+import { GettingStarted } from '@/components/getting-started';
+import { HomePanelsProvider } from '@/components/home-panels';
 import { BitNameRegistrationState, BitNameSchema, type Paymail } from '@/gen/web/v1/bitnames_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import type { Claim } from '@/lib/bitnames';
@@ -193,6 +195,40 @@ describe('BitNames Home', () => {
   });
 });
 
+describe('Getting started', () => {
+  const panels = { show: vi.fn(), manageTopics: vi.fn() };
+  const home = () =>
+    render(
+      withQueries(
+        <HomePanelsProvider value={panels}>
+          <GettingStarted />
+        </HomePanelsProvider>,
+      ),
+    );
+
+  it('shows four tiles until the user closes it', async () => {
+    home();
+    expect(await screen.findByText('Claim your nickname')).toBeTruthy();
+    expect(screen.getByText('Save recovery words')).toBeTruthy();
+    fireEvent.click(screen.getByText('Claim your nickname'));
+    expect(panels.show).toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Close'));
+    expect(screen.queryByText('Getting started')).toBeNull();
+    cleanup();
+    home();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText('Getting started')).toBeNull();
+  });
+
+  it('hides while the wallet has a nickname', async () => {
+    const alice = toHex(bitnamesNameHash('alice'));
+    world.names = [{ nameHash: alice, owner: toHex(own), confirmed: true }];
+    world.records.set(alice, bitname('alice', own));
+    home();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText('Getting started')).toBeNull();
+  });
+});
 
 const seed = () =>
   toBinary(
