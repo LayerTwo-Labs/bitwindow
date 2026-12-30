@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
@@ -67,6 +68,8 @@ void main() {
   late SidechainWindows main;
 
   setUp(() {
+    drivechainFilter.value = null;
+    bundleRequest.value = null;
     windows = _Windows();
     mainShown = 0;
     main = SidechainWindows(windows: windows, showMain: () async => mainShown++);
@@ -191,6 +194,21 @@ void main() {
     expect(mainShown, 1);
   });
 
+  test('a sub-window that asks for a bundle opens it on the Drivechain page of the main window', () async {
+    final sub = _Windows();
+    await SidechainWindows(
+      windows: sub,
+    ).showSidechains(const DrivechainRequest(slot: 9, bundleSlot: 9, m6id: 'ab'));
+    expect(bundleRequest.value, isNull);
+
+    main.serve();
+    await windows.handlers[showSidechainsMethod]!(sub.toMain.single.$2);
+
+    expect(mainShown, 1);
+    expect(drivechainFilter.value, 9);
+    expect(bundleRequest.value, (slot: 9, m6id: 'ab'));
+  });
+
   test('a binary with no chain view has no window', () async {
     await expectLater(main.open(BitcoinCore()), throwsStateError);
     expect(windows.opened, isEmpty);
@@ -224,9 +242,20 @@ void main() {
       await thunder.showSidechains();
 
       expect(LaunchArgs.parse(launched.first).chain, 'coinshift');
-      expect(launched.last, showSidechainsArgs);
+      expect(launched.last, showSidechainsArgs());
       expect(windows.toMain, isEmpty);
       expect(windows.opened, isEmpty);
+    });
+
+    test('a chain app that asks for the events of its chain opens them in BitWindow', () async {
+      final thunder = SidechainWindows(windows: windows, launch: launch, ownChain: 'thunder');
+      await thunder.showSidechains(const DrivechainRequest(slot: 9));
+      expect(drivechainFilter.value, isNull);
+
+      await bitwindow.onLaunch(LaunchArgs.parse(launched.single));
+      expect(mainShown, 1);
+      expect(drivechainFilter.value, 9);
+      expect(bundleRequest.value, isNull);
     });
 
     test('a chain app opens its own chain in its own window', () async {
@@ -237,7 +266,7 @@ void main() {
     });
 
     test('a later launch of BitWindow with --show=sidechains shows the Sidechains tab', () async {
-      await bitwindow.onLaunch(LaunchArgs.parse(showSidechainsArgs));
+      await bitwindow.onLaunch(LaunchArgs.parse(showSidechainsArgs()));
       await bitwindow.onLaunch(LaunchArgs.parse(['truthcoin://market/1']));
 
       expect(mainShown, 1);
@@ -258,7 +287,7 @@ void main() {
       await windows.handlers[showSidechainsMethod]!(null);
 
       expect(LaunchArgs.parse(launched.first).chain, 'coinshift');
-      expect(launched.last, showSidechainsArgs);
+      expect(launched.last, showSidechainsArgs());
     });
   });
 

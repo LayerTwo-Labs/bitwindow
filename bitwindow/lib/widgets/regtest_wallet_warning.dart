@@ -25,13 +25,14 @@ class RegtestWalletWarning extends StatelessWidget {
         if (!realNetwork || wallets.activeWallet?.master.mnemonic != regtestWalletMnemonic) {
           return const SizedBox.shrink();
         }
-        return const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: SailInfoBox(
-            type: InfoType.warn,
-            text:
-                "Do not send real money to '$regtestWalletName' as its keys are known! Generate your own wallet instead!",
-          ),
+        const text =
+            "Do not send real money to '$regtestWalletName' as its keys are known! Generate your own wallet instead!";
+        final theme = SailTheme.of(context);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: theme.isClassic
+              ? const SailInfoBox(type: InfoType.warn, text: text)
+              : ModernText(text, size: 14, maxLines: 6, color: theme.colors.orange),
         );
       },
     );

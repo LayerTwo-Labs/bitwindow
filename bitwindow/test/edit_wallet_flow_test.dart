@@ -141,7 +141,7 @@ void main() {
     testWidgets('turns Delete off for the starter while another wallet exists', (tester) async {
       await open(tester, alpha);
 
-      expect(button(tester, 'Delete wallet').disabled, isTrue);
+      expect(button(tester, 'Delete Wallet').disabled, isTrue);
       expect(find.text('Alpha makes the sidechain starters. Delete the other wallets first.'), findsOneWidget);
     });
 
@@ -149,28 +149,28 @@ void main() {
       await open(tester, beta);
       wallet.balance = wmpb.GetBalanceResponse(confirmedSats: 100000000, unconfirmedSats: 23456789);
 
-      await tester.tap(find.widgetWithText(SailButton, 'Delete wallet'));
+      await tester.tap(find.widgetWithText(SailButton, 'Delete Wallet'));
       await settle(tester);
 
       expect(find.text('Delete Beta?'), findsOneWidget);
       expect(find.textContaining('Beta holds 1.2345,6789 BTC.'), findsOneWidget);
-      expect(button(tester, 'Delete wallet').disabled, isFalse);
+      expect(button(tester, 'Delete Wallet').disabled, isFalse);
     });
 
     testWidgets('a failed balance read turns the confirm off', (tester) async {
       await open(tester, beta);
       wallet.balanceError = ConnectException(Code.unavailable, 'unable to connect to Bitcoin Core');
 
-      await tester.tap(find.widgetWithText(SailButton, 'Delete wallet'));
+      await tester.tap(find.widgetWithText(SailButton, 'Delete Wallet'));
       await settle(tester);
 
       expect(
         find.text(
-          'Could not read the balance of Beta: unable to connect to Bitcoin Core. Delete is off until the balance shows.',
+          'Could not read the balance of Beta: Unable to connect to Bitcoin Core. Delete is off until the balance shows.',
         ),
         findsOneWidget,
       );
-      expect(button(tester, 'Delete wallet').disabled, isTrue);
+      expect(button(tester, 'Delete Wallet').disabled, isTrue);
     });
 
     testWidgets('a failed save shows the error', (tester) async {

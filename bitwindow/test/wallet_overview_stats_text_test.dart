@@ -1,5 +1,5 @@
-import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';

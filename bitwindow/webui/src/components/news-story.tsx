@@ -1,19 +1,32 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { ExternalLinkIcon } from '@/components/icons';
+import { type ReactNode, useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { LinkButton, LinkOrText, StoryLink, TextArea, useMoney } from '@/components/news-parts';
-import { Button, cx, InlineError, TextInput } from '@/components/ui';
+import { Field } from '@/components/modern/field';
+import { Panel } from '@/components/modern/page';
+import {
+  Button,
+  CardError,
+  Empty,
+  FormError,
+  GroupTitle,
+  IconCircle,
+  Link,
+  PillTabs,
+  SumRow,
+} from '@/components/modern/parts';
+import { ReceiptButtons } from '@/components/modern/receipt';
+import { openStoryLink, StoryLinkWarning } from '@/components/news-parts';
+import { cx } from '@/components/ui';
 import { type CoinNews, type Comment, MiscService, NewsAction, type Reaction } from '@/gen/misc/v1/misc_pb';
-import { explorerTxUrl } from '@/lib/checks';
-import { formatTime, groupThousands } from '@/lib/format';
-import { useExplorer } from '@/lib/network-queries';
+import { useExplorer } from '@/lib/core-network';
+import { formatTime, groupThousands, shortId } from '@/lib/format';
+import { paymentInMode } from '@/lib/mode';
 import { commentThread, parseSats, reactionEmoji, storyKey, storyMeta, storyTime, topicLabel, webLink } from '@/lib/news';
-import { overviewKeys, useNews } from '@/lib/overview-queries';
+import { commentsQuery, overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 const maxReplyIndent = 4;
 
@@ -26,255 +39,137 @@ function satsField(text: string): string {
   return sats === null ? text : groupThousands(sats);
 }
 
-/** One story with its comments and reactions, and a form to comment. */
-export function StoryDialog({ storyKey: key, onClose }: { storyKey: string; onClose: () => void }) {
-  const news = useNews();
-  const story = news.news.find((n) => n.itemId === key || storyKey(n) === key);
-  const topic = story ? news.topics.find((t) => t.topic === story.topic) : undefined;
-  return (
-    <Dialog title="Coin News" className="w-[960px]" onClose={onClose} onSubmit={() => {}}>
-      {story ? (
-        <StoryPage story={story} topicName={topic ? topicLabel(topic, news.topics) : null} />
-      ) : (
-        <div className="text-[13px]">This story is not in the news list.</div>
-      )}
-    </Dialog>
-  );
-}
-
-type Reacting = { itemId: string; emoji: string; request: number };
-
-function StoryPage({ story, topicName }: { story: CoinNews; topicName: string | null }) {
-  const misc = useBitwindowdClient(MiscService);
-  const queryClient = useQueryClient();
-  const { subunits } = useMoney();
-  const canComment = story.itemId !== '';
-  const comments = useQuery({
-    queryKey: [...overviewKeys.comments, story.itemId],
-    queryFn: () => misc.listComments({ itemId: story.itemId }),
-    enabled: canComment,
-  });
-  const thread = commentThread(story.itemId, comments.data?.comments ?? []);
-  const indexerError = comments.data?.indexerError;
-  const loadError = comments.error ? errorText(comments.error) : indexerError || null;
-  const [replyTo, setReplyTo] = useState<Comment | null>(null);
-  const [reacting, setReacting] = useState<Reacting | null>(null);
-  const [requests, setRequests] = useState(0);
-  const openReaction = (itemId: string, emoji?: string) => {
-    setRequests(requests + 1);
-    setReacting({ itemId, emoji: emoji ?? reactionEmoji[0], request: requests + 1 });
-  };
-  const reloadComments = () => queryClient.invalidateQueries({ queryKey: [...overviewKeys.comments, story.itemId] });
-  const takes = (c: Comment) => !c.pending && c.itemId !== '';
-  const link = webLink(story.url);
-  const explorer = useExplorer();
-
-  return (
-    <div className="flex max-h-[640px] min-h-0 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-        <div className="flex flex-col gap-1">
-          <div className="text-[22px] leading-[28px] font-semibold break-words select-text">{story.headline}</div>
-          <div className="text-[13px] text-ink-2">
-            {`${subunits(story.feeSats)} · ${storyMeta(story, topicName, storyTime(story, formatTime))}`}
-            {story.txid.length > 8 && (
-              <>
-                {' · txid '}
-                {explorer ? (
-                  <a
-                    href={explorerTxUrl(story.txid, explorer.network, explorer.host)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent hover:underline"
-                  >
-                    {`${story.txid.slice(0, 4)}…${story.txid.slice(-4)}`}
-                  </a>
-                ) : (
-                  `${story.txid.slice(0, 4)}…${story.txid.slice(-4)}`
-                )}
-              </>
-            )}
-          </div>
-          {link ? (
-            <div className="flex min-w-0 items-center gap-1.5 text-[14px]">
-              <ExternalLinkIcon size={14} className="shrink-0 text-ink-2" />
-              <StoryLink link={link} />
-            </div>
-          ) : (
-            <LinkOrText url={story.url} className="text-[13px]" />
-          )}
-        </div>
-        {story.content !== '' && story.content.trim() !== story.url.trim() && (
-          <div className="text-[15px] break-words whitespace-pre-wrap select-text">{story.content}</div>
-        )}
-        {canComment && (
-          <div className="flex flex-wrap gap-2">
-            {story.reactions.map((r) => (
-              <Button key={r.emoji} variant="secondary" onClick={() => openReaction(story.itemId, r.emoji)}>
-                {`${r.emoji} ${subunits(r.feeSats)}`}
-              </Button>
-            ))}
-            <Button variant="secondary" onClick={() => openReaction(story.itemId)}>
-              + Add a reaction
-            </Button>
-          </div>
-        )}
-        {reacting?.itemId === story.itemId && (
-          <ReactionForm
-            key={reacting.request}
-            itemId={story.itemId}
-            reactions={story.reactions}
-            emoji={reacting.emoji}
-            onClose={() => setReacting(null)}
-            onSent={() => setReacting(null)}
-          />
-        )}
-        <div className="h-px shrink-0 bg-line" />
-        <div className="flex items-center">
-          <div className="flex-1 text-[15px] font-semibold">{`Comments (${thread.length})`}</div>
-          <div className="text-[12px] text-ink-2">sorted by fee</div>
-        </div>
-        {!canComment && <div className="text-[13px] text-ink-2">Comments open when the story is in a block.</div>}
-        {loadError && <InlineError>{loadError}</InlineError>}
-        <div className="flex flex-col">
-          {thread.map(({ comment, depth }, i) => (
-            <div key={comment.itemId || `${i}`}>
-              <CommentRow
-                comment={comment}
-                depth={depth}
-                divided={i > 0}
-                onReply={takes(comment) ? () => setReplyTo(comment) : null}
-                onReact={takes(comment) ? (emoji) => openReaction(comment.itemId, emoji) : null}
-              />
-              {reacting?.itemId === comment.itemId && (
-                <div style={{ paddingLeft: replyIndent(depth) }}>
-                  <ReactionForm
-                    key={reacting.request}
-                    itemId={comment.itemId}
-                    reactions={comment.reactions}
-                    emoji={reacting.emoji}
-                    onClose={() => setReacting(null)}
-                    onSent={async () => {
-                      setReacting(null);
-                      await reloadComments();
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-      {canComment && (
-        <div className="mt-4 border-t border-line pt-4">
-          <Composer
-            story={story}
-            replyTo={replyTo}
-            onCancelReply={() => setReplyTo(null)}
-            onPosted={async () => {
-              setReplyTo(null);
-              await reloadComments();
-            }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CommentRow({
-  comment,
-  depth,
-  divided,
-  onReply,
-  onReact,
+/** The Fee line of a news form. The user types the fee at the right. */
+export function NewsFeeRow({
+  value,
+  onChange,
+  unit,
+  placeholder = '0',
+  detail,
 }: {
-  comment: Comment;
-  depth: number;
-  divided: boolean;
-  onReply: (() => void) | null;
-  onReact: ((emoji?: string) => void) | null;
+  value: string;
+  onChange: (value: string) => void;
+  unit: string;
+  placeholder?: string;
+  detail?: ReactNode;
 }) {
-  const { subunits } = useMoney();
-  const link = webLink(comment.url);
   return (
-    <div className={cx('flex flex-col gap-1 py-3', divided && 'border-t border-sunken')} style={{ paddingLeft: replyIndent(depth) }}>
-      <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-2">
-        <span>
-          <span className="font-semibold text-ink">{subunits(comment.feeSats)}</span>
-          {` · ${comment.pending ? 'Pending' : formatTime(new Date(Number(comment.createTime?.seconds ?? 0n) * 1000))}`}
-        </span>
-        {onReply && <LinkButton onClick={onReply}>Reply</LinkButton>}
-        {onReact && <LinkButton onClick={() => onReact()}>React</LinkButton>}
-      </div>
-      {comment.replyQuote !== '' && (
-        <div className="text-[14px] break-words whitespace-pre-wrap text-ink-2 select-text">{`> ${comment.replyQuote}`}</div>
-      )}
-      {comment.body !== '' && <div className="text-[14px] break-words whitespace-pre-wrap select-text">{comment.body}</div>}
-      {link ? <StoryLink link={link} className="text-[14px]" /> : <LinkOrText url={comment.url} className="text-[14px]" />}
-      {comment.reactions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {comment.reactions.map((r) => (
-            <Button
-              key={r.emoji}
-              variant="secondary"
-              className="h-7 px-2.5 text-[12px]"
-              disabled={!onReact}
-              onClick={() => onReact?.(r.emoji)}
-            >
-              {`${r.emoji} ${subunits(r.feeSats)}`}
-            </Button>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col py-2">
+      <label className="flex items-center gap-2 text-[16px] leading-[1.25]">
+        <span className="text-ink-2">Fee</span>
+        <input
+          inputMode="decimal"
+          value={value}
+          placeholder={placeholder}
+          spellCheck={false}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent text-right text-ink outline-none placeholder:text-ink-2"
+        />
+        {value !== '' && <span>{unit}</span>}
+      </label>
+      {detail && <span className="pt-1 text-[14px] leading-[1.25] text-ink-2">{detail}</span>}
     </div>
   );
 }
 
-function Composer({
+type Reacting = { itemId: string; reactions: Reaction[]; emoji: string; onSent: () => Promise<void> };
+
+/** One story from the news list, by its storyKey, with its comments. */
+export function StoryPanel({ storyKey: key, onClose }: { storyKey: string; onClose: () => void }) {
+  const news = useNews();
+  const [reacting, setReacting] = useState<Reacting | null>(null);
+  const story = news.news.find((n) => n.itemId === key || storyKey(n) === key);
+  if (!story) {
+    return (
+      <Panel title="Story" onClose={onClose}>
+        <Empty>{news.loading ? 'Loading…' : 'This story is not in the news list.'}</Empty>
+      </Panel>
+    );
+  }
+  if (reacting) {
+    return (
+      <ReactPanel
+        key={`${reacting.itemId}:${reacting.emoji}`}
+        reacting={reacting}
+        onBack={() => setReacting(null)}
+        onClose={onClose}
+      />
+    );
+  }
+  const topic = news.topics.find((t) => t.topic === story.topic);
+  return (
+    <Story
+      story={story}
+      topicName={topic ? topicLabel(topic, news.topics) : null}
+      onReact={setReacting}
+      onClose={onClose}
+    />
+  );
+}
+
+function Story({
   story,
-  replyTo,
-  onCancelReply,
-  onPosted,
+  topicName,
+  onReact,
+  onClose,
 }: {
   story: CoinNews;
-  replyTo: Comment | null;
-  onCancelReply: () => void;
-  onPosted: () => Promise<void>;
+  topicName: string | null;
+  onReact: (reacting: Reacting) => void;
+  onClose: () => void;
 }) {
   const misc = useBitwindowdClient(MiscService);
+  const queryClient = useQueryClient();
   const { ticker, subunits } = useMoney();
+  const explorer = useExplorer();
+  const canComment = story.itemId !== '';
+  const canPay = canComment && paymentInMode('news');
+  const read = commentsQuery(misc, story.itemId);
+  const commentsKey = read.queryKey;
+  const comments = useQuery({ ...read, enabled: canComment });
+  const thread = commentThread(story.itemId, comments.data?.comments ?? []);
+  const loadError = comments.error ? errorText(comments.error) : comments.data?.indexerError || null;
+  const reload = () => queryClient.invalidateQueries({ queryKey: commentsKey });
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [body, setBody] = useState('');
   const [fee, setFee] = useState(() => groupThousands(story.feeSats));
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  const [warn, setWarn] = useState<URL | null>(null);
+  const link = webLink(story.url);
   const length = [...body.trim()].length;
   const feeSats = parseSats(fee);
   const min = Number(story.feeSats);
-  let refusal: string | null = null;
-  if (feeSats === null || feeSats < min) {
-    refusal = `The fee must be ${subunits(min)} or more.`;
-  } else if (length > story.maxCommentChars) {
-    refusal = 'The comment is longer than the story.';
-  }
-  const shownRefusal = body.trim() === '' ? null : refusal;
+  const refusal =
+    body.trim() === ''
+      ? null
+      : feeSats === null || feeSats < min
+        ? `The fee must be ${subunits(min)} or more.`
+        : length > story.maxCommentChars
+          ? 'The comment is longer than the story.'
+          : null;
+  const canPost = body.trim() !== '' && refusal === null && !posting;
+  const takes = (c: Comment) => !c.pending && c.itemId !== '';
+  const react = (itemId: string, reactions: Reaction[], onSent: () => Promise<void>) => (emoji?: string) =>
+    onReact({ itemId, reactions, emoji: emoji ?? reactionEmoji[0], onSent });
+  const open = (url: URL) => openStoryLink(url, () => setWarn(url));
 
   const post = async () => {
-    if (feeSats === null || refusal !== null || body.trim() === '') {
+    if (!canPost || feeSats === null) {
       return;
     }
     setPosting(true);
     setPostError(null);
     try {
-      await misc.commentNews(
-        {
-          parentId: replyTo?.itemId ?? story.itemId,
-          body: body.trim(),
-          feeSats: BigInt(feeSats),
-          rootId: replyTo ? story.itemId : '',
-        },
-      );
+      await misc.commentNews({
+        parentId: replyTo?.itemId ?? story.itemId,
+        body: body.trim(),
+        feeSats: BigInt(feeSats),
+        rootId: replyTo ? story.itemId : '',
+      });
       setBody('');
-      await onPosted();
+      setReplyTo(null);
+      await reload();
     } catch (err) {
       setPostError(errorText(err));
     } finally {
@@ -282,65 +177,191 @@ function Composer({
     }
   };
 
+  const error = refusal ?? postError;
+  if (warn) {
+    return <StoryLinkWarning link={warn} onClose={() => setWarn(null)} />;
+  }
   return (
-    <div className="flex flex-col gap-2.5">
-      {replyTo && (
-        <div className="flex items-center gap-2 text-[13px]">
-          <span className="min-w-0">{`Reply to the comment of ${subunits(replyTo.feeSats)}`}</span>
-          <LinkButton onClick={onCancelReply}>Cancel</LinkButton>
+    <Panel
+      title="Story"
+      onClose={onClose}
+      busy={posting}
+      footer={
+        !canPay && !link ? undefined : (
+          <ReceiptButtons>
+            <FormError error={error} />
+            {canPay && <Button label="Comment" loading={posting} onClick={canPost ? () => void post() : null} />}
+            {link && <Button label="Open Link" secondary onClick={() => open(link)} />}
+          </ReceiptButtons>
+        )
+      }
+    >
+      <h3 className="text-[22px] leading-[1.25] break-words select-text">{story.headline}</h3>
+      <p className="mt-1 line-clamp-3 text-[14px] leading-[1.25] text-ink-2">
+        {storyMeta(story, topicName, storyTime(story, formatTime))}
+      </p>
+      <div className="mt-2 flex flex-col">
+        {story.content !== '' && story.content.trim() !== story.url.trim() && (
+          <p className="text-[16px] leading-[1.25] break-words whitespace-pre-wrap select-text">{story.content}</p>
+        )}
+        {story.url !== '' && <p className="line-clamp-[8] text-[14px] leading-[1.25] break-all text-ink-2">{story.url}</p>}
+      </div>
+      <SumRow label="Fee" value={subunits(story.feeSats)} />
+      {story.txid !== '' && (
+        <button
+          type="button"
+          className="text-left"
+          disabled={!explorer}
+          onClick={() =>
+            explorer && window.open(explorer.tx(story.txid), '_blank', 'noopener,noreferrer')
+          }
+        >
+          <SumRow label="Transaction" value={shortId(story.txid)} />
+        </button>
+      )}
+      {canComment && (
+        <Reactions
+          reactions={story.reactions}
+          onReact={
+            canPay ? react(story.itemId, story.reactions, () => queryClient.invalidateQueries({ queryKey: overviewKeys.news })) : null
+          }
+          withAdd={canPay}
+        />
+      )}
+      <GroupTitle>{`Comments (${thread.length})`}</GroupTitle>
+      {!canComment && <Empty>Comments open when the story is in a block.</Empty>}
+      <CardError error={loadError} />
+      {thread.map(({ comment, depth }, i) => (
+        <CommentRow
+          key={comment.itemId || `${i}`}
+          comment={comment}
+          depth={depth}
+          onReply={canPay && takes(comment) ? () => setReplyTo(comment) : null}
+          onReact={canPay && takes(comment) ? react(comment.itemId, comment.reactions, reload) : null}
+          onOpen={open}
+        />
+      ))}
+      {canPay && (
+        <div className="flex flex-col pt-2">
+          {replyTo && (
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 text-[14px]">{`Reply to the comment of ${subunits(replyTo.feeSats)}`}</span>
+              <Link label="Cancel" onClick={() => setReplyTo(null)} />
+            </div>
+          )}
+          <Field
+            value={body}
+            onChange={setBody}
+            placeholder="Comment"
+            lines={2}
+            autoFocus={replyTo !== null}
+            detail={length === 0 ? undefined : `${length} / ${story.maxCommentChars}`}
+          />
+          <NewsFeeRow value={fee} onChange={(v) => setFee(satsField(v))} unit={ticker.subunit} />
         </div>
       )}
-      <TextArea id="comment-body" value={body} onChange={setBody} placeholder="Comment" rows={3} />
-      <div className="flex flex-wrap items-center gap-2.5">
-        <label htmlFor="comment-fee" className="text-[13px] font-semibold">
-          Fee
-        </label>
-        <TextInput
-          id="comment-fee"
-          inputMode="numeric"
-          value={fee}
-          onChange={(e) => setFee(satsField(e.target.value))}
-          className="w-[160px]"
-          trailing={<span className="text-[12px] text-ink-2">{ticker.subunit}</span>}
-        />
-        <div className="flex-1" />
-        <span className={cx('text-[12px] text-ink-2', length > story.maxCommentChars && 'font-semibold')}>
-          {`${length} / ${story.maxCommentChars}`}
+    </Panel>
+  );
+}
+
+function CommentRow({
+  comment,
+  depth,
+  onReply,
+  onReact,
+  onOpen,
+}: {
+  comment: Comment;
+  depth: number;
+  onReply: (() => void) | null;
+  onReact: ((emoji?: string) => void) | null;
+  onOpen: (link: URL) => void;
+}) {
+  const { ticker } = useMoney();
+  const link = webLink(comment.url);
+  const time = comment.pending ? 'Pending' : formatTime(new Date(Number(comment.createTime?.seconds ?? 0n) * 1000));
+  return (
+    <div className="flex items-start gap-3 py-[9px]" style={{ paddingLeft: replyIndent(depth) }}>
+      <IconCircle icon="messageCircle" accent={comment.pending} />
+      <div className="flex min-w-0 flex-1 flex-col text-[16px] leading-[1.25]">
+        {comment.replyQuote !== '' && (
+          <span className="line-clamp-6 text-[14px] break-words text-ink-2">{`> ${comment.replyQuote}`}</span>
+        )}
+        {comment.body !== '' && <span className="break-words whitespace-pre-wrap select-text">{comment.body}</span>}
+        {link ? (
+          <span>
+            <Link label={link.toString()} onClick={() => onOpen(link)} />
+          </span>
+        ) : (
+          comment.url !== '' && <span className="line-clamp-4 text-[14px] break-all text-ink-2">{comment.url}</span>
+        )}
+        <span className="flex flex-wrap items-center text-[14px] text-ink-2">
+          <span>{time}</span>
+          {onReply && <Answer label="Reply" onClick={onReply} />}
+          {onReact && <Answer label="React" onClick={() => onReact()} />}
         </span>
-        <Button busy={posting} disabled={body.trim() === '' || refusal !== null} onClick={post}>
-          Comment
-        </Button>
+        {comment.reactions.length > 0 && <Reactions reactions={comment.reactions} onReact={onReact} />}
       </div>
-      {shownRefusal && <InlineError>{shownRefusal}</InlineError>}
-      {postError && <InlineError>{postError}</InlineError>}
+      <div className="flex shrink-0 flex-col items-end text-[16px] leading-[1.25]">
+        <span>{groupThousands(comment.feeSats)}</span>
+        <span className="text-[14px] text-ink-2">{ticker.subunit}</span>
+      </div>
     </div>
   );
 }
 
-/** Adds the fee of a new reaction to the total of one emoji on a story or a comment. */
-function ReactionForm({
-  itemId,
+function Answer({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <>
+      <span>{' · '}</span>
+      <button type="button" onClick={onClick} className="py-1 hover:text-ink">
+        {label}
+      </button>
+    </>
+  );
+}
+
+/** The total of each emoji. A tap adds to that emoji. */
+function Reactions({
   reactions,
-  emoji: firstEmoji,
-  onClose,
-  onSent,
+  onReact,
+  withAdd = false,
 }: {
-  itemId: string;
   reactions: Reaction[];
-  emoji: string;
-  onClose: () => void;
-  onSent: () => void | Promise<void>;
+  onReact: ((emoji?: string) => void) | null;
+  withAdd?: boolean;
 }) {
+  const { subunits } = useMoney();
+  const pill = (label: string, emoji?: string) => (
+    <button
+      key={label}
+      type="button"
+      disabled={!onReact}
+      onClick={() => onReact?.(emoji)}
+      className={cx('rounded-[16px] bg-canvas px-3 py-1.5 text-[14px]', !onReact && 'opacity-45')}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-wrap gap-2 py-1">
+      {reactions.map((r) => pill(`${r.emoji} ${subunits(r.feeSats)}`, r.emoji))}
+      {withAdd && pill('Add a Reaction')}
+    </div>
+  );
+}
+
+/** Adds the fee of a new reaction to the total of one emoji. */
+function ReactPanel({ reacting, onBack, onClose }: { reacting: Reacting; onBack: () => void; onClose: () => void }) {
   const misc = useBitwindowdClient(MiscService);
   const { ticker, subunits } = useMoney();
-  const [emoji, setEmoji] = useState(firstEmoji);
+  const [emoji, setEmoji] = useState(reacting.emoji);
   const [fee, setFee] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [estimateError, setEstimateError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const estimate = useQuery({
-    queryKey: ['l1', 'reaction-fee', firstEmoji],
-    queryFn: () => misc.estimateNewsFee({ action: NewsAction.REACTION, emoji: firstEmoji }),
+    queryKey: ['l1', 'reaction-fee', reacting.emoji],
+    queryFn: () => misc.estimateNewsFee({ action: NewsAction.REACTION, emoji: reacting.emoji }),
     staleTime: Infinity,
   });
   useEffect(() => {
@@ -349,15 +370,9 @@ function ReactionForm({
       setFee((f) => (f === '' ? groupThousands(sats) : f));
     }
   }, [estimate.data]);
-  useEffect(() => {
-    if (estimate.error) {
-      const text = errorText(estimate.error);
-      setEstimateError(text);
-      setError(text);
-    }
-  }, [estimate.error]);
+  const estimateError = estimate.error ? errorText(estimate.error) : null;
   const feeSats = parseSats(fee) ?? 0;
-  const total = Number(reactions.find((r) => r.emoji === emoji)?.feeSats ?? 0n);
+  const total = Number(reacting.reactions.find((r) => r.emoji === emoji)?.feeSats ?? 0n);
 
   const send = async () => {
     const sats = parseSats(fee);
@@ -366,52 +381,36 @@ function ReactionForm({
       return;
     }
     setSending(true);
+    setError(null);
     try {
-      await misc.reactNews({ parentId: itemId, emoji, feeSats: BigInt(sats) });
-      await onSent();
+      await misc.reactNews({ parentId: reacting.itemId, emoji, feeSats: BigInt(sats) });
+      onBack();
+      await reacting.onSent();
     } catch (err) {
       setError(errorText(err));
-    } finally {
       setSending(false);
     }
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-1">
-        {reactionEmoji.map((e) => (
-          <Button
-            key={e}
-            variant={e === emoji ? 'primary' : 'secondary'}
-            aria-pressed={e === emoji}
-            className="h-8 px-3"
-            onClick={() => setEmoji(e)}
-          >
-            {e}
-          </Button>
-        ))}
+    <Panel
+      title="React"
+      onClose={onClose}
+      onBack={onBack}
+      busy={sending}
+      footer={
+        <ReceiptButtons>
+          <FormError error={error ?? estimateError} />
+          <Button label="Send" loading={sending} onClick={() => void send()} />
+        </ReceiptButtons>
+      }
+    >
+      <div className="self-start">
+        <PillTabs tabs={reactionEmoji.map((e) => ({ id: e, label: e }))} selected={emoji} onChange={setEmoji} />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`reaction-fee-${itemId}`} className="text-[13px] font-semibold">
-          Fee
-        </label>
-        <TextInput
-          id={`reaction-fee-${itemId}`}
-          inputMode="numeric"
-          value={fee}
-          onChange={(e) => setFee(satsField(e.target.value))}
-          className="w-[160px]"
-          trailing={<span className="text-[12px] text-ink-2">{ticker.subunit}</span>}
-        />
-        <span className="min-w-0 text-[13px] font-semibold">{`${emoji} ${subunits(total)} → ${subunits(total + feeSats)}`}</span>
-        <Button busy={sending} onClick={send}>
-          Send
-        </Button>
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-      {error && <InlineError>{error}</InlineError>}
-    </div>
+      <div className="h-2" />
+      <NewsFeeRow value={fee} onChange={(v) => setFee(satsField(v))} unit={ticker.subunit} />
+      <SumRow label="Total" value={`${emoji} ${subunits(total)} → ${subunits(total + feeSats)}`} />
+    </Panel>
   );
 }

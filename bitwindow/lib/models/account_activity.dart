@@ -6,6 +6,9 @@ import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
+/// The status of a deposit or a withdrawal that no block holds.
+const String unconfirmedStatus = 'Unconfirmed';
+
 /// The key of the Bitcoin account. A sidechain account uses the registry key of its chain.
 const String bitcoinAccountKey = 'bitcoin';
 
@@ -33,11 +36,17 @@ class WithdrawalFacts {
   /// The mainchain height of the bundle.
   final int? bundleHeight;
 
+  /// The mainchain height that paid the bundle, or null.
+  final int? paidHeight;
+
   /// The votes of the bundle, or null when the mainchain does not vote on it.
   final int? votes;
 
   /// The votes a bundle needs, or 0 when the enforcer does not say.
   final int voteThreshold;
+
+  /// False while no sidechain block holds the withdrawal.
+  final bool confirmed;
 
   const WithdrawalFacts({
     required this.outpoint,
@@ -47,8 +56,10 @@ class WithdrawalFacts {
     this.bundleId,
     this.bundleStatus,
     this.bundleHeight,
+    this.paidHeight,
     this.votes,
     this.voteThreshold = 0,
+    this.confirmed = true,
   });
 
   /// The sidechain transaction that made the withdrawal.
@@ -66,8 +77,10 @@ class WithdrawalFacts {
       other.bundleId == bundleId &&
       other.bundleStatus == bundleStatus &&
       other.bundleHeight == bundleHeight &&
+      other.paidHeight == paidHeight &&
       other.votes == votes &&
-      other.voteThreshold == voteThreshold;
+      other.voteThreshold == voteThreshold &&
+      other.confirmed == confirmed;
 
   @override
   int get hashCode => Object.hash(
@@ -78,8 +91,10 @@ class WithdrawalFacts {
     bundleId,
     bundleStatus,
     bundleHeight,
+    paidHeight,
     votes,
     voteThreshold,
+    confirmed,
   );
 }
 
@@ -150,6 +165,9 @@ class ActivityItem {
   /// The sidechain slot of a deposit or a withdrawal.
   final int? slot;
 
+  /// True for a deposit that L1 dropped.
+  final bool dropped;
+
   const ActivityItem({
     required this.id,
     required this.kind,
@@ -172,7 +190,32 @@ class ActivityItem {
     this.confirmations = 0,
     this.creditConfirmations,
     this.slot,
+    this.dropped = false,
   });
+
+  /// This withdrawal with the bundle and the state of [next], the same coins after a failed bundle.
+  ActivityItem withBundleOf(ActivityItem next) => ActivityItem(
+    id: id,
+    kind: kind,
+    txid: txid,
+    account: account,
+    accountName: accountName,
+    toAccount: toAccount,
+    toAccountName: toAccountName,
+    amountSats: amountSats,
+    time: time,
+    pending: next.pending,
+    status: next.status,
+    statusDetail: next.statusDetail,
+    tone: next.tone,
+    note: note,
+    address: address,
+    feeSats: feeSats,
+    mainchainFeeSats: mainchainFeeSats,
+    withdrawal: next.withdrawal,
+    confirmations: confirmations,
+    slot: slot,
+  );
 
   /// A withdrawal to an address that is not in this wallet.
   bool get leavesWallet => kind == ActivityKind.withdrawal && toAccount == null;
@@ -198,8 +241,6 @@ class ActivityItem {
 /// [tx] counts as unknown time when the chain recorded none.
 DateTime? _sidechainTime(CoreTransaction tx) =>
     tx.blocktime > 0 ? DateTime.fromMillisecondsSinceEpoch(tx.blocktime * 1000) : null;
-
-String blocksText(int blocks) => '${formatWithThousandSpacers(blocks)} block${blocks == 1 ? '' : 's'}';
 
 /// The deposits and withdrawals in the history of the Bitcoin account and of each sidechain account, newest
 /// first. A deposit and its credit, and a withdrawal and its payout, become one row. A withdrawal to an address
@@ -266,6 +307,25 @@ int newestActivityFirst(ActivityItem a, ActivityItem b) {
   return bt.compareTo(at);
 }
 
+/// The order of [newestActivityFirst], and then the newest bundle first. A move in no bundle sorts as the newest. The
+/// node lists its withdrawals in a random order.
+int newestMoveFirst(ActivityItem a, ActivityItem b) {
+  final byTime = newestActivityFirst(a, b);
+  if (byTime != 0) {
+    return byTime;
+  }
+  final ah = a.withdrawal?.bundleHeight;
+  final bh = b.withdrawal?.bundleHeight;
+  if (ah != bh) {
+    return ah == null
+        ? -1
+        : bh == null
+        ? 1
+        : bh.compareTo(ah);
+  }
+  return a.id.compareTo(b.id);
+}
+
 DateTime? _bitcoinTime(WalletTransaction tx) {
   if (!tx.confirmationTime.hasTimestamp() || tx.confirmationTime.timestamp.seconds == 0) {
     return null;
@@ -274,7 +334,7 @@ DateTime? _bitcoinTime(WalletTransaction tx) {
 }
 
 ActivityItem _deposit(WalletTransaction tx, SidechainHistory? chain, int slot) {
-  final name = chain?.name ?? Sidechain.fromSlot(slot)?.name ?? 'slot $slot';
+  final name = chain?.name ?? Sidechain.fromSlot(slot)?.name ?? 'Slot $slot';
   final credit = chain?.transactions.firstWhereOrNull((t) => t.txid == tx.txid);
   final fee = tx.feeSats.toInt();
   final amount = credit != null && credit.amount > 0 ? credit.amount.toInt() : -walletNetSats(tx) - fee;
@@ -283,7 +343,7 @@ ActivityItem _deposit(WalletTransaction tx, SidechainHistory? chain, int slot) {
   final SailStatusTone tone;
   final bool pending;
   if (tx.abandoned || tx.notInMempool || tx.confirmations == 0) {
-    status = transactionStatus(tx).startsWith('Deposit') ? 'Unconfirmed' : transactionStatus(tx);
+    status = transactionStatus(tx).startsWith('Deposit') ? unconfirmedStatus : transactionStatus(tx);
     detail = tx.abandoned || tx.notInMempool ? transactionStatusDetail(tx) : confirmationsText(tx.confirmations);
     tone = transactionTone(tx);
     pending = !tx.abandoned;
@@ -323,6 +383,7 @@ ActivityItem _deposit(WalletTransaction tx, SidechainHistory? chain, int slot) {
     confirmations: tx.confirmations,
     creditConfirmations: credit?.confirmations,
     slot: slot,
+    dropped: tx.abandoned || tx.notInMempool,
   );
 }
 
@@ -332,8 +393,8 @@ ActivityItem _withdrawal(SidechainHistory chain, WithdrawalFacts w, CoreTransact
   final String detail;
   final SailStatusTone tone;
   final bool pending;
-  if (tx != null && tx.confirmations == 0) {
-    status = 'Unconfirmed';
+  if (!w.confirmed || (tx != null && tx.confirmations == 0)) {
+    status = unconfirmedStatus;
     detail = blocksText(0);
     tone = SailStatusTone.warning;
     pending = true;
@@ -344,19 +405,19 @@ ActivityItem _withdrawal(SidechainHistory chain, WithdrawalFacts w, CoreTransact
     pending = true;
   } else if (w.bundleStatus == BundleStatus.paidOut) {
     status = 'Paid out';
-    detail = 'bundle ${walletShortId(bundle)}';
+    detail = 'bundle ${shortId(bundle)}';
     tone = SailStatusTone.success;
     pending = false;
   } else if (w.bundleStatus == BundleStatus.failed) {
     status = 'Bundle failed';
-    detail = 'bundle ${walletShortId(bundle)}';
+    detail = 'bundle ${shortId(bundle)}';
     tone = SailStatusTone.error;
     pending = true;
   } else {
     status = 'In bundle';
     final votes = w.votes;
     detail = votes == null
-        ? 'bundle ${walletShortId(bundle)}'
+        ? 'bundle ${shortId(bundle)}'
         : w.voteThreshold > 0
         ? '${formatWithThousandSpacers(votes)} / ${formatWithThousandSpacers(w.voteThreshold)} votes'
         : '${formatWithThousandSpacers(votes)} votes';
@@ -398,27 +459,15 @@ class ActivityLine {
   String get id => heading == null ? item!.id : 'heading:$heading';
 }
 
-/// The group heading of a row from [time]: Today, Yesterday, or the month.
-String activityGroup(DateTime? time, DateTime now) {
-  if (time == null) {
-    return 'Today';
+/// [items] under group headings: the pending rows first, then the rest by day and month, newest first. The rows with
+/// no time count as today, or come last under [noTime].
+List<ActivityLine> groupActivity(List<ActivityItem> items, DateTime now, {String? noTime}) {
+  final order = noTime == null ? newestActivityFirst : newestMoveFirst;
+  final pending = items.where((i) => i.pending).toList()..sort(order);
+  final done = items.where((i) => !i.pending).toList()..sort(order);
+  if (noTime != null) {
+    mergeSort(done, compare: (a, b) => (a.time == null ? 1 : 0) - (b.time == null ? 1 : 0));
   }
-  final day = DateTime(time.year, time.month, time.day);
-  final today = DateTime(now.year, now.month, now.day);
-  final days = today.difference(day).inDays;
-  if (days <= 0) {
-    return 'Today';
-  }
-  if (days == 1) {
-    return 'Yesterday';
-  }
-  return DateFormat(time.year == now.year ? 'MMMM' : 'MMMM yyyy').format(time);
-}
-
-/// [items] under group headings: the pending rows first, then the rest by day and month, newest first.
-List<ActivityLine> groupActivity(List<ActivityItem> items, DateTime now) {
-  final pending = items.where((i) => i.pending).toList()..sort(newestActivityFirst);
-  final done = items.where((i) => !i.pending).toList()..sort(newestActivityFirst);
   final out = <ActivityLine>[];
   if (pending.isNotEmpty) {
     out.add(const ActivityLine.heading('Pending'));
@@ -426,7 +475,7 @@ List<ActivityLine> groupActivity(List<ActivityItem> items, DateTime now) {
   }
   String? group;
   for (final item in done) {
-    final next = activityGroup(item.time, now);
+    final next = item.time == null && noTime != null ? noTime : activityGroup(item.time, now);
     if (next != group) {
       group = next;
       out.add(ActivityLine.heading(next));

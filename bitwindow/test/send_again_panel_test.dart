@@ -105,9 +105,9 @@ void main() {
 
     expect(find.text('Not in mempool · Not in balance'), findsOneWidget);
     expect(find.text(notInMempoolHint), findsOneWidget);
-    expect(find.text('Bump fee'), findsNothing);
+    expect(find.text('Bump Fee'), findsNothing);
 
-    await tester.tap(find.text('Send again'));
+    await tester.tap(find.text('Send Again'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -124,7 +124,7 @@ void main() {
     );
     final model = await pumpPanel(tester);
 
-    await tester.tap(find.text('Send again'));
+    await tester.tap(find.text('Send Again'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -164,13 +164,13 @@ void main() {
     );
 
     await pumpMenu(null);
-    expect(find.text('Send again'), findsOneWidget);
-    expect(find.text('Bump fee'), findsOneWidget);
+    expect(find.text('Send Again'), findsOneWidget);
+    expect(find.text('Bump Fee'), findsOneWidget);
     expect(find.text('Accelerate (CPFP)'), findsNothing);
 
     await pumpMenu(TransactionPrimary.sendAgain);
-    expect(find.text('Send again'), findsNothing);
-    expect(find.text('Bump fee'), findsOneWidget);
+    expect(find.text('Send Again'), findsNothing);
+    expect(find.text('Bump Fee'), findsOneWidget);
     model.dispose();
     await tester.pump(const Duration(seconds: 10));
   });

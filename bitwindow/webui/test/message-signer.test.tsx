@@ -1,7 +1,7 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MessageSigner } from '@/components/message-signer';
+import { MessageSignerPanel } from '@/components/message-signer';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -22,7 +22,10 @@ type Call = { method: string; request: Record<string, unknown> };
 function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?: Promise<void> } = {}) {
   const calls: Call[] = [];
   const drivechaind = createRouterTransport(({ service }) => {
-    service(WalletManagerService, { listWallets: () => ({ activeWalletId, wallets: [] }) });
+    service(WalletManagerService, {
+      listWallets: () => ({ activeWalletId, wallets: [] }),
+      getWalletStatus: () => ({ activeWalletId }),
+    });
   });
   const bitwindowd = createRouterTransport(({ service }) => {
     service(WalletService, {
@@ -34,7 +37,7 @@ function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?
         }
         if (req.address.startsWith('2')) {
           throw new ConnectError(
-            'derive signing key: address 2N is a nested segwit address; this wallet cannot sign with it',
+            'Derive signing key: address 2N is a nested segwit address; this wallet cannot sign with it',
             Code.InvalidArgument,
           );
         }
@@ -52,7 +55,7 @@ function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?
   });
   render(
     <RpcProvider transport={drivechaind} bitwindowdTransport={bitwindowd}>
-      <MessageSigner />
+      <MessageSignerPanel onClose={() => {}} />
     </RpcProvider>,
   );
   return calls;
@@ -62,39 +65,34 @@ async function ready() {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Sign Message' })).toHaveProperty('disabled', false));
 }
 
-const signOutput = () => screen.getByPlaceholderText('Signature') as HTMLInputElement;
-const byId = (id: string) => document.getElementById(id) as HTMLInputElement;
-const field = (label: string, index: number) => screen.getAllByLabelText(label)[index] as HTMLInputElement;
+const sign = 0;
+const verify = 1;
+const input = (label: string, form: number) => screen.getAllByLabelText<HTMLInputElement>(label)[form];
+const signOutput = () => input('Signature', sign);
 
 function fillSign(addr: string, message: string) {
-  fireEvent.change(field('Enter a Drivechain address (e.g. n2wxQmfexkjwEPgdD6iJA7T7RtzkrnHxhFc)', 0), {
-    target: { value: addr },
-  });
-  fireEvent.change(screen.getByPlaceholderText('Message'), { target: { value: message } });
+  fireEvent.change(input('Address', sign), { target: { value: addr } });
+  fireEvent.change(input('Message', sign), { target: { value: message } });
 }
 
 async function openVerify() {
-  fireEvent.click(screen.getByRole('tab', { name: 'Verify Message' }));
-  await waitFor(() =>
-    expect(screen.getByRole('tab', { name: 'Verify Message' }).getAttribute('aria-selected')).toBe('true'),
-  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Verify' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Verify Message' })).toBeTruthy());
 }
 
 function fillVerify(addr: string, message: string, sig: string) {
-  fireEvent.change(field('Enter a Drivechain address (e.g. n2wxQmfexkjwEPgdD6iJA7T7RtzkrnHxhFc)', 1), {
-    target: { value: addr },
-  });
-  fireEvent.change(byId('verify-message-text'), { target: { value: message } });
-  fireEvent.change(byId('verify-message-signature'), { target: { value: sig } });
+  fireEvent.change(input('Address', verify), { target: { value: addr } });
+  fireEvent.change(input('Message', verify), { target: { value: message } });
+  fireEvent.change(input('Signature', verify), { target: { value: sig } });
 }
 
 describe('MessageSigner sign tab', () => {
   it('shows the Flutter titles and opens on the sign tab', async () => {
     setup();
     await ready();
-    expect(screen.getByRole('tab', { name: 'Sign Message' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Sign' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('heading', { name: 'Sign Message' })).toBeTruthy();
-    expect(screen.getByText(/You can sign messages\/agreements with your addresses/)).toBeTruthy();
+    expect(screen.getByText('Do not sign a message that is vague or random.')).toBeTruthy();
   });
 
   it('signs with the active wallet and the trimmed address', async () => {
@@ -117,10 +115,10 @@ describe('MessageSigner sign tab', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     setup();
     await ready();
-    expect(screen.queryByRole('button', { name: 'Copy signature' })).toBeNull();
     fillSign(address, 'hello');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Copy signature' }));
+    await waitFor(() => expect(signOutput().value).toBe(signature));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Copy signature' })[0]);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(signature));
   });
 
@@ -130,9 +128,9 @@ describe('MessageSigner sign tab', () => {
     fillSign(address, 'hello');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
     await waitFor(() => expect(signOutput().value).toBe(signature));
-    fireEvent.change(screen.getByPlaceholderText('Message'), { target: { value: 'hello!' } });
+    fireEvent.change(input('Message', sign), { target: { value: 'hello!' } });
     expect(signOutput().value).toBe('');
-    fireEvent.change(screen.getByPlaceholderText('Message'), { target: { value: 'hello' } });
+    fireEvent.change(input('Message', sign), { target: { value: 'hello' } });
     expect(signOutput().value).toBe('');
   });
 
@@ -146,7 +144,7 @@ describe('MessageSigner sign tab', () => {
     fillSign(address, 'hello');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    fireEvent.change(screen.getByPlaceholderText('Message'), { target: { value: 'other' } });
+    fireEvent.change(input('Message', sign), { target: { value: 'other' } });
     await act(async () => {
       release();
       await hold;
@@ -160,7 +158,7 @@ describe('MessageSigner sign tab', () => {
     await ready();
     fillSign(address, 'locked');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('wallet is locked');
+    expect((await screen.findByRole('alert')).textContent).toBe('Wallet is locked');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
     await waitFor(() => expect(signOutput().value).toBe(signature));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -172,7 +170,7 @@ describe('MessageSigner sign tab', () => {
     fillSign('2N1cRT2EpvvB1zDiA4hbUcuGdhtRYmXhvVe', 'hello');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'derive signing key: address 2N is a nested segwit address; this wallet cannot sign with it',
+      'Derive signing key: address 2N is a nested segwit address; this wallet cannot sign with it',
     );
   });
 
@@ -182,7 +180,7 @@ describe('MessageSigner sign tab', () => {
     fillSign(address, 'hello');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
     expect((await screen.findByRole('alert')).textContent).toBe('No active wallet');
-    expect(calls).toHaveLength(0);
+    expect(calls).toEqual([]);
   });
 });
 
@@ -191,7 +189,6 @@ describe('MessageSigner verify tab', () => {
     const calls = setup();
     await ready();
     await openVerify();
-    expect(screen.getByText(/Enter the receiver's address, message/)).toBeTruthy();
     fillVerify(` ${address} `, 'hello', signature);
     fireEvent.click(screen.getByRole('button', { name: 'Verify Message' }));
     expect(await screen.findByText('Message verified')).toBeTruthy();
@@ -210,7 +207,7 @@ describe('MessageSigner verify tab', () => {
     fillVerify(address, 'hello?', signature);
     fireEvent.click(screen.getByRole('button', { name: 'Verify Message' }));
     expect(await screen.findByText('Invalid signature')).toBeTruthy();
-    fireEvent.change(byId('verify-message-signature'), { target: { value: `${signature}x` } });
+    fireEvent.change(input('Signature', verify), { target: { value: `${signature}x` } });
     expect(screen.queryByText('Invalid signature')).toBeNull();
   });
 
@@ -220,7 +217,7 @@ describe('MessageSigner verify tab', () => {
     await openVerify();
     fillVerify(address, 'hello', 'not base64');
     fireEvent.click(screen.getByRole('button', { name: 'Verify Message' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('malformed base64 encoding');
+    expect((await screen.findByRole('alert')).textContent).toBe('Malformed base64 encoding');
     expect(screen.queryByText('Invalid signature')).toBeNull();
   });
 
@@ -229,7 +226,7 @@ describe('MessageSigner verify tab', () => {
     await ready();
     fillSign(address, 'kept');
     await openVerify();
-    fireEvent.click(screen.getByRole('tab', { name: 'Sign Message' }));
-    expect((screen.getByPlaceholderText('Message') as HTMLTextAreaElement).value).toBe('kept');
+    fireEvent.click(screen.getByRole('tab', { name: 'Sign' }));
+    expect(input('Message', sign).value).toBe('kept');
   });
 });

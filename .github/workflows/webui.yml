@@ -5,12 +5,16 @@ on:
     branches: [master]
     paths:
       - "bitwindow/webui/**"
+      - "bitwindow/wallet-core/**"
+      - "sidechain-orchestrator/config/netcatalog/networks.json"
       - ".github/workflows/webui.yml"
   pull_request:
     branches: [master]
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "bitwindow/webui/**"
+      - "bitwindow/wallet-core/**"
+      - "sidechain-orchestrator/config/netcatalog/networks.json"
       - ".github/workflows/webui.yml"
 
 permissions:
@@ -20,7 +24,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false || github.event_name == 'push'
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: bitwindow/webui
@@ -36,6 +40,24 @@ jobs:
           cache: npm
           cache-dependency-path: bitwindow/webui/package-lock.json
       - run: npm ci
+      - name: Install the Rust toolchain
+        working-directory: bitwindow/wallet-core
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bitwindow/wallet-core
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack@0.15.2
+      - name: Check the wallet core
+        working-directory: bitwindow/wallet-core
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --target wasm32-unknown-unknown -- -D warnings
+          cargo test --locked
+          wasm-pack test --node -- --locked
+      - run: npm run wasm
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

@@ -5,6 +5,7 @@ import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
+import 'package:bitwindow/widgets/news_story_model.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,22 +146,14 @@ void main() {
     provider.notifyListeners();
   }
 
-  Future<List<String>> pumpWindow(
-    WidgetTester tester,
-    List<CoinNews> news, {
-    String? open,
-    SailThemeStyle? style,
-  }) async {
+  Future<List<String>> pumpWindow(WidgetTester tester, List<CoinNews> news, {String? open}) async {
     final opened = <String>[];
     openUrlProcessRunner = (executable, arguments) async {
       opened.addAll(arguments);
       return ProcessResult(0, 0, '', '');
     };
     addTearDown(() => openUrlProcessRunner = Process.run);
-    await tester.pumpSailPage(
-      SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: open)),
-      style: style,
-    );
+    await tester.pumpClassicPage(SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: open)));
     readNews(news);
     await tester.pumpAndSettle();
     return opened;
@@ -170,18 +163,16 @@ void main() {
 
   SailColor colors(WidgetTester tester) => SailTheme.of(tester.element(find.byType(CoinNewsWindow))).colors;
 
-  for (final style in SailThemeStyle.values) {
-    testWidgets('the window and its story page take the ${style.name} theme of the app', (tester) async {
-      await pumpWindow(tester, [story(headline: 'Dear', fee: 12400, itemId: 'aa', txid: 'dd')], style: style);
+  testWidgets('the window and its story page take the Classic theme of the app', (tester) async {
+    await pumpWindow(tester, [story(headline: 'Dear', fee: 12400, itemId: 'aa', txid: 'dd')]);
 
-      expect(SailTheme.of(tester.element(find.text('Dear'))).style, style);
-      expect(find.byType(SailCard), findsOneWidget);
+    expect(SailTheme.of(tester.element(find.text('Dear'))).style, SailThemeStyle.classic);
+    expect(find.byType(SailCard), findsOneWidget);
 
-      await tester.tap(find.text('Dear'));
-      await tester.pumpAndSettle();
-      expect(SailTheme.of(tester.element(find.text('Comments (0)'))).style, style);
-    });
-  }
+    await tester.tap(find.text('Dear'));
+    await tester.pumpAndSettle();
+    expect(SailTheme.of(tester.element(find.text('Comments (0)'))).style, SailThemeStyle.classic);
+  });
 
   testWidgets('the feed lists the stories of the topic highest fee first, and a read story turns grey', (tester) async {
     await pumpWindow(tester, [
@@ -190,7 +181,7 @@ void main() {
     ]);
 
     expect(find.text('2 stories'), findsOneWidget);
-    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(find.text('Last 7 Days'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Dear')).dy, lessThan(tester.getTopLeft(find.text('Cheap')).dy));
     expect(tester.widget<Text>(find.text('Dear')).style!.color, colors(tester).linkButtonText);
 
@@ -213,7 +204,7 @@ void main() {
     final settings = GetIt.I.get<ClientSettings>();
     await settings.setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1'));
     await settings.setValue(FeeTopicSetting('coin_news_window_topic').withValue('a2a2a2a2'));
-    await tester.pumpSailPage(const SizedBox(width: 900, height: 660, child: CoinNewsWindow()));
+    await tester.pumpClassicPage(const SizedBox(width: 900, height: 660, child: CoinNewsWindow()));
     rpc.fakeMisc.topics = topics;
     final provider = GetIt.I.get<NewsProvider>();
     provider.topics = topics;
@@ -281,34 +272,32 @@ void main() {
     ]);
   });
 
-  for (final style in SailThemeStyle.values) {
-    testWidgets('a reply shows under its parent with its quote, and a link comment shows its link (${style.name})', (
-      tester,
-    ) async {
-      rpc.fakeMisc.comments = [
-        Comment(itemId: 'c3', parentId: 'c1', body: 'Withdrawals next.', replyQuote: 'Same', feeSats: Int64(20000)),
-        Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
-        Comment(itemId: 'c2', parentId: _itemId, url: 'https://example.org/source', feeSats: Int64(15000)),
-      ];
-      final opened = await pumpWindow(tester, [story()], open: _itemId, style: style);
+  testWidgets('a reply shows under its parent with its quote, and a link comment shows its link', (
+    tester,
+  ) async {
+    rpc.fakeMisc.comments = [
+      Comment(itemId: 'c3', parentId: 'c1', body: 'Withdrawals next.', replyQuote: 'Same', feeSats: Int64(20000)),
+      Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
+      Comment(itemId: 'c2', parentId: _itemId, url: 'https://example.org/source', feeSats: Int64(15000)),
+    ];
+    final opened = await pumpWindow(tester, [story()], open: _itemId);
 
-      expect(find.text('Comments (3)'), findsOneWidget);
-      final parent = tester.getTopLeft(find.text('Same here.'));
-      final reply = tester.getTopLeft(find.text('Withdrawals next.'));
-      expect(reply.dy, greaterThan(parent.dy));
-      expect(reply.dx, parent.dx + 24);
-      expect(find.text('> Same'), findsOneWidget);
+    expect(find.text('Comments (3)'), findsOneWidget);
+    final parent = tester.getTopLeft(find.text('Same here.'));
+    final reply = tester.getTopLeft(find.text('Withdrawals next.'));
+    expect(reply.dy, greaterThan(parent.dy));
+    expect(reply.dx, parent.dx + 24);
+    expect(find.text('> Same'), findsOneWidget);
 
-      final link = find.text('https://example.org/source');
-      expect(link, findsOneWidget);
-      expect(tester.getTopLeft(link).dy, lessThan(parent.dy));
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SailButton, 'Open link'));
-      await tester.pumpAndSettle();
-      expect(opened, contains('https://example.org/source'));
-    });
-  }
+    final link = find.text('https://example.org/source');
+    expect(link, findsOneWidget);
+    expect(tester.getTopLeft(link).dy, lessThan(parent.dy));
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SailButton, 'Open Link'));
+    await tester.pumpAndSettle();
+    expect(opened, contains('https://example.org/source'));
+  });
 
   testWidgets('Reply sends the comment to the comment, Cancel goes back to the story, a pending comment has no Reply', (
     tester,
@@ -497,21 +486,21 @@ void main() {
 
     await tester.tap(find.text('https://google.com.login.evil.ru/doc'));
     await tester.pumpAndSettle();
-    expect(find.text('Open link?'), findsOneWidget);
+    expect(find.text('Open Link?'), findsOneWidget);
     await tester.tap(find.widgetWithText(SailButton, 'Cancel'));
     await tester.pumpAndSettle();
     expect(opened, isEmpty);
 
     await tester.tap(find.text('https://google.com.login.evil.ru/doc'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Do not warn me again'));
-    await tester.tap(find.widgetWithText(SailButton, 'Open link'));
+    await tester.tap(find.text('Do Not Warn Me Again'));
+    await tester.tap(find.widgetWithText(SailButton, 'Open Link'));
     await tester.pumpAndSettle();
     expect(opened, ['https://google.com.login.evil.ru/doc']);
 
     await tester.tap(find.text('https://google.com.login.evil.ru/doc').first);
     await tester.pumpAndSettle();
-    expect(find.text('Open link?'), findsNothing);
+    expect(find.text('Open Link?'), findsNothing);
     expect(opened, ['https://google.com.login.evil.ru/doc', 'https://google.com.login.evil.ru/doc']);
   });
 
@@ -525,54 +514,20 @@ void main() {
     await tester.tap(find.text('file:///etc/hosts'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Open link?'), findsNothing);
+    expect(find.text('Open Link?'), findsNothing);
     expect(find.text('![x](https://example.com/a.png) [read](file:///etc/hosts)'), findsOneWidget);
     expect(opened, isEmpty);
   });
 
-  for (final style in SailThemeStyle.values) {
-    testWidgets('a story whose text is its link shows the link once in the ${style.name} theme', (tester) async {
-      const url = 'https://sidepot.example/live';
-      await pumpWindow(
-        tester,
-        [story(url: url, content: url)],
-        open: _itemId,
-        style: style,
-      );
-
-      expect(find.text(url), findsOneWidget);
-    });
-  }
-
-  testWidgets('the modern story has no card, no Back and no status bar of its own', (tester) async {
-    rpc.fakeMisc.comments = [
-      Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
-      Comment(itemId: 'c2', parentId: _itemId, body: 'Withdrawals next.', feeSats: Int64(20000), pending: true),
-    ];
+  testWidgets('a story whose text is its link shows the link once', (tester) async {
+    const url = 'https://sidepot.example/live';
     await pumpWindow(
       tester,
-      [
-        story(
-          reactions: [Reaction(emoji: '👍', feeSats: Int64(3513))],
-        ),
-      ],
+      [story(url: url, content: url)],
       open: _itemId,
-      style: SailThemeStyle.bitwindowV2,
     );
 
-    expect(find.byType(SailCard), findsNothing);
-    expect(find.text('Withdrawals next.'), findsOneWidget);
-    expect(find.byKey(const Key('coin_news_composer')), findsOneWidget);
-    expect(commentButton, findsOneWidget);
-    expect(find.textContaining('or more'), findsNothing);
-    expect(find.textContaining('characters or less'), findsNothing);
-    expect(find.text('${formatSatoshis(20000)} · Pending', findRichText: true), findsOneWidget);
-    expect(find.widgetWithText(SailButton, 'Back'), findsNothing);
-    expect(find.text('< Back'), findsNothing);
-
-    await tester.tap(find.widgetWithText(SailButton, 'Add a reaction'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ReactionForm), findsOneWidget);
+    expect(find.text(url), findsOneWidget);
   });
 
   testWidgets('a story read while pending stays read after its block', (tester) async {

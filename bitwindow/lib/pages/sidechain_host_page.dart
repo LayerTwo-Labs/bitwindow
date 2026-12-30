@@ -2,17 +2,21 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
-import 'package:bitwindow/pages/sidechains/parent_chain_header.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
-import 'package:bitwindow/sidechains/hosted_modules.dart';
-import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/sidechains/chain_menu_bar.dart';
 import 'package:bitwindow/sidechains/chain_status_bar.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/modern_chain_home.dart';
+import 'package:bitwindow/widgets/modern_chain_window.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -115,27 +119,48 @@ class HostedChainView extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = SailStyleValues.phoneLayout(context);
     final index = ShellTabIndex.of(module);
+    final embedded = EmbeddedChain.of(context);
+    final modern = !context.sailTheme.isClassic;
 
     return AutoTabsRouter(
+      key: ValueKey(modern),
       duration: Duration.zero,
       homeIndex: index.homepage,
-      routes: shellTabRoutes(module),
+      routes: modern ? embeddedTabRoutes(module) : shellTabRoutes(module),
       builder: (context, child) {
         final tabsRouter = AutoTabsRouter.of(context);
         return ViewModelBuilder<HostedChainViewModel>.reactive(
           viewModelBuilder: () => HostedChainViewModel(module),
           builder: (context, model, _) {
+            final note = modern ? seedlessNote(module.appName) : null;
+            final blocked =
+                note != null &&
+                (walletTabs(module).contains(tabsRouter.activeIndex) ||
+                    tabsRouter.current.name == ChainActivityRoute.name);
+            final card = blocked ? QtPage(child: SeedlessCard(note)) : null;
             final onParentChain = index.parentChainTabs.contains(tabsRouter.activeIndex);
-            final page = !model.running && !onParentChain ? ChainStoppedCard(model: model) : child;
+            final needsNode = !onParentChain && !embeddedPages.contains(tabsRouter.current.name);
+            final page = card ?? (!model.running && needsNode ? ChainStoppedCard(model: model) : child);
             final section = ParentChainSection(
               index: index,
               activeIndex: tabsRouter.activeIndex,
               onSelect: tabsRouter.setActiveIndex,
+              tabs: false,
               trailing: model.slotBalance == null
                   ? null
-                  : SailText.secondary13('Total sidechain wealth: ${model.slotBalance}'),
+                  : SailText.secondary13('Total Sidechain Wealth: ${model.slotBalance}'),
               child: page,
             );
+            if (modern) {
+              final view = _ModernChainView(
+                model: model,
+                tabsRouter: tabsRouter,
+                rail: embedded ? GetIt.I.get<ChainRail>() : null,
+                seedless: note != null,
+                child: card ?? section,
+              );
+              return embedded ? view : ModernChainWindow(model: model, tabs: tabsRouter, child: view);
+            }
             if (phone) {
               return _PhoneChainView(
                 model: model,
@@ -152,7 +177,18 @@ class HostedChainView extends StatelessWidget {
   }
 }
 
-/// The phone view: the head, the tab row, then the page.
+/// The tabs of [module] that use its wallet, by index.
+Set<int> walletTabs(SidechainModule module) {
+  final index = ShellTabIndex.of(module);
+  return {
+    index.homepage,
+    index.parentChain,
+    for (final (i, tab) in module.tabs.indexed)
+      if (tab.usesWallet) index.chainTab(i),
+  };
+}
+
+/// The Classic phone view: the head, the tab row, then the page.
 class _PhoneChainView extends StatelessWidget {
   final HostedChainViewModel model;
   final TabsRouter tabsRouter;
@@ -196,14 +232,18 @@ class _PhoneChainView extends StatelessWidget {
   }
 }
 
-/// The desktop view: the menu bar, the big tabs, the page and the status bar. The tabs answer Ctrl+Left/Right and
+/// The Classic desktop view: the menu bar, the big tabs, the page and the status bar. The tabs answer Ctrl+Left/Right and
 /// Alt+1..9.
 class _DesktopChainView extends StatelessWidget {
   final HostedChainViewModel model;
   final TabsRouter tabsRouter;
   final Widget child;
 
-  const _DesktopChainView({required this.model, required this.tabsRouter, required this.child});
+  const _DesktopChainView({
+    required this.model,
+    required this.tabsRouter,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -234,32 +274,15 @@ class _DesktopChainView extends StatelessWidget {
                 },
               ),
           ],
-          endWidget: _navEnd(context),
+          endWidget: Platform.isMacOS
+              ? SailRowMenuButton(items: () => chainMenuItems(context, model, windowItems: true))
+              : null,
         );
-        final onParentChain = index.parentChainTabs.contains(tabsRouter.activeIndex);
-        final pad = SailTheme.of(context).chrome.density.pagePadding;
-        final header = model.running && !onParentChain && !SailTheme.of(context).isClassic;
         final view = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: nav.preferredSize.height, child: nav),
-            if (header)
-              Padding(
-                padding: EdgeInsets.fromLTRB(pad, pad, pad, 0),
-                child: ParentChainHeader(
-                  chain: model.chain,
-                  balance: model.balance,
-                  pending: model.pending,
-                  deposits: model.depositsWaiting,
-                  onWithdraw: () async {
-                    transferView.value = 0;
-                    tabsRouter.setActiveIndex(index.parentChain);
-                  },
-                ),
-              ),
-            Expanded(
-              child: HomepageHidden(ids: header ? model.module.headerCovers : const {}, child: child),
-            ),
+            Expanded(child: child),
             ChainStatusBar(
               chain: () => model.chain,
               leading: [
@@ -286,29 +309,146 @@ class _DesktopChainView extends StatelessWidget {
       },
     );
   }
+}
 
-  Widget? _navEnd(BuildContext context) {
-    final menu = Platform.isMacOS
-        ? SailRowMenuButton(items: () => chainMenuItems(context, model, windowItems: true))
-        : null;
-    final embedded = ChainNavEnd.maybeOf(context);
-    if (embedded == null) {
-      return menu;
+/// Marks a chain view inside the main window, whose nav and top bar take the place of those of the chain.
+class EmbeddedChain extends InheritedWidget {
+  const EmbeddedChain({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<EmbeddedChain>() != null;
+
+  @override
+  bool updateShouldNotify(EmbeddedChain oldWidget) => false;
+}
+
+/// The tabs of a chain in the modern look: those of Classic, then Activity and More.
+List<PageRouteInfo> embeddedTabRoutes(SidechainModule module) => [
+  ...shellTabRoutes(module),
+  const ChainActivityRoute(),
+  const ChainMoreRoute(),
+];
+
+/// The tabs that Classic does not have. They work while the node does not run.
+const embeddedPages = {ChainActivityRoute.name, ChainMoreRoute.name};
+
+/// The bundle alert of the open chain, above its pages. Empty while there is no warning.
+class BundleAttackBanner extends StatelessWidget {
+  final VoidCallback onOpen;
+
+  const BundleAttackBanner({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!GetIt.I.isRegistered<WithdrawalHistoryProvider>()) {
+      return const SizedBox.shrink();
     }
-    return SailRow(spacing: SailStyleValues.padding08, children: [?menu, embedded]);
+    final history = GetIt.I.get<WithdrawalHistoryProvider>();
+    return ListenableBuilder(
+      listenable: history,
+      builder: (context, _) => !history.hasWarning
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(modernPageMargin, 0, modernPageMargin, modernGap),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BundleAttackAlert(history: history, onOpen: onOpen),
+              ),
+            ),
+    );
   }
 }
 
-/// The widget at the end of the chain top nav, for a chain view inside the main window.
-class ChainNavEnd extends InheritedWidget {
-  final Widget end;
+/// The modern view of a chain: the page of the active tab.
+class _ModernChainView extends StatefulWidget {
+  final HostedChainViewModel model;
+  final TabsRouter tabsRouter;
 
-  const ChainNavEnd({super.key, required this.end, required super.child});
+  /// The nav of the main window, which marks the page that shows. Null in a window of its own.
+  final ChainRail? rail;
+  final bool seedless;
+  final Widget child;
 
-  static Widget? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ChainNavEnd>()?.end;
+  const _ModernChainView({
+    required this.model,
+    required this.tabsRouter,
+    required this.rail,
+    required this.seedless,
+    required this.child,
+  });
 
   @override
-  bool updateShouldNotify(ChainNavEnd oldWidget) => end != oldWidget.end;
+  State<_ModernChainView> createState() => _ModernChainViewState();
+}
+
+class _ModernChainViewState extends State<_ModernChainView> {
+  @override
+  void initState() {
+    super.initState();
+    widget.tabsRouter.addListener(_report);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+  }
+
+  @override
+  void dispose() {
+    widget.tabsRouter.removeListener(_report);
+    super.dispose();
+  }
+
+  Widget _home(BuildContext context, SidechainHomepageProvider provider) =>
+      ModernChainHome(model: widget.model, provider: provider, openTab: widget.tabsRouter.setActiveIndex);
+
+  void _report() {
+    final rail = widget.rail;
+    if (mounted && rail != null && rail.chain == widget.model.module.chain.registryKey) {
+      rail.chainPage = ShellPage.ofChainRoute(widget.tabsRouter.current.name);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.model;
+    final tabs = widget.tabsRouter;
+    final homepage = GetIt.I.get<SidechainHomepageProvider>();
+    final index = ShellTabIndex.of(model.module);
+    final last = embeddedTabRoutes(model.module).length - 1;
+    final groups = [
+      [index.homepage],
+      [last - 1],
+      [
+        last,
+        for (var i = 0; i < last - 1; i++)
+          if (i != index.homepage) i,
+      ],
+    ];
+    return ListenableBuilder(
+      listenable: Listenable.merge([homepage, widget.rail]),
+      builder: (context, _) {
+        final view = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BundleAttackBanner(
+              onOpen: () {
+                withdrawalExplorerView.value = 0;
+                tabs.setActiveIndex(index.withdrawalExplorer);
+              },
+            ),
+            Expanded(
+              child: ModernBack(
+                onBack: () async => tabs.setActiveIndex(last),
+                child: SidechainHomeBuilder(builder: _home, child: widget.child),
+              ),
+            ),
+          ],
+        );
+        return TopTabKeys(
+          tabs: tabs,
+          groups: groups,
+          active: widget.rail?.over == null && (!homepage.editing || !model.running || widget.seedless),
+          child: view,
+        );
+      },
+    );
+  }
 }
 
 /// One big tab of a chain window: the router indexes it shows, landing on the first.
@@ -503,66 +643,94 @@ class ChainStoppedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = model.chain.name;
+    final modern = !context.sailTheme.isClassic;
     final tabs = [for (final tab in hostedTabs(model.module).where((t) => !t.parentChain)) tab.label];
     final tabList = '${tabs.sublist(0, tabs.length - 1).join(', ')} and ${tabs.last}';
-    final downloaded = model.chain.isDownloaded;
-    final update = downloaded && model.chain.updateAvailable;
-    final logs = SailButton(label: 'View logs', variant: ButtonVariant.link, onPressed: () async => model.viewLogs());
+    final inApp = modern && sidechainRunsInApp(model.chain);
+    final downloaded = model.chain.isDownloaded || inApp;
+    final update = !inApp && downloaded && model.chain.updateAvailable;
+    final runnable = !modern || downloaded || sidechainNodeStep(context, model.chain) != null;
+    final (title, text) = switch (model) {
+      _ when model.starting => ('$name is starting', 'You can use $tabList when $name runs.'),
+      _ when !runnable => ('$name is not available', '$name does not run on this device.'),
+      _ when downloaded => ('$name is stopped', 'Start $name to use $tabList.'),
+      _ => ('$name is not downloaded', 'Download $name to use $tabList.'),
+    };
+    Widget button(String verb, String key, Future<void> Function() action, {bool secondary = false}) {
+      final label = '${verb[0].toUpperCase()}${verb.substring(1)} $name';
+      final run = _showError(context, verb, action);
+      return modern
+          ? ModernTaskButton(label, key: ValueKey(key), secondary: secondary, onPressed: run)
+          : SailButton(
+              key: ValueKey(key),
+              label: label,
+              variant: secondary ? ButtonVariant.outline : ButtonVariant.primary,
+              onPressed: run,
+            );
+    }
 
-    if (model.starting) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.all(SailStyleValues.padding12),
-          child: SailCard(
-            key: const ValueKey('chain_starting'),
-            title: '$name is starting',
-            subtitle: 'You can use $tabList when $name runs.',
-            child: Row(
-              children: [
-                const SizedBox.square(dimension: 16, child: LoadingIndicator()),
-                const SizedBox(width: SailStyleValues.padding12),
-                logs,
-              ],
+    final buttons = [
+      if (!model.starting) ...[
+        if (!downloaded && runnable) button('download', 'chain_stopped_download', () => model.download(context)),
+        if (update) button('update', 'chain_stopped_update', model.update),
+        if (downloaded) button('start', 'chain_stopped_start', model.start, secondary: update),
+      ],
+    ];
+    final cardKey = model.starting ? const ValueKey('chain_starting') : null;
+    if (modern) {
+      return QtPage(
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: modernColumnWidth),
+            child: ModernCard(
+              key: cardKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(child: ModernText(title, size: 18, bold: true, maxLines: 2)),
+                      if (model.starting) const SizedBox.square(dimension: 20, child: LoadingIndicator()),
+                    ],
+                  ),
+                  ModernText(text, maxLines: 6),
+                  if (buttons.isNotEmpty) const SizedBox(height: 4),
+                  ...buttons,
+                  if (downloaded || model.starting)
+                    ModernRow(icon: SailSVGAsset.menu, title: 'View Logs', onTap: () async => model.viewLogs()),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
-
+    final logs = SailButton(label: 'View Logs', variant: ButtonVariant.link, onPressed: () async => model.viewLogs());
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
         padding: const EdgeInsets.all(SailStyleValues.padding12),
         child: SailCard(
-          title: downloaded ? '$name is stopped' : '$name is not downloaded',
-          subtitle: downloaded ? 'Start $name to use $tabList.' : 'Download $name to use $tabList.',
-          child: Wrap(
-            spacing: SailStyleValues.padding08,
-            runSpacing: SailStyleValues.padding08,
-            children: [
-              if (!downloaded)
-                SailButton(
-                  key: const ValueKey('chain_stopped_download'),
-                  label: 'Download $name',
-                  onPressed: _showError(context, 'download', () => model.download(context)),
+          key: cardKey,
+          title: title,
+          subtitle: text,
+          child: model.starting
+              ? Row(
+                  children: [
+                    const SizedBox.square(dimension: 16, child: LoadingIndicator()),
+                    const SizedBox(width: SailStyleValues.padding12),
+                    logs,
+                  ],
+                )
+              : Wrap(
+                  spacing: SailStyleValues.padding08,
+                  runSpacing: SailStyleValues.padding08,
+                  children: [...buttons, if (downloaded) logs],
                 ),
-              if (update)
-                SailButton(
-                  key: const ValueKey('chain_stopped_update'),
-                  label: 'Update $name',
-                  onPressed: _showError(context, 'update', model.update),
-                ),
-              if (downloaded)
-                SailButton(
-                  key: const ValueKey('chain_stopped_start'),
-                  label: 'Start $name',
-                  variant: update ? ButtonVariant.outline : ButtonVariant.primary,
-                  onPressed: _showError(context, 'start', model.start),
-                ),
-              if (downloaded) logs,
-            ],
-          ),
         ),
       ),
     );
@@ -583,6 +751,11 @@ class ChainStoppedCard extends StatelessWidget {
   };
 }
 
+/// True when the user can edit the homepage of [module]. The card of a wallet with no seed covers it, and a Modern
+/// homepage can already show each widget.
+bool homepageEditable(BuildContext context, SidechainModule module) =>
+    context.sailTheme.isClassic || (modernChainEditable(module) && seedlessNote(null) == null);
+
 /// The actions of the chain menu. [nodeItems] false leaves out Start and Stop, for a head that shows them as
 /// buttons; [windowItems] adds the Sidechains tab of the main window and the other chains.
 List<SailMenuEntity> chainMenuItems(
@@ -601,17 +774,18 @@ List<SailMenuEntity> chainMenuItems(
         item('Start', () => unawaited(model.start())),
       const SailMenuItemDivider(),
     ],
-    item('Edit homepage', () {
-      AutoTabsRouter.of(context).setActiveIndex(ShellTabIndex.of(model.module).homepage);
-      model.editHomepage();
-    }),
-    if (model.module.hasConfEditor) item('Edit configuration', model.editConf),
-    item('View logs', model.viewLogs),
-    item('Debug window', () => unawaited(model.openDebugWindow(context))),
-    item('Node settings', () => unawaited(model.openNodeSettings(context))),
+    if (homepageEditable(context, model.module))
+      item('Edit Homepage', () {
+        AutoTabsRouter.of(context).setActiveIndex(ShellTabIndex.of(model.module).homepage);
+        model.editHomepage();
+      }),
+    if (model.module.hasConfEditor) item('Edit Configuration', model.editConf),
+    item('View Logs', model.viewLogs),
+    item('Debug Window', () => unawaited(model.openDebugWindow(context))),
+    item('Node Settings', () => unawaited(model.openNodeSettings(context))),
     if (windowItems) ...[
       const SailMenuItemDivider(),
-      item('All sidechains', () => unawaited(windows().showSidechains())),
+      item('All Sidechains', () => unawaited(windows().showSidechains())),
       for (final entry in chainEntries())
         if (entry.module != model.module)
           item(entry.module.chain.name, () => unawaited(windows().open(entry.module.chain))),
@@ -698,13 +872,26 @@ class HostedChainViewModel extends BaseViewModel {
   final FormatterProvider _formatter = GetIt.I.get<FormatterProvider>();
   final SidechainProvider _slots = GetIt.I.get<SidechainProvider>();
   final SidechainRPC _rpc = GetIt.I.get<SidechainRPC>();
+  final SidechainHomepageProvider _homepage = GetIt.I.get<SidechainHomepageProvider>();
+  final WalletReaderProvider? _wallets = GetIt.I.isRegistered<WalletReaderProvider>()
+      ? GetIt.I.get<WalletReaderProvider>()
+      : null;
 
   HostedChainViewModel(this.module) {
+    _wallets?.addListener(_onWallet);
     _binaries.addListener(notifyListeners);
     _rpc.addListener(notifyListeners);
     _balance.addListener(notifyListeners);
     _formatter.addListener(notifyListeners);
     _slots.addListener(notifyListeners);
+  }
+
+  /// Ends the edit of the homepage once the card of a wallet with no seed covers it.
+  void _onWallet() {
+    if (SailApp.activeStyle != SailThemeStyle.classic && seedlessNote(null) != null) {
+      _homepage.cancelEdit();
+    }
+    notifyListeners();
   }
 
   Sidechain get chain =>
@@ -730,15 +917,6 @@ class HostedChainViewModel extends BaseViewModel {
 
   String get balance => _formatter.formatBTC(_balance.balance);
 
-  /// The pending balance, or null when it is zero.
-  String? get pending => _balance.pendingBalance == 0 ? null : _formatter.formatBTC(_balance.pendingBalance);
-
-  /// The deposits of this wallet that the chain has yet to read, worded for the header.
-  String get depositsWaiting {
-    final overview = _slots.sidechains[chain.slot];
-    return overview == null ? unknownFigure : depositsOnTheWay(overview.deposits) ?? 'None';
-  }
-
   /// The coins in the slot of the chain, or null before the slot list loads.
   String? get slotBalance {
     final sats = _slots.sidechains[chain.slot]?.info.balanceSatoshi.toInt();
@@ -750,28 +928,33 @@ class HostedChainViewModel extends BaseViewModel {
   Future<void> download(BuildContext context) => downloadSidechain(context, _binaries, chain);
   Future<void> update() => _binaries.update(chain);
 
-  void editHomepage() => GetIt.I.get<SidechainHomepageProvider>().startEdit();
+  void editHomepage() => _homepage.startEdit();
 
   void editConf() => unawaited(GetIt.I.get<ChainNavigator>().push(SidechainConfEditorRoute()));
 
   void viewLogs() => unawaited(openLogWindow('${module.appName} Logs', chain.logPath(), chain.type));
 
-  Future<void> openDebugWindow(BuildContext context) => showThemedDialog(
-    context: context,
-    builder: (context) => SailDialog(
-      title: '${module.appName} debug window',
-      maxWidth: 900,
-      maxHeight: 640,
-      child: SidechainDebugWindow(rpc: GetIt.I.get<SidechainRPC>(), sidechainName: module.fullName),
-    ),
-  );
+  Future<void> openDebugWindow(BuildContext context) async {
+    final debug = SidechainDebugWindow(rpc: GetIt.I.get<SidechainRPC>(), sidechainName: module.fullName);
+    if (!context.sailTheme.isClassic) {
+      await pushModernTool(context, debug);
+      return;
+    }
+    await showThemedDialog(
+      context: context,
+      builder: (context) => SailDialog(
+        title: '${module.appName} debug window',
+        maxWidth: 900,
+        maxHeight: 640,
+        child: debug,
+      ),
+    );
+  }
 
-  Future<void> openNodeSettings(BuildContext context) => showThemedDialog(
-    context: context,
-    builder: (context) => ChainSettingsModal(
-      connection: GetIt.I.get<SidechainRPC>(),
-      onOpenConfConfigurator: module.hasConfEditor ? editConf : null,
-    ),
+  Future<void> openNodeSettings(BuildContext context) => showChainSettings(
+    context,
+    connection: GetIt.I.get<SidechainRPC>(),
+    onOpenConfConfigurator: module.hasConfEditor ? editConf : null,
   );
 
   @override
@@ -781,6 +964,7 @@ class HostedChainViewModel extends BaseViewModel {
     _balance.removeListener(notifyListeners);
     _formatter.removeListener(notifyListeners);
     _slots.removeListener(notifyListeners);
+    _wallets?.removeListener(_onWallet);
     super.dispose();
   }
 }

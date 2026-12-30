@@ -50,7 +50,7 @@ class _RenameWalletDialogState extends State<_RenameWalletDialog> {
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 420),
       child: SailCard(
-        title: 'Rename wallet',
+        title: 'Rename Wallet',
         subtitle: 'The name is only shown here. It does not change any keys.',
         child: SailColumn(
           mainAxisSize: MainAxisSize.min,

@@ -168,16 +168,23 @@ void main() {
 
   tearDown(() async => GetIt.I.reset());
 
+  Finder button(String label, SailThemeStyle style) => find.byWidgetPredicate(
+    (w) =>
+        style == SailThemeStyle.classic ? w is SailButton && w.label == label : w is ModernButton && w.label == label,
+  );
+
   Future<void> selectFullMode(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.classic}) async {
     await tester.pumpSailPage(
       SailTheme(
         data: SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, style),
-        child: StackRouterScope(controller: router, stateHash: 0, child: const SettingsNodeMode()),
+        child: ModernPanelStack(
+          home: (_) => StackRouterScope(controller: router, stateHash: 0, child: const SettingsNodeMode()),
+        ),
       ),
     );
     await tester.tap(find.byType(SailToggle));
     await tester.pumpAndSettle();
-    await tester.tap(find.byWidgetPredicate((widget) => widget is SailButton && widget.label == 'Switch'));
+    await tester.tap(button('Switch', style));
     await tester.pumpAndSettle();
   }
 
@@ -227,27 +234,28 @@ void main() {
 
     Future<void> browse(WidgetTester tester) async {
       await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(SailButton, 'Browse'));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const ValueKey('data_dir_browse')));
+        for (var i = 0; i < 100 && find.text(dir.path).evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
       });
-      await tester.pump();
     }
 
     Future<void> tapContinue(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(SailButton, 'Continue'));
+      await tester.tap(button('Continue', SailThemeStyle.bitwindowV2));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
     }
 
-    testWidgets('asks for the data directory in a kit dialog, then switches', (tester) async {
+    testWidgets('asks for the data directory in a panel, then switches', (tester) async {
       conf.network = BitcoinNetwork.BITCOIN_NETWORK_MAINNET;
       await selectFullMode(tester, style: SailThemeStyle.bitwindowV2);
 
       expect(router.routes, isEmpty);
       expect(find.text('Configure Data Directory'), findsOneWidget);
-      expect(find.byType(SailIconBoxButton), findsOneWidget);
-      expect(find.widgetWithText(SailButton, 'Cancel'), findsNothing);
+      expect(find.byKey(const ValueKey('data_dir_panel')), findsOneWidget);
 
       await browse(tester);
       expect(find.text(dir.path), findsOneWidget);
@@ -267,10 +275,10 @@ void main() {
       expect(orchestrator.wallet.selections, isEmpty);
     });
 
-    testWidgets('the × keeps light mode', (tester) async {
+    testWidgets('Back keeps light mode', (tester) async {
       await selectFullMode(tester, style: SailThemeStyle.bitwindowV2);
 
-      await tester.tap(find.byType(SailIconBoxButton));
+      await tester.tap(find.byKey(const ValueKey('modern_panel_back')).hitTestable());
       await tester.pumpAndSettle();
 
       expect(find.text('Configure Data Directory'), findsNothing);
@@ -278,7 +286,7 @@ void main() {
       expect(nodeMode.isLight, isTrue);
     });
 
-    testWidgets('a directory that does not save keeps the dialog open with the error', (tester) async {
+    testWidgets('a directory that does not save keeps the panel open with the error', (tester) async {
       conf.persists = false;
       await selectFullMode(tester, style: SailThemeStyle.bitwindowV2);
 

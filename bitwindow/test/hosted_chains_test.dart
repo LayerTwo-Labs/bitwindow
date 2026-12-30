@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:bitnames/bitnames_module.dart';
-import 'package:connectrpc/connect.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';

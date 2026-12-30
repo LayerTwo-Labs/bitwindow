@@ -53,7 +53,7 @@ void main() {
       await tester.pumpSailPage(const SidechainProposalView());
 
       await tester.enterText(field('Slot #'), '9');
-      await tester.enterText(field('Release tarball hash (256 bits)'), 'abcd');
+      await tester.enterText(field('Release Tarball Hash (256 Bits)'), 'abcd');
       await submit(tester);
 
       expect(find.text('Slot 9 already has a pending proposal'), findsOneWidget);
@@ -90,10 +90,10 @@ void main() {
       await tester.enterText(field('Title'), 'Big Block Covenant');
       await tester.enterText(field('Description'), 'Covenant sidechain: CTV, CAT, CSFS, APO, CCV');
       await tester.enterText(
-        field('Release tarball hash (256 bits)'),
+        field('Release Tarball Hash (256 Bits)'),
         '22d122c47aa4978e4db85313038aac323b89baf34745484be885b5b45da008b6',
       );
-      await tester.enterText(field('Build commit hash (160 bits)'), '835269a5de15113dd78418917128da0c48c8904d');
+      await tester.enterText(field('Build Commit Hash (160 Bits)'), '835269a5de15113dd78418917128da0c48c8904d');
       await tester.pumpAndSettle();
 
       final state = tester.state<FormState>(find.byType(Form));

@@ -1,14 +1,14 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { CaretLeftIcon, CheckCircleIcon, CheckIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
-import { errorText } from '@/components/l1-overview';
-import { Button, cx, InlineError } from '@/components/ui';
-import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
+import { createContext, type ReactNode, useContext } from 'react';
+import { CaretLeftIcon, CheckCircleIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
+import { GroupTitle, Toggle as ModernToggle, Row } from '@/components/modern/parts';
+import { Button, cx } from '@/components/ui';
 
-/** A titled panel of settings rows, divided by 1 px lines. */
+/** The title of the panel that shows the settings, so a group with the same title leaves out its heading. */
+export const SettingsPanelTitle = createContext<string | null>(null);
+
+/** A group of settings rows: a heading, a grey line, and the rows. */
 export function SettingsGroup({
   title,
   description,
@@ -18,13 +18,13 @@ export function SettingsGroup({
   description?: string;
   children: ReactNode;
 }) {
+  const panel = useContext(SettingsPanelTitle);
+  const heading = title && title !== panel ? title : undefined;
   return (
-    <section className="flex flex-col">
-      {title && <h3 className="mb-1 text-[13px] font-semibold">{title}</h3>}
-      {description && <p className="mb-2 text-[12px] text-ink-2">{description}</p>}
-      <div className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-        {children}
-      </div>
+    <section aria-label={heading} className="flex flex-col">
+      {heading && <GroupTitle>{heading}</GroupTitle>}
+      {description && <p className="line-clamp-[8] text-[14px] leading-[1.25] text-ink-2">{description}</p>}
+      {children}
     </section>
   );
 }
@@ -51,17 +51,17 @@ export function SettingsRow({
 }) {
   return (
     <div
-      className={cx('flex flex-col gap-2 px-4 py-3', onClick && 'cursor-pointer hover:bg-canvas')}
+      className={cx('flex flex-col gap-3 rounded-[12px] py-2.5', onClick && 'cursor-pointer hover:bg-ink/[0.03]')}
       onClick={onClick}
     >
       <div className="flex items-center gap-3">
         {leading}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className={cx('text-[13px]', destructive && 'text-negative')}>{label}</div>
+          <div className={cx('line-clamp-2 text-[16px] leading-[1.25]', destructive && 'text-negative')}>{label}</div>
           {description && (
             <div
               className={cx(
-                'text-[12px] break-words whitespace-pre-line',
+                'line-clamp-[12] text-[14px] leading-[1.25] break-words whitespace-pre-line',
                 descriptionTone === 'error' ? 'text-negative' : descriptionTone === 'success' ? 'text-positive' : 'text-ink-2',
               )}
             >
@@ -69,108 +69,38 @@ export function SettingsRow({
             </div>
           )}
         </div>
-        {trailing && <div className="ml-1 flex shrink-0 items-center gap-2">{trailing}</div>}
+        {trailing && <div className="flex shrink-0 items-center gap-2">{trailing}</div>}
       </div>
       {children}
     </div>
   );
 }
 
-export function Toggle({
+/** One of the options that the user selects together, with a switch. A destructive one has a red label. */
+export function CheckRow({
   label,
-  checked,
-  disabled,
+  description,
+  destructive = false,
+  value,
   onChange,
 }: {
   label: string;
-  checked: boolean;
-  disabled?: boolean;
+  description: string;
+  destructive?: boolean;
+  value: boolean;
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors disabled:opacity-40',
-        checked ? 'bg-accent' : 'bg-disabled',
-      )}
-    >
-      <span
-        className={cx(
-          'absolute h-5 w-5 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[left]',
-          checked ? 'left-[18px]' : 'left-0.5',
-        )}
+    <div role="switch" aria-checked={value} aria-label={label}>
+      <Row
+        title={label}
+        titleClassName={destructive ? 'text-negative' : undefined}
+        subtitle={description}
+        subtitleLines={6}
+        onClick={() => onChange(!value)}
+        trailing={<ModernToggle on={value} />}
       />
-    </button>
-  );
-}
-
-export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-label={label}
-      aria-checked={checked}
-      onClick={(e) => {
-        e.stopPropagation();
-        onChange(!checked);
-      }}
-      className={cx(
-        'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-small border',
-        checked ? 'border-accent bg-accent text-surface' : 'border-disabled bg-surface',
-      )}
-    >
-      {checked && <CheckIcon size={12} />}
-    </button>
-  );
-}
-
-export function Select<T extends string>({
-  label,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  disabled?: boolean;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value as T)}
-      className="h-9 max-w-[220px] min-w-0 rounded-control border border-line bg-surface px-2 text-[16px] text-ink disabled:text-ink-2 sm:text-[13px]"
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'warning' }) {
-  return (
-    <span
-      className={cx(
-        'inline-flex h-[22px] items-center rounded-small px-2 text-[12px] font-medium whitespace-nowrap',
-        tone === 'warning' ? 'bg-accent-subtle text-accent' : 'bg-chip text-ink-2',
-      )}
-    >
-      {children}
-    </span>
+    </div>
   );
 }
 
@@ -243,22 +173,18 @@ export function StepPage({
     ) : (
       <RestartIcon size={28} className="shrink-0 text-accent" />
     );
-  const phone = usePhone();
-  usePhoneBack(phone, '', onBack, backDisabled);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!phone && (
-        <div className="mb-3 shrink-0">
-          <button
-            type="button"
-            onClick={onBack}
-            disabled={backDisabled}
-            className="flex h-9 items-center gap-1 rounded-control px-2 text-[14px] text-ink hover:bg-surface disabled:text-ink-2"
-          >
-            <CaretLeftIcon size={12} /> Back
-          </button>
-        </div>
-      )}
+      <div className="mb-3 shrink-0">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={backDisabled}
+          className="flex h-9 items-center gap-1 rounded-control px-2 text-[14px] text-ink hover:bg-surface disabled:text-ink-2"
+        >
+          <CaretLeftIcon size={12} /> Back
+        </button>
+      </div>
       <div className="mx-auto flex w-full max-w-[800px] min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto pb-6">
         <div className="flex items-center gap-3">
           {mark}
@@ -271,50 +197,5 @@ export function StepPage({
         <div className="flex w-full flex-wrap justify-end gap-3 pt-2">{buttons}</div>
       </div>
     </div>
-  );
-}
-
-/** A dialog that confirms one change, then runs it. An error shows in the dialog. */
-export function ConfirmDialog({
-  title,
-  text,
-  action,
-  danger,
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  text?: string;
-  action: string;
-  danger?: boolean;
-  onConfirm: () => Promise<void>;
-  onClose: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async () => {
-    if (busy) {
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await onConfirm();
-    } catch (err) {
-      setBusy(false);
-      setError(errorText(err));
-      return;
-    }
-    setBusy(false);
-    onClose();
-  };
-  return (
-    <Dialog title={title} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[480px]">
-      {text && <p className="text-[13px] text-ink-2">{text}</p>}
-      <InlineError>{error}</InlineError>
-      <Button type="submit" variant={danger ? 'danger' : 'primary'} busy={busy} className="h-[52px] w-full rounded-full text-[16px]">
-        {action}
-      </Button>
-    </Dialog>
   );
 }

@@ -1,8 +1,7 @@
 import type { Block, RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
-import { type DrivechainEvent, DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
 import type { BinaryStatusMsg, ChainSync } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { groupThousands, shortId } from '@/lib/format';
 import type { Tone } from '@/lib/l1';
+import { type AppMode, appMode } from '@/lib/mode';
 
 export type ChainActivity = { kind: 'block'; block: Block } | { kind: 'tx'; tx: RecentTransaction };
 
@@ -53,11 +52,16 @@ export function shortHash(hash: string): string {
 
 /** The fee of a transaction as a rate, or in sats when its size is unknown. */
 export function feeText(tx: RecentTransaction): string {
-  const sats = Number(tx.feeSats);
-  if (tx.virtualSize === 0) {
+  return feeRateText(tx.feeSats, tx.virtualSize);
+}
+
+/** A fee as a rate, or in sats when the size is 0. */
+export function feeRateText(feeSats: bigint, vsize: number): string {
+  const sats = Number(feeSats);
+  if (vsize === 0) {
     return `${sats} ${sats === 1 ? 'sat' : 'sats'}`;
   }
-  const rate = sats / tx.virtualSize;
+  const rate = sats / vsize;
   return `${rate.toFixed(rate < 10 ? 1 : 0)} sat/vB`;
 }
 
@@ -73,135 +77,6 @@ export function activityDetail(row: ChainActivity): string {
     return `${row.block.txCount} ${row.block.txCount === 1 ? 'tx' : 'txs'}`;
   }
   return feeText(row.tx);
-}
-
-export const drivechainTabs = ['Overview', 'Deposits', 'Withdrawals', 'BMM', 'Proposals'] as const;
-export type DrivechainTab = (typeof drivechainTabs)[number];
-
-const K = DrivechainEventKind;
-
-export function drivechainEventTab(kind: DrivechainEventKind): DrivechainTab {
-  switch (kind) {
-    case K.DEPOSIT:
-      return 'Deposits';
-    case K.WITHDRAWAL_PROPOSED:
-    case K.WITHDRAWAL_VOTE:
-    case K.WITHDRAWAL_PAID:
-    case K.WITHDRAWAL_FAILED:
-      return 'Withdrawals';
-    case K.BMM_BLOCK:
-      return 'BMM';
-    default:
-      return 'Proposals';
-  }
-}
-
-export function drivechainEventsOf(events: DrivechainEvent[], tab: DrivechainTab): DrivechainEvent[] {
-  return tab === 'Overview' ? events : events.filter((e) => drivechainEventTab(e.kind) === tab);
-}
-
-export function drivechainEventTitle(kind: DrivechainEventKind): string {
-  switch (kind) {
-    case K.DEPOSIT:
-      return 'Deposit';
-    case K.WITHDRAWAL_PROPOSED:
-      return 'Withdrawal proposed';
-    case K.WITHDRAWAL_VOTE:
-      return 'Withdrawal vote';
-    case K.WITHDRAWAL_PAID:
-      return 'Withdrawal paid';
-    case K.WITHDRAWAL_FAILED:
-      return 'Withdrawal failed';
-    case K.BMM_BLOCK:
-      return 'BMM block';
-    case K.SIDECHAIN_PROPOSAL:
-      return 'Sidechain proposal';
-    case K.SIDECHAIN_ACTIVATED:
-      return 'Sidechain activated';
-    default:
-      return 'Event';
-  }
-}
-
-/** "1 412 / 13 150 acks". */
-export function drivechainAcks(e: DrivechainEvent): string {
-  return `${groupThousands(e.acks)} / ${groupThousands(e.ackThreshold)} acks`;
-}
-
-type Money = (sats: bigint) => string;
-
-export function drivechainAmount(e: DrivechainEvent, money: Money): string | null {
-  return e.amountSatoshi === 0n ? null : money(e.amountSatoshi);
-}
-
-export function drivechainBmmFee(e: DrivechainEvent, money: Money): string | null {
-  return e.bmmFeeSats === undefined ? null : money(e.bmmFeeSats);
-}
-
-function blocks(n: number): string {
-  return `${groupThousands(n)} ${n === 1 ? 'block' : 'blocks'}`;
-}
-
-function payouts(e: DrivechainEvent): string {
-  return `${e.payoutCount} ${e.payoutCount === 1 ? 'payout' : 'payouts'}`;
-}
-
-/** The main figure of an event and the rest of its detail, for a row of two lines. */
-export function drivechainEventLines(e: DrivechainEvent, money: Money): [string, string | null] {
-  const bundle = `Bundle ${shortId(e.m6id)}`;
-  switch (e.kind) {
-    case K.DEPOSIT:
-      return [drivechainAmount(e, money) ?? '—', e.address ? shortId(e.address) : null];
-    case K.WITHDRAWAL_PROPOSED:
-    case K.WITHDRAWAL_FAILED:
-      return [bundle, null];
-    case K.WITHDRAWAL_VOTE:
-      return [drivechainAcks(e), `${blocks(e.blocksLeft)} left · ${bundle}`];
-    case K.WITHDRAWAL_PAID: {
-      const amount = drivechainAmount(e, money);
-      return amount ? [amount, `${payouts(e)} · ${bundle}`] : [bundle, payouts(e)];
-    }
-    case K.BMM_BLOCK: {
-      const fee = drivechainBmmFee(e, money);
-      return fee ? [fee, `fee · h* ${shortId(e.bmmCommitment)}`] : [`h* ${shortId(e.bmmCommitment)}`, null];
-    }
-    case K.SIDECHAIN_PROPOSAL:
-      return [`${e.title} · slot ${e.slot}`, `${drivechainAcks(e)} · ${blocks(e.age)} old`];
-    case K.SIDECHAIN_ACTIVATED:
-      return [`${e.title} · slot ${e.slot}`, null];
-    default:
-      return ['', null];
-  }
-}
-
-export function drivechainEventStatus(e: DrivechainEvent): [string, Tone] {
-  switch (e.kind) {
-    case K.DEPOSIT:
-      return [`Deposited · block ${e.blockHeight}`, 'success'];
-    case K.WITHDRAWAL_PROPOSED:
-      return [`Proposed · block ${e.blockHeight}`, 'info'];
-    case K.WITHDRAWAL_VOTE:
-    case K.SIDECHAIN_PROPOSAL:
-      return [drivechainAcks(e), 'warning'];
-    case K.WITHDRAWAL_PAID:
-      return [`Paid · block ${e.blockHeight}`, 'success'];
-    case K.WITHDRAWAL_FAILED:
-      return [`Failed · block ${e.blockHeight}`, 'error'];
-    case K.BMM_BLOCK:
-      return [`BMM · block ${e.blockHeight}`, 'info'];
-    case K.SIDECHAIN_ACTIVATED:
-      return [`Active · block ${e.blockHeight}`, 'success'];
-    default:
-      return ['', 'neutral'];
-  }
-}
-
-export function drivechainEventId(e: DrivechainEvent): string {
-  return `${e.kind}:${e.slot}:${e.blockHeight}:${e.m6id}:${e.txid}:${e.bmmCommitment}`;
-}
-
-export function drivechainEmptyText(tab: DrivechainTab): string {
-  return `No ${tab === 'Overview' ? 'drivechain events' : tab} in the last blocks`;
 }
 
 export type SoftFork = {
@@ -244,8 +119,8 @@ export const softForks: SoftFork[] = [
 ];
 
 /** True when the status detail of the fork opens the remote enforcer dialog. */
-export function remoteEnforcerEditable(fork: SoftFork, full: boolean): boolean {
-  return fork.name === 'BIP300301' && !full;
+export function remoteEnforcerEditable(fork: SoftFork, full: boolean, mode: AppMode = appMode): boolean {
+  return mode === 'node' && fork.name === 'BIP300301' && !full;
 }
 
 export type ForkStatus = { label: string; detail?: string; tone: Tone };

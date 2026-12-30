@@ -1,45 +1,29 @@
 'use client';
 
-import { type Column, DataTable } from '@/components/data-table';
-import { Card } from '@/components/ui';
-import { type ChainMerchant, chainMerchants } from '@/lib/merchants';
-import { usePhone } from '@/lib/phone';
+import { MorePage } from '@/components/more';
+import { Panel, useBack } from '@/components/modern/page';
+import { Row } from '@/components/modern/parts';
+import { chainMerchants } from '@/lib/merchants';
 
-function MerchantLink({ merchant }: { merchant: ChainMerchant }) {
+/** The panel of merchants and services that accept Bitcoin. Each one opens in a new tab. */
+export function ChainMerchantsPanel({ onClose }: { onClose: () => void }) {
   return (
-    <a href={merchant.url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
-      {merchant.name}
-    </a>
+    <Panel title="Chain Merchants" onClose={onClose}>
+      <ul aria-label="Chain Merchants">
+        {chainMerchants.map((m) => (
+          <li key={m.name}>
+            <a href={m.url} target="_blank" rel="noopener noreferrer" aria-label={m.name} className="block rounded-[12px] hover:bg-ink/[0.03]">
+              <Row icon="externalLink" title={m.name} subtitle={m.description} subtitleLines={2} onClick={null} dim={false} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
-/** Merchants and services that accept Bitcoin. */
-export function ChainMerchants() {
-  const phone = usePhone();
-  const columns: Column<ChainMerchant>[] = [
-    { key: 'name', label: 'Name', width: '180px', cell: (m) => <MerchantLink merchant={m} /> },
-    { key: 'description', label: 'Description', width: 'minmax(160px,1fr)', cell: (m) => <span title={m.description}>{m.description}</span> },
-  ];
-  return (
-    <Card className="flex shrink-0 flex-col">
-      <div className="flex flex-col gap-0.5 px-4 pt-[14px] pb-3">
-        <h1 className="text-[16px] font-semibold max-sm:sr-only">Chain Merchants</h1>
-        <p className="text-[13px] text-ink-2">Merchants and services that accept Bitcoin payments</p>
-      </div>
-      {phone ? (
-        <ul aria-label="Chain Merchants" className="flex flex-col px-4 pb-2">
-          {chainMerchants.map((m) => (
-            <li key={m.name} className="flex flex-col gap-0.5 border-b border-sunken py-2 text-[13px] last:border-b-0">
-              <span className="flex min-h-9 items-center">
-                <MerchantLink merchant={m} />
-              </span>
-              <span className="text-[12px] text-ink-2">{m.description}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <DataTable label="Chain Merchants" columns={columns} rows={chainMerchants} rowId={(m) => m.name} empty="No merchants available" fit className="mx-2 pb-2" />
-      )}
-    </Card>
-  );
+/** More, with Chain Merchants beside it. */
+export function ChainMerchantsPage() {
+  const back = useBack();
+  return <MorePage panel={<ChainMerchantsPanel onClose={back} />} />;
 }

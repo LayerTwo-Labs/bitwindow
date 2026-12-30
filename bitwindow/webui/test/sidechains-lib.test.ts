@@ -16,7 +16,6 @@ import {
   chainPath,
   depositAddressError,
   depositAmountError,
-  depositVisibleText,
   downloadFraction,
   downloadProgressText,
   formatDataSizeFromMB,
@@ -29,7 +28,6 @@ import {
   progressPercent,
   sidechainBinaries,
   sidechainName,
-  shortHash,
   sidechainsOnNetwork,
 } from '@/lib/sidechains';
 
@@ -83,14 +81,6 @@ describe('depositAmountError', () => {
     expect(depositAmountError({ amountSats: 1546n, feeSats: 0n, symbol: 'BTC' })).toBe('Fee must be greater than 0');
     expect(depositAmountError({ amountSats: 1546n, feeSats: null, symbol: 'BTC' })).toBe('Fee must be greater than 0');
     expect(depositAmountError({ amountSats: 1546n, feeSats: 1n, symbol: 'BTC' })).toBeNull();
-  });
-});
-
-describe('depositVisibleText', () => {
-  it('follows the confirmations', () => {
-    expect(depositVisibleText({ dropped: true, confirmations: 9 })).toBe('Dropped — deposit again');
-    expect(depositVisibleText({ dropped: false, confirmations: 1 })).toBe('Not yet. Waiting for confirmations.');
-    expect(depositVisibleText({ dropped: false, confirmations: 2 })).toBe('Ready for sidechain processing');
   });
 });
 
@@ -171,7 +161,7 @@ describe('chainOfSlot', () => {
 
 describe('chainColor', () => {
   it('tints a known chain and keeps the ink colours for the rest', () => {
-    expect(chainColor('thunder')).toEqual({ icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' });
+    expect(chainColor('thunder')).toEqual({ icon: 'text-tint-thunder', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' });
     expect(chainColor('bbc')).toEqual({ icon: '', badge: 'bg-sunken text-ink-2' });
   });
 });
@@ -211,7 +201,6 @@ describe('node downloads', () => {
   });
 
   it('shortens hashes and names layers', () => {
-    expect(shortHash('a'.repeat(32) + 'b'.repeat(32))).toBe(`${'a'.repeat(16)}...${'b'.repeat(16)}`);
     expect([0, 1, 2].map(chainLayerText)).toEqual(['Utility', 'Layer 1', 'Layer 2']);
   });
 });

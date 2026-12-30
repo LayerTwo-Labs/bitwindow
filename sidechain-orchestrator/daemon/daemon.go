@@ -692,7 +692,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			truthcoinrpc.RegisterTruthcoinServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "coinshift":
-			h := coinshiftsvc.NewHandler(proxy)
+			h := coinshiftsvc.NewHandler(proxy, orch, func() config.Network { return config.Network(orch.CurrentNetwork()) })
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			coinshiftrpc.RegisterCoinShiftServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")

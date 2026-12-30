@@ -129,7 +129,7 @@ describe('readMessage refusals', () => {
 
   it('reviews a good offer', () => {
     const read = readMessage(message('propose', { update: update(4), lock_in: state(5) }), ctx(list([channelJson()])));
-    expect(read && 'review' in read && read.review.title).toBe('They offer a trade');
+    expect(read && 'review' in read && read.review.title).toBe('They Offer a Trade');
   });
 
   it('refuses an opening for another wallet', () => {

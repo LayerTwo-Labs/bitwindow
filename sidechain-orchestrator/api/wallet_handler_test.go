@@ -97,6 +97,21 @@ func TestBuildWatchWalletDataResponseStartersAttachToEnforcer(t *testing.T) {
 	}
 }
 
+func TestBuildWatchWalletDataResponseSeedless(t *testing.T) {
+	resp := buildWatchWalletDataResponse(
+		[]wallet.WalletData{
+			{ID: "seed", Master: wallet.MasterWallet{Mnemonic: "a seed"}},
+			{ID: "xprv", WatchOnly: []byte(`{"descriptor":"wpkh(xprv)"}`)},
+		}, nil, "seed", "seed", wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
+	)
+
+	for _, w := range resp.GetWallets() {
+		if want := w.GetId() == "xprv"; w.GetSeedless() != want {
+			t.Errorf("%s: seedless = %v, want %v", w.GetId(), w.GetSeedless(), want)
+		}
+	}
+}
+
 func TestBuildWatchWalletDataResponseEnforcerSidechainsRoundTrip(t *testing.T) {
 	now := time.Now().UTC()
 	enforcer := wallet.WalletData{

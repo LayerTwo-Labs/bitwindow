@@ -134,7 +134,7 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Replace transaction'));
+    await tester.tap(find.text('Replace Transaction'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
@@ -183,9 +183,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byType(SailRowMenuButton));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Cancel transaction').last);
+    await tester.tap(find.text('Cancel Transaction').last);
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.widgetWithText(SailButton, 'Cancel transaction'));
+    await tester.tap(find.widgetWithText(SailButton, 'Cancel Transaction'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }

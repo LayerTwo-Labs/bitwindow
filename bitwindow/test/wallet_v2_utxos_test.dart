@@ -7,7 +7,9 @@ import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/draft_panel.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -16,16 +18,11 @@ import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
-
-import 'test_utils.dart';
-
-import 'package:bitwindow/providers/psbt_draft_provider.dart';
-
-import 'package:bitwindow/widgets/draft_panel.dart';
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 
-import 'fake_drafts.dart';
 import 'fake_address_book.dart';
+import 'fake_drafts.dart';
+import 'test_utils.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
@@ -147,7 +144,7 @@ void main() {
 
     final strip = find.byType(UtxoDistributionStrip);
     expect(strip, findsOneWidget);
-    expect(find.descendant(of: strip, matching: find.text('UTXO distribution')), findsOneWidget);
+    expect(find.descendant(of: strip, matching: find.text('UTXO Distribution')), findsOneWidget);
     expect(find.descendant(of: strip, matching: find.text('Total')), findsNothing);
     for (final label in ['UTXOs', 'Frozen', 'Largest']) {
       expect(
@@ -260,7 +257,7 @@ void main() {
     final panel = find.byType(UtxoSidePanel);
     expect(panel, findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text('Spendable · 1 204 confirmations')), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Send this UTXO')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Send This UTXO')), findsOneWidget);
     await _shot(tester, 'utxos-panel');
 
     await tester.tap(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.x));
@@ -275,7 +272,7 @@ void main() {
 
     await tester.tap(find.text('Exchange'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SailButton, 'Send this UTXO'));
+    await tester.tap(find.widgetWithText(SailButton, 'Send This UTXO'));
     await tester.pumpAndSettle();
 
     expect(send.selected, [
@@ -294,18 +291,18 @@ void main() {
     await pumpTab(tester);
 
     expect(find.byWidgetPredicate((w) => w is SailStat && w.label == 'Frozen' && w.value == '1'), findsOneWidget);
-    expect(find.text('Hide frozen (1)'), findsOneWidget);
+    expect(find.text('Hide Frozen (1)'), findsOneWidget);
     expect(find.text('Locked'), findsOneWidget);
 
     await tester.tap(find.text('Exchange'));
     await tester.pumpAndSettle();
     final panel = find.byType(UtxoSidePanel);
     expect(find.descendant(of: panel, matching: find.text('Locked · 1 204 confirmations')), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.text('Locked by')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Locked By')), findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text(draftName(draft))), findsOneWidget);
     await _shot(tester, 'utxos-panel-locked');
 
-    final button = find.widgetWithText(SailButton, 'Send this UTXO');
+    final button = find.widgetWithText(SailButton, 'Send This UTXO');
     expect(tester.widget<SailButton>(button).onPressed, isNull);
     await tester.tap(button);
     await tester.pumpAndSettle();

@@ -83,7 +83,7 @@ void main() {
       final calls = await _pumpPanel(tester);
 
       expect(find.text('Summary'), findsOneWidget);
-      expect(find.text('You send'), findsOneWidget);
+      expect(find.text('You Send'), findsOneWidget);
       expect(find.text('0.3500,0226 BTC'), findsOneWidget);
       expect(find.text('35 000 226 sats'), findsOneWidget);
       expect(find.byType(SailButton), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
       final calls = await _pumpPanel(tester);
       await _openMenu(tester);
 
-      expect(_menuLabels(tester), ['External signer (airgap)', 'Show graph', 'Clear All']);
+      expect(_menuLabels(tester), ['External Signer (Airgap)', 'Show Graph', 'Clear All']);
 
       await tester.tap(find.text('Clear All'));
       await tester.pumpAndSettle();
@@ -139,7 +139,7 @@ void main() {
       final calls = await _pumpPanel(tester, deviceType: 'trezor');
       await _openMenu(tester);
 
-      expect(_menuLabels(tester), ['External signer (airgap)', 'Sign with trezor', 'Show graph', 'Clear All']);
+      expect(_menuLabels(tester), ['External Signer (Airgap)', 'Sign with trezor', 'Show Graph', 'Clear All']);
 
       await tester.tap(find.text('Sign with trezor'));
       await tester.pumpAndSettle();
@@ -150,15 +150,15 @@ void main() {
       await _pumpPanel(tester, oneKey: false);
       await _openMenu(tester);
 
-      expect(_menuLabels(tester), ['Show graph', 'Clear All']);
+      expect(_menuLabels(tester), ['Show Graph', 'Clear All']);
     });
 
     testWidgets('an open graph reads Hide graph, and the item toggles it', (tester) async {
       final calls = await _pumpPanel(tester, showGraph: true);
       await _openMenu(tester);
 
-      expect(_menuLabels(tester), contains('Hide graph'));
-      await tester.tap(find.text('Hide graph'));
+      expect(_menuLabels(tester), contains('Hide Graph'));
+      await tester.tap(find.text('Hide Graph'));
       await tester.pumpAndSettle();
       expect(calls.graphToggles, 1);
     });
@@ -167,9 +167,9 @@ void main() {
       final calls = await _pumpPanel(tester, creating: true, deviceType: 'trezor');
       await _openMenu(tester);
 
-      expect(_menuLabels(tester), ['External signer (airgap)', 'Sign with trezor', 'Show graph', 'Cancel']);
+      expect(_menuLabels(tester), ['External Signer (Airgap)', 'Sign with trezor', 'Show Graph', 'Cancel']);
       final airgap = tester.widget<SailMenuItem>(
-        find.ancestor(of: find.text('External signer (airgap)'), matching: find.byType(SailMenuItem)),
+        find.ancestor(of: find.text('External Signer (Airgap)'), matching: find.byType(SailMenuItem)),
       );
       expect(airgap.onSelected, isNull);
 
@@ -215,13 +215,13 @@ void main() {
     testWidgets('the book offers Pick and Save', (tester) async {
       await pumpButton(tester, entries: entries, address: fresh);
 
-      expect(_menuLabels(tester), ['Pick from address book', 'Save to address book']);
+      expect(_menuLabels(tester), ['Pick from Address Book', 'Save to Address Book']);
     });
 
     testWidgets('Pick lists the entries and fills the address', (tester) async {
       final calls = await pumpButton(tester, entries: entries, address: '');
 
-      await tester.tap(find.text('Pick from address book'));
+      await tester.tap(find.text('Pick from Address Book'));
       await tester.pumpAndSettle();
       expect(find.text('Address Book'), findsOneWidget);
       expect(find.text('Exchange'), findsOneWidget);
@@ -235,7 +235,7 @@ void main() {
     testWidgets('an empty book says so', (tester) async {
       await pumpButton(tester, entries: const [], address: '');
 
-      await tester.tap(find.text('Pick from address book'));
+      await tester.tap(find.text('Pick from Address Book'));
       await tester.pumpAndSettle();
       expect(find.text('No Addresses Saved'), findsOneWidget);
       expect(item(tester, 'No Addresses Saved').onSelected, isNull);
@@ -244,30 +244,30 @@ void main() {
     testWidgets('Save saves an address the book does not hold', (tester) async {
       final calls = await pumpButton(tester, entries: entries, address: fresh);
 
-      await tester.tap(find.text('Save to address book'));
+      await tester.tap(find.text('Save to Address Book'));
       await tester.pumpAndSettle();
       expect(calls.savedAddresses, [fresh]);
     });
 
     testWidgets('Save waits for a new address', (tester) async {
       await pumpButton(tester, entries: entries, address: saved);
-      expect(item(tester, 'Save to address book').onSelected, isNull);
+      expect(item(tester, 'Save to Address Book').onSelected, isNull);
     });
 
     testWidgets('Save waits for an address', (tester) async {
       await pumpButton(tester, entries: entries, address: '');
-      expect(item(tester, 'Save to address book').onSelected, isNull);
+      expect(item(tester, 'Save to Address Book').onSelected, isNull);
     });
   });
 
   group('feeChoiceLabel', () {
     test('names the target and its rate', () {
-      expect(feeChoiceLabel(1, 1), 'Next block · 1 ${activeTicker.feeRate}');
-      expect(feeChoiceLabel(3, 2.5), '3 blocks · 2.5 ${activeTicker.feeRate}');
+      expect(feeChoiceLabel(1, 1), 'Next Block · 1 ${activeTicker.feeRate}');
+      expect(feeChoiceLabel(3, 2.5), '3 Blocks · 2.5 ${activeTicker.feeRate}');
     });
 
     test('names only the target with no rate, and Custom for a typed fee', () {
-      expect(feeChoiceLabel(6, null), '6 blocks');
+      expect(feeChoiceLabel(6, null), '6 Blocks');
       expect(feeChoiceLabel(null, 4), 'Custom');
     });
   });

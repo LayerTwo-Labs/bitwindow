@@ -32,7 +32,7 @@ void main() {
       tester,
       const Scaffold(
         body: SailPanelPage(
-          title: 'Restore from backup',
+          title: 'Restore from Backup',
           subtitle: 'Restore your wallet',
           actions: Text('actions'),
           children: [Text('body')],
@@ -42,8 +42,8 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(_fontSize(tester, 'Restore from backup'), 18);
-    final title = tester.getRect(find.text('Restore from backup'));
+    expect(_fontSize(tester, 'Restore from Backup'), 18);
+    final title = tester.getRect(find.text('Restore from Backup'));
     expect(title.left, 12 + 16);
     final panel = tester.getRect(find.byType(DecoratedBox).first);
     expect(panel.left, 12);
@@ -60,10 +60,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SailPanelPage), findsOneWidget);
-    expect(_fontSize(tester, 'Backup your wallet'), 18);
-    expect(tester.getRect(find.text('Backup your wallet')).left, lessThan(40));
+    expect(_fontSize(tester, 'Backup Your Wallet'), 18);
+    expect(tester.getRect(find.text('Backup Your Wallet')).left, lessThan(40));
     expect(find.text('Create Backup'), findsWidgets);
-    expect(find.text('Save location:'), findsNothing);
+    expect(find.text('Save Location:'), findsNothing);
     final createButtons = tester.widgetList<SailButton>(find.widgetWithText(SailButton, 'Create Backup'));
     expect(createButtons, isNotEmpty);
     expect(createButtons.every((b) => !b.disabled), isTrue, reason: 'a phone needs no save location first');
@@ -74,9 +74,9 @@ void main() {
     await _pump(tester, const BackupWalletPage(), const Size(1200, 800));
 
     expect(find.byType(SailPanelPage), findsNothing);
-    expect(_fontSize(tester, 'Backup your wallet'), 40);
-    expect(find.text('Save location:'), findsOneWidget);
-    expect(tester.getRect(find.text('Backup your wallet')).center.dx, closeTo(600, 1));
+    expect(_fontSize(tester, 'Backup Your Wallet'), 40);
+    expect(find.text('Save Location:'), findsOneWidget);
+    expect(tester.getRect(find.text('Backup Your Wallet')).center.dx, closeTo(600, 1));
   });
 
   group('Restore', () {
@@ -96,8 +96,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(SailPanelPage), findsOneWidget);
-      expect(_fontSize(tester, 'Restore from backup'), 18);
-      expect(find.text('Restore selected backup'), findsWidgets);
+      expect(_fontSize(tester, 'Restore from Backup'), 18);
+      expect(find.text('Restore Selected Backup'), findsWidgets);
     });
 
     testWidgets('on a desktop keeps the 40 px title in the middle', (tester) async {
@@ -106,7 +106,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SailPanelPage), findsNothing);
-      expect(_fontSize(tester, 'Restore from backup'), 40);
+      expect(_fontSize(tester, 'Restore from Backup'), 40);
     });
   });
 

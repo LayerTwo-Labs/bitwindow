@@ -1,6 +1,6 @@
-import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/widgets/fork_countdown_timer.dart';
+import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

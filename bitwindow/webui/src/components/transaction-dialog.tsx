@@ -5,7 +5,6 @@ import { DataTable } from '@/components/data-table';
 import { Dialog } from '@/components/dialog';
 import { CopyValue, monoClass, Tabs, WarningAlert } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
-import { useMoney } from '@/components/news-parts';
 import { Button, copyText, cx, DetailGroup, DetailLine, InlineError, TextInput } from '@/components/ui';
 import { type DecodeTransactionResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
@@ -23,6 +22,7 @@ import {
 import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import { fieldBytes, type ParsedTransaction, parseTransactionHex, TxParseError } from '@/lib/tx-bytes';
+import { useMoney } from '@/lib/unit';
 
 /**
  * With a txid, it opens on that transaction, owned by the wallet or not. blockHash names its block
@@ -89,7 +89,7 @@ export function TransactionDialog({ txid, blockHash = '', onClose }: { txid?: st
               placeholder="txid / transaction hex / base64 PSBT"
               rows={3}
               spellCheck={false}
-              className="w-full resize-none rounded-control bg-sunken px-4 py-[10px] text-[16px] break-all text-ink outline-none placeholder:text-ink-2 focus:outline-2 focus:outline-offset-1 focus:outline-accent/60"
+              className="w-full resize-none rounded-control bg-sunken px-4 py-[10px] text-[16px] break-all text-ink outline-none placeholder:text-ink-2"
             />
           ) : (
             <TextInput

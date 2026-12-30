@@ -82,6 +82,14 @@ abstract class HomepageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ends edit mode without the draft.
+  void cancelEdit() {
+    if (editing && !_saving) {
+      _draft = null;
+      notifyListeners();
+    }
+  }
+
   /// Saves the draft and ends edit mode. On a failure the draft stays.
   Future<void> finishEdit() async {
     final draft = _draft;

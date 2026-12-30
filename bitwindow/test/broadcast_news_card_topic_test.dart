@@ -114,7 +114,7 @@ void main() {
 
   testWidgets('the dialog of a card selects the topic of the card, not the last used topic', (tester) async {
     await loadTopics(tester, lastUsed: 'a1a1a1a1');
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       const SizedBox(width: 700, height: 700, child: BroadcastNewsView(topic: 'a2a2a2a2')),
     );
     await settle(tester);
@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('a broadcast sets the last used topic, a pick with no broadcast does not', (tester) async {
     await loadTopics(tester, lastUsed: 'a1a1a1a1');
-    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pumpClassicPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
     await settle(tester);
     expect(find.text('US Weekly'), findsOneWidget);
 
@@ -148,46 +148,9 @@ void main() {
     expect(await lastUsed(tester), 'a2a2a2a2');
   });
 
-  testWidgets('Modern: a bad link or a zero fee shows its error before the press and gets no fee', (tester) async {
-    await loadTopics(tester, lastUsed: 'a1a1a1a1');
-    await tester.pumpSailPage(
-      const SizedBox(width: 700, height: 700, child: BroadcastNewsView(topic: 'a1a1a1a1')),
-      style: SailThemeStyle.bitwindowV2,
-    );
-    await settle(tester);
-    final fields = find.byType(EditableText);
-    Future<void> type(int field, String text) async {
-      tester.state<EditableTextState>(fields.at(field)).widget.controller.text = text;
-      await tester.pump(const Duration(milliseconds: 500));
-      await settle(tester);
-    }
-
-    await type(1, 'example.com');
-    await type(0, 'QA story');
-    expect(find.text('Enter a link that starts with http:// or https://.'), findsOneWidget);
-    expect(find.textContaining('Network fee'), findsNothing);
-    expect(api.misc.pricedLinks, isEmpty);
-
-    await type(1, '');
-    await type(2, '0');
-    expect(find.textContaining('Enter a fee greater than zero.'), findsOneWidget);
-
-    await tester.runAsync(
-      () => tester.widget<SailButton>(find.widgetWithText(SailButton, 'Broadcast').last).onPressed!(),
-    );
-    await settle(tester);
-    expect(api.misc.topics, isEmpty);
-
-    await type(2, '');
-    await type(1, 'https://example.com');
-    expect(find.textContaining('Enter a'), findsNothing);
-    expect(api.misc.pricedLinks.last, 'https://example.com');
-    expect(api.misc.pricedLinks, isNot(contains('example.com')));
-  });
-
   testWidgets('Broadcast News on the right card of the large Coin News opens on that topic', (tester) async {
     await loadTopics(tester, lastUsed: 'a1a1a1a1');
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       SizedBox(
         width: 1400,
         height: 800,
@@ -211,7 +174,7 @@ void main() {
   testWidgets('Broadcast on the Coin News card opens on the topic of the card', (tester) async {
     await loadTopics(tester, lastUsed: 'a1a1a1a1');
     late FeeCoinNewsViewModel model;
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       SizedBox(
         width: 700,
         height: 800,
@@ -236,7 +199,7 @@ void main() {
   testWidgets('Broadcast on Hacker Coin News with one topic opens on that topic', (tester) async {
     await loadTopics(tester, lastUsed: 'a1a1a1a1');
     late CoinNewsViewModel model;
-    await tester.pumpSailPage(
+    await tester.pumpClassicPage(
       SizedBox(
         width: 900,
         height: 800,

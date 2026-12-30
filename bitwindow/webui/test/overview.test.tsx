@@ -1,17 +1,26 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { createRouterTransport } from '@connectrpc/connect';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChainActivityCard, DrivechainActivityCard, DrivechainEventPanel, FireplaceStrip } from '@/components/overview';
+import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
+import { ChainActivityCard, FireplaceStrip } from '@/components/overview';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainEventKind, DrivechainEventSchema, DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import type { ActivityItem } from '@/lib/activity';
+import { drivechainReceiptSteps } from '@/lib/drivechain-events';
 import { RpcProvider } from '@/lib/rpc';
+import { bitcoin } from '@/lib/ticker';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/' }));
+const moves = vi.hoisted(() => ({ items: [] as ActivityItem[] }));
+vi.mock('@/components/sidechain-activity', async (original) => ({
+  ...(await original<typeof import('@/components/sidechain-activity')>()),
+  useActivity: () => ({ items: moves.items, loaded: true, error: null }),
+}));
 vi.mock('@/components/transaction-dialog', () => ({
   TransactionDialog: ({ txid, blockHash }: { txid: string; blockHash: string }) => <div role="dialog">{`tx ${txid} in ${blockHash}`}</div>,
 }));
@@ -19,6 +28,7 @@ vi.mock('@/components/transaction-dialog', () => ({
 afterEach(() => {
   cleanup();
   push.mockReset();
+  moves.items = [];
 });
 
 const hex = (c: string) => c.repeat(64);
@@ -103,20 +113,65 @@ describe('ChainActivityCard', () => {
   });
 });
 
-describe('DrivechainActivityCard', () => {
-  it('shows the icon of the chain of each event', async () => {
-    const { container } = view(<DrivechainActivityCard selected={null} onSelect={() => {}} />);
-    await screen.findByText('Deposit');
-    const badge = container.querySelector('[data-chain]');
-    expect(badge?.getAttribute('data-chain')).toBe('thunder');
-    expect(badge?.className).toContain('text-[#5c25ab]');
+describe('DrivechainActivitySection', () => {
+  it('opens the event', async () => {
+    const open = vi.fn();
+    view(<DrivechainActivitySection slot={null} onOpen={open} onMove={vi.fn()} onSeeAll={null} />);
+    fireEvent.click(await screen.findByText('Deposit'));
+    expect(open).toHaveBeenCalledWith(thunderDeposit);
+    expect(screen.queryByText('See All ›')).toBeNull();
+  });
+
+  it('shows a waiting deposit at the top, and the event of a credited deposit', async () => {
+    const deposit = (txid: string): ActivityItem => ({
+      id: `deposit:${txid}`,
+      kind: 'deposit',
+      txid,
+      account: 'bitcoin',
+      accountName: 'Bitcoin',
+      toAccount: 'thunder',
+      toAccountName: 'Thunder',
+      amountSats: 100_000_000n,
+      time: null,
+      pending: true,
+      status: 'Unconfirmed',
+      statusDetail: '0 confirmations',
+      tone: 'warning',
+      note: '',
+      address: null,
+      feeSats: 500n,
+      mainchainFeeSats: 0n,
+      withdrawal: null,
+      confirmations: 0,
+      creditConfirmations: null,
+      slot: 9,
+    });
+    const waiting = deposit(hex('e'));
+    moves.items = [waiting, { ...deposit(hex('d')), pending: false, confirmations: 2, creditConfirmations: 1 }];
+    const move = vi.fn();
+    view(<DrivechainActivitySection slot={null} onOpen={vi.fn()} onMove={move} onSeeAll={null} />);
+    const pending = await screen.findByText('Thunder · Pending');
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0].textContent).toContain('0 confirmations');
+    expect(await within(rows[1]).findByText(/^Thunder · /)).toBeTruthy();
+    fireEvent.click(pending);
+    expect(move).toHaveBeenCalledWith(waiting);
   });
 });
 
-describe('DrivechainEventPanel', () => {
-  it('links the block to the block explorer', async () => {
-    view(<DrivechainEventPanel event={thunderDeposit} onClose={() => {}} />);
-    const link = await screen.findByRole('link', { name: '120' });
-    expect(link.getAttribute('href')).toContain(hex('b'));
+describe('DrivechainEventReceipt', () => {
+  it('opens the block in the block explorer', async () => {
+    view(<DrivechainEventReceipt event={thunderDeposit} ticker={bitcoin} onClose={() => {}} />);
+    expect(await screen.findByText('Thunder · Slot 9')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View in Explorer' }));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining(hex('b')));
+  });
+
+  it('shows the votes of a bundle and the payout that comes next', () => {
+    const vote = create(DrivechainEventSchema, { kind: DrivechainEventKind.WITHDRAWAL_VOTE, acks: 3, ackThreshold: 10, blocksLeft: 2 });
+    const steps = drivechainReceiptSteps(vote, 'Bitcoin', new Date());
+    expect(steps.map((s) => s.state)).toEqual(['done', 'current', 'next']);
+    expect(steps[2]).toMatchObject({ title: 'Paid Out on Bitcoin', detail: 'Too few blocks left for the votes' });
   });
 });

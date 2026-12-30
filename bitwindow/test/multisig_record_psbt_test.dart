@@ -185,7 +185,7 @@ void main() {
     expect(signedSlots(tx), {'xpub-a', 'xpub-b'});
   });
 
-  test('a draft keeps Ready to Broadcast when it has the signatures', () {
+  test('a draft keeps Ready to broadcast when it has the signatures', () {
     final tx = _draft(TxStatus.readyForBroadcast, signed: {'xpub-a', 'xpub-b'});
     expect(tx.draftStatus(_group), TxStatus.readyForBroadcast);
     expect(_draft(TxStatus.needsSignatures, signed: {'xpub-b'}).draftStatus(_group), TxStatus.needsSignatures);

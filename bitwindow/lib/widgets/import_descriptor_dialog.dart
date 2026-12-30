@@ -5,12 +5,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// Opens the import descriptor dialog. It closes when the wallet exists.
-Future<void> showImportDescriptorDialog(BuildContext context) {
-  return showThemedDialog<void>(
+/// Opens the import descriptor dialog. It closes with true when the wallet exists.
+Future<bool> showImportDescriptorDialog(BuildContext context) async {
+  final imported = await showModernStep<bool>(
     context: context,
     builder: (context) => const ImportDescriptorDialog(),
   );
+  return imported ?? false;
 }
 
 class ImportDescriptorDialog extends StatefulWidget {
@@ -54,7 +55,7 @@ class _ImportDescriptorDialogState extends State<ImportDescriptorDialog> {
       return;
     }
     if (mounted) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     }
   }
 
@@ -64,7 +65,7 @@ class _ImportDescriptorDialogState extends State<ImportDescriptorDialog> {
     final result = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['txt', 'json', 'conf'],
-      dialogTitle: 'Import multisig config',
+      dialogTitle: 'Import Multisig Config',
     );
     if (result == null) {
       return;
@@ -79,10 +80,37 @@ class _ImportDescriptorDialogState extends State<ImportDescriptorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Import Descriptor',
+        text: 'A descriptor with private keys can spend. One with public keys only watches.',
+        onBack: ModernStep.closer(context),
+        locked: _importing,
+        error: _error,
+        buttons: [
+          ModernButton('Import', loading: _importing, onPressed: _descriptor.text.trim().isEmpty ? null : _import),
+        ],
+        children: [
+          ModernField(
+            controller: _descriptor,
+            label: 'Descriptor',
+            hint: "wpkh([d34db33f/84'/0'/0']xpub6CUGRUo.../0/*)",
+            lines: 4,
+          ),
+          const SizedBox(height: 8),
+          ModernRow(
+            icon: SailSVGAsset.fileText,
+            title: 'Import File',
+            subtitle: 'A .txt, .json or .conf file',
+            onTap: _importFile,
+          ),
+        ],
+      );
+    }
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 560),
       child: SailCard(
-        title: 'Import descriptor',
+        title: 'Import Descriptor',
         withCloseButton: !_importing,
         subtitle:
             'Paste an output descriptor. A descriptor with private keys can spend. One with public keys only watches.',
@@ -100,7 +128,7 @@ class _ImportDescriptorDialogState extends State<ImportDescriptorDialog> {
               minLines: 3,
               maxLines: 6,
               suffixWidget: SailButton(
-                label: 'Import file',
+                label: 'Import File',
                 variant: ButtonVariant.ghost,
                 small: true,
                 disabled: _importing,

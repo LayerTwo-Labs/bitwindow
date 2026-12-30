@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/sidechain_homepage_provider.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 
 import 'test_utils.dart';
@@ -27,6 +28,18 @@ class _Binaries extends ChangeNotifier implements BinaryProvider {
 
   @override
   bool isInitializing(Binary binary) => false;
+
+  @override
+  String? connectionError(Binary binary) => null;
+
+  @override
+  String? startupError(Binary binary) => null;
+
+  @override
+  bool isStopping(Binary binary) => false;
+
+  @override
+  bool isSidechainUp(Binary binary) => false;
 
   @override
   bool hasWindow(Binary binary) => false;
@@ -47,6 +60,14 @@ class _Binaries extends ChangeNotifier implements BinaryProvider {
 }
 
 class _Balance extends ChangeNotifier implements SidechainBalanceProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Phone extends ChangeNotifier implements NodeModeProvider {
+  @override
+  bool get localBuildsAvailable => false;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -100,11 +121,16 @@ void main() {
     GetIt.I.registerSingleton<SidechainProvider>(_Slots());
     GetIt.I.registerSingleton<SidechainRPC>(MockThunderRPC());
     await registerTestDependencies();
+    GetIt.I.registerSingleton<SidechainHomepageProvider>(SidechainHomepageProvider(hostedModules.first));
   });
 
   tearDown(() => GetIt.I.reset());
 
-  Future<HostedChainViewModel> pumpCard(WidgetTester tester, String appName) async {
+  Future<HostedChainViewModel> pumpCard(
+    WidgetTester tester,
+    String appName, {
+    SailThemeStyle style = SailThemeStyle.classic,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(900, 500));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final model = HostedChainViewModel(hostedModules.firstWhere((m) => m.appName == appName));
@@ -118,7 +144,15 @@ void main() {
             debugShowCheckedModeBanner: false,
             theme: ThemeData(fontFamily: SailFonts.inter),
             builder: (context, child) => Scaffold(body: child),
-            home: ChainStoppedCard(model: model),
+            home: Builder(
+              builder: (context) => SailTheme(
+                data: SailThemeData.lightTheme(SailColorScheme.black, false, SailFontValues.inter, style),
+                child: QtPageInsets(
+                  insets: const EdgeInsets.all(20),
+                  child: ChainStoppedCard(model: model),
+                ),
+              ),
+            ),
           ),
           initMethod: (_) async => (),
           accentColor: SailColorScheme.black,
@@ -137,7 +171,7 @@ void main() {
     await settle(tester);
     await _capture(tester, 'third-party-download');
 
-    expect(find.text('Download anyway'), findsOneWidget);
+    expect(find.text('Download Anyway'), findsOneWidget);
     expect(binaries.downloads, isEmpty);
 
     await tester.tapAt(const Offset(10, 10));
@@ -146,7 +180,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('chain_stopped_download')));
     await settle(tester);
-    await tester.tap(find.text('Download anyway'));
+    await tester.tap(find.text('Download Anyway'));
     await settle(tester);
     expect(binaries.downloads.map((b) => b.name), ['Sidepot']);
   });
@@ -182,6 +216,23 @@ void main() {
     await settle(tester);
 
     expect(binaries.starts, ['Thunder true']);
+  });
+
+  testWidgets('a device with no build of the chain offers no download in the Modern style', (tester) async {
+    GetIt.I.registerSingleton<NodeModeProvider>(_Phone());
+    await pumpCard(tester, 'BitAssets');
+    expect(find.byKey(const ValueKey('chain_stopped_download')), findsOneWidget, reason: 'Classic does not change');
+    await pumpCard(tester, 'BitAssets', style: SailThemeStyle.bitwindowV2);
+    expect(find.byKey(const ValueKey('chain_stopped_download')), findsNothing);
+    expect(find.text('BitAssets does not run on this device.'), findsOneWidget);
+  });
+
+  testWidgets('the card has the inset of the other pages in the Modern style', (tester) async {
+    await pumpCard(tester, 'Thunder');
+    expect(tester.getTopLeft(find.byType(SailCard)), const Offset(12, 12), reason: 'Classic does not change');
+    await pumpCard(tester, 'Thunder', style: SailThemeStyle.bitwindowV2);
+    expect(tester.getTopLeft(find.byType(ModernCard)), const Offset(20, 20));
+    await _capture(tester, 'stopped-card-modern');
   });
 
   testWidgets('the card names the tabs as the big tab row does', (tester) async {

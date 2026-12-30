@@ -15,6 +15,17 @@ export const sidechainDepositFeeSats = 1000n;
 const dustSats = 546n;
 
 /** The characters and length a deposit address can have. */
+/** The bare sidechain address of a deposit destination, which can have the s<slot>_<address>_<checksum> form. */
+export function depositDestinationAddress(destination: string): string {
+  const parts = destination.split('_');
+  return parts.length === 3 ? parts[1] : destination;
+}
+
+/** False only for a deposit to a sidechain address that own does not hold. Null or an unknown destination counts as own. */
+export function paysOwnAddress(own: ReadonlySet<string> | null, destination: string): boolean {
+  return own === null || destination === '' || own.has(depositDestinationAddress(destination));
+}
+
 export const depositAddressPattern = /^[A-Za-z0-9_]{1,80}$/;
 
 /** "s9_<address>_<checksum>": the slot, the address and the first 6 hex of the SHA-256 of the rest. */
@@ -81,14 +92,6 @@ export function depositAmountError({
   return null;
 }
 
-/** The text of the "Visible on sidechain?" column of a deposit. */
-export function depositVisibleText(deposit: { dropped: boolean; confirmations: number }): string {
-  if (deposit.dropped) {
-    return 'Dropped — deposit again';
-  }
-  return deposit.confirmations < 2 ? 'Not yet. Waiting for confirmations.' : 'Ready for sidechain processing';
-}
-
 export type PendingBundle = { totalSats: bigint; count: number; txids: Set<string> };
 
 type Outpoint = { Regular?: { txid?: string } };
@@ -120,8 +123,16 @@ export function parsePendingBundle(json: string): PendingBundle {
 /** Default sidechain fee of a withdrawal, in sats. */
 export const sideFeeSats = 1000n;
 
-/** Default mainchain fee of a withdrawal, in sats. */
-export const withdrawMainFeeSats = 10_000n;
+/** The confirmations of a sidechain wallet transaction at tipHeight: 0 in the mempool, unset when the block or the tip is not known. */
+export function sidechainConfirmations(
+  tx: { confirmed: boolean; blockHeight: number },
+  tipHeight: number,
+): number | undefined {
+  if (!tx.confirmed) {
+    return 0;
+  }
+  return tipHeight > 0 && tx.blockHeight > 0 && tipHeight >= tx.blockHeight ? tipHeight - tx.blockHeight + 1 : undefined;
+}
 
 /** The binary type of a binary name, such as THUNDER for "thunder". */
 export function binaryTypeOf(name: string): BinaryType | null {
@@ -132,6 +143,41 @@ export function binaryTypeOf(name: string): BinaryType | null {
 /** The binary name of a sidechain type, such as "thunder" for THUNDER. */
 export function sidechainName(type: SidechainType): string {
   return (SidechainType[type] ?? '').toLowerCase();
+}
+
+/** The sidechains that BitWindow hosts, in the order of its chain lists, each with the name it shows. */
+export const hostedChains: readonly { type: BinaryType; title: string }[] = [
+  { type: BinaryType.THUNDER, title: 'Thunder' },
+  { type: BinaryType.BITNAMES, title: 'BitNames' },
+  { type: BinaryType.BITASSETS, title: 'BitAssets' },
+  { type: BinaryType.TRUTHCOIN, title: 'Truthcoin' },
+  { type: BinaryType.ZSIDE, title: 'ZSide' },
+  { type: BinaryType.PHOTON, title: 'Photon' },
+  { type: BinaryType.COINSHIFT, title: 'CoinShift' },
+  { type: BinaryType.SIDEPOT, title: 'Sidepot' },
+];
+
+/** The sidechain binaries that BitWindow manages, in the order of its binary lists. */
+export const managedSidechains: readonly BinaryType[] = [
+  BinaryType.THUNDER,
+  BinaryType.TRUTHCOIN,
+  BinaryType.PHOTON,
+  BinaryType.BITNAMES,
+  BinaryType.BITASSETS,
+  BinaryType.COINSHIFT,
+  BinaryType.ZSIDE,
+  BinaryType.BBC,
+  BinaryType.SIDEPOT,
+];
+
+/** The binaries of the given types, in the order of the types. */
+function binariesInOrder(binaries: BinaryStatusMsg[], types: readonly BinaryType[]): BinaryStatusMsg[] {
+  return types.flatMap((type) => binaries.filter((b) => b.chainLayer === 2 && binaryTypeOf(b.name) === type));
+}
+
+/** The layer 2 binaries that BitWindow manages, in the order of its binary lists. */
+export function managedSidechainBinaries(binaries: BinaryStatusMsg[]): BinaryStatusMsg[] {
+  return binariesInOrder(binaries, managedSidechains);
 }
 
 /** The sidechain binaries, by slot. */
@@ -146,17 +192,22 @@ export function l1Connected(binaries: BinaryStatusMsg[] | null): boolean {
 }
 
 /**
- * The sidechains in the rail: the ones that run or start, and the open one. The others are the rest whose slot is
- * active; none while the active slots are unknown. Both by slot.
+ * The hosted sidechains in the rail: the ones that are downloaded, run or start, and the open one. The others are the
+ * rest whose slot is active, or all of the rest when active is null. Both in the order of hostedChains.
  */
 export function railChains(
   binaries: BinaryStatusMsg[] | null,
   open: string,
   active: ReadonlySet<number> | null,
 ): { yours: BinaryStatusMsg[]; others: BinaryStatusMsg[] } {
-  const all = sidechainBinaries(binaries ?? []);
-  const yours = all.filter((b) => b.connected || b.initializing || b.running || b.name === open);
-  return { yours, others: all.filter((b) => !yours.includes(b) && (active?.has(b.slot) ?? false)) };
+  const all = binariesInOrder(binaries ?? [], hostedChains.map((c) => c.type));
+  const yours = all.filter((b) => b.downloaded || b.connected || b.initializing || b.running || b.name === open);
+  return { yours, others: all.filter((b) => !yours.includes(b) && (active?.has(b.slot) ?? true)) };
+}
+
+/** The active slots that the rail filters by: null on regtest, which shows every sidechain, and while they load. */
+export function railFilter(networkId: string, slots: ReadonlyMap<number, unknown> | undefined): ReadonlySet<number> | null {
+  return slots && networkId !== 'regtest' ? new Set(slots.keys()) : null;
 }
 
 /** The path of the page of a sidechain binary. */
@@ -164,9 +215,10 @@ export function chainPath(name: string): string {
   return `/chain?name=${encodeURIComponent(name)}`;
 }
 
-/** The name a sidechain binary shows. */
+/** The name a sidechain binary shows: its hosted name, else the name of the binary. */
 export function chainTitle(binary: BinaryStatusMsg): string {
-  return binary.displayName || binary.name;
+  const type = binaryTypeOf(binary.name);
+  return hostedChains.find((c) => c.type === type)?.title ?? (binary.displayName || binary.name);
 }
 
 /** True when the network runs BIP300 sidechains. */
@@ -258,10 +310,26 @@ export function chainOfSlot(slot: number): string {
   return chainsBySlot[slot] ?? '';
 }
 
+const chainHexes: Record<string, string> = {
+  thunder: '#5c25ab',
+  bitnames: '#ba9131',
+  bitassets: '#a52201',
+  truthcoin: '#6d7d8c',
+  zside: '#3dbcaf',
+  photon: '#64c6f1',
+  coinshift: '#e11d48',
+  sidepot: '#16a34a',
+};
+
+/** The colour of a sidechain as a hex string, or undefined for a chain with no colour. */
+export function chainHex(name: string): string | undefined {
+  return chainHexes[name];
+}
+
 const chainColors: Record<string, { icon: string; badge: string }> = {
-  thunder: { icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' },
+  thunder: { icon: 'text-tint-thunder', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' },
   bitnames: { icon: 'text-[#ba9131]', badge: 'bg-[#ba9131]/12 text-[#ba9131]' },
-  bitassets: { icon: 'text-[#a52201]', badge: 'bg-[#a52201]/12 text-[#a52201]' },
+  bitassets: { icon: 'text-tint-bitassets', badge: 'bg-[#a52201]/12 text-[#a52201]' },
   truthcoin: { icon: 'text-[#6d7d8c]', badge: 'bg-[#6d7d8c]/12 text-[#6d7d8c]' },
   zside: { icon: 'text-[#3dbcaf]', badge: 'bg-[#3dbcaf]/12 text-[#3dbcaf]' },
   photon: { icon: 'text-[#64c6f1]', badge: 'bg-[#64c6f1]/12 text-[#64c6f1]' },
@@ -309,11 +377,6 @@ export function downloadProgressText(progress: DownloadProgress): string {
 /** The part of a download that is done, from 0 to 1. */
 export function downloadFraction(progress: DownloadProgress): number {
   return progress.mbTotal > 0 ? Math.min(Math.max(progress.mbDownloaded / progress.mbTotal, 0), 1) : 0;
-}
-
-/** The first and last 16 characters of a hash. */
-export function shortHash(hash: string): string {
-  return `${hash.slice(0, 16)}...${hash.slice(-16)}`;
 }
 
 /** "Utility", "Layer 1" or "Layer 2". */

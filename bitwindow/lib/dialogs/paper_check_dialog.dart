@@ -1,7 +1,7 @@
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/paper_pdf.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';

@@ -1,34 +1,45 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { Dialog } from '@/components/dialog';
+import { createWalletPath } from '@/components/create-wallet';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { errorText } from '@/components/l1-overview';
-import { useMoney } from '@/components/news-parts';
+import { ConfirmPanel } from '@/components/modern/ask';
+import { Field } from '@/components/modern/field';
+import { BulletLines } from '@/components/modern/lines';
+import { Button, CardError, GroupTitle, IconCircle, Row, Spinner } from '@/components/modern/parts';
+import { Step } from '@/components/modern/step';
 import { generateWalletPath } from '@/components/no-wallet';
-import { useSettingsPage } from '@/components/settings';
-import { SettingsGroup, SettingsRow, SmallButton, StepPage } from '@/components/settings-ui';
-import { Button, cx, FieldLabel, InlineError, TextInput } from '@/components/ui';
-import {
-  ChangePasswordDialog,
-  EncryptWalletDialog,
-  LockWalletDialog,
-  RemoveEncryptionDialog,
-} from '@/components/wallet-encryption';
-import { PlacePictureDialog, useWalletPicture } from '@/components/wallet-picture';
+import { useSettingsAsk, useSettingsPage } from '@/components/settings';
+import { cx } from '@/components/ui';
+import { ChangePasswordPanel, EncryptWalletPanel, RemoveEncryptionStep, useLockWallet } from '@/components/wallet-encryption';
+import { PlacePictureStep, useWalletPicture } from '@/components/wallet-picture';
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { keys, useWalletStatus, useWallets } from '@/lib/queries';
+import { useAppRouter } from '@/lib/app-router';
+import { walletActionInMode } from '@/lib/mode';
 import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
+import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
-import { deleteBlockedReason, deleteWalletSubtitle, walletAvatarBackground } from '@/lib/settings';
+import { folderPicker, type SaveFolder, saveInFolder } from '@/lib/save-folder';
+import { deleteBlockedReason, deleteWalletSubtitle } from '@/lib/settings';
+import { useMoney } from '@/lib/unit';
+import { walletAvatarBackground } from '@/lib/wallet-gradient';
 import { picturePathOf } from '@/lib/wallet-picture';
 
-function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; picture: string | null; size: number }) {
-  const background = picture ? null : walletAvatarBackground(gradientJson, size);
+function AvatarCircle({
+  gradientJson,
+  walletId,
+  picture,
+  size,
+}: {
+  gradientJson: string;
+  walletId: string;
+  picture: string | null;
+  size: number;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -36,7 +47,7 @@ function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; p
       style={{
         width: size,
         height: size,
-        ...(picture ? { backgroundImage: `url("${picture}")` } : background ? { backgroundImage: background } : {}),
+        backgroundImage: picture ? `url("${picture}")` : walletAvatarBackground(gradientJson, walletId, size),
       }}
     />
   );
@@ -44,13 +55,13 @@ function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; p
 
 /** The picture the user chose for the wallet, or its generated avatar. */
 export function WalletAvatar({ wallet, size }: { wallet: WalletMetadata; size: number }) {
-  return <AvatarCircle gradientJson={wallet.gradientJson} picture={useWalletPicture(wallet)} size={size} />;
+  return <AvatarCircle gradientJson={wallet.gradientJson} walletId={wallet.id} picture={useWalletPicture(wallet)} size={size} />;
 }
 
-/** Deletes the wallet. Delete stays off until the balance shows. */
-function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMetadata; onClose: () => void; onDeleted: () => void }) {
+/** Asks to delete the wallet. Delete stays off until the balance shows. */
+function DeleteWalletPanel({ wallet, onClose, onDeleted }: { wallet: WalletMetadata; onClose: () => void; onDeleted: () => void }) {
   const manager = useClient(WalletManagerService);
-  const { coin } = useMoney();
+  const { fixedCoin } = useMoney();
   const queryClient = useQueryClient();
   const balance = useQuery({
     queryKey: ['settings', 'walletBalance', wallet.id],
@@ -59,47 +70,37 @@ function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMeta
       return b.confirmedSats + b.unconfirmedSats + b.immatureSats;
     },
   });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  let subtitle = '';
+  let text = '';
   if (balance.error) {
-    subtitle = `Could not read the balance of ${wallet.name}: ${errorText(balance.error)}. Delete is off until the balance shows.`;
+    text = `Could not read the balance of ${wallet.name}: ${errorText(balance.error)}. Delete is off until the balance shows.`;
   } else if (balance.data !== undefined) {
-    subtitle = deleteWalletSubtitle(wallet.name, balance.data > 0 ? coin(balance.data) : null);
+    text = deleteWalletSubtitle(wallet.name, balance.data > 0 ? fixedCoin(balance.data) : null);
   }
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await manager.deleteWallet({ walletId: wallet.id });
-    } catch (err) {
-      setBusy(false);
-      setError(`Could not delete ${wallet.name}: ${errorText(err)}`);
-      return;
-    }
-    await queryClient.invalidateQueries();
-    onDeleted();
-  };
   return (
-    <Dialog title={`Delete ${wallet.name}?`} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[440px]">
-      <p className="text-[13px] text-ink-2">{subtitle}</p>
-      <InlineError>{error}</InlineError>
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="danger" busy={busy} disabled={balance.data === undefined}>
-          Delete wallet
-        </Button>
-      </div>
-    </Dialog>
+    <ConfirmPanel
+      title={`Delete ${wallet.name}?`}
+      text={text}
+      action="Delete Wallet"
+      destructive
+      enabled={balance.data !== undefined}
+      onClose={onClose}
+      onConfirm={async () => {
+        try {
+          await manager.deleteWallet({ walletId: wallet.id });
+        } catch (err) {
+          throw new Error(`Could not delete ${wallet.name}: ${errorText(err)}`);
+        }
+        await queryClient.invalidateQueries();
+      }}
+      onDone={onDeleted}
+    />
   );
 }
 
 type NewPicture = { png: Uint8Array; url: string };
 
 /** Edits the name and the picture of a wallet, and offers to delete it. */
-function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata; wallets: WalletMetadata[]; onClose: () => void }) {
+function EditWalletStep({ wallet, wallets, onClose }: { wallet: WalletMetadata; wallets: WalletMetadata[]; onClose: () => void }) {
   const manager = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const saved = useWalletPicture(wallet);
@@ -122,15 +123,13 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
     setBusy(true);
     setError(null);
     try {
-      await manager.updateWalletMetadata(
-        {
-          walletId: wallet.id,
-          name: next,
-          gradientJson: wallet.gradientJson,
-          picturePng: picture?.png,
-          removePicture: picture === null && removePicture,
-        },
-      );
+      await manager.updateWalletMetadata({
+        walletId: wallet.id,
+        name: next,
+        gradientJson: wallet.gradientJson,
+        picturePng: picture?.png,
+        removePicture: picture === null && removePicture,
+      });
     } catch (err) {
       setBusy(false);
       setError(`Could not save ${wallet.name}: ${errorText(err)}`);
@@ -139,12 +138,9 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
     await queryClient.invalidateQueries({ queryKey: keys.wallets });
     onClose();
   };
-  if (deleting) {
-    return <DeleteWalletDialog wallet={wallet} onClose={() => setDeleting(false)} onDeleted={onClose} />;
-  }
   if (placing) {
     return (
-      <PlacePictureDialog
+      <PlacePictureStep
         file={placing}
         onClose={() => setPlacing(null)}
         onUse={(png, url) => {
@@ -156,76 +152,64 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
     );
   }
   return (
-    <Dialog title="Edit wallet" onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[440px]">
-      <div className="flex items-start gap-4">
-        <AvatarCircle
-          gradientJson={wallet.gradientJson}
-          picture={picture?.url ?? (removePicture ? null : saved)}
-          size={48}
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            <SmallButton variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
-              Change picture
-            </SmallButton>
-            {showsPicture && (
-              <SmallButton
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setPicture(null);
-                  setRemovePicture(true);
-                }}
-              >
-                Remove
-              </SmallButton>
-            )}
-          </div>
-          <p className="text-[12px] text-ink-2">Set your own picture avatar to remember this wallet by.</p>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*"
-            aria-label="Wallet picture file"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) {
-                setPlacing(file);
+    <Step
+      title="Edit Wallet"
+      onBack={onClose}
+      busy={busy}
+      error={error}
+      buttons={<Button label="Save" loading={busy} onClick={name.trim() === '' ? null : () => void submit()} />}
+      panel={deleting && <DeleteWalletPanel wallet={wallet} onClose={() => setDeleting(false)} onDeleted={onClose} />}
+    >
+      <AvatarCircle
+        gradientJson={wallet.gradientJson}
+        walletId={wallet.id}
+        picture={picture?.url ?? (removePicture ? null : saved)}
+        size={72}
+      />
+      <div className="h-4" />
+      <Field label="Wallet Name" placeholder="Wallet name" autoFocus="select" value={name} onChange={setName} onSubmit={() => void submit()} />
+      <div className="h-2" />
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        aria-label="Wallet picture file"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) {
+            setPlacing(file);
+          }
+        }}
+      />
+      <Row
+        icon="iconPen"
+        title="Change Picture"
+        subtitle="Your own picture for this wallet"
+        onClick={() => fileInput.current?.click()}
+      />
+      <Row
+        icon="x"
+        title="Remove Picture"
+        trailing={null}
+        onClick={
+          showsPicture
+            ? () => {
+                setPicture(null);
+                setRemovePicture(true);
               }
-            }}
-          />
-        </div>
-      </div>
-      <div>
-        <FieldLabel htmlFor="wallet-name">Wallet name</FieldLabel>
-        <TextInput
-          id="wallet-name"
-          placeholder="Wallet name"
-          autoFocus
-          value={name}
-          readOnly={busy}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </div>
-      <InlineError>{error}</InlineError>
-      <div className="h-px bg-line" />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" className="text-negative enabled:text-negative" disabled={blocked !== null || busy} onClick={() => setDeleting(true)}>
-          Delete wallet
-        </Button>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" busy={busy} disabled={name.trim() === ''}>
-            Save
-          </Button>
-        </div>
-      </div>
-      {blocked && <p className="text-[12px] text-ink-2">{blocked}</p>}
-    </Dialog>
+            : null
+        }
+      />
+      <Row
+        leading={<IconCircle icon="trash" className="text-negative" />}
+        title="Delete Wallet"
+        titleClassName="text-negative"
+        onClick={blocked === null ? () => setDeleting(true) : null}
+      />
+      {blocked && <p className="line-clamp-6 text-[14px] leading-[1.25]">{blocked}</p>}
+    </Step>
   );
 }
 
@@ -236,189 +220,187 @@ function backupFileName(now: Date): string {
   return `bitwindow-backup-${date}_${time}.zip`;
 }
 
-/** Makes a ZIP of all wallet files and multisig data, and downloads it. */
+/**
+ * Makes a ZIP of all wallet files and multisig data. A desktop browser with a folder picker writes it to the folder
+ * the user picks; a phone or another browser downloads it.
+ */
 export function BackupPage() {
   const page = useSettingsPage();
-  usePhoneBack(usePhone(), '', page.close);
   const wallet = useBitwindowdClient(WalletService);
+  const phone = usePhone();
+  const pick = phone ? null : folderPicker();
+  const [folder, setFolder] = useState<SaveFolder | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const choose = async (open: () => Promise<SaveFolder | null>) => {
+    try {
+      const picked = await open();
+      if (picked) {
+        setFolder(picked);
+        setError(null);
+      }
+    } catch (err) {
+      setError(`Failed to open file picker: ${errorText(err)}`);
+    }
+  };
   const create = async () => {
     setBusy(true);
     setError(null);
-    let data: Uint8Array;
+    const name = backupFileName(new Date());
     try {
-      data = (await wallet.createBackup({})).backupData;
+      const data = (await wallet.createBackup({})).backupData;
+      if (folder) {
+        await saveInFolder(folder, name, data);
+      } else {
+        const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/zip' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
     } catch (err) {
       setBusy(false);
       setError(`Backup failed: ${errorText(err)}`);
       return;
     }
-    const name = backupFileName(new Date());
-    const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/zip' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
     setBusy(false);
-    setSaved(name);
+    setSaved(folder ? `${folder.name}/${name}` : name);
   };
   if (saved) {
     return (
-      <StepPage
-        state="done"
-        title="Backup complete!"
-        subtitle="Your wallet has been backed up successfully."
-        detail={saved}
-        onBack={page.close}
-        buttons={<Button onClick={page.close}>Complete</Button>}
-      />
+      <Step
+        title="Backup Complete!"
+        done
+        text="Your wallet has been backed up successfully."
+        buttons={<Button label="Complete" onClick={page.close} />}
+      >
+        <p className="line-clamp-6 text-[14px] leading-[1.25] break-words">{saved}</p>
+      </Step>
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto">
-      <form
-        className="flex w-full max-w-[600px] flex-col gap-4 py-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void create();
-        }}
-      >
-        <div className="flex flex-col gap-2 text-center">
-          <h1 className="text-[20px] font-semibold sm:text-[24px]">Backup your wallet</h1>
-          <p className="text-[13px] text-ink-2">
-            Create a secure backup of your wallet. This includes your master seed, all sidechain wallets, multisig
-            configurations, and transaction history.
-          </p>
-        </div>
-        <div className="flex flex-col gap-3 rounded-card bg-surface p-4">
-          <div className="text-[13px] font-semibold">What will be backed up:</div>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[13px]">
-            <li>Master wallet and all derived keys</li>
-            <li>All sidechain wallet seeds</li>
-            <li>Multisig group configurations</li>
-            <li>Transaction history and notes</li>
-          </ul>
-        </div>
-        <InlineError>{error}</InlineError>
-        <div className="flex justify-between gap-2">
-          <Button variant="secondary" className="max-sm:hidden" onClick={page.close} disabled={busy}>
-            ← Back
-          </Button>
-          <Button type="submit" className="ml-auto" busy={busy}>
-            Create Backup
-          </Button>
-        </div>
-      </form>
-    </div>
+    <Step
+      title="Backup Your Wallet"
+      text="Create a secure backup of your wallet."
+      onBack={page.close}
+      busy={busy}
+      error={error}
+      buttons={
+        <Button label="Create Backup" loading={busy} onClick={pick && !folder ? null : () => void create()} />
+      }
+    >
+      <GroupTitle>What Will Be Backed Up</GroupTitle>
+      <BulletLines
+        lines={[
+          'Master wallet and all derived keys',
+          'All sidechain wallet seeds',
+          'Multisig group configurations',
+          'Transaction history and notes',
+        ]}
+      />
+      {pick && (
+        <>
+          <div className="h-3" />
+          <Row
+            icon="folderOpen"
+            title="Save Location"
+            subtitle={folder ? folder.name : 'Select a folder'}
+            onClick={() => void choose(pick)}
+          />
+        </>
+      )}
+    </Step>
   );
 }
 
-type EncryptionDialog = 'encrypt' | 'change' | 'lock' | 'remove';
+/** The total balance of a wallet, such as "2.11000000 BTC". */
+function useWalletTotal(walletId: string): string | null {
+  const manager = useClient(WalletManagerService);
+  const { coin } = useMoney();
+  const balance = useQuery({
+    queryKey: ['settings', 'walletBalance', walletId],
+    queryFn: async () => {
+      const b = await manager.getBalance({ walletId });
+      return b.confirmedSats + b.unconfirmedSats + b.immatureSats;
+    },
+  });
+  return balance.data === undefined ? null : coin(balance.data);
+}
 
+function WalletRow({ wallet, active, onClick }: { wallet: WalletMetadata; active: boolean; onClick: (() => void) | null }) {
+  const total = useWalletTotal(wallet.id);
+  const name = wallet.name || wallet.id;
+  return (
+    <Row
+      leading={<WalletAvatar wallet={wallet} size={44} />}
+      title={name}
+      subtitle={[active ? 'Active' : null, total].filter(Boolean).join(' · ')}
+      label={`Edit ${name}`}
+      onClick={onClick}
+    />
+  );
+}
+
+/** The wallets, the encryption and the backup. */
 export function SettingsWallet() {
-  const router = useRouter();
+  const router = useAppRouter();
   const page = useSettingsPage();
+  const ask = useSettingsAsk();
+  const lock = useLockWallet();
   const wallets = useWallets();
   const status = useWalletStatus();
-  const [editing, setEditing] = useState<WalletMetadata | null>(null);
-  const [dialog, setDialog] = useState<EncryptionDialog | null>(null);
   const list = wallets.data?.wallets ?? [];
   const known = status.data !== undefined && status.data.state !== WalletState.UNSPECIFIED;
   const encrypted = status.data?.encrypted === true;
-  const close = () => setDialog(null);
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsGroup title="Wallets">
-        {list.length === 0 ? (
-          <SettingsRow label="No wallets" description="Create one to get started" />
-        ) : (
-          list.map((w) => (
-            <SettingsRow
-              key={w.id}
-              leading={<WalletAvatar wallet={w} size={24} />}
-              label={w.name || w.id}
-              description={w.id === wallets.data?.activeWalletId ? 'Active wallet' : null}
-              trailing={
-                <SmallButton variant="secondary" aria-label={`Edit ${w.name || w.id}`} onClick={() => setEditing(w)}>
-                  Edit
-                </SmallButton>
-              }
-            />
-          ))
-        )}
-        <SettingsRow
-          label="New wallet"
-          description="Add another wallet to this node"
-          trailing={<SmallButton onClick={() => router.push(generateWalletPath)}>Create</SmallButton>}
+    <div className="flex flex-col">
+      <GroupTitle>Wallets</GroupTitle>
+      <CardError error={wallets.error ? errorText(wallets.error) : null} />
+      {list.map((w) => (
+        <WalletRow
+          key={w.id}
+          wallet={w}
+          active={w.id === wallets.data?.activeWalletId}
+          onClick={walletActionInMode('edit') ? () => page.open(<EditWalletStep wallet={w} wallets={list} onClose={page.close} />) : null}
         />
-      </SettingsGroup>
-      <SettingsGroup title="Encryption">
-        {!known ? (
-          <SettingsRow label="Wallet encryption" trailing={<span className="text-[12px] text-ink-2">…</span>} />
-        ) : !encrypted ? (
-          <SettingsRow
-            label="Wallet encryption"
-            description="Protect your wallet with a password"
-            trailing={<SmallButton onClick={() => setDialog('encrypt')}>Encrypt</SmallButton>}
+      ))}
+      {walletActionInMode('create') && <Row icon="plus" title="New Wallet" onClick={() => router.push(createWalletPath)} />}
+      {walletActionInMode('generate') && <Row icon="key" title="Generate Wallet" onClick={() => router.push(generateWalletPath)} />}
+      {walletActionInMode('importDescriptor') && (
+        <Row icon="fileText" title="Import Descriptor" onClick={() => page.open(<ImportDescriptorStep onClose={page.close} />)} />
+      )}
+      {walletActionInMode('encryption') && <GroupTitle>Encryption</GroupTitle>}
+      {!walletActionInMode('encryption') ? null : !known ? (
+        <div className="flex justify-center p-5">
+          <Spinner />
+        </div>
+      ) : !encrypted ? (
+        <Row
+          icon="lock"
+          title="Encrypt Wallet"
+          subtitle="Protect your wallet with a password"
+          onClick={() => ask.ask(<EncryptWalletPanel onClose={ask.close} onBack={ask.close} />)}
+        />
+      ) : (
+        <>
+          <Row
+            icon="iconPen"
+            title="Change Password"
+            onClick={() => ask.ask(<ChangePasswordPanel onClose={ask.close} onBack={ask.close} />)}
           />
-        ) : (
-          <>
-            <SettingsRow
-              label="Wallet encryption"
-              description="This wallet is encrypted"
-              descriptionTone="success"
-              trailing={
-                <SmallButton variant="secondary" onClick={() => setDialog('change')}>
-                  Change password
-                </SmallButton>
-              }
-            />
-            <SettingsRow
-              label="Lock wallet"
-              description="Close the wallet until you type the password"
-              trailing={
-                <SmallButton variant="secondary" onClick={() => setDialog('lock')}>
-                  Lock
-                </SmallButton>
-              }
-            />
-            <SettingsRow
-              label="Remove encryption"
-              description="Store the wallet unencrypted again"
-              destructive
-              trailing={
-                <SmallButton variant="danger" onClick={() => setDialog('remove')}>
-                  Remove
-                </SmallButton>
-              }
-            />
-          </>
-        )}
-      </SettingsGroup>
-      <SettingsGroup title="Backup">
-        <SettingsRow
-          label="Create backup"
-          description="Writes a ZIP of all wallet files and multisig data"
-          trailing={<SmallButton onClick={() => page.open(<BackupPage />)}>Back up</SmallButton>}
-        />
-        <SettingsRow
-          label="Restore from backup"
-          description="Reads a local backup file back into this node"
-          trailing={
-            <SmallButton variant="secondary" onClick={() => page.open(<RestorePage />)}>
-              Restore
-            </SmallButton>
-          }
-        />
-      </SettingsGroup>
-      {editing && <EditWalletDialog wallet={editing} wallets={list} onClose={() => setEditing(null)} />}
-      {dialog === 'encrypt' && <EncryptWalletDialog onClose={close} />}
-      {dialog === 'change' && <ChangePasswordDialog onClose={close} />}
-      {dialog === 'lock' && <LockWalletDialog onClose={close} />}
-      {dialog === 'remove' && <RemoveEncryptionDialog onClose={close} />}
+          <Row icon="shield" title="Lock Wallet" onClick={() => void lock()} />
+          <Row icon="x" title="Remove Encryption" onClick={() => page.open(<RemoveEncryptionStep onClose={page.close} />)} />
+        </>
+      )}
+      {walletActionInMode('backup') && (
+        <>
+          <GroupTitle>Backup</GroupTitle>
+          <Row icon="arrowDown" title="Create Backup" onClick={() => page.open(<BackupPage />)} />
+          <Row icon="clockClockwise" title="Restore from Backup" onClick={() => page.open(<RestorePage />)} />
+        </>
+      )}
     </div>
   );
 }

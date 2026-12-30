@@ -443,12 +443,23 @@ export function diffLines(original: string[], working: string[]): DiffLine[] {
   return out;
 }
 
+/** Writes an amount in exponent form, such as 1e-05, as plain digits. */
+function plainAmount(value: string): string {
+  const number = Number(value);
+  if (!/e/i.test(value) || Number.isNaN(number)) return value;
+  return number.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
+}
+
 /** The hint of an empty configurator field, such as "Default: 450 MiB". */
 export function bitcoinOptionHint(option: BitcoinConfOption): string {
   const unit = option.unit ? ` ${option.unit}` : '';
   if (option.defaultValue !== undefined) {
     const value =
-      option.inputType === 'number' ? groupThousands(Number.parseInt(option.defaultValue, 10) || 0) : option.defaultValue;
+      option.inputType === 'bitcoinAmount'
+        ? plainAmount(option.defaultValue)
+        : option.inputType === 'number' && !option.key.endsWith('port')
+          ? groupThousands(Number.parseInt(option.defaultValue, 10) || 0)
+          : option.defaultValue;
     return `Default: ${value}${option.inputType === 'number' || option.inputType === 'bitcoinAmount' ? unit : ''}`;
   }
   const what = option.description.toLowerCase();
@@ -544,22 +555,3 @@ export const logLevels = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 
 export const bitcoinRestartReason =
   'Bitcoin Core needs to restart for the new configuration to take effect. Existing chain data is kept.';
-export const enforcerRestartReason =
-  'The enforcer needs to restart for the new configuration to take effect. Bitcoin Core restarts with it. Existing chain data is kept.';
-
-export function restartTitle(state: 'ready' | 'running' | 'done' | 'failed'): string {
-  return state === 'done' ? 'Restart Complete' : state === 'failed' ? 'Restart Failed' : 'Apply Changes';
-}
-
-export function restartSubtitle(state: 'ready' | 'running' | 'done' | 'failed', reason: string, error: string | null): string {
-  switch (state) {
-    case 'done':
-      return 'Bitcoin Core and Enforcer have been restarted.';
-    case 'failed':
-      return error ?? '';
-    case 'running':
-      return 'Stopping Enforcer and Bitcoin Core, then starting them on the new configuration...';
-    default:
-      return reason;
-  }
-}

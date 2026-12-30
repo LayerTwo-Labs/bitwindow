@@ -93,22 +93,6 @@ export function formatBandwidth(bytesPerSec: number, smallDigits = 0): string {
   return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
 }
 
-const hashUnits: [number, string][] = [
-  [1e12, 'TH/s'],
-  [1e9, 'GH/s'],
-  [1e6, 'MH/s'],
-  [1e3, 'KH/s'],
-];
-
-export function formatHashrate(hashrate: number): string {
-  for (const [size, unit] of hashUnits) {
-    if (hashrate >= size) {
-      return `${(hashrate / size).toFixed(2)} ${unit}`;
-    }
-  }
-  return `${hashrate.toFixed(0)} H/s`;
-}
-
 const durationUnits: [string, number][] = [
   ['y', 365 * 86400],
   ['w', 7 * 86400],

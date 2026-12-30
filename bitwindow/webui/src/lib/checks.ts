@@ -1,7 +1,6 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt';
 import type { Cheque, PreviewSweepResponse } from '@/gen/wallet/v1/wallet_pb';
-import { formatTime, parseCoin } from '@/lib/format';
-import type { Tone } from '@/lib/l1';
+import { formatDay, formatTime, parseCoin } from '@/lib/format';
 
 export const checksPath = '/checks';
 export const writeCheckPath = `${checksPath}?create=1`;
@@ -36,32 +35,27 @@ export function awaitsFunding(check: Cheque): boolean {
   return !isSwept(check) && check.fundedTxids.length === 0;
 }
 
-export function isPartlyFunded(check: Cheque): boolean {
-  return !isSwept(check) && check.fundedTxids.length > 0 && !check.funded;
-}
-
 export function holdsCoins(check: Cheque): boolean {
   return !isSwept(check) && check.onCheckSats > 0n;
 }
 
-export function checkStatusLabel(check: Cheque): string {
+/** True for a check that is not swept and holds less than its amount. */
+export function needsFunds(check: Cheque): boolean {
+  return !isSwept(check) && !check.funded;
+}
+
+/** The status of a check in the Modern look. */
+export function checkStatus(check: Cheque): 'Swept' | 'Funded' | 'Partly funded' | 'Unfunded' {
   if (isSwept(check)) {
     return 'Swept';
   }
-  return check.funded ? 'Funded' : check.fundedTxids.length > 0 ? 'Partially Funded' : 'Awaiting funding';
+  return check.funded ? 'Funded' : check.fundedTxids.length > 0 ? 'Partly funded' : 'Unfunded';
 }
 
-/** The status in the checks table, where a check with no coins yet is "Unfunded". */
-export function checkTableStatus(check: Cheque): string {
-  const label = checkStatusLabel(check);
-  return label === 'Awaiting funding' ? 'Unfunded' : label;
-}
-
-export function checkStatusTone(check: Cheque): Tone {
-  if (isSwept(check)) {
-    return 'neutral';
-  }
-  return check.funded ? 'success' : 'warning';
+/** The day the check was made, such as "12 Dec", or null for an unset time. */
+export function checkDay(check: Cheque): string | null {
+  const time = check.createdAt;
+  return !time || time.seconds === 0n ? null : formatDay(new Date(Number(time.seconds) * 1000));
 }
 
 /** The sats the check address still needs to hold the check amount. */
@@ -76,16 +70,6 @@ export function formatCheckDate(time: Timestamp | undefined): string {
     return '-';
   }
   return formatTime(new Date(Number(time.seconds) * 1000 + Math.floor(time.nanos / 1_000_000)));
-}
-
-/** "a1b2c3d4e5…f6a7b8c". */
-export function shortSweepTxid(txid: string): string {
-  return `${txid.slice(0, 10)}…${txid.slice(-7)}`;
-}
-
-/** "a1b2c3d4e5...f6a7b8c9d0". */
-export function shortCashedTxid(txid: string): string {
-  return `${txid.slice(0, 10)}...${txid.slice(-10)}`;
 }
 
 /** Why a key cannot be swept, or null. */

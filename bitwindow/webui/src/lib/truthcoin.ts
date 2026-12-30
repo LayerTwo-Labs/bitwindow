@@ -1,4 +1,4 @@
-import type { Tone } from '@/lib/l1';
+import { truthcoinFeatureInMode } from '@/lib/mode';
 
 /** The state of a market, as the node names it. */
 export type MarketState = 'trading' | 'cancelled' | 'invalid' | 'ossified';
@@ -24,10 +24,6 @@ export function parseMarketState(text: unknown): MarketState {
     return 'ossified';
   }
   return 'trading';
-}
-
-export function stateTone(state: MarketState): Tone {
-  return state === 'trading' ? 'success' : state === 'ossified' ? 'neutral' : 'error';
 }
 
 export type Json = Record<string, unknown>;
@@ -227,40 +223,9 @@ export function formatChange(points: number): string {
   return `${points >= 0 ? '+' : '−'}${Math.abs(Math.round(points))} pts`;
 }
 
-/** A compact volume: 1.2 BTC, 340k sats. */
-export function formatVolume(sats: number, unit = 'BTC'): string {
-  if (sats >= 100_000_000) {
-    return `${(sats / 100_000_000).toFixed(sats >= 1_000_000_000 ? 1 : 2)} ${unit}`;
-  }
-  if (sats >= 1_000_000) {
-    return `${(sats / 1_000_000).toFixed(1)}M sats`;
-  }
-  if (sats >= 1000) {
-    return `${(sats / 1000).toFixed(sats >= 100_000 ? 0 : 1)}k sats`;
-  }
-  return `${sats} sats`;
-}
-
 /** A whole number with thousands separators: 19,446. */
 export function formatCount(value: number): string {
   return Math.trunc(value).toLocaleString('en-US');
-}
-
-/** Two letters that stand for the market, taken from the title. */
-export function marketInitials(title: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) {
-    return '?';
-  }
-  return words
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
-}
-
-/** The line under the top outcomes that names how many the card leaves out. */
-export function moreOutcomesText(count: number): string {
-  return count === 1 ? '+ 1 more outcome' : `+ ${count} more outcomes`;
 }
 
 /** The outcomes in display order. */
@@ -283,6 +248,21 @@ export function yesFirst(outcomes: Outcome[]): Outcome[] {
 }
 
 const byPrice = (outcomes: Outcome[]) => [...outcomes].sort((a, b) => b.price - a.price);
+
+/** The right-click menu of a market row: Buy each outcome of a live Yes/No market, then Trade. */
+export function marketMenuItems(
+  market: MarketSummary,
+  detail: Market | null | undefined,
+  onTrade: (outcome?: number) => void,
+): { label: string; onSelect: () => void }[] {
+  const outcomes = sortedOutcomes(detail);
+  const yes = yesOutcome(outcomes);
+  const buys =
+    market.state === 'trading' && yes
+      ? [yes, ...outcomes.filter((o) => o !== yes)].map((o) => ({ label: `Buy ${o.label}`, onSelect: () => onTrade(o.index) }))
+      : [];
+  return [...buys, { label: 'Trade', onSelect: () => onTrade() }];
+}
 
 /** The outcome a card leads with: Yes, or else the likeliest. */
 export function leadOutcome(outcomes: Outcome[]): Outcome | null {
@@ -312,25 +292,6 @@ export function matchingOutcomes(outcomes: Outcome[], picks: (number | null)[]):
 /** The one outcome of a full set of picks, else null. */
 export function pickedOutcome(outcomes: Outcome[], picks: (number | null)[]): Outcome | null {
   return picks.includes(null) ? null : (matchingOutcomes(outcomes, picks)[0] ?? null);
-}
-
-/** The two price lines of a market row. */
-export function priceLines(outcomes: Outcome[]): [string, string] {
-  if (outcomes.length === 0) {
-    return ['price loads', ''];
-  }
-  const label = (o: Outcome) => `${o.label} ${formatChance(o.price)}`;
-  if (outcomes.length === 2) {
-    const yes = yesOutcome(outcomes) as Outcome;
-    const no = outcomes.find((o) => o !== yes) as Outcome;
-    return [label(yes), label(no)];
-  }
-  const sorted = byPrice(outcomes);
-  const rest = sorted.slice(2, 3).map(label);
-  if (sorted.length > 3) {
-    rest.push(moreOutcomesText(sorted.length - 3));
-  }
-  return [sorted.slice(0, 2).map(label).join(' · '), rest.join(' · ')];
 }
 
 export type MarketSort = 'volume' | 'created' | 'title';
@@ -417,6 +378,25 @@ export function parseHoldings(json: string): Holdings {
     }),
     totalValue: num(h.total_value),
   };
+}
+
+/** The positions in one market, with their total value. */
+export function marketPositions(positions: AddressPosition[], marketId: string): { positions: AddressPosition[]; totalValue: number } {
+  const shown = positions.filter((p) => p.position.marketId === marketId);
+  return { positions: shown, totalValue: Math.round(shown.reduce((sum, p) => sum + p.position.currentValue, 0)) };
+}
+
+/** The live markets with the most volume first. */
+export function topOpenMarkets(markets: MarketSummary[], count: number): MarketSummary[] {
+  return markets
+    .filter((m) => m.state === 'trading')
+    .sort((a, b) => b.volumeSats - a.volumeSats)
+    .slice(0, count);
+}
+
+/** The positions with the largest value first. */
+export function topPositions(positions: AddressPosition[], count: number): AddressPosition[] {
+  return [...positions].sort((a, b) => b.position.currentValue - a.position.currentValue).slice(0, count);
 }
 
 /** "+12.5%" of the cost basis, or "+0.0%" with no cost. */
@@ -707,22 +687,22 @@ export function closesInText(period: PeriodSummary, testing: boolean, tipHeight:
       return null;
     }
     const blocks = period.endTime - tipHeight;
-    return blocks <= 0 ? 'voting has closed' : `closes in ${blocks} block${blocks === 1 ? '' : 's'}`;
+    return blocks <= 0 ? 'Voting has closed' : `Closes in ${blocks} block${blocks === 1 ? '' : 's'}`;
   }
   const left = period.endTime * 1000 - nowMs;
   if (left < 0) {
-    return 'voting has closed';
+    return 'Voting has closed';
   }
   const minutes = Math.floor(left / 60_000);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   if (days > 0) {
-    return `closes in ${days}d ${hours % 24}h`;
+    return `Closes in ${days}d ${hours % 24}h`;
   }
   if (hours > 0) {
-    return `closes in ${hours}h ${minutes % 60}m`;
+    return `Closes in ${hours}h ${minutes % 60}m`;
   }
-  return `closes in ${minutes + 1}m`;
+  return `Closes in ${minutes + 1}m`;
 }
 
 export type SlotState = 'available' | 'claimed' | 'voting' | 'resolved';
@@ -833,18 +813,19 @@ export function writeSealedBallots(ballots: Set<string>): void {
 
 export const ballotKey = (period: number, address: string) => `${period}:${address}`;
 
-export type TruthcoinTab = 'overview' | 'markets' | 'portfolio' | 'voting' | 'channels' | 'create';
+export type TruthcoinTab = 'overview' | 'markets' | 'portfolio' | 'voting' | 'channels' | 'create' | 'simulator' | 'more';
 
-/** The tabs of the top bar. Create market opens from the Markets tab. */
-export const truthcoinTabs: { tab: TruthcoinTab; label: string }[] = [
-  { tab: 'overview', label: 'Overview' },
+/** The pages of Truthcoin in the Truthcoin group of its More page. */
+export const truthcoinPages: { tab: TruthcoinTab; label: string }[] = [
   { tab: 'markets', label: 'Markets' },
   { tab: 'portfolio', label: 'Portfolio' },
   { tab: 'voting', label: 'Voting' },
-  { tab: 'channels', label: 'Channels' },
+  ...(truthcoinFeatureInMode('channels') ? [{ tab: 'channels' as const, label: 'Channels' }] : []),
 ];
 
-/** The path of a Truthcoin tab, or of one market with the outcome the trade panel selects. */
+const truthcoinTabs: TruthcoinTab[] = ['markets', 'portfolio', 'voting', 'channels', 'create', 'simulator', 'more'];
+
+/** The path of a Truthcoin page, or of one market with the outcome the trade panel selects. */
 export function truthcoinPath(tab: TruthcoinTab, market?: { id: string; outcome?: number }): string {
   const params = new URLSearchParams({ name: 'truthcoin' });
   if (tab !== 'overview') {
@@ -860,9 +841,6 @@ export function truthcoinPath(tab: TruthcoinTab, market?: { id: string; outcome?
 }
 
 export function parseTruthcoinTab(text: string | null): TruthcoinTab {
-  return text === 'create' ? 'create' : (truthcoinTabs.find((t) => t.tab === text)?.tab ?? 'overview');
+  return truthcoinTabs.find((t) => t === text) ?? 'overview';
 }
-
-/** The top bar tab that shows as active for a page. */
-export const truthcoinNavTab = (tab: TruthcoinTab): TruthcoinTab => (tab === 'create' ? 'markets' : tab);
 

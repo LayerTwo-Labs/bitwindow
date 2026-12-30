@@ -118,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final sorted = tester.widgetList<SailTableHeaderCell>(find.byType(SailTableHeaderCell)).where((h) => h.isSorted);
-    expect(sorted.map((h) => (h.name, h.isAscending)), [('Read time', true)]);
+    expect(sorted.map((h) => (h.name, h.isAscending)), [('Read Time', true)]);
   });
 
   testWidgets('a header tap keeps the arrow of the view model after the rebuild', (tester) async {

@@ -3,7 +3,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { useMoney } from '@/components/news-parts';
 import { Card, cx, InlineError } from '@/components/ui';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { MempoolService } from '@/gen/mempool/v1/mempool_pb';
@@ -25,6 +24,7 @@ import {
 import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import { useStream } from '@/lib/stream';
+import { useMoney } from '@/lib/unit';
 
 const estimateInterval = 10_000;
 const unreadFigure = '—';

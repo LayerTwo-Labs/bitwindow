@@ -1776,6 +1776,9 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   /// Errors a swap call throws, by RPC method.
   final Map<String, Object> swapErrors = {};
 
+  /// A reclaim waits for this before it answers.
+  Future<void>? reclaimGate;
+
   int _swapCount = 0;
 
   int get _btcTip => btcHeaders.isEmpty ? 0 : btcHeaders.last.height;
@@ -2119,6 +2122,7 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   @override
   Future<SwapTxResult> reclaimSwap(String id, {SwapReclaimMode? mode, int? reserveUntil, int? feeSats}) async {
     _call('swap_reclaim', [id, mode?.name, reserveUntil, feeSats]);
+    await reclaimGate;
     final reservation = swapReservations.where((r) => r.id == id).firstOrNull;
     if (reservation == null) throw Exception('reservation $id is not in state (gone, or only in the mempool)');
     if (!reservation.isMaker) throw Exception('not the maker of $id');

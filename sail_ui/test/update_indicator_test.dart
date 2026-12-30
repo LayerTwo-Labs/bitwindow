@@ -33,7 +33,7 @@ void main() {
         ),
       );
 
-      expect(tester.widget<Text>(find.text('Update available')).style?.color, theme.colors.textSecondary);
+      expect(tester.widget<Text>(find.text('Update Available')).style?.color, theme.colors.textSecondary);
     });
   }
 }

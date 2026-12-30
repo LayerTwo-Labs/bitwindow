@@ -1,0 +1,255 @@
+import type { TruthcoinBallot, TruthcoinTxPow, TruthcoinVote } from '@/lib/wallet-core';
+
+export type ChainId = 'l1' | 'thunder';
+
+export interface WalletBalance {
+  confirmedSats: bigint;
+  /** Mempool receives minus mempool spends. Can be negative. */
+  pendingSats: bigint;
+  /** Coinbase outputs that cannot be spent yet. Not part of the other two. */
+  maturingSats: bigint;
+}
+
+export interface WalletTx {
+  /** Hex in display order. */
+  txid: string;
+  chain: ChainId;
+  /** Received minus sent. */
+  amountSats: bigint;
+  feeSats?: bigint;
+  /** Unset for a mempool transaction, and for a block the wallet does not name. */
+  blockHeight?: number;
+  /** Unix seconds. */
+  time?: number;
+  /** False while no block holds the transaction. */
+  confirmed: boolean;
+  /** Unset when the wallet does not know the tip. */
+  confirmations?: number;
+}
+
+/** Where a sidechain coin came from. */
+export type CoinOrigin = 'regular' | 'deposit' | 'coinbase' | 'returned' | 'payout';
+
+/** What a sidechain coin holds. */
+export type CoinKind = 'value' | 'withdrawal' | 'swapOffer' | 'swapReserved' | 'swapProven' | 'unknown';
+
+/** One unspent coin of a sidechain wallet. */
+export interface ChainCoin {
+  /** "txid:vout". */
+  outpoint: string;
+  address: string;
+  /** The value, and for a withdrawal also its mainchain fee. */
+  valueSats: bigint;
+  origin: CoinOrigin;
+  kind: CoinKind;
+  /** False while no block holds the coin. */
+  confirmed: boolean;
+  spendable: boolean;
+}
+
+export interface SendPreview {
+  feeSats: bigint;
+  totalSats: bigint;
+  changeSats: bigint;
+}
+
+/** One wallet, of the node in node mode or of the browser vault in public mode. */
+export interface Wallet {
+  readonly kind: 'node' | 'browser';
+  isUnlocked(): boolean;
+  balance(chain: ChainId): Promise<WalletBalance>;
+  transactions(chain: ChainId): Promise<WalletTx[]>;
+  coins(chain: Exclude<ChainId, 'l1'>): Promise<ChainCoin[]>;
+  receiveAddress(chain: ChainId): Promise<string>;
+  previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview>;
+  /** Returns the txid. */
+  send(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<string>;
+  previewDeposit(slot: number, sidechainAddress: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview>;
+  /** Returns the L1 txid. */
+  depositToSidechain(slot: number, sidechainAddress: string, amountSats: bigint, feeRateSatVb?: number): Promise<string>;
+  /** Returns the sidechain txid. */
+  withdrawFromSidechain(
+    chain: Exclude<ChainId, 'l1'>,
+    l1Address: string,
+    amountSats: bigint,
+    feeSats: bigint,
+    mainchainFeeSats: bigint,
+  ): Promise<string>;
+  signMessage(chain: ChainId, address: string, message: string): Promise<string>;
+}
+
+/** Called on each change of the watched state, or with the error that closed the stream. */
+export type WalletListener = (err?: Error) => void;
+
+/** A live feed of wallet changes. */
+export interface WatchStream {
+  /** Returns the unsubscribe function. */
+  subscribe(listener: WalletListener): () => void;
+  close(): void;
+}
+
+/** A browser wallet with its Watch stream. */
+export type WatchedWallet = Wallet & WatchStream;
+
+/** An output of the wallet. */
+export interface WalletUtxo {
+  /** Hex in display order. */
+  txid: string;
+  vout: number;
+  address: string;
+  valueSats: bigint;
+  /** Unset for a mempool output. */
+  blockHeight?: number;
+  change: boolean;
+  /** Set when a mempool transaction of the wallet spends it. */
+  spent: boolean;
+}
+
+/** An L1 deposit of the wallet to a sidechain. */
+export interface WalletDeposit {
+  /** Hex in display order. */
+  txid: string;
+  slot: number;
+  destination: string;
+  amountSats: bigint;
+  feeSats: bigint;
+  /** Unset for a mempool transaction. */
+  blockHeight?: number;
+  /** Unix seconds. */
+  time?: number;
+}
+
+/** An L1 send with any number of recipients, from the coins `inputs` or from all coins. */
+export interface L1SendRequest {
+  recipients: { address: string; valueSats: bigint }[];
+  feeRateSatVb: number;
+  inputs?: { txid: string; vout: number }[];
+  /** The coins the wallet tries first. Unset finds the set with the lowest fee. */
+  order?: 'largest' | 'smallest' | 'random';
+  /** The recipient address that pays the fee from its amount. */
+  feeFrom?: string;
+  /** The data of one OP_RETURN output. */
+  opReturn?: Uint8Array;
+}
+
+export interface L1SendPreview {
+  feeSats: bigint;
+  vsize: bigint;
+  inputs: { txid: string; vout: number; valueSats: bigint }[];
+  outputs: { address?: string; valueSats: bigint; change: boolean }[];
+}
+
+/** A Truthcoin trade of one outcome. */
+export interface TruthcoinTradeRequest {
+  /** Hex. */
+  marketId: string;
+  outcomeIndex: number;
+  /** Positive buys, negative sells. */
+  shares: bigint;
+  /** Most the trade pays, or the least it takes when negative. */
+  maxCostSats: bigint;
+  /** Set when the market asks for a TX-PoW. */
+  pow?: TruthcoinTxPow;
+  /** The wallet address that sells. Unset for a buy. */
+  seller?: string;
+}
+
+export interface TruthcoinBallotRequest {
+  votingPeriod: number;
+  votes: TruthcoinVote[];
+  /** Unset means the voter address. */
+  voter?: string;
+}
+
+/** A sealed ballot after its broadcast. */
+export interface TruthcoinSealed {
+  txid: string;
+  ballot: TruthcoinBallot;
+  salt: Uint8Array;
+  /** The signed reveal that spends the change of the seal. Unset when the seal has no change. */
+  revealTx?: Uint8Array;
+}
+
+/** The Truthcoin wallet of public mode. Truthcoin key index 0 is the voter address. */
+export interface TruthcoinWallet {
+  /** The Truthcoin addresses the wallet watches, the voter address first. */
+  truthcoinAddresses(): string[];
+  truthcoinKeyIndex(address: string): number | undefined;
+  truthcoinVoterAddress(): Promise<string>;
+  truthcoinReceiveAddress(): Promise<string>;
+  truthcoinBalance(): Promise<WalletBalance>;
+  truthcoinTip(): { height: number; hash: Uint8Array } | undefined;
+  /** Each send asks the passkey, signs and broadcasts, and returns the txid. Fee rates are in sat per byte. */
+  truthcoinSend(to: string, amountSats: bigint, feeRate?: bigint): Promise<string>;
+  truthcoinWithdraw(l1Address: string, amountSats: bigint, mainchainFeeSats: bigint, feeRate?: bigint): Promise<string>;
+  truthcoinTrade(request: TruthcoinTradeRequest): Promise<string>;
+  /** Calls `keep` with the salt before the broadcast. */
+  truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed>;
+  truthcoinRevealBallot(ballot: TruthcoinBallot, salt: Uint8Array): Promise<string>;
+  /** Broadcasts a transaction that the wallet signed before. */
+  truthcoinBroadcast(raw: Uint8Array): Promise<string>;
+  truthcoinTransferVotecoin(dest: string, amount: bigint, sender?: string): Promise<string>;
+  /** `marketAuthor` must be a wallet address. */
+  truthcoinAmplifyBeta(marketId: string, amountSats: bigint, marketAuthor: string): Promise<string>;
+}
+
+/** The browser wallet of public mode, with the reads and sends that only it gives. */
+export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
+  readonly network: string;
+  /** The L1 or Thunder tip height the server knows. 0 before the first state. */
+  tipHeight(chain: ChainId): number;
+  utxos(chain: ChainId): WalletUtxo[];
+  /** The L1 receive and change addresses the wallet watches, by branch and index. */
+  l1Addresses(): { address: string; change: boolean; index: number }[];
+  /** The Thunder addresses the wallet watches. */
+  thunderAddresses(): string[];
+  /** The fee rate for a confirmation target, from the server estimates, in sat/vB. */
+  feeRate(targetBlocks?: number): Promise<number>;
+  previewL1(request: L1SendRequest): Promise<L1SendPreview>;
+  /** Asks the passkey, signs and broadcasts. Returns the txid. */
+  sendL1(request: L1SendRequest): Promise<string>;
+  /** The sidechain deposits of the wallet, newest first. `l1Txs` saves a read of the L1 transactions. */
+  deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]>;
+  readonly coinshift: CoinshiftWallet;
+}
+
+/** A new open swap of the wallet. */
+export interface CoinshiftOffer {
+  l1RecipientAddress: string;
+  l1AmountSats: bigint;
+  l2AmountSats: bigint;
+  /** 0 for the parent chain default. */
+  requiredConfirmations: number;
+  feeSats: bigint;
+}
+
+/** The Coinshift coins and swaps of the browser wallet. Swap ids and txids are hex in display order. */
+export interface CoinshiftWallet {
+  /** The base58 addresses the wallet watches. */
+  addresses(): string[];
+  /** Coins that no swap locks. */
+  balance(): Promise<WalletBalance>;
+  /** Asks the passkey one time for a wallet with no Coinshift addresses yet. */
+  receiveAddress(): Promise<string>;
+  withdraw(l1Address: string, amountSats: bigint, feeSats: bigint, mainchainFeeSats: bigint): Promise<string>;
+  createSwap(offer: CoinshiftOffer): Promise<{ swapId: string; txid: string }>;
+  /** Reserves an open swap for an own address. Returns that address as the claimer. */
+  acceptSwap(swapId: string, feeSats: bigint): Promise<{ txid: string; claimerAddress: string }>;
+  /** The OP_RETURN data of the L1 payment of `swapId` for `claimerAddress`, as hex. */
+  paymentCommitment(swapId: string, claimerAddress: string): string;
+  /** Claims the escrow of a swap with the proof of its L1 payment `l1Txid`. */
+  claimSwap(swapId: string, l1Txid: string, claimerAddress: string): Promise<string>;
+  /** Cancels an open swap of the wallet. The escrow less the fee comes back. */
+  cancelSwap(swapId: string, feeSats: bigint): Promise<string>;
+}
+
+/** A send the wallet coins cannot pay for. */
+export class InsufficientFunds extends Error {
+  constructor(
+    readonly neededSats: bigint,
+    readonly availableSats: bigint,
+  ) {
+    super(`the wallet holds ${availableSats} sats, the send needs ${neededSats} sats`);
+    this.name = 'InsufficientFunds';
+  }
+}

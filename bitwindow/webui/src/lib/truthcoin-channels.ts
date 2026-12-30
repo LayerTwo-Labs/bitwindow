@@ -184,10 +184,10 @@ export function describeBalance(balance: ChannelBalance, labels: string[]): stri
 /** What each party puts in, what this wallet pays, and the fee rate. opening holds this wallet first. */
 export function openingRows(opening: ChannelBalance[], labels: string[]): [string, string][] {
   return [
-    ['You put in', describeBalance(opening[0], labels)],
-    ['They put in', describeBalance(opening[1], labels)],
-    ['This wallet pays', `${formatCount(opening[0].sats + opening[1].sats)} sats`],
-    ['Miner fee', `${channelFeeRate} sat per byte`],
+    ['You Put In', describeBalance(opening[0], labels)],
+    ['They Put In', describeBalance(opening[1], labels)],
+    ['This Wallet Pays', `${formatCount(opening[0].sats + opening[1].sats)} sats`],
+    ['Miner Fee', `${channelFeeRate} sat per byte`],
   ];
 }
 
@@ -280,7 +280,7 @@ function tradeRows(channel: OwnChannel, next: ChannelState, labels: string[]): [
       i < now.shares.length && shares !== now.shares[i] ? [[labels[i] ?? 'Shares', signed(shares - now.shares[i], 'shares')]] : [],
     ),
     ...(then.sats !== now.sats ? [['Sats', signed(then.sats - now.sats, 'sats')] as [string, string]] : []),
-    ['You then hold', describeBalance(then, labels)],
+    ['You Then Hold', describeBalance(then, labels)],
   ];
 }
 
@@ -297,12 +297,12 @@ function review(message: ChannelMessage, ctx: ReviewContext): MessageReview {
       }
       const put = parseBalance(balance);
       return {
-        title: 'They ask you to join a channel',
+        title: 'They Ask You to Join a Channel',
         rows: [
-          ['Your address', shortAddress(party, 8, 4)],
-          ['You put in', `${formatCount(put.sats)} sats · shares ${put.shares.join(' / ')}`],
+          ['Your Address', shortAddress(party, 8, 4)],
+          ['You Put In', `${formatCount(put.sats)} sats · shares ${put.shares.join(' / ')}`],
         ],
-        action: 'Sign the opening',
+        action: 'Sign the Opening',
         warning: 'Your shares move into the channel when it opens.',
       };
     }
@@ -315,9 +315,9 @@ function review(message: ChannelMessage, ctx: ReviewContext): MessageReview {
         throw new Refused('The app does not know the amounts of this opening. Forget it and open it again.');
       }
       return {
-        title: 'They signed the opening',
+        title: 'They Signed the Opening',
         rows: [['Market', ctx.marketName(opened.marketId)], ...openingRows(opened.opening, ctx.marketLabels(opened.marketId))],
-        action: 'Open the channel',
+        action: 'Open the Channel',
         warning: null,
       };
     }
@@ -335,9 +335,9 @@ function review(message: ChannelMessage, ctx: ReviewContext): MessageReview {
         throw new Refused('The two halves of the offer do not match.');
       }
       return {
-        title: 'They offer a trade',
+        title: 'They Offer a Trade',
         rows: [['Market', ctx.marketTitle(channel)], ...tradeRows(channel, update, ctx.labels(channel))],
-        action: 'Accept the trade',
+        action: 'Accept the Trade',
         warning: null,
       };
     }
@@ -353,9 +353,9 @@ function review(message: ChannelMessage, ctx: ReviewContext): MessageReview {
         throw new Refused('The answer changes the trade you offered. Do not sign it.');
       }
       return {
-        title: 'They accepted your trade',
-        rows: [['You then hold', describeBalance(split(channel, update)[channel.myIndex], ctx.labels(channel))]],
-        action: 'Finish the trade',
+        title: 'They Accepted Your Trade',
+        rows: [['You Then Hold', describeBalance(split(channel, update)[channel.myIndex], ctx.labels(channel))]],
+        action: 'Finish the Trade',
         warning: null,
       };
     }
@@ -363,9 +363,9 @@ function review(message: ChannelMessage, ctx: ReviewContext): MessageReview {
       const channel = channelOf(message, ctx.channels);
       const lockIn = messageState(message, 'lock_in');
       return {
-        title: 'They finished the trade',
-        rows: [['You now hold', describeBalance(split(channel, lockIn)[channel.myIndex], ctx.labels(channel))]],
-        action: 'Save it',
+        title: 'They Finished the Trade',
+        rows: [['You Now Hold', describeBalance(split(channel, lockIn)[channel.myIndex], ctx.labels(channel))]],
+        action: 'Save It',
         warning: null,
       };
     }
@@ -378,12 +378,12 @@ function review(message: ChannelMessage, ctx: ReviewContext): MessageReview {
       const parts = split(channel, close);
       const labels = ctx.labels(channel);
       return {
-        title: 'They ask to close the channel',
+        title: 'They Ask to Close the Channel',
         rows: [
-          ['You get', describeBalance(parts[channel.myIndex], labels)],
-          ['They get', describeBalance(parts[1 - channel.myIndex], labels)],
+          ['You Get', describeBalance(parts[channel.myIndex], labels)],
+          ['They Get', describeBalance(parts[1 - channel.myIndex], labels)],
         ],
-        action: 'Close and pay out',
+        action: 'Close and Pay Out',
         warning: close.number < channel.stateNumber ? 'This close is older than your last trade.' : null,
       };
     }

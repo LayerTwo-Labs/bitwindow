@@ -1,481 +1,315 @@
 'use client';
 
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import { BookIcon } from '@/components/icons';
-import { errorText } from '@/components/l1-overview';
+import { useState } from 'react';
+import { AllChainsCard } from '@/components/all-chains';
+import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
+import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
+import { ChainMorePage } from '@/components/chain-more';
+import { PrefetchSwaps, SwapsPage } from '@/components/coinshift-swaps';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
-import { DepositForm } from '@/components/sidechain-deposit';
+import { errorText } from '@/components/l1-overview';
+import { Hero } from '@/components/modern/hero';
+import { Columns, } from '@/components/modern/page';
+import {
+  Action,
+  ActionRow,
+  Card,
+  CardError,
+  Empty,
+  Note,
+  SectionHead,
+  SkeletonRows,
+  Link as TextLink,
+} from '@/components/modern/parts';
+import { OtherUnit } from '@/components/modern/unit';
+import { MovePanel } from '@/components/sidechain-move';
 import { Channels } from '@/components/truthcoin-channels';
 import { MarketCreate } from '@/components/truthcoin-create';
+import { TruthcoinHomeCards } from '@/components/truthcoin-home';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
+import { useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { Portfolio } from '@/components/truthcoin-portfolio';
+import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
-import { TxTable, type TxRow } from '@/components/tx-table';
+import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
+import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { useAppRouter } from '@/lib/app-router';
+import { useChainApi } from '@/lib/chain-api';
 import {
-  AmountBlock,
-  Button,
-  Card,
-  DetailGroup,
-  DetailLine,
-  FieldLabel,
-  InlineError,
-  MaxButton,
-  SidePanel,
-  Stat,
-  TextInput,
-  copyText,
-} from '@/components/ui';
-import { ExplorerService, Kind } from '@/gen/explorer/v1/explorer_pb';
-import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { type ChainApi, type ChainWalletTx, useChainApi } from '@/lib/chain-api';
-import {
-  coinInputText,
-  confirmationsText,
-  formatCoin,
-  formatDateTime,
-  formatSignedCoin,
-  formatSubunits,
-  groupThousands,
-  parseCoin,
-  shortAddress,
-  shortId,
-  timeAgo,
-} from '@/lib/format';
+  type ChainEntry,
+  firstChainEntries,
+  groupChainEntries,
+} from '@/lib/chain-home';
+import { truthcoinFeatureInMode } from '@/lib/mode';
+import { chainActivityPath, coinshiftSwapsPath } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
-import { keys, useBinaries, useNetwork, useSync, useWallets } from '@/lib/queries';
+import { keys, useBinaries, } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { binaryTypeOf, chainTitle, parsePendingBundle, sidechainName, withdrawMainFeeSats } from '@/lib/sidechains';
-import type { Ticker } from '@/lib/ticker';
-import { parseTruthcoinTab } from '@/lib/truthcoin';
+import { binaryTypeOf, chainTitle, } from '@/lib/sidechains';
+import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
+import { useMoney } from '@/lib/unit';
+import type { ChainCoin } from '@/lib/wallet';
+import { useReceiveAddress, useWalletBalance, useWalletSend } from '@/lib/wallet-hooks';
+import { parseWithdrawalView } from '@/lib/withdrawal-explorer';
 
-type Panel = { kind: 'deposit' } | { kind: 'withdraw' } | { kind: 'send' } | { kind: 'receive' } | { kind: 'tx'; txid: string } | null;
-
-type ChainRow = TxRow & { kind: 'deposit' | 'withdrawal' | 'in' | 'out'; confirmations: number | null; feeSats: bigint };
-
-function useChain(name: string, api: ChainApi | null, walletId: string, slot: number | null) {
-  const orchestrator = useClient(OrchestratorService);
-  const explorer = useClient(ExplorerService);
-  const wallet = useClient(WalletManagerService);
-  const type = binaryTypeOf(name);
-  const key = keys.chain(name);
-  const balance = useQuery({
-    queryKey: [...key, 'balance'],
-    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
-    enabled: type !== null,
-  });
-  const overview = useQuery({ queryKey: [...key, 'overview'], queryFn: () => explorer.getOverview({ chain: name }) });
-  const bundle = useQuery({
-    queryKey: [...key, 'bundle'],
-    queryFn: async () => parsePendingBundle(api?.pendingBundleJson ? await api.pendingBundleJson() : ''),
-    enabled: api !== null,
-  });
-  const txs = useQuery({
-    queryKey: [...key, 'txs'],
-    queryFn: async () => (api?.walletTransactions ? await api.walletTransactions() : null),
-    enabled: api !== null,
-  });
-  const deposits = useQuery({
-    queryKey: [...key, 'deposits', walletId, slot],
-    queryFn: async () => (await wallet.listSidechainDeposits({ slot: slot ?? 0, walletId })).deposits,
-    enabled: slot !== null && walletId !== '',
-  });
-  return { balance, overview, bundle, txs, deposits };
-}
+type Open =
+  | { kind: 'send' }
+  | { kind: 'receive' }
+  | { kind: 'move' }
+  | { kind: 'entry'; txid: string }
+  | { kind: 'coins' }
+  | { kind: 'coin'; coin: ChainCoin; back: boolean }
+  | null;
 
 /** The page of the sidechain that the "name" search parameter names. Truthcoin has more tabs. */
 export function ChainPage() {
   const params = useSearchParams();
   const name = params.get('name') ?? '';
-  if (name === 'truthcoin') {
-    const tab = parseTruthcoinTab(params.get('tab'));
-    const market = params.get('market');
-    const outcome = params.get('outcome');
-    if (tab === 'markets' && market) {
-      return <MarketDetail key={market} marketId={market} initialOutcome={outcome !== null && /^\d+$/.test(outcome) ? Number(outcome) : null} />;
-    }
-    if (tab === 'markets') {
-      return <MarketExplorer />;
-    }
-    if (tab === 'portfolio') {
-      return <Portfolio />;
-    }
-    if (tab === 'create') {
-      return <MarketCreate />;
-    }
-    if (tab === 'voting') {
-      return <Voting />;
-    }
-    if (tab === 'channels') {
-      return <Channels />;
-    }
+  if (params.get('tab') === 'activity') {
+    return <ChainActivityPage key={name} name={name} />;
   }
-  return <ChainOverview key={name} name={name} />;
+  if (params.get('tab') === 'more') {
+    return <ChainMorePage key={name} name={name} />;
+  }
+  if (params.get('tab') === 'withdrawals') {
+    return <WithdrawalExplorerPage key={name} chain={name} view={parseWithdrawalView(params.get('view'))} />;
+  }
+  if (name === 'coinshift' && params.get('tab') === 'swaps') {
+    return <SwapsPage />;
+  }
+  if (name !== 'truthcoin') {
+    return <ChainOverview key={name} name={name} />;
+  }
+  const tab = parseTruthcoinTab(params.get('tab'));
+  return <TruthcoinTabPage tab={tab} market={params.get('market')} outcome={params.get('outcome')} />;
 }
 
-/** The page of one sidechain: its balance, its transactions, deposit and withdraw. */
+function TruthcoinTabPage({ tab, market, outcome }: { tab: TruthcoinTab; market: string | null; outcome: string | null }) {
+  if (tab === 'markets' && market) {
+    return <MarketDetail key={market} marketId={market} initialOutcome={outcome !== null && /^\d+$/.test(outcome) ? Number(outcome) : null} />;
+  }
+  if (tab === 'markets') {
+    return <MarketExplorer />;
+  }
+  if (tab === 'portfolio') {
+    return <Portfolio />;
+  }
+  if (tab === 'create' && truthcoinFeatureInMode('createMarket')) {
+    return <MarketCreate />;
+  }
+  if (tab === 'voting') {
+    return <Voting />;
+  }
+  if (tab === 'channels' && truthcoinFeatureInMode('channels')) {
+    return <Channels />;
+  }
+  if (tab === 'simulator' && truthcoinFeatureInMode('simulator')) {
+    return <TruthcoinSimulatorPage />;
+  }
+  return <ChainOverview name="truthcoin" />;
+}
+
+function TruthcoinSimulatorPage() {
+  const openPage = useTruthcoinOpen();
+  return <VoteSimulator onBack={() => openPage('voting')} />;
+}
+
+const activityRows = 6;
+
+/** The last rows of the chain wallet, for the Home page. */
+function ActivityCard({
+  title,
+  entries,
+  loading,
+  error,
+  note,
+  l1,
+  onOpen,
+  onSeeAll,
+}: {
+  title: string;
+  entries: ChainEntry[];
+  loading: boolean;
+  error: string | null;
+  note: string | null;
+  l1: string;
+  onOpen: (txid: string) => void;
+  onSeeAll: () => void;
+}) {
+  const now = new Date();
+  const groups = firstChainEntries(groupChainEntries(entries, now), activityRows);
+  return (
+    <Card>
+      <SectionHead title={title} actions={<TextLink label="See All ›" onClick={onSeeAll} />} />
+      <CardError error={error} />
+      {loading ? (
+        <SkeletonRows label="Waiting for the wallet history" />
+      ) : groups.length === 0 ? (
+        !error && <Empty>No activity yet</Empty>
+      ) : (
+        <EntryGroups groups={groups} l1={l1} now={now} onOpen={onOpen} />
+      )}
+      {note && <Note>{note}</Note>}
+    </Card>
+  );
+}
+
+/** The Home page of one sidechain: its balance, the round actions, the drivechain events and its activity. */
 export function ChainOverview({ name }: { name: string }) {
-  const network = useNetwork();
-  const ticker = network.ticker;
+  const { ticker, coin } = useMoney();
   const binaries = useBinaries();
   const binary = binaries.data?.find((b) => b.name === name);
   const title = binary ? chainTitle(binary) : name;
   const slot = binary && binary.slot > 0 ? binary.slot : null;
   const api = useChainApi(name);
-  const wallets = useWallets();
-  const walletId = wallets.data?.activeWalletId ?? '';
-  const data = useChain(name, api, walletId, slot);
-  const sync = useSync().data?.sidechains.find((s) => sidechainName(s.type) === name)?.sync;
-  const explorer = useClient(ExplorerService);
-  const [panel, setPanel] = useState<Panel>(null);
-  const phone = usePhone();
-  const [now] = useState(() => new Date());
-
-  const txList = useMemo<ChainWalletTx[]>(() => data.txs.data?.transactions ?? [], [data.txs.data]);
-  const lookups = useQueries({
-    queries: txList.map((tx) => ({
-      queryKey: [...keys.chain(name), 'tx', tx.txid, tx.confirmed],
-      queryFn: async () => {
-        try {
-          return (await explorer.getTransaction({ chain: name, txid: tx.txid })).transaction ?? null;
-        } catch {
-          return null;
-        }
-      },
-      staleTime: tx.confirmed ? Infinity : 0,
-    })),
+  const thunder = name === 'thunder';
+  const type = binaryTypeOf(name);
+  const orchestrator = useClient(OrchestratorService);
+  const nodeBalance = useQuery({
+    queryKey: [...keys.chain(name), 'balance'],
+    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
+    enabled: type !== null && !thunder,
   });
-
-  const blockTimes = useMemo(() => {
-    const out = new Map<number, Date>();
-    for (const b of data.overview.data?.blocks ?? []) {
-      if (b.blockTime > 0n) {
-        out.set(b.height, new Date(Number(b.blockTime) * 1000));
-      }
-    }
-    return out;
-  }, [data.overview.data]);
-
-  const depositList = data.deposits.data ?? [];
-  const depositByTxid = new Map(depositList.map((d) => [d.txid, d]));
-  const tip = data.txs.data?.tipHeight ?? 0;
-  const hasHistory = api?.walletTransactions !== undefined;
-
-  const rows: ChainRow[] = hasHistory
-    ? txList.map((tx, i) => {
-        const info = lookups[i]?.data ?? null;
-        const deposit = depositByTxid.get(tx.txid);
-        const withdrawal = info?.kind === Kind.WITHDRAWAL || data.bundle.data?.txids.has(tx.txid);
-        const kind = deposit ? 'deposit' : withdrawal ? 'withdrawal' : tx.valueSats > 0n ? 'in' : 'out';
-        const heightOf = tx.blockHeight || info?.blockHeight || 0;
-        const confirmations = tx.confirmed && heightOf > 0 && tip >= heightOf ? tip - heightOf + 1 : null;
-        const time =
-          tx.blockTime > 0n
-            ? new Date(Number(tx.blockTime) * 1000)
-            : info && info.blockTime > 0n
-              ? new Date(Number(info.blockTime) * 1000)
-              : (blockTimes.get(heightOf) ?? (deposit ? new Date(deposit.createdAt) : null));
-        let address = '';
-        if (deposit) {
-          address = deposit.destination;
-        } else if (info) {
-          const outputs = info.outputs;
-          address =
-            (withdrawal ? outputs.find((o) => o.mainAddress)?.mainAddress : undefined) ?? outputs[0]?.address ?? '';
-        }
-        return {
-          txid: tx.txid,
-          kind,
-          title: { deposit: 'Deposit', withdrawal: 'Withdrawal', in: 'Transfer in', out: 'Transfer out' }[kind],
-          tone: tx.confirmed ? 'success' : 'warning',
-          status: tx.confirmed ? 'Confirmed' : 'Unconfirmed',
-          statusDetail: confirmations !== null ? confirmationsText(confirmations) : tx.confirmed ? '' : '0 confirmations',
-          address,
-          addressText: address ? shortAddress(address, 4, 4) : '-',
-          time,
-          netSats: tx.valueSats,
-          feeSats: tx.feeSats || info?.feeSats || 0n,
-          confirmations,
-        };
-      })
-    : depositList.map((d) => ({
-        txid: d.txid,
-        kind: 'deposit',
-        title: 'Deposit',
-        tone: d.droppedAt ? 'error' : d.confirmations > 0 ? 'success' : 'warning',
-        status: d.droppedAt ? 'Dropped' : d.confirmations > 0 ? 'Confirmed' : 'Unconfirmed',
-        statusDetail: d.droppedAt ? '' : confirmationsText(d.confirmations),
-        address: d.destination,
-        addressText: d.destination ? shortAddress(d.destination, 4, 4) : '-',
-        time: d.createdAt ? new Date(d.createdAt) : null,
-        netSats: d.amountSats,
-        feeSats: d.feeSats,
-        confirmations: d.confirmations,
-      }));
-  rows.sort((a, b) => (b.time?.getTime() ?? Infinity) - (a.time?.getTime() ?? Infinity));
-
-  const selected = panel?.kind === 'tx' ? (rows.find((r) => r.txid === panel.txid) ?? null) : null;
-  const newest = rows.find((r) => r.time);
-  const since = now.getTime() - 30 * 86400_000;
-  const recentDeposits = depositList
-    .filter((d) => !d.droppedAt && new Date(d.createdAt).getTime() >= since)
-    .reduce((sum, d) => sum + d.amountSats, 0n);
-  const confirmed = data.balance.data?.confirmedSats ?? null;
-  const actionWidth = api?.transfer ? 'sm:w-[104px]' : 'w-[104px]';
-  const loadError = data.balance.error ?? (binaries.data && !binary ? new Error(`${name} is not a sidechain of this node.`) : null);
-
-  return (
-    <>
-      <Card className="flex shrink-0 flex-wrap items-center gap-x-8 gap-y-4 px-4 py-[14px]">
-        <AmountBlock
-          className="w-full sm:w-[361px]"
-          label={`In ${title}`}
-          amount={data.balance.error ? '-' : confirmed !== null ? formatCoin(confirmed, ticker.symbol) : '…'}
-          subunits={confirmed !== null ? formatSubunits(confirmed, ticker.subunit) : undefined}
-        />
-        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-8 gap-y-2 sm:basis-0">
-          <Stat label="Slot" value={slot !== null ? `${slot}` : '-'} loading={binaries.data === undefined} />
-          <Stat
-            label="Block"
-            value={sync && !sync.error ? groupThousands(sync.blocks) : '-'}
-            loading={sync === undefined && binary?.connected === true}
-          />
-          <Stat
-            label="Pending withdrawals"
-            value={data.bundle.error || !api?.pendingBundleJson ? '-' : formatCoin(data.bundle.data?.totalSats ?? 0n)}
-            loading={data.bundle.isPending && api !== null}
-          />
-          <Stat
-            label="Deposits, 30 days"
-            value={data.deposits.error ? '-' : formatCoin(recentDeposits)}
-            loading={data.deposits.isPending && slot !== null && walletId !== ''}
-          />
-          <Stat
-            label="Last activity"
-            value={data.txs.error ? '-' : newest?.time ? timeAgo(newest.time, now) : 'None'}
-            loading={data.txs.isPending && api !== null}
-          />
-        </div>
-        <div className={api?.transfer ? 'grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0' : 'flex shrink-0 gap-2'}>
-          <Button className={actionWidth} disabled={slot === null} onClick={() => setPanel({ kind: 'deposit' })}>
-            Deposit
-          </Button>
-          {api?.withdraw && (
-            <Button variant="secondary" className={actionWidth} onClick={() => setPanel({ kind: 'withdraw' })}>
-              Withdraw
-            </Button>
-          )}
-          {api?.transfer && (
-            <>
-              <Button variant="secondary" className="sm:w-[104px]" onClick={() => setPanel({ kind: 'send' })}>
-                Send
-              </Button>
-              <Button variant="secondary" className="sm:w-[104px]" onClick={() => setPanel({ kind: 'receive' })}>
-                Receive
-              </Button>
-            </>
-          )}
-        </div>
-      </Card>
-      {loadError && <InlineError>{errorText(loadError)}</InlineError>}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-        <div className={phone && panel ? 'hidden' : 'contents'}>
-          <TxTable
-            rows={rows}
-            unit={ticker.symbol}
-            loading={hasHistory ? data.txs.isPending : data.deposits.isPending && slot !== null && walletId !== ''}
-            error={data.txs.error ? errorText(data.txs.error) : data.deposits.error ? errorText(data.deposits.error) : null}
-            selected={selected?.txid ?? null}
-            onSelect={(txid) => setPanel(txid ? { kind: 'tx', txid } : null)}
-            csvName={`bitwindow-${name}-transactions.csv`}
-          />
-        </div>
-        {panel?.kind === 'deposit' && slot !== null && (
-          <SidePanel title={`Deposit to ${title}`} onClose={() => setPanel(null)}>
-            <DepositForm slot={slot} name={title} binary={binary} compact />
-          </SidePanel>
-        )}
-        {panel?.kind === 'withdraw' && api?.withdraw && binary && (
-          <WithdrawPanel
-            binary={binary}
-            api={api}
-            available={confirmed}
-            ticker={ticker}
-            onClose={() => setPanel(null)}
-          />
-        )}
-        {panel?.kind === 'send' && api?.transfer && (
-          <SendPanel name={name} title={title} api={api} available={confirmed} ticker={ticker} onClose={() => setPanel(null)} />
-        )}
-        {panel?.kind === 'receive' && api && <ReceivePanel name={name} title={title} api={api} onClose={() => setPanel(null)} />}
-        {selected && <ChainTxPanel row={selected} ticker={ticker} onClose={() => setPanel(null)} />}
-      </div>
-    </>
-  );
-}
-
-function ChainTxPanel({ row, ticker, onClose }: { row: ChainRow; ticker: Ticker; onClose: () => void }) {
-  const abs = row.netSats < 0n ? -row.netSats : row.netSats;
-  return (
-    <SidePanel title={row.title} onClose={onClose}>
-      <AmountBlock
-        amount={formatSignedCoin(row.netSats, ticker.symbol)}
-        subunits={formatSubunits(abs, ticker.subunit)}
-        amountClassName={row.netSats > 0n ? 'text-positive' : undefined}
-      />
-      <DetailGroup title="Details">
-        <DetailLine label="Status" value={row.statusDetail ? `${row.status} · ${row.statusDetail}` : row.status} />
-        {row.time && <DetailLine label="Date" value={formatDateTime(row.time)} />}
-        {row.address && (
-          <DetailLine
-            label={row.kind === 'withdrawal' ? 'L1 address' : 'Address'}
-            value={shortAddress(row.address, 10, 6)}
-            title={row.address}
-          />
-        )}
-        <DetailLine
-          label="TXID"
-          value={
-            <button type="button" className="font-semibold hover:text-accent" onClick={() => void copyText(row.txid)}>
-              {shortId(row.txid)}
-            </button>
-          }
-          title={row.txid}
-        />
-        {row.feeSats > 0n && <DetailLine label="Fee" value={formatCoin(row.feeSats, ticker.symbol)} />}
-      </DetailGroup>
-    </SidePanel>
-  );
-}
-
-function WithdrawPanel({
-  binary,
-  api,
-  available,
-  ticker,
-  onClose,
-}: {
-  binary: BinaryStatusMsg;
-  api: ChainApi;
-  available: bigint | null;
-  ticker: Ticker;
-  onClose: () => void;
-}) {
-  const wallet = useClient(WalletManagerService);
+  const history = useChainHistory(name);
+  const walletBalance = useWalletBalance('thunder');
   const queryClient = useQueryClient();
-  const wallets = useWallets();
-  const [address, setAddress] = useState('');
-  const [amount, setAmount] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
-  const title = chainTitle(binary);
-  const sats = parseCoin(amount);
-  const sideFee = api.withdrawFee.kind === 'fixed' ? api.withdrawFee.sats : api.withdrawFee.reserveSats;
-  const fees = sideFee + withdrawMainFeeSats;
-  const after = available !== null ? available - (sats ?? 0n) - fees : null;
-  const walletName = wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId)?.name ?? '';
-  const invalid = amount.trim() !== '' && (sats === null || sats <= 0n);
-  const tooMuch = after !== null && sats !== null && after < 0n;
+  const walletSend = useWalletSend('thunder');
+  const walletAddress = useReceiveAddress('thunder');
+  const coins = useChainCoins('thunder');
+  const [open, setOpen] = useState<Open>(null);
+  const router = useAppRouter();
+  const phone = usePhone();
+  const truthcoinPhone = phone && name === 'truthcoin';
+  const entries = history.entries;
 
-  const ownAddress = async () => {
-    setError(null);
-    try {
-      setAddress((await wallet.getNewAddress({})).address);
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
+  const balance = thunder ? walletBalance : nodeBalance;
+  const confirmed = balance.data?.confirmedSats ?? null;
+  const pending = balance.data?.pendingSats ?? 0n;
+  const maturing = thunder ? (walletBalance.data?.maturingSats ?? 0n) : 0n;
+  const arriving = entries.reduce((sum, e) => (e.arriving ? sum + e.sats : sum), 0n);
+  const missing = binaries.data !== undefined && !binary;
 
-  const withdraw = async () => {
-    if (sats === null || sats <= 0n || !address.trim() || !api.withdraw) {
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setSent(null);
-    try {
-      setSent(await api.withdraw({ address: address.trim(), amountSats: sats, mainFeeSats: withdrawMainFeeSats }));
-      setAmount('');
-      await queryClient.invalidateQueries({ queryKey: keys.chain(binary.name) });
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const addressQuery = useQuery({
+    queryKey: [...keys.chain(name), 'receiveAddress'],
+    queryFn: async () => (api ? api.newAddress() : null),
+    enabled: !thunder && api !== null && open?.kind === 'receive',
+    staleTime: Infinity,
+  });
+  const receive = thunder ? walletAddress : addressQuery;
+
+  const transfer = api?.transfer;
+  const onSend = thunder
+    ? (to: string, amountSats: bigint) => walletSend.mutateAsync({ to, amountSats })
+    : transfer
+      ? async (to: string, amountSats: bigint) => {
+          const txid = await transfer({ address: to, amountSats });
+          await queryClient.invalidateQueries({ queryKey: keys.chain(name) });
+          return txid;
+        }
+      : null;
+
+  const close = () => setOpen(null);
+  const selected = open?.kind === 'entry' ? entries.find((e) => e.txid === open.txid) : undefined;
+  let panel = null;
+  if (open?.kind === 'send' && api && onSend) {
+    panel = <SendPanel title={title} available={confirmed} maturing={maturing} fee={api.withdrawFee} ticker={ticker} onSend={onSend} onClose={close} />;
+  } else if (open?.kind === 'receive') {
+    panel = (
+      <ReceivePanel
+        title={title}
+        address={receive.data ?? null}
+        error={receive.error ? errorText(receive.error) : null}
+        loading={receive.isFetching}
+        onNew={() => void receive.refetch()}
+        onClose={close}
+      />
+    );
+  } else if (open?.kind === 'move' && slot !== null) {
+    panel = <MovePanel slot={slot} withdraw onClose={close} />;
+  } else if (open?.kind === 'entry' && selected) {
+    panel = (
+      <EntryReceipt entry={selected} chain={name} onClose={close} />
+    );
+  } else if (open?.kind === 'coins') {
+    panel = <UtxosPanel coins={coins} onOpen={(coin) => setOpen({ kind: 'coin', coin, back: true })} onClose={close} />;
+  } else if (open?.kind === 'coin') {
+    panel = (
+      <UtxoPanel
+        coin={open.coin}
+        coins={coins}
+        onBack={open.back ? () => setOpen({ kind: 'coins' }) : undefined}
+        onClose={close}
+      />
+    );
+  }
 
   return (
-    <SidePanel title="Withdraw to L1" onClose={onClose}>
-      <div>
-        <FieldLabel htmlFor="withdraw-address">L1 address</FieldLabel>
-        <TextInput
-          id="withdraw-address"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          trailing={
-            <button
-              type="button"
-              aria-label="Use an address of this wallet"
-              title="Use an address of this wallet"
-              className="text-ink-2 hover:text-ink"
-              onClick={() => void ownAddress()}
-            >
-              <BookIcon size={16} />
-            </button>
-          }
-        />
-      </div>
-      <div>
-        <FieldLabel htmlFor="withdraw-amount">Amount ({ticker.symbol})</FieldLabel>
-        <TextInput
-          id="withdraw-amount"
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          trailing={
-            <MaxButton
-              onClick={() => available !== null && setAmount(coinInputText(available - fees > 0n ? available - fees : 0n))}
-            />
-          }
-        />
-      </div>
-      {invalid && <InlineError>Type an amount above 0.</InlineError>}
-      {tooMuch && <InlineError>{`The amount and the fees are more than the ${title} balance.`}</InlineError>}
-      <AmountBlock
-        label="You withdraw"
-        amount={formatCoin(sats ?? 0n, ticker.symbol)}
-        subunits={formatSubunits(sats ?? 0n, ticker.subunit)}
-      />
-      <DetailGroup>
-        <DetailLine label="From" value={walletName ? `${title} · ${walletName}` : title} />
-        <DetailLine label="Paid out in" value="Next withdrawal bundle" />
-        {api.withdrawFee.kind === 'fixed' ? (
-          <DetailLine label={`${title} fee`} value={formatCoin(api.withdrawFee.sats)} />
+    <Columns
+      panel={panel}
+      phonePage={open?.kind === 'move'}
+    >
+      <div className="flex flex-col gap-4">
+        {name === 'coinshift' && <PrefetchSwaps />}
+        {missing ? (
+          <Card>
+            <Empty>{`${name} is not a sidechain of this node.`}</Empty>
+          </Card>
         ) : (
-          <DetailLine label="Network fee" value={`${api.withdrawFee.satPerByte} sat/byte`} />
+          <>
+            <Hero
+              balance={confirmed === null ? null : coin(confirmed)}
+              loading={balance.isPending && !balance.error}
+              loadingText={`Waiting for ${title}`}
+              error={balance.error ? errorText(balance.error) : null}
+              other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
+              notes={[
+                ...(pending > 0n ? [`${coin(pending)} pending`] : []),
+                ...(maturing > 0n ? [`${coin(maturing)} maturing`] : []),
+                ...(confirmed !== null && arriving > 0n ? [`${coin(arriving)} on the way in`] : []),
+              ]}
+              actions={
+                <ActionRow>
+                  <Action icon="arrowUp" label="Send" onClick={api && onSend ? () => setOpen({ kind: 'send' }) : null} />
+                  <Action icon="arrowDown" label="Receive" onClick={api ? () => setOpen({ kind: 'receive' }) : null} />
+                  <Action icon="arrowRightLeft" label="Peg" onClick={slot !== null ? () => setOpen({ kind: 'move' }) : null} />
+                  {name === 'coinshift' && <Action icon="arrowDownUp" label="Swap" onClick={() => router.push(coinshiftSwapsPath)} />}
+                  {name === 'truthcoin' && !truthcoinPhone
+                    ? [
+                        <Action key="markets" icon="scatterChart" label="Markets" onClick={() => router.push(truthcoinPath('markets'))} />,
+                        <Action key="voting" icon="badgeCheck" label="Voting" onClick={() => router.push(truthcoinPath('voting'))} />,
+                      ]
+                    : null}
+                </ActionRow>
+              }
+              footer={<AllChainsCard />}
+            />
+            {truthcoinPhone ? (
+              <TruthcoinHomeCards />
+            ) : (
+              <ActivityCard
+                title={`Your ${title} Activity`}
+                entries={entries}
+                loading={history.loading}
+                error={history.error}
+                note={history.note}
+                l1={ticker.name}
+                onOpen={(txid) => setOpen({ kind: 'entry', txid })}
+                onSeeAll={() => router.push(chainActivityPath(name))}
+              />
+            )}
+            {thunder && (
+              <YourUtxosCard
+                coins={coins}
+                onSeeAll={() => setOpen({ kind: 'coins' })}
+                onOpen={(coin) => setOpen({ kind: 'coin', coin, back: false })}
+              />
+            )}
+          </>
         )}
-        <DetailLine label="Mainchain fee" value={formatCoin(withdrawMainFeeSats)} />
-        {api.withdrawFee.kind === 'fixed' && <DetailLine label="Total fees" value={formatCoin(fees)} />}
-        <DetailLine label={`${title} balance after`} value={after !== null ? formatCoin(after) : '-'} />
-      </DetailGroup>
-      <Button
-        className="w-full"
-        busy={busy}
-        disabled={!address.trim() || sats === null || sats <= 0n || tooMuch}
-        onClick={withdraw}
-      >
-        Withdraw
-      </Button>
-      <InlineError>{error}</InlineError>
-      {sent && (
-        <div className="text-[13px] text-ink-2">
-          Withdrawal sent. TXID <span className="font-semibold text-ink">{shortId(sent, 8)}</span>
-        </div>
-      )}
-    </SidePanel>
+      </div>
+    </Columns>
   );
 }

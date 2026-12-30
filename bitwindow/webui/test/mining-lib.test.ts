@@ -3,17 +3,15 @@ import { MiningPoolSchema, MiningPoolShareSchema, MiningPoolWindow } from '@/gen
 import { CatalogPoolSchema, HashrateRange, TargetKind, TargetSchema, WorkMode } from '@/gen/stratum/v1/stratum_pb';
 import { describe, expect, it } from 'vitest';
 import {
-  areaPaths,
   bestShareInfo,
   blockStatus,
   chartLabels,
-  compactDuration,
   customKey,
   expectedSecondsToBlock,
-  filterTargetItems,
   formatAgo,
   formatDifficulty,
   formatHashrate,
+  networkHashrateText,
   formatPoolFee,
   formatShare,
   hashOf,
@@ -120,9 +118,6 @@ describe('pool helpers', () => {
     expect(items[1].trailing).toEqual(['50% of blocks · 3 d']);
     expect(items[2].trailing).toEqual(['20% of blocks · 3 d', '2.5% fee']);
     expect(items[3].trailing).toEqual(['2.00 TH/s', '1% fee']);
-    expect(filterTargetItems(items, ' OTHER ').map((i) => i.label)).toEqual(['Other']);
-    expect(filterTargetItems(items, 'small:1').map((i) => i.label)).toEqual(['Small']);
-    expect(filterTargetItems(items, '')).toHaveLength(5);
   });
 });
 
@@ -134,6 +129,11 @@ describe('number formats', () => {
     expect(formatHashrate(6.02e12)).toBe('6.02 TH/s');
   });
 
+  it('formats a network hashrate in ZH/s from 1000 EH/s', () => {
+    expect(networkHashrateText(6.02e18)).toBe('6.02 EH/s');
+    expect(networkHashrateText(1.2e21)).toBe('1.20 ZH/s');
+  });
+
   it('formats a difficulty', () => {
     expect(formatDifficulty(0)).toBe('0');
     expect(formatDifficulty(0.5)).toBe('0.500');
@@ -141,12 +141,7 @@ describe('number formats', () => {
     expect(formatDifficulty(1.23e9)).toBe('1.23G');
   });
 
-  it('formats a duration in its two largest units', () => {
-    expect(compactDuration(0)).toBe('0s');
-    expect(compactDuration(45)).toBe('45s');
-    expect(compactDuration(854)).toBe('14m14s');
-    expect(compactDuration(11100)).toBe('3h05m');
-    expect(compactDuration(35 * 86400)).toBe('5w');
+  it('formats the age of a share', () => {
     expect(formatAgo(new Date(1000), new Date(61000))).toBe('1m ago');
   });
 
@@ -180,14 +175,6 @@ describe('chart helpers', () => {
     expect(chartLabels(points, HashrateRange.HOUR)).toEqual(['09:00', '09:02', '09:04', '09:06', '09:07']);
     expect(chartLabels(points, HashrateRange.WEEK)).toEqual(['10.12', '12.12', '14.12', '16.12', '17.12']);
     expect(chartLabels([], HashrateRange.DAY)).toEqual([]);
-  });
-
-  it('draws a line and the area under it', () => {
-    expect(areaPaths([0, 1], 10, 4)).toEqual({
-      line: 'M0.00,4.00L10.00,0.00',
-      area: 'M0.00,4.00L10.00,0.00L10,4L0,4Z',
-    });
-    expect(areaPaths([1], 10, 4)).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { historyAddressText, L1Overview } from '@/components/l1-overview';
+import { L1Overview } from '@/components/l1-overview';
 import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
@@ -13,14 +13,7 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { PsbtDraftSchema } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { groupTransactions } from '@/lib/l1';
-import {
-  coinLabel,
-  draftName,
-  labelsByAddress,
-  lockingDraftName,
-  noteMenuLabel,
-  withNotesAndLabels,
-} from '@/lib/labels';
+import { coinLabel, draftName, labelsByAddress, lockingDraftName, withNotesAndLabels } from '@/lib/labels';
 import { RpcProvider } from '@/lib/rpc';
 import { notesAndBook } from './label-services';
 
@@ -73,13 +66,6 @@ describe('labels logic', () => {
     expect(byId.get(txB)).toBe(txs.find((tx) => tx.txid === txB));
   });
 
-  it('writes the address cell with the label', () => {
-    const [tx] = groupTransactions([entry(txA, 'bcrt1qabcdefghijklmnop', 5n)]);
-    expect(historyAddressText(tx)).toBe('bcrt1qabcd…mnop');
-    expect(historyAddressText({ ...tx, label: 'Shop' })).toBe('bcrt1qabcd…mnop (Shop)');
-    expect(historyAddressText({ ...tx, address: '' })).toBe('');
-  });
-
   it('labels a coin from its own label, then its address, then the node', () => {
     const coin = create(UnspentOutputSchema, { txid: txA, vout: 1, address: 'x', label: 'node' });
     expect(coinLabel(coin, new Map([[`${txA}:1`, 'own']]), new Map([['x', 'book']]))).toBe('own');
@@ -97,8 +83,6 @@ describe('labels logic', () => {
     expect(lockingDraftName(drafts, `${txA}:0`)).toBe('Transaction abcd');
     expect(lockingDraftName(drafts, `${txB}:1`)).toBe('Rent');
     expect(lockingDraftName(drafts, `${txA}:2`)).toBeNull();
-    expect(noteMenuLabel('')).toBe('Add Note');
-    expect(noteMenuLabel('x')).toBe('Update Note');
   });
 });
 
@@ -113,13 +97,15 @@ function setup(notes: { txid: string; note: string }[], notesFail = false) {
   const writes: { txid: string; note: string; walletId: string }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
+      getWalletStatus: () => ({ activeWalletId: state.active }),
+      getBalance: () => ({}),
       listTransactions: () => ({
         transactions: [entry(txA, 'bcrt1qshopaddress00', 5_000n), entry(txB, 'bcrt1qother000000', 7_000n)],
       }),
       listWallets: () => ({ wallets: [{ id: 'w1' }, { id: 'w2' }], activeWalletId: state.active }),
       listUnspent: () => ({ utxos: [] }),
       getSidechainDepositTotals: () => ({}),
-      getTransactionDetails: () => ({}),
+      estimateFee: () => ({ satPerVbyte: 1 }),
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
     service(BitwindowdService, {
@@ -153,30 +139,33 @@ function setup(notes: { txid: string; note: string }[], notesFail = false) {
   return Object.assign(writes, { switchWallet });
 }
 
-const rows = () => screen.getAllByRole('row').slice(1);
+const rows = () => within(screen.getByRole('list', { name: 'Activity' })).getAllByRole('button');
+const receipt = async (title: RegExp) => (await screen.findByRole('heading', { name: title })).closest('section') as HTMLElement;
+const search = (text: string) => fireEvent.change(screen.getByPlaceholderText('Search txid, address, amount, note or name'), { target: { value: text } });
 
 describe('L1Overview notes and labels', () => {
-  it('shows notes and book labels in the list and the panel, and searches them', async () => {
+  it('shows notes and book labels in the list and the receipt, and searches them', async () => {
     setup([{ txid: txB, note: 'Salary' }]);
-    await waitFor(() => expect(rows().map((r) => r.textContent?.includes('Salary'))).toContain(true));
-    const shop = rows().find((r) => r.textContent?.includes('(Shop)')) as HTMLElement;
-    expect(shop.textContent).toContain('Received');
-
-    fireEvent.change(screen.getByLabelText('Search transactions'), { target: { value: 'salary' } });
+    await waitFor(() => expect(rows().some((r) => r.textContent?.startsWith('Salary'))).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    search('salary');
     expect(rows()).toHaveLength(1);
-    fireEvent.change(screen.getByLabelText('Search transactions'), { target: { value: 'SHOP' } });
+    search('SHOP');
     expect(rows()).toHaveLength(1);
     fireEvent.click(rows()[0]);
-    const panel = (await screen.findByRole('heading', { name: 'Received' })).closest('section') as HTMLElement;
-    expect(within(panel).getByText('Address label')).toBeTruthy();
+    const panel = await receipt(/^Received/);
+    expect(within(panel).getByText('Address Label')).toBeTruthy();
     expect(within(panel).getByText('Shop')).toBeTruthy();
   });
 
   it('adds a note after a failed save and edits it', async () => {
     const writes = setup([]);
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const row = rows().find((r) => r.textContent?.includes('(Shop)')) as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: 'Transaction menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    search('shop');
+    fireEvent.click(rows()[0]);
+    let panel = await receipt(/^Received/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add Note' }));
     let dialog = screen.getByRole('dialog', { name: 'Add Note' });
     expect(within(dialog).getByText("Set a note and click Save when you're done")).toBeTruthy();
@@ -191,10 +180,9 @@ describe('L1Overview notes and labels', () => {
       [txA, 'Coffee beans', 'w1'],
     ]);
 
-    fireEvent.click(await screen.findByText('Coffee beans'));
-    const panel = (await screen.findByRole('heading', { name: 'Coffee beans' })).closest('section') as HTMLElement;
-    expect(within(panel).getAllByText('Note')).toHaveLength(2);
-    fireEvent.click(within(panel).getByRole('button', { name: 'Transaction menu' }));
+    panel = await receipt(/^Received/);
+    expect(await within(panel).findByText('Coffee beans')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Update Note' }));
     dialog = screen.getByRole('dialog', { name: 'Edit Note' });
     expect((within(dialog).getByLabelText('Note') as HTMLInputElement).value).toBe('Coffee beans');
@@ -204,8 +192,9 @@ describe('L1Overview notes and labels', () => {
   it('saves the note to the wallet that opened the editor', async () => {
     const writes = setup([]);
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const row = rows().find((r) => r.textContent?.includes('(Shop)')) as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: 'Transaction menu' }));
+    fireEvent.click(rows()[0]);
+    const panel = await receipt(/^Received/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'More actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add Note' }));
     const dialog = screen.getByRole('dialog', { name: 'Add Note' });
     fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'Coffee beans' } });

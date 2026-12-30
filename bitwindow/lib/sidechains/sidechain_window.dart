@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/pages/sidechains_page.dart' show DrivechainRequest;
+import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
@@ -74,7 +76,8 @@ class SidechainWindows {
 
   SidechainWindows({required this.windows, this.showMain, this.launch, this.ownChain, this.rail});
 
-  bool get _main => showMain != null;
+  /// True in the main window.
+  bool get isMain => showMain != null;
 
   /// Opens the window of [chain], or shows it when it is open. [tab] opens a tab of the chain, [page] a page on top.
   Future<void> open(Binary chain, {PageRouteInfo? tab, PageRouteInfo? page}) async {
@@ -90,7 +93,7 @@ class SidechainWindows {
     if (request['chain'] == ownChain) {
       return showSidechainRoute(jsonEncode(request));
     }
-    if (!_main && launch == null) {
+    if (!isMain && launch == null) {
       await windows.sendMessageToMain(openSidechainWindowMethod, jsonEncode(request));
       return;
     }
@@ -138,18 +141,22 @@ class SidechainWindows {
     }
   }
 
-  /// Shows the Sidechains tab of the main window.
-  Future<void> showSidechains() async {
-    if (_main) {
+  /// Shows the Sidechains tab of the main window, at the chain and the bundle of [request].
+  Future<void> showSidechains([DrivechainRequest? request]) async {
+    if (isMain) {
+      request?.apply();
       rail?.showL1();
       return showMain!();
     }
     final launch = this.launch;
     if (launch != null) {
-      return launch(showSidechainsArgs);
+      return launch(showSidechainsArgs(request?.toJson()));
     }
-    await windows.sendMessageToMain(showSidechainsMethod, null);
+    await windows.sendMessageToMain(showSidechainsMethod, request == null ? null : jsonEncode(request));
   }
+
+  static DrivechainRequest? _drivechainRequest(Map<String, dynamic>? json) =>
+      json == null ? null : DrivechainRequest.fromJson(json);
 
   /// Closes the window of this engine, as its close button does.
   Future<void> closeWindow() async {
@@ -162,7 +169,7 @@ class SidechainWindows {
   /// Takes the command line of a later launch of this app.
   Future<void> onLaunch(LaunchArgs args) async {
     if (args.show == showSidechainsPage) {
-      return showSidechains();
+      return showSidechains(_drivechainRequest(args.open));
     }
     if (args.chain != null && args.chain == ownChain && args.open != null) {
       return showSidechainRoute(jsonEncode(args.request));
@@ -178,7 +185,10 @@ class SidechainWindows {
         await _open(module, request);
       }
     });
-    windows.onMethod(showSidechainsMethod, (_) => showSidechains());
+    windows.onMethod(showSidechainsMethod, (arguments) {
+      final json = arguments == null ? null : jsonDecode(arguments as String) as Map<String, dynamic>;
+      return showSidechains(_drivechainRequest(json));
+    });
   }
 }
 
@@ -261,6 +271,7 @@ void prepareSidechainWindow() {
         chainEvents: false,
       ),
     );
+    GetIt.I.registerLazySingleton<AccountsProvider>(AccountsProvider.new);
   }
   GetIt.I.get<BackendStateProvider>().startWatching();
 }

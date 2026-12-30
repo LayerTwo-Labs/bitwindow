@@ -1,5 +1,5 @@
 import { createRouterTransport } from '@connectrpc/connect';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MnemonicKind, NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletBackupPage } from '@/components/wallet-backup';
@@ -12,7 +12,10 @@ const osHex = 'ab'.repeat(16);
 const words = 'abandon ability able about above absent absorb abstract absurd abuse access accident'.split(' ');
 const electrum = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo';
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  window.history.replaceState(null, '', '/wallet/generate');
+});
 afterEach(cleanup);
 
 type Created = { method: string; name: string; mnemonic: string; passphrase: string };
@@ -59,13 +62,15 @@ describe('WalletBackupPage generate', () => {
       </RpcProvider>,
     );
     await waitFor(() => expect(shownWords()).toEqual(words));
-    expect(screen.getByText('Add mouse entropy')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Write Down Your Seed Phrase' })).toBeTruthy();
+    press('Your Entropy A sentence, dice rolls or hex');
     expect(screen.getByText('Valid checksum')).toBeTruthy();
     expect(screen.getByText('32 characters')).toBeTruthy();
+    press('Use These Words');
 
-    press('Continue');
-    expect(screen.getByText('Re-enter your words')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Skip and create wallet' })).toBeTruthy();
+    press('Re-enter Words');
+    expect(screen.getByRole('heading', { name: 'Re-enter Your Words' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Create Wallet' }) as HTMLButtonElement).disabled).toBe(true);
     const reversed = [...words].reverse().join(' ');
     fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: reversed } });
     expect(screen.getByText('Word 1 does not match your backup')).toBeTruthy();
@@ -86,6 +91,7 @@ describe('WalletBackupPage generate', () => {
       </RpcProvider>,
     );
     await waitFor(() => expect(shownWords()).toEqual(words));
+    press('Your Entropy A sentence, dice rolls or hex');
     const pad = screen.getByTestId('mouse-entropy-pad');
     const key = pad.firstElementChild as HTMLElement;
     document.elementFromPoint = () => key;
@@ -95,6 +101,7 @@ describe('WalletBackupPage generate', () => {
     });
     expect(screen.getByText('1 sample')).toBeTruthy();
     await waitFor(() => expect(previews.at(-1)?.sourceText).toBe(osHex + key.dataset.entropyKey));
+    press('Use These Words');
     await waitFor(() => expect(shownWords()[0]).toBe(words[1]));
   });
 
@@ -106,14 +113,16 @@ describe('WalletBackupPage generate', () => {
       </RpcProvider>,
     );
     await waitFor(() => expect(shownWords()).toEqual(words));
-    press('Continue');
-    press('Skip and create wallet');
-    const dialog = screen.getByRole('dialog', { name: 'Create wallet without a backup?' });
-    expect(dialog.textContent).toContain('If you lose the 12 words, you lose the coins in this wallet.');
-    press('Re-enter words');
+    press('Create Without Backup');
+    let panel = screen.getByRole('region', { name: 'Create Wallet Without a Backup?' });
+    expect(panel.textContent).toContain('If you lose the 12 words, you lose the coins in this wallet.');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Re-enter Words' }));
+    expect(screen.getByRole('heading', { name: 'Re-enter Your Words' })).toBeTruthy();
     expect(created).toEqual([]);
-    press('Skip and create wallet');
-    press('Create without backup');
+    press('Back');
+    press('Create Without Backup');
+    panel = screen.getByRole('region', { name: 'Create Wallet Without a Backup?' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Create Without Backup' }));
     await waitFor(() => expect(created).toHaveLength(1));
   });
 });
@@ -126,7 +135,7 @@ describe('WalletBackupPage import', () => {
         <WalletBackupPage mode="import" />
       </RpcProvider>,
     );
-    expect(screen.getByText('Enter your seed phrase')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Enter Your Seed Phrase' })).toBeTruthy();
     expect(screen.getByText('0 of 12 words entered')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Word 3'), { target: { value: electrum } });
     expect(
@@ -135,9 +144,12 @@ describe('WalletBackupPage import', () => {
     fireEvent.change(screen.getByLabelText('Word 3'), { target: { value: words.join(' ') } });
     expect(await screen.findByText('Valid checksum')).toBeTruthy();
 
-    press('Add passphrase');
-    press('Yes, add one');
+    press('Add Passphrase Optional added security');
+    expect(screen.getByRole('button', { name: 'No Passphrase' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'extra' } });
+    press('Yes, Add One');
+    press('Add Passphrase extra');
+    press('Back');
     press('Create Wallet');
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
     expect(created).toEqual([{ method: 'electrum', name: 'wallet2', mnemonic: words.join(' '), passphrase: 'extra' }]);

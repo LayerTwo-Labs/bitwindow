@@ -46,21 +46,17 @@ test('the learn page shows the articles and opens one', async ({ page, isMobile 
   expect(pictures.length).toBeGreaterThan(0);
   if (isMobile) {
     expect(pictures.every(Boolean)).toBe(true);
-    await fits(page, 'main');
-  } else {
-    await expect(page.getByRole('button', { name: 'Scroll left' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Scroll right' }).click();
-    await expect(page.getByRole('button', { name: 'Scroll left' })).toBeVisible();
   }
+  await fits(page, 'main');
 
   await list.getByRole('button', { name: /Creating a Sidechain/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Getting Started' });
+  const dialog = page.getByRole('region', { name: 'Getting Started' });
   await expect(dialog.getByRole('heading', { name: 'Creating a Sidechain', level: 1 })).toBeVisible();
   await expect(dialog.getByText('Paul Sztorc')).toBeVisible();
   const link = dialog.getByRole('link').first();
   await expect(link).toHaveAttribute('href', /^https?:\/\//);
   await expect(link).toHaveAttribute('target', '_blank');
-  await fits(page, '[role=dialog]');
+  await fits(page, 'section[aria-label="Getting Started"]');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 

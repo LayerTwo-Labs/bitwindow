@@ -44,27 +44,24 @@ test('a payment that waits pays for itself with a child', async ({ page }) => {
   const row = await txRow(page, parent);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.click();
-  await page.getByRole('button', { name: 'Accelerate (CPFP)' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Accelerate (CPFP)' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Accelerate (CPFP)' });
-  await expect(dialog.getByText(parent)).toBeVisible();
-  await expect(dialog.getByText('Child fee')).toBeVisible();
-  await expect(dialog.getByText('1 unconfirmed transaction · 141 vB')).toBeVisible();
-  await dialog.getByLabel('Target fee rate').fill('4');
-  await expect(dialog.getByText(/^4\.0 \S+\/vB$/)).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Accelerate (CPFP)' });
+  await expect(panel.getByText('Child Fee')).toBeVisible();
+  await expect(panel.getByText('1 unconfirmed transaction · 141 vB')).toBeVisible();
+  await panel.getByLabel('Fee Rate').fill('4');
+  await expect(panel.getByText(/^4\.0 \S+\/vB$/)).toBeVisible();
 
-  const accelerate = dialog.getByRole('button', { name: 'Accelerate', exact: true });
-
-  await accelerate.click();
-  await expect(dialog).toBeHidden();
-  const line = page.getByText(/Accelerated! Child txid:/);
-  await expect(line).toBeVisible();
-  const child = ((await line.innerText()).split(':').pop() ?? '').trim();
-  expect(child).toMatch(/^[0-9a-f]{64}$/);
-
-  const details = await call<{ confirmations?: number; inputs: { prevTxid: string }[] }>(page, session, 'GetTransactionDetails', {
-    txid: child,
+  await panel.getByRole('button', { name: 'Accelerate', exact: true }).click();
+  await expect(panel).toBeHidden();
+  const children = await call<{ transactions: { txid: string; confirmations?: number }[] }>(page, session, 'ListTransactions', {
+    count: 10,
   });
-  expect(details.confirmations ?? 0).toBe(0);
-  expect(details.inputs.map((i) => i.prevTxid)).toContain(parent);
+  type Details = { confirmations?: number; inputs: { prevTxid: string }[] };
+  const waiting = children.transactions.filter((t) => t.txid !== parent && !t.confirmations);
+  const details = await Promise.all(
+    waiting.map((t) => call<Details>(page, session, 'GetTransactionDetails', { txid: t.txid })),
+  );
+  expect(details.some((d) => (d.confirmations ?? 0) === 0 && d.inputs.some((i) => i.prevTxid === parent))).toBe(true);
 });

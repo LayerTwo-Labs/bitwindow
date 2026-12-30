@@ -1,8 +1,14 @@
 export type Offset = { x: number; y: number };
 export type Size = { width: number; height: number };
 
-/** The side of the round window, in px. */
-export const pictureSide = 280;
+const largestSide = 432;
+const smallestSide = 120;
+const stepChrome = 380;
+
+/** The side of the round window in a window of size, in px: it fills the step card, and keeps the step on a low window. */
+export function pictureSideFor(size: Size): number {
+  return Math.min(largestSide, Math.max(smallestSide, Math.min(size.width - 96, size.height - stepChrome)));
+}
 
 /** The side of the saved picture, in px. */
 export const pictureOutput = 432;

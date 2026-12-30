@@ -59,35 +59,47 @@ function renderCreate() {
   return calls;
 }
 
-async function fillQuestion() {
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Will it rain?' } });
-  fireEvent.change(screen.getByLabelText('Resolution text'), { target: { value: 'Rain at noon.' } });
-  await screen.findByRole('option', { name: 'Period 5 · 1000 sats · 3 slots' });
-  fireEvent.change(screen.getByLabelText('Header'), { target: { value: 'Rain' } });
+const panel = (name: string) => screen.getByRole('region', { name });
+
+function pick(select: string, option: string, scope: HTMLElement = document.body) {
+  fireEvent.click(within(scope).getByRole('button', { name: select }));
+  fireEvent.click(screen.getByRole('menuitem', { name: option }));
 }
 
-async function confirm(fail = false) {
-  const dialog = await screen.findByRole('dialog');
-  failNext = fail;
-  fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
-  return dialog;
+async function fillQuestion() {
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Will it rain?' } });
+  fireEvent.change(screen.getByLabelText('Resolution Text'), { target: { value: 'Rain at noon.' } });
+  fireEvent.click(screen.getByRole('button', { name: /Add New Decision/ }));
+  const form = within(panel('Add Decision'));
+  await form.findByText('Period 5 · 1000 sats · 3 slots');
+  fireEvent.change(form.getByLabelText('Header'), { target: { value: 'Rain' } });
+  return form;
+}
+
+async function decisionDone(form: ReturnType<typeof within>) {
+  fireEvent.click(form.getByRole('button', { name: 'Done' }));
+  return within(await screen.findByRole('region', { name: 'Preview' }));
 }
 
 describe('MarketCreate', () => {
-  it('creates a binary market, and keeps the dialog open on a failed try', async () => {
+  it('creates a binary market, and keeps the confirm step open on a failed try', async () => {
     const calls = renderCreate();
-    await fillQuestion();
-    const create = screen.getByRole('button', { name: 'Create market' }) as HTMLButtonElement;
+    expect(panel('Preview')).toBeTruthy();
+    const preview = await decisionDone(await fillQuestion());
+    expect(screen.getByRole('button', { name: /^Rain/ })).toBeTruthy();
+    const create = preview.getByRole('button', { name: 'Create Market' }) as HTMLButtonElement;
     expect(create.disabled).toBe(false);
     fireEvent.click(create);
 
-    const dialog = await confirm(true);
-    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    const step = within(panel('Create Market'));
+    expect(step.getByText('You Pay')).toBeTruthy();
+    failNext = true;
+    fireEvent.click(step.getByRole('button', { name: 'Confirm Create' }));
+    expect(await step.findByText('Wallet is locked')).toBeTruthy();
     expect(calls.created).toEqual([]);
 
-    await confirm();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(step.getByRole('button', { name: 'Confirm Create' }));
+    expect(await screen.findByText(`Market created: ${'e'.repeat(16)}`)).toBeTruthy();
     expect(calls.created).toEqual([
       {
         dimensions: [{ type: 'new', period_index: 5, decision_type: 'binary', header: 'Rain' }],
@@ -97,34 +109,57 @@ describe('MarketCreate', () => {
         maxListingFeeSats: 1000n,
       },
     ]);
-    expect(await screen.findByText('eeeeeeeeeeeeeeee')).toBeTruthy();
     expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('');
   });
 
-  it('needs Calculate cost before Create in beta mode', async () => {
+  it('needs Calculate Cost before Create in beta mode', async () => {
     const calls = renderCreate();
-    await fillQuestion();
-    fireEvent.click(screen.getByRole('tab', { name: 'Advanced (β)' }));
-    const create = screen.getByRole('button', { name: 'Create market' }) as HTMLButtonElement;
-    expect(create.disabled).toBe(true);
-    expect(screen.getByText('Total cost unknown')).toBeTruthy();
+    const preview = await decisionDone(await fillQuestion());
+    pick('Method', 'Advanced (β)');
+    expect(preview.queryByRole('button', { name: 'Create Market' })).toBeNull();
+    expect(preview.getByText('Press Calculate Cost to read the subsidy.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Calculate cost' }));
-    await waitFor(() => expect(create.disabled).toBe(false));
+    fireEvent.click(preview.getByRole('button', { name: 'Calculate Cost' }));
+    const create = (await preview.findByRole('button', { name: 'Create Market' })) as HTMLButtonElement;
+    expect(create.disabled).toBe(false);
     expect(calls.calculations).toBe(1);
-    expect(screen.getByText('Locked in the market')).toBeTruthy();
+    expect(preview.getByText('Locked in the Market')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Liquidity β'), { target: { value: '9' } });
-    expect(create.disabled).toBe(true);
+    expect(preview.getByRole('button', { name: 'Calculate Cost' })).toBeTruthy();
   });
 
-  it('shows the step error of a scaled decision and blocks Create', async () => {
+  it('shows the step error of a scaled decision and blocks Done and Create', async () => {
     renderCreate();
-    await fillQuestion();
-    fireEvent.click(screen.getByRole('tab', { name: 'Scaled' }));
-    fireEvent.change(screen.getByLabelText('Max'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Increment'), { target: { value: '3' } });
-    expect(screen.getByText('Max minus min must be a whole number of increments.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Create market' }) as HTMLButtonElement).disabled).toBe(true);
+    const form = await fillQuestion();
+    pick('Type', 'Scaled', panel('Add Decision'));
+    fireEvent.change(form.getByLabelText('Max'), { target: { value: '10' } });
+    fireEvent.change(form.getByLabelText('Increment'), { target: { value: '3' } });
+    expect(form.getAllByText('Max minus min must be a whole number of increments.').length).toBeGreaterThan(0);
+    expect((form.getByRole('button', { name: 'Done' }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect((within(panel('Preview')).getByRole('button', { name: 'Create Market' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('takes a category decision with one field for each option', async () => {
+    const calls = renderCreate();
+    const form = await fillQuestion();
+    pick('Type', 'Category', panel('Add Decision'));
+    expect((form.getByRole('button', { name: 'Done' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(form.getByPlaceholderText('Option 1'), { target: { value: 'Red, dark' } });
+    fireEvent.change(form.getByPlaceholderText('Option 2'), { target: { value: 'Blue' } });
+    fireEvent.click(form.getByRole('button', { name: 'Add Option' }));
+    fireEvent.change(form.getByPlaceholderText('Option 3'), { target: { value: 'Green' } });
+    const preview = await decisionDone(form);
+    expect(screen.getByText('Category · Period 5')).toBeTruthy();
+    expect(preview.getByText('3')).toBeTruthy();
+
+    fireEvent.click(preview.getByRole('button', { name: 'Create Market' }));
+    fireEvent.click(within(panel('Create Market')).getByRole('button', { name: 'Confirm Create' }));
+    await waitFor(() => expect(calls.created).toHaveLength(1));
+    expect(calls.created[0].dimensions).toEqual([
+      { type: 'new', period_index: 5, decision_type: 'category', header: 'Rain', option_labels: ['Red, dark', 'Blue', 'Green'] },
+    ]);
   });
 });

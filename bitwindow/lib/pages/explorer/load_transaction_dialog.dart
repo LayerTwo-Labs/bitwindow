@@ -1,16 +1,27 @@
 import 'dart:async';
 
-import 'package:sidechain_core/utils/bitcoin_address.dart';
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/utils/transaction_facts.dart';
+import 'package:bitwindow/widgets/modern_transaction.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 /// With [txid], opens on that transaction, wallet-owned or not. [blockHash]
 /// names its block, when the caller knows it.
 Future<void> showLoadTransactionDialog(BuildContext context, {String? txid, String blockHash = ''}) async {
+  if (!context.sailTheme.isClassic) {
+    return txid == null
+        ? openDecodePanel(context)
+        : openTransactionPanel(
+            context,
+            () => TransactionDecoder(txid: txid, blockHash: blockHash),
+            id: 'tx_$txid',
+          );
+  }
   await showThemedDialog<void>(
     context: context,
     builder: (_) => SailModal(
@@ -20,79 +31,58 @@ Future<void> showLoadTransactionDialog(BuildContext context, {String? txid, Stri
   );
 }
 
-class LoadTransactionDialog extends StatefulWidget {
-  final String? txid;
+/// Decodes a txid, a raw transaction hex or a base64 PSBT.
+class TransactionDecoder extends TransactionReader {
+  /// The text to decode.
+  final TextEditingController input;
+
+  /// The block of the transaction, when the caller knows it.
   final String blockHash;
+  bool _disposed = false;
 
-  const LoadTransactionDialog({super.key, this.txid, this.blockHash = ''});
-
-  @override
-  State<LoadTransactionDialog> createState() => _LoadTransactionDialogState();
-}
-
-class _LoadTransactionDialogState extends State<LoadTransactionDialog> {
-  OrchestratorWalletRPC get _wallet => GetIt.I.get<OrchestratorRPC>().wallet;
-  WalletReaderProvider get _walletReader => GetIt.I.get<WalletReaderProvider>();
-  Logger get _log => GetIt.I.get<Logger>();
-
-  late final _controller = TextEditingController(text: widget.txid);
-  DecodedTransaction? _decoded;
-  String? _error;
-  bool _isLoading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.txid != null) {
-      unawaited(_decode());
-    }
-  }
+  TransactionDecoder({String? txid, this.blockHash = ''}) : input = TextEditingController(text: txid);
 
   @override
   void dispose() {
-    _controller.dispose();
+    _disposed = true;
+    input.dispose();
     super.dispose();
   }
 
-  Future<void> _decode() async {
-    final input = _controller.text.trim();
-    if (input.isEmpty) {
+  @override
+  Future<void> read() async {
+    final text = input.text.trim();
+    if (text.isEmpty) {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+    loading = true;
+    error = null;
+    notifyListeners();
 
     try {
-      final decoded = await _wallet.decodeTransaction(
-        input: input,
-        walletId: _walletReader.activeWalletId ?? '',
-        blockHash: widget.blockHash,
+      final decoded = await GetIt.I.get<OrchestratorRPC>().wallet.decodeTransaction(
+        input: text,
+        walletId: GetIt.I.get<WalletReaderProvider>().activeWalletId ?? '',
+        blockHash: blockHash,
       );
-      if (!mounted) {
+      if (_disposed) {
         return;
       }
-      setState(() {
-        _decoded = decoded;
-        _error = null;
-        _isLoading = false;
-      });
+      transaction = decoded;
     } catch (e) {
-      _log.e('failed to decode transaction: $e');
-      if (!mounted) {
+      GetIt.I.get<Logger>().e('failed to decode transaction: $e');
+      if (_disposed) {
         return;
       }
-      setState(() {
-        _decoded = null;
-        _error = _humanize(e);
-        _isLoading = false;
-      });
+      transaction = null;
+      error = _humanize(e);
     }
+    loading = false;
+    notifyListeners();
   }
 
-  String _humanize(Object e) {
+  static String _humanize(Object e) {
     final raw = e.toString().toLowerCase();
     if (raw.contains('not a valid')) {
       return 'Not a valid txid, transaction hex, or PSBT.';
@@ -109,9 +99,58 @@ class _LoadTransactionDialogState extends State<LoadTransactionDialog> {
     }
     return 'Could not decode this transaction. Check the input and try again.';
   }
+}
+
+/// What the user gave to the decoder, such as "PSBT".
+String decodedFormLabel(DecodedTransaction decoded) => switch (decoded.form) {
+  wmpb.DecodedForm.DECODED_FORM_PSBT => 'PSBT',
+  wmpb.DecodedForm.DECODED_FORM_RAW_TX => 'Raw transaction',
+  wmpb.DecodedForm.DECODED_FORM_TXID => 'Transaction (by id)',
+  _ => 'Transaction',
+};
+
+class LoadTransactionDialog extends StatefulWidget {
+  final String? txid;
+  final String blockHash;
+
+  const LoadTransactionDialog({super.key, this.txid, this.blockHash = ''});
+
+  @override
+  State<LoadTransactionDialog> createState() => _LoadTransactionDialogState();
+}
+
+class _LoadTransactionDialogState extends State<LoadTransactionDialog> {
+  late final TransactionDecoder _decoder = TransactionDecoder(txid: widget.txid, blockHash: widget.blockHash);
+
+  TextEditingController get _controller => _decoder.input;
+  DecodedTransaction? get _decoded => _decoder.transaction;
+  String? get _error => _decoder.error;
+  bool get _isLoading => _decoder.loading;
+
+  Future<void> _decode() => _decoder.read();
+
+  @override
+  void initState() {
+    super.initState();
+    _decoder.addListener(_onRead);
+    if (widget.txid != null) {
+      unawaited(_decode());
+    }
+  }
+
+  @override
+  void dispose() {
+    _decoder.dispose();
+    super.dispose();
+  }
+
+  void _onRead() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return DecodePage(decoder: _decoder);
+    }
     final fixed = widget.txid != null;
     if (!fixed && !SailStyleValues.phoneLayout(context)) {
       final decoded = _decoded;
@@ -198,25 +237,12 @@ class _DecodedView extends StatelessWidget {
 
   const _DecodedView({required this.decoded});
 
-  String get _formLabel {
-    switch (decoded.form) {
-      case wmpb.DecodedForm.DECODED_FORM_PSBT:
-        return 'PSBT';
-      case wmpb.DecodedForm.DECODED_FORM_RAW_TX:
-        return 'Raw transaction';
-      case wmpb.DecodedForm.DECODED_FORM_TXID:
-        return 'Transaction (by id)';
-      default:
-        return 'Transaction';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final details = decoded.details;
     final head = Row(
       children: [
-        Flexible(child: SailText.primary15(_formLabel, bold: true)),
+        Flexible(child: SailText.primary15(decodedFormLabel(decoded), bold: true)),
         const SizedBox(width: SailStyleValues.padding08),
         if (decoded.isPsbt)
           SailStatusPill(

@@ -3,7 +3,7 @@ import 'package:sidechain_core/models/wallet_gradient.dart';
 import 'package:sidechain_core/models/wallet_metadata.dart';
 
 WalletGradient _gradient({String? picturePath}) => WalletGradient(
-  backgroundSvg: 'background_northern.svg',
+  backgroundSvg: 'background_aurora.svg',
   picturePath: picturePath,
   colors: const ['#000000', '#111111', '#222222'],
   stops: const [0, 0.5, 1],
@@ -22,7 +22,19 @@ void main() {
 
     final back = WalletGradient.fromJson(json);
     expect(back.picturePath, '/data/wallet_pictures/a.png');
-    expect(back.backgroundSvg, 'background_northern.svg');
+    expect(back.backgroundSvg, 'background_aurora.svg');
+  });
+
+  test('a wallet that names a background of an older version keeps one background of today', () {
+    final json = {..._gradient().toJson(), 'background_svg': 'background_gone.svg'};
+    final first = WalletGradient.fromJson(json).backgroundSvg;
+    expect(first, WalletGradient.allBackgrounds[7]);
+    expect(WalletGradient.fromJson(json).backgroundSvg, first);
+  });
+
+  test('a gradient with no background stays without one', () {
+    expect(WalletGradient.fromJson({..._gradient().toJson(), 'background_svg': ''}).backgroundSvg, '');
+    expect(WalletGradient.fromJson(_gradient().toJson()..remove('background_svg')).backgroundSvg, isNull);
   });
 
   test('a wallet with no picture writes no picture field', () {
@@ -36,7 +48,7 @@ void main() {
     final without = withPicture.withoutPicture();
 
     expect(without.picturePath, isNull);
-    expect(without.backgroundSvg, 'background_northern.svg');
+    expect(without.backgroundSvg, 'background_aurora.svg');
     expect(without.seed, withPicture.seed);
   });
 

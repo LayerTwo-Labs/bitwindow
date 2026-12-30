@@ -40,12 +40,6 @@ export function reasonSentence(reason: string): string {
   return capital.endsWith('.') ? capital : `${capital}.`;
 }
 
-export const estimateTargets = [
-  { target: 1, label: 'Fast · 1 block' },
-  { target: 3, label: 'Medium · 3 blocks' },
-  { target: 6, label: 'Slow · 6 blocks' },
-];
-
 /** The error a fee dialog shows when the backend gives no rate for a target. */
 export function noEstimateText(target: number): string {
   return `No fee estimate for ${target} blocks. Type a rate instead.`;

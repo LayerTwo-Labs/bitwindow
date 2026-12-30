@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
-    "gen": "buf generate"
+    "gen": "buf generate",
+    "wasm": "bash ../wallet-core/build.sh"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0",
@@ -32,6 +33,7 @@
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "fake-indexeddb": "6.2.9",
     "happy-dom": "21.0.4",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",

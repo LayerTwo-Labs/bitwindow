@@ -1,0 +1,59 @@
+[package]
+name = "bitwindow-wallet-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.22"
+bdk_coin_select = "0.4.1"
+bincode = "1.3.3"
+bip39 = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
+bitcoin = { version = "0.32.5", default-features = false, features = ["secp-recovery", "serde", "std"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+miniscript = { version = "12.3", default-features = false, features = ["std"] }
+ndarray = "0.15.6"
+prost = "0.14"
+prost-types = "0.14"
+rand = { version = "0.10", default-features = false, features = ["thread_rng"] }
+secp256k1 = { version = "0.29", default-features = false, features = ["lowmemory"] }
+serde = { version = "1.0.179", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
+serde_bytes = "0.11"
+serde_json = "1.0.113"
+thiserror = "2.0.11"
+wasm-bindgen = "=0.2.131"
+zeroize = "1.8"
+
+[dependencies.coinshift_types]
+git = "https://github.com/LayerTwo-Labs/coinshift-rs"
+rev = "a9c98fd167b6c1bf53c26e10651a3546956db881"
+
+[dependencies.thunder_types]
+git = "https://github.com/clankerino/thunder-rust"
+rev = "25b03cc3c8d9c38c7b690fba930c328ae4e29fe4"
+
+[dependencies.truthcoin_dc_types]
+git = "https://github.com/clankerino/truthcoin-dc"
+rev = "185d3d5b012580b9c861c6b030e2457836dc4006"
+
+[build-dependencies]
+serde_json = "1.0.113"
+
+[dev-dependencies]
+anyhow = "1.0.72"
+js-sys = "0.3"
+wasm-bindgen-test = "0.3"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+bitcoinconsensus = "0.106"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+
+[workspace]

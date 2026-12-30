@@ -46,9 +46,9 @@ class _NetworkSwapProgressDialogState extends State<NetworkSwapProgressDialog> {
       'Stopping Bitcoin Core',
       'Stopping Enforcer',
       'Stopping BitWindow',
-      'Waiting for processes to exit',
+      'Waiting for Processes to Exit',
       'Starting Core, Enforcer and BitWindow',
-      'Network swap complete',
+      'Network Swap Complete',
     ];
 
     setState(() {

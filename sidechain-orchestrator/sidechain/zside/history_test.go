@@ -74,6 +74,7 @@ func TestHistoryRecordsADeposit(t *testing.T) {
 	assert.Equal(t, "dd", txs[0].Txid)
 	assert.Equal(t, int64(50000), txs[0].ValueSats)
 	assert.Equal(t, uint32(2), txs[0].Vout)
+	assert.True(t, txs[0].IsDeposit)
 }
 
 // The wallet lost the funding less the change. The withdrawal output and its
@@ -92,6 +93,9 @@ func TestHistoryRecordsAWithdrawal(t *testing.T) {
 	})
 
 	assert.Equal(t, map[string]int64{"fund": 10000, "wd": -5100}, valuesByTxid(txs))
+	for _, tx := range txs {
+		assert.Equal(t, tx.Txid == "wd", tx.IsWithdrawal, tx.Txid)
+	}
 }
 
 // A failed bundle gives the coin back at an outpoint that names the bundle.

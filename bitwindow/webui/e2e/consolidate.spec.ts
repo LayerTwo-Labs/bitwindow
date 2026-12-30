@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { openTab } from './shell';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -33,34 +33,35 @@ async function call<T>(page: Page, session: string, method: string, data: object
 
 const sats = (text: string) => Number(text.replace(/[^\d]/g, ''));
 
-test('small coins merge into one coin', async ({ page }, info) => {
-  const phone = info.project.name !== 'desktop';
+test('small coins merge into one coin', async ({ page }) => {
   const session = await signIn(page);
   execFileSync(env('WEBUI_PAY_SMALL_COINS', 'a command that pays its count argument of 0.0002 coins to the wallet'), [
     '12',
   ]);
   mine();
 
-  await openTab(page, 'Wallet');
-  await page.getByRole('link', { name: 'UTXOs' }).click();
+  await openMenuItem(page, 'UTXOs');
   await page.getByRole('button', { name: 'Consolidate Small UTXOs' }).click();
   await expect(page).toHaveURL(/\/consolidate$/);
-  const plan = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Plan' }) });
-  const start = plan.getByRole('button', { name: /^Consolidate \d+ coins$/ });
+  let plan = page.getByRole('region', { name: 'Plan', exact: true });
+  if (!(await plan.isVisible())) {
+    await page.getByRole('button', { name: /^Plan/ }).click();
+    plan = page.getByRole('region', { name: 'Plan', exact: true });
+  }
+  const start = plan.getByRole('button', { name: /^Consolidate \d+ Coins?$/ });
   await expect(start).toBeEnabled({ timeout: 15_000 });
-  const fee = sats((await plan.getByText('Total fee').locator('xpath=following-sibling::*[1]').textContent()) ?? '');
+  const fee = sats((await plan.getByText('Total Fee').locator('xpath=following-sibling::*[1]').textContent()) ?? '');
   expect(fee).toBeGreaterThan(0);
 
   await start.click();
-  const runs = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Consolidation runs' }) });
+  const runs = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Consolidation Runs' }) });
   await expect(runs.getByText(/In the mempool$/)).toHaveCount(1, { timeout: 60_000 });
-
-  if (phone) {
-    await runs.getByRole('button', { name: 'Show' }).click();
-  } else {
-    await runs.getByRole('button', { name: 'Run menu' }).click();
-    await page.getByRole('menuitem', { name: 'Show' }).click();
+  if (await page.getByRole('region', { name: 'Plan', exact: true }).isVisible()) {
+    await page.keyboard.press('Escape');
   }
+
+  await runs.getByRole('button', { name: /^1 of 1/ }).click();
+  await page.getByRole('region', { name: '1 of 1' }).getByRole('button', { name: 'Show Transaction' }).click();
   await expect(page).toHaveURL(/\?tx=[0-9a-f]{64}$/);
   const txid = new URL(page.url()).searchParams.get('tx') ?? '';
   const sent = await call<{ feeSats: string; inputs: unknown[]; outputs: unknown[] }>(
@@ -76,14 +77,6 @@ test('small coins merge into one coin', async ({ page }, info) => {
   mine();
   await page.goBack();
   await expect(runs.getByText(/(^| · )Confirmed$/)).toHaveCount(1, { timeout: 60_000 });
-
-  if (phone) {
-    await runs.getByRole('button', { name: 'Clear' }).click();
-  } else {
-    await runs.getByRole('button', { name: 'Runs menu' }).click();
-    await page.getByRole('menuitem', { name: 'Clear' }).click();
-  }
-  const dialog = page.getByRole('dialog', { name: 'Clear' });
-  await dialog.getByRole('button', { name: 'Clear' }).click();
+  await runs.getByRole('button', { name: 'Clear' }).click();
   await expect(runs).toBeHidden();
 });

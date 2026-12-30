@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MnemonicKind, NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { CreateWalletPage } from '@/components/create-wallet';
-import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { withChecksum } from '@/lib/descriptor';
 import { RpcProvider } from '@/lib/rpc';
 import { tpubA, tpubB, tpubC } from './descriptor-keys';
@@ -57,13 +57,13 @@ function setup({ walletState = WalletState.UNLOCKED } = {}) {
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-describe('ImportDescriptorDialog', () => {
+describe('ImportDescriptorStep', () => {
   it('stops a wrong checksum before any call', async () => {
     const { calls, transport } = setup();
     const onClose = vi.fn();
     render(
       <RpcProvider transport={transport}>
-        <ImportDescriptorDialog onClose={onClose} />
+        <ImportDescriptorStep onClose={onClose} />
       </RpcProvider>,
     );
     fireEvent.change(screen.getByLabelText('Descriptor'), { target: { value: `wpkh(${tpubA}/0/*)#aaaaaaaa` } });
@@ -79,7 +79,7 @@ describe('ImportDescriptorDialog', () => {
     const onClose = vi.fn();
     render(
       <RpcProvider transport={transport}>
-        <ImportDescriptorDialog onClose={onClose} />
+        <ImportDescriptorStep onClose={onClose} />
       </RpcProvider>,
     );
     const descriptor = withChecksum(`wpkh(${tpubA}/0/*)`);
@@ -92,47 +92,49 @@ describe('ImportDescriptorDialog', () => {
   });
 });
 
+const pasteKey = (key: string) => {
+  press('xPub / Watch-Only Paste an extended public key');
+  fireEvent.change(screen.getByLabelText('Extended Public Key'), { target: { value: key } });
+  press('Add');
+};
+
 describe('CreateWalletPage', () => {
   it('makes a 2-of-3 multisig from a seed and two watched keys, then shows the export', async () => {
+    window.history.replaceState(null, '', '/wallet/create');
     const { calls, transport } = setup();
     render(
       <RpcProvider transport={transport}>
         <CreateWalletPage />
       </RpcProvider>,
     );
-    expect(screen.getByText('Set up your wallet')).toBeTruthy();
-    await waitFor(() => expect((screen.getByLabelText('Derivation Path') as HTMLInputElement).value).toBe("m/84'/1'/0'"));
+    expect(await screen.findByRole('heading', { name: 'Add a Wallet' })).toBeTruthy();
 
-    press('Add a key');
-    press('Add a key');
-    expect(screen.getByText('Require 2 signatures to move funds, out of 3 keys total')).toBeTruthy();
-    await waitFor(() => expect((screen.getByLabelText('Derivation Path') as HTMLInputElement).value).toBe("m/48'/1'/2'/2'"));
+    press('Multisig Several keys control the coins');
+    press('Add a Key');
+    expect(screen.getByRole('button', { name: 'Signatures to Move Funds' }).textContent).toBe('2 of 3');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Key 1' }));
-    press('Paste seed phrase');
+    press('Key 1 No key yet');
+    await waitFor(() => expect((screen.getByLabelText('Derivation Path') as HTMLInputElement).value).toBe("m/48'/1'/0'/2'"));
+    press('Paste Seed Phrase');
     fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: words } });
     await screen.findByText('Valid checksum');
-    press('Create Wallet');
-    await screen.findByText('Key 1 Details');
-    expect(screen.getByText('On disk (can sign)')).toBeTruthy();
+    press('Continue');
+    expect(await screen.findByRole('button', { name: 'Key 1 On disk (can sign)' })).toBeTruthy();
     expect(calls.find((c) => c.method === 'derive')).toMatchObject({
       req: { mnemonic: words, scriptType: 'wsh', multisig: true, account: 0, derivationPath: "m/48'/1'/0'/2'" },
     });
 
-    for (const [tab, key] of [
-      ['Key 2', tpubA],
-      ['Key 3', tpubB],
+    for (const [name, key] of [
+      ['Key 2 No key yet', tpubA],
+      ['Key 3 No key yet', tpubB],
     ]) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }));
-      press('xPub/ Watch Only');
-      const dialog = screen.getByRole('dialog', { name: 'Paste extended public key' });
-      fireEvent.change(within(dialog).getByLabelText('Extended public key'), { target: { value: key } });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+      press(name);
+      pasteKey(key);
     }
-    expect(screen.getByText('Watch-only')).toBeTruthy();
+    expect(screen.getAllByText('Watch-only')).toHaveLength(2);
 
-    press('Next');
-    await screen.findByRole('dialog', { name: 'Multisig wallet created' });
+    press('Create Wallet');
+    await screen.findByRole('heading', { name: 'Multisig Wallet Created' });
     const create = calls.find((c) => c.method === 'multisig');
     expect(create?.req).toMatchObject({ name: 'wallet2', m: 2, n: 3, scriptType: 'wsh', walletType: WalletType.BITCOIN_CORE });
     expect((create?.req.cosigners as { xpub: string; mnemonic: string }[]).map((c) => [c.xpub, c.mnemonic])).toEqual([
@@ -145,24 +147,24 @@ describe('CreateWalletPage', () => {
     expect(push).toHaveBeenCalledWith('/');
   });
 
-  it('blocks Next while the descriptor field holds an error', async () => {
+  it('drops a wrong descriptor when the settings close', async () => {
     const { transport } = setup();
     render(
       <RpcProvider transport={transport}>
         <CreateWalletPage />
       </RpcProvider>,
     );
-    press('xPub/ Watch Only');
-    const dialog = screen.getByRole('dialog', { name: 'Paste extended public key' });
-    fireEvent.change(within(dialog).getByLabelText('Extended public key'), { target: { value: tpubA } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
-    press('View Descriptor / Open Wallet Settings');
-    const next = () => (screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled;
-    expect(next()).toBe(false);
+    press('Watch-Only An xpub or a descriptor');
+    pasteKey(tpubA);
+    expect(screen.getByRole('heading', { name: 'Check Your Wallet' })).toBeTruthy();
+    const create = () => (screen.getByRole('button', { name: 'Create Wallet' }) as HTMLButtonElement).disabled;
+    expect(create()).toBe(false);
+    press('Wallet Settings Descriptor, address type and provider');
     fireEvent.change(screen.getByLabelText('Descriptor'), { target: { value: `wpkh(${tpubB}/0/*)#aaaaaaaa` } });
-    expect(next()).toBe(true);
-    press('Close Settings');
-    expect(next()).toBe(false);
+    expect(screen.getByRole('alert').textContent).toMatch(/checksum/);
+    press('Back');
+    expect(create()).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('refuses the same key twice and a bad pasted key', async () => {
@@ -172,19 +174,42 @@ describe('CreateWalletPage', () => {
         <CreateWalletPage />
       </RpcProvider>,
     );
-    press('Add a key');
-    for (const tab of ['Key 1', 'Key 2']) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }));
-      press('xPub/ Watch Only');
-      const dialog = screen.getByRole('dialog', { name: 'Paste extended public key' });
-      fireEvent.change(within(dialog).getByLabelText('Extended public key'), { target: { value: 'nope' } });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
-      expect(within(dialog).getByText('That is not a valid extended public key')).toBeTruthy();
-      fireEvent.change(within(dialog).getByLabelText('Extended public key'), { target: { value: tpubA } });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    press('Multisig Several keys control the coins');
+    for (const name of ['Key 1 No key yet', 'Key 2 No key yet']) {
+      press(name);
+      press('xPub / Watch-Only Paste an extended public key');
+      fireEvent.change(screen.getByLabelText('Extended Public Key'), { target: { value: 'nope' } });
+      press('Add');
+      expect(screen.getByText('That is not a valid extended public key')).toBeTruthy();
+      fireEvent.change(screen.getByLabelText('Extended Public Key'), { target: { value: tpubA } });
+      press('Add');
     }
-    press('Next');
+    press('Create Wallet');
     expect(screen.getByText('Each cosigner must use a different key')).toBeTruthy();
     expect(calls.filter((c) => c.method === 'multisig')).toEqual([]);
+  });
+
+  it('asks before a new single wallet drops a seed on disk', async () => {
+    const { transport } = setup();
+    render(
+      <RpcProvider transport={transport}>
+        <CreateWalletPage />
+      </RpcProvider>,
+    );
+    press('Paste a Seed Phrase 12 or 24 words');
+    fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: words } });
+    await screen.findByText('Valid checksum');
+    press('Continue');
+    expect(await screen.findByRole('heading', { name: 'Check Your Wallet' })).toBeTruthy();
+    press('Back');
+    press('Watch-Only An xpub or a descriptor');
+    const panel = screen.getByRole('region', { name: 'Replace Keys?' });
+    expect(panel.textContent).toContain('discards 1 software key whose seed is held on disk');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('heading', { name: 'Check Your Wallet' })).toBeTruthy();
+    press('Back');
+    press('Watch-Only An xpub or a descriptor');
+    fireEvent.click(within(screen.getByRole('region', { name: 'Replace Keys?' })).getByRole('button', { name: 'Replace' }));
+    expect(screen.getByRole('heading', { name: 'Watch-Only' })).toBeTruthy();
   });
 });

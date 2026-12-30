@@ -1,3 +1,4 @@
+import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -9,7 +10,7 @@ class FastWithdrawalTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: GetIt.I.get<FastWithdrawalProvider>(),
+      listenable: Listenable.merge([GetIt.I.get<FastWithdrawalProvider>(), GetIt.I.get<WalletReaderProvider>()]),
       builder: (context, _) {
         return SingleChildScrollView(
           child: FastWithdrawalForm(),
@@ -84,7 +85,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
         spacing: SailStyleValues.padding12,
         children: [
           SailTextField(
-            label: 'Withdraw amount (${activeTicker.symbol})',
+            label: 'Withdraw Amount (${activeTicker.symbol})',
             controller: amountController,
             hintText: 'How much do you want to withdraw?',
             textFieldType: TextFieldType.bitcoin,
@@ -105,7 +106,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             ),
           ),
           _FieldLabel(
-            label: 'Using fast withdrawal server',
+            label: 'Using Fast Withdrawal Server',
             child: SailDropdownButton(
               items: FastWithdrawalProvider.fastWithdrawalServers
                   .map((e) => SailDropdownItem(label: e['name']!, value: e['url']!))
@@ -186,9 +187,15 @@ class _PaymentSectionState extends State<_PaymentSection> {
     final isSendingL2 = provider.stage == FastWithdrawalStage.sendingL2;
     final isCompleting = provider.stage == FastWithdrawalStage.completing;
     final isBusy = isSendingL2 || isCompleting;
+    final classic = context.sailTheme.isClassic;
+    final canPay = classic ? provider.canAutoSend : provider.paysHere;
+    final txid = classic ? paymentTxIdController : provider.typedTxid;
+    final otherOwner = classic || provider.l2Txid != null
+        ? null
+        : provider.otherOwner ?? seedlessNote(provider.layer2Chain);
 
     return SailCard(
-      title: 'Complete withdrawal',
+      title: 'Complete Withdrawal',
       subtitle: isSendingL2
           ? 'Sending L2 coins...'
           : isCompleting
@@ -221,7 +228,7 @@ class _PaymentSectionState extends State<_PaymentSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: SailStyleValues.padding08,
                 children: [
-                  SailText.primary13('Send L2 ${provider.layer2Chain} Coins to the info below'),
+                  SailText.primary13('Send L2 ${provider.layer2Chain} Coins to the Info Below'),
                   SailTextField(
                     controller: TextEditingController(text: provider.l2Amount),
                     hintText: 'Amount',
@@ -263,11 +270,17 @@ class _PaymentSectionState extends State<_PaymentSection> {
             ),
 
           // Auto-send button (only if sidechain RPC is available and not busy)
-          if (!isBusy && provider.canAutoSend)
-            SailButton(
-              label: 'Send & Complete Automatically',
-              onPressed: () => provider.sendL2AndComplete(null),
-              variant: ButtonVariant.primary,
+          if (!isBusy && otherOwner != null)
+            SailText.primary13(otherOwner)
+          else if (!isBusy && canPay)
+            ListenableBuilder(
+              listenable: txid,
+              builder: (context, _) => SailButton(
+                label: 'Send & Complete Automatically',
+                disabled: !classic && provider.l2Txid == null && provider.userPaid,
+                onPressed: () => provider.sendL2AndComplete(null),
+                variant: ButtonVariant.primary,
+              ),
             ),
 
           // Manual txid paste (always available when not busy)
@@ -276,18 +289,18 @@ class _PaymentSectionState extends State<_PaymentSection> {
               children: [
                 Expanded(
                   child: SailTextField(
-                    label: 'Or paste the L2 txid manually',
-                    controller: paymentTxIdController,
+                    label: 'Or Paste the L2 TXID Manually',
+                    controller: txid,
                     hintText: 'Paste L2 payment txid',
                     suffixWidget: PasteButton(
-                      onPaste: (text) => paymentTxIdController.text = text,
+                      onPaste: (text) => txid.text = text,
                     ),
                   ),
                 ),
                 const SizedBox(width: 16),
                 SailButton(
                   label: 'Complete Withdrawal',
-                  onPressed: () => provider.sendL2AndComplete(paymentTxIdController.text),
+                  onPressed: () => provider.sendL2AndComplete(txid.text),
                   variant: ButtonVariant.secondary,
                 ),
               ],

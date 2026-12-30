@@ -9,6 +9,12 @@ import 'package:zside/providers/transactions_provider.dart';
 import 'package:zside/widgets/containers/dashboard_action_modal.dart';
 import 'package:zside/widgets/v2_parts.dart';
 
+/// Reads the balance and the transactions again. No send waits for it.
+void refreshAfterSend() {
+  unawaited(GetIt.I.get<SidechainBalanceProvider>().fetch());
+  unawaited(GetIt.I.get<TransactionsProvider>().fetch());
+}
+
 class SendOnSidechainAction extends StatelessWidget {
   final double? maxAmount;
   final Future<String> Function(String address, double amount)? customSendAction;
@@ -32,10 +38,10 @@ class SendOnSidechainAction extends StatelessWidget {
         return ListenableBuilder(
           listenable: formatter,
           builder: (context, child) => DashboardActionModal(
-            'Send on sidechain',
+            'Send on Sidechain',
             endActionButton: SailButton(
               variant: ButtonVariant.primary,
-              label: 'Execute send',
+              label: 'Execute Send',
               disabled: model.bitcoinAddressController.text.isEmpty || model.bitcoinAmountController.text.isEmpty,
               loading: model.isBusy,
               onPressed: () async {
@@ -59,7 +65,7 @@ class SendOnSidechainAction extends StatelessWidget {
                 value: (formatter.formatBTC(model.sidechainExpectedFee ?? 0)),
               ),
               StaticActionField(
-                label: 'Total amount',
+                label: 'Total Amount',
                 value: model.totalBitcoinAmount,
               ),
             ],
@@ -74,8 +80,6 @@ class SendOnSidechainViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
 
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
-  TransactionsProvider get _transactionsProvider => GetIt.I.get<TransactionsProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
 
   final bitcoinAddressController = TextEditingController();
@@ -170,11 +174,7 @@ class SendOnSidechainViewModel extends BaseViewModel {
     try {
       final sendTXID = await _send(address, amount);
       log.i('sent sidechain withdrawal txid: $sendTXID sendTXID');
-
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_transactionsProvider.fetch());
+      refreshAfterSend();
 
       if (!context.mounted) {
         return;
@@ -228,10 +228,10 @@ class ReceiveAction extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(left: SailStyleValues.padding04),
           child: DashboardActionModal(
-            customTitle ?? 'Receive on sidechain',
+            customTitle ?? 'Receive on Sidechain',
             endActionButton: SailButton(
               variant: ButtonVariant.primary,
-              label: 'Generate new address',
+              label: 'Generate New Address',
               loading: model.isBusy,
               onPressed: () async {
                 await model.generateSidechainAddress();
@@ -282,7 +282,7 @@ class ReceiveViewModel extends BaseViewModel {
   }
 }
 
-const _sendTitle = 'Send on sidechain';
+const _sendTitle = 'Send on Sidechain';
 
 Future<void> showSendSentDialog(
   BuildContext context, {
@@ -304,12 +304,13 @@ Future<void> showSendFailedDialog(
   BuildContext context, {
   required String error,
 }) async {
+  const lead = 'Could not execute withdrawal';
   await widgetDialog(
     context: context,
     title: _sendTitle,
     maxWidth: 480,
     child: SendResultBody(
-      lead: const _SendErrorRow('Could not execute withdrawal'),
+      lead: const _SendErrorRow(lead),
       detail: error,
     ),
   );

@@ -1,36 +1,37 @@
 import { create } from '@bufbuild/protobuf';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GetBitcoinConfigResponseSchema } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
-import { BinaryType, DeletionType, GetSnapshotStatusResponseSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { BinaryType, ChainSyncSchema, DeletionType, GetSnapshotStatusResponseSchema } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletMetadataSchema, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { appearanceKey, nextTheme, parseAppearance, readAppearance, storeAppearance } from '@/lib/appearance';
-import { remoteEnforcerEditable, softForks } from '@/lib/overview';
+import { appearanceKey, parseAppearance, readAppearance, storeAppearance } from '@/lib/appearance';
+import { remoteEnforcerEditable, softForkStatus, softForks } from '@/lib/overview';
 import {
   activeWalletNeedsCore,
   dataDirDescription,
-  restartSubtitle,
-  restartTitle,
-  showsDataDir,
   deleteBlockedReason,
   deleteWalletSubtitle,
   firstBootMode,
   fullModeNeedsDataDir,
   hasResetSelection,
-  networkSwapPath,
   noReset,
   obliterates,
   resetButtonLabel,
   resetRequest,
   resetStatusText,
   resetTitle,
+  restartSubtitle,
+  restartTitle,
   sectionFromQuery,
+  sectionsInMode,
   settingsPath,
+  settingsSections,
+  showsDataDir,
   snapshotSource,
   snapshotStatusText,
   swapSubtitle,
   usesEnforcer,
-  walletAvatarBackground,
 } from '@/lib/settings';
+import { pictureSideFor } from '@/lib/wallet-picture';
 
 afterEach(() => window.localStorage.clear());
 
@@ -40,10 +41,10 @@ const wallet = (id: string, extra: Partial<{ isStarter: boolean; walletType: Wal
 describe('settings sections', () => {
   it('reads a known section from the query and builds its path', () => {
     expect(sectionFromQuery('network')).toBe('network');
-    expect(sectionFromQuery('about')).toBeNull();
+    expect(sectionFromQuery('about')).toBe('about');
+    expect(sectionFromQuery('help')).toBeNull();
     expect(sectionFromQuery(null)).toBeNull();
     expect(settingsPath('soft-forks')).toBe('/settings?section=soft-forks');
-    expect(networkSwapPath('signet')).toBe('/settings?section=network&page=network&to=signet');
   });
 });
 
@@ -101,11 +102,22 @@ describe('network', () => {
 });
 
 describe('soft forks', () => {
+  it('counts BIP300+301 as enforced by a remote enforcer that serves the node', () => {
+    const remote = { full: false, remoteEnforcerAvailable: true };
+    const synced = create(ChainSyncSchema, { blocks: 300, headers: 300 });
+    expect(softForkStatus(softForks[0], remote, undefined, synced)).toEqual({
+      label: 'Enforcing',
+      detail: 'Remote enforcer · block 300',
+      tone: 'success',
+    });
+  });
+
   it('lets the user edit the remote enforcer only for BIP300+301 in light mode', () => {
     const [bip300, coming] = softForks;
     expect(remoteEnforcerEditable(bip300, false)).toBe(true);
     expect(remoteEnforcerEditable(bip300, true)).toBe(false);
     expect(remoteEnforcerEditable(coming, false)).toBe(false);
+    expect(remoteEnforcerEditable(bip300, false, 'public')).toBe(false);
   });
 });
 
@@ -132,12 +144,12 @@ describe('reset', () => {
 
   it('names the steps of the reset page', () => {
     const items = [
-      { path: '/a', isWallet: false, status: 'success' as const },
-      { path: '/w', isWallet: true, status: 'error' as const },
+      { path: '/a', isDirectory: false, isWallet: false, status: 'success' as const },
+      { path: '/w', isDirectory: true, isWallet: true, status: 'error' as const },
     ];
     expect(resetTitle(false, 0)).toBe('Confirm Deletion');
     expect(resetTitle(true, 1)).toBe('Reset Partially Complete');
-    expect(resetButtonLabel(items)).toBe('Reset 2 items');
+    expect(resetButtonLabel(items)).toBe('Reset 2 Items');
     expect(resetStatusText(items, false, false, 0)).toBe('The following 2 items will be deleted or moved:');
     expect(resetStatusText(items, true, false, 0)).toBe('Deleting: 1 / 2');
     expect(resetStatusText(items, false, true, 0)).toBe('Reset 1 items, 1 failed');
@@ -157,21 +169,9 @@ describe('wallet', () => {
     expect(deleteWalletSubtitle('Main', '1 BTC')).toBe('Main holds 1 BTC. The wallet leaves this computer. Its backup is the only way back.');
     expect(deleteWalletSubtitle('Main', null)).toBe('The wallet leaves this computer. Its backup is the only way back.');
   });
-
-  it('turns the saved gradient into CSS', () => {
-    const json = JSON.stringify({ colors: ['ff0000', '#00ff00'], stops: [0, 1], center_x: 0, center_y: -1, radius: 0.5 });
-    expect(walletAvatarBackground(json, 40)).toBe('radial-gradient(circle 20px at 50% 0%, #ff0000 0%, #00ff00 100%)');
-    expect(walletAvatarBackground('', 40)).toBeNull();
-    expect(walletAvatarBackground('{"colors":[]}', 40)).toBeNull();
-  });
 });
 
 describe('appearance', () => {
-  it('cycles the theme in the order of the app', () => {
-    expect(nextTheme('system')).toBe('dark');
-    expect(nextTheme('dark')).toBe('light');
-    expect(nextTheme('light')).toBe('system');
-  });
 
   it('reads bad values as the defaults', () => {
     expect(parseAppearance(null)).toEqual({ theme: 'system', font: 'sans' });
@@ -206,5 +206,23 @@ describe('data directory', () => {
     expect(restartSubtitle('running', 'why', null)).toContain('Stopping Enforcer and Bitcoin Core');
     expect(restartSubtitle('failed', 'why', 'boom')).toBe('boom');
     expect(restartSubtitle('done', 'why', null)).toBe('Bitcoin Core and Enforcer have been restarted.');
+  });
+});
+
+describe('wallet picture window', () => {
+  it('fills the step card on a big window and keeps the step on a low or narrow one', () => {
+    expect(pictureSideFor({ width: 1440, height: 900 })).toBe(432);
+    expect(pictureSideFor({ width: 390, height: 844 })).toBe(294);
+    expect(pictureSideFor({ width: 1440, height: 600 })).toBe(220);
+    expect(pictureSideFor({ width: 150, height: 300 })).toBe(120);
+  });
+});
+
+describe('sections in mode', () => {
+  it('keeps every section in node mode and hides the node sections in public mode', () => {
+    expect(sectionsInMode('node').map((s) => s.id)).toEqual(settingsSections.map((s) => s.id));
+    expect(sectionsInMode('public').map((s) => s.id)).toEqual(['soft-forks', 'wallet', 'appearance', 'about']);
+    expect(sectionFromQuery('network', 'public')).toBeNull();
+    expect(sectionFromQuery('wallet', 'public')).toBe('wallet');
   });
 });

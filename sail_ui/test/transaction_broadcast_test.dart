@@ -64,7 +64,7 @@ class _ExplorerModel extends Fake implements ExplorerModel {
 Widget _app(Widget child) {
   return MaterialApp(
     builder: (context, child) => SailTheme(
-      data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
+      data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.classic),
       child: child!,
     ),
     home: Scaffold(body: child),

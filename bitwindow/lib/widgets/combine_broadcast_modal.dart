@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
@@ -6,77 +8,72 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-class CombineBroadcastModal extends StatefulWidget {
-  final Function() onSuccess;
+/// Selects a transaction with sufficient signatures, combines its PSBTs and broadcasts it.
+class CombineBroadcastModel extends BaseViewModel {
+  /// The only transaction that [load] gives. Null gives all that are ready.
+  final String? transactionId;
 
-  const CombineBroadcastModal({
-    super.key,
-    required this.onSuccess,
-  });
+  CombineBroadcastModel({this.transactionId});
 
-  @override
-  State<CombineBroadcastModal> createState() => _CombineBroadcastModalState();
-}
-
-class _CombineBroadcastModalState extends State<CombineBroadcastModal> {
-  MultisigTransaction? _selectedTransaction;
-  bool _isProcessing = false;
-  bool _isLoading = true;
-  String? _error;
-  List<MultisigTransaction> _eligibleTransactions = [];
-  List<MultisigGroup> _multisigGroups = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    try {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
-
-      final allTransactions = await TransactionStorage.loadTransactions();
-      _eligibleTransactions = allTransactions
-          .where((tx) => tx.status == TxStatus.readyToCombine || tx.status == TxStatus.readyForBroadcast)
-          .toList();
-
-      _multisigGroups = await MultisigStorage.loadGroups();
-
-      if (_eligibleTransactions.isNotEmpty) {
-        _selectedTransaction = _eligibleTransactions.first;
-      }
-
-      setState(() {
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = 'Failed to load transactions: $e';
-        _isLoading = false;
-      });
-    }
-  }
+  MultisigTransaction? selected;
+  bool isProcessing = false;
+  bool isLoading = true;
+  String? failure;
+  List<MultisigTransaction> transactions = [];
+  List<MultisigGroup> _groups = [];
 
   OrchestratorMultisigLoungeRPC get _multisigLounge => GetIt.I.get<OrchestratorRPC>().multisigLounge;
 
-  Future<void> _combineAndBroadcast() async {
-    if (_selectedTransaction == null) {
-      return;
+  String groupName(MultisigTransaction tx) =>
+      _groups.where((group) => group.id == tx.groupId).firstOrNull?.name ?? 'Unknown';
+
+  MultisigGroup groupOf(MultisigTransaction tx) =>
+      _groups.firstWhere((g) => g.id == tx.groupId, orElse: () => throw Exception('Group not found'));
+
+  Future<void> load() async {
+    isLoading = true;
+    failure = null;
+    notifyListeners();
+    try {
+      final allTransactions = await TransactionStorage.loadTransactions();
+      transactions = allTransactions
+          .where((tx) => tx.status == TxStatus.readyToCombine || tx.status == TxStatus.readyForBroadcast)
+          .where((tx) => transactionId == null || tx.id == transactionId)
+          .toList();
+
+      _groups = await MultisigStorage.loadGroups();
+
+      selected = transactions.firstOrNull;
+    } catch (e) {
+      failure = 'Failed to load transactions: $e';
+    }
+    isLoading = false;
+    notifyListeners();
+  }
+
+  void select(MultisigTransaction tx) {
+    selected = tx;
+    notifyListeners();
+  }
+
+  String get actionLabel => switch (selected?.status) {
+    TxStatus.readyToCombine => 'Combine & Broadcast',
+    TxStatus.readyForBroadcast => 'Broadcast',
+    _ => 'Process',
+  };
+
+  /// Broadcasts the selected transaction. False with [failure] when it fails.
+  Future<bool> combineAndBroadcast() async {
+    final tx = selected;
+    if (tx == null || (tx.status != TxStatus.readyToCombine && tx.status != TxStatus.readyForBroadcast)) {
+      return false;
     }
 
-    setState(() => _isProcessing = true);
+    isProcessing = true;
+    notifyListeners();
 
     try {
-      final tx = _selectedTransaction!;
-
-      final group = _multisigGroups.firstWhere(
-        (g) => g.id == tx.groupId,
-        orElse: () => throw Exception('Group not found'),
-      );
+      final group = groupOf(tx);
 
       final signedPSBTs = <String>[];
       for (final kp in tx.keyPSBTs) {
@@ -109,72 +106,82 @@ class _CombineBroadcastModalState extends State<CombineBroadcastModal> {
 
       await TransactionStorage.cleanupPSBTFromGroup(tx.id);
 
-      widget.onSuccess();
-
       final network = GetIt.I.get<BitcoinConfProvider>().network;
       GetIt.I.get<NotificationProvider>().add(
-        title: 'Transaction broadcast',
+        title: 'Transaction Broadcast',
         content: txid,
         dialogType: DialogType.success,
-        links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+        links: [NotificationLink(text: 'View Transaction', url: mempoolTxUrl(txid, network))],
       );
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
+      isProcessing = false;
+      return true;
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isProcessing = false;
-        });
-      }
+      failure = e.toString();
+      isProcessing = false;
+      return false;
     } finally {
-      if (mounted && _error == null) {
-        setState(() => _isProcessing = false);
-      }
+      notifyListeners();
     }
   }
+}
 
-  String get _actionButtonLabel {
-    if (_selectedTransaction?.status == TxStatus.readyToCombine) {
-      return 'Combine & Broadcast';
-    } else if (_selectedTransaction?.status == TxStatus.readyForBroadcast) {
-      return 'Broadcast';
-    }
-    return 'Process';
+class CombineBroadcastModal extends StatefulWidget {
+  final Function() onSuccess;
+
+  const CombineBroadcastModal({super.key, required this.onSuccess});
+
+  @override
+  State<CombineBroadcastModal> createState() => _CombineBroadcastModalState();
+}
+
+class _CombineBroadcastModalState extends State<CombineBroadcastModal> {
+  final CombineBroadcastModel _model = CombineBroadcastModel();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_model.load());
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   Future<void> _processTransaction() async {
-    final status = _selectedTransaction?.status;
-    if (status == TxStatus.readyToCombine || status == TxStatus.readyForBroadcast) {
-      await _combineAndBroadcast();
+    if (!await _model.combineAndBroadcast()) {
+      return;
+    }
+    widget.onSuccess();
+    if (mounted) {
+      Navigator.of(context).pop();
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _model, builder: (context, _) => _dialog(context));
+
+  Widget _dialog(BuildContext context) {
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 600, maxHeight: 500),
       child: SailCard(
         withCloseButton: true,
         title: 'Combine & Broadcast',
-        subtitle: _isLoading
+        subtitle: _model.isLoading
             ? 'Loading transactions...'
-            : _eligibleTransactions.isEmpty
+            : _model.transactions.isEmpty
             ? 'No transactions ready for processing'
             : 'Select transaction to combine PSBTs and broadcast',
-        error: _error,
-        widgetHeaderEnd: !_isLoading
+        error: _model.failure,
+        widgetHeaderEnd: !_model.isLoading
             ? SailTooltip(
                 message: 'Refresh transactions',
-                child: SailButton(
-                  variant: ButtonVariant.icon,
-                  icon: SailSVGAsset.refreshCw,
-                  onPressed: () async => _loadData(),
-                ),
+                child: SailButton(variant: ButtonVariant.icon, icon: SailSVGAsset.refreshCw, onPressed: _model.load),
               )
             : null,
-        child: _isLoading
+        child: _model.isLoading
             ? const Center(
                 child: Padding(
                   padding: EdgeInsets.all(48.0),
@@ -186,47 +193,38 @@ class _CombineBroadcastModalState extends State<CombineBroadcastModal> {
                 spacing: SailStyleValues.padding16,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_eligibleTransactions.isEmpty) ...[
+                  if (_model.transactions.isEmpty) ...[
                     SailText.secondary13('No transactions ready for processing found.'),
                     SailText.secondary12('Complete signing for transactions before processing.'),
-                  ] else if (_eligibleTransactions.length == 1) ...[
-                    _TransactionDetails(
-                      transaction: _selectedTransaction!,
-                      group: _multisigGroups.firstWhere(
-                        (g) => g.id == _selectedTransaction!.groupId,
-                        orElse: () => throw Exception('Group not found'),
-                      ),
-                    ),
+                  ] else if (_model.transactions.length == 1) ...[
+                    _TransactionDetails(transaction: _model.selected!, group: _model.groupOf(_model.selected!)),
                   ] else ...[
-                    SailText.primary13('Available Transactions (${_eligibleTransactions.length})'),
+                    SailText.primary13('Available Transactions (${_model.transactions.length})'),
                     SailSpacing(SailStyleValues.padding08),
                     Expanded(
                       child: ListView.builder(
-                        itemCount: _eligibleTransactions.length,
+                        itemCount: _model.transactions.length,
                         itemBuilder: (context, index) {
-                          final tx = _eligibleTransactions[index];
-                          final group = _multisigGroups.firstWhere(
-                            (g) => g.id == tx.groupId,
-                            orElse: () => throw Exception('Group not found'),
-                          );
+                          final tx = _model.transactions[index];
+                          final group = _model.groupOf(tx);
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: GestureDetector(
-                              onTap: () => setState(() => _selectedTransaction = tx),
+                              onTap: () => _model.select(tx),
                               child: SailCard(
                                 shadowSize: ShadowSize.none,
                                 child: SailRow(
                                   children: [
                                     SailRadioButton<String>(
                                       value: tx.id,
-                                      groupValue: _selectedTransaction?.id ?? '',
+                                      groupValue: _model.selected?.id ?? '',
                                       onChanged: (String value) {
-                                        if (_isProcessing) {
+                                        if (_model.isProcessing) {
                                           return;
                                         }
-                                        final tx = _eligibleTransactions.firstWhere((t) => t.id == value);
-                                        setState(() => _selectedTransaction = tx);
+                                        final tx = _model.transactions.firstWhere((t) => t.id == value);
+                                        _model.select(tx);
                                       },
                                     ),
                                     Expanded(
@@ -250,23 +248,17 @@ class _CombineBroadcastModalState extends State<CombineBroadcastModal> {
                         },
                       ),
                     ),
-                    if (_selectedTransaction != null)
-                      _TransactionDetails(
-                        transaction: _selectedTransaction!,
-                        group: _multisigGroups.firstWhere(
-                          (g) => g.id == _selectedTransaction!.groupId,
-                          orElse: () => throw Exception('Group not found'),
-                        ),
-                      ),
+                    if (_model.selected != null)
+                      _TransactionDetails(transaction: _model.selected!, group: _model.groupOf(_model.selected!)),
                   ],
                   SailRow(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      if (_eligibleTransactions.isNotEmpty)
+                      if (_model.transactions.isNotEmpty)
                         SailButton(
-                          label: _actionButtonLabel,
-                          onPressed: _isProcessing || _selectedTransaction == null ? null : _processTransaction,
-                          loading: _isProcessing,
+                          label: _model.actionLabel,
+                          onPressed: _model.isProcessing || _model.selected == null ? null : _processTransaction,
+                          loading: _model.isProcessing,
                           variant: ButtonVariant.primary,
                         ),
                     ],

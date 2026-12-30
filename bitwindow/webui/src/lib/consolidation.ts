@@ -388,8 +388,8 @@ export function consolidationSkipNotes(plan: ConsolidationPlan): string[] {
   });
 }
 
-/** The notes under the plan. coinsAfter counts the coins the wallet holds after every transaction confirms. */
-export function planNotes(plan: ConsolidationPlan, coinsAfter: number): string[] {
+/** What a plan does with addresses, sizes and freeze marks. coinsAfter counts the coins after every transaction confirms. */
+export function aboutPlanNotes(coinsAfter: number): string[] {
   return [
     'A new address for each transaction. Every address belongs to this wallet.',
     `A transaction stops at ${consolidationTargetVbytes} vB, below the ${maxStandardTxVbytes} vB standard limit. ` +
@@ -397,7 +397,6 @@ export function planNotes(plan: ConsolidationPlan, coinsAfter: number): string[]
     'BitWindow freezes each coin until its transaction confirms. ' +
       `The wallet holds ${coinCountText(coinsAfter)} after this run. ` +
       'Run the flow again to merge them further.',
-    ...consolidationSkipNotes(plan),
   ];
 }
 

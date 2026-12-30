@@ -1,10 +1,29 @@
 import 'dart:async';
 
+import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/pages/sidechains_page.dart' show SidechainIconTile;
+import 'package:bitwindow/widgets/modern_starters.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+/// What the user reads before a seed phrase shows.
+const seedWarnings = [
+  'Anyone with this seed phrase can steal ALL your funds',
+  'Never share this seed phrase with anyone, ever',
+  'Make sure no cameras, phones, or observers can see your screen',
+  'Disable screen recording and screenshot tools',
+  'Be in a secure, private location before proceeding',
+];
+
+/// What the user confirms before a seed phrase shows.
+const understoodRiskText = 'I understand that anyone with this seed phrase can steal my funds';
+const verifiedPlaceText = 'I have verified this is a secure, private environment';
+
+/// The note on a seed that needs its passphrase too.
+const seedPassphraseText =
+    'This seed uses a passphrase. Keep the passphrase with these words. The words alone restore a different wallet.';
 
 class RevealSeedWarningDialog extends StatefulWidget {
   final String starterName;
@@ -98,11 +117,7 @@ class _RevealSeedWarningDialogState extends State<RevealSeedWarningDialog> {
               spacing: SailStyleValues.padding08,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const BulletPoint('Anyone with this seed phrase can steal ALL your funds'),
-                const BulletPoint('Never share this seed phrase with anyone, ever'),
-                const BulletPoint('Make sure no cameras, phones, or observers can see your screen'),
-                const BulletPoint('Disable screen recording and screenshot tools'),
-                const BulletPoint('Be in a secure, private location before proceeding'),
+                for (final warning in seedWarnings) BulletPoint(warning),
               ],
             ),
           ),
@@ -120,7 +135,7 @@ class _RevealSeedWarningDialogState extends State<RevealSeedWarningDialog> {
                 const SizedBox(width: SailStyleValues.padding08),
                 Expanded(
                   child: SailText.secondary13(
-                    'I understand that anyone with this seed phrase can steal my funds',
+                    understoodRiskText,
                   ),
                 ),
               ],
@@ -139,7 +154,7 @@ class _RevealSeedWarningDialogState extends State<RevealSeedWarningDialog> {
                 const SizedBox(width: SailStyleValues.padding08),
                 Expanded(
                   child: SailText.secondary13(
-                    'I have verified this is a secure, private environment',
+                    verifiedPlaceText,
                   ),
                 ),
               ],
@@ -156,6 +171,9 @@ class StartersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const ModernStartersPage();
+    }
     return ViewModelBuilder<StartersPageViewModel>.reactive(
       viewModelBuilder: () => StartersPageViewModel(),
       onViewModelReady: (model) => model.init(),
@@ -333,8 +351,7 @@ class StarterPanel extends StatelessWidget {
                 const SizedBox(width: SailStyleValues.padding08),
                 Expanded(
                   child: SailText.primary12(
-                    'This seed uses a passphrase. Keep the passphrase with these words. '
-                    'The words alone restore a different wallet.',
+                    seedPassphraseText,
                     maxLines: 3,
                   ),
                 ),
@@ -445,7 +462,7 @@ class StartersPageViewModel extends BaseViewModel {
 
       final mnemonic = await _walletProvider.getSidechainStarter(chain.slot);
       starters.add({
-        'name': chain.name,
+        'name': binaryTitle(chain),
         'mnemonic': mnemonic,
         'sidechain_slot': chain.slot,
         'chain_layer': 2,
@@ -492,9 +509,14 @@ class StartersPageViewModel extends BaseViewModel {
       return;
     }
     final confirmed = await RevealSeedWarningDialog.show(context, starterName, action: 'Copy');
-    if (confirmed != true) {
+    if (confirmed != true || !context.mounted) {
       return;
     }
+    await copyConfirmedMnemonic(context, starterName, mnemonic);
+  }
+
+  /// Copies a seed phrase after the user confirmed the warnings.
+  Future<void> copyConfirmedMnemonic(BuildContext context, String starterName, String mnemonic) async {
     try {
       await copySecretToClipboard(mnemonic);
     } catch (e) {

@@ -4,19 +4,19 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:truthcoin/widgets/price_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart' show SailButton, SailCard, SailRowMenuButton;
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart' show SailButton, SailCard, SailRowMenuButton;
 import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
-import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:truthcoin/pages/market_detail_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
+import 'package:truthcoin/widgets/price_chart.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
 import '../fixtures/test_data.dart';
@@ -227,9 +227,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('7440'), findsOneWidget);
-      expect(find.text('Expected after trade'), findsOneWidget);
+      expect(find.text('Expected After Trade'), findsOneWidget);
       expect(find.text('7560'), findsOneWidget);
-      expect(find.text('Chance after trade'), findsNothing);
+      expect(find.text('Chance After Trade'), findsNothing);
     });
 
     testWidgets('a binary market shows the trade prices as a chance', (tester) async {
@@ -238,8 +238,8 @@ void main() {
       await tester.tap(find.text('+100'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Chance after trade'), findsOneWidget);
-      expect(find.text('Expected after trade'), findsNothing);
+      expect(find.text('Chance After Trade'), findsOneWidget);
+      expect(find.text('Expected After Trade'), findsNothing);
     });
 
     testWidgets('the Rules card shows a long description in full', (tester) async {
@@ -279,12 +279,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Pick your outcome'), findsOneWidget);
-      expect(find.text('Any answer'), findsNWidgets(2));
+      expect(find.text('Pick Your Outcome'), findsOneWidget);
+      expect(find.text('Any Answer'), findsNWidgets(2));
       expect(find.text('4 of 4 outcomes match'), findsOneWidget);
       expect(find.text('Will eCash use a different DAA than Bitcoin by Jan 1, 2027?'), findsWidgets);
       expect(
-        find.descendant(of: find.widgetWithText(SailCard, 'Outcome prices'), matching: find.byType(SailRowMenuButton)),
+        find.descendant(of: find.widgetWithText(SailCard, 'Outcome Prices'), matching: find.byType(SailRowMenuButton)),
         findsNWidgets(4),
       );
       expect(find.text('Not picked'), findsNWidgets(2));
@@ -299,7 +299,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final rowMenus = find.descendant(
-        of: find.widgetWithText(SailCard, 'Outcome prices'),
+        of: find.widgetWithText(SailCard, 'Outcome Prices'),
         matching: find.byType(SailRowMenuButton),
       );
       await tester.ensureVisible(rowMenus.at(1));
@@ -391,8 +391,8 @@ void main() {
       await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Pick your outcome'), findsNothing);
-      expect(find.text('Any answer'), findsNothing);
+      expect(find.text('Pick Your Outcome'), findsNothing);
+      expect(find.text('Any Answer'), findsNothing);
     });
   });
 
@@ -407,7 +407,7 @@ void main() {
       await tester.pumpAndSettle();
       await openPageMenu(tester);
       expect(find.text('Refresh'), findsOneWidget);
-      expect(find.text('Add liquidity'), findsNothing);
+      expect(find.text('Add Liquidity'), findsNothing);
     });
 
     testWidgets('the page "…" opens the Add liquidity dialog for the market creator', (WidgetTester tester) async {
@@ -415,14 +415,14 @@ void main() {
       addTearDown(() => mockRpc.marketGetResponse = TestData.sampleMarketDetail);
       await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001'));
       await tester.pumpAndSettle();
-      expect(find.text('Liquidity now'), findsNothing);
+      expect(find.text('Liquidity Now'), findsNothing);
 
       await openPageMenu(tester);
-      await tester.tap(find.text('Add liquidity'));
+      await tester.tap(find.text('Add Liquidity'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Liquidity now'), findsOneWidget);
-      expect(find.widgetWithText(SailButton, 'Add liquidity'), findsWidgets);
+      expect(find.text('Liquidity Now'), findsOneWidget);
+      expect(find.widgetWithText(SailButton, 'Add Liquidity'), findsWidgets);
     });
 
     testWidgets('sends market_amplify_beta with the amount', (WidgetTester tester) async {

@@ -279,6 +279,7 @@ const Transaction$json = {
     {'1': 'time', '3': 4, '4': 1, '5': 3, '10': 'time'},
     {'1': 'address', '3': 5, '4': 1, '5': 9, '10': 'address'},
     {'1': 'category', '3': 6, '4': 1, '5': 9, '10': 'category'},
+    {'1': 'fee_sats', '3': 7, '4': 1, '5': 3, '10': 'feeSats'},
   ],
 };
 
@@ -287,7 +288,7 @@ final $typed_data.Uint8List transactionDescriptor =
     $convert.base64Decode('CgtUcmFuc2FjdGlvbhISCgR0eGlkGAEgASgJUgR0eGlkEh8KC2Ftb3VudF9zYXRzGAIgASgDUg'
         'phbW91bnRTYXRzEiQKDWNvbmZpcm1hdGlvbnMYAyABKANSDWNvbmZpcm1hdGlvbnMSEgoEdGlt'
         'ZRgEIAEoA1IEdGltZRIYCgdhZGRyZXNzGAUgASgJUgdhZGRyZXNzEhoKCGNhdGVnb3J5GAYgAS'
-        'gJUghjYXRlZ29yeQ==');
+        'gJUghjYXRlZ29yeRIZCghmZWVfc2F0cxgHIAEoA1IHZmVlU2F0cw==');
 
 @$core.Deprecated('Use listTransactionsResponseDescriptor instead')
 const ListTransactionsResponse$json = {

@@ -81,23 +81,23 @@ void main() {
     ];
     await _open(tester);
     expect(find.text(mockSwapAddress), findsOneWidget);
-    expect(find.text('pay now'), findsOneWidget);
+    expect(find.text('Pay Now'), findsOneWidget);
 
     await _next(tester);
     expect(find.text(mockSwapAddress), findsNothing);
     expect(find.text('CoinShift is 2 BTC blocks behind; relay headers first'), findsOneWidget);
-    expect(find.text('relay BTC headers'), findsOneWidget);
+    expect(find.text('Relay BTC Headers'), findsNWidgets(2), reason: 'the next action names the button');
 
     await _next(tester);
     expect(find.textContaining('bcrt1p'), findsNothing);
     expect(
       find.text(
-        'paid in $paid: the proof is sent automatically once the payment is in a BTC block CoinShift has; '
-        'on regtest, use "Mine 1 BTC block and relay"',
+        'Paid in $paid: the proof is sent automatically once the payment is in a BTC block CoinShift has; '
+        'on regtest, use "Mine 1 BTC Block and Relay"',
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('paid in '), findsOneWidget, reason: 'the already-paid reason is not repeated');
+    expect(find.textContaining('Paid in '), findsOneWidget, reason: 'the already-paid reason is not repeated');
   });
 
   testWidgets('a paid reservation still shows a different not-safe reason', (tester) async {
@@ -109,7 +109,7 @@ void main() {
     rpc.instructionPolls[_id] = [mockSwapPaymentInstructions(_id, safeToPay: false, reason: behind, paid: paid)];
     await _open(tester);
     expect(find.text(behind), findsOneWidget);
-    expect(find.textContaining('paid in ${'ef' * 32}:1: '), findsOneWidget);
+    expect(find.textContaining('Paid in ${'ef' * 32}:1: '), findsOneWidget);
   });
 
   testWidgets('history states move proven 1/3, 2/3, final, paid out', (tester) async {
@@ -122,18 +122,17 @@ void main() {
     ];
     await _open(tester);
     expect(find.text('Proven (1 of 3 confirmations)'), findsOneWidget);
-    expect(find.textContaining('proven (1 of 3): final after 3 confirmations'), findsOneWidget);
+    expect(find.textContaining('Proven (1 of 3): final after 3 confirmations'), findsOneWidget);
 
     await _next(tester);
     expect(find.text('Proven (2 of 3 confirmations)'), findsOneWidget);
-    expect(find.textContaining('proven (2 of 3)'), findsOneWidget);
+    expect(find.textContaining('Proven (2 of 3)'), findsOneWidget);
 
     await _next(tester);
-    expect(find.text('final: the payout is yours; a BTC reorg can no longer change it'), findsOneWidget);
+    expect(find.text('Final: the payout is yours; a BTC reorg can no longer change it'), findsOneWidget);
 
     await _next(tester);
     expect(find.text('Paid out'), findsOneWidget);
-    expect(find.text('paid out'), findsOneWidget);
   });
 
   testWidgets('state moves proven, not proven, proven again; final stays final when the block leaves', (tester) async {
@@ -147,12 +146,12 @@ void main() {
       [_res(SwapReservationState.finalized, proven: false)],
     ];
     await _open(tester);
-    expect(find.textContaining('proven (1 of 3)'), findsOneWidget);
+    expect(find.textContaining('Proven (1 of 3)'), findsOneWidget);
 
     await _next(tester);
     expect(find.text('Not proven'), findsOneWidget);
     expect(
-      find.text('not proven: the BTC block was replaced before finality; a new proof is submitted automatically'),
+      find.text('Not proven: the BTC block was replaced before finality; a new proof is submitted automatically'),
       findsOneWidget,
     );
 
@@ -164,7 +163,7 @@ void main() {
 
     await _next(tester);
     expect(find.text('Final'), findsOneWidget);
-    expect(find.text('final: the payout is yours; a BTC reorg can no longer change it'), findsOneWidget);
+    expect(find.text('Final: the payout is yours; a BTC reorg can no longer change it'), findsOneWidget);
   });
 
   group('swap errors show in words', () {
@@ -173,8 +172,8 @@ void main() {
         'BTC block not in CoinShift yet: the wallet relays the headers and proves on its own (§7.3)',
         'BTC block not in CoinShift yet: the wallet relays the headers and proves on its own',
       ),
-      ('payout locked: 1 of 3 confirmations', 'payout unlocks (final) after 2 more BTC confirmations'),
-      ('the swap is final (since L2 block 7)', 'this swap is final; nothing can change it'),
+      ('payout locked: 1 of 3 confirmations', 'Payout unlocks (final) after 2 more BTC confirmations'),
+      ('the swap is final (since L2 block 7)', 'This swap is final; nothing can change it'),
       (
         'swap output ${'ef' * 32}:0 is not in the UTXO set (spent or unknown)',
         'swap output ${'ef' * 32}:0 is not in the UTXO set (spent or unknown)',
@@ -226,41 +225,41 @@ void main() {
 
     expect(
       swapNextAction(reserved, instr(reason: 'wait 2 more L2 blocks (or use rush)', burials: 1)),
-      'wait 2 more L2 blocks (or rush)',
+      'Wait 2 more L2 blocks (or rush)',
     );
-    expect(swapNextAction(reserved, instr(safe: true)), 'pay now');
+    expect(swapNextAction(reserved, instr(safe: true)), 'Pay Now');
     const auto = 'the proof is sent automatically once the payment is in a BTC block CoinShift has';
-    expect(swapNextAction(reserved, instr(paid: paid, guest: 110)), 'paid in ${'ab' * 32}:0: $auto');
+    expect(swapNextAction(reserved, instr(paid: paid, guest: 110)), 'Paid in ${'ab' * 32}:0: $auto');
     expect(
       swapNextAction(reserved, instr(paid: paid, guest: 110), regtest: true),
-      'paid in $paid: $auto; on regtest, use "Mine 1 BTC block and relay"',
+      'Paid in $paid: $auto; on regtest, use "Mine 1 BTC Block and Relay"',
     );
     expect(
       swapNextAction(reserved, instr(paid: paid, guest: 110), manualTip: true),
-      'already paid in ${'ab' * 32}:0: prove',
+      'Already paid in ${'ab' * 32}:0: prove',
     );
     expect(
       swapNextAction(reserved, instr(paid: paid, guest: 112)),
-      'paid in $paid: $auto',
+      'Paid in $paid: $auto',
       reason: 'the guest is ahead, but the payment may still be only in the BTC mempool',
     );
-    expect(swapNextAction(reserved, instr(paid: paid)), 'already paid in $paid: prove');
+    expect(swapNextAction(reserved, instr(paid: paid)), 'Already paid in $paid: prove');
     expect(
       swapNextAction(reserved, instr(reason: 'CoinShift is 2 BTC blocks behind; relay headers first')),
-      'relay BTC headers',
+      'Relay BTC Headers',
     );
-    expect(swapNextAction(row(SwapHistoryStatus.proving), null), 'proving: wait for the next L2 block');
+    expect(swapNextAction(row(SwapHistoryStatus.proving), null), 'Proving: wait for the next L2 block');
     expect(
       swapNextAction(row(SwapHistoryStatus.proven), null),
-      'proven (1 of 3): final after 3 confirmations; until then a BTC reorg can undo the proof',
+      'Proven (1 of 3): final after 3 confirmations; until then a BTC reorg can undo the proof',
     );
-    expect(swapNextAction(row(SwapHistoryStatus.notProven), null), startsWith('not proven: '));
+    expect(swapNextAction(row(SwapHistoryStatus.notProven), null), startsWith('Not proven: '));
     expect(
       swapNextAction(row(SwapHistoryStatus.finalized), null),
-      'final: the payout is yours; a BTC reorg can no longer change it',
+      'Final: the payout is yours; a BTC reorg can no longer change it',
     );
-    expect(swapNextAction(row(SwapHistoryStatus.paidOut), null), 'paid out');
-    expect(swapNextAction(row(SwapHistoryStatus.reclaimed), null), 'reclaimed by the maker');
-    expect(swapNextAction(row(SwapHistoryStatus.pendingL2), null), startsWith('wait for the next L2 block'));
+    expect(swapNextAction(row(SwapHistoryStatus.paidOut), null), isEmpty, reason: 'the state already says paid out');
+    expect(swapNextAction(row(SwapHistoryStatus.reclaimed), null), 'Reclaimed by the maker');
+    expect(swapNextAction(row(SwapHistoryStatus.pendingL2), null), startsWith('Wait for the next L2 block'));
   });
 }

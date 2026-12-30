@@ -212,11 +212,11 @@ void main() {
 
     expect(find.text('Balance'), findsOneWidget);
     expect(find.text('Unconfirmed'), findsOneWidget);
-    expect(find.text('Lifetime fees'), findsOneWidget);
+    expect(find.text('Lifetime Fees'), findsOneWidget);
     expect(find.text('6 on 5 addresses'), findsOneWidget);
-    expect(find.text('Sidechain deposits, 30 days'), findsOneWidget);
+    expect(find.text('Sidechain Deposits, 30 Days'), findsOneWidget);
     expect(find.text(walletAmountText(5000000)), findsOneWidget);
-    expect(find.text('Last activity'), findsOneWidget);
+    expect(find.text('Last Activity'), findsOneWidget);
     expect(find.widgetWithText(SailButton, 'Send'), findsOneWidget);
     expect(find.widgetWithText(SailButton, 'Receive'), findsOneWidget);
     model.dispose();
@@ -330,7 +330,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(SailSidePanel), findsOneWidget);
-    expect(find.widgetWithText(SailButton, 'Bump fee'), findsOneWidget);
+    expect(find.widgetWithText(SailButton, 'Bump Fee'), findsOneWidget);
     expect(find.text('Unconfirmed · 0 confirmations'), findsOneWidget);
     await _shot(tester, 'overview-panel');
 
@@ -349,7 +349,7 @@ void main() {
 
     expect(find.byType(SailSidePanel), findsOneWidget);
     expect(find.text('Confirmed · 1 204 confirmations'), findsOneWidget);
-    expect(find.widgetWithText(SailButton, 'Bump fee'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Bump Fee'), findsNothing);
     model.dispose();
   });
 
@@ -410,7 +410,7 @@ void main() {
       ..maturityConfirmations = 101;
     transactions.walletTransactions = [deposit, bid, coinbase];
     final model = await pumpOverview(tester, size: const Size(1000, 520));
-    await tester.tap(find.text(walletShortId(deposit.txid)));
+    await tester.tap(find.text(shortId(deposit.txid)));
     await tester.pumpAndSettle();
     await _shot(tester, 'overview-panel-deposit-1024');
 

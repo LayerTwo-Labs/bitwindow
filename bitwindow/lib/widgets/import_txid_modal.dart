@@ -8,6 +8,12 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// What [ImportTxidModal] can import.
+const String importTxidNote =
+    'This will scan the transaction for OP_RETURN data containing multisig configuration. '
+    'If the data was encrypted, it cannot be imported this way. '
+    'Only unencrypted (base64 encoded) multisig data can be imported.';
+
 class ImportTxidModal extends StatelessWidget {
   const ImportTxidModal({super.key});
 
@@ -61,12 +67,7 @@ class ImportTxidModal extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SailText.primary13('Note:', color: theme.colors.info),
-                        SailText.secondary12(
-                          'This will scan the transaction for OP_RETURN data containing multisig configuration. '
-                          'If the data was encrypted, it cannot be imported this way. '
-                          'Only unencrypted (base64 encoded) multisig data can be imported.',
-                          color: theme.colors.info,
-                        ),
+                        SailText.secondary12(importTxidNote, color: theme.colors.info),
                       ],
                     ),
                   ),
@@ -106,7 +107,9 @@ class ImportTxidModal extends StatelessWidget {
                         onPressed: viewModel.isBusy || viewModel.txidController.text.trim().isEmpty
                             ? null
                             : () async {
-                                await viewModel.importFromTxid(context);
+                                if (await viewModel.importFromTxid(context) && context.mounted) {
+                                  Navigator.of(context).pop(true);
+                                }
                               },
                         variant: ButtonVariant.primary,
                         loading: viewModel.isBusy,
@@ -161,7 +164,8 @@ class ImportTxidModalViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> importFromTxid(BuildContext context) async {
+  /// Imports the group of the transaction. False with [modalError] when it fails.
+  Future<bool> importFromTxid(BuildContext context) async {
     setBusy(true);
     modalError = null;
     loadingStatus = null;
@@ -170,18 +174,18 @@ class ImportTxidModalViewModel extends BaseViewModel {
       final txid = txidController.text.trim();
       if (txid.isEmpty) {
         modalError = 'Please enter a transaction ID';
-        return;
+        return false;
       }
 
       if (txid.length != 64 || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(txid)) {
         modalError = 'Invalid transaction ID format';
-        return;
+        return false;
       }
 
       final walletId = _walletReader.activeWalletId;
       if (walletId == null) {
         modalError = 'Cannot import multisig: no active wallet. Unlock or select a wallet, then try again.';
-        return;
+        return false;
       }
 
       loadingStatus = 'Fetching transaction data...';
@@ -189,14 +193,14 @@ class ImportTxidModalViewModel extends BaseViewModel {
 
       final importedGroup = await _findGroup(txid, walletId);
       if (importedGroup == null) {
-        return;
+        return false;
       }
 
       final totalKeys = importedGroup.keys.length;
       if (!importedGroup.keys.any((key) => key.isWallet)) {
         modalError =
             'Cannot import multisig: this wallet cannot derive any of the $totalKeys keys in the group. Import is only allowed if this wallet owns at least one key.';
-        return;
+        return false;
       }
 
       loadingStatus = 'Setting up watch wallet...';
@@ -219,13 +223,14 @@ class ImportTxidModalViewModel extends BaseViewModel {
           'Successfully imported multisig: ${importedGroup.name}',
           variant: SailToastVariant.success,
         );
-        Navigator.of(context).pop(true);
       }
+      return true;
     } catch (e) {
       loadingStatus = null; // Clear loading status on error
       modalError = e.toString().contains('Multisig group must have an ID')
           ? 'Invalid multisig data - missing group ID'
           : 'Import failed: ${e.toString()}';
+      return false;
     } finally {
       setBusy(false);
       loadingStatus = null; // Ensure loading status is cleared

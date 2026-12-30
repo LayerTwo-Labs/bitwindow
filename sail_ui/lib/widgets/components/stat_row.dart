@@ -10,11 +10,22 @@ class StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = SailStyleValues.phoneLayout(context);
+    final classic = SailTheme.of(context).isClassic;
+    final align = classic ? null : TextAlign.end;
+    final text = phone ? SailText.primary13(value, textAlign: align) : SailText.primary15(value, textAlign: align);
     return Padding(
       padding: EdgeInsets.only(bottom: phone ? 4 : 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [SailText.secondary13(label), if (phone) SailText.primary13(value) else SailText.primary15(value)],
+        children: [
+          SailText.secondary13(label),
+          if (classic)
+            text
+          else
+            Flexible(
+              child: Padding(padding: const EdgeInsets.only(left: 12), child: text),
+            ),
+        ],
       ),
     );
   }

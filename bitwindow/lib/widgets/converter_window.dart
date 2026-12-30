@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/utils/converter.dart';
+import 'package:bitwindow/widgets/modern_converter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -61,8 +62,24 @@ class _ConverterWindowState extends State<ConverterWindow> {
 
   bool get _isPassphrase => _format == ConverterFormat.passphrase;
 
+  void _setFormat(ConverterFormat format) {
+    setState(() => _format = format);
+    _convert();
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernConverter(
+        input: _input,
+        format: _format,
+        onFormat: _setFormat,
+        result: _result,
+        groups: _groups,
+        showPassphrase: _revealPassphrase,
+        onShowPassphrase: (value) => setState(() => _revealPassphrase = value),
+      );
+    }
     return QtPage(
       child: SingleChildScrollView(
         child: SailColumn(
@@ -90,8 +107,7 @@ class _ConverterWindowState extends State<ConverterWindow> {
                           if (value == null) {
                             return;
                           }
-                          setState(() => _format = value);
-                          _convert();
+                          _setFormat(value);
                         },
                       ),
                       if (_format == ConverterFormat.auto && _input.text.isNotEmpty)
@@ -111,7 +127,7 @@ class _ConverterWindowState extends State<ConverterWindow> {
                       children: [
                         SailCheckbox(
                           value: _revealPassphrase,
-                          label: 'Show passphrase',
+                          label: 'Show Passphrase',
                           onChanged: (value) => setState(() => _revealPassphrase = value),
                         ),
                         SailText.secondary12(

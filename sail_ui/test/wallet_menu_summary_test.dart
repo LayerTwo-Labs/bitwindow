@@ -11,7 +11,7 @@ WalletMetadata _wallet(String id, String name) => WalletMetadata(
   id: id,
   name: name,
   gradient: WalletGradient(
-    backgroundSvg: 'background_northern.svg',
+    backgroundSvg: 'background_aurora.svg',
     colors: const ['#f7931a', '#e85d04', '#9d0208'],
     stops: const [0, 0.5, 1],
     centerX: 0,
@@ -97,7 +97,7 @@ void main() {
                       moreActions: [
                         WalletMenuAction(
                           icon: SailSVGAsset.arrowDown,
-                          label: 'Import descriptor',
+                          label: 'Import Descriptor',
                           onSelected: () => picked.add('import'),
                         ),
                       ],
@@ -120,14 +120,14 @@ void main() {
       expect(find.text('Watch-only · Bitcoin only'), findsOneWidget);
       expect(find.text('1.27350000'), findsOneWidget);
       expect(find.text('Edit'), findsNWidgets(3));
-      expect(find.text('Create new wallet'), findsOneWidget);
-      expect(find.text('Import descriptor'), findsOneWidget);
+      expect(find.text('Create New Wallet'), findsOneWidget);
+      expect(find.text('Import Descriptor'), findsOneWidget);
 
       await tester.tap(find.text('Edit').at(1));
       await tester.pumpAndSettle();
       expect(edited, ['b']);
 
-      await tester.tap(find.text('Import descriptor'));
+      await tester.tap(find.text('Import Descriptor'));
       await tester.pumpAndSettle();
       expect(picked, ['import']);
     });

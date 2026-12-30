@@ -1,23 +1,22 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
+import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
+import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/widgets/draft_panel.dart';
-
-import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 class UTXOsTab extends StatefulWidget {
   const UTXOsTab({super.key});
@@ -30,6 +29,11 @@ class UTXOsTab extends StatefulWidget {
 Future<void> sendCoins(BuildContext context, List<String> outpoints) async {
   final free = CoinHolds.current().free(outpoints);
   if (free.isEmpty) {
+    return;
+  }
+  if (SailApp.activeStyle != SailThemeStyle.classic) {
+    await ModernPage.leave(context, () async {});
+    WalletPage.openSendPanel(outpoints: free);
     return;
   }
   final selected = WalletPage.selectSendCoins(free);
@@ -238,7 +242,7 @@ class UtxoDistributionStrip extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SailText.primary12('UTXO distribution', bold: true, color: theme.colors.textSecondary),
+              SailText.primary12('UTXO Distribution', bold: true, color: theme.colors.textSecondary),
               const SizedBox(width: 6),
               SailTooltip(
                 message: 'About UTXO Distribution',
@@ -309,8 +313,12 @@ String utxoStatusDetail(UnspentOutput utxo) {
   return split == null ? '' : 'Split: ${split.toLowerCase()}';
 }
 
-/// The menu of a coin.
-List<SailMenuEntity> utxoMenuItems(BuildContext context, UnspentOutput utxo) {
+/// The menu of a coin. [onEditLabel] replaces the label dialog.
+List<SailMenuEntity> utxoMenuItems(
+  BuildContext context,
+  UnspentOutput utxo, {
+  Future<void> Function()? onEditLabel,
+}) {
   final txid = utxo.output.split(':').first;
   return [
     SailMenuItem(
@@ -318,7 +326,7 @@ List<SailMenuEntity> utxoMenuItems(BuildContext context, UnspentOutput utxo) {
       child: SailText.primary12(coinFreezeMenuLabel(utxo.output)),
     ),
     SailMenuItem(
-      onSelected: () async => showUtxoLabelDialog(context, utxo),
+      onSelected: onEditLabel ?? () => showUtxoLabelDialog(context, utxo),
       child: SailText.primary12('Edit Label'),
     ),
     SailMenuItem(
@@ -346,7 +354,7 @@ class UtxoSidePanel extends StatelessWidget {
     final split = utxoSplitText(utxo);
     final denial = denialStatus(utxo) != DenialStatus.none;
     return SailSidePanel(
-      title: label.isEmpty ? 'No label' : label,
+      title: label.isEmpty ? 'No Label' : label,
       menuItems: () => utxoMenuItems(context, utxo),
       onClose: onClose,
       child: Column(
@@ -366,7 +374,7 @@ class UtxoSidePanel extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SailButton(
-            label: 'Send this UTXO',
+            label: 'Send This UTXO',
             onPressed: holds.isHeld(utxo.output) ? null : () async => sendCoins(context, [utxo.output]),
           ),
           const SizedBox(height: 16),
@@ -376,8 +384,7 @@ class UtxoSidePanel extends StatelessWidget {
             children: [
               SailDetailLine(
                 label: 'Output',
-                value:
-                    walletShortId(utxo.output.split(':').first) + utxo.output.substring(utxo.output.lastIndexOf(':')),
+                value: shortOutput(utxo.output),
                 wrap: true,
                 gap: 16,
               ),
@@ -396,7 +403,7 @@ class UtxoSidePanel extends StatelessWidget {
                 gap: 16,
               ),
               if (utxo.isChange) SailDetailLine(label: 'Change', value: 'Yes', wrap: true, gap: 16),
-              if (lockedBy != null) SailDetailLine(label: 'Locked by', value: lockedBy, wrap: true, gap: 16),
+              if (lockedBy != null) SailDetailLine(label: 'Locked By', value: lockedBy, wrap: true, gap: 16),
               if (label.isNotEmpty) SailDetailLine(label: 'Label', value: label, wrap: true, gap: 16),
             ],
           ),
@@ -437,7 +444,7 @@ String coinLabel(UnspentOutput utxo) {
 /// The text of the freeze item in a coin menu.
 String coinFreezeMenuLabel(String outpoint) {
   if (GetIt.I<ConsolidationProvider>().reservedOutpoints.contains(outpoint)) {
-    return 'Held by a consolidation';
+    return 'Held by a Consolidation';
   }
   return GetIt.I<CoinSelectionProvider>().isFrozen(outpoint) ? 'Unfreeze UTXO' : 'Freeze UTXO';
 }
@@ -508,6 +515,43 @@ Future<void> showUtxoLabelDialog(BuildContext context, UnspentOutput utxo) async
       );
     }
   }
+}
+
+// The precision of Timestamp.toDateTime, with no DateTime per compare.
+int _receivedAtMicros(UnspentOutput utxo) =>
+    utxo.receivedAt.seconds.toInt() * Duration.microsecondsPerSecond + utxo.receivedAt.nanos ~/ 1000;
+
+// Unknown sorts below no, no below yes.
+int _splittableRank(UnspentOutput utxo) => !utxo.hasSplittable() ? 0 : (utxo.splittable ? 2 : 1);
+
+int _denialHops(UnspentOutput utxo) => utxo.hasDenialInfo() ? utxo.denialInfo.hopsCompleted : 0;
+
+/// [utxos] in the order of [column].
+List<UnspentOutput> sortUtxos(
+  Iterable<UnspentOutput> utxos,
+  CoinHolds holds, {
+  required String column,
+  required bool ascending,
+}) {
+  int compare(UnspentOutput a, UnspentOutput b) => switch (column) {
+    'frozen' => holds.of(a.output).index.compareTo(holds.of(b.output).index),
+    'date' => _receivedAtMicros(a).compareTo(_receivedAtMicros(b)),
+    'output' => a.output.compareTo(b.output),
+    'address' => a.address.compareTo(b.address),
+    'path' => a.derivationPath.compareTo(b.derivationPath),
+    'label' => coinLabel(a).compareTo(coinLabel(b)),
+    'value' => a.valueSats.compareTo(b.valueSats),
+    'deniability' => _denialHops(a).compareTo(_denialHops(b)),
+    'splittable' => _splittableRank(a).compareTo(_splittableRank(b)),
+    _ => 0,
+  };
+  return utxos.toList()..sort((a, b) {
+    final order = compare(a, b);
+    if (order == 0 && column == 'date') {
+      return a.output.compareTo(b.output);
+    }
+    return ascending ? order : -order;
+  });
 }
 
 class UTXOTable extends StatefulWidget {
@@ -613,77 +657,12 @@ class _UTXOTableState extends State<UTXOTable> {
         .where((u) => query.isEmpty || utxoMatchesSearch(u, query))
         .toList();
 
-    entries.sort((a, b) {
-      dynamic aValue, bValue;
-      switch (sortColumn) {
-        case 'frozen':
-          aValue = _holds.of(a.output).index;
-          bValue = _holds.of(b.output).index;
-          break;
-        case 'date':
-          aValue = _receivedAtMicros(a);
-          bValue = _receivedAtMicros(b);
-          if (aValue == bValue) {
-            return a.output.compareTo(b.output);
-          }
-          break;
-        case 'output':
-          aValue = a.output;
-          bValue = b.output;
-          break;
-        case 'address':
-          aValue = a.address;
-          bValue = b.address;
-          break;
-        case 'path':
-          aValue = a.derivationPath;
-          bValue = b.derivationPath;
-          break;
-        case 'label':
-          aValue = coinLabel(a);
-          bValue = coinLabel(b);
-          break;
-        case 'value':
-          aValue = a.valueSats;
-          bValue = b.valueSats;
-          break;
-        case 'deniability':
-          aValue = getDenialHops(a);
-          bValue = getDenialHops(b);
-          break;
-        case 'splittable':
-          aValue = splittableRank(a);
-          bValue = splittableRank(b);
-          break;
-      }
-      return sortAscending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
-    });
-
-    sortedEntries = entries;
-  }
-
-  // The precision of Timestamp.toDateTime, with no DateTime per compare.
-  static int _receivedAtMicros(UnspentOutput utxo) =>
-      utxo.receivedAt.seconds.toInt() * Duration.microsecondsPerSecond + utxo.receivedAt.nanos ~/ 1000;
-
-  // Unknown sorts below no, no below yes.
-  int splittableRank(UnspentOutput utxo) {
-    if (!utxo.hasSplittable()) {
-      return 0;
-    }
-    return utxo.splittable ? 2 : 1;
-  }
-
-  int getDenialHops(UnspentOutput utxo) {
-    if (!utxo.hasDenialInfo()) {
-      return 0;
-    }
-    return utxo.denialInfo.hopsCompleted;
+    sortedEntries = sortUtxos(entries, _holds, column: sortColumn, ascending: sortAscending);
   }
 
   Color? getDenialColor(BuildContext context, UnspentOutput utxo) {
     final theme = SailTheme.of(context);
-    final hops = getDenialHops(utxo);
+    final hops = _denialHops(utxo);
 
     if (hops == 0) {
       return theme.colors.error;
@@ -695,7 +674,7 @@ class _UTXOTableState extends State<UTXOTable> {
   }
 
   bool isDenied(UnspentOutput utxo) {
-    return utxo.hasDenialInfo() && getDenialHops(utxo) > 0;
+    return utxo.hasDenialInfo() && _denialHops(utxo) > 0;
   }
 
   String _emptyText() {
@@ -747,26 +726,25 @@ class _UTXOTableState extends State<UTXOTable> {
             rowBuilder: (context, row, selected) {
               final utxo = sortedEntries[row];
               final label = coinLabel(utxo);
-              final separator = utxo.output.lastIndexOf(':');
               final pending = utxo.confirmations == 0;
               final time = utxo.hasReceivedAt() ? utxo.receivedAt.toDateTime().toLocal() : null;
               final status = utxoStatus(utxo, _holds);
               return [
                 SailTableCell(
-                  value: label.isEmpty ? 'No label' : label.characters.take(24).toString(),
+                  value: label.isEmpty ? 'No Label' : label.characters.take(24).toString(),
                   copyValue: utxo.output,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SailText.primary13(
-                        label.isEmpty ? 'No label' : label,
+                        label.isEmpty ? 'No Label' : label,
                         color: label.isEmpty ? theme.colors.textSecondary : null,
                         maxLines: 1,
                       ),
                       const SizedBox(height: 1),
                       SailText.primary12(
-                        walletShortId(utxo.output.substring(0, separator)) + utxo.output.substring(separator),
+                        shortOutput(utxo.output),
                         color: theme.colors.textSecondary,
                         maxLines: 1,
                       ),
@@ -1042,6 +1020,15 @@ class _OutputCell extends StatelessWidget {
   }
 }
 
+/// What the distribution chart shows. [open] is the gesture that opens the menu of a bar.
+List<String> utxoDistributionNotes(String open) => [
+  'UTXOs (Unspent Transaction Outputs) are the individual "coins" in your wallet. '
+      'This chart shows how your balance is distributed across different UTXO sizes.',
+  'Why it matters: Many small UTXOs can lead to higher transaction fees. '
+      'Consider consolidating small UTXOs when fees are low.',
+  '$open any bar to see options for the UTXOs in that bucket.',
+];
+
 class UTXODistributionHelp extends StatelessWidget {
   const UTXODistributionHelp({super.key});
 
@@ -1052,18 +1039,10 @@ class UTXODistributionHelp extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SailText.primary13(
-          'UTXOs (Unspent Transaction Outputs) are the individual "coins" in your wallet. '
-          'This chart shows how your balance is distributed across different UTXO sizes.',
-        ),
-        SailText.primary13(
-          'Why it matters: Many small UTXOs can lead to higher transaction fees. '
-          'Consider consolidating small UTXOs when fees are low.',
-        ),
-        SailText.primary13(
-          '${SailStyleValues.phoneLayout(context) ? 'Long-press any bar' : 'Right-click on any bar'} '
-          'to see options for the UTXOs in that bucket.',
-        ),
+        for (final note in utxoDistributionNotes(
+          SailStyleValues.phoneLayout(context) ? 'Long-press' : 'Right-click on',
+        ))
+          SailText.primary13(note),
       ],
     );
   }
@@ -1082,6 +1061,6 @@ class _HideFrozenBox extends StatelessWidget {
   Widget build(BuildContext context) => SailCheckbox(
     value: value,
     onChanged: onChanged,
-    label: 'Hide frozen ($frozenCount)',
+    label: 'Hide Frozen ($frozenCount)',
   );
 }

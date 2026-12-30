@@ -3,11 +3,28 @@ import 'package:bitwindow/pages/wallet/timestamp_detail_page.dart';
 import 'package:bitwindow/pages/wallet/verify_timestamp_page.dart';
 import 'package:bitwindow/providers/timestamp_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/widgets/modern_timestamps.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+/// The status of a timestamp, with its confirmations.
+String timestampStatusLabel(String status, int confirmations) {
+  switch (status) {
+    case 'pending':
+      return 'Pending';
+    case 'confirming':
+      return confirmations > 0 ? 'Confirming ($confirmations)' : 'Confirming (0)';
+    case 'confirmed':
+      return confirmations > 0 ? 'Confirmed ($confirmations)' : 'Confirmed';
+    case 'failed':
+      return 'Failed';
+    default:
+      return status;
+  }
+}
 
 class TimestampsTabViewModel extends BaseViewModel {
   final TimestampProvider _timestampProvider = GetIt.I.get<TimestampProvider>();
@@ -68,6 +85,9 @@ class TimestampsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const TimestampsView();
+    }
     return ViewModelBuilder<TimestampsTabViewModel>.reactive(
       viewModelBuilder: () => TimestampsTabViewModel(),
       onViewModelReady: (model) => model.refresh(),
@@ -100,7 +120,7 @@ class TimestampsTab extends StatelessWidget {
                     spacing: SailStyleValues.padding16,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SailText.primary15('No timestamps yet'),
+                      SailText.primary15('No Timestamps Yet'),
                       SailRow(
                         spacing: SailStyleValues.padding08,
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -162,7 +182,7 @@ class TimestampsTable extends StatelessWidget {
       ],
       rowBuilder: (context, row, selected) {
         final timestamp = timestamps[row];
-        final status = _getStatusLabel(timestamp.status, timestamp.confirmations);
+        final status = timestampStatusLabel(timestamp.status, timestamp.confirmations);
         return [
           SailTableCell(value: timestamp.filename),
           SailTableCell(value: _truncateHash(timestamp.fileHash), copyValue: timestamp.fileHash),
@@ -191,7 +211,7 @@ class TimestampsTable extends StatelessWidget {
                 showSailToast(context, 'Hash copied to clipboard');
               }
             },
-            child: SailText.primary12('Copy hash'),
+            child: SailText.primary12('Copy Hash'),
           ),
         ];
       },
@@ -203,21 +223,6 @@ class TimestampsTable extends StatelessWidget {
       return hash;
     }
     return '${hash.substring(0, 10)}...${hash.substring(hash.length - 10)}';
-  }
-
-  String _getStatusLabel(String status, int confirmations) {
-    switch (status) {
-      case 'pending':
-        return 'Pending';
-      case 'confirming':
-        return confirmations > 0 ? 'Confirming ($confirmations)' : 'Confirming (0)';
-      case 'confirmed':
-        return confirmations > 0 ? 'Confirmed ($confirmations)' : 'Confirmed';
-      case 'failed':
-        return 'Failed';
-      default:
-        return status;
-    }
   }
 
   void _viewTimestamp(FileTimestamp timestamp) {

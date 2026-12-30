@@ -158,6 +158,7 @@ func (h *Handler) ListTransactions(ctx context.Context, req *pb.ListTransactions
 			Time:          tx.Time,
 			Address:       tx.Address,
 			Category:      tx.Category,
+			FeeSats:       -corenode.BTCToSats(tx.Fee),
 		})
 	}
 	return &pb.ListTransactionsResponse{Transactions: out}, nil

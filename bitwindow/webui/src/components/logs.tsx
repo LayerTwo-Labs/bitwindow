@@ -1,23 +1,21 @@
 'use client';
 
 import { Code, ConnectError } from '@connectrpc/connect';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Tabs } from '@/components/explorer-parts';
-import { Select } from '@/components/news-parts';
-import { Card, cx, InlineError } from '@/components/ui';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { LogRow } from '@/components/modern/log';
+import { ListCard, ToolPage } from '@/components/modern/page';
+import { PillTabs } from '@/components/modern/parts';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   addFileLines,
   maxLogLines,
   addProcessLines,
   bitwindowLog,
-  logsPath,
   logTargets,
   logTime,
   type LogTarget,
-  parseAnsi,
-  parseFileLine,
+  parseLogLine,
   type ProcessLine,
   processTail,
   stripLogTimestamp,
@@ -26,17 +24,6 @@ import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 
 const fileTail = maxLogLines;
-const stickSlack = 50;
-
-const ansiClass: Record<string, string> = {
-  black: 'text-[#000000]',
-  red: 'text-[#F44336]',
-  green: 'text-[#4CAF50]',
-  yellow: 'text-[#FFEB3B]',
-  blue: 'text-[#2196F3]',
-  purple: 'text-[#9C27B0]',
-  cyan: 'text-[#00BCD4]',
-};
 
 type StreamState = { error: string | null; missing: boolean };
 
@@ -115,46 +102,50 @@ function useFrameBatch<T>(flush: (batch: T[]) => void): (items: T[]) => void {
   };
 }
 
-/** A scroll box that stays at the bottom while the user has not scrolled up. */
-function StickyScroll({ count, children, label }: { count: number; children: ReactNode; label: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
-  useLayoutEffect(() => {
-    if (stick.current && box.current && count >= 0) {
-      box.current.scrollTop = box.current.scrollHeight;
+/** The items while the top of the page shows, else the items of the moment the user scrolled away. */
+function useHeldWhileAway<T>(items: T[]): { shown: T[]; top: (el: HTMLDivElement | null) => void } {
+  const [held, setHeld] = useState<T[] | null>(null);
+  const latest = useRef(items);
+  latest.current = items;
+  const seen = useRef<IntersectionObserver | null>(null);
+  const top = (el: HTMLDivElement | null) => {
+    seen.current?.disconnect();
+    seen.current = null;
+    if (el) {
+      seen.current = new IntersectionObserver(
+        (entries) => setHeld(entries.some((e) => e.isIntersecting) ? null : latest.current),
+        { rootMargin: '50px 0px 0px 0px' },
+      );
+      seen.current.observe(el);
     }
-  }, [count]);
-  return (
-    <div
-      ref={box}
-      role="log"
-      aria-label={label}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight <= stickSlack;
-      }}
-      className="min-h-0 flex-1 overflow-y-auto pb-[100px] select-text"
-    >
-      {children}
-    </div>
-  );
+  };
+  return { shown: held ?? items, top };
 }
 
-function LogRow({ timestamp, children }: { timestamp: string | null; children: ReactNode }) {
+/** The lines of a log, the newest on top. */
+function LogList({
+  title,
+  label,
+  error,
+  empty,
+  rows,
+}: {
+  title: string;
+  label: string;
+  error?: string | null;
+  empty: string;
+  rows: { key: string; message: string; detail: string; stderr: boolean }[];
+}) {
+  const { shown, top } = useHeldWhileAway(rows);
   return (
-    <div className="flex flex-col gap-1 border-b border-line px-2 py-[9px] sm:flex-row sm:gap-0">
-      <span className="shrink-0 text-[12px] text-ink-2 sm:w-[166px]">{timestamp ?? ''}</span>
-      <div className="min-w-0 flex-1">{children}</div>
+    <div role="log" aria-label={label}>
+      <div ref={top} />
+      <ListCard title={title} error={error} empty={empty}>
+        {shown.map((row) => (
+          <LogRow key={row.key} message={row.message} detail={row.detail} stderr={row.stderr} />
+        ))}
+      </ListCard>
     </div>
-  );
-}
-
-function LogCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <h2 className="shrink-0 px-4 pt-[14px] pb-[10px] text-[16px] font-semibold">{title}</h2>
-      <div className="flex min-h-0 flex-1 flex-col px-2">{children}</div>
-    </Card>
   );
 }
 
@@ -176,34 +167,29 @@ function FileLogs({ target }: { target: LogTarget }) {
       fresh.current = false;
     },
   );
-  const rows = useMemo(() => lines.map(parseFileLine), [lines]);
-  const now = new Date();
+  const rows = useMemo(
+    () =>
+      lines
+        .map((line, i) => {
+          const parsed = parseLogLine(line);
+          return {
+            key: `${i}`,
+            message: parsed.message,
+            detail: [parsed.time, parsed.source].filter((part) => part !== '').join('  '),
+            stderr: false,
+          };
+        })
+        .reverse(),
+    [lines],
+  );
   return (
-    <LogCard title={target.title}>
-      <InlineError>{state.error}</InlineError>
-      {state.missing ? (
-        <div className="m-auto text-[12px] text-ink-2">Log file not found.</div>
-      ) : (
-        <StickyScroll count={rows.length} label={`${target.title} file`}>
-          {rows.map((row, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: log lines have no id and only append
-            <LogRow key={i} timestamp={row.timestamp ? logTime(row.timestamp, now) : null}>
-              <div className="overflow-x-auto font-mono text-[12px] whitespace-pre">
-                {parseAnsi(row.message).map((span, j) => (
-                  <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: spans keep their order
-                    key={j}
-                    className={cx(span.color ? ansiClass[span.color] : 'text-ink', span.bold && 'font-semibold')}
-                  >
-                    {span.text}
-                  </span>
-                ))}
-              </div>
-            </LogRow>
-          ))}
-        </StickyScroll>
-      )}
-    </LogCard>
+    <LogList
+      title={target.title}
+      label={`${target.title} file`}
+      error={state.error}
+      empty={state.missing ? 'Log file not found.' : 'No log lines yet'}
+      rows={rows}
+    />
   );
 }
 
@@ -263,8 +249,14 @@ function ProcessLogs({ target, names }: { target: LogTarget; names: string[] }) 
   );
   const shownErrors = names.map((n) => errors[n]).filter((e): e is string => !!e);
   const now = new Date();
+  const rows = lines
+    .map((line) => {
+      const time = logTime(line.timestamp, now);
+      return { key: line.key, message: stripLogTimestamp(line.message), detail: line.stderr ? `${time}  ERR` : time, stderr: line.stderr };
+    })
+    .reverse();
   return (
-    <LogCard title={target.title}>
+    <>
       {names.map((name) => (
         <ProcessStream
           key={name}
@@ -274,38 +266,29 @@ function ProcessLogs({ target, names }: { target: LogTarget; names: string[] }) 
           onError={onError}
         />
       ))}
-      {shownErrors.map((e) => (
-        <InlineError key={e}>{e}</InlineError>
-      ))}
-      {lines.length === 0 ? (
-        <div className="m-auto px-4 text-center text-[12px] text-ink-2">
-          No process logs captured yet. Logs will appear here when binaries start.
-        </div>
-      ) : (
-        <StickyScroll count={lines.length} label={`${target.title} process output`}>
-          {lines.map((line) => (
-            <LogRow key={line.key} timestamp={logTime(line.timestamp, now)}>
-              <div className="flex items-start gap-6 text-[12px]">
-                {line.stderr && <span className="shrink-0 text-negative">ERR</span>}
-                <span className={cx('min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]', line.stderr ? 'text-negative' : 'text-ink')}>
-                  {stripLogTimestamp(line.message)}
-                </span>
-              </div>
-            </LogRow>
-          ))}
-        </StickyScroll>
-      )}
-    </LogCard>
+      <LogList
+        title={target.title}
+        label={`${target.title} process output`}
+        error={shownErrors.length > 0 ? shownErrors.join('\n') : null}
+        empty="No process logs captured yet. Logs will appear here when binaries start."
+        rows={rows}
+      />
+    </>
   );
 }
 
+type LogTab = 'file' | 'process';
+
+const logTabs: { id: LogTab; label: string }[] = [
+  { id: 'file', label: 'File Logs' },
+  { id: 'process', label: 'Process Output' },
+];
+
 /** The file log and the process output of one binary, picked by the "name" search parameter. */
 export function LogsPage() {
-  const router = useRouter();
   const name = useSearchParams().get('name') ?? bitwindowLog;
   const binaries = useBinaries().data ?? [];
-  const targets = logTargets(binaries);
-  const target = targets.find((t) => t.name === name) ?? { name, title: `${name} Logs` };
+  const target = logTargets(binaries).find((t) => t.name === name) ?? { name, title: `${name} Logs` };
   const processNames =
     name === bitwindowLog
       ? binaries
@@ -313,32 +296,18 @@ export function LogsPage() {
           .map((b) => b.name)
       : [name];
 
-  const picker = (
-    <Select
-      label="Log"
-      value={target.name}
-      options={targets.map((t) => ({ value: t.name, label: t.title }))}
-      onChange={(next) => router.replace(logsPath(next))}
-      className="mb-2 w-full sm:w-[240px]"
-    />
-  );
+  const [tab, setTab] = useState<LogTab>('file');
 
   return (
-    <Tabs
-      className="flex-1"
-      leading={picker}
-      tabs={[
-        {
-          label: 'File Logs',
-          content: <FileLogs key={target.name} target={target} />,
-        },
-        {
-          label: 'Process Output',
-          content: (
-            <ProcessLogs key={target.name} target={target} names={processNames} />
-          ),
-        },
-      ]}
-    />
+    <ToolPage
+      title="Logs"
+      tabs={<PillTabs tabs={logTabs} selected={tab} onChange={setTab} onCard={false} />}
+    >
+      {tab === 'file' ? (
+        <FileLogs key={target.name} target={target} />
+      ) : (
+        <ProcessLogs key={target.name} target={target} names={processNames} />
+      )}
+    </ToolPage>
   );
 }

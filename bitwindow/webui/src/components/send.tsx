@@ -1,70 +1,52 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import { AddressBookButton, SaveToBookDialog } from '@/components/address-book';
-import { PayFromDialog } from '@/components/pay-from';
-import { CaretDownIcon, CheckIcon, CloseIcon } from '@/components/icons';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { bookLabel, SaveToBookPanel } from '@/components/address-book';
+import { Home } from '@/components/homepage';
 import { errorText } from '@/components/l1-overview';
-import { useNotifyTx } from '@/components/notifications';
+import { AmountField, FieldButton, FieldRow } from '@/components/modern/field';
+import { Panel, useBack } from '@/components/modern/page';
 import {
-  AmountBlock,
+  Amount,
   Button,
-  Card,
-  cx,
-  DetailGroup,
-  DetailLine,
-  DotsMenu,
-  InlineError,
-  MaxButton,
-  Menu,
-  TextInput,
-} from '@/components/ui';
+  CardError,
+  ChoiceRow,
+  Done,
+  Empty,
+  FormError,
+  GroupTitle,
+  Row,
+  SumRow,
+  Link as TextLink,
+} from '@/components/modern/parts';
+import { CoinAmountField } from '@/components/modern/unit';
+import { useNotifyTx } from '@/components/notifications';
+import { PayFromPanel } from '@/components/pay-from';
+import { TxidRow } from '@/components/txid-row';
+import { cx } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { sendEntries, useAddressBook } from '@/lib/address-book';
-import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
-import { useExplorer } from '@/lib/core-network';
-import { usePhone } from '@/lib/phone';
+import { canSaveToBook, receiveLabels, sendEntries, useAddressBook } from '@/lib/address-book';
+import { useAppRouter } from '@/lib/app-router';
+import { hasBitcoinScheme, parseBitcoinUri } from '@/lib/bip21';
 import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
-import { keys, useBalance, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
+import { coinInputText, parseCoin, shortAddress, shortId } from '@/lib/format';
+import { coinLabel, useCoinLabels } from '@/lib/labels';
+import { keys, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { checksPath } from '@/lib/checks';
-import { timestampsPath } from '@/lib/timestamps';
-import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
+import {
+  bip47NotificationDustSats,
+  feeChoiceLabel,
+  feeRateLabel,
+  notificationKeepBack,
+  sendFeeTargetLabel,
+  sendFeeTargets,
+  sendTotals,
+} from '@/lib/send';
+import { useMoney } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
-
-export function SendReceiveTabs() {
-  const path = usePathname();
-  return (
-    <div className="flex shrink-0 self-start rounded-card bg-sunken p-[3px]">
-      {[
-        { label: 'Send', href: '/send' },
-        { label: 'Receive', href: '/receive' },
-        { label: 'Checks', href: checksPath },
-        { label: 'Timestamps', href: timestampsPath },
-      ].map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          className={cx(
-            'flex h-[27px] items-center rounded-control px-3 text-[14px]',
-            path === tab.href ? 'bg-surface font-semibold text-ink' : 'text-ink-2 hover:text-ink',
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-export const feeTargets = [1, 3, 6, 24];
-
-export function feeTargetLabel(target: number): string {
-  return target === 1 ? 'Next block' : `${target} blocks`;
-}
+import { useWalletBalance } from '@/lib/wallet-hooks';
 
 /** The fee rate for a confirmation target. A backend with no estimate gives the 1 sat/vB minimum. */
 export function useFeeRate(target: number) {
@@ -78,51 +60,62 @@ export function useFeeRate(target: number) {
   return { ...query, rate: rate > 0 ? rate : 1, estimated: rate > 0 };
 }
 
-export function formatRate(rate: number): string {
-  return Number.isInteger(rate) ? `${rate}` : rate.toFixed(2);
-}
-
-type Recipient = { id: number; address: string; amount: string };
+type Recipient = { id: number; address: string; amount: string; requestError: string | null };
 
 let nextId = 1;
-const newRecipient = (): Recipient => ({ id: nextId++, address: '', amount: '' });
+const newRecipient = (): Recipient => ({ id: nextId++, address: '', amount: '', requestError: null });
 
-export function SendPage() {
+/** A payment that went out. */
+type Sent = { txid: string; sats: bigint; address: string | null; recipients: number };
+
+/** The panel on top of the Send form. */
+type View =
+  | { kind: 'form' }
+  | { kind: 'recipient'; id: number }
+  | { kind: 'book'; id: number; from: 'form' | 'recipient' }
+  | { kind: 'save'; id: number; address: string }
+  | { kind: 'fee' }
+  | { kind: 'payFrom' };
+
+/** The Send panel of L1. */
+export function SendPanel({ onClose }: { onClose: () => void }) {
   const network = useNetwork();
   const ticker = network.ticker;
-  const balance = useBalance();
+  const money = useMoney();
+  const coin = money.coin;
+  const balance = useWalletBalance('l1');
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const [recipients, setRecipients] = useState<Recipient[]>(() => [newRecipient()]);
-  const [feeOnTop, setFeeOnTop] = useState(true);
-  const [maxId, setMaxId] = useState<number | null>(null);
-  const [target, setTarget] = useState(1);
-  const [busy, setBusy] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
-  const explorer = useExplorer();
   const notifyTx = useNotifyTx();
-  const [saveAddress, setSaveAddress] = useState<string | null>(null);
+  const router = useAppRouter();
+  const params = useSearchParams();
   const book = useAddressBook();
   const bookEntries = sendEntries(book.data ?? []);
-  const phone = usePhone();
-  const bookButton = (r: { id: number; address: string }) => (
-    <AddressBookButton
-      entries={bookEntries}
-      address={r.address}
-      onPick={(entry) => update(r.id, { address: entry.address })}
-      onSave={() => setSaveAddress(r.address)}
-    />
-  );
-  const fee = useFeeRate(target);
-  const router = useRouter();
-  const params = useSearchParams();
+  const coinLabels = useCoinLabels();
   const utxos = useUtxos();
-  const [coins, setCoins] = useState(() => params.get('coins') ?? '');
-  const [payFromOpen, setPayFromOpen] = useState(false);
   const strategy = useCoinSelectionStrategy();
   const frozen = useFrozenCoins();
+  const [recipients, setRecipients] = useState<Recipient[]>(() => [newRecipient()]);
+  const [subtractFee, setSubtractFee] = useState(false);
+  const [maxId, setMaxId] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | null>(1);
+  const [customRate, setCustomRate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [queued, setQueued] = useState<string | null>(null);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [view, setView] = useState<View>({ kind: 'form' });
+  const [focused, setFocused] = useState<number | null>(null);
+  const [coins, setCoins] = useState(() => params.get('coins') ?? '');
+  const fee = useFeeRate(target ?? 1);
+  const typedRate = Number(customRate);
+  const rate = target === null ? (customRate !== '' && typedRate > 0 ? typedRate : null) : fee.rate;
   const holds = useMemo(() => coinHolds(frozen.data?.frozen ?? [], frozen.data?.drafts ?? []), [frozen.data]);
+  const labelOf = useMemo(() => {
+    const own = coinLabels.data ?? new Map<string, string>();
+    const receive = receiveLabels(book.data ?? []);
+    return (u: (typeof freeCoins)[number]) => coinLabel(u, own, receive);
+  }, [coinLabels.data, book.data]);
   const freeCoins = useMemo(
     () =>
       [...(utxos.data ?? [])]
@@ -143,49 +136,73 @@ export function SendPage() {
     coinsError = 'A selected UTXO is not in the wallet.';
   }
 
+  const single = recipients.length === 1;
   const parsed = recipients.map((r) => ({ ...r, sats: parseCoin(r.amount), address: r.address.trim() }));
   const filled = parsed.filter((r) => r.address || r.amount);
   const addressCounts = new Map<string, number>();
   for (const r of filled) {
     addressCounts.set(r.address, (addressCounts.get(r.address) ?? 0) + 1);
   }
-  const rowError = (r: (typeof parsed)[number]) => {
-    if (!r.address && !r.amount) {
-      return null;
+  const addressError = (r: (typeof parsed)[number]) => {
+    if (r.requestError) {
+      return r.requestError;
     }
-    if (!r.address) {
+    if (!r.address && r.amount) {
       return 'Type an address.';
     }
-    if ((addressCounts.get(r.address) ?? 0) > 1) {
+    if (r.address && (addressCounts.get(r.address) ?? 0) > 1) {
       return 'Each address can appear one time.';
-    }
-    if (r.sats === null || r.sats <= 0n) {
-      return 'Type an amount above 0.';
     }
     return null;
   };
-  const valid = filled.length > 0 && filled.every((r) => rowError(r) === null);
+  const amountError = (r: (typeof parsed)[number]) =>
+    r.address && r.amount && (r.sats === null || r.sats <= 0n) ? 'Type an amount above 0.' : null;
+  const valid =
+    filled.length > 0 &&
+    filled.every((r) => r.address && addressError(r) === null && r.sats !== null && r.sats > 0n) &&
+    rate !== null;
+  const formError = (): string | null => {
+    if (filled.length === 0 || filled.some((r) => !r.address)) {
+      return 'Please enter an address for all recipients.';
+    }
+    const badAddress = filled.map(addressError).find((e) => e !== null);
+    if (badAddress) {
+      return badAddress;
+    }
+    if (filled.some((r) => r.amount.trim() === '')) {
+      return 'Please enter an amount for all recipients.';
+    }
+    if (filled.some((r) => r.sats === null || r.sats <= 0n)) {
+      return 'Please enter a valid amount for all recipients.';
+    }
+    if (rate === null) {
+      return 'Please enter a valid fee.';
+    }
+    return null;
+  };
   const amountSats = filled.reduce((sum, r) => sum + (r.sats ?? 0n), 0n);
   const maxAddress = parsed.find((r) => r.id === maxId)?.address ?? '';
   const destinations = Object.fromEntries(filled.map((r) => [r.address, r.sats ?? 0n]));
-  const subtractFeeFromAmount = !feeOnTop && !maxAddress;
+  const subtractFeeFromAmount = single && subtractFee && !maxAddress;
 
+  const previewKey = [
+    ...keys.l1,
+    'previewSend',
+    filled.map((r) => [r.address, `${r.sats}`]),
+    rate,
+    subtractFeeFromAmount,
+    maxAddress,
+    requiredInputs.map(utxoKey),
+    strategy.data?.order,
+    [...holds.frozen, ...holds.locked].sort(),
+  ];
+  const request = JSON.stringify([recipients, subtractFee, maxId, target, customRate, coins]);
   const preview = useQuery({
-    queryKey: [
-      ...keys.l1,
-      'previewSend',
-      filled.map((r) => [r.address, `${r.sats}`]),
-      fee.rate,
-      subtractFeeFromAmount,
-      maxAddress,
-      requiredInputs.map(utxoKey),
-      strategy.data?.order,
-      [...holds.frozen, ...holds.locked].sort(),
-    ],
+    queryKey: previewKey,
     queryFn: () =>
       wallet.previewSend({
         destinations,
-        feeRateSatPerVbyte: fee.rate,
+        feeRateSatPerVbyte: rate ?? 1,
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,
         requiredInputs,
@@ -198,9 +215,9 @@ export function SendPage() {
 
   const feeSats = preview.data?.feeSats ?? null;
   const approx = preview.data?.feeIsEstimate ? '≈ ' : '';
-  const feeAdded = feeOnTop && !maxAddress;
-  const spendable = balance.data?.balance ? BigInt(Math.round(balance.data.balance.confirmedSats)) : null;
-  const { notificationSats, youSend, balanceAfter } = sendTotals({
+  const feeAdded = !subtractFeeFromAmount && !maxAddress;
+  const spendable = balance.data?.confirmedSats ?? null;
+  const { notificationSats, balanceAfter } = sendTotals({
     amountSats,
     feeSats,
     notificationFeeSats: preview.data?.notificationFeeSats ?? 0n,
@@ -210,6 +227,30 @@ export function SendPage() {
 
   const update = (id: number, change: Partial<Recipient>) =>
     setRecipients((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
+
+  const setAddress = (id: number, address: string, pasted = false) => {
+    update(id, { address, requestError: null });
+    if (pasted) {
+      openRequest(id, address);
+    }
+  };
+
+  /** Splits a payment request in the address field into the address and the amount. */
+  const openRequest = (id: number, text: string) => {
+    if (!hasBitcoinScheme(text)) {
+      return;
+    }
+    try {
+      const request = parseBitcoinUri(text);
+      update(id, {
+        address: request.address,
+        requestError: null,
+        ...(request.amountSats !== null ? { amount: coinInputText(request.amountSats) } : {}),
+      });
+    } catch (err) {
+      update(id, { requestError: err instanceof Error ? err.message : String(err) });
+    }
+  };
 
   const setMax = async (id: number) => {
     const available = coins !== '' ? requiredInputs.reduce((sum, u) => sum + u.amountSats, 0n) : spendable;
@@ -228,7 +269,7 @@ export function SendPage() {
             ...Object.fromEntries(others.filter((r) => r.address && r.sats).map((r) => [r.address, r.sats ?? 0n])),
             [row.address]: bip47NotificationDustSats,
           },
-          feeRateSatPerVbyte: fee.rate,
+          feeRateSatPerVbyte: rate ?? 1,
           requiredInputs,
         });
         keepBack = notificationKeepBack(probe);
@@ -246,6 +287,12 @@ export function SendPage() {
     setMaxId(id);
   };
 
+  const addRecipient = () => {
+    const added = newRecipient();
+    setRecipients((rows) => [...rows, added]);
+    setView({ kind: 'recipient', id: added.id });
+  };
+
   const remove = (id: number) => {
     setRecipients((rows) => (rows.length === 1 ? [newRecipient()] : rows.filter((r) => r.id !== id)));
     if (maxId === id) {
@@ -256,7 +303,9 @@ export function SendPage() {
   const clear = () => {
     setRecipients([newRecipient()]);
     setMaxId(null);
+    setSubtractFee(false);
     setSendError(null);
+    setView({ kind: 'form' });
     if (coins) {
       setCoins('');
       router.replace('/send');
@@ -266,18 +315,20 @@ export function SendPage() {
   const send = async () => {
     setBusy(true);
     setSendError(null);
-    setSent(null);
     try {
-      const res = await wallet.sendTransaction(
-        {
-          destinations,
-          feeRateSatPerVbyte: fee.rate,
-          subtractFeeFromAmount,
-          subtractFeeFromAddress: maxAddress,
-          requiredInputs: sendInputs(requiredInputs, preview.data?.inputs),
-        },
-      );
-      setSent(res.txid);
+      const res = await wallet.sendTransaction({
+        destinations,
+        feeRateSatPerVbyte: rate ?? 1,
+        subtractFeeFromAmount,
+        subtractFeeFromAddress: maxAddress,
+        requiredInputs: sendInputs(requiredInputs, preview.data?.inputs),
+      });
+      setSent({
+        txid: res.txid,
+        sats: amountSats,
+        address: filled.length === 1 ? filled[0].address : null,
+        recipients: filled.length,
+      });
       notifyTx('Transaction sent', res.txid);
       clear();
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
@@ -288,152 +339,358 @@ export function SendPage() {
     }
   };
 
-  return (
-    <>
-      <SendReceiveTabs />
-      <div className="flex min-h-0 flex-col gap-3 md:flex-row md:items-start">
-        <Card className="min-w-0 px-4 pt-[14px] pb-4 md:flex-1">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">Pay to</h2>
-            <Button variant="ghost" className="h-8 px-3" onClick={() => setRecipients((rows) => [...rows, newRecipient()])}>
-              Add recipient
-            </Button>
-          </div>
-          <div className="mt-[14px] grid grid-cols-[minmax(0,1fr)_7.5rem_40px] sm:grid-cols-[minmax(0,1fr)_220px_40px] gap-x-2 text-[12px] font-semibold">
-            <span>Address</span>
-            <span>Amount ({ticker.symbol})</span>
-          </div>
-          <div className="mt-2 flex flex-col gap-3">
-            {parsed.map((r, i) => {
-              const error = rowError(r);
-              return (
-                <div key={r.id} className="flex flex-col gap-1.5">
-                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_40px] sm:grid-cols-[minmax(0,1fr)_220px_40px] gap-x-2">
-                    <TextInput
-                      aria-label={`Address ${i + 1}`}
-                      value={recipients[i].address}
-                      onChange={(e) => update(r.id, { address: e.target.value })}
-                      trailing={phone ? undefined : bookButton(r)}
-                    />
-                    <TextInput
-                      aria-label={`Amount ${i + 1}`}
-                      inputMode="decimal"
-                      value={recipients[i].amount}
-                      onChange={(e) => {
-                        update(r.id, { amount: e.target.value });
-                        if (maxId === r.id) {
-                          setMaxId(null);
-                        }
-                      }}
-                      trailing={<MaxButton onClick={() => void setMax(r.id)} />}
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove recipient ${i + 1}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-control bg-sunken text-ink hover:bg-sunken/80"
-                      onClick={() => remove(r.id)}
-                    >
-                      <CloseIcon size={14} />
-                    </button>
-                  </div>
-                  {phone && <div className="flex">{bookButton(r)}</div>}
-                  <InlineError>{error}</InlineError>
-                </div>
-              );
-            })}
-          </div>
-          <label className="mt-3 flex w-fit cursor-pointer items-center gap-3 text-[13px]">
-            <input type="checkbox" className="peer sr-only" checked={feeOnTop} onChange={(e) => setFeeOnTop(e.target.checked)} />
-            <span
-              className={cx(
-                'flex h-6 w-6 items-center justify-center rounded-control border peer-focus-visible:outline-2 peer-focus-visible:outline-accent/60',
-                feeOnTop ? 'border-accent bg-accent text-surface' : 'border-line bg-surface',
-              )}
-            >
-              {feeOnTop && <CheckIcon size={14} />}
-            </span>
-            Add fee on top of amount
-          </label>
-        </Card>
-        <Card className="flex w-full shrink-0 flex-col gap-4 p-4 md:w-[380px]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">Summary</h2>
-            <DotsMenu label="Summary menu" items={[{ label: 'Clear the form', onSelect: clear }]} />
-          </div>
-          <AmountBlock
-            label="You send"
-            amount={formatCoin(youSend, ticker.symbol)}
-            subunits={formatSubunits(youSend, ticker.subunit)}
-          />
-          <DetailGroup>
-            <DetailLine label="Recipients" value={`${filled.length}`} />
-            <DetailLine label="Amount" value={formatCoin(amountSats)} />
-            <DetailLine
-              label="Pay from"
-              value={
-                <button type="button" onClick={() => setPayFromOpen(true)} className="inline-flex items-center gap-1 text-right font-semibold">
-                  {coins !== '' && requiredInputs.length === 0
-                    ? '-'
-                    : payFromLabel(requiredInputs, ticker.symbol, strategy.data?.name ?? (strategy.error ? '-' : '…'))}
-                  <CaretDownIcon size={10} className="shrink-0 text-ink-2" />
-                </button>
-              }
-            />
-            <DetailLine
-              label="Fee"
-              value={
-                <Menu
-                  className="inline-block"
-                  items={feeTargets.map((t) => ({ label: feeTargetLabel(t), checked: t === target, onSelect: () => setTarget(t) }))}
-                  trigger={(toggle) => (
-                    <button type="button" onClick={toggle} className="inline-flex items-center gap-1 font-semibold">
-                      {fee.isPending
-                        ? '…'
-                        : `${fee.estimated ? 'Estimate' : 'Minimum'} · ${formatRate(fee.rate)} ${ticker.subunitSingular}/vB`}
-                      <CaretDownIcon size={10} className="text-ink-2" />
-                    </button>
-                  )}
-                />
-              }
-            />
-            <DetailLine label="Fee amount" value={feeSats !== null ? approx + formatCoin(feeSats) : '-'} />
-            {notificationSats > 0n && <DetailLine label="BIP47 notification" value={approx + formatCoin(notificationSats)} />}
-            <DetailLine label="Balance after" value={balanceAfter !== null ? formatCoin(balanceAfter) : '-'} />
-          </DetailGroup>
-          {fee.error && <InlineError>{errorText(fee.error)}</InlineError>}
-          {coinsError && <InlineError>{coinsError}</InlineError>}
-          {strategy.error && <InlineError>{`Could not read the coin selection strategy: ${errorText(strategy.error)}`}</InlineError>}
-          {frozen.error && <InlineError>{`Could not read the frozen coins: ${errorText(frozen.error)}`}</InlineError>}
-          {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
-          <Button className="w-full" busy={busy} disabled={!valid || !preview.data || coinsError !== null} onClick={send}>
-            Create Transaction
-          </Button>
-          <InlineError>{sendError}</InlineError>
-          {sent && (
-            <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
-              <span>
-                Sent. TXID <span className="font-semibold text-ink">{shortId(sent, 8)}</span>
-              </span>
-              {explorer && (
-                <a href={explorer.tx(sent)} target="_blank" rel="noopener noreferrer" className="text-accent underline">
-                  View transaction
-                </a>
-              )}
-            </div>
-          )}
-        </Card>
-      </div>
-      {payFromOpen && strategy.data && (
-        <PayFromDialog
-          coins={freeCoins}
-          selected={requiredInputs}
-          strategy={strategy.data.value}
-          unit={ticker.symbol}
-          onSelect={(picked) => setCoins(picked.join(','))}
-          onClose={() => setPayFromOpen(false)}
-        />
-      )}
-      {saveAddress !== null && <SaveToBookDialog address={saveAddress} onClose={() => setSaveAddress(null)} />}
-    </>
+  const latestSend = useRef(send);
+  latestSend.current = send;
+  useEffect(() => {
+    if (queued === null) {
+      return;
+    }
+    if (queued !== request || preview.error || coinsError !== null) {
+      setQueued(null);
+    } else if (preview.data) {
+      setQueued(null);
+      void latestSend.current();
+    }
+  }, [queued, request, preview.data, preview.error, coinsError]);
+
+  if (sent) {
+    return <SentPanel sent={sent} amount={coin(sent.sats)} onClose={onClose} />;
+  }
+
+  const back = () => setView({ kind: 'form' });
+  const nameOf = (address: string) => bookEntries.find((e) => e.address === address && e.label !== '')?.label;
+  const amountField = (r: (typeof parsed)[number]) => (
+    <CoinAmountField
+      value={r.amount}
+      onChange={(amount) => {
+        update(r.id, { amount });
+        if (maxId === r.id) {
+          setMaxId(null);
+        }
+      }}
+      ticker={ticker}
+      onMax={() => void setMax(r.id)}
+    />
   );
+  const addressField = (r: (typeof parsed)[number], onBook: () => void) => (
+    <div
+      onFocus={() => setFocused(r.id)}
+      onBlur={() => {
+        setFocused(null);
+        openRequest(r.id, r.address);
+      }}
+    >
+      <FieldRow
+        icon="arrowUp"
+        label="To"
+        placeholder="Address or payment request"
+        value={recipients.find((x) => x.id === r.id)?.address ?? ''}
+        onChange={(text) => setAddress(r.id, text, text.length - r.address.length > 1)}
+        onSubmit={() => openRequest(r.id, r.address)}
+        error={addressError(r)}
+        trailing={
+          r.address === '' ? (
+            <span className="flex shrink-0 items-center gap-1">
+              <PasteLink onPaste={(text) => setAddress(r.id, text, true)} />
+              <FieldButton icon="bookOpen" label="Address Book" onClick={onBook} />
+            </span>
+          ) : undefined
+        }
+      />
+    </div>
+  );
+
+  if (view.kind === 'book') {
+    const done = () => (view.from === 'form' ? back() : setView({ kind: 'recipient', id: view.id }));
+    return (
+      <Panel title="Address Book" onBack={done} onClose={onClose}>
+        {book.error ? (
+          <CardError error={errorText(book.error)} />
+        ) : (
+          bookEntries.length === 0 && <Empty>No addresses saved</Empty>
+        )}
+        {bookEntries.map((entry) => (
+          <Row
+            key={`${entry.id}`}
+            icon="atSign"
+            title={entry.label === '' ? 'No label' : bookLabel(entry)}
+            subtitle={shortAddress(entry.address, 10, 10)}
+            onClick={() => {
+              setAddress(view.id, entry.address);
+              done();
+            }}
+          />
+        ))}
+      </Panel>
+    );
+  }
+
+  if (view.kind === 'save') {
+    return (
+      <SaveToBookPanel
+        address={view.address}
+        onBack={() => setView({ kind: 'recipient', id: view.id })}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (view.kind === 'recipient') {
+    const r = parsed.find((x) => x.id === view.id);
+    if (r) {
+      return (
+        <Panel
+          title="Recipient"
+          onBack={back}
+          onClose={onClose}
+          footer={
+            <>
+              <FormError error={sendError} />
+              <Button label="Done" onClick={back} />
+            </>
+          }
+        >
+          {!single && amountField(r)}
+          {addressField(r, () => setView({ kind: 'book', id: r.id, from: 'recipient' }))}
+          <Row
+            icon="bookOpen"
+            title="Pick from Address Book"
+            onClick={() => setView({ kind: 'book', id: r.id, from: 'recipient' })}
+          />
+          {book.isSuccess && canSaveToBook(book.data, r.address) && (
+            <Row
+              icon="atSign"
+              title="Save to Address Book"
+              onClick={() => setView({ kind: 'save', id: r.id, address: r.address })}
+            />
+          )}
+          {!single && (
+            <Row
+              icon="x"
+              title="Remove Recipient"
+              onClick={() => {
+                remove(r.id);
+                back();
+              }}
+            />
+          )}
+        </Panel>
+      );
+    }
+  }
+
+  if (view.kind === 'fee') {
+    return (
+      <Panel
+        title="Fee"
+        onBack={back}
+        onClose={onClose}
+        footer={
+          <>
+            <FormError error={fee.error ? errorText(fee.error) : null} />
+            <Button label="Done" onClick={back} />
+          </>
+        }
+      >
+        {sendFeeTargets.map((t) => (
+          <ChoiceRow
+            key={t}
+            icon="clock"
+            title={sendFeeTargetLabel(t)}
+            subtitle={t === target && !fee.isPending ? feeRateLabel(fee.rate, ticker.subunitSingular) : undefined}
+            selected={t === target}
+            onClick={() => setTarget(t)}
+          />
+        ))}
+        <ChoiceRow
+          icon="iconPen"
+          title={sendFeeTargetLabel(null)}
+          selected={target === null}
+          onClick={() => {
+            setTarget(null);
+            if (customRate === '') {
+              setCustomRate(`${fee.rate}`);
+            }
+          }}
+        />
+        {target === null && (
+          <AmountField value={customRate} onChange={setCustomRate} unit={`${ticker.subunitSingular}/vB`} />
+        )}
+        {single && (
+          <>
+            <GroupTitle>Who Pays the Fee</GroupTitle>
+            <ChoiceRow
+              icon="plus"
+              title="You"
+              subtitle="Add fee on top of amount"
+              selected={!subtractFee}
+              onClick={() => setSubtractFee(false)}
+            />
+            <ChoiceRow
+              icon="minus"
+              title="The Recipient"
+              subtitle="Take the fee from the amount"
+              selected={subtractFee}
+              onClick={() => setSubtractFee(true)}
+            />
+          </>
+        )}
+      </Panel>
+    );
+  }
+
+  if (view.kind === 'payFrom') {
+    return (
+      <PayFromPanel
+        coins={freeCoins}
+        coinsError={utxos.error ? `Could not read the UTXOs: ${errorText(utxos.error)}` : frozen.error ? errorText(frozen.error) : null}
+        selected={requiredInputs}
+        strategy={strategy.data?.value ?? 0}
+        labelOf={labelOf}
+        sendError={sendError}
+        onSelect={(keys) => setCoins(keys.join(','))}
+        onBack={back}
+        onClose={onClose}
+      />
+    );
+  }
+
+  const shownError =
+    coinsError ??
+    (strategy.error ? `Could not read the coin selection strategy: ${errorText(strategy.error)}` : null) ??
+    (frozen.error ? `Could not read the frozen coins: ${errorText(frozen.error)}` : null) ??
+    (fee.error ? errorText(fee.error) : null) ??
+    (balance.error ? errorText(balance.error) : null) ??
+    parsed.map(amountError).find((e) => e !== null) ??
+    (preview.error ? errorText(preview.error) : null) ??
+    sendError;
+  const knownFee = valid && !preview.error ? feeSats : null;
+
+  return (
+    <Panel
+      title="Send"
+      onClose={onClose}
+      busy={busy}
+      menu={[{ label: 'Clear All', onSelect: clear }]}
+      footer={
+        <>
+          {notificationSats > 0n && <SumRow label="BIP47 Notification" value={approx + coin(notificationSats)} />}
+          <SumRow
+            label="Balance After"
+            value={balanceAfter !== null && knownFee !== null ? coin(balanceAfter) : '—'}
+          />
+          <div className="h-3" />
+          <FormError error={shownError} />
+          <Button
+            label="Send"
+            loading={busy || queued !== null}
+            onClick={() => {
+              const error = formError();
+              if (error !== null) {
+                setSendError(error);
+              } else if (coinsError === null) {
+                setQueued(request);
+              }
+            }}
+          />
+        </>
+      }
+    >
+      {single ? (
+        amountField(parsed[0])
+      ) : (
+        <div className="flex justify-center pt-3 pb-5">
+          <div className="max-w-full truncate text-[40px] leading-[1.25] font-medium">
+            {coin(amountSats)}
+          </div>
+        </div>
+      )}
+      {parsed.map((r) => {
+        const error = addressError(r);
+        if (single && (r.address === '' || error !== null || focused === r.id)) {
+          return <div key={r.id}>{addressField(r, () => setView({ kind: 'book', id: r.id, from: 'form' }))}</div>;
+        }
+        return (
+          <Row
+            key={r.id}
+            icon="arrowUp"
+            title={nameOf(r.address) ?? 'To'}
+            titleClassName={cx(error !== null && 'text-negative')}
+            subtitle={r.address === '' ? 'No address' : shortId(r.address, single ? 10 : 5)}
+            trailing={single ? undefined : <Amount value={coin(r.sats ?? 0n)} />}
+            chevron={!single}
+            onClick={() => setView({ kind: 'recipient', id: r.id })}
+          />
+        );
+      })}
+      <Row
+        icon="coins"
+        title="Pay From"
+        subtitle={
+          coins !== '' && requiredInputs.length === 0
+            ? '-'
+            : requiredInputs.length === 0
+              ? 'Any UTXO'
+              : payFromLabel(requiredInputs, money, '')
+        }
+        onClick={() => setView({ kind: 'payFrom' })}
+      />
+      <Row
+        icon="clock"
+        title="Fee"
+        subtitle={
+          knownFee !== null
+            ? approx + coin(knownFee)
+            : feeChoiceLabel(target, fee.isPending ? null : rate, ticker.subunitSingular)
+        }
+        onClick={() => setView({ kind: 'fee' })}
+      />
+      <Row icon="plus" title="Add Recipient" onClick={addRecipient} />
+    </Panel>
+  );
+}
+
+/** The Paste link of the address field. A failed read shows its message. */
+function PasteLink({ onPaste }: { onPaste: (text: string) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const paste = async () => {
+    setError(null);
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (text) {
+        onPaste(text);
+      }
+    } catch (err) {
+      setError(`Could not paste: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+  return (
+    <span className="flex flex-col items-end">
+      <TextLink label="Paste" onClick={() => void paste()} />
+      {error && (
+        <span role="alert" className="text-[13px] text-negative">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SentPanel({ sent, amount, onClose }: { sent: Sent; amount: string; onClose: () => void }) {
+  return (
+    <Panel title="" onClose={onClose} footer={<Button label="Done" onClick={onClose} />}>
+      <Done
+        title={sent.address === null ? `Sent ${amount} to ${sent.recipients} recipients` : `Sent ${amount} to`}
+        address={sent.address ?? undefined}
+      >
+        <TxidRow txid={sent.txid} />
+      </Done>
+    </Panel>
+  );
+}
+
+/** The Send page: the Send panel in the right column. */
+export function SendPage() {
+  const back = useBack();
+  return <Home panel={<SendPanel onClose={back} />} />;
 }

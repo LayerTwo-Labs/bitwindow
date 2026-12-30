@@ -2,12 +2,33 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { WarningAlert } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
-import { ConfirmDialog, ListMessage, PageHead, Segments, StatusPill } from '@/components/truthcoin-parts';
-import { Button, Card, copyText, cx, DetailGroup, DetailLine, FieldLabel, InlineError, TextInput } from '@/components/ui';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
+import { Field, FieldPair, Fields, Select } from '@/components/modern/field';
+import { ListCard, MenuButton, Panel, ToolPage } from '@/components/modern/page';
+import {
+  BigValue,
+  Button,
+  Card,
+  CardError,
+  Empty,
+  FormError,
+  GroupTitle,
+  IconCircle,
+  Link,
+  Note,
+  PillTabs,
+  RoundButton,
+  Row,
+  SwitchRow,
+  ValueRow,
+} from '@/components/modern/parts';
+import { GreyText, MessageCard, noValue, plural, TradeConfirm } from '@/components/modern/trade';
+import { CoinAmount } from '@/components/modern/unit';
+import { useTruthcoinOpen } from '@/components/truthcoin-parts';
+import { copyText, cx } from '@/components/ui';
 import { shortAddress } from '@/lib/format';
+import { usePhone } from '@/lib/phone';
 import { formatChance, formatCount, type Market, type MarketSummary, parseCount } from '@/lib/truthcoin';
 import {
   balanceJson,
@@ -29,11 +50,63 @@ import {
   readMessage,
 } from '@/lib/truthcoin-channels';
 import { truthcoinKey, useMarketDetails, useMarkets, useTruthcoin, useWalletAddresses } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
-/** A step that asks to confirm, then runs its calls. */
-type Confirm = { title: string; action: string; rows: [string, string][]; warning?: string | null; extra?: ReactNode; run: () => Promise<void> };
+const channelsHelp = 'Trade the shares of one market with one other party. Only the open and the close go on chain.';
+const messagesHelp = 'The two of you pass each step as text, over any chat you trust.';
+const backUpTitle = 'Keep the App Running and Back Up After Each Trade';
+const backUpText = 'Nothing answers a stale close while the node is stopped, and the seed phrase does not hold channel records.';
+const openingText = 'The other party puts shares in, so they sign the opening. Send them the message.';
+const restoredText =
+  'This wallet no longer knows what it signed, so it cannot trade here. Ask the other party for a signed close, or accept their close.';
+const evidenceTitle = 'The Other Party Broke the Rules';
+const evidenceText = 'The wallet holds the proof. The node claims the channel by itself while it runs.';
+const reserveHelp = 'The least each party keeps. A party that cheats loses everything above it.';
+const windowHelp = 'How long a close by one party waits, so the other can answer it.';
+const overpricedText = 'This pays more than the shares can ever be worth.';
+const openChannelHelp = 'This wallet pays the sats and the miner fee. Each side gets its part back at the close.';
+const theirFundsHelp = 'Their sats come from this wallet. Their shares come from them, so they sign first.';
+const closeWindowHelp = 'Keep the app running during that wait, so it can answer a stale close.';
 
-type Outbox = { text: string; hint: string; rows?: [string, string][] };
+const closingTitle = (c: OwnChannel) => (c.postedByMe ? 'You Closed Alone' : 'The Other Party Closed Alone');
+const closingText = (c: OwnChannel) =>
+  c.windowEnd === null ? 'The close waits out its window.' : `It pays out from block ${c.windowEnd}. Keep the app running until then.`;
+
+const short = (address: string) => shortAddress(address, 8, 4);
+const digits = (text: string) => text.replace(/\D/g, '');
+const waits = (status: ChannelStatus) => status === 'opening' || status === 'unconfirmed' || status === 'closing';
+
+/** True while the page has room for a panel beside the list. */
+const roomForPanel = () => window.matchMedia('(min-width: 1100px)').matches;
+
+/** A step that asks to confirm, then runs its calls. back is the panel before it, after the panel once it ran. */
+type Step = {
+  title: string;
+  action: string;
+  rows: [string, string][];
+  note?: string | null;
+  warning?: string | null;
+  run: () => Promise<void>;
+  back: View;
+  after: View;
+};
+
+/** The open panel of the page. */
+type View =
+  | { kind: 'channel'; id: string }
+  | { kind: 'trade'; id: string }
+  | { kind: 'open' }
+  | { kind: 'restore' }
+  | { kind: 'confirm'; step: Step }
+  | null;
+
+type Outbox = { text: string; hint: string; channelId: string };
+
+type Notice = { text: string; error: boolean };
+
+type Trade = { buying: boolean; outcomeIndex: number; shares: string; sats: string; feeOnMe: boolean };
+
+const newTrade: Trade = { buying: true, outcomeIndex: 0, shares: '', sats: '', feeOnMe: true };
 
 function useChannels() {
   const client = useTruthcoin();
@@ -43,75 +116,51 @@ function useChannels() {
   });
 }
 
-const tone = (status: ChannelStatus): 'success' | 'neutral' | 'error' => (status === 'open' ? 'success' : status === 'ended' ? 'neutral' : 'error');
-
-function Note({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-control bg-chip px-3 py-2 text-[13px]">
-      {title && <span className="font-semibold">{title}</span>}
-      <span>{children}</span>
-    </div>
-  );
-}
-
-function Warning({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <WarningAlert>
-      {title && <span className="block font-semibold">{title}</span>}
-      {children}
-    </WarningAlert>
-  );
-}
-
-function Heading({ children }: { children: ReactNode }) {
-  return <h3 className="pt-1 text-[13px] font-semibold">{children}</h3>;
-}
-
-const selectClass = 'h-9 w-full min-w-0 rounded-control border border-line bg-surface px-2 text-[16px] text-ink sm:text-[13px]';
-
-const areaClass =
-  'w-full resize-none rounded-control bg-sunken px-4 py-[10px] font-mono text-[16px] break-all text-ink outline-none placeholder:text-ink-2 focus:outline-2 focus:outline-offset-1 focus:outline-accent/60 sm:text-[13px]';
-
-async function pasteText(): Promise<string | null> {
-  try {
-    return (await navigator.clipboard?.readText())?.trim() ?? null;
-  } catch {
-    return null;
-  }
+async function pasted(): Promise<string> {
+  return (await navigator.clipboard.readText()).trim();
 }
 
 /** Channels: trade the shares of one market with one other party, off chain. */
 export function Channels() {
+  const sats = useMoney().coin;
+  const openPage = useTruthcoinOpen();
   const client = useTruthcoin();
   const queryClient = useQueryClient();
+  const phone = usePhone();
   const channels = useChannels();
   const addresses = useWalletAddresses();
   const markets = useMarkets();
   const list = channels.data ?? [];
   const { details } = useMarketDetails([...new Set(list.flatMap((c) => (c.marketId ? [c.marketId] : [])))]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<View>(null);
+  const [openedOnce, setOpenedOnce] = useState(false);
   const [outbox, setOutbox] = useState<Outbox | null>(null);
   const [inbox, setInbox] = useState('');
+  const [inboxError, setInboxError] = useState<string | null>(null);
   const [openings, setOpenings] = useState<Map<string, OpenedChannel>>(new Map());
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [trade, setTrade] = useState<Trade>(newTrade);
+  const [working, setWorking] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  const selected = list.find((c) => c.channelId === selectedId) ?? list[0] ?? null;
+  if (!openedOnce && list.length > 0) {
+    setOpenedOnce(true);
+    if (roomForPanel()) {
+      setView({ kind: 'channel', id: list[0].channelId });
+    }
+  }
+
   const refresh = () => queryClient.invalidateQueries({ queryKey: truthcoinKey() });
   const addressError = addresses.error ? `Failed to read the wallet addresses: ${errorText(addresses.error)}` : null;
 
-  const marketName = (id: string) =>
-    details.get(id)?.title ?? markets.data?.find((m) => m.marketId === id)?.title ?? `Market ${shortAddress(id, 8, 4)}`;
-  const marketTitle = (c: OwnChannel) => (c.marketId ? marketName(c.marketId) : `Channel ${shortAddress(c.channelId, 8, 4)}`);
+  const marketName = (id: string) => details.get(id)?.title ?? markets.data?.find((m) => m.marketId === id)?.title ?? `Market ${short(id)}`;
+  const marketTitle = (c: OwnChannel) => (c.marketId ? marketName(c.marketId) : `Channel ${short(c.channelId)}`);
   const labels = (c: OwnChannel) => {
     const outcomes = (c.marketId ? details.get(c.marketId)?.outcomes : undefined) ?? [];
     return Array.from({ length: c.mine?.shares.length ?? 0 }, (_, i) => outcomes[i]?.label ?? `Outcome ${i + 1}`);
   };
   const describe = (c: OwnChannel, b: ChannelBalance) => describeBalance(b, labels(c));
-  const send = (message: ChannelMessage, hint: string, rows?: [string, string][]) => setOutbox({ text: encodeMessage(message), hint, rows });
+  const send = (message: ChannelMessage, hint: string) => setOutbox({ text: encodeMessage(message), hint, channelId: message.channelId });
 
   const read = readMessage(inbox, {
     channels: list,
@@ -128,144 +177,164 @@ export function Channels() {
   const closingCount = list.filter((c) => c.status === 'closing').length;
   const mySats = list.filter((c) => c.status === 'open' || c.status === 'closing').reduce((sum, c) => sum + (c.mine?.sats ?? 0), 0);
 
-  const ask = (step: Confirm) => {
+  const showChannel = (id: string) => {
     setActionError(null);
-    setNotice(null);
-    setConfirm({
-      ...step,
-      run: async () => {
-        await step.run();
-        await refresh();
+    setView({ kind: 'channel', id });
+  };
+
+  /** Runs action with the busy flag set. An error lands in actionError. Answers true when it ran. */
+  const attempt = async (action: () => Promise<void>): Promise<boolean> => {
+    setWorking(true);
+    setActionError(null);
+    try {
+      await action();
+      return true;
+    } catch (err) {
+      setActionError(errorText(err));
+      return false;
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const ask = (step: Step) => {
+    setActionError(null);
+    setView({
+      kind: 'confirm',
+      step: {
+        ...step,
+        run: async () => {
+          await step.run();
+          await refresh();
+          setView(step.after);
+        },
       },
     });
   };
 
-  const acceptMessage = () => {
+  const changeInbox = (text: string) => {
+    setInbox(text);
+    setInboxError(null);
+  };
+
+  const execute = async (message: ChannelMessage) => {
+    let done: string | null = null;
+    switch (message.kind) {
+      case 'open': {
+        const proof = await client.channelSignActor({
+          transactionJson: JSON.stringify(messageMap(message, 'transaction')),
+          party: String(message.body.party),
+          balanceJson: JSON.stringify(messageMap(message, 'balance')),
+        });
+        send(
+          { kind: 'openSigned', channelId: message.channelId, body: { authorization: JSON.parse(proof.proofJson) } },
+          'Opening signed. Send it back so they can open the channel.',
+        );
+        break;
+      }
+      case 'openSigned':
+        await client.channelSendOpen({ channelId: message.channelId, proofJson: JSON.stringify(message.body.authorization) });
+        setOpenings((all) => {
+          const next = new Map(all);
+          next.delete(message.channelId);
+          return next;
+        });
+        done = 'Channel opening sent';
+        break;
+      case 'propose': {
+        const channel = channelOf(message, list);
+        await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) });
+        const update = await client.channelSign({ stateJson: JSON.stringify(messageState(message, 'update').raw), signer: channel.party });
+        const lockIn = await client.channelSign({
+          stateJson: JSON.stringify(messageState(message, 'lock_in', false).raw),
+          signer: channel.party,
+        });
+        send(
+          { kind: 'accept', channelId: message.channelId, body: { update: JSON.parse(update.signedJson), lock_in: JSON.parse(lockIn.signedJson) } },
+          'Trade accepted. Send this back, then paste their last message.',
+        );
+        break;
+      }
+      case 'accept': {
+        const channel = channelOf(message, list);
+        await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) });
+        await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) });
+        const lockIn = await client.channelSign({ stateJson: JSON.stringify(messageState(message, 'lock_in').raw), signer: channel.party });
+        send(
+          { kind: 'finish', channelId: message.channelId, body: { lock_in: JSON.parse(lockIn.signedJson) } },
+          'Trade done on your side. Send this last message to finish it for them.',
+        );
+        break;
+      }
+      case 'finish':
+        await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) });
+        done = 'Trade final';
+        break;
+      case 'close': {
+        const channel = channelOf(message, list);
+        await client.channelClose({ channelId: message.channelId, closer: channel.party, stateJson: JSON.stringify(messageMap(message, 'state')) });
+        done = 'Channel closed';
+        break;
+      }
+    }
+    setInbox('');
+    setNotice(done ? { text: done, error: false } : null);
+  };
+
+  const acceptMessage = async () => {
     if (!read || 'error' in read) {
       return;
     }
     const { message, review } = read;
-    ask({
-      title: review.title,
-      action: review.action,
-      rows: review.rows,
-      warning: review.warning,
-      run: async () => {
-        let done: string | null = null;
-        switch (message.kind) {
-          case 'open': {
-            const proof = await client.channelSignActor(
-              {
-                transactionJson: JSON.stringify(messageMap(message, 'transaction')),
-                party: String(message.body.party),
-                balanceJson: JSON.stringify(messageMap(message, 'balance')),
-              },
-            );
-            send(
-              { kind: 'openSigned', channelId: message.channelId, body: { authorization: JSON.parse(proof.proofJson) } },
-              'Opening signed. Send it back so they can open the channel.',
-            );
-            break;
-          }
-          case 'openSigned':
-            await client.channelSendOpen({ channelId: message.channelId, proofJson: JSON.stringify(message.body.authorization) });
-            setOpenings((all) => {
-              const next = new Map(all);
-              next.delete(message.channelId);
-              return next;
-            });
-            done = 'Channel opening sent';
-            break;
-          case 'propose': {
-            const channel = channelOf(message, list);
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) });
-            const update = await client.channelSign(
-              { stateJson: JSON.stringify(messageState(message, 'update').raw), signer: channel.party },
-            );
-            const lockIn = await client.channelSign(
-              { stateJson: JSON.stringify(messageState(message, 'lock_in', false).raw), signer: channel.party },
-            );
-            send(
-              {
-                kind: 'accept',
-                channelId: message.channelId,
-                body: { update: JSON.parse(update.signedJson), lock_in: JSON.parse(lockIn.signedJson) },
-              },
-              'Trade accepted. Send this back, then paste their last message.',
-            );
-            break;
-          }
-          case 'accept': {
-            const channel = channelOf(message, list);
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) });
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) });
-            const lockIn = await client.channelSign(
-              { stateJson: JSON.stringify(messageState(message, 'lock_in').raw), signer: channel.party },
-            );
-            send(
-              { kind: 'finish', channelId: message.channelId, body: { lock_in: JSON.parse(lockIn.signedJson) } },
-              'Trade done on your side. Send this last message to finish it for them.',
-            );
-            break;
-          }
-          case 'finish':
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) });
-            done = 'Trade final';
-            break;
-          case 'close': {
-            const channel = channelOf(message, list);
-            await client.channelClose(
-              { channelId: message.channelId, closer: channel.party, stateJson: JSON.stringify(messageMap(message, 'state')) },
-            );
-            done = 'Channel closed';
-            break;
-          }
-        }
-        setInbox('');
-        setNotice(done);
-      },
-    });
+    if (message.kind === 'openSigned') {
+      ask({ title: 'Open Channel', action: 'Open', rows: review.rows, note: null, run: () => execute(message), back: view, after: view });
+      return;
+    }
+    setWorking(true);
+    setInboxError(null);
+    try {
+      await execute(message);
+      await refresh();
+    } catch (err) {
+      setInboxError(errorText(err));
+    } finally {
+      setWorking(false);
+    }
   };
 
-  const backUp = () =>
-    ask({
-      title: 'Back up records',
-      action: 'Copy',
-      rows: [],
-      extra: <p className="text-[13px] text-ink-2">The wallet copies every channel record as text. Keep it somewhere safe.</p>,
-      run: async () => {
-        const { recordsJson } = await client.channelExport({});
-        await copyText(recordsJson);
-        const count = Array.isArray(JSON.parse(recordsJson)) ? JSON.parse(recordsJson).length : 0;
-        setNotice(`Copied ${count} channel records. Keep them somewhere safe.`);
-      },
-    });
+  const backUp = async () => {
+    try {
+      const { recordsJson } = await client.channelExport({});
+      await copyText(recordsJson);
+      const records: unknown = JSON.parse(recordsJson);
+      setNotice({ text: `Copied ${Array.isArray(records) ? records.length : 0} channel records. Keep them somewhere safe.`, error: false });
+    } catch (err) {
+      setNotice({ text: errorText(err), error: true });
+    }
+  };
+
+  const { copy: copyMessage, copied } = useCopy((message) => setNotice({ text: message, error: true }));
+
+  const copy = async (name: string, text: string) => {
+    try {
+      await copyText(text);
+      setNotice({ text: `${name} copied`, error: false });
+    } catch (err) {
+      setNotice({ text: errorText(err), error: true });
+    }
+  };
 
   const forget = (c: OwnChannel) =>
-    ask({
-      title: 'Forget this opening',
-      action: 'Forget',
-      rows: [['Market', marketTitle(c)]],
-      run: async () => {
-        await client.channelForget({ channelId: c.channelId });
-      },
+    void attempt(async () => {
+      await client.channelForget({ channelId: c.channelId });
+      await refresh();
     });
 
   const closeTogether = (c: OwnChannel) =>
-    ask({
-      title: 'Close together',
-      action: 'Sign',
-      rows: [
-        ['You get', c.mine ? describe(c, c.mine) : '-'],
-        ['They get', c.theirs ? describe(c, c.theirs) : '-'],
-      ],
-      run: async () => {
-        const close = await client.channelSign({ stateJson: JSON.stringify(c.closeState), signer: c.party });
-        send(
-          { kind: 'close', channelId: c.channelId, body: { state: JSON.parse(close.signedJson) } },
-          'Signed close ready. The channel pays out when they accept it.',
-        );
-      },
+    void attempt(async () => {
+      const close = await client.channelSign({ stateJson: JSON.stringify(c.closeState), signer: c.party });
+      send({ kind: 'close', channelId: c.channelId, body: { state: JSON.parse(close.signedJson) } }, 'Signed close ready. The channel pays out when they accept it.');
+      await refresh();
     });
 
   const closeAlone = (c: OwnChannel) => {
@@ -274,18 +343,21 @@ export function Channels() {
       setActionError('The wallet holds no state the other party signed. Ask them to close together.');
       return;
     }
+    const here: View = { kind: 'channel', id: c.channelId };
     ask({
-      title: 'Close alone',
+      title: 'Close Alone',
       action: 'Close',
       rows: [
-        ['You get', c.postableBalances.length === 2 ? describe(c, c.postableBalances[c.myIndex]) : '-'],
-        ['They get', c.postableBalances.length === 2 ? describe(c, c.postableBalances[1 - c.myIndex]) : '-'],
-        ['Pays out after', `${c.window + 6} blocks`],
+        ['You Get', c.postableBalances.length === 2 ? describe(c, c.postableBalances[c.myIndex]) : noValue],
+        ['They Get', c.postableBalances.length === 2 ? describe(c, c.postableBalances[1 - c.myIndex]) : noValue],
+        ['Pays Out After', `${c.window + 6} blocks`],
       ],
       run: async () => {
         await client.channelClose({ channelId: c.channelId, closer: c.party, stateJson: state ? JSON.stringify(state) : undefined });
-        setNotice('Close posted');
+        setNotice({ text: 'Close posted', error: false });
       },
+      back: here,
+      after: here,
     });
   };
 
@@ -295,496 +367,553 @@ export function Channels() {
       setActionError('The node reports no posted state.');
       return;
     }
+    const here: View = { kind: 'channel', id: c.channelId };
     ask({
-      title: 'Accept their close',
+      title: 'Accept Their Close',
       action: 'Accept',
       rows: [
-        ['You get', describe(c, c.pendingBalances[c.myIndex])],
-        ['They get', describe(c, c.pendingBalances[1 - c.myIndex])],
-        ['Posted state', `${number}`],
-        ['Your last state', `${c.stateNumber}`],
+        ['You Get', describe(c, c.pendingBalances[c.myIndex])],
+        ['They Get', describe(c, c.pendingBalances[1 - c.myIndex])],
+        ['Posted State', `${number}`],
+        ['Your Last State', `${c.stateNumber}`],
       ],
-      warning:
-        number < c.stateNumber ? 'They posted an old state. Do not accept it. The node answers with your later state while it runs.' : null,
+      note: null,
+      warning: number < c.stateNumber ? 'They posted an old state. Do not accept it. The node answers with your later state while it runs.' : null,
       run: async () => {
         await client.channelClose({ channelId: c.channelId, closer: c.party, accept: true });
-        setNotice('Channel paid out');
+        setNotice({ text: 'Channel paid out', error: false });
       },
+      back: here,
+      after: here,
     });
   };
 
-  const propose = (c: OwnChannel, trade: Trade) => {
+  const propose = async (c: OwnChannel) => {
     const other = c.otherParty;
-    if (!other) {
+    const shares = parseCount(trade.shares);
+    const paid = parseCount(trade.sats);
+    if (!other || shares <= 0 || trade.sats === '') {
       return;
     }
-    const outcome = labels(c)[trade.outcomeIndex] ?? 'shares';
+    const outcomeIndex = trade.outcomeIndex < labels(c).length ? trade.outcomeIndex : 0;
+    const outcome = labels(c)[outcomeIndex] ?? 'shares';
+    let proposal: { update: unknown; lock_in: unknown } = { update: null, lock_in: null };
+    const built = await attempt(async () => {
+      const response = await client.channelPropose({
+        channelId: c.channelId,
+        party: c.party,
+        tradeJson: JSON.stringify({
+          outcome_index: outcomeIndex,
+          shares: trade.buying ? shares : -shares,
+          sats: trade.buying ? paid : -paid,
+          fee_payer: trade.feeOnMe ? c.party : other,
+        }),
+      });
+      proposal = JSON.parse(response.resultJson);
+    });
+    if (!built) {
+      return;
+    }
+    const update = parseState(proposal.update);
+    const lockIn = proposal.lock_in;
     ask({
-      title: 'Propose trade',
+      title: 'Propose Trade',
       action: 'Propose',
       rows: [
-        ['Trade', `${trade.buying ? 'Buy' : 'Sell'} ${formatCount(trade.shares)} ${outcome}`],
-        [trade.buying ? 'You pay' : 'You receive', `${formatCount(trade.sats)} sats`],
-        ['Price', formatChance(trade.sats / trade.shares)],
+        ['Trade', `${trade.buying ? 'Buy' : 'Sell'} ${formatCount(shares)} ${outcome}`],
+        [trade.buying ? 'You Pay' : 'You Receive', `${formatCount(paid)} sats`],
+        ['Price', formatChance(paid / shares)],
         ['Fee', `${formatCount(c.stepFeeSats * 2)} sats, paid by ${trade.feeOnMe ? 'you' : 'them'}`],
+        ['You Then Hold', describe(c, update.balances[c.myIndex])],
+        ['They Then Hold', describe(c, update.balances[1 - c.myIndex])],
       ],
-      warning: trade.sats > trade.shares ? 'This pays more than the shares can ever be worth.' : null,
+      note: null,
+      warning: paid > shares ? overpricedText : null,
       run: async () => {
-        const proposal = JSON.parse(
-          (
-            await client.channelPropose(
-              {
-                channelId: c.channelId,
-                party: c.party,
-                tradeJson: JSON.stringify({
-                  outcome_index: trade.outcomeIndex,
-                  shares: trade.buying ? trade.shares : -trade.shares,
-                  sats: trade.buying ? trade.sats : -trade.sats,
-                  fee_payer: trade.feeOnMe ? c.party : other,
-                }),
-              },
-            )
-          ).resultJson,
-        );
-        const update = parseState(proposal.update);
         const signed = await client.channelSign({ stateJson: JSON.stringify(update.raw), signer: c.party });
         send(
-          { kind: 'propose', channelId: c.channelId, body: { update: JSON.parse(signed.signedJson), lock_in: proposal.lock_in } },
+          { kind: 'propose', channelId: c.channelId, body: { update: JSON.parse(signed.signedJson), lock_in: lockIn } },
           'Trade offer ready. Send it, then paste their answer below.',
-          [
-            ['You then hold', describe(c, update.balances[c.myIndex])],
-            ['They then hold', describe(c, update.balances[1 - c.myIndex])],
-          ],
         );
-        trade.reset();
+        setTrade((t) => ({ ...t, shares: '', sats: '' }));
       },
+      back: { kind: 'trade', id: c.channelId },
+      after: { kind: 'channel', id: c.channelId },
     });
   };
 
-  const head = (
-    <PageHead
-      title="Channels"
-      subtitle="Trade the shares of one market with one other party. Only the open and the close go on chain."
-      extra={
-        <div className="pt-1">
-          <Button className="h-8 px-3 text-[13px]" onClick={() => setOpening(true)}>
-            Open channel
-          </Button>
-        </div>
-      }
-      stats={[
-        { label: 'Open', value: `${openCount}`, caption: 'channels' },
-        { label: 'Your side', value: `${formatCount(mySats)} sats`, caption: 'sats you hold in channels' },
-        { label: 'Closing', value: `${closingCount}`, caption: 'wait out their window' },
-      ]}
-      menu={[
-        { label: 'Refresh', onSelect: () => void refresh() },
-        { label: 'Back up records', onSelect: backUp },
-        { label: 'Restore records', onSelect: () => setRestoring(true) },
-      ]}
-    />
-  );
+  const find = (id: string) => list.find((c) => c.channelId === id) ?? null;
 
-  let body: ReactNode;
-  if (channels.error) {
-    body = (
-      <Card className="flex flex-col gap-3 p-4">
-        <InlineError>{`Failed to load the channels: ${errorText(channels.error)}`}</InlineError>
-        <Button variant="secondary" className="self-start" onClick={() => void channels.refetch()}>
-          Try again
-        </Button>
-      </Card>
+  let panel: ReactNode = null;
+  if (view?.kind === 'channel') {
+    panel = (
+      <ChannelPanel
+        channel={find(view.id)}
+        title={(c) => marketTitle(c)}
+        describe={describe}
+        outbox={outbox?.channelId === view.id ? outbox.text : null}
+        working={working}
+        error={actionError}
+        onClose={() => setView(null)}
+        copied={copied}
+        onCopy={copyMessage}
+        onCopyAddress={(address) => void copy('Address', address)}
+        onForget={forget}
+        onAcceptPost={acceptPost}
+        onPropose={(c) => {
+          setActionError(null);
+          setView({ kind: 'trade', id: c.channelId });
+        }}
+        onCloseTogether={closeTogether}
+        onCloseAlone={closeAlone}
+      />
     );
-  } else if (list.length === 0) {
-    body = (
-      <Card className="flex flex-col">
-        {channels.isPending ? (
-          <ListMessage message="Channels load" />
-        ) : (
-          <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <p className="text-[15px]">No channel yet</p>
-            <p className="text-[13px] text-ink-2">Open one with a trading partner, or paste the message they sent you.</p>
-            <Button onClick={() => setOpening(true)}>Open channel</Button>
-          </div>
-        )}
-      </Card>
+  } else if (view?.kind === 'trade') {
+    const id = view.id;
+    panel = (
+      <TradePanel
+        channel={find(id)}
+        labels={(c) => labels(c)}
+        trade={trade}
+        onTrade={setTrade}
+        working={working}
+        error={actionError}
+        onBack={() => showChannel(id)}
+        onPropose={(c) => void propose(c)}
+      />
     );
-  } else {
-    body = (
-      <>
-        <Warning title="Keep the app running and back up after each trade">
-          Nothing answers a stale close while the node is stopped, and the seed phrase does not hold channel records.
-        </Warning>
-        {list.map((c) => (
-          <ChannelCard
-            key={c.channelId}
-            channel={c}
-            title={marketTitle(c)}
-            selected={c.channelId === selected?.channelId}
-            describe={(b) => describe(c, b)}
-            onSelect={() => {
-              setSelectedId(c.channelId);
-              setActionError(null);
-            }}
-          />
-        ))}
-      </>
+  } else if (view?.kind === 'open') {
+    panel = (
+      <OpenChannelPanel
+        addresses={addresses.data ?? []}
+        addressError={addressError}
+        markets={(markets.data ?? []).filter((m) => m.state === 'trading')}
+        onClose={() => setView(null)}
+        onOpened={(opened) => {
+          if (opened) {
+            setOpenings((all) => new Map(all).set(opened.message.channelId, opened));
+            send(opened.message, 'The other party puts shares in. Send this for their signature.');
+          } else {
+            setNotice({ text: 'Channel opening sent', error: false });
+          }
+          setView(null);
+        }}
+      />
+    );
+  } else if (view?.kind === 'restore') {
+    panel = (
+      <RestorePanel
+        onClose={() => setView(null)}
+        onRestored={(count) => {
+          setNotice({ text: `Restored ${count} channel records`, error: false });
+          setView(null);
+        }}
+      />
+    );
+  } else if (view?.kind === 'confirm') {
+    const { step } = view;
+    panel = (
+      <TradeConfirm
+        title={step.title}
+        action={step.action}
+        rows={step.rows}
+        note={step.note}
+        warning={step.warning}
+        run={step.run}
+        onBack={() => setView(step.back)}
+      />
     );
   }
 
-  return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {head}
-        {body}
-      </div>
-      <div className="flex w-full flex-col gap-3 lg:w-[400px] lg:shrink-0">
-        <Card className="flex flex-col gap-3 p-4">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-[15px] font-semibold">Messages</h2>
-            <p className="text-[12px] text-ink-2">The two of you pass each step as text, over any chat you trust.</p>
-          </div>
-          {outbox && (
-            <div className="flex flex-col gap-2 rounded-control p-3" style={{ background: 'color-mix(in srgb, var(--color-positive) 10%, transparent)' }}>
-              <span className="text-[13px] font-semibold">{outbox.hint}</span>
-              <span className="line-clamp-2 font-mono text-[12px] break-all text-ink-2">{outbox.text}</span>
-              {outbox.rows && (
-                <DetailGroup>
-                  {outbox.rows.map(([label, value]) => (
-                    <DetailLine key={label} label={label} value={value} />
-                  ))}
-                </DetailGroup>
-              )}
-              <div className="flex gap-2">
-                <Button className="h-8 px-3 text-[13px]" onClick={() => void copyText(outbox.text).then(() => setNotice('Message copied'))}>
-                  Copy message
-                </Button>
-                <Button variant="secondary" className="h-8 px-3 text-[13px]" onClick={() => setOutbox(null)}>
-                  Done
-                </Button>
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col gap-2">
-            <textarea
-              aria-label="Message from the other party"
-              rows={3}
-              placeholder="Paste a message from the other party"
-              autoComplete="off"
-              spellCheck={false}
-              value={inbox}
-              onChange={(e) => setInbox(e.target.value)}
-              className={areaClass}
-            />
-            <Button
-              variant="secondary"
-              className="h-8 self-start px-3 text-[13px]"
-              onClick={() => void pasteText().then((text) => text !== null && setInbox(text))}
-            >
-              Paste
-            </Button>
-          </div>
-          <InlineError>{addressError}</InlineError>
-          <InlineError>{read && 'error' in read ? read.error : null}</InlineError>
-          {read && 'review' in read && (
-            <>
-              <span className="text-[13px] font-semibold">{read.review.title}</span>
-              <DetailGroup>
-                {read.review.rows.map(([label, value]) => (
-                  <DetailLine key={label} label={label} value={value} />
-                ))}
-              </DetailGroup>
-              {read.review.warning && <Warning>{read.review.warning}</Warning>}
-              <Button className="w-full" onClick={acceptMessage}>
-                {read.review.action}
-              </Button>
-            </>
-          )}
-          {notice && (
-            <div role="status" className="text-[13px] text-ink-2">
-              {notice}
-            </div>
-          )}
-        </Card>
-        {selected && (
-          <ChannelPanel
-            key={selected.channelId}
-            channel={selected}
-            title={marketTitle(selected)}
-            labels={labels(selected)}
-            describe={(b) => describe(selected, b)}
-            error={actionError}
-            onForget={() => forget(selected)}
-            onAcceptPost={() => acceptPost(selected)}
-            onPropose={(trade) => propose(selected, trade)}
-            onCloseTogether={() => closeTogether(selected)}
-            onCloseAlone={() => closeAlone(selected)}
+  let channelList: ReactNode;
+  if (channels.error) {
+    channelList = (
+      <MessageCard text={`Failed to load the channels: ${errorText(channels.error)}`} error action="Try Again" onAction={() => void channels.refetch()} />
+    );
+  } else if (list.length === 0 && !channels.isPending) {
+    channelList = (
+      <MessageCard
+        text="No channel yet. Open one with a trading partner, or paste the message they sent you."
+        action="Open Channel"
+        onAction={() => setView({ kind: 'open' })}
+      />
+    );
+  } else {
+    channelList = (
+      <ListCard
+        title="Your Channels"
+        trailing={
+          list.length > 0 && (
+            <span className="shrink-0 text-[14px] text-ink-2">
+              {[`${openCount} open`, ...(closingCount > 0 ? [`${closingCount} closing`] : []), sats(mySats)].join(' · ')}
+            </span>
+          )
+        }
+        loading={list.length === 0 ? 'Channels load' : null}
+        empty=""
+      >
+        {list.map((c) => (
+          <Row
+            key={c.channelId}
+            icon="arrowRightLeft"
+            accent={waits(c.status)}
+            title={marketTitle(c)}
+            titleLines={phone ? 6 : 2}
+            subtitle={[
+              c.status === 'unconfirmed' ? 'Waits for its block' : channelStatusNames[c.status],
+              ...(c.status === 'open' ? [plural(Math.floor((c.stateNumber - 1) / 2), 'trade')] : []),
+              // The word joiner keeps the short address on one line.
+              ...(c.otherParty ? [`with ${short(c.otherParty).replace('…', '…⁠')}`] : []),
+            ].join(' · ')}
+            subtitleLines={phone ? 3 : 2}
+            trailing={c.mine ? <CoinAmount sats={c.mine.sats} /> : undefined}
+            chevron
+            onClick={() => showChannel(c.channelId)}
           />
-        )}
-      </div>
-      {confirm && (
-        <ConfirmDialog title={confirm.title} action={confirm.action} rows={confirm.rows} run={confirm.run} onClose={() => setConfirm(null)}>
-          {confirm.extra}
-          {confirm.warning && <Warning>{confirm.warning}</Warning>}
-        </ConfirmDialog>
-      )}
-      {opening && (
-        <OpenChannelDialog
-          addresses={addresses.data ?? []}
-          addressError={addressError}
-          markets={(markets.data ?? []).filter((m) => m.state === 'trading')}
-          onClose={() => setOpening(false)}
-          onOpened={(opened) => {
-            if (opened) {
-              setOpenings((all) => new Map(all).set(opened.message.channelId, opened));
-              send(opened.message, 'The other party puts shares in. Send this for their signature.');
-            } else {
-              setNotice('Channel opening sent');
-            }
-          }}
-        />
-      )}
-      {restoring && <RestoreDialog onClose={() => setRestoring(false)} onRestored={(n) => setNotice(`Restored ${n} channel records`)} />}
-    </div>
-  );
-}
+        ))}
+      </ListCard>
+    );
+  }
 
-function ChannelCard({
-  channel,
-  title,
-  selected,
-  describe,
-  onSelect,
-}: {
-  channel: OwnChannel;
-  title: string;
-  selected: boolean;
-  describe: (b: ChannelBalance) => string;
-  onSelect: () => void;
-}) {
-  const other = channel.otherParty;
+  const inboxErrors = [addressError, read && 'error' in read ? read.error : null, inboxError].filter((e) => e);
+
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={cx('flex flex-col gap-2.5 rounded-card border bg-surface p-4 text-left', selected ? 'border-accent' : 'border-line')}
+    <ToolPage
+      title="Channels"
+      onBack={() => openPage('more')}
+      actions={
+        <>
+          <RoundButton icon="plus" label="Open Channel" onClick={() => setView({ kind: 'open' })} />
+          <MenuButton
+            icon="menu"
+            label="More Actions"
+            items={[
+              { label: 'Refresh', onSelect: () => void refresh() },
+              { label: 'Back Up Records', onSelect: () => void backUp() },
+              { label: 'Restore Records', onSelect: () => setView({ kind: 'restore' }) },
+            ]}
+          />
+        </>
+      }
+      panel={panel}
     >
-      <div className="flex w-full items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[15px] font-semibold">{title}</span>
-          <span className="text-[12px] text-ink-2">
-            {other === null ? `channel ${shortAddress(channel.channelId, 8, 4)}` : `with ${shortAddress(other, 8, 4)}`}
-          </span>
-        </div>
-        <StatusPill label={channelStatusNames[channel.status]} tone={tone(channel.status)} />
-      </div>
-      {channel.mine && channel.theirs && (
-        <div className="grid w-full grid-cols-2 gap-3">
-          <Side label="You" text={describe(channel.mine)} />
-          <Side label="Them" text={describe(channel.theirs)} />
-        </div>
-      )}
-    </button>
+      {channelList}
+      <Card title="Other Party">
+        <GreyText>{messagesHelp}</GreyText>
+        {outbox && (
+          <div className="flex items-center gap-3 pb-2">
+            <div className="min-w-0 flex-1">
+              <Row
+                icon={copyIcon(copied === outbox.text)}
+                accent
+                title={copyLabel(copied === outbox.text, outbox.hint)}
+                titleLines={3}
+                subtitle={outbox.text}
+                trailing={null}
+                onClick={() => copyMessage(outbox.text)}
+              />
+            </div>
+            <Link label="Done" onClick={() => setOutbox(null)} />
+          </div>
+        )}
+        <PasteField
+          value={inbox}
+          onChange={changeInbox}
+          placeholder="Paste a message from the other party"
+          lines={3}
+          error={inboxErrors.length > 0 ? inboxErrors.join('\n') : null}
+        />
+        {read && 'review' in read && (
+          <div className="flex flex-col pt-4">
+            <p className="line-clamp-3 text-[16px] leading-[1.25] font-medium">{read.review.title}</p>
+            {read.review.rows.map(([label, value]) => (
+              <ValueRow key={label} label={label} value={value} />
+            ))}
+            <FormError error={read.review.warning} />
+            <div className="pt-2">
+              <Button label={read.review.action} loading={working} onClick={() => void acceptMessage()} />
+            </div>
+          </div>
+        )}
+        {notice &&
+          (notice.error ? (
+            <CardError error={notice.text} />
+          ) : (
+            <p role="status" className="pt-2 text-[14px] leading-[1.25] text-ink-2">
+              {notice.text}
+            </p>
+          ))}
+        {list.length > 0 && (
+          <div className="flex items-center gap-3 pt-4">
+            <IconCircle icon="shield" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="line-clamp-3 text-[16px] leading-[1.25]">{backUpTitle}</span>
+              <span className="line-clamp-5 text-[14px] leading-[1.25] text-ink-2">{backUpText}</span>
+            </div>
+          </div>
+        )}
+      </Card>
+    </ToolPage>
   );
 }
 
-function Side({ label, text }: { label: string; text: string }) {
+/** A Field with a Paste link at its end. A failed paste shows under the field. */
+function PasteField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  lines,
+  error,
+}: {
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  lines?: number;
+  error?: string | null;
+}) {
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  const paste = async () => {
+    setPasteError(null);
+    try {
+      onChange(await pasted());
+    } catch (err) {
+      setPasteError(`Could not paste: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-[12px] text-ink-2">{label}</span>
-      <span className="text-[13px]">{text}</span>
-    </div>
+    <Field
+      label={label}
+      value={value}
+      onChange={(text) => {
+        setPasteError(null);
+        onChange(text);
+      }}
+      placeholder={placeholder}
+      lines={lines}
+      error={error ?? pasteError}
+      trailing={<Link label="Paste" onClick={() => void paste()} />}
+    />
   );
 }
 
-type Trade = { buying: boolean; outcomeIndex: number; shares: number; sats: number; feeOnMe: boolean; reset: () => void };
-
+/** One channel: its terms, a trade, and the ways out. */
 function ChannelPanel({
   channel,
   title,
-  labels,
   describe,
+  outbox,
+  working,
   error,
+  copied,
+  onClose,
+  onCopy,
+  onCopyAddress,
   onForget,
   onAcceptPost,
   onPropose,
   onCloseTogether,
   onCloseAlone,
 }: {
-  channel: OwnChannel;
-  title: string;
-  labels: string[];
-  describe: (b: ChannelBalance) => string;
+  channel: OwnChannel | null;
+  title: (c: OwnChannel) => string;
+  describe: (c: OwnChannel, b: ChannelBalance) => string;
+  /** The message to send for this channel, or null. */
+  outbox: string | null;
+  working: boolean;
   error: string | null;
-  onForget: () => void;
-  onAcceptPost: () => void;
-  onPropose: (trade: Trade) => void;
-  onCloseTogether: () => void;
-  onCloseAlone: () => void;
+  /** The text of the last copy, for copiedMs after it. */
+  copied: string | null;
+  onClose: () => void;
+  onCopy: (text: string) => void;
+  onCopyAddress: (address: string) => void;
+  onForget: (c: OwnChannel) => void;
+  onAcceptPost: (c: OwnChannel) => void;
+  onPropose: (c: OwnChannel) => void;
+  onCloseTogether: (c: OwnChannel) => void;
+  onCloseAlone: (c: OwnChannel) => void;
 }) {
-  const other = channel.otherParty;
-  const status = channel.status;
+  const sats = useMoney().coin;
+  if (!channel) {
+    return (
+      <Panel title="Channel" onClose={onClose}>
+        <Empty>This wallet has no record of that channel.</Empty>
+      </Panel>
+    );
+  }
+  const { mine, theirs, otherParty: other, status } = channel;
+  const shares = mine ? describe(channel, mine).split(' · ').slice(1) : [];
+  const states: [string | null, string][] = [
+    ...(status === 'opening' ? [[null, openingText] as [null, string]] : []),
+    ...(status === 'unconfirmed' ? [[null, 'The opening waits for its block.'] as [null, string]] : []),
+    ...(channel.restored ? [['Restored Record', restoredText] as [string, string]] : []),
+    ...(channel.hasEvidence ? [[evidenceTitle, evidenceText] as [string, string]] : []),
+    ...(status === 'closing' ? [[closingTitle(channel), closingText(channel)] as [string, string]] : []),
+  ];
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
-        {other && <p className="text-[12px] text-ink-2">{`Channel with ${shortAddress(other, 8, 4)}`}</p>}
-      </div>
-      <InlineError>{error}</InlineError>
-      <DetailGroup>
-        <DetailLine label="Status" value={channelStatusNames[status]} />
-        {channel.mine && <DetailLine label="You hold" value={describe(channel.mine)} />}
-        {channel.theirs && <DetailLine label="They hold" value={describe(channel.theirs)} />}
-        {channel.marketId !== null && status !== 'opening' && status !== 'unconfirmed' && (
+    <Panel
+      title="Channel"
+      onClose={onClose}
+      busy={working}
+      footer={
+        (error || status === 'opening' || status === 'closing' || channel.canSign) && (
           <>
-            <DetailLine label="Trades so far" value={`${Math.floor((channel.stateNumber - 1) / 2)}`} />
-            <DetailLine
-              label="Reserve each"
-              value={`${formatCount(channel.reserveSats)} sats`}
-              title="The least each party keeps. A party that cheats loses everything above it."
-            />
-            <DetailLine label="Fee per trade" value={`${formatCount(channel.stepFeeSats * 2)} sats`} />
-            <DetailLine
-              label="Close window"
-              value={`${channel.window} blocks`}
-              title="How long a close by one party waits, so the other can answer it."
-            />
+            <FormError error={error} />
+            {status === 'opening' && <Button label="Forget This Opening" secondary loading={working} onClick={() => onForget(channel)} />}
+            {status === 'closing' && !channel.postedByMe && !channel.hasEvidence && (
+              <Button label="Accept and Pay Out Now" loading={working} onClick={() => onAcceptPost(channel)} />
+            )}
+            {channel.canSign && <Button label="Propose Trade" loading={working} onClick={() => onPropose(channel)} />}
           </>
-        )}
-      </DetailGroup>
-      {status === 'opening' && (
+        )
+      }
+    >
+      {mine && <BigValue value={sats(mine.sats)} detail={['You hold', ...shares].join(' · ')} />}
+      <ValueRow label="Market" value={title(channel)} />
+      {other && <ValueRow label="Other Party" value={short(other)} onClick={() => onCopyAddress(other)} />}
+      <ValueRow label="Status" value={channelStatusNames[status]} />
+      {theirs && <ValueRow label="They Hold" value={describe(channel, theirs)} />}
+      {channel.marketId !== null && status !== 'opening' && status !== 'unconfirmed' && (
         <>
-          <Note>The other party puts shares in, so they sign the opening. Send them the message.</Note>
-          <Button variant="secondary" className="w-full" onClick={onForget}>
-            Forget this opening
-          </Button>
+          <ValueRow label="Trades So Far" value={`${Math.floor((channel.stateNumber - 1) / 2)}`} />
+          <div title={reserveHelp}>
+            <ValueRow label="Reserve Each" value={sats(channel.reserveSats)} />
+          </div>
+          <ValueRow label="Fee per Trade" value={sats(channel.stepFeeSats * 2)} />
+          <div title={windowHelp}>
+            <ValueRow label="Close Window" value={`${channel.window} blocks`} />
+          </div>
         </>
       )}
-      {status === 'unconfirmed' && <Note>The opening waits for its block.</Note>}
-      {channel.restored && (
-        <Note title="Restored record">
-          This wallet no longer knows what it signed, so it cannot trade here. Ask the other party for a signed close, or accept their close.
-        </Note>
-      )}
-      {channel.hasEvidence && (
-        <Warning title="The other party broke the rules">The wallet holds the proof. The node claims the channel by itself while it runs.</Warning>
-      )}
-      {status === 'closing' && (
-        <>
-          <Note title={channel.postedByMe ? 'You closed alone' : 'The other party closed alone'}>
-            {channel.windowEnd === null
-              ? 'The close waits out its window.'
-              : `It pays out from block ${channel.windowEnd}. Keep the app running until then.`}
-          </Note>
-          {!channel.postedByMe && !channel.hasEvidence && (
-            <Button className="w-full" onClick={onAcceptPost}>
-              Accept and pay out now
-            </Button>
+      {states.map(([heading, text]) => (
+        <div key={text} className="flex flex-col pt-3">
+          {heading && (
+            <span className={cx('line-clamp-3 text-[16px] leading-[1.25] font-medium', heading === evidenceTitle && 'text-negative')}>{heading}</span>
           )}
-        </>
+          <span className="line-clamp-6 text-[14px] leading-[1.25]">{text}</span>
+        </div>
+      ))}
+      {(channel.canSign || outbox !== null) && <GroupTitle>Other Actions</GroupTitle>}
+      {outbox !== null && (
+        <Row
+          icon={copyIcon(copied === outbox)}
+          accent
+          title={copyLabel(copied === outbox, 'Copy Message')}
+          subtitle="Send it to the other party"
+          onClick={() => onCopy(outbox)}
+        />
       )}
       {channel.canSign && (
         <>
-          <TradeForm channel={channel} labels={labels} onPropose={onPropose} />
-          <Heading>Close</Heading>
-          <Button variant="secondary" className="w-full" onClick={onCloseTogether}>
-            Close together
-          </Button>
-          <Button variant="secondary" className="w-full" onClick={onCloseAlone}>
-            Close alone
-          </Button>
-          <p className="text-[12px] text-ink-2">{`Together pays out at once: you sign, they put it on chain. Alone waits ${channel.window} blocks.`}</p>
+          <Row icon="check" title="Close Together" subtitle="Pays out at once: you sign, they send it" onClick={() => onCloseTogether(channel)} />
+          <Row icon="x" title="Close Alone" subtitle={`Pays out after ${channel.window} blocks`} onClick={() => onCloseAlone(channel)} />
         </>
       )}
-    </Card>
+    </Panel>
   );
 }
 
-function TradeForm({ channel, labels, onPropose }: { channel: OwnChannel; labels: string[]; onPropose: (trade: Trade) => void }) {
-  const [buying, setBuying] = useState(true);
-  const [outcomeIndex, setOutcomeIndex] = useState(0);
-  const [feeOnMe, setFeeOnMe] = useState(true);
-  const [sharesText, setSharesText] = useState('');
-  const [satsText, setSatsText] = useState('');
-  const shares = parseCount(sharesText);
-  const sats = parseCount(satsText);
-  const canPropose = shares > 0 && /^\d+$/.test(satsText.trim());
-  const index = outcomeIndex < labels.length ? outcomeIndex : 0;
+/** A trade with the other party: shares for sats, at a price that both agree on. */
+function TradePanel({
+  channel,
+  labels,
+  trade,
+  onTrade,
+  working,
+  error,
+  onBack,
+  onPropose,
+}: {
+  channel: OwnChannel | null;
+  labels: (c: OwnChannel) => string[];
+  trade: Trade;
+  onTrade: (trade: Trade) => void;
+  working: boolean;
+  error: string | null;
+  onBack: () => void;
+  onPropose: (c: OwnChannel) => void;
+}) {
+  if (!channel?.canSign) {
+    return (
+      <Panel title="Trade" onClose={null} onBack={onBack}>
+        <Empty>This channel cannot trade now.</Empty>
+      </Panel>
+    );
+  }
+  const outcomes = labels(channel);
+  const shares = parseCount(trade.shares);
+  const paid = parseCount(trade.sats);
+  const canPropose = shares > 0 && trade.sats !== '';
   return (
-    <>
-      <Heading>Trade</Heading>
-      <Segments
-        label="Trade side"
-        expand
-        value={buying ? 'buy' : 'sell'}
-        onChange={(v) => setBuying(v === 'buy')}
-        items={[
-          { value: 'buy', label: 'Buy shares' },
-          { value: 'sell', label: 'Sell shares' },
+    <Panel
+      title="Trade"
+      onClose={null}
+      onBack={onBack}
+      busy={working}
+      footer={
+        <>
+          <FormError error={error} />
+          <FormError error={canPropose && paid > shares ? overpricedText : null} />
+          <Note>A share pays 1 sat if it wins.</Note>
+          <div className="pt-2">
+            <Button label="Propose Trade" loading={working} onClick={canPropose ? () => onPropose(channel) : null} />
+          </div>
+        </>
+      }
+    >
+      <PillTabs
+        tabs={[
+          { id: 'buy', label: 'Buy Shares' },
+          { id: 'sell', label: 'Sell Shares' },
         ]}
+        selected={trade.buying ? 'buy' : 'sell'}
+        onChange={(id) => onTrade({ ...trade, buying: id === 'buy' })}
       />
-      <select aria-label="Outcome" value={index} onChange={(e) => setOutcomeIndex(Number(e.target.value))} className={selectClass}>
-        {labels.map((label, i) => (
-          <option key={label} value={i}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <FieldLabel htmlFor={`shares-${channel.channelId}`}>Shares</FieldLabel>
-          <TextInput id={`shares-${channel.channelId}`} inputMode="numeric" placeholder="100" value={sharesText} onChange={(e) => setSharesText(e.target.value)} />
-        </div>
-        <div>
-          <FieldLabel htmlFor={`sats-${channel.channelId}`}>{buying ? 'You pay (sats)' : 'You receive (sats)'}</FieldLabel>
-          <TextInput id={`sats-${channel.channelId}`} inputMode="numeric" placeholder="62" value={satsText} onChange={(e) => setSatsText(e.target.value)} />
-        </div>
+      <div className="pt-4">
+        <Fields>
+          <Select
+            label="Outcome"
+            options={outcomes.map((label, i) => ({ value: i, label }))}
+            selected={trade.outcomeIndex < outcomes.length ? trade.outcomeIndex : 0}
+            onChange={(i) => onTrade({ ...trade, outcomeIndex: i })}
+          />
+          <FieldPair>
+            <Field label="Shares" placeholder="100" inputMode="numeric" value={trade.shares} onChange={(v) => onTrade({ ...trade, shares: digits(v) })} />
+            <Field
+              label={trade.buying ? 'You Pay (sats)' : 'You Receive (sats)'}
+              placeholder="62"
+              inputMode="numeric"
+              value={trade.sats}
+              onChange={(v) => onTrade({ ...trade, sats: digits(v) })}
+            />
+          </FieldPair>
+          <Select
+            label="Fee"
+            options={[
+              { value: 'me', label: 'I Pay the Fee' },
+              { value: 'them', label: 'They Pay the Fee' },
+            ]}
+            selected={trade.feeOnMe ? 'me' : 'them'}
+            onChange={(v) => onTrade({ ...trade, feeOnMe: v === 'me' })}
+          />
+        </Fields>
       </div>
-      <Segments
-        label="Fee payer"
-        expand
-        value={feeOnMe ? 'me' : 'them'}
-        onChange={(v) => setFeeOnMe(v === 'me')}
-        items={[
-          { value: 'me', label: 'I pay the fee' },
-          { value: 'them', label: 'They pay the fee' },
-        ]}
-      />
-      {canPropose && <p className="text-[12px] text-ink-2">{`A share pays 1 sat if it wins. You price it at ${formatChance(sats / shares)}.`}</p>}
-      {canPropose && sats > shares && <Warning>This pays more than the shares can ever be worth.</Warning>}
-      <Button
-        className="w-full"
-        disabled={!canPropose}
-        onClick={() =>
-          onPropose({
-            buying,
-            outcomeIndex: index,
-            shares,
-            sats,
-            feeOnMe,
-            reset: () => {
-              setSharesText('');
-              setSatsText('');
-            },
-          })
-        }
-      >
-        Propose trade
-      </Button>
-    </>
+      <div className="pt-2">
+        <ValueRow label="Price" value={canPropose ? formatChance(paid / shares) : noValue} />
+      </div>
+    </Panel>
   );
 }
 
+/** A sats field, and one share field for each outcome. */
 function Amounts({
-  id,
-  sats,
+  sats: satsText,
   onSats,
   shares,
   onShares,
   labels,
 }: {
-  id: string;
   sats: string;
   onSats: (text: string) => void;
   shares: string[];
@@ -792,35 +921,27 @@ function Amounts({
   labels: string[];
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div>
-        <FieldLabel htmlFor={`${id}-sats`}>Sats</FieldLabel>
-        <TextInput id={`${id}-sats`} inputMode="numeric" placeholder="0" value={sats} onChange={(e) => onSats(e.target.value)} />
-      </div>
-      {labels.length === 0 ? (
-        <p className="text-[12px] text-ink-2">Pick a market to add shares.</p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {labels.map((label, i) => (
-            <div key={label} className="w-[150px]">
-              <FieldLabel htmlFor={`${id}-shares-${i}`}>{`${label} shares`}</FieldLabel>
-              <TextInput
-                id={`${id}-shares-${i}`}
-                inputMode="numeric"
-                placeholder="0"
-                value={shares[i] ?? ''}
-                onChange={(e) => onShares(i, e.target.value)}
-              />
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col pt-1">
+      <Fields>
+        <Field label="Sats" placeholder="0" inputMode="numeric" value={satsText} onChange={(v) => onSats(digits(v))} />
+        {labels.map((label, i) => (
+          <Field
+            key={label}
+            label={`${label} Shares`}
+            placeholder="0"
+            inputMode="numeric"
+            value={shares[i] ?? ''}
+            onChange={(v) => onShares(i, digits(v))}
+          />
+        ))}
+      </Fields>
+      {labels.length === 0 && <GreyText>Pick a market to add shares.</GreyText>}
     </div>
   );
 }
 
-/** Builds the opening of a channel, paid by this wallet. */
-function OpenChannelDialog({
+/** Opens a channel on one market, paid by this wallet. */
+function OpenChannelPanel({
   addresses,
   addressError,
   markets,
@@ -835,7 +956,7 @@ function OpenChannelDialog({
 }) {
   const client = useTruthcoin();
   const queryClient = useQueryClient();
-  const [marketId, setMarketId] = useState('');
+  const [marketId, setMarketId] = useState<string | null>(null);
   const [party, setParty] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [mySats, setMySats] = useState('');
@@ -846,7 +967,7 @@ function OpenChannelDialog({
   const [window, setWindow] = useState(144);
   const [confirming, setConfirming] = useState(false);
   const { details } = useMarketDetails(marketId ? [marketId] : []);
-  const market: Market | undefined = details.get(marketId);
+  const market: Market | undefined = marketId ? details.get(marketId) : undefined;
   const labels = (market?.outcomes ?? []).map((o) => o.label);
   const from = party !== null && addresses.includes(party) ? party : (addresses[0] ?? null);
   const to = other.trim();
@@ -856,8 +977,8 @@ function OpenChannelDialog({
     sats: theyAdd ? parseCount(theirSats) : 0,
     shares: theyAdd ? shareCounts(theirShares) : labels.map(() => 0),
   };
-  const funded = parseCount(mySats) + parseCount(theirSats) > 0 || [...shareCounts(myShares), ...shareCounts(theirShares)].some((n) => n > 0);
-  const valid = marketId !== '' && from !== null && to !== '' && labels.length > 0 && funded;
+  const funded = mine.sats + theirs.sats > 0 || [...mine.shares, ...theirs.shares].some((n) => n > 0);
+  const valid = marketId !== null && from !== null && to !== '' && labels.length > 0 && funded;
   const setAt = (set: (f: (all: string[]) => string[]) => void) => (index: number, text: string) =>
     set((all) => {
       const next = [...all];
@@ -865,33 +986,32 @@ function OpenChannelDialog({
       return next;
     });
 
-  if (confirming && from !== null) {
+  if (confirming && marketId !== null && from !== null) {
     return (
-      <ConfirmDialog
-        title="Open channel"
+      <TradeConfirm
+        title="Open Channel"
         action="Open"
         rows={[
-          ['Market', market?.title ?? shortAddress(marketId, 8, 4)],
-          ['Other party', shortAddress(to, 8, 4)],
-          ['Close window', `${window} blocks`],
+          ['Market', market?.title ?? short(marketId)],
+          ['Other Party', short(to)],
+          ['Close Window', `${window} blocks`],
           ...openingRows([mine, theirs], labels),
         ]}
-        onClose={() => setConfirming(false)}
+        onBack={() => setConfirming(false)}
         run={async () => {
           const response = JSON.parse(
             (
-              await client.channelOpen(
-                {
-                  marketId,
-                  parties: [from, to],
-                  openingJson: JSON.stringify([balanceJson(mine), balanceJson(theirs)]),
-                  window,
-                  feeRate: BigInt(channelFeeRate),
-                },
-              )
+              await client.channelOpen({
+                marketId,
+                parties: [from, to],
+                openingJson: JSON.stringify([balanceJson(mine), balanceJson(theirs)]),
+                window,
+                feeRate: BigInt(channelFeeRate),
+              })
             ).resultJson,
           );
           const id = String(response.channel_id);
+          await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
           onOpened(
             response.txid
               ? null
@@ -901,155 +1021,122 @@ function OpenChannelDialog({
                   opening: [mine, theirs],
                 },
           );
-          await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
-          onClose();
         }}
       />
     );
   }
 
   return (
-    <Dialog
-      title="Open channel"
-      subtitle="This wallet pays the sats and the miner fee. Each side gets its part back at the close."
+    <Panel
+      title="Open Channel"
       onClose={onClose}
-      onSubmit={() => valid && setConfirming(true)}
-      className="w-[520px]"
+      footer={
+        <>
+          <FormError error={addressError} />
+          <Note>{openChannelHelp}</Note>
+          <div className="pt-2">
+            <Button label="Open Channel" onClick={valid ? () => setConfirming(true) : null} />
+          </div>
+        </>
+      }
     >
-      <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-        <InlineError>{addressError}</InlineError>
-        <div>
-          <FieldLabel htmlFor="channel-market">Market</FieldLabel>
-          <select
-            id="channel-market"
-            value={marketId}
-            onChange={(e) => {
-              setMarketId(e.target.value);
+      <GreyText>{channelsHelp}</GreyText>
+      <div className="pt-2">
+        <Fields>
+          <Select
+            label="Market"
+            placeholder="Pick a live market"
+            options={markets.map((m) => ({ value: m.marketId, label: m.title }))}
+            selected={marketId}
+            onChange={(id) => {
+              setMarketId(id);
               setMyShares([]);
               setTheirShares([]);
             }}
-            className={selectClass}
-          >
-            <option value="">Pick a live market</option>
-            {markets.map((m) => (
-              <option key={m.marketId} value={m.marketId}>
-                {m.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        {addresses.length > 1 && (
-          <div>
-            <FieldLabel htmlFor="channel-party">Your address</FieldLabel>
-            <select id="channel-party" value={from ?? ''} onChange={(e) => setParty(e.target.value)} className={cx(selectClass, 'font-mono')}>
-              {addresses.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <div>
-          <FieldLabel htmlFor="channel-other">Other party</FieldLabel>
-          <TextInput
-            id="channel-other"
-            placeholder="Their Truthcoin address"
-            className="font-mono"
-            value={other}
-            onChange={(e) => setOther(e.target.value)}
-            trailing={
-              <button
-                type="button"
-                className="text-[12px] font-semibold hover:text-accent"
-                onClick={() => void pasteText().then((text) => text !== null && setOther(text))}
-              >
-                PASTE
-              </button>
-            }
           />
-        </div>
-        <Heading>You put in</Heading>
-        <Amounts id="channel-mine" sats={mySats} onSats={setMySats} shares={myShares} onShares={setAt(setMyShares)} labels={labels} />
-        <Segments
-          label="Funding"
-          expand
-          value={theyAdd ? 'both' : 'me'}
-          onChange={(v) => setTheyAdd(v === 'both')}
-          items={[
-            { value: 'me', label: 'Only I fund it' },
-            { value: 'both', label: 'They start with funds too' },
-          ]}
-        />
-        {theyAdd && (
-          <>
-            <Heading>They start with</Heading>
-            <Amounts id="channel-theirs" sats={theirSats} onSats={setTheirSats} shares={theirShares} onShares={setAt(setTheirShares)} labels={labels} />
-            <p className="text-[12px] text-ink-2">Their sats come from this wallet. Their shares come from them, so they sign first.</p>
-          </>
-        )}
-        <span className="text-[12px] text-ink-2">Wait after a close by one party</span>
-        <Segments
-          label="Close window"
-          expand
-          value={window}
-          onChange={setWindow}
-          items={[
+          {addresses.length > 1 && (
+            <Select label="Your Address" options={addresses.map((a) => ({ value: a, label: short(a) }))} selected={from} onChange={setParty} />
+          )}
+          <PasteField label="Other Party" placeholder="Their Truthcoin address" value={other} onChange={setOther} />
+        </Fields>
+      </div>
+      <GroupTitle>You Put In</GroupTitle>
+      <Amounts sats={mySats} onSats={setMySats} shares={myShares} onShares={setAt(setMyShares)} labels={labels} />
+      <div className="pt-4">
+        <SwitchRow icon="coins" title="They Start with Funds Too" value={theyAdd} onChange={setTheyAdd} />
+      </div>
+      {theyAdd && (
+        <>
+          <GroupTitle>They Start With</GroupTitle>
+          <Amounts sats={theirSats} onSats={setTheirSats} shares={theirShares} onShares={setAt(setTheirShares)} labels={labels} />
+          <GreyText>{theirFundsHelp}</GreyText>
+        </>
+      )}
+      <div className="pt-2">
+        <Select
+          label="Wait After a Close by One Party"
+          options={[
             { value: 36, label: '36 blocks' },
             { value: 144, label: '144 blocks' },
             { value: 1008, label: '1,008 blocks' },
           ]}
+          selected={window}
+          onChange={setWindow}
         />
-        <p className="text-[12px] text-ink-2">Keep the app running during that wait, so it can answer a stale close.</p>
       </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!valid}>
-          Open channel
-        </Button>
-      </div>
-    </Dialog>
+      <GreyText>{closeWindowHelp}</GreyText>
+    </Panel>
   );
 }
 
+/** The records of a backup text, or null when the text is no backup. */
+function backupRecords(text: string): unknown[] | null {
+  try {
+    const records: unknown = JSON.parse(text);
+    return Array.isArray(records) ? records : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Restores channel records from a pasted backup. */
-function RestoreDialog({ onClose, onRestored }: { onClose: () => void; onRestored: (count: number) => void }) {
+function RestorePanel({ onClose, onRestored }: { onClose: () => void; onRestored: (count: number) => void }) {
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const restore = async () => {
+    const records = backupRecords(text);
+    if (!records) {
+      setError('Copy the backup text first, then restore.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const { imported } = await client.channelImport({ recordsJson: JSON.stringify(records) });
+      await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+      onRestored(Number(imported));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <ConfirmDialog
-      title="Restore records"
-      action="Restore"
-      rows={[]}
+    <Panel
+      title="Restore Records"
       onClose={onClose}
-      run={async () => {
-        let records: unknown;
-        try {
-          records = JSON.parse(text);
-        } catch {
-          records = null;
-        }
-        if (!Array.isArray(records)) {
-          throw new Error('Copy the backup text first, then restore.');
-        }
-        const { imported } = await client.channelImport({ recordsJson: JSON.stringify(records) });
-        onRestored(Number(imported));
-        await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
-      }}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Restore Records" loading={busy} onClick={text.trim() ? () => void restore() : null} />
+        </>
+      }
     >
-      <textarea
-        aria-label="Channel backup"
-        rows={4}
-        placeholder="Paste the backup text"
-        autoComplete="off"
-        spellCheck={false}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className={areaClass}
-      />
-    </ConfirmDialog>
+      <PasteField placeholder="Paste the backup text" lines={4} value={text} onChange={setText} />
+    </Panel>
   );
 }

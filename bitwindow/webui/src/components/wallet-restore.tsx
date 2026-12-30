@@ -2,25 +2,23 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { FileArrowUpIcon, LockIcon, WalletIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { useMoney } from '@/components/news-parts';
+import { PasswordField } from '@/components/modern/field';
+import { BulletLines } from '@/components/modern/lines';
+import { Button, CardError, ChoiceRow, Empty, GroupTitle, SkeletonRows } from '@/components/modern/parts';
+import { ProgressStep } from '@/components/modern/progress-step';
+import { Step } from '@/components/modern/step';
 import { useSettingsPage } from '@/components/settings';
-import { StepPage, StepRow } from '@/components/settings-ui';
-import { Button, FieldLabel, InlineError, TextInput, cx } from '@/components/ui';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type WalletBackup, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 import {
   applyStatus,
   backendPlan,
-  backupBalance,
   backupFileTypes,
   backupLabel,
-  balanceBreakdown,
+  backupLine,
   emptyProgress,
   endStep,
   failStep,
@@ -34,10 +32,10 @@ import {
 
 type PickedBackup = { name: string; bytes: Uint8Array };
 
-type PasswordAsk = { name: string; error: string | null; answer: (password: string | null) => void };
+type PasswordAsk = { id: number; name: string; error: string | null; answer: (password: string | null) => void };
 
 /** Asks for the password of an encrypted backup. */
-function BackupPasswordDialog({ ask }: { ask: PasswordAsk }) {
+function BackupPasswordStep({ ask }: { ask: PasswordAsk }) {
   const [password, setPassword] = useState('');
   const submit = () => {
     if (password !== '') {
@@ -45,86 +43,51 @@ function BackupPasswordDialog({ ask }: { ask: PasswordAsk }) {
     }
   };
   return (
-    <Dialog title="Encrypted wallet backup" onClose={() => ask.answer(null)} onSubmit={submit} className="w-[400px]">
-      <p className="text-[13px] break-words text-ink-2">{ask.name}</p>
-      <div>
-        <FieldLabel htmlFor="backup-password">Password</FieldLabel>
-        <TextInput
-          id="backup-password"
-          type="password"
-          placeholder="Enter backup password"
-          autoFocus
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </div>
-      <InlineError>{ask.error}</InlineError>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={() => ask.answer(null)}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={password === ''}>
-          Restore
-        </Button>
-      </div>
-    </Dialog>
+    <Step
+      title="Encrypted Wallet Backup"
+      text={ask.name}
+      onBack={() => ask.answer(null)}
+      buttons={<Button label="Restore" onClick={password === '' ? null : submit} />}
+    >
+      <PasswordField
+        value={password}
+        onChange={setPassword}
+        placeholder="Enter wallet password"
+        autoComplete="current-password"
+        autoFocus
+        error={ask.error}
+        onSubmit={submit}
+      />
+    </Step>
   );
 }
 
-function LocalBackups({
-  selected,
-  onSelect,
-}: {
-  selected: WalletBackup | null;
-  onSelect: (backup: WalletBackup) => void;
-}) {
+function LocalBackups({ selected, onSelect }: { selected: WalletBackup | null; onSelect: (backup: WalletBackup) => void }) {
   const manager = useClient(WalletManagerService);
-  const { coin } = useMoney();
+  const { fixedCoin } = useMoney();
   const backups = useQuery({ queryKey: localBackupsKey, queryFn: () => manager.listWalletBackups({}) });
-  const box = 'rounded-card border border-line p-4 text-[13px]';
   if (backups.isPending) {
-    return <div className={cx(box, 'text-ink-2')}>Loading local wallet backups...</div>;
+    return <SkeletonRows label="Loading local wallet backups..." count={2} />;
   }
   if (backups.error) {
-    return <InlineError>Failed to load local wallet backups: {errorText(backups.error)}</InlineError>;
+    return <CardError error={`Failed to load local wallet backups: ${errorText(backups.error)}`} />;
   }
   if (backups.data.backups.length === 0) {
-    return <div className={cx(box, 'text-ink-2')}>No local wallet backups found</div>;
+    return <Empty>No local wallet backups found</Empty>;
   }
   return (
-    <ul className="flex flex-col gap-2">
-      {backups.data.backups.map((b) => {
-        const on = selected?.backupId === b.backupId;
-        const Icon = b.encrypted ? LockIcon : WalletIcon;
-        return (
-          <li key={b.backupId}>
-            <button
-              type="button"
-              aria-pressed={on}
-              disabled={!b.valid}
-              onClick={() => onSelect(b)}
-              className={cx(
-                'flex w-full min-w-0 flex-col gap-2 rounded-card border p-[14px] text-left',
-                on ? 'border-accent bg-accent/8' : 'border-line bg-canvas enabled:hover:bg-surface',
-              )}
-            >
-              <span className="flex w-full min-w-0 items-center gap-2.5">
-                <Icon size={18} className={cx('shrink-0', on ? 'text-accent' : 'text-ink-2')} />
-                <span className={cx('min-w-0 flex-1 truncate text-[13px] font-semibold', !b.valid && 'text-ink-2')}>
-                  {backupLabel(b)}
-                </span>
-                <span className={cx('min-w-0 shrink truncate text-right font-mono text-[13px]', !b.valid && 'text-ink-2')}>
-                  {backupBalance(b, coin)}
-                </span>
-              </span>
-              <span className="w-full truncate text-[12px] text-ink-2">
-                {b.valid ? balanceBreakdown(b, coin) : b.errorMessage}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div role="listbox" aria-label="Local Wallet Backups" className="flex flex-col">
+      {backups.data.backups.map((b) => (
+        <ChoiceRow
+          key={b.backupId}
+          icon={b.encrypted ? 'lock' : 'wallet'}
+          title={backupLabel(b)}
+          subtitle={backupLine(b, fixedCoin)}
+          selected={selected?.backupId === b.backupId}
+          onClick={b.valid ? () => onSelect(b) : null}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -147,17 +110,15 @@ function FilePick({ file, onFile }: { file: PickedBackup | null; onFile: (file: 
           }
         }}
       />
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        className={cx(
-          'flex w-full min-w-0 items-center gap-3 rounded-card border p-4 text-left text-[13px] text-ink-2 hover:bg-surface',
-          file ? 'border-accent' : 'border-line',
-        )}
-      >
-        <span className="min-w-0 flex-1 break-all">{file?.name ?? 'Click to choose backup file...'}</span>
-        <FileArrowUpIcon size={20} className="shrink-0" />
-      </button>
+      <div role="listbox" aria-label="Backup File" className="flex flex-col">
+        <ChoiceRow
+          icon="fileArrowUp"
+          title={file?.name ?? 'Select Backup File'}
+          subtitle="From this device"
+          selected={file !== null}
+          onClick={() => input.current?.click()}
+        />
+      </div>
     </>
   );
 }
@@ -165,7 +126,6 @@ function FilePick({ file, onFile }: { file: PickedBackup | null; onFile: (file: 
 /** Restores a local backup, or adds the wallets of a backup file. */
 export function RestorePage() {
   const page = useSettingsPage();
-  usePhoneBack(usePhone(), '', page.close);
   const bitwindowd = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
   const queryClient = useQueryClient();
@@ -177,10 +137,12 @@ export function RestorePage() {
   const [added, setAdded] = useState(false);
   const [progress, setProgress] = useState<RestoreProgress>(emptyProgress);
   const [ask, setAsk] = useState<PasswordAsk | null>(null);
+  const asks = useRef(0);
 
   const askPassword = (name: string, err: string | null) =>
     new Promise<string | null>((resolve) =>
       setAsk({
+        id: ++asks.current,
         name,
         error: err,
         answer: (answer) => {
@@ -204,7 +166,7 @@ export function RestorePage() {
   };
 
   const restoreFile = async (picked: PickedBackup) => {
-    let p = plannedSteps(['Validating backup file', 'Adding the wallets of the backup', 'Restore complete'], Date.now());
+    let p = plannedSteps(['Validating Backup File', 'Adding the Wallets of the Backup', 'Restore Complete'], Date.now());
     const show = (next: RestoreProgress) => {
       p = next;
       setProgress(next);
@@ -320,102 +282,64 @@ export function RestorePage() {
     }
   };
 
-  const passwordDialog = ask && <BackupPasswordDialog ask={ask} />;
+  if (ask) {
+    return <BackupPasswordStep key={ask.id} ask={ask} />;
+  }
 
   if (restoring || done) {
     const failed = !done && error !== null;
     return (
-      <>
-        <StepPage
-          state={done ? 'done' : failed ? 'failed' : 'running'}
-          title="Restoring Wallet"
-          subtitle={
-            done
+      <Step
+        title="Restoring Wallet"
+        text={
+          failed
+            ? undefined
+            : done
               ? added
                 ? 'Restored the backup. Your other wallets stay.'
                 : 'Wallet restored successfully!'
               : 'Please wait while your wallet is restored...'
-          }
-          onBack={page.close}
-          backDisabled={!done && !failed}
-          buttons={
-            (done || failed) && (
-              <Button variant={done ? 'primary' : 'secondary'} onClick={page.close}>
-                Close
-              </Button>
-            )
-          }
-        >
-          {progress.steps.map((s, i) => (
-            <StepRow
-              key={s.id}
-              name={s.name}
-              active={i === progress.current && s.ended === null}
-              done={s.ended !== null && !s.failed}
-              failed={s.failed}
-              ms={s.ended !== null ? s.ended - s.started : null}
-            />
-          ))}
-          {failed && (
-            <div className="w-full">
-              <InlineError>Restore failed: {error}</InlineError>
-            </div>
-          )}
-        </StepPage>
-        {passwordDialog}
-      </>
+        }
+        error={failed ? `Restore failed: ${error}` : null}
+        buttons={done || failed ? <Button label="Close" secondary={!done} onClick={page.close} /> : undefined}
+      >
+        {progress.steps.map((s, i) => (
+          <ProgressStep
+            key={s.id}
+            name={s.name}
+            active={i === progress.current && s.ended === null}
+            done={s.ended !== null && !s.failed}
+            failed={s.failed}
+            ms={s.ended !== null ? s.ended - s.started : null}
+          />
+        ))}
+      </Step>
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto">
-      <form
-        className="flex w-full max-w-[600px] flex-col gap-4 py-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          start();
+    <Step
+      title="Restore from Backup"
+      text="This will restore your master seed and all sidechain wallets."
+      onBack={page.close}
+      error={error}
+      buttons={<Button label="Restore Selected Backup" onClick={file === null && selected === null ? null : start} />}
+    >
+      <GroupTitle>Local Wallet Backups</GroupTitle>
+      <LocalBackups
+        selected={selected}
+        onSelect={(b) => {
+          setSelected(b);
+          setFile(null);
+          setError(null);
         }}
-      >
-        <div className="flex flex-col gap-2 text-center">
-          <h1 className="text-[20px] font-semibold sm:text-[24px]">Restore from backup</h1>
-          <p className="text-[13px] text-ink-2">
-            Restore your wallet from a local backup or a backup file. This will restore your master seed and all
-            sidechain wallets.
-          </p>
-        </div>
-        <div className="flex flex-col gap-3 rounded-card bg-surface p-4">
-          <div className="text-[13px] font-semibold">Backup restore</div>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[13px]">
-            <li>.zip - Full backup (wallet, multisig, transactions)</li>
-            <li>.json - Just wallet.json (master seed only)</li>
-          </ul>
-        </div>
-        <div className="flex flex-col gap-2">
-          <div className="text-[13px] font-semibold">Local wallet backups:</div>
-          <LocalBackups
-            selected={selected}
-            onSelect={(b) => {
-              setSelected(b);
-              setFile(null);
-              setError(null);
-            }}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <div className="text-[13px] font-semibold">Select backup file:</div>
-          <FilePick file={file} onFile={(f) => void pick(f)} />
-        </div>
-        <InlineError>{error}</InlineError>
-        <div className="flex justify-between gap-2">
-          <Button variant="secondary" className="max-sm:hidden" onClick={page.close}>
-            ← Back
-          </Button>
-          <Button type="submit" className="ml-auto" disabled={file === null && selected === null}>
-            Restore selected backup
-          </Button>
-        </div>
-      </form>
-      {passwordDialog}
-    </div>
+      />
+      <GroupTitle>Backup File</GroupTitle>
+      <FilePick file={file} onFile={(f) => void pick(f)} />
+      <div className="h-2" />
+      <BulletLines
+        lines={['.zip - Full backup (wallet, multisig, transactions)', '.json - Just wallet.json (master seed only)']}
+      />
+    </Step>
   );
 }

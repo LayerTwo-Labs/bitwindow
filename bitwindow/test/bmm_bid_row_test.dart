@@ -23,26 +23,26 @@ void main() {
     });
 
     test('a live bid names the slot it bids for', () {
-      expect(transactionStatus(_tx(bid: _bid(lost: false, slot: 4))), 'BMM bid · slot 4');
+      expect(transactionStatus(_tx(bid: _bid(lost: false, slot: 4))), 'BMM bid · Slot 4');
     });
 
     test('a stranded bid says it lost', () {
-      expect(transactionStatus(_tx(bid: _bid(lost: true))), 'BMM bid · lost');
+      expect(transactionStatus(_tx(bid: _bid(lost: true))), 'BMM bid · Lost');
     });
 
     test('a deposit request names its slot, and the second line says whether it confirmed', () {
       final deposit = DepositRequest(slot: 9, destination: 'addr');
-      expect(transactionStatus(_tx(deposit: deposit)), 'Deposit · slot 9');
-      expect(transactionStatusDetail(_tx(deposit: deposit)), 'unconfirmed');
-      expect(transactionStatus(_tx(confirmations: 2, deposit: deposit)), 'Deposit · slot 9');
-      expect(transactionStatusDetail(_tx(confirmations: 2, deposit: deposit)), 'confirmed');
+      expect(transactionStatus(_tx(deposit: deposit)), 'Deposit · Slot 9');
+      expect(transactionStatusDetail(_tx(deposit: deposit)), 'Unconfirmed');
+      expect(transactionStatus(_tx(confirmations: 2, deposit: deposit)), 'Deposit · Slot 9');
+      expect(transactionStatusDetail(_tx(confirmations: 2, deposit: deposit)), 'Confirmed');
     });
 
     test('the CSV and the row list keep the deposit state on one line', () {
       final deposit = DepositRequest(slot: 9, destination: 'addr');
       final csv = transactionsCsv([_tx(deposit: deposit), _tx(confirmations: 2, deposit: deposit)]).split('\r\n');
-      expect(csv[1].split(',')[3], 'Deposit · slot 9 · unconfirmed');
-      expect(csv[2].split(',')[3], 'Deposit · slot 9 · confirmed');
+      expect(csv[1].split(',')[3], 'Deposit · Slot 9 · Unconfirmed');
+      expect(csv[2].split(',')[3], 'Deposit · Slot 9 · Confirmed');
       expect(transactionStatusLine(_tx(confirmations: 2)), 'Confirmed');
     });
   });

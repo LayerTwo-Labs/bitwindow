@@ -1,13 +1,19 @@
+import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChainMorePage } from '@/components/chain-more';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
 import { Portfolio } from '@/components/truthcoin-portfolio';
-import { SendVotecoinCard } from '@/components/truthcoin-voting';
-import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { SendVotecoinPanel } from '@/components/truthcoin-voting';
+import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
+import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
+import { storeUnit, unitKey } from '@/lib/unit';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -19,6 +25,7 @@ vi.mock('next/navigation', () => ({
 afterEach(() => {
   cleanup();
   push.mockReset();
+  window.localStorage.removeItem(unitKey);
 });
 
 const market = {
@@ -107,108 +114,170 @@ function renderWith(node: React.ReactNode) {
   return calls;
 }
 
-async function confirm(fail = false) {
-  const dialog = await screen.findByRole('dialog');
+async function confirm(title: string, fail = false) {
+  const panel = await screen.findByRole('region', { name: title });
   failNext = fail;
-  fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
-  return dialog;
+  fireEvent.click(within(panel).getByRole('button', { name: /^Confirm/ }));
+  return panel;
 }
 
+function Running({ running, children }: { running: boolean; children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() => queryClient.setQueryData(keys.binaries, [create(BinaryStatusMsgSchema, { name: 'truthcoin', running, connected: running, slot: 13 })]));
+  return children;
+}
+
+describe('the Truthcoin More page', () => {
+  it('lists the Truthcoin pages and opens one', async () => {
+    renderWith(
+      <Running running>
+        <ChainMorePage name="truthcoin" />
+      </Running>,
+    );
+    const group = await screen.findByRole('region', { name: 'Truthcoin' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Markets', 'Portfolio', 'Voting', 'Channels', 'Console']);
+    fireEvent.click(within(group).getByRole('button', { name: 'Voting' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=voting');
+  });
+
+  it('opens no page while the node is stopped', async () => {
+    renderWith(
+      <Running running={false}>
+        <ChainMorePage name="truthcoin" />
+      </Running>,
+    );
+    const group = await screen.findByRole('region', { name: 'Truthcoin' });
+    fireEvent.click(within(group).getByText('Markets'));
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
 describe('MarketExplorer', () => {
-  it('shows the market card with its prices and opens a buy', async () => {
+  it('shows the market row with its price and opens the market', async () => {
     renderWith(<MarketExplorer />);
-    const card = await screen.findByRole('link', { name: 'Will it rain?' });
-    fireEvent.click(await within(card).findByRole('button', { name: /Buy Yes/ }));
-    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=markets&market=m1&outcome=1');
+    const list = await screen.findByRole('list', { name: 'Open Markets' });
+    const row = await within(list).findByRole('button', { name: /Will it rain\?.*65%.*Yes/ });
+    fireEvent.click(row);
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=markets&market=m1');
+  });
+
+  it('opens the row menu on a right click and buys an outcome', async () => {
+    renderWith(<MarketExplorer />);
+    const list = await screen.findByRole('list', { name: 'Open Markets' });
+    const row = await within(list).findByRole('button', { name: /Will it rain\?.*65%.*Yes/ });
+    fireEvent.contextMenu(row);
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Buy Yes', 'Buy No', 'Trade']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Buy No' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=markets&market=m1&outcome=0');
   });
 
   it('shows a message when no market matches the search', async () => {
     renderWith(<MarketExplorer />);
-    await screen.findByRole('link', { name: 'Will it rain?' });
-    fireEvent.change(screen.getByLabelText('Search markets'), { target: { value: 'snow' } });
+    await screen.findByRole('list', { name: 'Open Markets' });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByPlaceholderText('Search markets'), { target: { value: 'snow' } });
     expect(await screen.findByText('No market matches the filter')).toBeTruthy();
   });
 
   it('opens the market form', async () => {
     renderWith(<MarketExplorer />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Create market' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Create Market/ }));
     expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=create');
   });
 });
 
 describe('MarketDetail', () => {
   it('quotes a buy, and buys after a failed try', async () => {
-    const calls = renderWith(<MarketDetail marketId="m1" initialOutcome={null} />);
+    storeUnit('subunit');
+    const calls = renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.change(await screen.findByLabelText('Shares to buy'), { target: { value: '1000' } });
-    expect(await screen.findByText('660 sats')).toBeTruthy();
-    expect(screen.getByText('Payout if Yes wins')).toBeTruthy();
-    expect(screen.queryByText(/profit after fees/)).toBeNull();
+    expect(await screen.findByText('660 szats')).toBeTruthy();
+    expect(screen.getByText('Payout If Yes Wins')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Buy Yes' }));
 
-    const dialog = await confirm(true);
-    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
+    const panel = await confirm('Buy Yes', true);
+    expect(await within(panel).findByText('Wallet is locked')).toBeTruthy();
     expect(calls.buys).toEqual([]);
 
-    await confirm();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await confirm('Buy Yes');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Buy Yes' })).toBeNull());
     expect(calls.buys).toEqual([{ outcome: 1, shares: 1000, maxCost: 673n }]);
-    expect(await screen.findByText('bbbbbbbbbbbbbbbb')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Trade' })).toBeTruthy();
     expect(calls.previews).toBeGreaterThan(0);
   });
 
   it('takes the miner fee out of the profit of a buy', async () => {
-    renderWith(<MarketDetail marketId="m1" initialOutcome={null} />);
+    storeUnit('subunit');
+    renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.change(await screen.findByLabelText('Shares to buy'), { target: { value: '10000' } });
-    expect(await screen.findByText(/^\+2\D?400 sats profit after fees$/)).toBeTruthy();
+    expect(await screen.findByText(/^\+2\D?400 szats$/)).toBeTruthy();
   });
 
   it('sells the shares the address holds with a floor under the quote', async () => {
+    storeUnit('subunit');
     const calls = renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Sell' }));
-    expect(await screen.findByText('you hold 1000')).toBeTruthy();
+    expect(await screen.findByText('You hold 1,000 shares')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Max' }));
-    expect(await screen.findByText('298 sats')).toBeTruthy();
+    expect(await screen.findByText('298 szats')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sell Yes' }));
-    await confirm();
+    await confirm('Sell Yes');
     await waitFor(() => expect(calls.sells).toEqual([{ shares: 1000n, seller: 'tc1a', minProceeds: 293n }]));
+  });
+
+  it('sells a position of the positions card', async () => {
+    renderWith(<MarketDetail marketId="m1" initialOutcome={null} />);
+    fireEvent.click(await screen.findByRole('button', { name: /1,000 Yes shares/ }));
+    expect(await screen.findByText('You hold 1,000 shares')).toBeTruthy();
   });
 });
 
 describe('Portfolio', () => {
   it('shows the value and the most the positions pay', async () => {
+    storeUnit('subunit');
     renderWith(<Portfolio />);
-    expect(await screen.findByText('Open positions', { selector: 'h2' })).toBeTruthy();
-    expect(screen.getAllByText('650 sats').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('1 000 sats').length).toBeGreaterThan(0);
+    expect(await screen.findByRole('list', { name: 'Open Positions' })).toBeTruthy();
+    expect(screen.getByText('650 szats')).toBeTruthy();
+    expect(screen.getByText('Pays at most 1 000 szats')).toBeTruthy();
     expect(await screen.findByText('Will it rain?')).toBeTruthy();
   });
 
-  it('opens the key import from the menu', async () => {
+  it('opens a position and its sell', async () => {
     renderWith(<Portfolio />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Portfolio menu' }));
-    fireEvent.click(await screen.findByText('Import private key'));
-    expect(await screen.findByRole('dialog', { name: 'Import private key' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /Will it rain\?/ }));
+    const panel = await screen.findByRole('region', { name: 'Your Position' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sell' }));
+    expect(await screen.findByText('You hold 1,000 shares')).toBeTruthy();
+  });
+
+  it('opens the key import', async () => {
+    renderWith(<Portfolio />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Import Private Key/ }));
+    expect(await screen.findByRole('region', { name: 'Import Private Key' })).toBeTruthy();
   });
 });
 
-describe('SendVotecoinCard', () => {
+describe('SendVotecoinPanel', () => {
   it('sends from the picked holder after the confirm', async () => {
     const calls = renderWith(
-      <SendVotecoinCard
+      <SendVotecoinPanel
         holders={[
           { address: 'tc1big', votecoin: 900 },
           { address: 'tc1small', votecoin: 100 },
         ]}
+        holdersError={null}
+        onClose={() => {}}
       />,
     );
-    fireEvent.change(screen.getByLabelText('To address'), { target: { value: 'tc1dest' } });
-    fireEvent.change(screen.getByLabelText('Amount (Votecoin)'), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('To Address'), { target: { value: 'tc1dest' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1000' } });
     expect(screen.getByText('The address holds 900 Votecoin.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Amount (Votecoin)'), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '400' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send Votecoin' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('600 Votecoin')).toBeTruthy();
-    await confirm();
+    const panel = await screen.findByRole('region', { name: 'Send Votecoin' });
+    expect(within(panel).getByText('600 Votecoin')).toBeTruthy();
+    await confirm('Send Votecoin');
     await waitFor(() => expect(calls.votecoin).toEqual([{ dest: 'tc1dest', units: 400n, sender: 'tc1big' }]));
   });
 });

@@ -4,6 +4,30 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// What the optional fields of a proposal hold.
+const proposalHelp = '''
+These fields are optional but highly recommended.
+
+Description:
+Brief description of the sidechain's purpose and where to find more information.
+
+Release tarball hash:
+Hash of the original gitian software build of this sidechain.
+Use the sha256sum utility to generate this hash, or copy the hash when it is printed to the console after gitian builds complete.
+
+Example:
+sha256sum Drivechain-12.0.21.00-x86_64-linux-gnu.tar.gz
+
+Result:
+fd9637e427f1e967cc658bfe1a836d537346ce3a6dd0746878129bb5bc646680  Drivechain-12-0.21.00-x86_64-linux-gnu.tar.gz
+
+Build commit hash (160 bits):
+If the software was developed using git, the build commit hash should match the commit hash of the first sidechain release.
+To verify it later, you can look up this commit in the repository history.
+
+These help users find the sidechain full node software. Only this software can filter out invalid withdrawals.
+''';
+
 @RoutePage()
 class SidechainProposalPage extends StatelessWidget {
   const SidechainProposalPage({super.key});
@@ -49,10 +73,10 @@ class SidechainProposalView extends StatelessWidget {
                   const SizedBox(height: SailStyleValues.padding25),
                   Row(
                     children: [
-                      SailText.primary12('Optional (but recommended)'),
+                      SailText.primary12('Optional (but Recommended)'),
                       const SizedBox(width: SailStyleValues.padding08),
                       SailButton(
-                        label: 'Read more',
+                        label: 'Read More',
                         variant: ButtonVariant.ghost,
                         icon: SailSVGAsset.iconInfo,
                         onPressed: () async => _showInfoDialog(context),
@@ -84,28 +108,7 @@ class SidechainProposalView extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SailText.primary12('''
-These fields are optional but highly recommended.
-
-Description:
-Brief description of the sidechain's purpose and where to find more information.
-
-Release tarball hash:
-Hash of the original gitian software build of this sidechain.
-Use the sha256sum utility to generate this hash, or copy the hash when it is printed to the console after gitian builds complete.
-
-Example:
-sha256sum Drivechain-12.0.21.00-x86_64-linux-gnu.tar.gz
-
-Result:
-fd9637e427f1e967cc658bfe1a836d537346ce3a6dd0746878129bb5bc646680  Drivechain-12-0.21.00-x86_64-linux-gnu.tar.gz
-
-Build commit hash (160 bits):
-If the software was developed using git, the build commit hash should match the commit hash of the first sidechain release.
-To verify it later, you can look up this commit in the repository history.
-
-These help users find the sidechain full node software. Only this software can filter out invalid withdrawals.
-                      '''),
+                  SailText.primary12('$proposalHelp                      '),
                 ],
               ),
             ),
@@ -200,36 +203,43 @@ class SidechainProposalViewModel extends BaseViewModel {
     return null;
   }
 
+  /// True when each field holds a value that the proposal can use.
+  bool get fieldsValid => [
+    validateSlot(slotController.text),
+    validateTitle(titleController.text),
+    validateVersion(versionController.text),
+    validateHash(tarballHashController.text, 256),
+    validateHash(commitHashController.text, 160),
+  ].nonNulls.isEmpty;
+
   Future<void> proposeSidechain(BuildContext context) async {
     if (!(formKey.currentState?.validate() ?? false)) {
       return;
     }
+    await submit((message) {
+      if (context.mounted) {
+        showSailToast(context, message);
+        Navigator.of(context).pop();
+      }
+    });
+  }
 
+  /// Sends the proposal. [onDone] gets the message of the server.
+  Future<void> submit(void Function(String message) onDone) async {
     isProposing = true;
     setErrorForObject('proposal', null);
     notifyListeners();
 
     try {
-      final slot = int.parse(slotController.text);
-      final title = titleController.text;
-      final description = descriptionController.text;
-      final version = versionController.text.isEmpty ? 0 : int.parse(versionController.text);
-      final hashid1 = tarballHashController.text;
-      final hashid2 = commitHashController.text;
-
       final response = await drivechain.proposeSidechain(
-        slot: slot,
-        title: title,
-        description: description,
-        version: version,
-        hashid1: hashid1,
-        hashid2: hashid2,
+        slot: int.parse(slotController.text),
+        title: titleController.text,
+        description: descriptionController.text,
+        version: versionController.text.isEmpty ? 0 : int.parse(versionController.text),
+        hashid1: tarballHashController.text,
+        hashid2: commitHashController.text,
       );
-
-      if (context.mounted) {
-        showSailToast(context, response.message);
-        Navigator.of(context).pop();
-      }
+      onDone(response.message);
 
       // Clear form
       slotController.clear();
@@ -352,7 +362,7 @@ class _OptionalSection extends StatelessWidget {
           ),
           const SizedBox(height: SailStyleValues.padding16),
           SailTextFormField(
-            label: 'Release tarball hash (256 bits)',
+            label: 'Release Tarball Hash (256 Bits)',
             hintText: 'Gitian build tarball hash (Linux x86-64)',
             controller: model.tarballHashController,
             validator: (value) => model.validateHash(value, 256),
@@ -361,7 +371,7 @@ class _OptionalSection extends StatelessWidget {
           ),
           const SizedBox(height: SailStyleValues.padding16),
           SailTextFormField(
-            label: 'Build commit hash (160 bits)',
+            label: 'Build Commit Hash (160 Bits)',
             hintText: 'Gitian build commit hash',
             controller: model.commitHashController,
             validator: (value) => model.validateHash(value, 160),

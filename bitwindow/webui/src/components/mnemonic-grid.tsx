@@ -1,12 +1,9 @@
 'use client';
 
-import { useRef, type KeyboardEvent } from 'react';
+import { type KeyboardEvent, useRef } from 'react';
 import { usePhone } from '@/lib/phone';
 
-/**
- * A numbered BIP39 phrase. Words read down each column, so word N keeps its
- * place at every column count. With fields, each cell is an input.
- */
+/** A numbered BIP39 phrase. Words read along each row. With fields, each cell is an input. */
 export function MnemonicGrid({
   words = [],
   fields,
@@ -24,9 +21,6 @@ export function MnemonicGrid({
   if (count === 0) {
     return null;
   }
-  const columns = phone ? 2 : 3;
-  const rows = Math.ceil(count / columns);
-  const numberWidth = `${String(count).length + 1}ch`;
 
   const advance = (e: KeyboardEvent, index: number) => {
     if (e.key !== 'Enter') {
@@ -42,25 +36,20 @@ export function MnemonicGrid({
   };
 
   return (
-    <div
-      className="grid grid-flow-col gap-x-4 gap-y-2"
-      style={{
-        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${rows}, auto)`,
-      }}
-    >
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${phone ? 2 : 3}, minmax(0, 1fr))` }}>
       {Array.from({ length: count }, (_, n) => n).map((i) => (
-        <div key={`cell-${i}`} className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-right text-[13px] text-ink-2" style={{ width: numberWidth }}>
-            {i + 1}.
-          </span>
+        <div
+          key={`cell-${i}`}
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-[14px] bg-canvas px-3 py-1 text-[16px] leading-[1.25]"
+        >
+          <span className="shrink-0 text-ink-2">{i + 1}</span>
           {fields ? (
             <input
               ref={(el) => {
                 inputs.current[i] = el;
               }}
               aria-label={`${label} ${i + 1}`}
-              className="h-8 min-w-0 flex-1 rounded-control bg-sunken px-2.5 text-[16px] sm:text-[13px] text-ink outline-none focus:outline-2 focus:outline-offset-1 focus:outline-accent/60"
+              className="min-w-0 flex-1 bg-transparent text-ink outline-none"
               autoComplete="off"
               autoCapitalize="none"
               autoCorrect="off"
@@ -70,10 +59,7 @@ export function MnemonicGrid({
               onKeyDown={(e) => advance(e, i)}
             />
           ) : (
-            <span
-              data-testid="mnemonic-word"
-              className="min-w-0 flex-1 truncate rounded-control border border-line bg-surface px-2.5 py-1.5 text-[13px]"
-            >
+            <span data-testid="mnemonic-word" className="min-w-0 flex-1 truncate">
               {words[i]}
             </span>
           )}

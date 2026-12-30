@@ -17,6 +17,13 @@ class _ConsoleTabPageState extends State<ConsoleTabPage> {
     final console = CLIConsoleView(
       sidechain: GetIt.I.isRegistered<SidechainRPC>() ? GetIt.I.get<SidechainRPC>().binaryType : null,
     );
-    return QtPage(child: SailCard(padding: false, child: console));
+    return QtPage(
+      child: context.sailTheme.isClassic
+          ? SailCard(padding: false, child: console)
+          : ModernToolPage(
+              title: 'Console',
+              children: (context) => [ModernFillSliver(child: console)],
+            ),
+    );
   }
 }

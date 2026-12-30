@@ -1,66 +1,31 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { Dialog } from '@/components/dialog';
+import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { FeeQuoteText, Select, useFeeQuote, useMoney } from '@/components/news-parts';
-import { Button, DotsMenu, InlineError, TextInput } from '@/components/ui';
+import { Field, Fields, Select } from '@/components/modern/field';
+import { Icon } from '@/components/modern/icon';
+import { Panel } from '@/components/modern/page';
+import { Button, CardError, FactRow, FormError, Link, Note, Row, SwitchRow } from '@/components/modern/parts';
+import { ReceiptButtons } from '@/components/modern/receipt';
+import { useFeeQuote } from '@/components/news-parts';
+import { NewsFeeRow } from '@/components/news-story';
+import { Menu } from '@/components/ui';
 import { MiscService, NewsAction } from '@/gen/misc/v1/misc_pb';
 import { parseCoin } from '@/lib/format';
-import { headlineEnd, storyBody, storyKinds, topicItemLabel, webLink } from '@/lib/news';
+import { headlineEnd, headlineMaxBytes, storyBody, storyKinds, topicItemLabel, webLink } from '@/lib/news';
 import { notifications } from '@/lib/notifications';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
+import { useMoney } from '@/lib/unit';
 
 const lastTopicKey = 'bitwindow.coinNews.lastBroadcastTopic';
 
-/** A message field that marks the headline: the first 64 bytes, or the text before the first line break. */
-function HeadlineTextArea({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const backdrop = useRef<HTMLDivElement>(null);
-  const end = headlineEnd(value);
-  const box = 'px-4 py-[10px] text-[16px] leading-[22px] whitespace-pre-wrap break-words sm:text-[14px] sm:leading-[20px]';
-  return (
-    <div>
-      <label htmlFor="news-message" className="mb-2 block text-[12px] font-semibold">
-        Message (highlighted = headline)
-      </label>
-      <div className="relative rounded-control bg-sunken focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60">
-        <div ref={backdrop} aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden text-transparent ${box}`}>
-          <mark className="rounded-[2px] bg-positive/30 text-transparent">{value.slice(0, end)}</mark>
-          {value.slice(end)}
-        </div>
-        <textarea
-          id="news-message"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onScroll={(e) => {
-            if (backdrop.current) {
-              backdrop.current.scrollTop = e.currentTarget.scrollTop;
-            }
-          }}
-          placeholder="First 64 bytes (or until Enter) is the headline"
-          rows={9}
-          spellCheck={false}
-          className={`relative block w-full resize-none bg-transparent text-ink outline-none placeholder:text-ink-2 ${box}`}
-        />
-      </div>
-    </div>
-  );
-}
+const newsHelpText =
+  'With this page you can pay a fee to broadcast news on any topic. Clicking "Broadcast" will create a transaction with an OP_RETURN output that encodes the text you have entered.\n\nThe highlighted green portion is your headline (up to 64 bytes). Press Enter to end the headline early - everything after becomes content.\n\nAnyone subscribed to the topic will see posts filtered by time and sorted by fee amount.';
 
-function NewsHelpDialog({ onClose }: { onClose: () => void }) {
-  return (
-    <Dialog title="News Help" className="w-[460px]" onClose={onClose} onSubmit={onClose}>
-      <div className="text-[13px] whitespace-pre-wrap text-ink-2">
-        {'With this page you can pay a fee to broadcast news on any topic. Clicking "Broadcast" will create a transaction with an OP_RETURN output that encodes the text you have entered.\n\nThe highlighted green portion is your headline (up to 64 bytes). Press Enter to end the headline early - everything after becomes content.\n\nAnyone subscribed to the topic will see posts filtered by time and sorted by fee amount.'}
-      </div>
-    </Dialog>
-  );
-}
-
-/** Puts a story on the chain. topic is the topic it selects first; null selects the topic of the last broadcast. */
-export function BroadcastNewsDialog({
+/** Writes a story on a topic and broadcasts it. topic is the topic it selects first; null selects the topic of the last broadcast. */
+export function BroadcastNewsPanel({
   topic: firstTopic,
   onClose,
   onManageTopics,
@@ -72,7 +37,7 @@ export function BroadcastNewsDialog({
   const misc = useBitwindowdClient(MiscService);
   const queryClient = useQueryClient();
   const news = useNews();
-  const { ticker } = useMoney();
+  const { ticker, coin } = useMoney();
   const [topicId, setTopicId] = useState<string | null>(firstTopic);
   const [lastUsed] = useState(() => (firstTopic === null ? (localStorage.getItem(lastTopicKey) ?? '') : null));
   const [message, setMessage] = useState('');
@@ -93,6 +58,7 @@ export function BroadcastNewsDialog({
 
   const topic = news.topics.find((t) => t.topic === topicId) ?? null;
   const headline = message.slice(0, headlineEnd(message));
+  const headlineBytes = new TextEncoder().encode(headline).length;
   const content = storyBody(message);
   const link = url.trim();
   const feeSats = fee.trim() === '' ? null : parseCoin(fee);
@@ -102,7 +68,7 @@ export function BroadcastNewsDialog({
   } else if (link !== '' && webLink(link) === null) {
     inputError = 'Enter a link that starts with http:// or https://.';
   }
-  const canBroadcast = headline.trim() !== '' && topic !== null;
+  const canBroadcast = headline.trim() !== '' && topic !== null && inputError === null && !sending;
   const quoteKey =
     headline.trim() === '' || fee.trim() !== '' || inputError !== null
       ? null
@@ -119,102 +85,95 @@ export function BroadcastNewsDialog({
     };
 
   const broadcast = async () => {
-    if (!canBroadcast || !topic || inputError !== null || sending) {
+    if (!canBroadcast || !topic) {
       return;
     }
     setSending(true);
     setBroadcastError(null);
     try {
-      await misc.broadcastNews(
-        {
-          topic: topic.topic,
-          headline,
-          content,
-          url: link,
-          subtype,
-          nsfw,
-          feeSats: feeSats ?? 0n,
-        },
-      );
+      await misc.broadcastNews({ topic: topic.topic, headline, content, url: link, subtype, nsfw, feeSats: feeSats ?? 0n });
       localStorage.setItem(lastTopicKey, topic.topic);
       notifications.add({ title: 'News broadcast', content: headline, kind: 'success' });
       void queryClient.invalidateQueries({ queryKey: overviewKeys.news });
       onClose();
     } catch (err) {
       setBroadcastError(errorText(err));
-    } finally {
       setSending(false);
     }
   };
 
+  if (help) {
+    return (
+      <Panel title="News Help" onClose={onClose} onBack={() => setHelp(false)}>
+        <p className="text-[16px] leading-[1.25] whitespace-pre-wrap">{newsHelpText}</p>
+      </Panel>
+    );
+  }
+
+  const topicItems = [
+    ...news.topics.map((t) => ({
+      label: topicItemLabel(t, news.topics),
+      checked: t.topic === topic?.topic,
+      onSelect: () => edit(setTopicId)(t.topic),
+    })),
+    { label: 'Manage Topics', onSelect: onManageTopics },
+  ];
+  const quoteHint = quote.pending ? 'Checking the fee…' : quote.estimate ? `≈ ${coin(quote.estimate.feeSats)}` : 'Optional';
+  const quoteDetail = quote.estimate
+    ? `${quote.estimate.vsize} vB at ${quote.estimate.feeSatPerVbyte.toFixed(1)} ${ticker.subunitSingular}/vB`
+    : undefined;
   return (
-    <>
-      <Dialog
-        title="Broadcast News"
-        subtitle="Broadcast News to the whole world"
-        headerEnd={<DotsMenu label="Broadcast News menu" items={[{ label: 'Help', onSelect: () => setHelp(true) }]} />}
-        onClose={onClose}
-        onSubmit={broadcast}
-      >
-        {news.topicReadError && <InlineError>{news.topicReadError}</InlineError>}
-        {news.noTopics ? (
-          <div className="flex items-center gap-3">
-            <span className="text-[13px] text-ink-2">No news topics</span>
-            <Button variant="secondary" onClick={onManageTopics}>
-              Manage Topics
-            </Button>
-          </div>
-        ) : (
-          <Select
-            label="Topic"
-            value={topic?.topic ?? null}
-            placeholder="Select a topic"
-            options={news.topics.map((t) => ({ value: t.topic, label: topicItemLabel(t, news.topics) }))}
-            onChange={edit(setTopicId)}
-          />
-        )}
-        <HeadlineTextArea value={message} onChange={edit(setMessage)} />
-        <div className="flex gap-3">
-          <TextInput
-            aria-label="Link URL"
-            placeholder="Link URL (optional)"
-            value={url}
-            onChange={(e) => edit(setUrl)(e.target.value)}
-            className="min-w-0 flex-1"
-          />
-          <Select
-            label="Story kind"
-            value={subtype}
-            options={storyKinds.map(([value, label]) => ({ value, label }))}
-            onChange={edit(setSubtype)}
-            className="w-[110px] shrink-0"
-          />
-        </div>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={nsfw} onChange={(e) => edit(setNsfw)(e.target.checked)} />
-            NSFW
-          </label>
-          <TextInput
-            aria-label="Fee"
-            placeholder="Fee (optional)"
-            inputMode="decimal"
-            value={fee}
-            onChange={(e) => edit(setFee)(e.target.value)}
-            className="min-w-0 flex-1"
-            trailing={<span className="text-[12px] text-ink-2">{ticker.symbol}</span>}
-          />
-        </div>
-        {broadcastError || inputError ? (
-          <InlineError>{broadcastError ?? inputError}</InlineError>
-        ) : (
-          <FeeQuoteText quote={quote} />
-        )}
-        <Button type="submit" busy={sending} disabled={!canBroadcast} className="w-full">
-          Broadcast
-        </Button>
-      </Dialog>
-      {help && <NewsHelpDialog onClose={() => setHelp(false)} />}
-    </>
+    <Panel
+      title="Broadcast News"
+      onClose={onClose}
+      busy={sending}
+      menu={[{ label: 'Help', onSelect: () => setHelp(true) }]}
+      footer={
+        <ReceiptButtons>
+          <FormError error={broadcastError ?? inputError ?? quote.error} />
+          <Button label="Broadcast" loading={sending} onClick={canBroadcast ? () => void broadcast() : null} />
+        </ReceiptButtons>
+      }
+    >
+      <CardError error={news.topicReadError} />
+      {news.noTopics ? (
+        <FactRow icon="layers" title="No news topics" trailing={<Link label="Manage Topics" onClick={onManageTopics} />} />
+      ) : (
+        <Menu
+          align="left"
+          items={topicItems}
+          trigger={(open) => (
+            <Row
+              icon="layers"
+              title={topic ? topicItemLabel(topic, news.topics) : 'Select a Topic'}
+              subtitle="Topic"
+              trailing={<Icon name="chevronDown" size={14} className="shrink-0 text-ink-2" />}
+              onClick={open}
+            />
+          )}
+        />
+      )}
+      <div className="h-1" />
+      <Fields>
+        <Field
+          label="Message"
+          value={message}
+          onChange={edit(setMessage)}
+          lines={5}
+          detail={`Headline: ${headlineBytes}/${headlineMaxBytes} bytes`}
+        />
+        <Field label="Link" value={url} onChange={edit(setUrl)} placeholder="https://" inputMode="url" />
+        <Select
+          label="Kind"
+          options={storyKinds.map(([value, label]) => ({ value, label }))}
+          selected={subtype}
+          onChange={edit(setSubtype)}
+        />
+      </Fields>
+      <div className="h-1" />
+      <SwitchRow title="NSFW" value={nsfw} onChange={edit(setNsfw)} />
+      <NewsFeeRow value={fee} onChange={edit(setFee)} unit={ticker.symbol} placeholder={quoteHint} detail={quoteDetail} />
+      <Note>The first 64 bytes, or the first line, are the headline.</Note>
+    </Panel>
   );
 }

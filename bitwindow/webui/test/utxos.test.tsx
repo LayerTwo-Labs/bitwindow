@@ -18,16 +18,9 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { RpcProvider } from '@/lib/rpc';
-import {
-  coinHolds,
-  parseOutpoints,
-  payFromLabel,
-  sortUtxos,
-  utxoBuckets,
-  utxoStatus,
-  utxoStatusDetail,
-  withFrozen,
-} from '@/lib/utxos';
+import { ecash } from '@/lib/ticker';
+import { moneyOf } from '@/lib/unit';
+import { coinHolds, parseOutpoints, payFromLabel, sortUtxos, utxoBuckets, utxoStatus, withFrozen } from '@/lib/utxos';
 import { notesAndBook } from './label-services';
 
 const push = vi.fn();
@@ -76,15 +69,6 @@ describe('utxo logic', () => {
     expect(utxoStatus(utxo(txC, 3, 1n, { confirmations: 0 }), holds)).toBe('Pending');
   });
 
-  it('writes the status detail as Flutter does', () => {
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0, isChange: true }))).toBe('Change, 0 conf.');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0 }))).toBe('0 conf.');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { splittable: true }))).toBe('Split: yes');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n))).toBe('');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { splittable: true }), 'Paused (1/3)')).toBe('Deniability Paused (1/3)');
-    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0 }), 'Paused (1/3)')).toBe('0 conf.');
-  });
-
   it('adds and removes one coin and keeps the others', () => {
     const frozen = [outpoint(txA, 0), outpoint(txB, 1)];
     expect(withFrozen(frozen, `${txA}:0`, false)).toEqual([{ txid: txB, vout: 1 }]);
@@ -124,8 +108,8 @@ describe('utxo logic', () => {
       { txid: txA, vout: 0 },
       { txid: txB, vout: 1 },
     ]);
-    expect(payFromLabel([], 'ECX', 'Largest First')).toBe('Largest First');
-    expect(payFromLabel([coins[0], coins[2]], 'ECX', 'Largest First')).toBe('2 UTXOs · 0.0005,2000 ECX');
+    expect(payFromLabel([], moneyOf('coin', ecash), 'Largest First')).toBe('Largest First');
+    expect(payFromLabel([coins[0], coins[2]], moneyOf('coin', ecash), 'Largest First')).toBe('2 UTXOs · 0.0005,2000 ECX');
   });
 });
 
@@ -209,7 +193,27 @@ function setup(
   return Object.assign(sets, { labelWrites });
 }
 
-const rows = () => screen.getAllByRole('row').slice(1);
+const rows = () => within(screen.getByRole('list', { name: 'Your UTXOs' })).getAllByRole('listitem');
+const open = (row: HTMLElement) => fireEvent.click(within(row).getByRole('button'));
+const row = (text: string) => {
+  const found = rows().find((r) => r.textContent?.includes(text));
+  if (!found) {
+    throw new Error(`no row with ${text}`);
+  }
+  return found;
+};
+const panelOf = async (title: string) => (await screen.findByRole('region', { name: title })) as HTMLElement;
+const filter = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  fireEvent.click(screen.getByRole('menuitem', { name }));
+};
+const search = (text: string) => {
+  if (!screen.queryByPlaceholderText('Search output, address, label')) {
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  }
+  fireEvent.change(screen.getByPlaceholderText('Search output, address, label'), { target: { value: text } });
+};
+const shownValue = (panel: HTMLElement, label: string) => within(panel).getByText(label).nextSibling?.textContent;
 
 const denial = (hopsCompleted: number, numHops: number) =>
   create(DenialInfoSchema, {
@@ -225,54 +229,49 @@ describe('UtxosPage', () => {
   it('lists, searches, sorts and hides frozen coins', async () => {
     setup(coins, [outpoint(txC, 2)]);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(screen.getByText('Hide frozen (1)')).toBeTruthy();
-    expect(rows()[2].textContent).toContain('Frozen');
+    expect(rows()[0].textContent).toContain('Frozen');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Amount' }));
+    filter('Sort by Amount');
     expect(rows().map((r) => r.textContent?.includes('0.0000,2000'))).toEqual([true, false, false]);
-    fireEvent.click(screen.getByRole('button', { name: 'Amount' }));
+    filter('Sort by Amount ↑');
     expect(rows()[0].textContent).toContain('2.0000,0000');
 
-    fireEvent.click(screen.getByLabelText('Hide frozen (1)'));
+    filter('Hide Frozen (1)');
     expect(rows()).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear No Frozen' }));
+    expect(rows()).toHaveLength(3);
 
-    fireEvent.change(screen.getByLabelText('Search UTXOs'), { target: { value: 'FIRST' } });
+    search('FIRST');
     expect(rows()).toHaveLength(1);
-    fireEvent.change(screen.getByLabelText('Search UTXOs'), { target: { value: 'nothing' } });
+    search('nothing');
     expect(screen.getByText('No UTXOs match')).toBeTruthy();
   });
 
   it('freezes a coin after a failed try', async () => {
     const sets = setup(coins, [outpoint(txC, 2)], true);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    fireEvent.click(rows()[0]);
-    const panel = (await screen.findByRole('heading', { name: 'first' })).closest('section') as HTMLElement;
-    fireEvent.click(within(panel).getByRole('button', { name: 'UTXO menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Freeze UTXO' }));
+    open(row('first'));
+    const panel = await panelOf('first');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Freeze UTXO' }));
+    expect(await within(panel).findByText('BitWindow could not freeze the coin: wallet is locked')).toBeTruthy();
 
-    const dialog = screen.getByRole('dialog', { name: 'Freeze UTXO' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Freeze UTXO' }));
-    expect(await within(dialog).findByText('BitWindow could not freeze the coin: wallet is locked')).toBeTruthy();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Freeze UTXO' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(within(panel).getByRole('button', { name: 'Freeze UTXO' }));
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Unfreeze UTXO' })).toBeTruthy());
     expect(sets.at(-1)).toEqual({ outpoints: [`${txC}:2`, `${txA}:0`] });
-    await waitFor(() => expect(screen.getByText('Hide frozen (2)')).toBeTruthy());
-    expect((screen.getByRole('button', { name: 'Send this UTXO' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(panel).getByRole('button', { name: 'Send This UTXO' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('unfreezes a frozen coin and sends a free coin', async () => {
     const sets = setup(coins, [outpoint(txC, 2)]);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    fireEvent.click(within(rows()[2]).getByRole('button', { name: 'UTXO menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Unfreeze UTXO' }));
-    const dialog = screen.getByRole('dialog', { name: 'Unfreeze UTXO' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Unfreeze UTXO' }));
-    await waitFor(() => expect(screen.getByText('Hide frozen (0)')).toBeTruthy());
+    open(row('Frozen'));
+    const panel = await panelOf('No label');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Unfreeze UTXO' }));
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Freeze UTXO' })).toBeTruthy());
     expect(sets.at(-1)?.outpoints).toEqual([]);
 
-    fireEvent.click(rows()[1]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Send this UTXO' }));
+    open(row('Book name'));
+    fireEvent.click(within(await panelOf('Book name')).getByRole('button', { name: 'Send This UTXO' }));
     expect(push).toHaveBeenCalledWith(`/send?coins=${txB}:1`);
   });
 
@@ -286,14 +285,32 @@ describe('UtxosPage', () => {
     expect(screen.queryByRole('button', { name: 'Consolidate Small UTXOs' })).toBeNull();
   });
 
-  it('shows the deniability of a coin in the row and the panel', async () => {
+  it('shows the deniability of a coin in the panel', async () => {
     setup(coins, [], false, {}, [{ output: `${txB.toUpperCase()}:1`, denialInfo: denial(1, 3) }]);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(rows()[1].textContent).toContain('Deniability Active (1/3)');
-    fireEvent.click(rows()[1]);
-    const panel = (await screen.findByRole('heading', { name: 'Book name' })).closest('section') as HTMLElement;
+    open(row('Book name'));
+    const panel = await panelOf('Book name');
     expect(within(panel).getByText('Privacy')).toBeTruthy();
-    expect(within(panel).getByText('Deniability').nextSibling?.textContent).toBe('Active (1/3)');
+    expect(shownValue(panel, 'Deniability')).toBe('Active (1/3)');
+  });
+
+  it('opens Deny in place of the panel of a coin with no denial, and goes back', async () => {
+    setup(coins, [outpoint(txC, 2)], false, {}, [{ output: `${txB}:1`, denialInfo: denial(1, 3) }]);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    open(row('Book name'));
+    expect(within(await panelOf('Book name')).queryByText('Deny')).toBeNull();
+    open(row('Frozen'));
+    expect(within(await panelOf('No label')).queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(within(await panelOf('No label')).getByText('Deny')).toBeTruthy();
+
+    open(row('first'));
+    fireEvent.click(within(await panelOf('first')).getByRole('button', { name: 'Deny' }));
+    const deny = await panelOf('Deny');
+    expect(within(deny).getByText('0.0005,0000 ECX')).toBeTruthy();
+    expect(within(deny).getByRole('button', { name: 'Start' })).toBeTruthy();
+    fireEvent.click(within(deny).getByRole('button', { name: 'Back' }));
+    expect(await panelOf('first')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Deny' })).toBeNull();
   });
 
   it('opens the bucket menu of a bar', async () => {
@@ -324,48 +341,42 @@ describe('UtxosPage labels', () => {
     });
     await waitFor(() =>
       expect(rows().map((r) => r.textContent)).toEqual([
-        expect.stringContaining('node'),
-        expect.stringContaining('Book name'),
         expect.stringContaining('Cold storage'),
+        expect.stringContaining('Book name'),
+        expect.stringContaining('node'),
       ]),
     );
-    fireEvent.change(screen.getByLabelText('Search UTXOs'), { target: { value: 'book' } });
+    search('book');
     expect(rows()).toHaveLength(1);
-    fireEvent.click(rows()[0]);
-    const panel = (await screen.findByRole('heading', { name: 'Book name' })).closest('section') as HTMLElement;
-    expect(within(panel).getByText('Locked by').nextSibling?.textContent).toBe('Transaction abcd');
-    expect(within(panel).getByText('Label').nextSibling?.textContent).toBe('Book name');
+    open(rows()[0]);
+    const panel = await panelOf('Book name');
+    expect(shownValue(panel, 'Locked By')).toBe('Transaction abcd');
+    expect((within(panel).getByLabelText('Label') as HTMLInputElement).value).toBe('Book name');
   });
 
   it('edits the label of a coin after a failed try', async () => {
     const calls = setup(coins, [], true);
     await waitFor(() => expect(rows()).toHaveLength(3));
-    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'UTXO menu' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
-      'Freeze UTXO',
-      'Edit Label',
-      'Show Details',
-    ]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Label' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit UTXO Label' });
-    expect(within(dialog).getByText('Add a label to help identify this UTXO')).toBeTruthy();
-    expect((within(dialog).getByLabelText('Label') as HTMLInputElement).value).toBe('node');
-    fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'Exchange deposit' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('BitWindow could not save the label: wallet is locked')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    open(row('node'));
+    const panel = await panelOf('node');
+    await waitFor(() => expect((within(panel).getByLabelText('Label') as HTMLInputElement).value).toBe('node'));
+    fireEvent.change(within(panel).getByLabelText('Label'), { target: { value: 'Exchange deposit' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    expect(await within(panel).findByText('BitWindow could not save the label: wallet is locked')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(row('Exchange deposit')).toBeTruthy());
     expect(calls.labelWrites.map((w) => [w.outpoint, w.label])).toEqual([
       [`${txA}:0`, 'Exchange deposit'],
       [`${txA}:0`, 'Exchange deposit'],
     ]);
-    await waitFor(() => expect(rows()[0].textContent).toContain('Exchange deposit'));
   });
 
-  it('offers no Edit Label while the labels cannot be read', async () => {
+  it('offers no label field while the labels cannot be read', async () => {
     setup(coins, [], false, { fail: true });
-    expect(await screen.findByText(/bitwindowd is down/, undefined, { timeout: 5_000 })).toBeTruthy();
-    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'UTXO menu' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Freeze UTXO', 'Show Details']);
+    expect(await screen.findByText(/bitwindowd is down/i, undefined, { timeout: 5_000 })).toBeTruthy();
+    open(row('node'));
+    const panel = await panelOf('node');
+    expect(within(panel).queryByLabelText('Label')).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Freeze UTXO' })).toBeTruthy();
   }, 10_000);
 });

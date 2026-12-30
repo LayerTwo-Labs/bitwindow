@@ -43,11 +43,3 @@ export function priceStatus(price: GetPriceResponse | undefined, callError: stri
   }
   return last === null ? 'Never updated' : `Last updated ${age}`;
 }
-
-/** "ECX $18.21" for the status bar, or null when no price is known. */
-export function barPrice(price: GetPriceResponse | undefined, symbol: string): string | null {
-  if (price === undefined || updatedAt(price) === null) {
-    return null;
-  }
-  return `${symbol} ${formatUsd(price.usd)}`;
-}

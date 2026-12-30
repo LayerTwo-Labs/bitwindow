@@ -74,7 +74,7 @@ void main() {
     expect(find.byType(SailTable), findsNothing);
 
     final date = tester.getRect(find.text(formatChequeDate(Timestamp.fromDateTime(DateTime(2026, 11, 20, 9, 14)))));
-    final awaiting = tester.getRect(find.text('Awaiting funding'));
+    final awaiting = tester.getRect(find.text('Awaiting Funding'));
     expect(awaiting.top, greaterThan(date.bottom - 1));
     expect(awaiting.left, date.left);
 
@@ -100,7 +100,7 @@ void main() {
     await _pump(tester, phone: false);
 
     expect(find.byType(SailTable), findsOneWidget);
-    expect(find.text('Awaiting funding'), findsNothing);
+    expect(find.text('Awaiting Funding'), findsNothing);
     expect(find.text('Unfunded'), findsOneWidget);
   });
 }

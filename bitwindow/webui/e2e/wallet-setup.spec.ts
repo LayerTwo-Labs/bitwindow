@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openWalletItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -29,8 +30,7 @@ async function call<T>(page: Page, session: string, method: string, data: object
 }
 
 async function pick(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await openWalletItem(page, item);
 }
 
 async function activeWallet(page: Page, session: string): Promise<string> {
@@ -52,7 +52,7 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
   let locked = false;
   try {
     await pick(page, 'Change Password');
-    let dialog = page.getByRole('dialog', { name: 'Change Encryption Password' });
+    const dialog = page.getByRole('region', { name: 'Change Password' });
     await dialog.getByLabel('Current Encryption Password').fill('wrong password');
     await dialog.getByLabel('New Encryption Password', { exact: true }).fill(next);
     await dialog.getByLabel('Confirm New Encryption Password').fill(next);
@@ -64,16 +64,14 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
     current = next;
 
     await pick(page, 'Lock Wallet');
-    dialog = page.getByRole('dialog', { name: 'Lock Wallet' });
-    await dialog.getByRole('button', { name: 'Lock' }).click();
-    await expect(page.getByText('Decrypt Your Wallet')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Unlock Your Wallet' })).toBeVisible();
     locked = true;
 
     await page.getByLabel('Password', { exact: true }).fill('wrong password');
-    await page.getByRole('button', { name: 'Decrypt Wallet' }).click();
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await expect(page.getByText('Incorrect password. Please try again.')).toBeVisible();
     await page.getByLabel('Password', { exact: true }).fill(current);
-    await page.getByRole('button', { name: 'Decrypt Wallet' }).click();
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
     locked = false;
   } finally {
@@ -104,11 +102,12 @@ test('a generated wallet asks for its words again', async ({ page }) => {
   const before = await activeWallet(page, session);
 
   await pick(page, 'Generate wallet');
-  await page.getByRole('button', { name: 'Generate Random' }).click();
-  await expect(page.getByText('Valid checksum')).toBeVisible();
+  await page.getByRole('button', { name: 'Generate Random New words from this device' }).click();
+  await expect(page.getByRole('button', { name: 'Re-enter Words' })).toBeEnabled();
   const words = await page.getByTestId('mnemonic-word').allTextContents();
   expect(words).toHaveLength(12);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  expect(words.every((w) => w !== '')).toBe(true);
+  await page.getByRole('button', { name: 'Re-enter Words' }).click();
 
   await page.getByLabel('Word 1', { exact: true }).fill([...words.slice(0, 11), words[11] === 'zoo' ? 'zone' : 'zoo'].join(' '));
   await expect(page.getByRole('button', { name: 'Create Wallet' })).toBeDisabled();

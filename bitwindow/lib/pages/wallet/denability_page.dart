@@ -7,8 +7,8 @@ import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart' hide DetailRow;
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 /// True when the denial schedule still has a future execution to run. The
 /// proto sets `nextExecutionTime` to the epoch-zero default when the schedule
@@ -257,6 +257,44 @@ class DenyAllButton extends StatelessWidget {
   }
 }
 
+/// Compares two UTXOs of the deniability list by [column].
+int compareDenials(UnspentOutput a, UnspentOutput b, String column) {
+  switch (column) {
+    case 'id':
+      return a.denialInfo.id.compareTo(b.denialInfo.id);
+    case 'hops':
+      return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
+          a.denialInfo.hopsCompleted.compareTo(b.denialInfo.hopsCompleted);
+    case 'txid':
+      return a.output.compareTo(b.output);
+    case 'amount':
+      return a.valueSats.compareTo(b.valueSats);
+    case 'next':
+      return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
+          _missingLast(a.denialInfo.hasNextExecutionTime(), b.denialInfo.hasNextExecutionTime()) ??
+          a.denialInfo.nextExecutionTime.toDateTime().compareTo(b.denialInfo.nextExecutionTime.toDateTime());
+    case 'status':
+      return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
+          denialStatus(a).label.compareTo(denialStatus(b).label);
+    case 'timestamp':
+      return _missingLast(a.hasReceivedAt(), b.hasReceivedAt()) ??
+          a.receivedAt.toDateTime().compareTo(b.receivedAt.toDateTime());
+    default:
+      return 0;
+  }
+}
+
+/// Null when both values exist; otherwise puts the missing one last.
+int? _missingLast(bool aHas, bool bHas) {
+  if (aHas && bHas) {
+    return null;
+  }
+  if (aHas == bHas) {
+    return 0;
+  }
+  return aHas ? -1 : 1;
+}
+
 class DeniabilityTable extends StatefulWidget {
   final SailWindow? newWindowButton;
   final String? error;
@@ -320,7 +358,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
 
   List<UnspentOutput> get _sortedUtxos {
     final utxos = [...widget.utxos];
-    utxos.sort((a, b) => sortAscending ? _compare(a, b) : _compare(b, a));
+    utxos.sort((a, b) => sortAscending ? compareDenials(a, b, sortColumn) : compareDenials(b, a, sortColumn));
     return utxos;
   }
 
@@ -330,7 +368,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
     final utxos = _sortedUtxos;
 
     return SailCard(
-      title: 'Your UTXOs with denial info',
+      title: 'Your UTXOs with Denial Info',
       subtitle: 'List of your UTXOs with information about their deniability status.',
       error: widget.error,
       bottomPadding: false,
@@ -475,43 +513,6 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
       return;
     }
     _showUtxoDetails(context, utxo);
-  }
-
-  int _compare(UnspentOutput a, UnspentOutput b) {
-    switch (sortColumn) {
-      case 'id':
-        return a.denialInfo.id.compareTo(b.denialInfo.id);
-      case 'hops':
-        return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
-            a.denialInfo.hopsCompleted.compareTo(b.denialInfo.hopsCompleted);
-      case 'txid':
-        return a.output.compareTo(b.output);
-      case 'amount':
-        return a.valueSats.compareTo(b.valueSats);
-      case 'next':
-        return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
-            _missingLast(a.denialInfo.hasNextExecutionTime(), b.denialInfo.hasNextExecutionTime()) ??
-            a.denialInfo.nextExecutionTime.toDateTime().compareTo(b.denialInfo.nextExecutionTime.toDateTime());
-      case 'status':
-        return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
-            denialStatus(a).label.compareTo(denialStatus(b).label);
-      case 'timestamp':
-        return _missingLast(a.hasReceivedAt(), b.hasReceivedAt()) ??
-            a.receivedAt.toDateTime().compareTo(b.receivedAt.toDateTime());
-      default:
-        return 0;
-    }
-  }
-
-  /// Null when both values exist; otherwise puts the missing one last.
-  int? _missingLast(bool aHas, bool bHas) {
-    if (aHas && bHas) {
-      return null;
-    }
-    if (aHas == bHas) {
-      return 0;
-    }
-    return aHas ? -1 : 1;
   }
 
   void _showUtxoDetails(BuildContext context, UnspentOutput utxo) {

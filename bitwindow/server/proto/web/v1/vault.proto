@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+// Encrypted wallet storage. Every ciphertext is nonce(12) || AES-256-GCM,
+// with AAD "bitwindow-web/v1|" + table + "|" + row id + "|" + kind.
+service VaultService {
+  // Returns all vault keys, wallets and user data of the account.
+  rpc GetVault(GetVaultRequest) returns (GetVaultResponse);
+  // Inserts or replaces a wallet.
+  rpc PutWallet(PutWalletRequest) returns (PutWalletResponse);
+  rpc DeleteWallet(DeleteWalletRequest) returns (DeleteWalletResponse);
+  // Inserts or replaces a user data row.
+  rpc PutUserData(PutUserDataRequest) returns (PutUserDataResponse);
+  rpc DeleteUserData(DeleteUserDataRequest) returns (DeleteUserDataResponse);
+}
+
+// The view key and the seed key, each wrapped by the KEK of one passkey.
+message VaultKey {
+  bytes credential_id = 1;
+  bytes wrapped_view_key = 2;
+  bytes wrapped_seed_key = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message Wallet {
+  string id = 1;
+  int32 position = 2;
+  // A WalletView, encrypted with the view key.
+  bytes view_ciphertext = 3;
+  // A WalletSeed, encrypted with the seed key. Empty for a watch-only wallet.
+  bytes seed_ciphertext = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message UserData {
+  string id = 1;
+  // Empty for data of the account, not of one wallet.
+  string wallet_id = 2;
+  // The UserDataItem oneof field number of the plaintext.
+  uint32 kind = 3;
+  // A UserDataItem, encrypted with the view key.
+  bytes ciphertext = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message GetVaultRequest {}
+
+message GetVaultResponse {
+  repeated VaultKey vault_keys = 1;
+  repeated Wallet wallets = 2;
+  repeated UserData user_data = 3;
+}
+
+message PutWalletRequest {
+  // Made by the client.
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  int32 position = 2 [(buf.validate.field).int32.gte = 0];
+  bytes view_ciphertext = 3 [(buf.validate.field).bytes.min_len = 1];
+  // Empty for a watch-only wallet.
+  bytes seed_ciphertext = 4;
+}
+
+message PutWalletResponse {
+  Wallet wallet = 1;
+}
+
+message DeleteWalletRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message DeleteWalletResponse {}
+
+message PutUserDataRequest {
+  // Made by the client.
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // Empty for data of the account, not of one wallet.
+  string wallet_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  uint32 kind = 3 [(buf.validate.field).uint32.gt = 0];
+  bytes ciphertext = 4 [(buf.validate.field).bytes.min_len = 1];
+}
+
+message PutUserDataResponse {
+  UserData user_data = 1;
+}
+
+message DeleteUserDataRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message DeleteUserDataResponse {}

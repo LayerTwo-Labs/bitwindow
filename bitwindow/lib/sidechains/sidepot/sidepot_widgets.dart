@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 class SidepotWidgetCatalog {
   static final Map<String, HomepageWidgetInfo> _widgets = {
@@ -106,7 +106,7 @@ class SidepotWidgetCatalog {
               child: SailColumn(
                 spacing: SailStyleValues.padding16,
                 children: [
-                  SailText.secondary15('Pay to'),
+                  SailText.secondary15('Pay To'),
                   SailTextField(
                     controller: model.bitcoinAddressController,
                     hintText: sendAddressHint(model.sidechainName),

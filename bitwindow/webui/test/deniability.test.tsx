@@ -103,21 +103,16 @@ function setup(coins: Coin[], failOnce: string | null = null) {
   return calls;
 }
 
-const table = () => screen.getByRole('table', { name: 'UTXOs with denial info' });
-const rows = () => within(table()).getAllByRole('row').slice(1);
+const list = (name: string) => screen.getByRole('list', { name });
+const rows = (name: string) => within(list(name)).getAllByRole('button');
+const region = (name: string) => screen.getByRole('region', { name });
 const fill = (scope: HTMLElement, label: string, value: string) =>
   fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
+const press = (scope: HTMLElement, name: string | RegExp) => fireEvent.click(within(scope).getByRole('button', { name }));
 
-function phoneWidth() {
-  return vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({
-        matches: true,
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }) as unknown as MediaQueryList,
-  );
+async function sortBy(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(`^Sort by ${label}`) }));
 }
 
 const coins: Coin[] = [
@@ -127,45 +122,58 @@ const coins: Coin[] = [
 ];
 
 describe('DeniabilityPage', () => {
-  it('lists the UTXOs with their denial state and sorts them', async () => {
+  it('lists the running denials and the other UTXOs, and sorts them', async () => {
     setup(coins);
-    await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(screen.getByText('Click here to start deniability on all 2 UTXOs')).toBeTruthy();
-    expect(rows()[0].textContent).toContain('aaaaaa..:0');
-    expect(rows()[1].textContent).toContain('Ongoing');
-    expect(rows()[1].textContent).toContain('1/3');
-    expect(rows()[1].textContent).toContain('in 4m');
-    expect(rows()[1].textContent).toContain('0.5000,0000 ECX');
-    expect(rows()[0].textContent).toContain('-');
+    await waitFor(() => expect(rows('Your UTXOs')).toHaveLength(2));
+    const [running] = rows('In Progress');
+    expect(running.textContent).toContain('0.5000,0000 ECX');
+    expect(running.textContent).toContain('1 of 3 hops · Next in 4m');
+    expect(running.textContent).toContain('Active');
+    expect(running.textContent).toContain('2 hops left');
+    expect(rows('Your UTXOs').map((r) => r.textContent?.includes('Deny'))).toEqual([true, true]);
+    expect(rows('Your UTXOs')[0].textContent).toContain('cccc…cccc:2');
+    await sortBy('Amount');
+    expect(rows('Your UTXOs')[0].textContent).toContain('0.0000,1000');
+    await sortBy('Amount');
+    expect(rows('Your UTXOs')[0].textContent).toContain('1.0000,0000');
+  });
 
-    fireEvent.click(within(table()).getByRole('columnheader', { name: 'Amount' }));
-    expect(rows()[0].textContent).toContain('0.0000,1000');
-    fireEvent.click(within(table()).getByRole('columnheader', { name: 'Hops' }));
-    expect(rows()[0].textContent).toContain('1/3');
+  it('finds UTXOs by output, state and denial ID', async () => {
+    setup(coins);
+    await waitFor(() => expect(rows('Your UTXOs')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByPlaceholderText('Search output, status, denial ID'), { target: { value: '4' } });
+    expect(rows('In Progress')).toHaveLength(1);
+    expect(screen.getByText('No UTXOs match')).toBeTruthy();
   });
 
   it('starts a denial on one UTXO after a failure', async () => {
     const calls = setup(coins);
-    await waitFor(() => expect(rows()).toHaveLength(3));
-    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Row menu' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Deny', 'Show Details']);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Deny' }));
-
-    const dialog = screen.getByRole('dialog', { name: 'Start Automatic Denial' });
-    expect(within(dialog).getByText('Fee: 0.0001,0000 ECX per hop, 0.0003,0000 ECX in total.')).toBeTruthy();
-    fill(dialog, 'Hops', '0');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
-    expect(await within(dialog).findByText('Enter 1 hop or more.')).toBeTruthy();
+    await waitFor(() => expect(rows('Your UTXOs')).toHaveLength(2));
+    fireEvent.click(rows('Your UTXOs')[1]);
+    expect(within(region('Deny')).getByText('aaaa…aaaa:0')).toBeTruthy();
+    expect(within(region('Deny')).getByText('0.0003,0000 ECX')).toBeTruthy();
+    press(region('Deny'), /^Stop After/);
+    fill(region('Stop After'), 'Hops', '0');
+    press(region('Stop After'), 'Done');
+    press(region('Deny'), 'Start');
+    expect(await within(region('Deny')).findByText('Enter 1 hop or more.')).toBeTruthy();
     expect(calls).toHaveLength(0);
 
-    fill(dialog, 'Hops', '2');
-    fill(dialog, 'Minutes', '1');
+    press(region('Deny'), /^Stop After/);
+    fill(region('Stop After'), 'Hops', '2');
+    press(region('Stop After'), 'Back');
+    press(region('Deny'), /^Random Delay Up To/);
+    fill(region('Random Delay Up To'), 'Minutes', '1');
+    press(region('Random Delay Up To'), 'Done');
+    expect(within(region('Deny')).getByText('2 hops')).toBeTruthy();
+    expect(within(region('Deny')).getByText('1 min')).toBeTruthy();
     failNext = true;
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
-    expect(await within(dialog).findByText('Failed: wallet is locked')).toBeTruthy();
+    press(region('Deny'), 'Start');
+    expect(await within(region('Deny')).findByText('Failed: wallet is locked')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    press(region('Deny'), 'Start');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Deny' })).toBeNull());
     expect(calls.at(-1)).toMatchObject({
       method: 'createDenial',
       req: { txid: txA, vout: 0, numHops: 2, delaySeconds: 60, targetUtxoSizes: [] },
@@ -174,28 +182,32 @@ describe('DeniabilityPage', () => {
 
   it('sets the defaults and spreads a target size over the hops', async () => {
     const calls = setup(coins);
-    await waitFor(() => expect(rows()).toHaveLength(3));
-    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Row menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Deny' }));
-    const dialog = screen.getByRole('dialog', { name: 'Start Automatic Denial' });
+    await waitFor(() => expect(rows('Your UTXOs')).toHaveLength(2));
+    fireEvent.click(rows('Your UTXOs')[1]);
+    const deny = () => region('Deny');
+    press(deny(), /^Paranoid/);
+    expect(within(deny()).getByText('6 hops')).toBeTruthy();
+    expect(within(deny()).getByText('2 days')).toBeTruthy();
+    expect(within(deny()).getAllByRole('option', { selected: true })[0].textContent).toContain('Paranoid');
+    press(deny(), /^Normal/);
+    expect(within(deny()).getByText('3 hops')).toBeTruthy();
+    expect(within(deny()).getByText('15 min')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Paranoid' }));
-    expect((within(dialog).getByLabelText('Hops') as HTMLInputElement).value).toBe('6');
-    expect((within(dialog).getByLabelText('Days') as HTMLInputElement).value).toBe('2');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Normal' }));
-    expect((within(dialog).getByLabelText('Hops') as HTMLInputElement).value).toBe('3');
-    expect((within(dialog).getByLabelText('Minutes') as HTMLInputElement).value).toBe('15');
+    press(deny(), /^Target Sizes/);
+    press(region('Target Sizes'), 'Add Target Size');
+    fill(region('Target Sizes'), 'Size 1, ECX', '0.00000100');
+    press(region('Target Sizes'), 'Done');
+    press(deny(), 'Start');
+    expect(await within(deny()).findByText('Enter a target size of 0.0000,0546 ECX or more.')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: '+ Add target size' }));
-    fill(dialog, 'Target size 1', '0.00000100');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
-    expect(await within(dialog).findByText('Enter a target size of 0.0000,0546 ECX or more.')).toBeTruthy();
-
-    fill(dialog, 'Target size 1', '0.001');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add target size' }));
-    expect(within(dialog).getByLabelText('Target size 2')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    press(deny(), /^Target Sizes/);
+    fill(region('Target Sizes'), 'Size 1, ECX', '0.001');
+    press(region('Target Sizes'), 'Add Target Size');
+    expect(within(region('Target Sizes')).getByLabelText('Size 2, ECX')).toBeTruthy();
+    press(region('Target Sizes'), 'Done');
+    expect(within(deny()).getByText('0.0010,0000 ECX')).toBeTruthy();
+    press(deny(), 'Start');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Deny' })).toBeNull());
     const req = calls.at(-1)?.req as { numHops: number; delaySeconds: number; targetUtxoSizes: bigint[] };
     expect(req.numHops).toBe(3);
     expect(req.delaySeconds).toBe(900);
@@ -205,26 +217,24 @@ describe('DeniabilityPage', () => {
 
   it('denies all UTXOs that pay for the hops', async () => {
     const calls = setup(coins);
-    await waitFor(() => expect(rows()).toHaveLength(3));
+    await waitFor(() => expect(rows('Your UTXOs')).toHaveLength(2));
     fireEvent.click(screen.getByRole('button', { name: 'Deny All' }));
-    const dialog = screen.getByRole('dialog', { name: 'Deny All UTXOs' });
-    expect(
-      within(dialog).getByText('Starting deniability on 1 of 2 UTXOs. The others are too small for 3 hops.'),
-    ).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Deny All' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const panel = region('Deny All UTXOs');
+    expect(within(panel).getByText('Starting deniability on 1 of 2 UTXOs. The others are too small for 3 hops.')).toBeTruthy();
+    press(panel, 'Deny All');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Deny All UTXOs' })).toBeNull());
     expect(calls.map((c) => (c.req as { txid: string }).txid)).toEqual([txA]);
   });
 
   it('skips the started UTXOs when a failed batch runs again', async () => {
     const calls = setup([...coins, { txid: txC, vout: 3, sats: 2_000_000n }], txC);
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows('Your UTXOs')).toHaveLength(3));
     fireEvent.click(screen.getByRole('button', { name: 'Deny All' }));
-    const dialog = screen.getByRole('dialog', { name: 'Deny All UTXOs' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Deny All' }));
-    expect(await within(dialog).findByText(`Failed on UTXO ${txC}:3: utxo busy`)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Deny All' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const panel = region('Deny All UTXOs');
+    press(panel, 'Deny All');
+    expect(await within(panel).findByText(`Failed on UTXO ${txC}:3: utxo busy`)).toBeTruthy();
+    press(panel, 'Deny All');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Deny All UTXOs' })).toBeNull());
     expect(calls.map((c) => (c.req as { txid: string }).txid)).toEqual([txA, txC, txC]);
   });
 
@@ -233,63 +243,31 @@ describe('DeniabilityPage', () => {
       { txid: txB, vout: 1, sats: 50_000_000n, denial: active },
       { txid: txC, vout: 2, sats: 50_000_000n, denial: { ...active, id: 5n, pausedAt: soon() } },
     ]);
-    await waitFor(() => expect(rows()).toHaveLength(2));
-    fireEvent.click(rows()[0]);
-    const panel = screen.getByRole('heading', { name: 'UTXO Details' }).closest('section') as HTMLElement;
-    expect(within(panel).getAllByText('Ongoing (1/3 hops)')).toHaveLength(2);
-    expect(within(panel).getByText('Completed Hops').nextSibling?.textContent).toBe('1');
-    fireEvent.click(within(panel).getByTitle(hop));
+    await waitFor(() => expect(rows('In Progress')).toHaveLength(2));
+    fireEvent.click(rows('In Progress').find((r) => r.textContent?.includes('Active')) as HTMLElement);
+    const panel = () => region('Deniability');
+    expect(within(panel()).getByText('Completed Hops').nextSibling?.textContent).toBe('1');
+    expect(within(panel()).getByText('Denial ID').nextSibling?.textContent).toBe('4');
+    fireEvent.click(within(panel()).getByRole('button', { name: hop }));
     expect(push).toHaveBeenCalledWith(`/wallet?tx=${hop}`);
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Denial menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
-    let dialog = screen.getByRole('dialog', { name: 'Cancel Denial' });
     failNext = true;
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel Denial' }));
+    press(panel(), 'Cancel');
     expect(
-      await within(dialog).findByText('BitWindow could not cancel the denial: wallet is locked'),
+      await within(panel()).findByText('BitWindow could not cancel the denial: wallet is locked'),
     ).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel Denial' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.at(-1)).toMatchObject({ method: 'cancelDenial', req: { id: 4n } });
+    press(panel(), 'Cancel');
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'cancelDenial', req: { id: 4n } }));
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Pause' }));
-    dialog = screen.getByRole('dialog', { name: 'Pause Denial' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Pause Denial' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.at(-1)).toMatchObject({ method: 'pauseDenial', req: { id: 4n } });
+    press(panel(), 'Pause');
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'pauseDenial', req: { id: 4n } }));
 
-    fireEvent.click(within(rows()[1]).getByRole('button', { name: 'Row menu' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Resume', 'Cancel', 'Show Details']);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Resume' }));
-    dialog = screen.getByRole('dialog', { name: 'Resume Denial' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Resume Denial' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.at(-1)).toMatchObject({ method: 'resumeDenial', req: { id: 5n } });
+    fireEvent.click(rows('In Progress').find((r) => r.textContent?.includes('Paused')) as HTMLElement);
+    press(panel(), 'Resume');
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'resumeDenial', req: { id: 5n } }));
   });
 
-  it('shows the phone list with its buttons', async () => {
-    phoneWidth();
-    const calls = setup(coins);
-    const list = await screen.findByRole('list', { name: 'UTXOs with denial info' });
-    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
-    expect(screen.queryByText('Click here to start deniability on all 2 UTXOs')).toBeNull();
-    const items = within(list).getAllByRole('listitem');
-    expect(items[1].textContent).toContain('Denial ID 4');
-    expect(within(items[1]).getByRole('button', { name: 'Pause' })).toBeTruthy();
-    expect(within(items[0]).getByText('Denial ID -')).toBeTruthy();
-
-    fireEvent.click(within(items[1]).getByRole('button', { name: 'Cancel' }));
-    const dialog = screen.getByRole('dialog', { name: 'Cancel Denial' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel Denial' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.at(-1)).toMatchObject({ method: 'cancelDenial', req: { id: 4n } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Deny All' }));
-    expect(screen.getByRole('dialog', { name: 'Deny All UTXOs' })).toBeTruthy();
-  });
-
-  it('shows a read error in the strip and the card', async () => {
+  it('shows a read error in the card', async () => {
     const transport = createRouterTransport(({ service }) => {
       service(WalletManagerService, {
         listUnspent: () => {
@@ -307,8 +285,8 @@ describe('DeniabilityPage', () => {
         <DeniabilityPage />
       </RpcProvider>,
     );
-    expect(await screen.findByText('Could not read the UTXOs', {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toBe('no wallet');
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('No wallet');
     expect((screen.getByRole('button', { name: 'Deny All' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

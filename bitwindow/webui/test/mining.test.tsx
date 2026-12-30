@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MiningPage } from '@/components/mining';
-import { NewBlockButton } from '@/components/mining-regtest';
 import { MiningProvider } from '@/components/mining-store';
 import { PoolsPage } from '@/components/pools';
 import { BitwindowdService, MiningPoolWindow } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -181,7 +180,6 @@ function renderWith(node: ReactNode, setup: Setup) {
       <Binaries enforcer={setup.enforcer ?? true} />
       <MiningProvider>
         {node}
-        <NewBlockButton />
       </MiningProvider>
     </RpcProvider>,
   );
@@ -191,7 +189,7 @@ function renderWith(node: ReactNode, setup: Setup) {
 describe('regtest mining', () => {
   it('mines one block to the receive address after a failed try', async () => {
     const calls = renderWith(<MiningPage />, { network: 'regtest' });
-    const find = await screen.findByRole('button', { name: 'Find next block' });
+    const find = await screen.findByRole('button', { name: 'Find Next Block' });
     await waitFor(() => expect((find as HTMLButtonElement).disabled).toBe(false));
     calls.failNext = true;
     fireEvent.click(find);
@@ -203,47 +201,51 @@ describe('regtest mining', () => {
     fireEvent.click(find);
     await waitFor(() => expect(calls.mined).toHaveLength(1));
     expect(calls.mined).toEqual([{ address: `bcrt1p${AddressType.TAPROOT}`, blocks: 1 }]);
-    expect(screen.getByText('Blocks found').parentElement?.parentElement?.textContent).toBe('Blocks found1');
-  });
-
-  it('mines a block from New Block in the status bar', async () => {
-    const calls = renderWith(null, { network: 'regtest' });
-    const button = await screen.findByRole('button', { name: 'New Block' });
-    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(button);
-    await waitFor(() => expect(calls.mined).toHaveLength(1));
+    expect(screen.getByText('Blocks Found').parentElement?.textContent).toBe('1Blocks Found');
   });
 
   it('waits for the enforcer', async () => {
     renderWith(<MiningPage />, { network: 'regtest', enforcer: false });
     expect(await screen.findByText('Waiting for the enforcer')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Find next block' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'New Block' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Find Next Block' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('starts auto-mine at once', async () => {
+  it('starts auto-mine at once from its panel', async () => {
     renderWith(<MiningPage />, { network: 'regtest' });
-    fireEvent.change(await screen.findByLabelText('Seconds between blocks'), { target: { value: '5' } });
-    const box = screen.getByLabelText('Automatically find a new block every') as HTMLInputElement;
-    fireEvent.click(box);
-    await waitFor(() => expect(box.checked).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: /Find a Block Automatically/ }));
+    const panel = screen.getByRole('region', { name: 'Automatic Blocks' });
+    fireEvent.change(within(panel).getByLabelText('Seconds Between Two Blocks'), { target: { value: '5' } });
+    const toggle = within(panel).getByRole('switch', { name: 'Find a Block Automatically' });
+    fireEvent.click(within(toggle).getByRole('button'));
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+    expect(await screen.findByText('Every 5 seconds')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    fireEvent.click(box);
-    expect(box.checked).toBe(false);
+    fireEvent.click(within(toggle).getByRole('button'));
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('gives a typed interval to the miner when the panel closes', async () => {
+    renderWith(<MiningPage />, { network: 'regtest' });
+    fireEvent.click(await screen.findByRole('button', { name: /Find a Block Automatically/ }));
+    const panel = screen.getByRole('region', { name: 'Automatic Blocks' });
+    fireEvent.change(within(panel).getByLabelText('Seconds Between Two Blocks'), { target: { value: '7' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('Every 7 seconds')).toBeTruthy();
   });
 
   it('sends a network with no Mining tab back to the overview', async () => {
+    window.history.replaceState(null, '', '/mining');
     renderWith(<MiningPage />, { network: 'mainnet' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(screen.queryByRole('button', { name: 'New Block' })).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 });
 
 describe('regtest bootstrap', () => {
   it('mines a fresh chain to coinbase maturity with one click', async () => {
     const calls = renderWith(<MiningPage />, { network: 'regtest', height: 95 });
-    const find = await screen.findByRole('button', { name: 'Find next block' });
+    const find = await screen.findByRole('button', { name: 'Find Next Block' });
     await waitFor(() => expect((find as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(find);
     await waitFor(() => expect(calls.mined.map((c) => c.blocks)).toEqual([6, 1]));
@@ -254,7 +256,7 @@ describe('regtest bootstrap', () => {
 describe('regtest bootstrap with a failed sync probe', () => {
   it('mines one block', async () => {
     const calls = renderWith(<MiningPage />, { network: 'regtest', height: 0, syncError: 'Bitcoin Core does not answer' });
-    const find = await screen.findByRole('button', { name: 'Find next block' });
+    const find = await screen.findByRole('button', { name: 'Find Next Block' });
     await waitFor(() => expect((find as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(find);
     await waitFor(() => expect(calls.mined.map((c) => c.blocks)).toEqual([1]));
@@ -271,49 +273,66 @@ describe('signet mining', () => {
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Signet' })).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'New Block' })).toBeNull();
   });
 });
+
+/** The Stratum Server card in the right column. */
+async function stratumCard(): Promise<HTMLElement> {
+  const head = await screen.findByRole('heading', { name: 'Stratum Server' });
+  const card = head.closest('section');
+  if (!card) {
+    throw new Error('no Stratum Server card');
+  }
+  return card;
+}
 
 describe('Stratum mining', () => {
   it('stops the server after a failed try', async () => {
     const calls = renderWith(<MiningPage />, { network: 'ecash', running: true });
     expect(await screen.findByText('6.02 TH/s')).toBeTruthy();
-    expect(screen.getByText('Running')).toBeTruthy();
+    const card = await stratumCard();
+    await within(card).findByText('Running');
     calls.failNext = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
-    expect(await screen.findByText('Could not stop the stratum server: wallet is locked')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Stop' }));
+    expect((await screen.findAllByText('Could not stop the stratum server: wallet is locked')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Stop' }));
     await waitFor(() => expect(calls.stratum).toEqual(['stop']));
-    expect(await screen.findByText('Stopped')).toBeTruthy();
+    expect(await within(card).findByText('Stopped')).toBeTruthy();
   });
 
-  it('sets a catalog pool as the target from the picker', async () => {
+  it('sets a catalog pool as the target from the Pools panel', async () => {
     const calls = renderWith(<MiningPage />, { network: 'ecash', running: true });
-    const picker = await screen.findByRole('button', { name: 'Mine to' });
-    await waitFor(() => expect(picker.textContent).toBe('Solo, your node'));
-    fireEvent.click(picker);
-    fireEvent.change(screen.getByLabelText('Search pools'), { target: { value: 'drive' } });
-    const list = screen.getByRole('listbox', { name: 'Targets' });
-    expect(within(list).getAllByRole('option')).toHaveLength(1);
-    fireEvent.click(within(list).getByRole('option', { name: /Drivenet Pool/ }));
+    const card = await stratumCard();
+    fireEvent.click(await within(card).findByRole('button', { name: /^Pools/ }));
+    const panel = screen.getByRole('region', { name: 'Pools' });
+    fireEvent.change(within(panel).getByPlaceholderText('Search pools'), { target: { value: 'drive' } });
+    expect(within(panel).getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(within(panel).getByRole('button', { name: /Drivenet Pool/ }));
     await waitFor(() => expect(calls.targets.map((t) => [t.kind, t.poolId])).toEqual([[TargetKind.POOL, 'drivenet']]));
-    await waitFor(() => expect(picker.textContent).toBe('Drivenet Pool'));
+    expect(screen.queryByRole('region', { name: 'Pools' })).toBeNull();
+    expect(await within(await stratumCard()).findByRole('button', { name: /^Drivenet Pool/ })).toBeTruthy();
   });
 
   it('sends a custom pool with its pool password before it starts the server', async () => {
     const calls = renderWith(<MiningPage />, { network: 'ecash' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Mine to' }));
-    fireEvent.click(screen.getByRole('option', { name: /Custom pool/ }));
-    fireEvent.change(screen.getByLabelText('Pool address'), { target: { value: ' stratum+tcp://mine.example:3333 ' } });
-    fireEvent.change(screen.getByLabelText('Worker'), { target: { value: 'me.rig' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const card = await stratumCard();
+    fireEvent.click(within(card).getByRole('button', { name: /^Custom Pool/ }));
+    const panel = screen.getByRole('region', { name: 'Custom Pool' });
+    fireEvent.change(within(panel).getByLabelText('Pool Address'), {
+      target: { value: ' stratum+tcp://mine.example:3333 ' },
+    });
+    fireEvent.change(within(panel).getByLabelText('Worker'), { target: { value: 'me.rig' } });
+    fireEvent.change(within(panel).getByLabelText('Password'), { target: { value: 'secret' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Mine to This Pool' }));
+    await waitFor(() =>
+      expect(calls.targets.map((t) => [t.kind, t.url, t.worker, t.password])).toEqual([
+        [TargetKind.CUSTOM, 'stratum+tcp://mine.example:3333', 'me.rig', 'secret'],
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Custom Pool' })).toBeNull());
+    fireEvent.click(within(await stratumCard()).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(calls.stratum).toEqual(['start']));
-    expect(calls.targets.map((t) => [t.kind, t.url, t.worker, t.password])).toEqual([
-      [TargetKind.CUSTOM, 'stratum+tcp://mine.example:3333', 'me.rig', 'secret'],
-    ]);
   });
 
   it('keeps a saved custom pool as it is when the form does not change', async () => {
@@ -321,13 +340,18 @@ describe('Stratum mining', () => {
       network: 'ecash',
       target: { kind: TargetKind.CUSTOM, url: 'stratum+tcp://saved.example:3333', worker: 'me.rig' },
     });
+    const card = await stratumCard();
+    fireEvent.click(await within(card).findByRole('button', { name: /^Custom Pool.*saved\.example/ }));
+    const panel = screen.getByRole('region', { name: 'Custom Pool' });
     await waitFor(() =>
-      expect((screen.getByLabelText('Pool address') as HTMLInputElement).value).toBe(
+      expect((within(panel).getByLabelText('Pool Address') as HTMLInputElement).value).toBe(
         'stratum+tcp://saved.example:3333',
       ),
     );
-    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect((within(panel).getByLabelText('Password') as HTMLInputElement).value).toBe('');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Mine to This Pool' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Custom Pool' })).toBeNull());
+    fireEvent.click(within(await stratumCard()).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(calls.stratum).toEqual(['start']));
     expect(calls.targets).toEqual([]);
   });
@@ -335,10 +359,20 @@ describe('Stratum mining', () => {
   it('opens the custom form with the pool of the link', async () => {
     search = new URLSearchParams({ pool: 'stratum+tcp://lone.example:3333' });
     renderWith(<MiningPage />, { network: 'ecash' });
-    await waitFor(() =>
-      expect((screen.getByLabelText('Pool address') as HTMLInputElement).value).toBe('stratum+tcp://lone.example:3333'),
+    const panel = await screen.findByRole('region', { name: 'Custom Pool' });
+    expect((within(panel).getByLabelText('Pool Address') as HTMLInputElement).value).toBe(
+      'stratum+tcp://lone.example:3333',
     );
-    expect(screen.getByRole('button', { name: 'Mine to' }).textContent).toBe('Custom pool');
+  });
+
+  it('opens a miner and the explanation of a number', async () => {
+    renderWith(<MiningPage />, { network: 'ecash', running: true });
+    fireEvent.click(await screen.findByRole('button', { name: /^Best Share/ }));
+    const info = screen.getByRole('region', { name: 'Best Share' });
+    expect(within(info).getByText(/The closest your miner came to a block/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'About the Hashrate' }));
+    expect(screen.getByRole('region', { name: 'Hashrate' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Best Share' })).toBeNull();
   });
 });
 
@@ -350,55 +384,52 @@ describe('Stratum pool switch', () => {
       running: true,
       target: { kind: TargetKind.CUSTOM, url: 'stratum+tcp://saved.example:3333', worker: 'me.rig' },
     });
+    const panel = await screen.findByRole('region', { name: 'Custom Pool' });
     await waitFor(() =>
-      expect((screen.getByLabelText('Pool address') as HTMLInputElement).value).toBe('stratum+tcp://lone.example:3333'),
+      expect((within(panel).getByLabelText('Pool Address') as HTMLInputElement).value).toBe(
+        'stratum+tcp://lone.example:3333',
+      ),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Mine to this pool' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Mine to This Pool' }));
     await waitFor(() => expect(calls.targets.map((t) => t.url)).toEqual(['stratum+tcp://lone.example:3333']));
-    expect(await screen.findByText('Pool worker')).toBeTruthy();
+    expect(await screen.findByText('Pool Worker')).toBeTruthy();
   });
 });
 
 describe('PoolsPage', () => {
+  const poolRows = () => within(screen.getByRole('list', { name: 'Pools on the Network' })).getAllByRole('listitem');
+
   it('lists the pools and the network hashrate of the window', async () => {
     renderWith(<PoolsPage />, { network: 'regtest' });
     expect(await screen.findByText('410 PH/s')).toBeTruthy();
     expect(
       screen.getByText('Who mined the last 144 blocks, read from each coinbase. Pool list from drivechain.dev.'),
     ).toBeTruthy();
-    const rows = within(screen.getByRole('table', { name: 'Pools' }))
-      .getAllByRole('row')
-      .slice(1);
-    expect(rows.map((r) => r.textContent?.includes('BIP300 Pool'))).toEqual([true, false]);
-    expect(screen.queryByRole('button', { name: 'Row menu' })).toBeNull();
+    expect(poolRows().map((r) => r.textContent?.includes('BIP300 Pool'))).toEqual([true, false]);
 
-    fireEvent.click(screen.getByRole('radio', { name: '7 d' }));
+    fireEvent.click(screen.getAllByRole('tab')[2]);
     expect((await screen.findAllByText(/1000 blocks/)).length).toBeGreaterThan(0);
   });
 
-  it('sets a catalog pool as the target with Mine here', async () => {
+  it('sets a catalog pool as the target with Mine Here', async () => {
     const calls = renderWith(<PoolsPage />, { network: 'ecash', running: true });
-    const menus = await waitFor(() => {
-      const m = within(screen.getByRole('table', { name: 'Pools' })).getAllByRole('button', { name: 'Row menu' });
-      expect(m).toHaveLength(2);
-      return m;
-    });
+    await waitFor(() => expect(poolRows()).toHaveLength(2));
+    fireEvent.click(within(poolRows()[0]).getByRole('button'));
+    const panel = await screen.findByRole('region', { name: 'BIP300 Pool' });
     calls.failNext = true;
-    fireEvent.click(menus[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Mine here' }));
-    expect(await screen.findByText('Could not change where the work goes: wallet is locked')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(menus[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Mine here' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mine Here' }));
+    expect(await within(panel).findByText('Could not change where the work goes: wallet is locked')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Mine Here' }));
     await waitFor(() => expect(calls.targets.map((t) => [t.kind, t.poolId])).toEqual([[TargetKind.POOL, 'bip300']]));
-    expect(await screen.findByText('Mining here')).toBeTruthy();
+    expect(await within(panel).findByRole('button', { name: 'Mining here' })).toBeTruthy();
+    expect(within(poolRows()[0]).getByText(/^Mining here · /)).toBeTruthy();
   });
 
   it('opens the custom form for a pool that the catalog does not know', async () => {
     renderWith(<PoolsPage />, { network: 'ecash' });
-    const table = await screen.findByRole('table', { name: 'Pools' });
-    fireEvent.click(await within(table).findByText('Lone Miners'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Mine here' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Lone Miners/ }));
+    const panel = await screen.findByRole('region', { name: 'Lone Miners' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mine Here' }));
     expect(push).toHaveBeenCalledWith(`/mining?pool=${encodeURIComponent('stratum+tcp://lone.example:3333')}`);
   });
 

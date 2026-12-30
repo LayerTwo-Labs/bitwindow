@@ -1,0 +1,228 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "bitwindowd/v1/bitwindowd.proto";
+import "consolidation/v1/consolidation.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "multisig/v1/multisig.proto";
+
+// The plaintext of a user data row. UserData.kind holds the field number of
+// the set item. Txids are hex, as bitwindowd stores them.
+message UserDataItem {
+  oneof item {
+    AddressBookEntry address_book_entry = 1;
+    TransactionNote transaction_note = 2;
+    UtxoMetadata utxo_metadata = 3;
+    Preference preference = 4;
+    Cheque cheque = 5;
+    DenialPlan denial_plan = 6;
+    MultisigGroup multisig_group = 7;
+    PsbtDraft psbt_draft = 8;
+    Bip47SendState bip47_send_state = 9;
+    CoinNewsSubscription coin_news_subscription = 10;
+    CoinNewsReaction coin_news_reaction = 11;
+    ConsolidationRun consolidation_run = 12;
+    TruthcoinBallot truthcoin_ballot = 13;
+  }
+}
+
+message AddressBookEntry {
+  string label = 1;
+  string address = 2;
+  bitwindowd.v1.Direction direction = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message TransactionNote {
+  string txid = 1;
+  string note = 2;
+  google.protobuf.Timestamp set_at = 3;
+}
+
+message UtxoMetadata {
+  // "txid:vout".
+  string outpoint = 1;
+  bool is_frozen = 2;
+  string label = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// One key-value preference. Each key has its own row.
+message Preference {
+  string key = 1;
+  string value = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message Cheque {
+  uint32 derivation_index = 1;
+  uint32 key_version = 2;
+  string key_domain = 3;
+  string key_scope = 4;
+  uint64 expected_amount_sats = 5;
+  string address = 6;
+  string funded_txid = 7;
+  optional uint64 actual_amount_sats = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp funded_at = 10;
+  string swept_txid = 11;
+  google.protobuf.Timestamp swept_at = 12;
+}
+
+message DenialPlan {
+  message ExecutedHop {
+    string from_txid = 1;
+    uint32 from_vout = 2;
+    string to_txid = 3;
+    optional uint32 to_vout = 4;
+    google.protobuf.Timestamp created_at = 5;
+  }
+
+  string initial_txid = 1;
+  uint32 initial_vout = 2;
+  google.protobuf.Duration delay_duration = 3;
+  uint32 num_hops = 4;
+  // One UTXO size per hop.
+  repeated uint64 target_utxo_sizes_sats = 5;
+  // Random value that spreads the hop times.
+  int64 delay_seed = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  google.protobuf.Timestamp cancelled_at = 9;
+  string cancelled_reason = 10;
+  google.protobuf.Timestamp paused_at = 11;
+  repeated ExecutedHop executed_hops = 12;
+}
+
+message MultisigGroup {
+  message Key {
+    string owner = 1;
+    string xpub = 2;
+    string derivation_path = 3;
+    string fingerprint = 4;
+    string origin_path = 5;
+    // True for the key of this wallet.
+    bool is_wallet = 6;
+    int32 sort_order = 7;
+  }
+
+  message KeyPsbt {
+    string key_id = 1;
+    string psbt = 2;
+    bool is_signed = 3;
+    google.protobuf.Timestamp signed_at = 4;
+  }
+
+  message Input {
+    string txid = 1;
+    uint32 vout = 2;
+    string address = 3;
+    uint64 amount_sats = 4;
+  }
+
+  message Payee {
+    string address = 1;
+    uint64 amount_sats = 2;
+  }
+
+  message Transaction {
+    string id = 1;
+    string initial_psbt = 2;
+    string combined_psbt = 3;
+    string final_hex = 4;
+    string txid = 5;
+    multisig.v1.TxStatus status = 6;
+    multisig.v1.TxType type = 7;
+    google.protobuf.Timestamp created_at = 8;
+    google.protobuf.Timestamp broadcast_at = 9;
+    uint64 amount_sats = 10;
+    string destination = 11;
+    uint64 fee_sats = 12;
+    uint32 required_signatures = 13;
+    repeated Input inputs = 14;
+    repeated Payee payees = 15;
+    repeated KeyPsbt key_psbts = 16;
+  }
+
+  string name = 1;
+  uint32 n = 2;
+  uint32 m = 3;
+  google.protobuf.Timestamp created_at = 4;
+  string txid = 5;
+  string descriptor = 6;
+  string descriptor_receive = 7;
+  string descriptor_change = 8;
+  uint32 next_receive_index = 9;
+  uint32 next_change_index = 10;
+  repeated Key keys = 11;
+  repeated Transaction transactions = 12;
+}
+
+message PsbtDraft {
+  string label = 1;
+  string psbt_base64 = 2;
+  // Empty until the draft is broadcast.
+  string txid = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message Bip47SendState {
+  string recipient_payment_code = 1;
+  string notification_txid = 2;
+  google.protobuf.Timestamp notification_broadcast_at = 3;
+  uint32 next_send_index = 4;
+  google.protobuf.Timestamp last_used_at = 5;
+}
+
+message CoinNewsSubscription {
+  // 4 bytes.
+  bytes topic = 1;
+}
+
+message CoinNewsReaction {
+  // 12 bytes.
+  bytes item_id = 1;
+  // 12 bytes.
+  bytes parent_id = 2;
+  string emoji = 3;
+}
+
+message ConsolidationRun {
+  int32 position = 1;
+  consolidation.v1.RunStatus status = 2;
+  uint64 vbytes = 3;
+  uint64 output_sats = 4;
+  string address = 5;
+  string txid = 6;
+  string error = 7;
+  bool coins_frozen = 8;
+  // "txid:vout" of each coin of the run.
+  repeated string coins = 9;
+}
+
+// A sealed Truthcoin ballot. The reveal needs the salt and the votes.
+message TruthcoinBallot {
+  message Vote {
+    // 4 bytes.
+    bytes decision_id = 1;
+    // The normalized vote value.
+    double value = 2;
+  }
+
+  uint32 voting_period = 1;
+  // Truthcoin key index of the voter address.
+  uint32 voter_key_index = 2;
+  repeated Vote votes = 3;
+  // 32 bytes.
+  bytes salt = 4;
+  // JSON of the signed reveal, made from the change of the seal. Empty when the seal has no change.
+  bytes reveal_tx = 5;
+  bytes seal_txid = 6;
+  // Empty until the reveal is broadcast.
+  bytes reveal_txid = 7;
+  google.protobuf.Timestamp sealed_at = 8;
+}

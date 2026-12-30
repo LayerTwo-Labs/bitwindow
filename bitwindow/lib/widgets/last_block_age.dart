@@ -13,12 +13,16 @@ class LastBlockAge extends StatefulWidget {
   /// Words the age, "3s" by default.
   final String Function(Duration age) format;
 
+  /// Draws the age in place of the status bar text.
+  final Widget Function(BuildContext context, String age)? builder;
+
   const LastBlockAge({
     super.key,
     required this.lastBlockAt,
     required this.blockInfo,
     required this.compact,
     this.format = compactDuration,
+    this.builder,
   });
 
   @override
@@ -76,7 +80,10 @@ class _LastBlockAgeState extends State<LastBlockAge> {
   @override
   Widget build(BuildContext context) {
     final age = _timeSinceLastBlock();
-    final lastBlock = 'Last block: $age';
+    if (widget.builder case final builder?) {
+      return builder(context, age);
+    }
+    final lastBlock = 'Last Block: $age';
     if (!widget.compact) {
       return SailTooltip(message: widget.blockInfo ?? '', child: SailText.secondary12(lastBlock));
     }

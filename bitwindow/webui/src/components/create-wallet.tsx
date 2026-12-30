@@ -1,32 +1,38 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
-import { CheckIcon, CopyIcon, PlusIcon, QuestionIcon } from '@/components/icons';
-import { descriptorArea, ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { errorText } from '@/components/l1-overview';
-import { FileButton } from '@/components/multisig-dialogs';
-import { Select } from '@/components/news-parts';
+import { MnemonicGrid } from '@/components/mnemonic-grid';
+import { CopyLink, copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
+import { Field, FieldButton, Fields, SavedRow, Select } from '@/components/modern/field';
+import { FileRow } from '@/components/modern/file-row';
+import { StepLayer } from '@/components/modern/layer';
+import { Panel, useBack } from '@/components/modern/page';
+import { Button, Link, RoundButton, Row, ValueRow } from '@/components/modern/parts';
+import { Step } from '@/components/modern/step';
+import { Button as ClassicButton, Menu } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
-import { Button, Card, FieldLabel, IconButton, InlineError, RowMenu, StatusChip, TextInput, copyText, cx } from '@/components/ui';
 import { type SeedEntryMode, WalletBackupPage } from '@/components/wallet-backup';
+import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { downloadFile } from '@/lib/csv';
 import { holdsPrivateKey, parseDescriptor } from '@/lib/descriptor';
-import { useNodeMode, useWallets } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
+import { useNodeMode, useWalletStatus, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { UrDecoder } from '@/lib/ur';
 import { scanKeyFrame, type UrKey } from '@/lib/ur-key';
 import {
   addKey,
   addressTypes,
+  type CreatedMultisig,
   changeQuorum,
   changeScript,
   coreAvailable,
   coreImportCommand,
-  type CreatedMultisig,
   createMultisig,
   createSingle,
   defaultProvider,
@@ -43,10 +49,9 @@ import {
   keystoresFromPolicy,
   maxCosigners,
   multiScripts,
-  parseKeyFile,
   type Provider,
+  parseKeyFile,
   type Quorum,
-  quorumLabel,
   removeKey,
   replaceKey,
   runsLocalBackends,
@@ -56,26 +61,34 @@ import {
 export const createWalletPath = '/wallet/create';
 export const restoreBackupPath = '/settings?section=wallet&page=restore';
 
-type Open = { kind: 'paste' | 'scan' | 'rename' | 'seed'; index: number } | { kind: 'import'; text: string } | { kind: 'replace'; content: string };
+type SetupStep = 'home' | 'watch' | 'wallet' | 'multisig' | 'key' | 'settings';
+
+type Open = { kind: 'paste' | 'seed'; index: number } | { kind: 'scan'; index: number } | { kind: 'import'; text: string };
+
+const pathHelp = 'The account this key comes from. Pick a standard path or type your own.';
 
 const addressLabel = (s: string) => addressTypes[s] ?? s;
 
-function badge(k: Keystore): { label: string; tone: 'success' | 'warning' } {
-  return isHeld(k) ? { label: 'On disk (can sign)', tone: 'success' } : { label: 'Watch-only', tone: 'warning' };
+function badgeLabel(k: Keystore): string {
+  return isHeld(k) ? 'On disk (can sign)' : 'Watch-only';
 }
 
 /** Sets up a wallet over one key or many: seeds, watched xpubs, files and QR codes. More than one key makes it multisig. */
 export function CreateWalletPage() {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useAppRouter();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
 
   const [q, setQ] = useState<Quorum>({ m: 1, n: 1, scriptType: 'wpkh', keystores: [emptyKeystore(0)], selected: 0 });
   const qRef = useRef(q);
   qRef.current = q;
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [step, setStep] = useState<SetupStep>('home');
+  const [ask, setAsk] = useState<{ held: number; then: () => void; cancel?: () => void } | null>(null);
+  const goBack = useBack();
+  const phone = usePhone();
+  const walletStatus = useWalletStatus();
   const [providerPick, setProviderPick] = useState<Provider | null>(null);
   const [descText, setDescText] = useState<string | null>(null);
   const [descError, setDescError] = useState<string | null>(null);
@@ -223,12 +236,18 @@ export function CreateWalletPage() {
     }
   };
 
-  const importConfig = (content: string) => {
-    if (qRef.current.keystores.some(isHeld)) {
-      setOpen({ kind: 'replace', content });
+  /** Runs then, after the user agrees to drop the keys whose seed is on disk. */
+  const confirmReplace = (then: () => void, cancel?: () => void) => {
+    const held = qRef.current.keystores.filter(isHeld).length;
+    if (held === 0) {
+      then();
       return;
     }
-    void applyConfig(content);
+    setAsk({ held, then, cancel });
+  };
+
+  const importConfig = (content: string) => {
+    confirmReplace(() => void applyConfig(content));
   };
 
   const next = async () => {
@@ -301,9 +320,252 @@ export function CreateWalletPage() {
     }
   };
 
+
+  const { copy, copied } = useCopy(setError);
+
+  /** The step that shows the whole wallet. */
+  const walletStep = (): SetupStep => (qRef.current.n === 1 && step !== 'key' ? 'wallet' : 'multisig');
+
+  const fill = (index: number, k: Keystore) => {
+    setKeystore(index, k);
+    setStep(walletStep());
+  };
+
+  /** Starts with one empty key, then runs then. With the seeds kept, shows the keys. */
+  const startSingle = (then: () => void) =>
+    confirmReplace(
+      () => {
+        setError(null);
+        setAddressNote(null);
+        setPathError(null);
+        update(() => ({ m: 1, n: 1, scriptType: 'wpkh', keystores: [emptyKeystore(0)], selected: 0 }));
+        then();
+      },
+      () => setStep(qRef.current.n === 1 && qRef.current.keystores.every(isFilled) ? 'wallet' : 'multisig'),
+    );
+
+  const back = () => {
+    if (step === 'home') {
+      goBack();
+      return;
+    }
+    if (step === 'settings') {
+      setDescText(null);
+      setDescError(null);
+      setDescPrivate(false);
+    }
+    setStep(step === 'key' ? 'multisig' : step === 'settings' ? (single && allFilled ? 'wallet' : 'multisig') : 'home');
+  };
+
+  if (open?.kind === 'seed') {
+    const k = q.keystores[open.index];
+    return (
+      <Step
+        title={`${k.owner} Seed`}
+        text="Anyone with these words can spend from this key."
+        onBack={() => setOpen(null)}
+        actions={<RoundButton
+            icon={copyIcon(copied === (k.mnemonic ?? ''))}
+            label={copyLabel(copied === (k.mnemonic ?? ''), 'Copy')}
+            onCard
+            onClick={() => copy(k.mnemonic ?? '')}
+          />}
+        error={error}
+        buttons={<Button label="Close" onClick={() => setOpen(null)} />}
+      >
+        <MnemonicGrid words={(k.mnemonic ?? '').split(' ')} />
+      </Step>
+    );
+  }
+
+  if (open?.kind === 'paste') {
+    return (
+      <PasteXpubStep
+        defaultOwner={`Key ${open.index + 1}`}
+        onBack={() => setOpen(null)}
+        onAdd={(k) => {
+          setOpen(null);
+          fill(open.index, k);
+        }}
+      />
+    );
+  }
+
+  if (created) {
+    return <MultisigExportStep made={created} onDone={() => router.push('/')} />;
+  }
+
+  const panel = ask && (
+    <Panel
+      title="Replace Keys?"
+      onClose={() => {
+        setAsk(null);
+        ask.cancel?.();
+      }}
+      footer={
+        <Button
+          label="Replace"
+          destructive
+          onClick={() => {
+            setAsk(null);
+            ask.then();
+          }}
+        />
+      }
+    >
+      <p className="text-[16px] leading-[1.25]">
+        {`This replaces all cosigners and discards ${ask.held} software key${ask.held === 1 ? '' : 's'} whose seed is held on disk.`}
+      </p>
+    </Panel>
+  );
+
+  const shownError = error ?? (paths.error ? `Failed to load derivation paths: ${errorText(paths.error)}` : null);
+  const options = paths.data?.options ?? [];
+  const pathField = (
+    <Field
+      label="Derivation Path"
+      placeholder="m/84'/0'/0'"
+      value={selected.derivationPath}
+      onChange={(v) => void onPathChanged(q.selected, v)}
+      detail={pathHelp}
+      error={pathError}
+      trailing={
+        <Menu
+          items={options.map((o) => ({
+            label: `${o.path}   ${o.label}`,
+            checked: o.path === selected.derivationPath,
+            onSelect: () => void onPathChanged(q.selected, o.path),
+          }))}
+          trigger={(toggle) => <FieldButton icon="chevronDown" label="Standard Paths" onClick={toggle} />}
+        />
+      }
+    />
+  );
+
+  const addressType = (
+    <Select
+      label="Address Type"
+      options={(single ? singleScripts : multiScripts).map((v) => ({ value: v, label: addressLabel(v) }))}
+      selected={q.scriptType}
+      detail={addressNote}
+      onChange={(v) => {
+        setAddressNote(null);
+        update((cur) => changeScript(cur, v));
+      }}
+    />
+  );
+
+  const fileError = (message: string) => setError(message);
+  const publicKeyRows = (index: number) => {
+    const camera = cameraScanSupported();
+    return (
+      <>
+        <Row
+          icon="clipboardPaste"
+          title="xPub / Watch-Only"
+          subtitle="Paste an extended public key"
+          onClick={() => setOpen({ kind: 'paste', index })}
+        />
+        <FileRow
+          icon="upload"
+          title="Import File"
+          subtitle="The key file of another wallet"
+          accept=".json,.conf,.txt"
+          onError={fileError}
+          onFile={(file) => {
+            setError(null);
+            const k = parseKeyFile(file.text, q.scriptType, `Key ${index + 1}`);
+            if (!k) {
+              setError('No extended public key found in that file');
+              return;
+            }
+            fill(index, k);
+          }}
+        />
+        <Row
+          icon="qrCode"
+          title="Scan QR"
+          subtitle={camera ? 'With the camera' : 'Camera not available here'}
+          onClick={camera ? () => setOpen({ kind: 'scan', index }) : null}
+        />
+      </>
+    );
+  };
+
+  const keyFacts = (index: number, k: Keystore) => (
+    <>
+      <SavedRow
+        label="Key Name"
+        placeholder="Key name"
+        value={k.owner}
+        onSave={async (name) => {
+          if (name === '') {
+            throw new Error('Enter a name');
+          }
+          setKeystore(index, { ...k, owner: name });
+        }}
+      />
+      {k.source === 'xpub' && (
+        <SavedRow
+          icon="key"
+          label="xPub"
+          placeholder="xpub"
+          value={k.xpub}
+          onSave={async (raw) => {
+            const next = replaceKey(k, raw);
+            if (!next) {
+              throw new Error('That does not look like an xpub');
+            }
+            setKeystore(index, next);
+          }}
+        />
+      )}
+      <Row
+        icon={copyIcon(copied === k.xpub)}
+        title={copyLabel(copied === k.xpub, 'Copy xPub')}
+        subtitle={k.source === 'xpub' ? undefined : k.xpub}
+        trailing={<span />}
+        onClick={() => copy(k.xpub)}
+      />
+      {isHeld(k) && (
+        <Row icon="eye" title="View Seed" subtitle="The words of this key" onClick={() => setOpen({ kind: 'seed', index })} />
+      )}
+      <div className="pt-2">{pathField}</div>
+      {k.fingerprint && k.originPath && (
+        <div className="pt-2">
+          <ValueRow label="Origin" value={`[${k.fingerprint}/${k.originPath}]`} />
+        </div>
+      )}
+      <div className="h-2" />
+    </>
+  );
+
+  const settingsRow = (
+    <Row
+      icon="settings"
+      title="Wallet Settings"
+      subtitle="Descriptor, address type and provider"
+      onClick={() => setStep('settings')}
+    />
+  );
+
+  const createButton = (
+    <Button
+      label="Create Wallet"
+      loading={busy}
+      onClick={allFilled && descError === null ? () => void next() : null}
+    />
+  );
+
+  const seed = (index: number, mode: SeedEntryMode) => {
+    setError(null);
+    setSeedEntry({ index, mode });
+  };
+
+  let shown: ReactNode;
   if (seedEntry) {
     const { index, mode } = seedEntry;
-    return (
+    shown = (
       <WalletBackupPage
         mode={mode}
         onBack={() => setSeedEntry(null)}
@@ -311,7 +573,8 @@ export function CreateWalletPage() {
           const cur = qRef.current;
           const slot = cur.keystores[index];
           const d = await derive({ ...slot, mnemonic: seed.mnemonic, passphrase: seed.passphrase }, index, cur);
-          setKeystore(index, {
+          setSeedEntry(null);
+          fill(index, {
             owner: slot.owner,
             xpub: d.xpub,
             mnemonic: seed.mnemonic,
@@ -322,519 +585,285 @@ export function CreateWalletPage() {
             descriptor: d.descriptor || undefined,
             source: 'software',
           });
-          setSeedEntry(null);
         }}
       />
     );
-  }
-
-  const keyMenu = (index: number, k: Keystore) => [
-    ...(isFilled(k) ? [{ label: 'Rename key', onSelect: () => setOpen({ kind: 'rename', index }) }] : []),
-    ...(q.n > 1
-      ? [
-          {
-            label: 'Delete key',
-            onSelect: () => {
-              update((cur) => removeKey(cur, index));
-              setPathError(null);
-            },
-          },
-        ]
-      : []),
-  ];
-
-  const options = paths.data?.options ?? [];
-  const pathRow = (
-    <div className="flex flex-col gap-1.5">
-      <FieldLabel htmlFor="derivation-path">Derivation Path</FieldLabel>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <TextInput
-          id="derivation-path"
-          className="min-w-0 font-mono sm:flex-1"
-          placeholder="m/84'/0'/0'"
-          value={selected.derivationPath}
-          onChange={(e) => void onPathChanged(q.selected, e.target.value)}
+  } else if (step === 'home') {
+    const first = walletStatus.data?.state === WalletState.NO_WALLET;
+    shown = (
+      <Step title={first ? 'Set Up Your Wallet' : 'Add a Wallet'} onBack={back} busy={busy} error={shownError} panel={panel}>
+        <Row
+          icon="plus"
+          title="Create a Wallet"
+          subtitle={`New seed phrase on this ${phone ? 'phone' : 'computer'}`}
+          onClick={() => startSingle(() => seed(0, 'generate'))}
         />
-        <div className="flex items-center gap-2">
-          <Select
-            label="Standard paths"
-            className="min-w-0 flex-1 sm:w-[260px]"
-            value={options.some((o) => o.path === selected.derivationPath) ? selected.derivationPath : null}
-            placeholder="Standard paths"
-            options={options.map((o) => ({ value: o.path, label: `${o.path}   ${o.label}` }))}
-            onChange={(v) => void onPathChanged(q.selected, v)}
-          />
-          <span title="The account this key comes from. Pick a standard path or type your own." className="text-ink-2">
-            <QuestionIcon size={16} />
-          </span>
-        </div>
-      </div>
-      {pathError && <span className="text-[12px] text-negative">{pathError}</span>}
-      {isHeld(selected) && selected.stale && <span className="text-[12px] text-ink-2">This key derives again at this path when you press Next.</span>}
-    </div>
-  );
-
-  const descriptorValue = descText ?? descriptorPreview(q);
-
-  return (
-    <div className="-m-3 flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
-        <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">
-          <div className="flex flex-col items-center gap-2 text-center sm:mb-4">
-            <h1 className="text-[20px] font-semibold sm:text-[24px]">Set up your wallet</h1>
-            <p className="text-[13px] text-ink-2">
-              {single
-                ? 'Choose how this wallet holds its keys: generate or import a seed, or watch an xpub.'
-                : 'Add a key for each cosigner. Software keys hold their seed on disk and sign here; the rest are signed elsewhere.'}
-            </p>
-          </div>
-
-          <Card className="flex min-w-0 flex-col gap-4 p-4">
-            <h2 className="text-[15px] font-semibold sm:text-[16px]">Keys</h2>
-            {!single && (
-              <div className="flex flex-col gap-2">
-                <label htmlFor="quorum-m" className="text-[13px]">
-                  {quorumLabel(q.m, q.n)}
-                </label>
-                <input
-                  id="quorum-m"
-                  type="range"
-                  min={1}
-                  max={q.n}
-                  step={1}
-                  value={q.m}
-                  onChange={(e) => update((cur) => changeQuorum(cur, Number(e.target.value), cur.n))}
-                  className="w-full accent-accent"
-                />
-              </div>
-            )}
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="min-w-0 flex-1 overflow-x-auto">
-                <div className="inline-flex gap-1 rounded-control bg-sunken p-[3px]" role="tablist" aria-label="Keys">
-                  {q.keystores.map((k, i) => (
-                    <button
-                      key={`${i}-${k.owner}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={i === q.selected}
-                      onClick={() => select(i)}
-                      className={cx(
-                        'flex h-8 items-center gap-1.5 rounded-small px-3 text-[13px] whitespace-nowrap',
-                        i === q.selected ? 'bg-surface font-semibold' : 'text-ink-2',
-                      )}
-                    >
-                      {isFilled(k) && <CheckIcon size={12} className="text-positive" />}
-                      {k.owner}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <IconButton
-                label="Add a key"
-                className="h-9 w-9 shrink-0"
-                disabled={q.n >= maxCosigners}
-                onClick={() => {
-                  update(addKey);
-                  setPathError(null);
-                }}
-              >
-                <PlusIcon size={14} />
-              </IconButton>
-              {!isFilled(selected) && q.n > 1 && <RowMenu label="Key menu" items={keyMenu(q.selected, selected)} />}
-            </div>
-
-            {isFilled(selected) ? (
-              <KeyDetails
-                k={selected}
-                menu={<RowMenu label="Key menu" items={keyMenu(q.selected, selected)} />}
-                path={pathRow}
-                onViewSeed={() => setOpen({ kind: 'seed', index: q.selected })}
-                onEditXpub={(raw) => {
-                  const next = replaceKey(selected, raw);
-                  if (!next) {
-                    setError('That does not look like an xpub');
-                    return false;
-                  }
-                  setError(null);
-                  setKeystore(q.selected, next);
-                  return true;
-                }}
-              />
-            ) : (
-              <>
-                {pathRow}
-                <SourcePicker
-                  disabled={pathError !== null || busy}
-                  onSeed={(mode) => {
-                    setError(null);
-                    setSeedEntry({ index: q.selected, mode });
-                  }}
-                  onPaste={() => setOpen({ kind: 'paste', index: q.selected })}
-                  onScan={() => setOpen({ kind: 'scan', index: q.selected })}
-                  onFile={(text) => {
-                    setError(null);
-                    const k = parseKeyFile(text, q.scriptType, `Key ${q.selected + 1}`);
-                    if (!k) {
-                      setError('No extended public key found in that file');
-                      return;
-                    }
-                    setKeystore(q.selected, k);
-                  }}
-                  onRestore={() => router.push(restoreBackupPath)}
-                />
-              </>
-            )}
-          </Card>
-
-          {settingsOpen ? (
-            <Card className="flex min-w-0 flex-col gap-4 p-4">
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-[16px] font-semibold">Wallet Settings</h2>
-                  <p className="text-[13px] text-ink-2">Advanced settings. If you don&apos;t know what these are, you can safely ignore them.</p>
-                </div>
-                <Button
-                  variant="ghost"
-                  className="h-7 px-2 text-[12px]"
-                  onClick={() => {
-                    setSettingsOpen(false);
-                    setDescText(null);
-                    setDescError(null);
-                    setDescPrivate(false);
-                  }}
-                >
-                  Close Settings
-                </Button>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor="wallet-descriptor">Descriptor</FieldLabel>
-                  <FileButton
-                    label="Import file"
-                    accept=".txt,.json,.conf"
-                    variant="ghost"
-                    className="h-7 px-2 text-[12px]"
-                    disabled={busy}
-                    onFile={(file) => importConfig(file.text)}
-                  />
-                </div>
-                <textarea
-                  id="wallet-descriptor"
-                  rows={3}
-                  spellCheck={false}
-                  autoComplete="off"
-                  placeholder="wsh(sortedmulti(2,[fp/48'/1'/0'/2']tpub...,...))"
-                  value={descriptorValue}
-                  onChange={(e) => onDescriptorChanged(e.target.value)}
-                  onBlur={() => {
-                    if (descError === null) {
-                      setDescText(null);
-                    }
-                  }}
-                  className={descriptorArea}
-                />
-                {descError && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12px] text-negative">{descError}</span>
-                    {(descPrivate || descError.startsWith('A key derives')) && (
-                      <Button variant="secondary" className="h-7 px-3 text-[12px]" onClick={() => setOpen({ kind: 'import', text: descriptorValue })}>
-                        Import descriptor
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <FieldLabel>Address Type</FieldLabel>
-                  <Select
-                    label="Address Type"
-                    value={q.scriptType}
-                    options={(single ? singleScripts : multiScripts).map((v) => ({ value: v, label: addressLabel(v) }))}
-                    onChange={(v) => {
-                      setAddressNote(null);
-                      update((cur) => changeScript(cur, v));
-                    }}
-                  />
-                  {addressNote && <p className="mt-1.5 text-[12px] text-ink-2">{addressNote}</p>}
-                </div>
-                <div>
-                  <FieldLabel>Provider</FieldLabel>
-                  <Select<Provider>
-                    label="Provider"
-                    value={provider}
-                    options={[
-                      { value: 'electrum', label: 'Electrum' },
-                      ...(coreAvailable(single, q.scriptType) && runsLocal ? [{ value: 'core' as const, label: 'Bitcoin Core' }] : []),
-                    ]}
-                    onChange={setProviderPick}
-                  />
-                </div>
-              </div>
-            </Card>
-          ) : (
-            <div className="flex justify-center">
-              <Button variant="ghost" className="h-8 px-3 text-[13px]" onClick={() => setSettingsOpen(true)}>
-                View Descriptor / Open Wallet Settings
-              </Button>
-            </div>
-          )}
-
-          <InlineError>{error ?? (paths.error ? `Failed to load derivation paths: ${errorText(paths.error)}` : null)}</InlineError>
-        </div>
-      </div>
-      <div className="shrink-0 border-t border-line px-4 py-3 sm:px-8">
-        <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
-          <Button variant="secondary" className="max-sm:hidden" onClick={() => router.push('/')}>
-            ← Back
-          </Button>
-          <Button className="ml-auto" busy={busy} disabled={!allFilled || descError !== null} onClick={() => void next()}>
-            Next
-          </Button>
-        </div>
-      </div>
-
-      {open?.kind === 'paste' && (
-        <PasteXpubDialog
-          defaultOwner={`Key ${open.index + 1}`}
-          onClose={() => setOpen(null)}
-          onAdd={(k) => {
-            setKeystore(open.index, k);
-            setOpen(null);
+        <Row
+          icon="arrowDown"
+          title="Paste a Seed Phrase"
+          subtitle="12 or 24 words"
+          onClick={() => startSingle(() => seed(0, 'import'))}
+        />
+        <Row
+          icon="wallet"
+          title="Restore from Backup"
+          subtitle="A BitWindow backup file"
+          onClick={() => router.push(restoreBackupPath)}
+        />
+        <Row
+          icon="layers"
+          title="Multisig"
+          subtitle="Several keys control the coins"
+          onClick={() => {
+            if (single) {
+              update(addKey);
+              setPathError(null);
+            }
+            setStep('multisig');
           }}
         />
-      )}
+        <Row
+          icon="eye"
+          title="Watch-Only"
+          subtitle="An xpub or a descriptor"
+          onClick={() => startSingle(() => setStep('watch'))}
+        />
+      </Step>
+    );
+  } else if (step === 'watch') {
+    shown = (
+      <Step
+        title="Watch-Only"
+        text="The wallet shows the coins of the key. It cannot spend them."
+        onBack={back}
+        busy={busy}
+        error={shownError}
+        panel={panel}
+      >
+        {publicKeyRows(0)}
+        <Row
+          icon="fileText"
+          title="Import Descriptor"
+          subtitle="Paste a descriptor, or a file with one"
+          onClick={() => setOpen({ kind: 'import', text: '' })}
+        />
+        <div className="pt-3">{addressType}</div>
+      </Step>
+    );
+  } else if (step === 'wallet') {
+    shown = (
+      <Step
+        title="Check Your Wallet"
+        text={badgeLabel(q.keystores[0])}
+        onBack={back}
+        busy={busy}
+        error={shownError}
+        buttons={createButton}
+        panel={panel}
+      >
+        {keyFacts(0, q.keystores[0])}
+        {settingsRow}
+      </Step>
+    );
+  } else if (step === 'multisig') {
+    shown = (
+      <Step
+        title="Multisig"
+        text="Add a key for each cosigner. Software keys hold their seed on disk and sign here; the rest are signed elsewhere."
+        onBack={back}
+        busy={busy}
+        error={shownError}
+        buttons={createButton}
+        panel={panel}
+      >
+        <Select
+          label="Signatures to Move Funds"
+          options={Array.from({ length: q.n }, (_, i) => ({ value: i + 1, label: `${i + 1} of ${q.n}` }))}
+          selected={q.m}
+          onChange={(m) => update((cur) => changeQuorum(cur, m, cur.n))}
+        />
+        <div className="h-2" />
+        {q.keystores.map((k, i) => (
+          <Row
+            // biome-ignore lint/suspicious/noArrayIndexKey: a key keeps its place in the list.
+            key={i}
+            icon={isFilled(k) ? 'check' : 'key'}
+            title={k.owner}
+            subtitle={isFilled(k) ? badgeLabel(k) : 'No key yet'}
+            onClick={() => {
+              select(i);
+              setStep('key');
+            }}
+          />
+        ))}
+        <Row
+          icon="plus"
+          title="Add a Key"
+          trailing={<span />}
+          onClick={
+            q.n >= maxCosigners
+              ? null
+              : () => {
+                  update(addKey);
+                  setPathError(null);
+                }
+          }
+        />
+        {settingsRow}
+      </Step>
+    );
+  } else if (step === 'key') {
+    const index = q.selected;
+    const deleteRow = (
+      <Row
+        icon="trash"
+        title="Delete Key"
+        titleClassName="text-negative"
+        trailing={<span />}
+        onClick={
+          q.n > 1
+            ? () => {
+                update((cur) => removeKey(cur, index));
+                setPathError(null);
+                setStep('multisig');
+              }
+            : null
+        }
+      />
+    );
+    const ready = pathError === null && !busy;
+    shown = isFilled(selected) ? (
+      <Step title={selected.owner} text={badgeLabel(selected)} onBack={back} busy={busy} error={shownError} panel={panel}>
+        {keyFacts(index, selected)}
+        {deleteRow}
+      </Step>
+    ) : (
+      <Step title={selected.owner} onBack={back} busy={busy} error={shownError} panel={panel}>
+        <Row icon="plus" title="Generate New Seed" onClick={ready ? () => seed(index, 'generate') : null} />
+        <Row icon="arrowDown" title="Paste Seed Phrase" onClick={ready ? () => seed(index, 'import') : null} />
+        {publicKeyRows(index)}
+        {deleteRow}
+        <div className="pt-2">{pathField}</div>
+      </Step>
+    );
+  } else {
+    const descriptorValue = descText ?? descriptorPreview(q);
+    shown = (
+      <Step
+        title="Wallet Settings"
+        text="Advanced settings. If you don't know what these are, you can safely ignore them."
+        onBack={back}
+        busy={busy}
+        error={shownError}
+        panel={panel}
+      >
+        <Fields>
+          <Field
+            label="Descriptor"
+            placeholder="wsh(sortedmulti(2,[fp/48'/1'/0'/2']tpub...,...))"
+            lines={4}
+            value={descriptorValue}
+            error={descError}
+            onChange={onDescriptorChanged}
+          />
+          {addressType}
+          <Select<Provider>
+            label="Provider"
+            options={[
+              { value: 'electrum', label: 'Electrum' },
+              ...(coreAvailable(single, q.scriptType) && runsLocal ? [{ value: 'core' as const, label: 'Bitcoin Core' }] : []),
+            ]}
+            selected={provider}
+            onChange={coreAvailable(single, q.scriptType) && runsLocal ? setProviderPick : null}
+          />
+        </Fields>
+        <div className="h-2" />
+        {descError !== null && (descPrivate || descError.startsWith('A key derives')) && (
+          <Row
+            icon="fileText"
+            title="Import Descriptor"
+            subtitle="Watch or spend with this descriptor"
+            onClick={() => setOpen({ kind: 'import', text: descriptorValue })}
+          />
+        )}
+        <FileRow
+          icon="upload"
+          title="Import File"
+          subtitle="A multisig config of another wallet"
+          accept=".txt,.json,.conf"
+          disabled={busy}
+          onError={fileError}
+          onFile={(file) => importConfig(file.text)}
+        />
+      </Step>
+    );
+  }
+
+  return (
+    <>
+      {shown}
       {open?.kind === 'scan' && (
         <ScanKeyDialog
           scriptType={q.scriptType}
           onClose={() => setOpen(null)}
           onKey={(key) => {
-            setKeystore(open.index, keystoreFromUrKey(key, `Key ${open.index + 1}`, 'qr'));
             setOpen(null);
+            fill(open.index, keystoreFromUrKey(key, `Key ${open.index + 1}`, 'qr'));
           }}
         />
       )}
-      {open?.kind === 'rename' && (
-        <RenameKeyDialog
-          current={q.keystores[open.index].owner}
-          onClose={() => setOpen(null)}
-          onRename={(owner) => {
-            setKeystore(open.index, { ...q.keystores[open.index], owner });
-            setOpen(null);
-          }}
-        />
+      {open?.kind === 'import' && (
+        <StepLayer>
+          <ImportDescriptorStep initial={open.text} onClose={() => setOpen(null)} />
+        </StepLayer>
       )}
-      {open?.kind === 'seed' && <ViewSeedDialog k={q.keystores[open.index]} onClose={() => setOpen(null)} />}
-      {open?.kind === 'import' && <ImportDescriptorDialog initial={open.text} onClose={() => setOpen(null)} />}
-      {open?.kind === 'replace' && (
-        <Dialog
-          title="Replace keys?"
-          subtitle={`This replaces all cosigners and discards ${q.keystores.filter(isHeld).length} software key(s) whose seed is held on disk.`}
-          onClose={() => setOpen(null)}
-          onSubmit={() => {
-            const content = open.content;
-            setOpen(null);
-            void applyConfig(content);
-          }}
-        >
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setOpen(null)}>
-              Cancel
-            </Button>
-            <Button type="submit">Replace</Button>
-          </div>
-        </Dialog>
-      )}
-      {created && <MultisigExportDialog made={created} onDone={() => router.push('/')} />}
-    </div>
+    </>
   );
 }
 
-function KeyDetails({
-  k,
-  menu,
-  path,
-  onViewSeed,
-  onEditXpub,
-}: {
-  k: Keystore;
-  menu: ReactNode;
-  path: ReactNode;
-  onViewSeed: () => void;
-  onEditXpub: (raw: string) => boolean;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const b = badge(k);
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="min-w-0 truncate text-[15px] font-semibold">{k.owner} Details</h3>
-          <StatusChip tone={b.tone} label={b.label} />
-          <span className="flex-1" />
-          {isHeld(k) && (
-            <Button variant="secondary" onClick={onViewSeed}>
-              View seed
-            </Button>
-          )}
-          {menu}
-        </div>
-        <p className="text-[13px] text-ink-2">This key is added to your set. Below are the details.</p>
-      </div>
-      {path}
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-semibold">xpub</span>
-        {editing !== null ? (
-          <form
-            className="flex flex-col gap-2 sm:flex-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (onEditXpub(editing)) {
-                setEditing(null);
-              }
-            }}
-          >
-            <TextInput
-              aria-label="Edit the xpub"
-              className="min-w-0 font-mono sm:flex-1"
-              autoFocus
-              value={editing}
-              onChange={(e) => setEditing(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <Button type="submit">Save</Button>
-              <Button variant="ghost" onClick={() => setEditing(null)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 font-mono text-[13px] break-all text-ink-2">{k.xpub}</span>
-            {k.source === 'xpub' && (
-              <Button variant="ghost" className="h-7 px-2 text-[12px]" onClick={() => setEditing(k.xpub)}>
-                Edit
-              </Button>
-            )}
-            <IconButton label="Copy xpub" onClick={() => void copyText(k.xpub)}>
-              <CopyIcon size={14} />
-            </IconButton>
-          </div>
-        )}
-        {k.fingerprint && k.originPath && (
-          <span className="text-[12px] text-ink-2">
-            Origin: [{k.fingerprint}/{k.originPath}]
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SourcePicker({
-  disabled,
-  onSeed,
-  onPaste,
-  onScan,
-  onFile,
-  onRestore,
-}: {
-  disabled: boolean;
-  onSeed: (mode: SeedEntryMode) => void;
-  onPaste: () => void;
-  onScan: () => void;
-  onFile: (text: string) => void;
-  onRestore: () => void;
-}) {
-  const camera = cameraScanSupported();
-  const link = 'h-8 px-3 text-[13px]';
-  return (
-    <div className="flex flex-col items-stretch gap-4 pt-2 sm:items-center">
-      <div className="flex flex-wrap gap-2 sm:justify-center sm:gap-4">
-        <Button className="flex-1 sm:w-[220px] sm:flex-none" disabled={disabled} onClick={() => onSeed('generate')}>
-          Generate new seed
-        </Button>
-        <Button variant="secondary" className="flex-1 sm:w-[220px] sm:flex-none" disabled={disabled} onClick={() => onSeed('import')}>
-          Paste seed phrase
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-1 sm:justify-center">
-        <Button variant="ghost" className={link} onClick={onPaste}>
-          xPub/ Watch Only
-        </Button>
-        <FileButton label="Import file" accept=".json,.conf,.txt" variant="ghost" className={link} onFile={(f) => onFile(f.text)} />
-        <Button variant="ghost" className={link} disabled={!camera} onClick={onScan}>
-          Scan QR
-        </Button>
-        <Button variant="ghost" className={link} onClick={onRestore}>
-          Restore backup
-        </Button>
-      </div>
-      {!camera && <span className="text-[12px] text-ink-2 sm:text-center">Camera not available here</span>}
-    </div>
-  );
-}
-
-function PasteXpubDialog({ defaultOwner, onClose, onAdd }: { defaultOwner: string; onClose: () => void; onAdd: (k: Keystore) => void }) {
+function PasteXpubStep({ defaultOwner, onBack, onAdd }: { defaultOwner: string; onBack: () => void; onAdd: (k: Keystore) => void }) {
   const [owner, setOwner] = useState(defaultOwner);
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const add = () => {
+    const k = keystoreFromRaw(key, owner.trim(), 'xpub');
+    if (!k) {
+      setError('That is not a valid extended public key');
+      return;
+    }
+    onAdd(k);
+  };
+  const paste = async () => {
+    try {
+      setKey((await navigator.clipboard.readText()).trim());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
   return (
-    <Dialog
-      title="Paste extended public key"
-      subtitle="An xpub / Zpub, or the full [fingerprint/origin]xpub form"
-      onClose={onClose}
-      onSubmit={() => {
-        const k = keystoreFromRaw(key, owner.trim(), 'xpub');
-        if (!k) {
-          setError('That is not a valid extended public key');
-          return;
-        }
-        onAdd(k);
-      }}
+    <Step
+      title="Paste Extended Public Key"
+      text="An xpub / Zpub, or the full [fingerprint/origin]xpub form"
+      onBack={onBack}
+      buttons={<Button label="Add" onClick={add} />}
     >
-      <div>
-        <FieldLabel htmlFor="paste-owner">Owner name</FieldLabel>
-        <TextInput id="paste-owner" placeholder="Cosigner name" value={owner} onChange={(e) => setOwner(e.target.value)} />
-      </div>
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <FieldLabel htmlFor="paste-key">Extended public key</FieldLabel>
-          <Button
-            variant="ghost"
-            className="h-7 px-2 text-[12px]"
-            onClick={() =>
-              void navigator.clipboard
-                .readText()
-                .then((t) => setKey(t.trim()))
-                .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-            }
-          >
-            Paste
-          </Button>
-        </div>
-        <textarea
-          id="paste-key"
-          rows={3}
-          spellCheck={false}
-          autoComplete="off"
+      <Fields>
+        <Field label="Owner Name" placeholder="Cosigner name" value={owner} onChange={setOwner} />
+        <Field
+          label="Extended Public Key"
           placeholder="[d34db33f/48'/1'/0'/2']tpub...  or  tpub..."
+          lines={4}
           value={key}
-          onChange={(e) => {
-            setKey(e.target.value);
+          onChange={(v) => {
+            setKey(v);
             setError(null);
           }}
-          className={descriptorArea}
+          error={error}
+          trailing={<Link label="Paste" onClick={() => void paste()} />}
         />
-      </div>
-      <InlineError>{error}</InlineError>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit">Add</Button>
-      </div>
-    </Dialog>
+      </Fields>
+    </Step>
   );
 }
 
@@ -843,93 +872,53 @@ function ScanKeyDialog({ scriptType, onClose, onKey }: { scriptType: string; onC
     <Dialog title="Scan key QR" onClose={onClose} onSubmit={onClose} className="w-[420px]">
       <UrScanner<UrKey> scan={(decoder, raw) => scanKeyFrame(decoder, raw, scriptType)} newDecoder={() => new UrDecoder(null)} onComplete={onKey} />
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={onClose}>
+        <ClassicButton variant="ghost" onClick={onClose}>
           Cancel
-        </Button>
+        </ClassicButton>
       </div>
     </Dialog>
   );
 }
 
-function RenameKeyDialog({ current, onClose, onRename }: { current: string; onClose: () => void; onRename: (name: string) => void }) {
-  const [name, setName] = useState(current);
+function ExportValue({ label, value }: { label: string; value: string }) {
   return (
-    <Dialog
-      title="Rename key"
-      className="w-[440px]"
-      onClose={onClose}
-      onSubmit={() => {
-        if (name.trim() !== '') {
-          onRename(name.trim());
-        }
-      }}
-    >
-      <TextInput aria-label="Key name" placeholder="Key name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-      <Button type="submit" disabled={name.trim() === ''}>
-        Rename
-      </Button>
-    </Dialog>
-  );
-}
-
-function ViewSeedDialog({ k, onClose }: { k: Keystore; onClose: () => void }) {
-  return (
-    <Dialog title={`${k.owner} seed`} subtitle="Anyone with these words can spend from this key." onClose={onClose} onSubmit={onClose}>
-      <div className="rounded-control bg-sunken p-3 font-mono text-[13px] break-words">{k.mnemonic}</div>
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={() => void copyText(k.mnemonic ?? '')}>
-          Copy
-        </Button>
-        <Button type="submit">Close</Button>
+    <div className="flex flex-col gap-1 pb-4">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1 text-[14px] text-ink-2">{label}</span>
+        <CopyLink text={value} />
       </div>
-    </Dialog>
-  );
-}
-
-function ExportField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] text-ink-2">{label}</span>
-        <Button variant="ghost" className="h-7 px-2 text-[12px]" aria-label={`Copy ${label}`} onClick={() => void copyText(value)}>
-          Copy
-        </Button>
-      </div>
-      <pre className="rounded-control bg-sunken p-2.5 font-mono text-[12px] break-all whitespace-pre-wrap text-ink-2">{value}</pre>
+      <div className="text-[14px] leading-[1.25] break-all whitespace-pre-wrap">{value}</div>
     </div>
   );
 }
 
-/** Shows the descriptors of a new multisig wallet, to back up or to watch in Bitcoin Core. */
-export function MultisigExportDialog({ made, onDone }: { made: CreatedMultisig; onDone: () => void }) {
+/** The descriptors of a new multisig wallet, to back up or to watch in Bitcoin Core. */
+function MultisigExportStep({ made, onDone }: { made: CreatedMultisig; onDone: () => void }) {
+  const coldcard = made.coldcard;
   return (
-    <Dialog
-      title="Multisig wallet created"
-      subtitle="Back up these descriptors. Paste the command into Bitcoin Core to watch this wallet there."
-      closable={false}
-      onClose={onDone}
-      onSubmit={onDone}
-      className="w-[640px]"
+    <Step
+      title="Multisig Wallet Created"
+      done
+      text="Back up these descriptors. Paste the command into Bitcoin Core to watch this wallet there."
+      buttons={<Button label="Done" onClick={onDone} />}
     >
-      <ExportField label="Receive descriptor" value={made.created.receiveDescriptor} />
-      <ExportField label="Change descriptor" value={made.created.changeDescriptor} />
-      <ExportField label="Bitcoin Core import" value={coreImportCommand(made.created)} />
-      {made.coldcard && (
+      <ExportValue label="Receive Descriptor" value={made.created.receiveDescriptor} />
+      <ExportValue label="Change Descriptor" value={made.created.changeDescriptor} />
+      <ExportValue label="Bitcoin Core Import" value={coreImportCommand(made.created)} />
+      {coldcard && (
         <>
-          <ExportField label="Coldcard multisig setup" value={made.coldcard} />
-          <p className="text-[12px] text-ink-2">
+          <ExportValue label="Coldcard Multisig Setup" value={coldcard} />
+          <Row
+            icon="download"
+            title="Save Coldcard File"
+            trailing={<span />}
+            onClick={() => downloadFile('multisig-coldcard.txt', coldcard, 'text/plain')}
+          />
+          <p className="text-[14px] leading-[1.25]">
             Save this and import it on the Coldcard once (Settings → Multisig Wallets → Import). Required before the Coldcard will sign.
           </p>
-          <div>
-            <Button variant="secondary" onClick={() => downloadFile('multisig-coldcard.txt', made.coldcard ?? '', 'text/plain')}>
-              Save Coldcard file
-            </Button>
-          </div>
         </>
       )}
-      <div className="flex justify-end">
-        <Button type="submit">Done</Button>
-      </div>
-    </Dialog>
+    </Step>
   );
 }

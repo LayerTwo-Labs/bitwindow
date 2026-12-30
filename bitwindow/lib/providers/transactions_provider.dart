@@ -1,5 +1,3 @@
-import 'package:sidechain_core/providers/network_scoped.dart';
-
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -7,19 +5,20 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_app.dart';
-import 'package:sidechain_core/settings/theme_settings.dart';
 import 'package:sidechain_core/bitcoin.dart';
 import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/env.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/providers/balance_provider.dart';
+import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/orchestrator_wallet_rpc.dart';
+import 'package:sidechain_core/settings/theme_settings.dart';
 
 BmmBid _bmmBid(wmpb.BmmBid bid) => BmmBid(
   slot: bid.slot,

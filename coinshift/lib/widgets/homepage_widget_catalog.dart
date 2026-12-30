@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 class CoinShiftWidgetCatalog {
   static final Map<String, HomepageWidgetInfo> _widgets = {
@@ -20,7 +20,7 @@ class CoinShiftWidgetCatalog {
               available: formatter.formatBTC(model.balance),
               pending: formatter.formatBTC(model.pendingBalance),
               loading: !model.balanceInitialized,
-              loadingDescription: 'Waiting for coinshift to boot...',
+              loadingDescription: 'Waiting for CoinShift to boot...',
             ),
           );
         },

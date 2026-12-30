@@ -16,8 +16,8 @@ Widget _app(SailThemeData theme) => SailTheme(
 );
 
 SailThemeData _theme({required bool light}) => light
-    ? SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2)
-    : SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2);
+    ? SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic)
+    : SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic);
 
 void main() {
   late LogProvider logs;

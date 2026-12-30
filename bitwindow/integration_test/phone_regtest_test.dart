@@ -3,8 +3,8 @@
 import 'package:bitwindow/main.dart' as app;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 import 'phone_regtest/regtest.dart';
 import 'phone_regtest/ui.dart';
@@ -44,12 +44,12 @@ Future<void> _hotPaths(WidgetTester tester, PhoneUi ui, RegtestControl regtest) 
 
   ui.step('create-wallet');
   await ui.tap(ui.topmost(find.text('No wallet')));
-  await ui.tapText('Generate wallet');
+  await ui.tapText('Generate Wallet');
   await ui.waitFor(find.text('Continue'));
   await ui.shot('entropy');
   await ui.tapText('Continue');
-  await ui.tapText('Skip and create wallet');
-  await ui.tapText('Create without backup');
+  await ui.tapText('Skip and Create Wallet');
+  await ui.tapText('Create Without Backup');
   await ui.waitFor(find.text('wallet1'), timeout: const Duration(minutes: 2));
   await ui.shot('overview-with-wallet');
 
@@ -125,17 +125,17 @@ Future<void> _hotPaths(WidgetTester tester, PhoneUi ui, RegtestControl regtest) 
   final sent = await regtest.mempool();
   await ui.tapText('Overview');
   await ui.waitFor(find.text('Unconfirmed'), timeout: const Duration(minutes: 2));
-  await ui.longPressUntil(find.text('Unconfirmed'), find.text('Bump fee'));
+  await ui.longPressUntil(find.text('Unconfirmed'), find.text('Bump Fee'));
   await ui.shot('history-row-menu');
-  await ui.tapText('Bump fee');
-  await ui.waitFor(find.text('Bump the fee'));
+  await ui.tapText('Bump Fee');
+  await ui.waitFor(find.text('Bump the Fee'));
   await ui.shot('bump-fee');
-  await ui.tapText('Replace transaction');
+  await ui.tapText('Replace Transaction');
   await ui.waitUntilAsync(
     () async => (await regtest.mempool()).single != sent.single,
     'the replacement in the mempool',
   );
-  await ui.waitUntil(() => find.text('Bump the fee').evaluate().isEmpty, 'the bump fee sheet to close');
+  await ui.waitUntil(() => find.text('Bump the Fee').evaluate().isEmpty, 'the bump fee sheet to close');
 
   await regtest.mine(1);
   await ui.waitUntil(

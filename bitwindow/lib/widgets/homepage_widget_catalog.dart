@@ -5,9 +5,11 @@ import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
-import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
+import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:bitwindow/widgets/mempool_widget.dart';
+import 'package:bitwindow/widgets/modern_deniability.dart';
+import 'package:bitwindow/widgets/modern_graffiti.dart';
 import 'package:bitwindow/widgets/nav_controls.dart';
 import 'package:bitwindow/widgets/network_stats_widget.dart';
 import 'package:bitwindow/widgets/peers_table_widget.dart';
@@ -128,7 +130,11 @@ class HomepageWidgetCatalog {
       sizes: [WidgetSize.full],
       group: 'Chain',
       subtitle: 'Browse blockchain graffiti and OP_RETURN data',
-      builder: (_) => SizedBox(height: 500, child: const GraffitiExplorerView()),
+      builder: (_) => Builder(
+        builder: (context) => context.sailTheme.isClassic
+            ? const SizedBox(height: 500, child: GraffitiExplorerView())
+            : const GraffitiCard(),
+      ),
     ),
     'network_traffic': HomepageWidgetInfo(
       id: 'network_traffic',
@@ -170,7 +176,7 @@ class HomepageWidgetCatalog {
     ),
     'soft_forks': HomepageWidgetInfo(
       id: 'soft_forks',
-      name: 'Soft forks',
+      name: 'Soft Forks',
       sizes: [WidgetSize.half, WidgetSize.full],
       group: 'Chain',
       builder: (_) => const SoftForksWidget(),
@@ -187,7 +193,11 @@ class HomepageWidgetCatalog {
       name: 'Deniability',
       sizes: [WidgetSize.full],
       group: 'Wallet and sidechains',
-      builder: (_) => SizedBox(height: 300, child: const DeniabilityTab(newWindowButton: null)),
+      builder: (_) => Builder(
+        builder: (context) => context.sailTheme.isClassic
+            ? const SizedBox(height: 300, child: DeniabilityTab(newWindowButton: null))
+            : const DeniabilityCard(),
+      ),
     ),
     'fast_withdrawal': HomepageWidgetInfo(
       id: 'fast_withdrawal',

@@ -3341,12 +3341,16 @@ class WalletTransaction extends $pb.GeneratedMessage {
     $fixnum.Int64? valueSats,
     $core.bool? confirmed,
     $core.int? vout,
+    $core.bool? isDeposit,
+    $core.bool? isWithdrawal,
   }) {
     final result = WalletTransaction._();
     if (txid != null) result.txid = txid;
     if (valueSats != null) result.valueSats = valueSats;
     if (confirmed != null) result.confirmed = confirmed;
     if (vout != null) result.vout = vout;
+    if (isDeposit != null) result.isDeposit = isDeposit;
+    if (isWithdrawal != null) result.isWithdrawal = isWithdrawal;
     return result;
   }
 
@@ -3366,6 +3370,8 @@ class WalletTransaction extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'valueSats')
     ..aOB(3, _omitFieldNames ? '' : 'confirmed')
     ..aI(4, _omitFieldNames ? '' : 'vout', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(5, _omitFieldNames ? '' : 'isDeposit')
+    ..aOB(6, _omitFieldNames ? '' : 'isWithdrawal')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3427,6 +3433,25 @@ class WalletTransaction extends $pb.GeneratedMessage {
   $core.bool hasVout() => $_has(3);
   @$pb.TagNumber(4)
   void clearVout() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get isDeposit => $_getBF(4);
+  @$pb.TagNumber(5)
+  set isDeposit($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasIsDeposit() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearIsDeposit() => $_clearField(5);
+
+  /// True when the wallet sends coins to the mainchain.
+  @$pb.TagNumber(6)
+  $core.bool get isWithdrawal => $_getBF(5);
+  @$pb.TagNumber(6)
+  set isWithdrawal($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasIsWithdrawal() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearIsWithdrawal() => $_clearField(6);
 }
 
 class ZSideServiceApi {

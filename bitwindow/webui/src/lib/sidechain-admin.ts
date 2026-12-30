@@ -1,8 +1,7 @@
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
-import { VotePolicy } from '@/gen/m4/v1/m4_pb';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
-import type { Tone } from '@/lib/l1';
+import { chainTitle, managedSidechainBinaries } from '@/lib/sidechains';
 
 /** The error of the slot of a new proposal, or null when it is fine. */
 export function proposalSlotError(value: string, proposals: { slot: number }[]): string | null {
@@ -75,6 +74,59 @@ export function sameWithdrawalHash(a: string, b: string): boolean {
   const x = a.toLowerCase();
   const y = b.toLowerCase();
   return x === y || (x.length === 64 && /^[0-9a-f]+$/.test(x) && txidOrder(x) === y);
+}
+
+/** What the chain's own node says of a bundle the mainchain votes on. */
+export type BundleVerdict = 'real' | 'abandoned' | 'attack';
+
+const standing = new Set(['Pending', 'Submitted', 'Confirmed']);
+
+/** Reads the JSON answer of get_withdrawal_bundle. Null when the node has no record of the bundle. */
+export function bundleVerdict(resultJson: string): BundleVerdict | null {
+  const record: unknown = JSON.parse(resultJson);
+  if (record === null) {
+    return null;
+  }
+  if (typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('a bundle record is not an object');
+  }
+  const { info, status } = record as { info?: unknown; status?: unknown };
+  const known = typeof info === 'object' && info !== null ? (info as { Known?: unknown }).Known : undefined;
+  if (typeof known !== 'object' || known === null) {
+    return 'attack';
+  }
+  return typeof status === 'string' && standing.has(status) ? 'real' : 'abandoned';
+}
+
+/** The bundles with verdict, in txid order, the most votes first. verdicts and votes are by M6ID in the enforcer's order. */
+export function judgedBundles(
+  verdicts: Map<string, BundleVerdict>,
+  votes: Map<string, number>,
+  verdict: BundleVerdict,
+): string[] {
+  return [...verdicts]
+    .filter(([, v]) => v === verdict)
+    .map(([id]) => id)
+    .sort((a, b) => (votes.get(b) ?? 0) - (votes.get(a) ?? 0))
+    .map(txidOrder);
+}
+
+export const attackWarning =
+  "This chain's own node did not build this bundle. It is an attack on the sidechain's coins. Do not ACK it.";
+
+export const abandonedWarning =
+  'This chain built this bundle, then dropped it and gave the coins back. A payout pays them twice. Do not ACK it.';
+
+export function attackTitle(count: number): string {
+  return count === 1
+    ? 'Attack: A Withdrawal Bundle This Chain Did Not Build'
+    : `Attack: ${count} Withdrawal Bundles This Chain Did Not Build`;
+}
+
+export function abandonedTitle(count: number): string {
+  return count === 1
+    ? 'Dropped: A Withdrawal Bundle This Chain Gave Up'
+    : `Dropped: ${count} Withdrawal Bundles This Chain Gave Up`;
 }
 
 /** Pending bundles first, then the newest. */
@@ -201,38 +253,6 @@ export function withdrawalRow(
   };
 }
 
-/** The tone of the dot of a bundle status in the withdrawal admin. */
-export function bundleTone(status: string): Tone {
-  switch (status.toLowerCase()) {
-    case 'succeeded':
-      return 'success';
-    case 'failed':
-      return 'error';
-    default:
-      return 'warning';
-  }
-}
-
-export const votePolicies: { value: VotePolicy; label: string }[] = [
-  { value: VotePolicy.ABSTAIN, label: 'Abstain' },
-  { value: VotePolicy.UPVOTE_KNOWN, label: 'Upvote bundles from this node' },
-  { value: VotePolicy.UPVOTE_ALL, label: 'Upvote the first bundle' },
-  { value: VotePolicy.ALARM, label: 'Alarm' },
-];
-
-/** The label and tone of one vote in the vote history. */
-export function voteLabel(voteType: string): { label: string; tone: Tone } {
-  switch (voteType.toLowerCase()) {
-    case 'upvote':
-      return { label: 'Upvote', tone: 'success' };
-    case 'alarm':
-    case 'downvote':
-      return { label: 'Alarm', tone: 'error' };
-    default:
-      return { label: 'Abstain', tone: 'neutral' };
-  }
-}
-
 /** One row of the Starters table. A null mnemonic is a starter that does not exist. */
 export type Starter = {
   name: string;
@@ -242,7 +262,7 @@ export type Starter = {
   hasPassphrase: boolean;
 };
 
-/** The starters of the starter wallet: Master, the L1 starter, and one per layer 2 binary. */
+/** The starters of the starter wallet: Master, the L1 starter, and one per managed sidechain binary. */
 export function startersOf(wallet: WalletMetadata | undefined, binaries: BinaryStatusMsg[], l2: boolean): Starter[] {
   const words = (text: string | undefined) => (text ? text : null);
   const passphrase = wallet?.seedHasPassphrase === true;
@@ -253,10 +273,10 @@ export function startersOf(wallet: WalletMetadata | undefined, binaries: BinaryS
   if (!l2) {
     return out;
   }
-  for (const binary of binaries.filter((b) => b.chainLayer === 2 && b.slot > 0)) {
+  for (const binary of managedSidechainBinaries(binaries)) {
     const starter = wallet?.sidechains.find((s) => s.slot === binary.slot);
     out.push({
-      name: binary.displayName || binary.name,
+      name: chainTitle(binary),
       mnemonic: words(starter?.mnemonic),
       layer: 2,
       slot: binary.slot,

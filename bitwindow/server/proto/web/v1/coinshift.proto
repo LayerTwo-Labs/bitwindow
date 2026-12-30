@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "buf/validate/validate.proto";
+import "web/v1/chain.proto";
+
+service CoinshiftService {
+  // The open swaps, and the swaps that ended in the last blocks.
+  rpc ListSwaps(ListSwapsRequest) returns (ListSwapsResponse);
+  // The proof of an L1 payment that a swap claim holds.
+  rpc GetPaymentProof(GetPaymentProofRequest) returns (GetPaymentProofResponse);
+}
+
+// The on-chain state of a swap.
+enum SwapState {
+  SWAP_STATE_UNSPECIFIED = 0;
+  // The escrow waits for an L1 payment.
+  SWAP_STATE_PENDING = 1;
+  // A claim took the escrow.
+  SWAP_STATE_COMPLETED = 2;
+  // The creator canceled the swap, or it expired.
+  SWAP_STATE_CANCELLED = 3;
+}
+
+message SwapReservation {
+  // 20 address bytes of the claimer.
+  bytes claimer = 1;
+  // Coinshift heights.
+  uint32 accepted_at_height = 2;
+  uint32 expires_at_height = 3;
+}
+
+// An L1 transaction with an output to the swap address and a commitment to
+// the swap.
+message SwapPayment {
+  // Txid in internal byte order.
+  bytes txid = 1;
+  // Unset for a mempool transaction.
+  optional uint32 height = 2;
+  // 20 address bytes that the commitment names.
+  bytes claimer = 3;
+}
+
+message Swap {
+  // 32 bytes.
+  bytes id = 1;
+  SwapState state = 2;
+  string l1_recipient_address = 3;
+  uint64 l1_amount_sats = 4;
+  uint64 l2_amount_sats = 5;
+  uint32 required_confirmations = 6;
+  // 20 address bytes of the creator.
+  bytes creator = 7;
+  // Empty for an open swap.
+  bytes recipient = 8;
+  // Coinshift heights.
+  uint32 created_at_height = 9;
+  uint32 expires_at_height = 10;
+  // The last reservation, live or lapsed. Unset when the swap has none.
+  SwapReservation reservation = 11;
+  // Unset before the L1 payment.
+  SwapPayment payment = 12;
+  // The outputs that the swap locks. A claim or a cancel spends them.
+  repeated Utxo escrow = 13;
+}
+
+message ListSwapsRequest {}
+
+message ListSwapsResponse {
+  repeated Swap swaps = 1;
+  Tip coinshift_tip = 2;
+  Tip l1_tip = 3;
+}
+
+message GetPaymentProofRequest {
+  // Txid in internal byte order.
+  bytes txid = 1 [(buf.validate.field).bytes.len = 32];
+}
+
+message GetPaymentProofResponse {
+  // The consensus-encoded merkle block, as gettxoutproof returns it.
+  bytes merkle_block = 1;
+  // The consensus-encoded transaction.
+  bytes raw_tx = 2;
+}

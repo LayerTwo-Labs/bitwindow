@@ -11,8 +11,11 @@ import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { appearanceKey } from '@/lib/appearance';
 import { RpcProvider } from '@/lib/rpc';
+import { unitKey } from '@/lib/unit';
 
-const nav = vi.hoisted(() => ({ section: 'node-mode', extra: '', replace: (_: string) => {}, back: () => {} }));
+const nav = vi.hoisted(() => ({ section: 'node-mode', extra: '', replace: (_: string) => {}, back: () => {}, depth: 0 }));
+
+vi.mock('@/lib/history-depth', () => ({ historyDepth: () => nav.depth }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: (path: string) => nav.replace(path), push: vi.fn(), back: () => nav.back() }),
@@ -25,6 +28,7 @@ beforeEach(() => {
   nav.extra = '';
   nav.replace = () => {};
   nav.back = () => {};
+  nav.depth = 0;
 });
 
 afterEach(() => {
@@ -144,7 +148,7 @@ function setup(ui: ReactNode, o: Options = {}) {
       gatherFilesToDelete: (req) =>
         check('gatherFilesToDelete', { binaries: req.items.map((i) => i.binary) }, {
           files: [
-            { path: '/node/regtest', deletionType: DeletionType.DATA },
+            { path: '/node/regtest', deletionType: DeletionType.DATA, isDirectory: true },
             { path: '/node/wallet.db', deletionType: DeletionType.WALLET },
           ],
         }),
@@ -182,45 +186,90 @@ describe('Settings', () => {
     nav.replace = (path) => replaced.push(path);
     setup(<Settings />);
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Node mode' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(
-      expect.arrayContaining(['Appearance', 'Advanced', 'Reset']),
-    );
-    press('Reset');
+    const sections = within(screen.getByRole('navigation', { name: 'Settings sections' }));
+    expect(sections.getByRole('button', { name: 'Node Mode' }).parentElement?.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('region', { name: 'Node Mode' })).toBeTruthy();
+    expect(sections.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Node Mode',
+      'Network',
+      'Soft Forks',
+      'Wallet',
+      'Appearance',
+      'Advanced',
+      'Reset',
+      'About',
+    ]);
+    fireEvent.click(sections.getByRole('button', { name: 'Reset' }));
     expect(replaced).toEqual(['/settings?section=reset']);
+  });
+
+  it('closes the open section with its close button', async () => {
+    const replaced: string[] = [];
+    nav.replace = (path) => replaced.push(path);
+    setup(<Settings />);
+    press('Close');
+    expect(screen.queryByRole('region', { name: 'Node Mode' })).toBeNull();
+    expect(replaced).toEqual(['/settings']);
+  });
+
+  it('goes back to the page before from the close button of a section that a link opened', () => {
+    const replaced: string[] = [];
+    let backs = 0;
+    nav.replace = (path) => replaced.push(path);
+    nav.back = () => backs++;
+    nav.depth = 1;
+    nav.section = 'soft-forks';
+    setup(<Settings />);
+    press('Close');
+    expect(backs).toBe(1);
+    expect(replaced).toEqual([]);
+  });
+
+  it('goes to the list from the close button of a section that the list opened', () => {
+    const replaced: string[] = [];
+    let backs = 0;
+    nav.replace = (path) => replaced.push(path);
+    nav.back = () => backs++;
+    nav.depth = 1;
+    setup(<Settings />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'About' }));
+    press('Close');
+    expect(backs).toBe(0);
+    expect(replaced).toEqual(['/settings?section=about', '/settings']);
   });
 });
 
 describe('Node mode', () => {
   it('switches to light mode and starts the remote enforcer', async () => {
     const calls = setup(<Settings />, { remote: true, walletType: WalletType.ELECTRUM });
-    const toggle = await screen.findByRole('switch', { name: 'Full mode' });
+    const toggle = await screen.findByRole('switch', { name: 'Full Node' });
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
-    fireEvent.click(toggle);
-    const dialog = screen.getByRole('dialog', { name: 'Switch to light mode' });
-    expect(dialog.textContent).toContain('No wallet and no key is deleted.');
+    fireEvent.click(within(toggle).getByRole('button'));
+    const panel = screen.getByRole('region', { name: 'Switch to Light Mode' });
+    expect(panel.textContent).toContain('No wallet and no key is deleted.');
     press('Switch');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Switch to Light Mode' })).toBeNull());
     expect(signed(calls, 'setNodeMode').map((c) => c.body)).toEqual([{ mode: NodeMode.LIGHT }]);
     expect(signed(calls, 'startWithL1')).toEqual([{ method: 'startWithL1', body: { target: 'enforcer' } }]);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Full mode' }).getAttribute('aria-checked')).toBe('false'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Full Node' }).getAttribute('aria-checked')).toBe('false'));
   });
 
   it('keeps full mode while the active wallet needs Bitcoin Core', async () => {
     setup(<Settings />);
-    const toggle = await screen.findByRole('switch', { name: 'Full mode' });
+    const toggle = await screen.findByRole('switch', { name: 'Full Node' });
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
-    fireEvent.click(toggle);
-    expect(await screen.findByText(/Switch to an electrum wallet first/)).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(toggle).getByRole('button'));
+    expect(await screen.findByText(/Switch to an Electrum wallet first/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Switch to Light Mode' })).toBeNull();
   });
 });
 
 describe('Network', () => {
   const pick = async () => {
-    nav.section = 'network';
-    const select = (await screen.findByRole('combobox', { name: 'Network' })) as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'signet' } });
+    const group = within(await screen.findByRole('region', { name: 'Bitcoin Network' }));
+    await waitFor(() => expect(group.getByRole('button', { name: 'Network' }).textContent).toBe('Regtest'));
+    fireEvent.click(group.getByRole('button', { name: 'Network' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Signet' }));
   };
 
   it('swaps the network through bitwindowd', async () => {
@@ -274,26 +323,27 @@ describe('Data directory', () => {
   it('hides the row on regtest with no data directory', async () => {
     nav.section = 'network';
     setup(<Settings />);
-    await screen.findByRole('combobox', { name: 'Network' });
-    await waitFor(() => expect(screen.queryByText('Data directory')).toBeNull());
+    await screen.findByRole('region', { name: 'Bitcoin Network' });
+    await waitFor(() => expect(screen.queryByText('Data Directory')).toBeNull());
   });
 
   it('shows the default directory on mainnet', async () => {
     nav.section = 'network';
     setup(<Settings />, { network: 'mainnet' });
-    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
-    expect(path.value).toBe('Default directory');
-    expect(screen.queryByRole('button', { name: 'Data directory actions' })).toBeNull();
+    const path = (await screen.findByRole('textbox', { name: 'Data Directory' })) as HTMLInputElement;
+    expect(path.value).toBe('Default Directory');
+    expect(screen.queryByRole('button', { name: 'Clear data directory' })).toBeNull();
   });
 
   it('changes the directory, then restarts Bitcoin Core', async () => {
     nav.section = 'network';
     const calls = setup(<Settings />, { dataDir: '/old' });
-    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
+    const path = (await screen.findByRole('textbox', { name: 'Data Directory' })) as HTMLInputElement;
     expect(path.value).toBe('/old');
     expect(screen.getByText('Where Bitcoin Core writes chain data (2.5TB+ on mainnet)')).toBeTruthy();
     press('Change');
-    type('Data directory', '/new');
+    expect(screen.getByRole('region', { name: 'Change Data Directory' })).toBeTruthy();
+    type('Data Directory', '/new');
     press('Save');
     expect(await screen.findByText('Apply Changes')).toBeTruthy();
     expect(screen.getByText(/Bitcoin Core needs to restart for the new data directory/)).toBeTruthy();
@@ -306,12 +356,12 @@ describe('Data directory', () => {
   it('starts from the picked eCash folder and saves nothing when it stays the same', async () => {
     nav.section = 'network';
     const calls = setup(<Settings />, { network: 'ecash', dataDir: '/data/ecash' });
-    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
+    const path = (await screen.findByRole('textbox', { name: 'Data Directory' })) as HTMLInputElement;
     expect(path.value).toBe('/data/ecash');
     press('Change');
-    expect((screen.getByLabelText('Data directory', { selector: 'input' }) as HTMLInputElement).value).toBe('/data');
+    expect((screen.getByLabelText('Data Directory', { selector: 'input' }) as HTMLInputElement).value).toBe('/data');
     press('Save');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Change Data Directory' })).toBeNull());
     expect(signed(calls, 'setBitcoinConfigDataDir')).toEqual([]);
     expect(screen.queryByText('Apply Changes')).toBeNull();
   });
@@ -319,16 +369,18 @@ describe('Data directory', () => {
   it('clears the directory with no restart', async () => {
     nav.section = 'network';
     const calls = setup(<Settings />, { network: 'mainnet', dataDir: '/old' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Data directory actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear data directory' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Clear Data Directory' })).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Clear Data Directory' })).toBeNull());
     expect(signed(calls, 'setBitcoinConfigDataDir')).toEqual([
       { method: 'setBitcoinConfigDataDir', body: { dataDir: '', network: 'mainnet' } },
     ]);
     expect(signed(calls, 'restartL1')).toEqual([]);
-    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
-    await waitFor(() => expect(path.value).toBe('Default directory'));
+    await waitFor(async () =>
+      expect(((await screen.findByRole('textbox', { name: 'Data Directory' })) as HTMLInputElement).value).toBe(
+        'Default Directory',
+      ),
+    );
   });
 
   it('shows a private bitcoin.conf with no Change button', async () => {
@@ -343,16 +395,15 @@ describe('Advanced', () => {
   it('turns paranoid mode on at once after a failed try', async () => {
     nav.section = 'advanced';
     const calls = setup(<Settings />);
-    const toggle = await screen.findByRole('switch', { name: 'Paranoid mode' });
-    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+    const toggle = await screen.findByRole('switch', { name: 'Paranoid Mode' });
+    await waitFor(() => expect(within(toggle).queryByRole('button')).not.toBeNull());
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText(/Lock chains_config.json/)).toBeTruthy();
     failNext = true;
-    fireEvent.click(toggle);
-    expect(await screen.findByText('wallet is locked')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(toggle);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Paranoid mode' }).getAttribute('aria-checked')).toBe('true'));
+    fireEvent.click(within(toggle).getByRole('button'));
+    expect(await screen.findByText('Wallet is locked')).toBeTruthy();
+    fireEvent.click(within(toggle).getByRole('button'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Paranoid Mode' }).getAttribute('aria-checked')).toBe('true'));
     expect(signed(calls, 'setParanoidMode').map((c) => c.body)).toEqual([{ enabled: true }, { enabled: true }]);
   });
 });
@@ -361,8 +412,9 @@ describe('RemoteEnforcerDialog', () => {
   it('shows the endpoint and saves a new URL', async () => {
     const onClose = vi.fn();
     const calls = setup(<RemoteEnforcerDialog onClose={onClose} />);
+    expect(screen.getByRole('region', { name: 'Remote Enforcer' })).toBeTruthy();
     expect(await screen.findByText('https://default:1')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Use default' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Use Default' }) as HTMLButtonElement).disabled).toBe(true);
     type('New URL', 'https://mine:2');
     press('Save');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -377,11 +429,11 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit wallet' });
-    expect((within(dialog).getByRole('button', { name: 'Delete wallet' }) as HTMLButtonElement).disabled).toBe(false);
-    type('Wallet name', 'Savings');
+    const step = screen.getByRole('region', { name: 'Edit Wallet' });
+    expect(within(step).getByRole('button', { name: 'Delete Wallet' })).toBeTruthy();
+    type('Wallet Name', 'Savings');
     press('Save');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit Wallet' })).toBeNull());
     expect(signed(calls, 'updateWalletMetadata')).toEqual([
       { method: 'updateWalletMetadata', body: { id: 'w1', name: 'Savings' } },
     ]);
@@ -391,15 +443,15 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />, { picture: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit wallet' });
-    expect(within(dialog).getByText('Set your own picture avatar to remember this wallet by.')).toBeTruthy();
+    const step = screen.getByRole('region', { name: 'Edit Wallet' });
+    expect(within(step).getByText('Your own picture for this wallet')).toBeTruthy();
     await waitFor(() => expect(signed(calls, 'getWalletPicture')).not.toHaveLength(0));
-    await waitFor(() => expect(dialog.innerHTML).toContain('data:image/png;base64,iVBORw=='));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
-    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
-    expect(dialog.innerHTML).not.toContain('data:image/png');
+    await waitFor(() => expect(step.innerHTML).toContain('data:image/png;base64,iVBORw=='));
+    fireEvent.click(within(step).getByRole('button', { name: 'Remove Picture' }));
+    expect(within(step).queryByRole('button', { name: 'Remove Picture' })).toBeNull();
+    expect(step.innerHTML).not.toContain('data:image/png');
     press('Save');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit Wallet' })).toBeNull());
     expect(signed(calls, 'updateWalletMetadata')).toEqual([
       { method: 'updateWalletMetadata', body: { id: 'w1', name: 'Main', removePicture: true } },
     ]);
@@ -409,7 +461,8 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Remove' })).toBeNull();
+    const step = screen.getByRole('region', { name: 'Edit Wallet' });
+    expect(within(step).queryByRole('button', { name: 'Remove Picture' })).toBeNull();
     expect(signed(calls, 'getWalletPicture')).toEqual([]);
   });
 
@@ -417,12 +470,22 @@ describe('Wallet', () => {
     nav.section = 'wallet';
     const calls = setup(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
-    press('Delete wallet');
-    const dialog = screen.getByRole('dialog', { name: 'Delete Main?' });
-    await waitFor(() => expect(dialog.textContent).toContain('Main holds'));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete wallet' }));
+    press('Delete Wallet');
+    const panel = screen.getByRole('region', { name: 'Delete Main?' });
+    await waitFor(() => expect(panel.textContent).toContain('Main holds'));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Delete Wallet' }));
     await waitFor(() => expect(signed(calls, 'deleteWallet')).toHaveLength(1));
     expect(signed(calls, 'deleteWallet')[0].body).toEqual({ id: 'w1' });
+  });
+
+  it('opens Change Password over the section, and goes back to it', async () => {
+    nav.section = 'wallet';
+    setup(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Password' }));
+    const panel = screen.getByRole('region', { name: 'Change Password' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('region', { name: 'Change Password' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Wallet' })).toBeTruthy();
   });
 
   it('downloads a backup', async () => {
@@ -431,24 +494,84 @@ describe('Wallet', () => {
     URL.createObjectURL = created;
     URL.revokeObjectURL = vi.fn();
     const calls = setup(<Settings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Back up' }));
-    expect(screen.getByText('Backup your wallet')).toBeTruthy();
+    expect(await screen.findByText(/^Active · 1\./)).toBeTruthy();
     press('Create Backup');
-    expect(await screen.findByText('Backup complete!')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Backup Your Wallet' })).toBeTruthy();
+    press('Create Backup');
+    expect(await screen.findByText('Backup Complete!')).toBeTruthy();
     expect(created).toHaveBeenCalled();
     expect(signed(calls, 'createBackup')).toHaveLength(1);
   });
 });
 
+describe('Backup folder', () => {
+  afterEach(() => {
+    delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  });
+
+  it('writes the backup to the folder the user picks, and waits for a folder', async () => {
+    nav.section = 'wallet';
+    const written: unknown[] = [];
+    const names: string[] = [];
+    const folder = {
+      name: 'Backups',
+      getFileHandle: async (name: string) => {
+        names.push(name);
+        return { createWritable: async () => ({ write: async (d: unknown) => void written.push(d), close: async () => {} }) };
+      },
+    };
+    (window as unknown as { showDirectoryPicker: () => Promise<unknown> }).showDirectoryPicker = async () => folder;
+    setup(<Settings />);
+    expect(await screen.findByText(/^Active · 1\./)).toBeTruthy();
+    press('Create Backup');
+    const create = () => screen.getAllByRole('button', { name: 'Create Backup' }).at(-1) as HTMLButtonElement;
+    expect(create().disabled).toBe(true);
+    expect(screen.getByText('Select a folder')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Save Location/ })));
+    expect(screen.getByText('Backups')).toBeTruthy();
+    expect(create().disabled).toBe(false);
+    fireEvent.click(create());
+    expect(await screen.findByText('Backup Complete!')).toBeTruthy();
+    expect(names[0]).toMatch(/^bitwindow-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$/);
+    expect(screen.getByText(`Backups/${names[0]}`)).toBeTruthy();
+    expect(written).toEqual([new Uint8Array([1, 2])]);
+  });
+});
+
+describe('About', () => {
+  it('shows the build of the app', async () => {
+    nav.section = 'about';
+    setup(<Settings />);
+    const panel = screen.getByRole('region', { name: 'About' });
+    for (const label of ['Application', 'Version', 'Build Date', 'Commit']) {
+      expect(within(panel).getByText(label)).toBeTruthy();
+    }
+  });
+});
+
 describe('Appearance', () => {
-  it('cycles the theme and stores the font', async () => {
+  it('selects the theme and the font', async () => {
     nav.section = 'appearance';
     setup(<Settings />);
-    press('System theme');
+    expect(screen.getByRole('button', { name: 'Mode' }).textContent).toBe('System');
+    fireEvent.click(screen.getByRole('button', { name: 'Mode' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Dark' }));
     expect(JSON.parse(window.localStorage.getItem(appearanceKey) ?? '{}')).toEqual({ theme: 'dark', font: 'sans' });
-    expect(screen.getByRole('button', { name: 'Dark theme' })).toBeTruthy();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Font' }), { target: { value: 'mono' } });
+    expect(screen.getByText('Modern · Dark')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Font' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'IBM Plex Mono' }));
     expect(document.documentElement.dataset.font).toBe('mono');
+  });
+
+  it('selects the unit of the amounts', () => {
+    nav.section = 'appearance';
+    setup(<Settings />);
+    expect(screen.getByRole('button', { name: 'Unit' }).textContent).toBe('ECX');
+    fireEvent.click(screen.getByRole('button', { name: 'Unit' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Szats' }));
+    expect(window.localStorage.getItem(unitKey)).toBe('subunit');
+    expect(screen.getByRole('button', { name: 'Unit' }).textContent).toBe('Szats');
+    window.localStorage.removeItem(unitKey);
   });
 });
 
@@ -461,10 +584,16 @@ describe('Reset', () => {
     });
     const calls = setup(<Settings />, { deleteGate: gate });
     expect((screen.getByRole('button', { name: 'Reset Selected' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Blockchain data' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'BitWindow settings' }));
+    fireEvent.click(within(screen.getByRole('switch', { name: 'Blockchain Data' })).getByRole('button'));
+    fireEvent.click(within(screen.getByRole('switch', { name: 'BitWindow Settings' })).getByRole('button'));
     press('Reset Selected');
-    expect(await screen.findByText('/node/regtest')).toBeTruthy();
+    const tree = await screen.findByRole('list', { name: 'Paths' });
+    expect(within(tree).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      '└── /',
+      '    └── node/',
+      '        ├── regtest/',
+      '        └── wallet.db',
+    ]);
     expect(screen.getByText('The following 2 items will be deleted or moved:')).toBeTruthy();
     expect(signed(calls, 'gatherFilesToDelete')).toEqual([
       {
@@ -473,10 +602,10 @@ describe('Reset', () => {
       },
     ]);
     failNext = true;
-    press('Reset 2 items');
-    expect(await screen.findByText(/wallet is locked/)).toBeTruthy();
+    press('Reset 2 Items');
+    expect(await screen.findByText(/wallet is locked/i)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(false);
-    await act(async () => press('Reset 2 items'));
+    await act(async () => press('Reset 2 Items'));
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Stopping binaries...')).toBeTruthy();

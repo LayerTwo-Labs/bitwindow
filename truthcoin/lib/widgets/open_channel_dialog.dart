@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/channel.dart';
-import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade, shortAddress;
+import 'package:truthcoin/models/voting.dart';
+import 'package:truthcoin/pages/market_detail_page.dart' show shortAddress;
 import 'package:truthcoin/providers/market_provider.dart';
+import 'package:truthcoin/widgets/confirm_trade.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
 /// The miner fee rate of an opening, in sats per byte.
@@ -22,11 +26,157 @@ class OpenedChannel {
 
 /// What each party puts in, what this wallet pays, and the fee rate. [opening] holds this wallet first.
 List<(String, String)> openingRows(List<ChannelBalance> opening, List<String> labels) => [
-  ('You put in', describeBalance(opening[0], labels)),
-  ('They put in', describeBalance(opening[1], labels)),
-  ('This wallet pays', '${formatCount(opening[0].sats + opening[1].sats)} sats'),
-  ('Miner fee', '$channelFeeRate sat per byte'),
+  ('You Put In', describeBalance(opening[0], labels)),
+  ('They Put In', describeBalance(opening[1], labels)),
+  ('This Wallet Pays', '${formatCount(opening[0].sats + opening[1].sats)} sats'),
+  ('Miner Fee', '$channelFeeRate sat per byte'),
 ];
+
+const String openChannelHelp =
+    'This wallet pays the sats and the miner fee. Each side gets its part back at the close.';
+const String theirFundsHelp = 'Their sats come from this wallet. Their shares come from them, so they sign first.';
+const String closeWindowHelp = 'Keep the app running during that wait, so it can answer a stale close.';
+
+/// The form that opens a channel, paid by this wallet.
+class OpenChannelModel extends ChangeNotifier {
+  final MarketProvider _markets = GetIt.I.get<MarketProvider>();
+  final List<String> addresses;
+
+  OpenChannelModel(this.addresses);
+
+  late final TextEditingController other = _controller();
+  late final TextEditingController mySats = _controller();
+  late final TextEditingController theirSats = _controller();
+  List<TextEditingController> myShares = [];
+  List<TextEditingController> theirShares = [];
+
+  String? marketId;
+  late String? party = addresses.firstOrNull;
+  bool theyAdd = false;
+  int window = 144;
+  bool opening = false;
+  String? error;
+
+  /// The opening of the last [open], when the other party must sign it.
+  OpenedChannel? opened;
+  bool _disposed = false;
+
+  TextEditingController _controller() => TextEditingController()..addListener(notifyListeners);
+
+  List<MarketSummary> get liveMarkets => [
+    for (final market in _markets.markets)
+      if (market.state.toLowerCase() == 'trading') market,
+  ];
+
+  List<String> get labels => [
+    for (final outcome in _markets.marketDetails[marketId]?.outcomes ?? []) outcome.label as String,
+  ];
+
+  int _number(TextEditingController controller) => int.tryParse(controller.text) ?? 0;
+
+  bool get valid {
+    final funded = _number(mySats) + _number(theirSats) > 0 || [...myShares, ...theirShares].any((c) => _number(c) > 0);
+    return marketId != null && party != null && other.text.trim().isNotEmpty && labels.isNotEmpty && funded;
+  }
+
+  void setParty(String? address) {
+    party = address;
+    notifyListeners();
+  }
+
+  void setTheyAdd(bool value) {
+    theyAdd = value;
+    notifyListeners();
+  }
+
+  void setWindow(int blocks) {
+    window = blocks;
+    notifyListeners();
+  }
+
+  Future<void> pickMarket(String id) async {
+    marketId = id;
+    notifyListeners();
+    if (_markets.marketDetails[id] == null) await _markets.loadMarket(id);
+    if (_disposed) return;
+    for (final controller in [...myShares, ...theirShares]) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+    }
+    myShares = [for (final _ in labels) _controller()];
+    theirShares = [for (final _ in labels) _controller()];
+    notifyListeners();
+  }
+
+  /// Asks, then builds the opening. Answers true once the node takes it.
+  Future<bool> open(BuildContext context) async {
+    final marketId = this.marketId!;
+    final other = this.other.text.trim();
+    final mine = ChannelBalance(sats: _number(mySats), shares: [for (final c in myShares) _number(c)]);
+    final theirs = ChannelBalance(
+      sats: theyAdd ? _number(theirSats) : 0,
+      shares: [for (final c in theirShares) theyAdd ? _number(c) : 0],
+    );
+    final party = this.party!;
+    final window = this.window;
+    final confirmed = await confirmTrade(
+      context,
+      title: 'Open Channel',
+      action: 'Open',
+      rows: [
+        ('Market', _markets.marketDetails[marketId]?.title ?? shortAddress(marketId)),
+        ('Other Party', shortAddress(other)),
+        ('Close Window', '$window blocks'),
+        ...openingRows([mine, theirs], labels),
+      ],
+    );
+    if (!confirmed || _disposed) return false;
+
+    opening = true;
+    error = null;
+    notifyListeners();
+    var ok = false;
+    try {
+      final response = await GetIt.I.get<TruthcoinRPC>().channelOpen(
+        marketId: marketId,
+        parties: [party, other],
+        opening: [mine.toJson(), theirs.toJson()],
+        window: window,
+        feeRate: channelFeeRate,
+      );
+      final id = response['channel_id'].toString();
+      // With no txid the other party signs first, because the opening spends their shares.
+      opened = response['txid'] != null
+          ? null
+          : OpenedChannel(
+              message: ChannelMessage(ChannelMessageKind.open, id, {
+                'transaction': response['transaction'],
+                'party': other,
+                'balance': theirs.toJson(),
+              }),
+              marketId: marketId,
+              opening: [mine, theirs],
+            );
+      if (opened == null && context.mounted) {
+        showSailToast(context, 'Channel opening sent', variant: SailToastVariant.success);
+      }
+      ok = true;
+    } catch (e) {
+      error = extractConnectException(e);
+    }
+    opening = false;
+    if (!_disposed) notifyListeners();
+    return ok;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final controller in [other, mySats, theirSats, ...myShares, ...theirShares]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+}
 
 /// Opens the form. Answers the opening when the other party must sign, else null.
 Future<OpenedChannel?> showOpenChannelDialog(
@@ -52,123 +202,30 @@ class OpenChannelDialog extends StatefulWidget {
 }
 
 class _OpenChannelDialogState extends State<OpenChannelDialog> {
-  final MarketProvider _markets = GetIt.I.get<MarketProvider>();
-  final TextEditingController _other = TextEditingController();
-  final TextEditingController _mySats = TextEditingController();
-  final TextEditingController _theirSats = TextEditingController();
-  List<TextEditingController> _myShares = [];
-  List<TextEditingController> _theirShares = [];
-
-  String? _marketId;
-  late String? _party = widget.addresses.firstOrNull;
-  bool _theyAdd = false;
-  int _window = 144;
-  bool _opening = false;
-  String? _error;
-
-  List<String> get _labels => [
-    for (final outcome in _markets.marketDetails[_marketId]?.outcomes ?? []) outcome.label as String,
-  ];
-
-  int _number(TextEditingController controller) => int.tryParse(controller.text) ?? 0;
-
-  bool get _valid {
-    final funded =
-        _number(_mySats) + _number(_theirSats) > 0 || [..._myShares, ..._theirShares].any((c) => _number(c) > 0);
-    return _marketId != null && _party != null && _other.text.trim().isNotEmpty && _labels.isNotEmpty && funded;
-  }
-
-  Future<void> _pickMarket(String marketId) async {
-    setState(() => _marketId = marketId);
-    if (_markets.marketDetails[marketId] == null) await _markets.loadMarket(marketId);
-    if (!mounted) return;
-    for (final controller in [..._myShares, ..._theirShares]) {
-      controller.dispose();
-    }
-    setState(() {
-      _myShares = [for (final _ in _labels) TextEditingController()];
-      _theirShares = [for (final _ in _labels) TextEditingController()];
-    });
-  }
+  late final OpenChannelModel _model = OpenChannelModel(widget.addresses);
 
   Future<void> _open() async {
-    final marketId = _marketId!;
-    final other = _other.text.trim();
-    final mine = ChannelBalance(sats: _number(_mySats), shares: [for (final c in _myShares) _number(c)]);
-    final theirs = ChannelBalance(
-      sats: _theyAdd ? _number(_theirSats) : 0,
-      shares: [for (final c in _theirShares) _theyAdd ? _number(c) : 0],
-    );
-    final confirmed = await confirmTrade(
-      context,
-      title: 'Open channel',
-      action: 'Open',
-      rows: [
-        ('Market', _markets.marketDetails[marketId]?.title ?? shortAddress(marketId)),
-        ('Other party', shortAddress(other)),
-        ('Close window', '$_window blocks'),
-        ...openingRows([mine, theirs], _labels),
-      ],
-    );
-    if (!confirmed || !mounted) return;
-
-    setState(() {
-      _opening = true;
-      _error = null;
-    });
-    try {
-      final response = await GetIt.I.get<TruthcoinRPC>().channelOpen(
-        marketId: marketId,
-        parties: [_party!, other],
-        opening: [mine.toJson(), theirs.toJson()],
-        window: _window,
-        feeRate: channelFeeRate,
-      );
-      if (!mounted) return;
-      final id = response['channel_id'].toString();
-      // With no txid the other party signs first, because the opening spends their shares.
-      final opened = response['txid'] != null
-          ? null
-          : OpenedChannel(
-              message: ChannelMessage(ChannelMessageKind.open, id, {
-                'transaction': response['transaction'],
-                'party': other,
-                'balance': theirs.toJson(),
-              }),
-              marketId: marketId,
-              opening: [mine, theirs],
-            );
-      if (opened == null) {
-        showSailToast(context, 'Channel opening sent', variant: SailToastVariant.success);
-      }
-      Navigator.of(context).pop(opened);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = extractConnectException(e);
-        _opening = false;
-      });
-    }
+    if (await _model.open(context) && mounted) Navigator.of(context).pop(_model.opened);
   }
 
   @override
   void dispose() {
-    for (final controller in [_other, _mySats, _theirSats, ..._myShares, ..._theirShares]) {
-      controller.dispose();
-    }
+    _model.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final live = _markets.markets.where((market) => market.state.toLowerCase() == 'trading').toList();
-    final labels = _labels;
+  Widget build(BuildContext context) => ListenableBuilder(listenable: _model, builder: (context, _) => _form(context));
+
+  Widget _form(BuildContext context) {
+    final live = _model.liveMarkets;
+    final labels = _model.labels;
 
     return SailDialog(
-      title: 'Open channel',
-      subtitle: 'This wallet pays the sats and the miner fee. Each side gets its part back at the close.',
+      title: 'Open Channel',
+      subtitle: openChannelHelp,
       maxWidth: 520,
-      error: _error ?? widget.addressError,
+      error: _model.error ?? widget.addressError,
       actions: [
         SailButton(
           plainLabel: true,
@@ -176,7 +233,13 @@ class _OpenChannelDialogState extends State<OpenChannelDialog> {
           variant: ButtonVariant.secondary,
           onPressed: () async => Navigator.of(context).pop(),
         ),
-        SailButton(plainLabel: true, label: 'Open channel', loading: _opening, disabled: !_valid, onPressed: _open),
+        SailButton(
+          plainLabel: true,
+          label: 'Open Channel',
+          loading: _model.opening,
+          disabled: !_model.valid,
+          onPressed: _open,
+        ),
       ],
       child: SingleChildScrollView(
         child: SailColumn(
@@ -186,57 +249,54 @@ class _OpenChannelDialogState extends State<OpenChannelDialog> {
           children: [
             SailText.secondary12('Market'),
             SailDropdownButton<String>(
-              value: _marketId,
+              value: _model.marketId,
               hint: 'Pick a live market',
               items: [for (final market in live) SailDropdownItem<String>(value: market.marketId, label: market.title)],
               onChanged: (id) {
-                if (id != null) _pickMarket(id);
+                if (id != null) unawaited(_model.pickMarket(id));
               },
             ),
             if (widget.addresses.length > 1) ...[
-              SailText.secondary12('Your address'),
+              SailText.secondary12('Your Address'),
               SailDropdownButton<String>(
-                value: _party,
+                value: _model.party,
                 items: [
                   for (final address in widget.addresses)
                     SailDropdownItem<String>(value: address, label: address, monospace: true),
                 ],
-                onChanged: (address) => setState(() => _party = address),
+                onChanged: (address) => _model.setParty(address),
               ),
             ],
             SailTextField(
-              controller: _other,
-              label: 'Other party',
+              controller: _model.other,
+              label: 'Other Party',
               hintText: 'Their Truthcoin address',
               monospace: true,
               suffixWidget: PasteButton(
-                onPaste: (text) => setState(() => _other.text = text.trim()),
+                onPaste: (text) => _model.other.text = text.trim(),
               ),
-              onChanged: (_) => setState(() {}),
             ),
-            const SailDetailHeading('You put in'),
-            _Amounts(sats: _mySats, shares: _myShares, labels: labels, onChanged: () => setState(() {})),
+            const SailDetailHeading('You Put In'),
+            _Amounts(sats: _model.mySats, shares: _model.myShares, labels: labels),
             Segments<bool>(
               expand: true,
-              items: const [(false, 'Only I fund it'), (true, 'They start with funds too')],
-              value: _theyAdd,
-              onChanged: (value) => setState(() => _theyAdd = value),
+              items: const [(false, 'Only I Fund It'), (true, 'They Start with Funds Too')],
+              value: _model.theyAdd,
+              onChanged: _model.setTheyAdd,
             ),
-            if (_theyAdd) ...[
-              const SailDetailHeading('They start with'),
-              _Amounts(sats: _theirSats, shares: _theirShares, labels: labels, onChanged: () => setState(() {})),
-              SailText.secondary12(
-                'Their sats come from this wallet. Their shares come from them, so they sign first.',
-              ),
+            if (_model.theyAdd) ...[
+              const SailDetailHeading('They Start With'),
+              _Amounts(sats: _model.theirSats, shares: _model.theirShares, labels: labels),
+              SailText.secondary12(theirFundsHelp),
             ],
-            SailText.secondary12('Wait after a close by one party'),
+            SailText.secondary12('Wait After a Close by One Party'),
             Segments<int>(
               expand: true,
               items: const [(36, '36 blocks'), (144, '144 blocks'), (1008, '1,008 blocks')],
-              value: _window,
-              onChanged: (value) => setState(() => _window = value),
+              value: _model.window,
+              onChanged: _model.setWindow,
             ),
-            SailText.secondary12('Keep the app running during that wait, so it can answer a stale close.'),
+            SailText.secondary12(closeWindowHelp),
           ],
         ),
       ),
@@ -249,9 +309,8 @@ class _Amounts extends StatelessWidget {
   final TextEditingController sats;
   final List<TextEditingController> shares;
   final List<String> labels;
-  final VoidCallback onChanged;
 
-  const _Amounts({required this.sats, required this.shares, required this.labels, required this.onChanged});
+  const _Amounts({required this.sats, required this.shares, required this.labels});
 
   @override
   Widget build(BuildContext context) {
@@ -263,7 +322,6 @@ class _Amounts extends StatelessWidget {
           label: 'Sats',
           hintText: '0',
           textFieldType: TextFieldType.number,
-          onChanged: (_) => onChanged(),
         ),
         if (shares.isEmpty)
           SailText.secondary12('Pick a market to add shares.')
@@ -280,7 +338,6 @@ class _Amounts extends StatelessWidget {
                     label: '${index < labels.length ? labels[index] : 'Outcome'} shares',
                     hintText: '0',
                     textFieldType: TextFieldType.number,
-                    onChanged: (_) => onChanged(),
                   ),
                 ),
             ],

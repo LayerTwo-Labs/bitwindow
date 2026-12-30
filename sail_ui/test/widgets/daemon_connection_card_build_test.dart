@@ -165,7 +165,7 @@ void main() {
     await tester.pump();
 
     expect(find.widgetWithText(SailBadge, 'remote'), findsOneWidget);
-    expect(find.text('View logs'), findsNothing);
+    expect(find.text('View Logs'), findsNothing);
     expect(find.text('Start'), findsNothing);
     expect(find.text('Stop'), findsNothing);
     expect(find.byType(BlockStatus), findsNothing);
@@ -176,6 +176,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(SailBadge), findsNothing);
-    expect(find.text('View logs'), findsWidgets);
+    expect(find.text('View Logs'), findsWidgets);
   });
 }

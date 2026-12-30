@@ -35,6 +35,9 @@ class ChecksTabViewModel extends BaseViewModel {
   @override
   String? get modelError => _checkProvider.modelError;
 
+  /// True after the first read of the checks, also when it failed.
+  bool read = false;
+
   /// The check in the side panel.
   int? selectedCheckId;
 
@@ -48,6 +51,8 @@ class ChecksTabViewModel extends BaseViewModel {
 
   Future<void> refresh() async {
     await _checkProvider.fetch();
+    read = true;
+    notifyListeners();
   }
 
   void selectCheck(int? id) {
@@ -107,7 +112,7 @@ class ChecksTab extends StatelessWidget {
         );
         final selectedId = model.selectedCheckId;
         final card = SailCard(
-          title: model.checks.isEmpty ? 'Send coins without Internet' : 'Your Checks',
+          title: model.checks.isEmpty ? 'Send Coins Without Internet' : 'Your Checks',
           subtitle: model.checks.isEmpty
               ? "Checks let you transfer ${activeTicker.name} to anyone. Create a check with a specific amount, and the recipient can cash it later when they're ready to claim the ${activeTicker.name}."
               : null,
@@ -228,7 +233,7 @@ class ChecksTable extends StatelessWidget {
           return SailListRow(
             title: formatChequeDate(check.createdAt),
             subtitle: check.fundedTxids.isEmpty
-                ? 'Awaiting funding'
+                ? 'Awaiting Funding'
                 : formatCheckSats(
                     check.hasActualAmountSats() ? check.actualAmountSats.toInt() : check.expectedAmountSats.toInt(),
                   ),
@@ -270,7 +275,7 @@ class ChecksTable extends StatelessWidget {
                 value: checkStatusLabel(check),
                 leadingWidth: StatusDotLabel.leadingWidth,
                 child: StatusDotLabel(
-                  label: checkStatusLabel(check) == 'Awaiting funding' ? 'Unfunded' : checkStatusLabel(check),
+                  label: checkStatusLabel(check) == 'Awaiting Funding' ? 'Unfunded' : checkStatusLabel(check),
                   tone: checkStatusTone(check),
                   textColor: swept ? context.sailTheme.colors.textSecondary : null,
                 ),

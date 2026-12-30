@@ -155,13 +155,17 @@ class _SailTableState extends State<SailTable> {
   @override
   void initState() {
     super.initState();
-    _initializeState();
     _verticalController.addListener(_checkScrollPosition);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_numColumns == null) {
+      _initializeState();
+    } else {
+      _followColumnCount();
+    }
     final scaler = MediaQuery.of(context).textScaler;
     final fontFamily = SailTheme.of(context).chrome.textFamily();
     if (_lastScaler != null &&
@@ -194,21 +198,7 @@ class _SailTableState extends State<SailTable> {
     _sortColumnIndex = widget.sortColumnIndex;
     _sortAscending = widget.sortAscending ?? true;
 
-    // A caller can add or drop a column between builds. Every width reads by
-    // column index, so the list must follow the header count.
-    final headers = _headers(context);
-    if (headers.length != _numColumns) {
-      _numColumns = headers.length;
-      _widths
-        ..clear()
-        ..addAll(List.filled(_numColumns!, defaultMinColumnWidth));
-      if (_currentConstraints != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _resizeColumns(_currentConstraints!.maxWidth, force: true);
-          }
-        });
-      }
+    if (_followColumnCount()) {
       return;
     }
 
@@ -235,6 +225,26 @@ class _SailTableState extends State<SailTable> {
     } else {
       _fitGrownValues();
     }
+  }
+
+  /// Resets the widths when the caller or the phone layout adds or drops a column. True when it did.
+  bool _followColumnCount() {
+    final count = _headers(context).length;
+    if (count == _numColumns) {
+      return false;
+    }
+    _numColumns = count;
+    _widths
+      ..clear()
+      ..addAll(List.filled(count, defaultMinColumnWidth));
+    if (_currentConstraints != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _resizeColumns(_currentConstraints!.maxWidth, force: true);
+        }
+      });
+    }
+    return true;
   }
 
   /// Fits a value that grew while the row count stayed the same. A dragged
@@ -425,6 +435,13 @@ class _SailTableState extends State<SailTable> {
               color: theme.colors.textTertiary,
             ),
           );
+          if (!theme.isClassic && constraints.hasBoundedWidth) {
+            // A table wider than its box keeps the text in sight.
+            rowsContent = Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(width: min(constraints.maxWidth, tableWidth), child: rowsContent),
+            );
+          }
         } else if (window != null) {
           rowsSized = widget.shrinkWrap || !constraints.hasBoundedHeight;
           rowsContent = _LazyRows(

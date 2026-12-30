@@ -1,5 +1,5 @@
-import 'package:sidechain_core/models/wallet_metadata.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/models/wallet_metadata.dart';
 
 void main() {
   group('isWalletNameTaken', () {

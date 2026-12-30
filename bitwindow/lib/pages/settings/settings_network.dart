@@ -29,6 +29,9 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
   bool _isSelectingDataDir = false;
   bool _isPickingSnapshot = false;
   final _electrumServerController = TextEditingController();
+
+  /// The server that the field got from the backend. A different text is an edit of the user.
+  String _shownServer = '';
   final _torProxyController = TextEditingController();
   final _snapshotController = TextEditingController();
   GetSnapshotStatusResponse? _snapshotStatus;
@@ -58,6 +61,28 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     _loadSnapshotStatus();
   }
 
+  /// Reads the server and the snapshot of a new network into the fields.
+  Future<void> _readNetwork() async {
+    _electrumError = null;
+    _snapshotError = null;
+    if (_isElectrumWallet) {
+      final edited = _electrumServerController.text != _shownServer;
+      await _electrumProvider.refresh();
+      if (!mounted) {
+        return;
+      }
+      if (_electrumProvider.lastError case final error?) {
+        setState(() => _electrumError = 'Could not read the server of this network: $error');
+      } else if (!edited) {
+        _showServer();
+      }
+    }
+    if (_snapshotController.text == _snapshotStatus?.availableUrl) {
+      _snapshotController.clear();
+    }
+    await _loadSnapshotStatus();
+  }
+
   Future<void> _loadSnapshotStatus() async {
     try {
       final status = await _binaryProvider.getSnapshotStatus();
@@ -84,13 +109,13 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     }
     if (status.hasActiveSnapshot) {
       if (status.activeValidated) {
-        return 'Snapshot loaded and fully validated (block ${status.activeHeight}).';
+        return 'Snapshot loaded and fully validated (block ${formatWithThousandSpacers(status.activeHeight)}).';
       }
       final pct = (status.activeVerificationProgress * 100).toStringAsFixed(1);
-      return 'Snapshot active at block ${status.activeHeight}, validating history in the background ($pct%).';
+      return 'Snapshot active at block ${formatWithThousandSpacers(status.activeHeight)}, validating history in the background ($pct%).';
     }
     if (status.availableUrl.isNotEmpty) {
-      return 'Published snapshot for this network: block ${status.availableHeight}.';
+      return 'Published snapshot for this network: block ${formatWithThousandSpacers(status.availableHeight)}.';
     }
     return 'No snapshot is published for this network.';
   }
@@ -114,10 +139,12 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     // user is mid-edit (controller already holds the live value).
     final current = _electrumProvider.url;
     if (current.isNotEmpty && _electrumServerController.text.isEmpty) {
-      _electrumServerController.text = current;
+      _showServer();
     }
     setstate();
   }
+
+  void _showServer() => _electrumServerController.text = _shownServer = _electrumProvider.url;
 
   Future<void> _applyElectrumServer() async {
     setState(() => _electrumError = null);
@@ -130,6 +157,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
       setState(() => _electrumError = 'Could not switch server (kept previous): $err');
       return;
     }
+    _shownServer = _electrumServerController.text;
     showSailToast(
       context,
       'Connected to ${_electrumProvider.url} (tip height $tip)',
@@ -148,7 +176,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
       setState(() => _electrumError = 'Could not reset server (kept previous): $err');
       return;
     }
-    _electrumServerController.text = _electrumProvider.url;
+    _showServer();
     showSailToast(
       context,
       'Reset to default server (tip height $tip)',
@@ -213,12 +241,16 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
       return;
     }
 
+    final before = _confProvider.network;
     await swapNetworkWithDatadirPrompt(
       context,
       _confProvider,
       _confProvider.networkFromOption(option),
       networkId: option.id,
     );
+    if (mounted && _confProvider.network != before) {
+      await _readNetwork();
+    }
   }
 
   Future<void> _selectDataDirectory() async {
@@ -266,7 +298,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
       _snapshotError = null;
     });
     try {
-      final result = await FilePicker.pickFile(dialogTitle: 'Choose a UTXO snapshot');
+      final result = await FilePicker.pickFile(dialogTitle: 'Choose a UTXO Snapshot');
       final path = result?.path;
       if (path != null) {
         _snapshotController.text = path;
@@ -307,17 +339,20 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
       return;
     }
 
-    final confirmed = await showThemedDialog<bool>(
-      context: context,
-      builder: (ctx) => SailDialog(
-        title: 'Switch Bitcoin Core variant?',
-        withCloseButton: true,
-        action: SailDialogAction(label: 'Switch', onPressed: () async => Navigator.of(ctx).pop(true)),
-        child: SailText.secondary13(
-          'Bitcoin Core will be stopped, the new build downloaded if needed, and then restarted.',
-        ),
-      ),
-    );
+    const title = 'Switch Bitcoin Core Variant?';
+    const text = 'Bitcoin Core will be stopped, the new build downloaded if needed, and then restarted.';
+    const action = 'Switch';
+    final confirmed = context.sailTheme.isClassic
+        ? await showThemedDialog<bool>(
+            context: context,
+            builder: (ctx) => SailDialog(
+              title: title,
+              withCloseButton: true,
+              action: SailDialogAction(label: action, onPressed: () async => Navigator.of(ctx).pop(true)),
+              child: SailText.secondary13(text),
+            ),
+          )
+        : await confirmInPanel(context, title: title, text: text, action: action);
     if (confirmed != true) {
       return;
     }
@@ -340,38 +375,49 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
         _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH ||
         _confProvider.detectedDataDir != null;
     final canEditDataDir = !_confProvider.hasPrivateBitcoinConf;
+    final classic = context.sailTheme.isClassic;
+    const dataDirLabel = 'Data Directory';
+    final dataDirPath = _confProvider.detectedDataDir ?? 'Default Directory';
+    final dataDirText = canEditDataDir
+        ? 'Where Bitcoin Core writes chain data ($mainnetDiskSpace on mainnet)'
+        : 'Your own bitcoin.conf file controls the data directory';
 
     return SailSettingsBody(
       children: [
         SailSettingsGroup(
-          title: 'Bitcoin network',
+          title: 'Bitcoin Network',
           children: [
-            SailSettingsRow(
+            SailSettingsSelect<String>(
               label: 'Network',
               description: _confProvider.hasPrivateBitcoinConf
                   ? 'Your own bitcoin.conf file controls the network'
                   : 'The network this node connects to',
-              trailing: SailDropdownButton<String>(
-                value: _confProvider.currentNetworkOptionId,
-                enabled: !_confProvider.hasPrivateBitcoinConf,
-                items: networkDropdownItems(_confProvider, _confProvider.networkOptions),
-                onChanged: (String? id) async {
-                  if (id != null && !_confProvider.hasPrivateBitcoinConf) {
-                    await _handleNetworkChange(_confProvider.optionById(id));
-                  }
-                },
-              ),
+              value: _confProvider.currentNetworkOptionId,
+              enabled: !_confProvider.hasPrivateBitcoinConf,
+              options: {for (final option in _confProvider.networkOptions) option.id: option.displayName},
+              dot: (id) => _confProvider.networkFromOption(_confProvider.optionById(id)!).toColor(),
+              onChanged: (id) => _handleNetworkChange(_confProvider.optionById(id)),
             ),
-            if (showDataDir)
+            if (showDataDir && !classic)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ModernPathField(
+                  label: dataDirLabel,
+                  path: dataDirPath,
+                  detail: dataDirText,
+                  error: _dataDirError,
+                  onBrowse: canEditDataDir ? _selectDataDirectory : null,
+                  onClear: _confProvider.detectedDataDir == null ? null : _clearDataDir,
+                ),
+              )
+            else if (showDataDir)
               SailSettingsRow(
-                label: 'Data directory',
-                description: canEditDataDir
-                    ? 'Where Bitcoin Core writes chain data (2.5TB+ on mainnet)'
-                    : 'Your own bitcoin.conf file controls the data directory',
+                label: dataDirLabel,
+                description: dataDirText,
                 child: _withError(
                   Row(
                     children: [
-                      Expanded(child: DataDirField(path: _confProvider.detectedDataDir ?? 'Default directory')),
+                      Expanded(child: DataDirField(path: dataDirPath)),
                       if (canEditDataDir) ...[
                         const SizedBox(width: 8),
                         SailButton(
@@ -398,18 +444,11 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                   _dataDirError,
                 ),
               ),
-            SailSettingsRow(
+            SailSettingsLink(
               label: 'bitcoin.conf',
               description: 'Edit the Bitcoin Core configuration file',
-              trailing: SailButton(
-                label: 'Edit',
-                small: true,
-                variant: ButtonVariant.secondary,
-                onPressed: () async {
-                  final router = GetIt.I.get<AppRouter>();
-                  await router.push(BitcoinConfEditorRoute());
-                },
-              ),
+              action: 'Edit',
+              onTap: () async => GetIt.I.get<AppRouter>().push(BitcoinConfEditorRoute()),
             ),
           ],
         ),
@@ -417,54 +456,34 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
           title: 'Bitcoin Core',
           children: [
             if (_variantProvider.isVisible)
-              SailSettingsRow(
+              SailSettingsSelect<String>(
                 label: 'Build',
                 description: 'Which Bitcoin Core build the orchestrator runs',
-                trailing: SailDropdownButton<String>(
-                  value: _variantProvider.activeId,
-                  enabled: !_variantProvider.busy,
-                  items: _variantProvider.variants
-                      .map(
-                        (v) => SailDropdownItem<String>(
-                          value: v.id,
-                          label: v.installed ? v.displayName : '${v.displayName} (will download)',
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (String? id) async => _handleVariantChange(id),
-                ),
-                child: _variantError == null ? null : SailInlineError(_variantError!),
+                value: _variantProvider.activeId,
+                enabled: !_variantProvider.busy,
+                options: {
+                  for (final variant in _variantProvider.variants)
+                    variant.id: variant.installed ? variant.displayName : '${variant.displayName} (will download)',
+                },
+                error: _variantError,
+                onChanged: _handleVariantChange,
               ),
-            SailSettingsRow(
-              label: 'UTXO snapshot',
+            SailSettingsField(
+              label: 'UTXO Snapshot',
               description: _snapshotStatusText() ?? 'Load an assumeutxo snapshot to skip the historical download',
-              child: _withError(
-                SailRow(
-                  spacing: SailStyleValues.padding08,
-                  children: [
-                    Expanded(
-                      child: SailTextField(
-                        controller: _snapshotController,
-                        hintText: 'https://example.com/utxo-957600.dat',
-                        onChanged: (_) => setState(() => _snapshotError = null),
-                      ),
-                    ),
-                    SailButton(
-                      label: 'Choose file',
-                      small: true,
-                      variant: ButtonVariant.secondary,
-                      loading: _isPickingSnapshot,
-                      onPressed: () async => await _pickSnapshotFile(),
-                    ),
-                    SailButton(
-                      label: 'Load',
-                      small: true,
-                      onPressed: () async => await _applySnapshot(),
-                    ),
-                  ],
+              controller: _snapshotController,
+              hint: 'https://example.com/utxo-957600.dat',
+              error: _snapshotError,
+              onChanged: (_) => setState(() => _snapshotError = null),
+              actions: [
+                SailSettingsAction(
+                  'Choose File',
+                  variant: ButtonVariant.secondary,
+                  loading: _isPickingSnapshot,
+                  onPressed: _pickSnapshotFile,
                 ),
-                _snapshotError,
-              ),
+                SailSettingsAction('Load', onPressed: _applySnapshot),
+              ],
             ),
           ],
         ),
@@ -472,74 +491,36 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
           SailSettingsGroup(
             title: 'Connection',
             children: [
-              SailSettingsRow(
-                label: 'Esplora server',
+              SailSettingsField(
+                label: 'Esplora Server',
                 description: _electrumProvider.isOverride
                     ? 'Custom server. Reset to return to the network default.'
                     : 'The endpoint this wallet reads from and broadcasts to',
-                child: _withError(
-                  SailRow(
-                    spacing: SailStyleValues.padding08,
-                    children: [
-                      Expanded(
-                        child: SailTextField(
-                          controller: _electrumServerController,
-                          onChanged: (_) => setState(() => _electrumError = null),
-                          hintText: _electrumProvider.defaultUrl.isEmpty ? 'https://...' : _electrumProvider.defaultUrl,
-                          enabled: !_electrumProvider.busy,
-                          maxLines: 1,
-                          onSubmitted: (_) async => _applyElectrumServer(),
-                        ),
-                      ),
-                      SailButton(
-                        label: 'Apply',
-                        small: true,
-                        loading: _electrumProvider.busy,
-                        onPressed: () async => _applyElectrumServer(),
-                      ),
-                      if (_electrumProvider.isOverride)
-                        SailButton(
-                          label: 'Reset',
-                          small: true,
-                          variant: ButtonVariant.ghost,
-                          onPressed: () async => _resetElectrumServer(),
-                        ),
-                    ],
-                  ),
-                  _electrumError,
-                ),
+                controller: _electrumServerController,
+                hint: _electrumProvider.defaultUrl.isEmpty ? 'https://...' : _electrumProvider.defaultUrl,
+                enabled: !_electrumProvider.busy,
+                error: _electrumError,
+                onChanged: (_) => setState(() => _electrumError = null),
+                onSubmitted: (_) async => _applyElectrumServer(),
+                actions: [
+                  SailSettingsAction('Apply', loading: _electrumProvider.busy, onPressed: _applyElectrumServer),
+                  if (_electrumProvider.isOverride)
+                    SailSettingsAction('Reset', variant: ButtonVariant.ghost, onPressed: _resetElectrumServer),
+                ],
               ),
-              SailSettingsRow(
-                label: 'Tor routing',
+              SailSettingsField(
+                label: 'Tor Routing',
                 description: 'Hides your IP from the Esplora server and reaches .onion endpoints',
-                trailing: SailToggle(
-                  value: _torProvider.enabled,
-                  onChanged: (v) async => _applyTorConfig(v),
-                ),
-                child: _withError(
-                  SailRow(
-                    spacing: SailStyleValues.padding08,
-                    children: [
-                      Expanded(
-                        child: SailTextField(
-                          controller: _torProxyController,
-                          onChanged: (_) => setState(() => _torError = null),
-                          hintText: _torProvider.defaultProxy.isEmpty ? '127.0.0.1:9050' : _torProvider.defaultProxy,
-                          enabled: !_torProvider.busy,
-                          maxLines: 1,
-                          onSubmitted: (_) async => _applyTorConfig(true),
-                        ),
-                      ),
-                      SailButton(
-                        label: 'Apply',
-                        small: true,
-                        loading: _torProvider.busy,
-                        onPressed: () async => _applyTorConfig(true),
-                      ),
-                    ],
-                  ),
-                  _torError,
-                ),
+                toggle: (value: _torProvider.enabled, onChanged: _applyTorConfig),
+                controller: _torProxyController,
+                hint: _torProvider.defaultProxy.isEmpty ? '127.0.0.1:9050' : _torProvider.defaultProxy,
+                enabled: !_torProvider.busy,
+                error: _torError,
+                onChanged: (_) => setState(() => _torError = null),
+                onSubmitted: (_) async => _applyTorConfig(true),
+                actions: [
+                  SailSettingsAction('Apply', loading: _torProvider.busy, onPressed: () => _applyTorConfig(true)),
+                ],
               ),
             ],
           ),

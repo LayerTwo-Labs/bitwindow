@@ -35,7 +35,7 @@ class _ReadyConf implements BitcoinConfProvider {
 
 class _ActiveWallet implements WalletReaderProvider {
   @override
-  String? get activeWalletId => 'W1';
+  String? activeWalletId = 'W1';
 
   @override
   void addListener(void Function() listener) {}
@@ -104,5 +104,19 @@ void main() {
     await Future.wait([provider.fetch(), provider.fetch(), provider.fetch()]);
 
     expect(rpc.drivechain.listCalls, 3);
+  });
+
+  test('the deposits have the name of their wallet, also with no change in them', () async {
+    final provider = SidechainProvider();
+    await pumpEventQueue();
+    expect(provider.depositsWalletId, 'W1');
+    var notified = 0;
+    provider.addListener(() => notified++);
+    (GetIt.I.get<WalletReaderProvider>() as _ActiveWallet).activeWalletId = 'W2';
+    expect(provider.depositsWalletId, 'W1');
+
+    await provider.fetch();
+
+    expect((provider.depositsWalletId, notified), ('W2', 1));
   });
 }

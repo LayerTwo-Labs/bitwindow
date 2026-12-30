@@ -8,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/widgets/modern/modern_transfer.dart';
 import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 @RoutePage()
@@ -19,9 +20,7 @@ class ParentChainPage extends StatelessWidget {
     return QtPage(
       child: ViewModelBuilder.reactive(
         viewModelBuilder: () => ParentChainTabViewModel(),
-        builder: ((context, model, child) {
-          return const TransferTab();
-        }),
+        builder: (context, model, child) => context.sailTheme.isClassic ? const TransferTab() : const ModernTransfer(),
       ),
     );
   }
@@ -30,7 +29,7 @@ class ParentChainPage extends StatelessWidget {
 /// The view Transfer shows: 0 for Withdraw from Sidechain, 1 for Deposit to Sidechain.
 final transferView = ValueNotifier<int>(0);
 
-/// Transfer: the balance strip, then Withdraw from Sidechain and Deposit to Sidechain, as folder tabs in a folder theme.
+/// Transfer: the balance strip, then Withdraw from Sidechain and Deposit to Sidechain, as folder tabs on a desktop.
 class TransferTab extends StatelessWidget {
   const TransferTab({super.key});
 
@@ -38,7 +37,7 @@ class TransferTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!SailTheme.of(context).chrome.folderTabs || SailStyleValues.phoneLayout(context)) {
+    if (SailStyleValues.phoneLayout(context)) {
       return const SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,36 +90,21 @@ class TransferTab extends StatelessWidget {
   }
 }
 
-/// ParentChainStrip shows the sidechain balance and when the chain builds its next withdrawal bundle.
-class ParentChainStrip extends StatefulWidget {
-  const ParentChainStrip({super.key});
-
-  @override
-  State<ParentChainStrip> createState() => _ParentChainStripState();
-}
-
-class _ParentChainStripState extends State<ParentChainStrip> {
-  final SidechainBalanceProvider _balance = GetIt.I.get<SidechainBalanceProvider>();
+/// Reads when the sidechain builds its next withdrawal bundle, again and again.
+class NextBundleModel extends ChangeNotifier {
   final SidechainRPC _rpc = GetIt.I.get<SidechainRPC>();
   final OrchestratorRPC _orchestrator = GetIt.I.get<OrchestratorRPC>();
-
-  String? _next;
-  String? _error;
-  Timer? _timer;
+  late final Timer _timer;
   bool _reading = false;
+  bool _disposed = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _balance.addListener(_redraw);
+  /// Null before the first read.
+  String? next;
+  String? error;
+
+  NextBundleModel() {
     unawaited(_read());
     _timer = Timer.periodic(explorerRefreshInterval, (_) => _read());
-  }
-
-  void _redraw() {
-    if (mounted) {
-      setState(() {});
-    }
   }
 
   Future<void> _read() async {
@@ -131,44 +115,70 @@ class _ParentChainStripState extends State<ParentChainStrip> {
     try {
       final state = await _orchestrator.explorer.getWithdrawals(_rpc.chain.registryKey);
       final blockCount = await _rpc.getBlockCount();
-      _next = nextWithdrawalBundle(
+      next = nextWithdrawalBundle(
         pending: state.bundle.present,
         heightCreated: state.bundle.heightCreated,
         lastFailedHeight: state.lastFailedHeight,
         blockCount: blockCount,
       );
-      _error = null;
+      error = null;
     } catch (e) {
-      _error = e.toString();
+      error = e.toString();
     } finally {
       _reading = false;
     }
-    _redraw();
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _balance.removeListener(_redraw);
+    _disposed = true;
+    _timer.cancel();
+    super.dispose();
+  }
+}
+
+/// ParentChainStrip shows the sidechain balance and when the chain builds its next withdrawal bundle.
+class ParentChainStrip extends StatefulWidget {
+  const ParentChainStrip({super.key});
+
+  @override
+  State<ParentChainStrip> createState() => _ParentChainStripState();
+}
+
+class _ParentChainStripState extends State<ParentChainStrip> {
+  final SidechainBalanceProvider _balance = GetIt.I.get<SidechainBalanceProvider>();
+  final NextBundleModel _bundle = NextBundleModel();
+
+  @override
+  void dispose() {
+    _bundle.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_balance, _bundle]),
+    builder: (context, _) => _strip(context),
+  );
+
+  Widget _strip(BuildContext context) {
     final theme = SailTheme.of(context);
-    final next = _error != null
+    final next = _bundle.error != null
         ? Tooltip(
-            message: _error!,
-            child: SailStat(label: 'Next withdrawal bundle', value: 'Cannot read', valueColor: theme.colors.error),
+            message: _bundle.error!,
+            child: SailStat(label: 'Next Withdrawal Bundle', value: 'Cannot read', valueColor: theme.colors.error),
           )
-        : SailStat(label: 'Next withdrawal bundle', value: _next ?? 'Reading');
+        : SailStat(label: 'Next Withdrawal Bundle', value: _bundle.next ?? 'Reading');
     return DecoratedBox(
       decoration: theme.chrome.panel(theme.colors),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            SailStat(label: 'Your sidechain balance', value: formatBitcoin(_balance.balance)),
+            SailStat(label: 'Your Sidechain Balance', value: formatBitcoin(_balance.balance)),
             const Spacer(),
             next,
           ],
@@ -186,25 +196,24 @@ class DepositWithdrawHelp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return QuestionContainer(
-      category: 'Deposit & Withdraw help',
+      category: 'Deposit & Withdraw Help',
       children: [
-        const QuestionTitle('What are deposits and withdrawals?'),
-        QuestionText(
-          'You are currently connected to two blockchains. Bitcoin Core with BIP 300+301, and a sidechain called ${_rpc.chain.name}.',
-        ),
-        const QuestionText(
-          'Deposits and withdrawals move bitcoin from one chain to the other. A deposit adds bitcoin to the sidechain, and a withdrawal removes bitcoin from the sidechain.',
-        ),
-        const QuestionText(
-          'When we use the word deposit or withdraw in this application, we always refer to moving coins across chains.',
-        ),
-        const QuestionText(
-          "Only after you have deposited coins to the sidechain, can you start using it's special features! If you're a developer and know your way around a command line, there's a special rpc called createsidechaindeposit that lets you deposit from your parent chain wallet.",
-        ),
+        const QuestionTitle(transferHelpTitle),
+        for (final text in transferHelp(_rpc.chain.name)) QuestionText(text),
       ],
     );
   }
 }
+
+const transferHelpTitle = 'What Are Deposits and Withdrawals?';
+
+/// What deposits to and withdrawals from the sidechain [chain] are.
+List<String> transferHelp(String chain) => [
+  'You are currently connected to two blockchains. Bitcoin Core with BIP 300+301, and a sidechain called $chain.',
+  'Deposits and withdrawals move bitcoin from one chain to the other. A deposit adds bitcoin to the sidechain, and a withdrawal removes bitcoin from the sidechain.',
+  'When we use the word deposit or withdraw in this application, we always refer to moving coins across chains.',
+  "Only after you have deposited coins to the sidechain, can you start using it's special features! If you're a developer and know your way around a command line, there's a special rpc called createsidechaindeposit that lets you deposit from your parent chain wallet.",
+];
 
 class ZSideWidgetTitleViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
@@ -224,6 +233,9 @@ class ZSideWidgetTitleViewModel extends BaseViewModel {
     _balanceProvider.removeListener(notifyListeners);
   }
 }
+
+/// A withdrawal to the parent chain, in BTC.
+typedef PegOut = ({String address, double amount, double sidechainFee, double mainchainFee});
 
 class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
   @override
@@ -349,20 +361,24 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
     notifyListeners();
   }
 
-  Future<void> executePegOut(BuildContext context) async {
-    final amount = pegAmount;
-    if (amount == null) {
-      withdrawError = 'Invalid amount or fees not calculated';
+  /// The withdrawal of [amount] with the fields of the form, or null with [withdrawError] or [addressError].
+  Future<PegOut?> checkPegOut(double? amount) async {
+    PegOut? fail(String error) {
+      withdrawError = error;
       notifyListeners();
-      log.e('Invalid peg out parameters');
-      return;
+      return null;
     }
 
+    if (withdrawError != null) {
+      withdrawError = null;
+      notifyListeners();
+    }
+    if (amount == null) {
+      return fail('Invalid amount or fees not calculated');
+    }
     final mainFee = mainchainFee;
     if (mainFee == null || mainFee <= 0) {
-      withdrawError = 'Enter a mainchain fee';
-      notifyListeners();
-      return;
+      return fail('Enter a mainchain fee');
     }
 
     if (sidechainFee == null) {
@@ -372,74 +388,78 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
         notifyListeners();
       }
     }
-    final sideFee = sidechainFee!;
 
     final address = nodeAddressOfNode(bitcoinAddressController.text);
     if (address.isEmpty) {
-      withdrawError = 'Bitcoin address is required';
-      notifyListeners();
-      return;
+      return fail('Bitcoin address is required');
     }
 
     _addressTimer?.cancel();
     final check = _addressCheck ??= _checkAddress(address);
-    if (!await check || !context.mounted) {
+    return await check ? (address: address, amount: amount, sidechainFee: sidechainFee!, mainchainFee: mainFee) : null;
+  }
+
+  /// Sends [pegOut] and returns its TXID, or null with [withdrawError].
+  Future<String?> sendPegOut(PegOut pegOut) async {
+    setBusy(true);
+    withdrawError = null;
+    try {
+      final txid = await _rpc.withdraw(
+        pegOut.address,
+        btcToSatoshi(pegOut.amount),
+        btcToSatoshi(pegOut.sidechainFee),
+        btcToSatoshi(pegOut.mainchainFee),
+      );
+      unawaited(_balanceProvider.fetch());
+      unawaited(_transactionsProvider.fetch());
+      return txid;
+    } catch (error) {
+      log.e('Could not execute withdrawal: ', error: error);
+      withdrawError = error.toString();
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  Future<void> executePegOut(BuildContext context) async {
+    final pegOut = await checkPegOut(pegAmount);
+    if (pegOut == null || !context.mounted) {
       return;
     }
 
     final confirmed = await showThemedDialog<bool>(
       context: context,
       builder: (context) => ConfirmWithdrawalDialog(
-        address: displayAddress(address),
-        amount: amount,
-        sidechainFee: sideFee,
+        address: displayAddress(pegOut.address),
+        amount: pegOut.amount,
+        sidechainFee: pegOut.sidechainFee,
         sidechainFeeRate: sidechainFeeRate,
-        mainchainFee: mainFee,
+        mainchainFee: pegOut.mainchainFee,
       ),
     );
     if (confirmed != true || !context.mounted) {
       return;
     }
 
-    setBusy(true);
-    withdrawError = null;
-    try {
-      final withdrawalTxid = await _rpc.withdraw(
-        address,
-        btcToSatoshi(amount),
-        btcToSatoshi(sideFee),
-        btcToSatoshi(mainFee),
-      );
-
-      if (!context.mounted) {
-        return;
-      }
-
-      unawaited(_balanceProvider.fetch());
-      unawaited(_transactionsProvider.fetch());
-
+    final txid = await sendPegOut(pegOut);
+    if (!context.mounted) {
+      return;
+    }
+    if (txid != null) {
       await successDialog(
         context: context,
-        action: 'Withdraw to parent chain',
+        action: 'Withdraw to Parent Chain',
         title: 'Submitted withdraw successfully',
-        subtitle: 'TXID: $withdrawalTxid',
+        subtitle: 'TXID: $txid',
       );
-    } catch (error) {
-      log.e('Could not execute withdrawal: ', error: error);
-      withdrawError = error.toString();
-      if (!context.mounted) {
-        return;
-      }
-
+    } else {
       await errorDialog(
         context: context,
-        action: 'Withdraw to parent chain',
+        action: 'Withdraw to Parent Chain',
         title: 'Could not execute withdrawal',
-        subtitle: error.toString(),
+        subtitle: withdrawError ?? '',
       );
-    } finally {
-      setBusy(false);
-      notifyListeners();
     }
   }
 
@@ -564,7 +584,7 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
                   label: 'Amount',
                   controller: viewModel.bitcoinAmountController,
                   suffixWidget: SailButton(
-                    label: 'MAX',
+                    label: 'Max',
                     variant: ButtonVariant.link,
                     onPressed: () async {
                       if (viewModel.maxAmount != null) {
@@ -583,7 +603,7 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
             ],
           ),
           SailTextField(
-            label: 'Label (optional)',
+            label: 'Label (Optional)',
             controller: viewModel.labelController,
             hintText: 'Enter a label',
           ),
@@ -604,7 +624,7 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
                   value: formatBitcoin(viewModel.pegAmount ?? 0),
                 ),
                 if (viewModel.sidechainFeeRate case final rate?)
-                  _FeeRow(label: 'Network fee', value: rate)
+                  _FeeRow(label: 'Network Fee', value: rate)
                 else
                   _FeeRow(
                     label: 'Sidechain Fee',
@@ -672,7 +692,7 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SailDialog(
-      title: 'Confirm withdrawal',
+      title: 'Confirm Withdrawal',
       subtitle: 'Check the address before you withdraw. You cannot cancel a withdrawal.',
       withCloseButton: true,
       maxWidth: 480,
@@ -682,7 +702,7 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SailDetailGroup(
-            title: 'Pay to',
+            title: 'Pay To',
             children: [
               SailText.primary13(formatBitcoin(amount), bold: true, monospace: true),
               SailText.secondary12(address, monospace: true),
@@ -691,10 +711,10 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
           SailDetailGroup(
             children: [
               if (sidechainFeeRate case final rate?)
-                SailDetailLine(label: 'Network fee', value: rate, monospace: true)
+                SailDetailLine(label: 'Network Fee', value: rate, monospace: true)
               else
-                SailDetailLine(label: 'Sidechain fee', value: formatBitcoin(sidechainFee), monospace: true),
-              SailDetailLine(label: 'Mainchain fee', value: formatBitcoin(mainchainFee), monospace: true),
+                SailDetailLine(label: 'Sidechain Fee', value: formatBitcoin(sidechainFee), monospace: true),
+              SailDetailLine(label: 'Mainchain Fee', value: formatBitcoin(mainchainFee), monospace: true),
               SailDetailLine(
                 label: 'Total',
                 value: formatBitcoin(amount + sidechainFee + mainchainFee),

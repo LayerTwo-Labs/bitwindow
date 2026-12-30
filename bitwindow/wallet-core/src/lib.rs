@@ -1,0 +1,589 @@
+mod coinshift;
+mod deposit;
+mod error;
+mod keys;
+mod l1;
+mod message;
+mod network;
+pub mod proto;
+mod thunder;
+mod truthcoin;
+
+use std::error::Error as _;
+
+use prost::Message as _;
+use serde::{Serialize, de::DeserializeOwned};
+use wasm_bindgen::prelude::*;
+
+pub use error::Error;
+pub use network::Network;
+
+/// Thunder and Coinshift addresses in a new `WalletView`.
+pub const THUNDER_ADDRESS_COUNT: u32 = 1000;
+
+fn js_error(err: Error) -> JsError {
+    let mut message = err.to_string();
+    let mut source = err.source();
+    while let Some(cause) = source {
+        message.push_str(": ");
+        message.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    JsError::new(&message)
+}
+
+fn from_js<T: DeserializeOwned>(value: JsValue) -> Result<T, JsError> {
+    serde_wasm_bindgen::from_value(value).map_err(|err| js_error(err.into()))
+}
+
+fn to_js<T: Serialize>(value: &T) -> Result<JsValue, JsError> {
+    let serializer = serde_wasm_bindgen::Serializer::new()
+        .serialize_large_number_types_as_bigints(true)
+        .serialize_maps_as_objects(true);
+    value
+        .serialize(&serializer)
+        .map_err(|err| js_error(err.into()))
+}
+
+/// A new BIP39 mnemonic of 12 or 24 English words.
+#[wasm_bindgen(js_name = mnemonicGenerate)]
+pub fn mnemonic_generate(words: u32) -> Result<String, JsError> {
+    keys::mnemonic_generate(words).map_err(js_error)
+}
+
+/// The BIP39 English mnemonic of 16 or 32 entropy bytes.
+#[wasm_bindgen(js_name = mnemonicFromEntropy)]
+pub fn mnemonic_from_entropy(entropy: &[u8]) -> Result<String, JsError> {
+    keys::mnemonic_from_entropy(entropy).map_err(js_error)
+}
+
+/// Throws if `mnemonic` is not a valid BIP39 English mnemonic.
+#[wasm_bindgen(js_name = mnemonicValidate)]
+pub fn mnemonic_validate(mnemonic: &str) -> Result<(), JsError> {
+    keys::mnemonic_validate(mnemonic).map_err(js_error)
+}
+
+/// `WalletView` message bytes of a wallet with keys. `name` and `created_at` are empty.
+#[wasm_bindgen(js_name = walletViewFromSeed)]
+pub fn wallet_view_from_seed(
+    mnemonic: &str,
+    passphrase: &str,
+    network: &str,
+) -> Result<Vec<u8>, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let view = keys::wallet_view_from_seed(mnemonic, passphrase, network, THUNDER_ADDRESS_COUNT)
+        .map_err(js_error)?;
+    Ok(view.encode_to_vec())
+}
+
+/// L1 addresses `start..start + count` of the receive or change chain.
+/// Returns `{ index, address, scriptPubkey }[]`.
+#[wasm_bindgen(js_name = l1Addresses)]
+pub fn l1_addresses(view: &[u8], change: bool, start: u32, count: u32) -> Result<JsValue, JsError> {
+    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    to_js(&l1::addresses(&account, change, start, count).map_err(js_error)?)
+}
+
+/// Unsigned L1 send. `utxos` is `{ txid, vout, valueSats, change, index }[]`,
+/// `recipients` is `{ address, valueSats }[]`. `op_return` adds a 0-value OP_RETURN
+/// output after the recipients. Returns `{ psbt, preview }`.
+#[wasm_bindgen(js_name = buildL1Send)]
+pub fn build_l1_send(
+    view: &[u8],
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_rate_sat_vb: f64,
+    change_index: u32,
+    op_return: Option<Vec<u8>>,
+) -> Result<JsValue, JsError> {
+    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let utxos: Vec<l1::Utxo> = from_js(utxos)?;
+    let recipients: Vec<l1::Recipient> = from_js(recipients)?;
+    let built = l1::build_send(
+        &account,
+        &utxos,
+        &recipients,
+        fee_rate_sat_vb,
+        change_index,
+        op_return.as_deref(),
+    )
+    .map_err(js_error)?;
+    to_js(&built)
+}
+
+/// Unsigned BIP300 deposit to sidechain `slot`. `ctip` is `{ txid, vout, raw }` of the slot's current
+/// treasury output; the deposit uses its OP_DRIVECHAIN opcode. Returns `{ psbt, preview }`.
+#[wasm_bindgen(js_name = buildDeposit)]
+#[allow(clippy::too_many_arguments)]
+pub fn build_deposit(
+    view: &[u8],
+    utxos: JsValue,
+    slot: u8,
+    ctip: JsValue,
+    destination: &str,
+    amount_sats: u64,
+    fee_rate_sat_vb: f64,
+    change_index: u32,
+) -> Result<JsValue, JsError> {
+    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let utxos: Vec<l1::Utxo> = from_js(utxos)?;
+    let ctip: deposit::Ctip = from_js(ctip)?;
+    let treasury = deposit::Treasury::from_ctip(slot, &ctip).map_err(js_error)?;
+    let built = deposit::build(
+        &account,
+        &utxos,
+        treasury,
+        destination,
+        amount_sats,
+        fee_rate_sat_vb,
+        change_index,
+    )
+    .map_err(js_error)?;
+    to_js(&built)
+}
+
+/// `{ slot, destination, amountSats }` of a raw BIP300 deposit transaction, or undefined for any other transaction.
+#[wasm_bindgen(js_name = parseDeposit)]
+pub fn parse_deposit(raw: &[u8]) -> Result<JsValue, JsError> {
+    match deposit::parse(raw).map_err(js_error)? {
+        Some(parsed) => to_js(&parsed),
+        None => Ok(JsValue::UNDEFINED),
+    }
+}
+
+/// Sign every input of `psbt` with the `WalletSeed` message bytes `seed`.
+/// `prev_txs` holds the raw previous transaction of each input. Returns the raw transaction.
+#[wasm_bindgen(js_name = signL1)]
+pub fn sign_l1(psbt: &[u8], seed: &[u8], prev_txs: JsValue) -> Result<Vec<u8>, JsError> {
+    let prev_txs: Vec<serde_bytes::ByteBuf> = from_js(prev_txs)?;
+    let prev_txs: Vec<Vec<u8>> = prev_txs.into_iter().map(|tx| tx.into_vec()).collect();
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    l1::sign(psbt, &seed, &prev_txs).map_err(js_error)
+}
+
+/// BIP137 base64 signature of `message` by the L1 address at `change`/`index`.
+#[wasm_bindgen(js_name = signMessage)]
+pub fn sign_message(
+    view: &[u8],
+    seed: &[u8],
+    change: bool,
+    index: u32,
+    message: &str,
+) -> Result<String, JsError> {
+    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    message::sign(&account, &seed, change, index, message).map_err(js_error)
+}
+
+/// Signed Thunder transfer. `utxos` is `{ outpoint, address, valueSats, addressIndex }[]`,
+/// `recipients` is `{ address, valueSats }[]`. Returns the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = thunderTransfer)]
+pub fn thunder_transfer(
+    seed: &[u8],
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_sats: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<thunder::Utxo> = from_js(utxos)?;
+    let recipients: Vec<thunder::Recipient> = from_js(recipients)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = thunder::transfer(&seed, &utxos, &recipients, fee_sats, change_address)
+        .map_err(js_error)?;
+    serde_json::to_vec(&tx).map_err(|err| js_error(err.into()))
+}
+
+/// Signed Thunder withdrawal to an L1 address on `network`. `withdrawal` is
+/// `{ mainchainAddress, amountSats, feeSats, mainchainFeeSats, changeAddress }`.
+/// Returns the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = thunderWithdrawal)]
+pub fn thunder_withdrawal(
+    seed: &[u8],
+    network: &str,
+    utxos: JsValue,
+    withdrawal: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let utxos: Vec<thunder::Utxo> = from_js(utxos)?;
+    let withdrawal: thunder::Withdrawal = from_js(withdrawal)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = thunder::withdrawal(&seed, network, &utxos, &withdrawal).map_err(js_error)?;
+    serde_json::to_vec(&tx).map_err(|err| js_error(err.into()))
+}
+
+/// Deposit form `s9_<base58>_<checksum>` of 20 Thunder address bytes.
+#[wasm_bindgen(js_name = thunderDepositAddress)]
+pub fn thunder_deposit_address(address: &[u8]) -> Result<String, JsError> {
+    thunder::deposit_address(address).map_err(js_error)
+}
+
+/// 20 address bytes of a base58 or deposit-form Thunder address.
+#[wasm_bindgen(js_name = parseThunderAddress)]
+pub fn parse_thunder_address(address: &str) -> Result<Vec<u8>, JsError> {
+    Ok(thunder::parse_address(address)
+        .map_err(js_error)?
+        .0
+        .to_vec())
+}
+
+fn truthcoin_json(tx: &impl Serialize) -> Result<Vec<u8>, JsError> {
+    serde_json::to_vec(tx).map_err(|err| js_error(err.into()))
+}
+
+/// 20-byte Truthcoin addresses of node wallet key indexes `start..start + count`.
+/// Key index 0 is the voter address; `get_new_address` starts at 1.
+#[wasm_bindgen(js_name = truthcoinAddresses)]
+pub fn truthcoin_addresses(seed: &[u8], start: u32, count: u32) -> Result<JsValue, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let end = start
+        .checked_add(count)
+        .ok_or_else(|| js_error(Error::AddressRange))?;
+    let addresses = (start..end)
+        .map(|key_index| {
+            let address = truthcoin::address(&seed, key_index)?;
+            Ok(serde_bytes::ByteBuf::from(address.0.to_vec()))
+        })
+        .collect::<Result<Vec<_>, Error>>()
+        .map_err(js_error)?;
+    to_js(&addresses)
+}
+
+/// Deposit form `s13_<base58>_<checksum>` of 20 Truthcoin address bytes.
+#[wasm_bindgen(js_name = truthcoinDepositAddress)]
+pub fn truthcoin_deposit_address(address: &[u8]) -> Result<String, JsError> {
+    truthcoin::deposit_address(address).map_err(js_error)
+}
+
+/// 20 address bytes of a base58 or deposit-form Truthcoin address.
+#[wasm_bindgen(js_name = parseTruthcoinAddress)]
+pub fn parse_truthcoin_address(address: &str) -> Result<Vec<u8>, JsError> {
+    Ok(truthcoin::parse_address(address)
+        .map_err(js_error)?
+        .0
+        .to_vec())
+}
+
+/// Signed Truthcoin transfer at `fee_rate` sat/byte. `utxos` is
+/// `{ outpoint, address, valueSats, keyIndex }[]`, spent in order until they pay;
+/// `recipients` is `{ address, valueSats }[]`. Returns the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = truthcoinTransfer)]
+pub fn truthcoin_transfer(
+    seed: &[u8],
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let recipients: Vec<truthcoin::Recipient> = from_js(recipients)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::transfer(&seed, &utxos, &recipients, fee_rate, change_address)
+        .map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed Truthcoin withdrawal to an L1 address on `network`. `withdrawal` is
+/// `{ mainchainAddress, amountSats, mainchainFeeSats, feeRate, changeAddress }`.
+#[wasm_bindgen(js_name = truthcoinWithdrawal)]
+pub fn truthcoin_withdrawal(
+    seed: &[u8],
+    network: &str,
+    utxos: JsValue,
+    withdrawal: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let withdrawal: truthcoin::Withdrawal = from_js(withdrawal)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::withdrawal(&seed, network, &utxos, &withdrawal).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// LMSR cost of moving a market's `shares` by `legs` (`{ outcomeIndex, shares }[]`).
+/// Returns `{ buyCostSats, sellGrossSats, feeSats, netCostSats, newShares }`.
+#[wasm_bindgen(js_name = truthcoinTradeQuote)]
+pub fn truthcoin_trade_quote(
+    shares: Vec<i64>,
+    beta: f64,
+    trading_fee: f64,
+    legs: JsValue,
+) -> Result<JsValue, JsError> {
+    let legs: Vec<truthcoin::Leg> = from_js(legs)?;
+    to_js(&truthcoin::trade_quote(&shares, beta, trading_fee, &legs).map_err(js_error)?)
+}
+
+/// First TX-PoW nonce in `start..start + count` for `trade`, or undefined. `pow` is
+/// `{ hashSelector, ordering, difficulty }` of the market. Run it in a Web Worker.
+#[wasm_bindgen(js_name = truthcoinTradePowNonce)]
+pub fn truthcoin_trade_pow_nonce(
+    trade: JsValue,
+    pow: JsValue,
+    start: u64,
+    count: u64,
+) -> Result<Option<u64>, JsError> {
+    let trade: truthcoin::Trade = from_js(trade)?;
+    let pow: truthcoin::TxPow = from_js(pow)?;
+    truthcoin::trade_pow_nonce(&trade, pow, start, count).map_err(js_error)
+}
+
+/// Signed Truthcoin trade. `trade` is
+/// `{ marketId, legs, trader, maxCost, prevBlockHash, txPowNonce? }`. A sell needs
+/// `traderKeyIndex` when no input belongs to the trader.
+#[wasm_bindgen(js_name = truthcoinTrade)]
+pub fn truthcoin_trade(
+    seed: &[u8],
+    utxos: JsValue,
+    trade: JsValue,
+    trader_key_index: Option<u32>,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let trade: truthcoin::Trade = from_js(trade)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let actor = trader_key_index.map(|key_index| truthcoin::Actor { key_index });
+    let tx = truthcoin::trade(&seed, &utxos, &trade, actor).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed amplify beta. `amplify` is `{ marketId, amountSats, marketAuthor }`.
+#[wasm_bindgen(js_name = truthcoinAmplifyBeta)]
+pub fn truthcoin_amplify_beta(
+    seed: &[u8],
+    utxos: JsValue,
+    amplify: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let amplify: truthcoin::AmplifyBeta = from_js(amplify)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::amplify_beta(&seed, &utxos, &amplify).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed sealed ballot. `ballot` is `{ voterKeyIndex, votingPeriod, votes: { decisionId, value }[] }`.
+/// Returns `{ transaction, salt }` as JSON bytes. Keep the salt for the reveal.
+#[wasm_bindgen(js_name = truthcoinSealBallot)]
+pub fn truthcoin_seal_ballot(
+    seed: &[u8],
+    utxos: JsValue,
+    ballot: JsValue,
+    fee_rate: u64,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let ballot: truthcoin::Ballot = from_js(ballot)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let sealed = truthcoin::seal_ballot(&seed, &utxos, &ballot, fee_rate).map_err(js_error)?;
+    truthcoin_json(&sealed)
+}
+
+/// Signed reveal of the ballot that `truthcoinSealBallot` sealed with `salt`.
+#[wasm_bindgen(js_name = truthcoinRevealBallot)]
+pub fn truthcoin_reveal_ballot(
+    seed: &[u8],
+    utxos: JsValue,
+    ballot: JsValue,
+    salt: &[u8],
+    fee_rate: u64,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let ballot: truthcoin::Ballot = from_js(ballot)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::reveal_ballot(&seed, &utxos, &ballot, salt, fee_rate).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed votecoin transfer. `transfer` is `{ senderKeyIndex, dest, amount }`, in votecoin units.
+#[wasm_bindgen(js_name = truthcoinTransferVotecoin)]
+pub fn truthcoin_transfer_votecoin(
+    seed: &[u8],
+    utxos: JsValue,
+    transfer: JsValue,
+    fee_rate: u64,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let transfer: truthcoin::VotecoinTransfer = from_js(transfer)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::transfer_votecoin(&seed, &utxos, &transfer, fee_rate).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed decision claim. `claim` is `{ claims, listingFees, feeRate, changeAddress }`;
+/// `claims` is a node `ClaimDecisionPayload`, `listingFees` maps a period to its sats.
+#[wasm_bindgen(js_name = truthcoinClaimDecision)]
+pub fn truthcoin_claim_decision(
+    seed: &[u8],
+    utxos: JsValue,
+    claim: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let claim: truthcoin::DecisionClaim = from_js(claim)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = truthcoin::claim_decision(&seed, &utxos, &claim).map_err(js_error)?;
+    truthcoin_json(&tx)
+}
+
+/// Signed market creation, with any `newClaims` inline. Returns `{ transaction, marketId }` as JSON bytes.
+#[wasm_bindgen(js_name = truthcoinCreateMarket)]
+pub fn truthcoin_create_market(
+    seed: &[u8],
+    utxos: JsValue,
+    create: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let create: truthcoin::CreateMarket = from_js(create)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let created = truthcoin::create_market(&seed, &utxos, &create).map_err(js_error)?;
+    truthcoin_json(&created)
+}
+
+fn coinshift_json(tx: &impl Serialize) -> Result<Vec<u8>, JsError> {
+    serde_json::to_vec(tx).map_err(|err| js_error(err.into()))
+}
+
+/// 20-byte Coinshift addresses at positions `start..start + count` of `WalletView.coinshift_addresses`.
+#[wasm_bindgen(js_name = coinshiftAddresses)]
+pub fn coinshift_addresses(seed: &[u8], start: u32, count: u32) -> Result<JsValue, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let end = start
+        .checked_add(count)
+        .ok_or_else(|| js_error(Error::AddressRange))?;
+    let addresses = (start..end)
+        .map(|position| {
+            let address = coinshift::address(&seed, position)?;
+            Ok(serde_bytes::ByteBuf::from(address.0.to_vec()))
+        })
+        .collect::<Result<Vec<_>, Error>>()
+        .map_err(js_error)?;
+    to_js(&addresses)
+}
+
+/// Deposit form `s15_<base58>_<checksum>` of 20 Coinshift address bytes.
+#[wasm_bindgen(js_name = coinshiftDepositAddress)]
+pub fn coinshift_deposit_address(address: &[u8]) -> Result<String, JsError> {
+    coinshift::deposit_address(address).map_err(js_error)
+}
+
+/// 20 address bytes of a base58 or deposit-form Coinshift address.
+#[wasm_bindgen(js_name = parseCoinshiftAddress)]
+pub fn parse_coinshift_address(address: &str) -> Result<Vec<u8>, JsError> {
+    Ok(coinshift::parse_address(address)
+        .map_err(js_error)?
+        .0
+        .to_vec())
+}
+
+/// Data of the OP_RETURN output that an L1 payment needs to claim `swap_id` for `claimer`.
+#[wasm_bindgen(js_name = coinshiftPaymentCommitment)]
+pub fn coinshift_payment_commitment(swap_id: &[u8], claimer: &[u8]) -> Result<Vec<u8>, JsError> {
+    coinshift::payment_commitment(swap_id, claimer).map_err(js_error)
+}
+
+/// Signed Coinshift transfer. `utxos` is `{ outpoint, address, valueSats, addressIndex }[]`,
+/// `recipients` is `{ address, valueSats }[]`. Returns the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = coinshiftTransfer)]
+pub fn coinshift_transfer(
+    seed: &[u8],
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_sats: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<coinshift::Utxo> = from_js(utxos)?;
+    let recipients: Vec<coinshift::Recipient> = from_js(recipients)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = coinshift::transfer(&seed, &utxos, &recipients, fee_sats, change_address)
+        .map_err(js_error)?;
+    coinshift_json(&tx)
+}
+
+/// Signed Coinshift withdrawal to an L1 address on `network`. `withdrawal` is
+/// `{ mainchainAddress, amountSats, feeSats, mainchainFeeSats, changeAddress }`.
+#[wasm_bindgen(js_name = coinshiftWithdrawal)]
+pub fn coinshift_withdrawal(
+    seed: &[u8],
+    network: &str,
+    utxos: JsValue,
+    withdrawal: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let utxos: Vec<coinshift::Utxo> = from_js(utxos)?;
+    let withdrawal: coinshift::Withdrawal = from_js(withdrawal)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = coinshift::withdrawal(&seed, network, &utxos, &withdrawal).map_err(js_error)?;
+    coinshift_json(&tx)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CreatedSwapJs {
+    #[serde(with = "serde_bytes")]
+    swap_id: Vec<u8>,
+    #[serde(with = "serde_bytes")]
+    transaction: Vec<u8>,
+}
+
+/// Signed open swap. `swap` is `{ l1RecipientAddress, l1AmountSats, l2AmountSats,
+/// requiredConfirmations?, feeSats, changeAddress }`. Returns `{ swapId, transaction }`;
+/// `transaction` holds the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = coinshiftSwapCreate)]
+pub fn coinshift_swap_create(
+    seed: &[u8],
+    network: &str,
+    utxos: JsValue,
+    swap: JsValue,
+) -> Result<JsValue, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let utxos: Vec<coinshift::Utxo> = from_js(utxos)?;
+    let swap: coinshift::SwapCreate = from_js(swap)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let created = coinshift::swap_create(&seed, network, &utxos, &swap).map_err(js_error)?;
+    to_js(&CreatedSwapJs {
+        swap_id: created.swap_id.0.to_vec(),
+        transaction: coinshift_json(&created.transaction)?,
+    })
+}
+
+/// Signed reservation of an open swap. `accept` is `{ swapId, claimer, feeSats, changeAddress }`.
+#[wasm_bindgen(js_name = coinshiftSwapAccept)]
+pub fn coinshift_swap_accept(
+    seed: &[u8],
+    utxos: JsValue,
+    accept: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<coinshift::Utxo> = from_js(utxos)?;
+    let accept: coinshift::SwapAccept = from_js(accept)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = coinshift::swap_accept(&seed, &utxos, &accept).map_err(js_error)?;
+    coinshift_json(&tx)
+}
+
+/// Signed claim of a swap escrow. `escrow` is `{ outpoint, address, valueSats, swapId }[]`,
+/// `claim` is `{ swapId, claimer, claimerAddressIndex, merkleBlock, rawTx }`.
+#[wasm_bindgen(js_name = coinshiftSwapClaim)]
+pub fn coinshift_swap_claim(
+    seed: &[u8],
+    escrow: JsValue,
+    claim: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let escrow: Vec<coinshift::EscrowUtxo> = from_js(escrow)?;
+    let claim: coinshift::SwapClaim = from_js(claim)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = coinshift::swap_claim(&seed, &escrow, &claim).map_err(js_error)?;
+    coinshift_json(&tx)
+}
+
+/// Signed cancel of an open swap that nobody reserved. `escrow` is each SwapPending output
+/// of the swap, `cancel` is `{ swapId, creatorAddressIndex, feeSats, refundAddress }`.
+#[wasm_bindgen(js_name = coinshiftSwapCancel)]
+pub fn coinshift_swap_cancel(
+    seed: &[u8],
+    escrow: JsValue,
+    cancel: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let escrow: Vec<coinshift::EscrowUtxo> = from_js(escrow)?;
+    let cancel: coinshift::SwapCancel = from_js(cancel)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = coinshift::swap_cancel(&seed, &escrow, &cancel).map_err(js_error)?;
+    coinshift_json(&tx)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;

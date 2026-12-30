@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
-
 import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
 import 'package:bitwindow/pages/sidechains/slot_list.dart';
 import 'package:bitwindow/pages/sidechains/withdrawals_tab.dart';
@@ -22,8 +21,8 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 
-import 'mocks/store_mock.dart';
 import 'fake_sidechain_windows.dart';
+import 'mocks/store_mock.dart';
 import 'test_utils.dart';
 
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
@@ -193,7 +192,10 @@ class _History extends WithdrawalHistoryProvider {
   @override
   final List<String> attacks;
 
-  _History(this.votes, this.threshold, {String? failure, this.attacks = const []}) {
+  @override
+  final List<String> abandoned;
+
+  _History(this.votes, this.threshold, {String? failure, this.attacks = const [], this.abandoned = const []}) {
     error = failure;
   }
 
@@ -327,7 +329,9 @@ void main() {
   });
 
   // Modern unless a test asks for Classic.
-  Future<void> pumpPage(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.bitwindowV2}) async {
+  Future<void> pumpPage(WidgetTester tester) async {
+    SailApp.activeStyle = SailThemeStyle.classic;
+    addTearDown(() => SailApp.activeStyle = null);
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -336,7 +340,7 @@ void main() {
         viewModelBuilder: () => SidechainsViewModel(openWithdrawals: (slot) async => openedWithdrawals.add(slot)),
         builder: (context, model, child) => const Padding(padding: EdgeInsets.all(12), child: SidechainsBody()),
       ),
-      style: style,
+      style: SailThemeStyle.classic,
     );
     await tester.pumpAndSettle();
   }
@@ -469,12 +473,12 @@ void main() {
       final labels = [
         'Open Thunder',
         'Start Thunder',
-        'Make deposit',
-        'See withdrawals',
-        'ACK withdrawals…',
+        'Make Deposit',
+        'See Withdrawals',
+        'ACK Withdrawals…',
         'Details',
-        'View logs',
-        'Node settings',
+        'View Logs',
+        'Node Settings',
       ];
       final menu = find.byType(SailMenuItem);
       for (final label in labels) {
@@ -492,9 +496,9 @@ void main() {
         for (final e in find.byType(SailMenuItemDivider).evaluate()) tester.getCenter(find.byWidget(e.widget)).dy,
       ];
       expect(dividers, hasLength(2));
-      expect(dividers[0], allOf(greaterThan(top('Start Thunder')), lessThan(top('Make deposit'))));
-      expect(dividers[1], allOf(greaterThan(top('ACK withdrawals…')), lessThan(top('Details'))));
-      expect(find.text('Show chaintip transaction'), findsNothing, reason: 'the chain has no chaintip');
+      expect(dividers[0], allOf(greaterThan(top('Start Thunder')), lessThan(top('Make Deposit'))));
+      expect(dividers[1], allOf(greaterThan(top('ACK Withdrawals…')), lessThan(top('Details'))));
+      expect(find.text('Show Chaintip Transaction'), findsNothing, reason: 'the chain has no chaintip');
       expect(find.text('Update Thunder'), findsNothing);
     });
 
@@ -505,7 +509,7 @@ void main() {
       await rightClick(tester, row(9));
 
       expect(
-        find.descendant(of: find.byType(SailMenuItem), matching: find.text('Show chaintip transaction')),
+        find.descendant(of: find.byType(SailMenuItem), matching: find.text('Show Chaintip Transaction')),
         findsOneWidget,
       );
     });
@@ -547,13 +551,13 @@ void main() {
       await pumpPage(tester);
 
       await rightClick(tester, row(9));
-      await pickMenuItem(tester, 'See withdrawals');
+      await pickMenuItem(tester, 'See Withdrawals');
       expect(selectedSidechainSlot.value, 9);
       expect(highlightedWithdrawal.value, isNull);
       expect(find.text('No withdrawal bundles for Thunder yet.'), findsOneWidget);
 
       await rightClick(tester, row(2));
-      await pickMenuItem(tester, 'Make deposit');
+      await pickMenuItem(tester, 'Make Deposit');
       expect(find.text('s2_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_xxxxxx'), findsOneWidget);
       expect(router.navigated, [SidechainsRoute.name, SidechainsRoute.name]);
     });
@@ -562,7 +566,7 @@ void main() {
       setUpChain(_thunder());
       await pumpPage(tester);
       await rightClick(tester, row(9));
-      await pickMenuItem(tester, 'ACK withdrawals…');
+      await pickMenuItem(tester, 'ACK Withdrawals…');
 
       expect(openedWithdrawals, [9]);
     });
@@ -619,14 +623,13 @@ void main() {
     }
   });
 
-  testWidgets('the header spans the pane, and only the subtabs of one slot show it', (tester) async {
+  testWidgets('the header starts at the left of the pane, and only the subtabs of one slot show it', (tester) async {
     setUpChain(_thunder());
     GetIt.I.registerSingleton<AccountsProvider>(AccountsProvider.fixed(accounts: const []));
     await pumpPage(tester);
 
     final pane = tester.getRect(find.byKey(const ValueKey('sidechain_subtabs')));
     expect(tester.getTopLeft(header('9: Thunder')).dx, lessThan(pane.left + 12));
-    expect(tester.getTopRight(action('start')).dx, greaterThan(pane.right - 12));
     for (final label in ['Activity', 'Fast Withdrawal', 'Starters']) {
       await openSubtab(tester, label);
       expect(find.byType(SidechainHeader), findsNothing, reason: label);
@@ -655,13 +658,12 @@ void main() {
     expect(find.text('Inactive'), findsWidgets);
   });
 
-  group('Classic', () {
-    Future<void> pumpClassic(WidgetTester tester) => pumpPage(tester, style: SailThemeStyle.classic);
+  group('node button', () {
     Finder inRow(Finder finder) => find.descendant(of: row(9), matching: finder);
 
     testWidgets('the button sits in the slot row between the name and the balance, not in the header', (tester) async {
       setUpChain(_thunder());
-      await pumpClassic(tester);
+      await pumpPage(tester);
 
       final open = inRow(action('open'));
       expect(open, findsOneWidget);
@@ -673,7 +675,7 @@ void main() {
 
     testWidgets('a chain that is not downloaded shows Download', (tester) async {
       final binaries = setUpChain(_thunder(downloaded: false));
-      await pumpClassic(tester);
+      await pumpPage(tester);
       await click(tester, inRow(action('download')));
 
       expect(binaries.downloaded.single.type, BinaryType.BINARY_TYPE_THUNDER);
@@ -681,7 +683,7 @@ void main() {
 
     testWidgets('a stopped chain shows Open, which runs the node and opens its window', (tester) async {
       setUpChain(_thunder());
-      await pumpClassic(tester);
+      await pumpPage(tester);
       await click(tester, inRow(action('open')));
 
       expect(orchestrator.starts, [('thunder', true)]);
@@ -691,7 +693,7 @@ void main() {
     testWidgets('a running chain with no window shows Open, which opens the window only', (tester) async {
       setUpChain(_thunder());
       thunderRPC.setConnected(true);
-      await pumpClassic(tester);
+      await pumpPage(tester);
       await click(tester, inRow(action('open')));
 
       expect(windows.chains, ['Thunder']);
@@ -702,7 +704,7 @@ void main() {
       final binaries = setUpChain(_thunder());
       thunderRPC.setConnected(true);
       thunderRPC.windowOpen = true;
-      await pumpClassic(tester);
+      await pumpPage(tester);
 
       expect(inRow(action('open')), findsNothing);
       await click(tester, inRow(action('exit')));
@@ -711,36 +713,21 @@ void main() {
   });
 
   group('header', () {
-    testWidgets('a stopped downloaded chain shows its state and one Start button', (tester) async {
+    testWidgets('a stopped downloaded chain shows its state', (tester) async {
       setUpChain(_thunder());
       await pumpPage(tester);
 
       expect(header('9: Thunder'), findsOneWidget);
       expect(header('Not running'), findsOneWidget);
       expect(header('Downloaded'), findsOneWidget);
-      expect(action('start'), findsOneWidget);
-      expect(action('open'), findsNothing);
     });
 
-    testWidgets('a running chain shows Stop and Open, and Open opens its window', (tester) async {
+    testWidgets('a running chain shows its state', (tester) async {
       setUpChain(_thunder());
       thunderRPC.setConnected(true);
       await pumpPage(tester);
 
-      expect(action('stop'), findsOneWidget);
       expect(header('Running'), findsOneWidget);
-      await click(tester, action('open'));
-      expect(windows.chains, ['Thunder']);
-      expect(orchestrator.starts, isEmpty);
-    });
-
-    testWidgets('Start runs the node in the background and opens the window of the chain', (tester) async {
-      setUpChain(_thunder());
-      await pumpPage(tester);
-      await click(tester, action('start'));
-
-      expect(orchestrator.starts, [('thunder', true)]);
-      expect(windows.chains, ['Thunder']);
     });
 
     testWidgets('a chain that is not downloaded shows Download', (tester) async {
@@ -771,7 +758,6 @@ void main() {
       await pumpPage(tester);
 
       expect(tester.widget<SailButton>(action('update')).variant, ButtonVariant.link);
-      expect(action('start'), findsOneWidget);
       await click(tester, action('update'));
       expect(binaries.updated.single.type, BinaryType.BINARY_TYPE_THUNDER);
       expect(windows.opened, isEmpty);
@@ -788,7 +774,7 @@ void main() {
 
       expect(action('updating'), findsOneWidget);
       expect(header('45%'), findsOneWidget);
-      expect(find.text('Update available'), findsNothing);
+      expect(find.text('Update Available'), findsNothing);
     });
 
     for (final (phase, label) in [
@@ -812,7 +798,6 @@ void main() {
 
         expect(header(label), findsOneWidget);
         expect(header('41.3%'), findsOneWidget);
-        expect(action('stop'), findsOneWidget, reason: 'a sync keeps Stop');
       });
     }
 
@@ -901,7 +886,7 @@ void main() {
     testWidgets('a single click selects and opens nothing', (tester) async {
       setUpChain(_thunder());
       await pumpPage(tester);
-      await click(tester, row(9));
+      await click(tester, find.descendant(of: row(9), matching: find.text('Thunder')));
 
       expect(windows.opened, isEmpty);
     });
@@ -949,7 +934,7 @@ void main() {
 
       expect(
         [for (final cell in tester.widgetList<SailTableHeaderCell>(find.byType(SailTableHeaderCell))) cell.name],
-        ['Withdrawal hash', 'Status', 'Age', 'Max age', 'ACKs', 'Approved', 'Paid out', 'Block'],
+        ['Withdrawal Hash', 'Status', 'Age', 'Max Age', 'ACKs', 'Approved', 'Paid Out', 'Block'],
       );
       expect(cells(tester, pending).skip(1), ['Pending', '120', '26300', '7000 / 13150', 'No', '-', '900']);
       expect(cells(tester, paid).skip(1), ['Paid out', '-', '-', '-', 'Yes', '-', '800']);
@@ -977,6 +962,15 @@ void main() {
       expect(cells(tester, paid)[1], 'Paid out', reason: 'a decided bundle is history, not an attack');
     });
 
+    testWidgets('a pending bundle the chain gave up shows in red as dropped', (tester) async {
+      withdrawalHistoryFor = (slot) => _History({_hash('a1'): 7000}, 13150, abandoned: [txidOrder(_hash('a1'))]);
+      await pumpWithdrawals(tester);
+
+      expect(find.byKey(const ValueKey('bundle_abandoned_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bundle_attack_card')), findsNothing);
+      expect(cells(tester, pending)[1], 'DROPPED by Thunder');
+    });
+
     testWidgets('ACK Withdrawals opens the withdrawal admin at the slot', (tester) async {
       await pumpWithdrawals(tester);
       await click(tester, _button('ACK Withdrawals'));
@@ -988,7 +982,7 @@ void main() {
       await pumpWithdrawals(tester);
       await doubleClick(tester, find.textContaining(txidOrder(pending.m6id).substring(0, 16)));
 
-      expect(find.text('Withdrawal bundle'), findsOneWidget);
+      expect(find.text('Withdrawal Bundle'), findsOneWidget);
       expect(find.text(txidOrder(pending.m6id)), findsOneWidget);
     });
 
@@ -1045,10 +1039,10 @@ void main() {
       final hash = find.textContaining(txidOrder(pending.m6id).substring(0, 16));
 
       await rightClick(tester, hash);
-      await pickMenuItem(tester, 'Copy withdrawal hash');
+      await pickMenuItem(tester, 'Copy Withdrawal Hash');
       expect(copied, txidOrder(pending.m6id));
       await rightClick(tester, hash);
-      await pickMenuItem(tester, 'ACK withdrawals…');
+      await pickMenuItem(tester, 'ACK Withdrawals…');
       expect(openedWithdrawals, [9]);
     });
   });
@@ -1062,8 +1056,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('connection refused'), findsOneWidget);
-      expect(_button('Retry connection'), findsOneWidget);
-      expect(_button('Reconfigure mainchain connection'), findsOneWidget);
+      expect(_button('Retry Connection'), findsOneWidget);
+      expect(_button('Reconfigure Mainchain Connection'), findsOneWidget);
       expect(row(9), findsOneWidget, reason: 'the list stays under the actions');
     });
   });
@@ -1107,7 +1101,7 @@ void main() {
       setUpChain(_thunder());
       await pumpHomepage(tester);
       await rightClick(tester, row(9));
-      await pickMenuItem(tester, 'See withdrawals');
+      await pickMenuItem(tester, 'See Withdrawals');
 
       expect(router.navigated, [SidechainsRoute.name]);
       expect(sidechainSubtabs[sidechainSubtab.value], 'See Withdrawals');
@@ -1125,8 +1119,8 @@ void main() {
 
       expect(find.text('Inactive'), findsNothing);
       await rightClick(tester, row(9));
-      expect(find.descendant(of: find.byType(SailMenuItem), matching: find.text('Make deposit')), findsOneWidget);
-      expect(find.text('See withdrawals'), findsNothing);
+      expect(find.descendant(of: find.byType(SailMenuItem), matching: find.text('Make Deposit')), findsOneWidget);
+      expect(find.text('See Withdrawals'), findsNothing);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 

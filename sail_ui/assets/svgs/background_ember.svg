@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="435" viewBox="0 0 375 435">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7A0C1E"/>
+      <stop offset="1" stop-color="#E8401C"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="300" cy="70" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF7A1A" stop-opacity="1"/>
+      <stop offset="0.15" stop-color="#FF7A1A" stop-opacity="0.945"/>
+      <stop offset="0.3" stop-color="#FF7A1A" stop-opacity="0.79"/>
+      <stop offset="0.45" stop-color="#FF7A1A" stop-opacity="0.575"/>
+      <stop offset="0.6" stop-color="#FF7A1A" stop-opacity="0.35"/>
+      <stop offset="0.75" stop-color="#FF7A1A" stop-opacity="0.156"/>
+      <stop offset="0.88" stop-color="#FF7A1A" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="60" cy="400" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC24A" stop-opacity="1"/>
+      <stop offset="0.15" stop-color="#FFC24A" stop-opacity="0.945"/>
+      <stop offset="0.3" stop-color="#FFC24A" stop-opacity="0.79"/>
+      <stop offset="0.45" stop-color="#FFC24A" stop-opacity="0.575"/>
+      <stop offset="0.6" stop-color="#FFC24A" stop-opacity="0.35"/>
+      <stop offset="0.75" stop-color="#FFC24A" stop-opacity="0.156"/>
+      <stop offset="0.88" stop-color="#FFC24A" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FFC24A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow3" cx="90" cy="90" r="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4A0618" stop-opacity="1"/>
+      <stop offset="0.15" stop-color="#4A0618" stop-opacity="0.945"/>
+      <stop offset="0.3" stop-color="#4A0618" stop-opacity="0.79"/>
+      <stop offset="0.45" stop-color="#4A0618" stop-opacity="0.575"/>
+      <stop offset="0.6" stop-color="#4A0618" stop-opacity="0.35"/>
+      <stop offset="0.75" stop-color="#4A0618" stop-opacity="0.156"/>
+      <stop offset="0.88" stop-color="#4A0618" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#4A0618" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="375" height="435" fill="url(#base)"/>
+  <rect width="375" height="435" fill="url(#glow1)"/>
+  <rect width="375" height="435" fill="url(#glow2)"/>
+  <rect width="375" height="435" fill="url(#glow3)"/>
+</svg>

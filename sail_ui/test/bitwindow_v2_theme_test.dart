@@ -50,13 +50,22 @@ void main() {
   });
 
   group('palette', () {
+    test('a divider shows on a dark popover, as it does on a light one', () {
+      for (final c in [_v2().colors, _v2(light: true).colors]) {
+        expect(
+          (c.divider.computeLuminance() - c.popoverBackground.computeLuminance()).abs(),
+          greaterThan(0.01),
+        );
+      }
+    });
+
     test('dark mode holds the BitWindow v2 dark tokens', () {
       final c = _v2().colors;
       expect(c.background, const Color(0xff111111));
       expect(c.backgroundSecondary, const Color(0xff1C1C1C));
       expect(c.popoverBackground, const Color(0xff262626));
       expect(c.border, const Color(0xff2A2A2A));
-      expect(c.divider, const Color(0xff2A2A2A));
+      expect(c.divider, const Color(0xff333333));
       expect(c.formField, const Color(0xff333333));
       expect(c.chip, const Color(0xff262626));
       expect(c.text, const Color(0xffFFFFFF));
@@ -65,6 +74,7 @@ void main() {
       expect(c.icon, const Color(0xffBBBBBB));
       expect(c.primary, const Color(0xffF7931E));
       expect(c.warningLight, const Color(0xff311D06));
+      expect(c.primaryButtonBackground, const Color(0xffFFFFFF));
       expect(c.primaryButtonText, const Color(0xff000000));
       expect(c.secondaryButtonBackground, const Color(0xff333333));
       expect(c.destructiveButtonBackground, const Color(0xff333333));
@@ -86,7 +96,16 @@ void main() {
       expect(c.secondaryButtonBackground, const Color(0xffEBEBF0));
       expect(c.warningLight, const Color(0xffFFEFDD));
       expect(c.primaryButtonText, const Color(0xffFFFFFF));
+      expect(c.primaryButtonBackground, const Color(0xff1F1F1F));
       expect(c.destructiveButtonText, const Color(0xffFF0000));
+    });
+
+    test('red text is readable on every dark card', () {
+      final c = _v2().colors;
+      for (final card in [c.background, c.backgroundSecondary, c.popoverBackground]) {
+        final contrast = (c.error.computeLuminance() + 0.05) / (card.computeLuminance() + 0.05);
+        expect(contrast, greaterThan(4.5), reason: '$card');
+      }
     });
 
     test('light and dark neutrals hold no beige', () {
@@ -116,18 +135,19 @@ void main() {
   });
 
   group('chrome', () {
-    test('radii are 4, 6 and 8', () {
+    test('radii are 6, 12 and 20, and a button is a pill', () {
       final chrome = _v2().chrome;
-      expect(chrome.radiusSmall, const BorderRadius.all(Radius.circular(4)));
-      expect(chrome.radius, const BorderRadius.all(Radius.circular(6)));
-      expect(chrome.radiusLarge, const BorderRadius.all(Radius.circular(8)));
+      expect(chrome.radiusSmall, const BorderRadius.all(Radius.circular(6)));
+      expect(chrome.radius, const BorderRadius.all(Radius.circular(12)));
+      expect(chrome.radiusLarge, const BorderRadius.all(Radius.circular(20)));
+      expect(chrome.buttonRadius, const BorderRadius.all(Radius.circular(26)));
     });
 
-    test('the panel is a square card with a 1 px border', () {
+    test('the panel is a rounded card with no border', () {
       final data = _v2();
       final panel = data.chrome.panel(data.colors);
-      expect(panel.borderRadius, const BorderRadius.all(Radius.circular(8)));
-      expect((panel.border! as Border).top.width, 1);
+      expect(panel.borderRadius, const BorderRadius.all(Radius.circular(20)));
+      expect(panel.border, isNull);
       expect(panel.color, data.colors.backgroundSecondary);
     });
 
@@ -209,7 +229,7 @@ void main() {
       );
     });
 
-    testWidgets('a BitWindow v2 card and button take the square radii', (tester) async {
+    testWidgets('a BitWindow v2 card and button take the round radii', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: _themed(
@@ -227,14 +247,14 @@ void main() {
       final cardRadii = tester
           .widgetList<DecoratedBox>(find.descendant(of: find.byType(SailCard), matching: find.byType(DecoratedBox)))
           .map((b) => (b.decoration as BoxDecoration).borderRadius);
-      expect(cardRadii, contains(const BorderRadius.all(Radius.circular(8))));
+      expect(cardRadii, contains(const BorderRadius.all(Radius.circular(20))));
 
       final buttonRadii = tester
           .widgetList<DecoratedBox>(find.descendant(of: find.byType(SailButton), matching: find.byType(DecoratedBox)))
           .map((b) => b.decoration)
           .whereType<BoxDecoration>()
           .map((d) => d.borderRadius);
-      expect(buttonRadii, contains(const BorderRadius.all(Radius.circular(6))));
+      expect(buttonRadii, contains(const BorderRadius.all(Radius.circular(26))));
     });
 
     testWidgets('a card fills with the raised surface in each style', (tester) async {
@@ -266,14 +286,14 @@ void main() {
           _v2(),
           Column(
             children: [
-              SailButton(label: 'View logs', variant: ButtonVariant.ghost, onPressed: () async {}),
+              SailButton(label: 'View Logs', variant: ButtonVariant.ghost, onPressed: () async {}),
               SailButton(label: 'Open', variant: ButtonVariant.link, onPressed: () async {}),
             ],
           ),
         ),
       );
 
-      expect(decoration(tester, 'View logs'), isNull);
+      expect(decoration(tester, 'View Logs'), isNull);
       expect(decoration(tester, 'Open'), TextDecoration.underline);
     });
 

@@ -85,6 +85,29 @@ service CoinShiftService {
 
   // Get OpenAPI schema.
   rpc OpenapiSchema(OpenapiSchemaRequest) returns (OpenapiSchemaResponse);
+
+  // --- Swaps: ECX for BTC ---
+
+  // Every swap the node knows, with the tips that its heights count from.
+  rpc ListSwaps(ListSwapsRequest) returns (ListSwapsResponse);
+
+  // Lock ECX in an offer that an L1 payment to l1_recipient_address fills.
+  rpc CreateSwap(CreateSwapRequest) returns (CreateSwapResponse);
+
+  // Reserve an open offer for an address of this wallet, before the L1 payment.
+  rpc AcceptSwap(AcceptSwapRequest) returns (AcceptSwapResponse);
+
+  // The OP_RETURN data that the L1 payment of a swap must hold.
+  rpc GetSwapPaymentCommitment(GetSwapPaymentCommitmentRequest) returns (GetSwapPaymentCommitmentResponse);
+
+  // Tell the node the L1 payment of a reserved swap.
+  rpc SetSwapPayment(SetSwapPaymentRequest) returns (SetSwapPaymentResponse);
+
+  // Take the ECX of a swap with a proof of its L1 payment.
+  rpc ClaimSwap(ClaimSwapRequest) returns (ClaimSwapResponse);
+
+  // Give the ECX of an offer back to its creator. Only the creator can cancel.
+  rpc CancelSwap(CancelSwapRequest) returns (CancelSwapResponse);
 }
 
 // GetBalance
@@ -324,4 +347,131 @@ message OpenapiSchemaRequest {}
 
 message OpenapiSchemaResponse {
   string schema_json = 1;
+}
+
+// --- Swaps ---
+
+// The on-chain state of a swap.
+enum SwapState {
+  SWAP_STATE_UNSPECIFIED = 0;
+  // The escrow waits for an L1 payment.
+  SWAP_STATE_PENDING = 1;
+  // A claim took the escrow.
+  SWAP_STATE_COMPLETED = 2;
+  // The creator canceled the swap, or it expired.
+  SWAP_STATE_CANCELLED = 3;
+}
+
+// An on-chain reservation of an open swap.
+message SwapReservation {
+  // The sidechain address that can claim the escrow.
+  string claimer_address = 1;
+  // Sidechain height of the block with the reservation.
+  uint32 accepted_at_height = 2;
+  // Sidechain height where the reservation lapses.
+  uint32 expires_at_height = 3;
+}
+
+// An L1 transaction that pays a swap and commits to its claimer.
+message SwapPayment {
+  // Hex in display order.
+  string txid = 1;
+  // The sidechain address that the payment commits to.
+  string claimer_address = 2;
+  // 0 in the mempool.
+  uint32 confirmations = 3;
+}
+
+// A swap of ECX for an L1 payment.
+message Swap {
+  // 32 bytes, hex.
+  string id = 1;
+  SwapState state = 2;
+  // The L1 address that the payment goes to.
+  string l1_recipient_address = 3;
+  int64 l1_amount_sats = 4;
+  // The ECX in the escrow.
+  int64 l2_amount_sats = 5;
+  // L1 confirmations that the payment needs before a claim.
+  uint32 required_confirmations = 6;
+  // The sidechain address that made the swap. Only it can cancel.
+  string creator_address = 7;
+  // Empty for an open swap, which any claimer can fill.
+  string recipient_address = 8;
+  // Sidechain heights.
+  uint32 created_at_height = 9;
+  uint32 expires_at_height = 10;
+  // The last reservation, live or lapsed. Unset when the swap has none.
+  SwapReservation reservation = 11;
+  // Unset before the L1 payment.
+  SwapPayment payment = 12;
+}
+
+message ListSwapsRequest {}
+
+message ListSwapsResponse {
+  repeated Swap swaps = 1;
+  uint32 sidechain_height = 2;
+  uint32 mainchain_height = 3;
+}
+
+message CreateSwapRequest {
+  string l1_recipient_address = 1;
+  int64 l1_amount_sats = 2;
+  int64 l2_amount_sats = 3;
+  uint32 required_confirmations = 4;
+  int64 fee_sats = 5;
+}
+
+message CreateSwapResponse {
+  string swap_id = 1;
+  string txid = 2;
+}
+
+message AcceptSwapRequest {
+  string swap_id = 1;
+  int64 fee_sats = 2;
+}
+
+message AcceptSwapResponse {
+  string txid = 1;
+  // The wallet address that the reservation is for.
+  string claimer_address = 2;
+}
+
+message GetSwapPaymentCommitmentRequest {
+  string swap_id = 1;
+  string claimer_address = 2;
+}
+
+message GetSwapPaymentCommitmentResponse {
+  string op_return_hex = 1;
+}
+
+message SetSwapPaymentRequest {
+  string swap_id = 1;
+  // Hex in display order.
+  string l1_txid = 2;
+  string claimer_address = 3;
+}
+
+message SetSwapPaymentResponse {}
+
+message ClaimSwapRequest {
+  string swap_id = 1;
+  // Hex in display order.
+  string l1_txid = 2;
+  string claimer_address = 3;
+}
+
+message ClaimSwapResponse {
+  string txid = 1;
+}
+
+message CancelSwapRequest {
+  string swap_id = 1;
+}
+
+message CancelSwapResponse {
+  string txid = 1;
 }

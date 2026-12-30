@@ -131,7 +131,7 @@ void main() {
       expect(model.sellerShares, 4820);
 
       await model.sellEverything();
-      expect(model.sellSharesController.text, '4820');
+      expect(model.sellSharesController.text, '4,820');
 
       model.dispose();
     });

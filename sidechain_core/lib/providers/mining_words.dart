@@ -59,11 +59,11 @@ String truncateMiddle(String value, {int keep = 8}) {
 }
 
 const hashrateInfoTitle = 'Hashrate';
-const bestShareInfoTitle = 'Best share';
-const blocksFoundInfoTitle = 'Blocks found';
-const expectedTimeInfoTitle = 'Expected time to a block';
-const recentSharesInfoTitle = 'Recent shares';
-const poolAddressInfoTitle = 'Pool address';
+const bestShareInfoTitle = 'Best Share';
+const blocksFoundInfoTitle = 'Blocks Found';
+const expectedTimeInfoTitle = 'Expected Time to a Block';
+const recentSharesInfoTitle = 'Recent Shares';
+const poolAddressInfoTitle = 'Pool Address';
 
 const blocksFoundInfo = 'Blocks your miners found since the server started. The reward goes to your payout address.';
 const expectedTimeInfo = 'How long a block takes on average, at this hashrate. Luck decides the real time.';

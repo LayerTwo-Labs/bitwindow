@@ -2,69 +2,155 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:collection/collection.dart';
-import 'package:sail_ui/shell/shell.dart';
-import 'package:bitwindow/sidechains/hosted_modules.dart';
-import 'package:bitwindow/sidechains/hosted_chains.dart';
-import 'package:bitwindow/sidechains/sidechain_window.dart';
-import 'package:bitwindow/pages/settings/settings_network.dart';
-import 'package:bitwindow/pages/settings_page.dart';
-import 'package:bitwindow/pages/wallet/wallet_page.dart';
-import 'package:bitwindow/pages/sidechain_host_page.dart';
-import 'package:bitwindow/widgets/chain_rail.dart';
-import 'package:bitwindow/widgets/lock_wallet_action.dart';
-import 'package:bitwindow/widgets/accounts_status_balance.dart';
-import 'package:bitwindow/providers/accounts_provider.dart';
-import 'package:bitwindow/utils/navigation_registry.dart';
 import 'package:bitwindow/dialogs/change_password_dialog.dart';
 import 'package:bitwindow/dialogs/encrypt_wallet_dialog.dart';
 import 'package:bitwindow/dialogs/merkle_tree_dialog.dart';
 import 'package:bitwindow/dialogs/network_statistics_dialog.dart';
-import 'package:bitwindow/dialogs/paper_wallet_dialog.dart';
 import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/main.dart';
 import 'package:bitwindow/pages/merchants/chain_merchants_dialog.dart';
+import 'package:bitwindow/pages/mining/mining_page.dart';
+import 'package:bitwindow/pages/more_page.dart';
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/pages/settings/settings_network.dart';
+import 'package:bitwindow/pages/settings_page.dart';
+import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/pages/wallet/bitcoin_uri_dialog.dart';
+import 'package:bitwindow/pages/wallet/create_timestamp_page.dart';
+import 'package:bitwindow/pages/wallet/wallet_page.dart';
+import 'package:bitwindow/widgets/modern_psbt_signer.dart';
+import 'package:bitwindow/providers/accounts_provider.dart';
+import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
-import 'package:bitwindow/widgets/bar_price.dart';
-import 'package:bitwindow/widgets/last_block_age.dart';
-import 'package:bitwindow/widgets/new_block_button.dart';
-import 'package:bitwindow/widgets/peer_count.dart';
-import 'package:bitwindow/widgets/import_descriptor_dialog.dart';
-import 'package:bitwindow/widgets/no_wallet_card.dart';
-import 'package:bitwindow/widgets/node_mode_chip.dart';
-import 'package:bitwindow/widgets/nav_controls.dart';
+import 'package:bitwindow/providers/news_provider.dart';
+import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/sidechains/hosted_chains.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/utils/bitcoin_uri.dart';
+import 'package:bitwindow/utils/navigation_registry.dart';
+import 'package:bitwindow/widgets/accounts_status_balance.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
 import 'package:bitwindow/widgets/edit_wallet_flow.dart';
 import 'package:bitwindow/widgets/fork_countdown_timer.dart';
+import 'package:bitwindow/widgets/import_descriptor_dialog.dart';
+import 'package:bitwindow/widgets/last_block_age.dart';
+import 'package:bitwindow/widgets/lock_wallet_action.dart';
+import 'package:bitwindow/widgets/modern_bitcoin_uri.dart';
+import 'package:bitwindow/widgets/modern_checks.dart';
+import 'package:bitwindow/widgets/modern_message_signer.dart';
+import 'package:bitwindow/widgets/modern_paper_wallet.dart';
+import 'package:bitwindow/widgets/modern_phone_shell.dart';
+import 'package:bitwindow/widgets/modern_proof_of_funds.dart';
+import 'package:bitwindow/widgets/modern_top_bar.dart';
+import 'package:bitwindow/widgets/modern_wallet_menu.dart';
+import 'package:bitwindow/widgets/modern_wallet_panels.dart';
+import 'package:bitwindow/widgets/nav_controls.dart';
+import 'package:bitwindow/widgets/new_block_button.dart';
+import 'package:bitwindow/widgets/no_wallet_card.dart';
+import 'package:bitwindow/widgets/node_mode_chip.dart';
+import 'package:bitwindow/widgets/node_panel.dart';
+import 'package:bitwindow/widgets/open_tool.dart';
+import 'package:bitwindow/widgets/peer_count.dart';
 import 'package:bitwindow/widgets/proof_of_funds_modal.dart';
-import 'package:bitwindow/providers/blockchain_provider.dart';
-import 'package:bitwindow/pages/mining/mining_page.dart';
-import 'package:bitwindow/providers/news_provider.dart';
-import 'package:bitwindow/routing/router.dart';
-import 'package:bitwindow/utils/bitcoin_uri.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/pages/router.gr.dart' as sail_routes;
+import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/shell.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// Opens a tab of the Wallet page.
 void openWalletSubtab(String subtab) {
+  final classic = SailApp.activeStyle == SailThemeStyle.classic;
+  if (WalletPanel.ofLabel(subtab) case final panel? when !classic) {
+    openWalletPanel(panel);
+    return;
+  }
+  GetIt.I.get<ChainRail>()
+    ..walletUnderMore = !const {'Overview', 'Send', 'Receive'}.contains(subtab)
+    ..showL1();
   GetIt.I.get<AppRouter>().navigate(WalletRoute());
   WalletPage.openSubtab(subtab);
 }
 
+/// Opens the wallet tool [label] of a code search hit in Modern. False when Classic or [label] is null.
+bool openModernWalletSource(BuildContext context, String? label) {
+  if (label == null || context.sailTheme.isClassic) {
+    return false;
+  }
+  if (label == 'PSBT Signer') {
+    unawaited(showPsbtSigner(context));
+  } else {
+    openWalletSubtab(label);
+  }
+  return true;
+}
+
+/// Opens BitDrive: the wallet tab, or the window of Classic.
+Future<void> openBitDrive() async {
+  if (SailApp.activeStyle == SailThemeStyle.classic) {
+    await GetIt.I.get<WindowProvider>().open(SubWindowTypes.bitDrive);
+    return;
+  }
+  openWalletSubtab('BitDrive');
+}
+
+/// Opens the graffiti: a dialog in Classic, the wallet tab in Modern.
+void openGraffiti(BuildContext context) {
+  if (SailApp.activeStyle != SailThemeStyle.classic) {
+    openWalletSubtab(WalletPage.graffitiSubtabLabel);
+    return;
+  }
+  showThemedDialog(
+    context: context,
+    builder: (context) => const SailModal(child: SizedBox(width: 900, height: 700, child: GraffitiExplorerView())),
+  );
+}
+
 /// Opens a tab of the Network page.
-void _openNetwork(String subtab) {
+void openNetworkSubtab(String subtab) {
+  GetIt.I.get<ChainRail>().showL1();
   GetIt.I.get<AppRouter>().navigate(const MiningRoute());
   MiningPage.openSubtab(subtab);
 }
+
+/// Asks for a bitcoin: link, and fills the send form with it.
+Future<void> openBitcoinUriLink(BuildContext context) async {
+  void use(BitcoinURI uri) {
+    openWalletSubtab('Send');
+    WalletPage.handleBitcoinURI(uri);
+  }
+
+  if (!context.sailTheme.isClassic) {
+    return showBitcoinUri(context, onUse: use);
+  }
+  final result = await showThemedDialog<BitcoinURI>(
+    context: context,
+    builder: (context) => BitcoinURIDialog(network: GetIt.I.get<BitcoinConfProvider>().network),
+  );
+  if (result != null) {
+    use(result);
+  }
+}
+
+bool _opensInApp(BuildContext context) => !context.sailTheme.isClassic && !hasDesktopWindow;
+
+/// Opens the multisig lounge in a window, or as a wallet page where the app has no windows.
+void openMultisigLounge(BuildContext context) => _opensInApp(context)
+    ? openWalletSubtab('Multisig Lounge')
+    : unawaited(GetIt.I.get<WindowProvider>().open(SubWindowTypes.multisigLounge));
+
+/// Opens the message signer in a window, or as a panel where the app has no windows.
+void openMessageSigner(BuildContext context) => unawaited(
+  _opensInApp(context) ? showMessageSigner(context) : GetIt.I.get<WindowProvider>().open(SubWindowTypes.messageSigner),
+);
 
 /// The top tab router. Only the nav changes the tab, not a swipe.
 AutoTabsRouter rootTabsRouter({Key? key, required List<PageRouteInfo> routes, required AutoTabsTabBarBuilder builder}) {
@@ -104,11 +190,21 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 
   List<Topic> get topics => _newsProvider.topics;
 
-  List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => bitwindowNavTabs(
-    drivechain: _confProvider.drivechainFeaturesAvailable,
-    regtest: _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST,
-    classic: SailApp.activeStyle == SailThemeStyle.classic,
-  );
+  bool get _classic => SailApp.activeStyle == SailThemeStyle.classic;
+
+  List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => [
+    ...bitwindowNavTabs(
+      drivechain: _confProvider.drivechainFeaturesAvailable,
+      regtest: _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST,
+      classic: _classic,
+    ),
+    if (!_classic)
+      (
+        id: TabIndices.more,
+        route: const MoreRoute(),
+        nav: const TopNavRoute(label: 'More', icon: SailSVGAsset.ellipsis),
+      ),
+  ];
 
   int _tabIndex(int id) {
     final i = _navTabs.indexWhere((t) => t.id == id);
@@ -122,6 +218,128 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   void _showTab(int id) {
     _rail.showL1();
     _routerKey.currentState?.controller?.setActiveIndex(_tabIndex(id));
+  }
+
+  /// The nav page that holds the L1 tab on screen. Null for Drivechain.
+  ShellPage? _l1Page(TabsRouter tabs) => switch (_navTabs[tabs.activeIndex].id) {
+    TabIndices.overview => ShellPage.home,
+    TabIndices.wallet => _rail.walletUnderMore ? ShellPage.more : ShellPage.activity,
+    TabIndices.sidechains => null,
+    _ => ShellPage.more,
+  };
+
+  void _openL1(ShellPage page) {
+    switch (page) {
+      case ShellPage.home:
+        _showTab(TabIndices.overview);
+      case ShellPage.activity:
+        openWalletSubtab('Overview');
+      case ShellPage.more:
+        _showTab(TabIndices.more);
+    }
+  }
+
+  ChainNavActions _navActions(TabsRouter tabs) => ChainNavActions(
+    rail: _rail,
+    l1Page: () => _l1Page(tabs),
+    openL1: _openL1,
+    openDrivechain: () => _showTab(TabIndices.sidechains),
+  );
+
+  /// The tab groups of the arrow keys in the modern look: one for each page of the nav.
+  List<List<int>> get _keyGroups {
+    const pages = [TabIndices.overview, TabIndices.wallet, TabIndices.sidechains, TabIndices.more];
+    final ids = [for (final t in _navTabs) t.id];
+    return [
+      for (final page in pages)
+        if (ids.contains(page))
+          [
+            ids.indexOf(page),
+            if (page == TabIndices.more)
+              for (final (i, id) in ids.indexed)
+                if (!pages.contains(id)) i,
+          ],
+    ];
+  }
+
+  Listenable get _walletMenuSources => Listenable.merge([
+    GetIt.I<ForkProvider>(),
+    if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
+  ]);
+
+  WalletDropdown _walletDropdown(BuildContext context) => WalletDropdown(
+    maxWidth: 200,
+    summaries: walletMenuSummaries(),
+    moreActions: [
+      WalletMenuAction(
+        icon: SailSVGAsset.plus,
+        label: 'Generate Wallet',
+        onSelected: () => unawaited(openGenerateWallet(context)),
+      ),
+      WalletMenuAction(
+        icon: SailSVGAsset.arrowDown,
+        label: 'Import Descriptor',
+        onSelected: () => unawaited(showImportDescriptorDialog(context)),
+      ),
+    ],
+    currentWallet: _walletReader.availableWallets.where((w) => w.id == _walletReader.activeWalletId).firstOrNull,
+    availableWallets: _walletReader.availableWallets,
+    walletsNeedingAttention: GetIt.I<ForkProvider>().walletsWithClaims,
+    onWalletSelected: (walletId) => _switchWallet(context, walletId),
+    onCreateWallet: () async {
+      await GetIt.I.get<AppRouter>().push(CreateAnotherWalletRoute());
+    },
+    onEditWallet: (wallet) async => editWallet(context, wallet),
+    noWalletActions: (
+      onGenerate: () => unawaited(openGenerateWallet(context)),
+      onPasteSeed: () => unawaited(openPasteSeed(context)),
+      onImportDescriptor: () => unawaited(showImportDescriptorDialog(context)),
+    ),
+  );
+
+  Future<void> _switchWallet(BuildContext context, String walletId) async {
+    if (_isWalletSwitching) {
+      return;
+    }
+
+    void showSwitchError(Object e) {
+      GetIt.I.get<Logger>().e('Failed to switch wallet: $e');
+      if (mounted) {
+        showSailToast(
+          this.context,
+          'Could not switch wallet: ${extractConnectException(e)}',
+          variant: SailToastVariant.destructive,
+        );
+      }
+    }
+
+    // Resolve anything the backend needs from the
+    // user before the spinner goes up.
+    final String switchDataDir;
+    try {
+      switchDataDir = await _walletReader.resolveSwitchRequirements(context, walletId);
+    } on NetworkChangeDeclined {
+      return;
+    } catch (e) {
+      showSwitchError(e);
+      return;
+    }
+
+    setState(() => _isWalletSwitching = true);
+    try {
+      await _walletReader
+          .switchWallet(walletId, dataDir: switchDataDir)
+          .timeout(
+            const Duration(minutes: 5),
+            onTimeout: () => throw TimeoutException('switchWallet timed out'),
+          );
+    } catch (e) {
+      showSwitchError(e);
+    } finally {
+      if (mounted) {
+        setState(() => _isWalletSwitching = false);
+      }
+    }
   }
 
   @override
@@ -181,7 +399,20 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         _rail.request == null &&
         !_homepageProvider.editing &&
         (ModalRoute.isCurrentOf(context) ?? true)) {
-      return handleTabKey(event, tabs);
+      return handleTabKey(
+        event,
+        tabs,
+        groups: _classic ? null : _keyGroups,
+        current: _classic || tabs.activeIndex != _tabIndex(TabIndices.wallet) || !_rail.walletUnderMore
+            ? null
+            : _keyGroups.length - 1,
+        // The Activity page is one tab of the wallet page.
+        onSelect: _classic
+            ? null
+            : (n) => _keyGroups[n].first == _tabIndex(TabIndices.wallet)
+                  ? _openL1(ShellPage.activity)
+                  : _showTab(_navTabs[_keyGroups[n].first].id),
+      );
     }
     return false;
   }
@@ -254,17 +485,17 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
       CommandItem(
         label: 'Multisig Lounge',
         category: 'Banking',
-        onSelected: () => GetIt.I.get<WindowProvider>().open(SubWindowTypes.multisigLounge),
+        onSelected: () => openMultisigLounge(context),
       ),
       CommandItem(
         label: 'Transaction Censorship',
         category: 'Banking',
-        onSelected: () => GetIt.I.get<AppRouter>().push(const TransactionCensorshipRoute()),
+        onSelected: () => openTransactionCensorship(),
       ),
       CommandItem(
         label: 'Write a Check',
         category: 'Banking',
-        onSelected: () => GetIt.I.get<AppRouter>().push(CreateCheckRoute()),
+        onSelected: () => openWriteCheck(context),
       ),
 
       // Use Bitcoin
@@ -281,23 +512,23 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
             );
             return;
           }
-          GetIt.I.get<AppRouter>().push(M4ExplorerRoute());
+          openWithdrawalAdmin();
         },
       ),
       CommandItem(
         label: 'Timestamp File(s)',
         category: 'Use Bitcoin',
-        onSelected: () => GetIt.I.get<AppRouter>().push(const CreateTimestampRoute()),
+        onSelected: () => openCreateTimestamp(context),
       ),
       CommandItem(
         label: 'BitDrive',
         category: 'Use Bitcoin',
-        onSelected: () => GetIt.I.get<WindowProvider>().open(SubWindowTypes.bitDrive),
+        onSelected: openBitDrive,
       ),
       CommandItem(
         label: 'Sign / Verify Message',
         category: 'Use Bitcoin',
-        onSelected: () => GetIt.I.get<WindowProvider>().open(SubWindowTypes.messageSigner),
+        onSelected: () => openMessageSigner(context),
       ),
       if (_confProvider.drivechainFeaturesAvailable)
         CommandItem(
@@ -328,13 +559,13 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         CommandItem(
           label: 'Mine',
           category: 'Work for Bitcoin',
-          onSelected: () => _openNetwork(MiningPage.miningSubtabLabel),
+          onSelected: () => openNetworkSubtab(MiningPage.miningSubtabLabel),
         ),
       if (hasMiningTab())
         CommandItem(
           label: 'Mining Pools',
           category: 'Work for Bitcoin',
-          onSelected: () => _openNetwork(MiningPage.poolsSubtabLabel),
+          onSelected: () => openNetworkSubtab(MiningPage.poolsSubtabLabel),
         ),
 
       // This Node
@@ -380,9 +611,9 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   }
 
   void _openCommandPalette() {
-    showThemedDialog(
-      context: context,
-      builder: (dialogContext) => SailCommandPalette(
+    SailCommandPalette.show(
+      context,
+      (dialogContext) => SailCommandPalette(
         commands: [
           for (final cmd in _getMenuCommands())
             SailCommandPaletteItem(label: cmd.label, category: cmd.category, onSelected: cmd.onSelected),
@@ -410,17 +641,15 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
       return;
     }
 
+    if (openModernWalletSource(context, target.subtabLabel)) {
+      return;
+    }
+
     _showTab(target.tabIndex);
 
     if (target.sectionLabel case final label?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         SettingsPage.setSection(SettingsPage.sectionIndex(label));
-      });
-    }
-
-    if (target.subtabIndex != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        WalletPage.setSubtab(target.subtabIndex!);
       });
     }
 
@@ -460,10 +689,8 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 PlatformMenuItemGroup(
                   members: [
                     PlatformMenuItem(
-                      label: 'About bitwindow',
-                      onSelected: () {
-                        showThemedDialog(context: context, builder: (context) => const AboutBitwindowDialog());
-                      },
+                      label: 'About BitWindow',
+                      onSelected: () => showAbout(context),
                     ),
                     PlatformMenuItem(
                       label: 'Change Theme',
@@ -493,7 +720,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 PlatformMenuItemGroup(
                   members: [
                     PlatformMenuItem(
-                      label: 'Quit bitwindow',
+                      label: 'Quit BitWindow',
                       shortcut: const SingleActivator(LogicalKeyboardKey.keyQ, meta: true),
                       onSelected: () async {
                         if (GetIt.I.isRegistered<HostedChains>()) {
@@ -557,11 +784,19 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                   encrypted: encrypted,
                   hasWallet: hasWallet,
                   onEncrypt: () {
-                    showThemedDialog(context: context, builder: (context) => const EncryptWalletDialog());
+                    if (context.sailTheme.isClassic) {
+                      showThemedDialog(context: context, builder: (context) => const EncryptWalletDialog());
+                    } else {
+                      unawaited(encryptWallet(context));
+                    }
                   },
                   onLock: () => unawaited(lockWalletNow(context)),
                   onChangePassword: () {
-                    showThemedDialog(context: context, builder: (context) => const ChangePasswordDialog());
+                    if (context.sailTheme.isClassic) {
+                      showThemedDialog(context: context, builder: (context) => const ChangePasswordDialog());
+                    } else {
+                      unawaited(changeWalletPassword(context));
+                    }
                   },
                   onRemoveEncryption: () {
                     GetIt.I.get<AppRouter>().push(RemoveEncryptionRoute());
@@ -588,16 +823,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     ),
                     PlatformMenuItem(
                       label: 'Open URI Link',
-                      onSelected: () async {
-                        final result = await showThemedDialog<BitcoinURI>(
-                          context: context,
-                          builder: (context) => BitcoinURIDialog(network: GetIt.I.get<BitcoinConfProvider>().network),
-                        );
-                        if (result != null) {
-                          openWalletSubtab('Send');
-                          WalletPage.handleBitcoinURI(result);
-                        }
-                      },
+                      onSelected: () => unawaited(openBitcoinUriLink(context)),
                     ),
                   ],
                 ),
@@ -613,20 +839,21 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     PlatformMenuItem(
                       label: 'Proof of Funds',
                       onSelected: () {
-                        showThemedDialog(context: context, builder: (context) => const ProofOfFundsModal());
+                        if (context.sailTheme.isClassic) {
+                          showThemedDialog(context: context, builder: (context) => const ProofOfFundsModal());
+                        } else {
+                          unawaited(showProofOfFunds(context));
+                        }
                       },
                     ),
                     PlatformMenuItem(
                       label: 'Multisig Lounge',
-                      onSelected: () {
-                        final windowProvider = GetIt.I.get<WindowProvider>();
-                        windowProvider.open(SubWindowTypes.multisigLounge);
-                      },
+                      onSelected: () => openMultisigLounge(context),
                     ),
                     PlatformMenuItem(
                       label: 'Transaction Censorship',
                       onSelected: () async {
-                        await GetIt.I.get<AppRouter>().push(const TransactionCensorshipRoute());
+                        await openTransactionCensorship();
                       },
                     ),
                   ],
@@ -641,9 +868,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     ),
                     PlatformMenuItem(
                       label: 'Write a Check',
-                      onSelected: () async {
-                        await GetIt.I.get<AppRouter>().push(CreateCheckRoute());
-                      },
+                      onSelected: () => openWriteCheck(context),
                     ),
                   ],
                 ),
@@ -659,7 +884,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     PlatformMenuItem(
                       label: 'M4 Explorer',
                       onSelected: () async {
-                        await GetIt.I.get<AppRouter>().push(M4ExplorerRoute());
+                        await openWithdrawalAdmin();
                       },
                     ),
                     PlatformMenuItem(
@@ -668,9 +893,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     ),
                     PlatformMenuItem(
                       label: 'Timestamp File(s)',
-                      onSelected: () async {
-                        await GetIt.I.get<AppRouter>().push(const CreateTimestampRoute());
-                      },
+                      onSelected: () => openCreateTimestamp(context),
                     ),
                   ],
                 ),
@@ -681,21 +904,11 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       menus: [
                         PlatformMenuItem(
                           label: 'OP_RETURN Graffiti',
-                          onSelected: () {
-                            showThemedDialog(
-                              context: context,
-                              builder: (context) => const SailModal(
-                                child: SizedBox(width: 900, height: 700, child: GraffitiExplorerView()),
-                              ),
-                            );
-                          },
+                          onSelected: () => openGraffiti(context),
                         ),
                         PlatformMenuItem(
                           label: 'BitDrive',
-                          onSelected: () {
-                            final windowProvider = GetIt.I.get<WindowProvider>();
-                            windowProvider.open(SubWindowTypes.bitDrive);
-                          },
+                          onSelected: openBitDrive,
                         ),
                       ],
                     ),
@@ -705,16 +918,11 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                   members: [
                     PlatformMenuItem(
                       label: 'Sign / Verify Message',
-                      onSelected: () {
-                        final windowProvider = GetIt.I.get<WindowProvider>();
-                        windowProvider.open(SubWindowTypes.messageSigner);
-                      },
+                      onSelected: () => openMessageSigner(context),
                     ),
                     PlatformMenuItem(
                       label: 'Chain Merchants',
-                      onSelected: () {
-                        showThemedDialog(context: context, builder: (context) => const ChainMerchantsDialog());
-                      },
+                      onSelected: () => showChainMerchants(context),
                     ),
                     if (_confProvider.drivechainFeaturesAvailable)
                       PlatformMenuItem(
@@ -735,17 +943,23 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 PlatformMenuItemGroup(
                   members: [
                     if (hasMiningTab() && (minesHere() || regtestMines()))
-                      PlatformMenuItem(label: 'Mine', onSelected: () => _openNetwork(MiningPage.miningSubtabLabel)),
+                      PlatformMenuItem(
+                        label: 'Mine',
+                        onSelected: () => openNetworkSubtab(MiningPage.miningSubtabLabel),
+                      ),
                     PlatformMenuItem(
                       label: 'Network Statistics',
                       onSelected: () {
+                        if (!context.sailTheme.isClassic) {
+                          return openNetworkSubtab(MiningPage.overviewSubtabLabel);
+                        }
                         showThemedDialog(context: context, builder: (context) => const NetworkStatisticsPage());
                       },
                     ),
                     if (hasMiningTab())
                       PlatformMenuItem(
                         label: 'Mining Pools',
-                        onSelected: () => _openNetwork(MiningPage.poolsSubtabLabel),
+                        onSelected: () => openNetworkSubtab(MiningPage.poolsSubtabLabel),
                       ),
                     PlatformMenuItem(
                       label: 'Sidechain Activation',
@@ -759,7 +973,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                           );
                           return;
                         }
-                        GetIt.I.get<AppRouter>().push(SidechainActivationManagementRoute());
+                        openSidechainActivation();
                       },
                     ),
                     PlatformMenuItem(
@@ -774,7 +988,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                           );
                           return;
                         }
-                        await GetIt.I.get<AppRouter>().push(M4ExplorerRoute());
+                        await openWithdrawalAdmin();
                       },
                     ),
                   ],
@@ -805,7 +1019,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     PlatformMenuItem(
                       label: 'Merkle Tree',
                       onSelected: () {
-                        showThemedDialog(context: context, builder: (context) => const MerkleTreeDialog());
+                        showMerkleTree(context);
                       },
                     ),
                     PlatformMenuItem(label: 'Signatures', onSelected: null),
@@ -847,7 +1061,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                         _showTab(TabIndices.settings);
                       },
                     ),
-                    PlatformMenuItem(label: 'Command-line options', onSelected: null),
+                    PlatformMenuItem(label: 'Command-Line Options', onSelected: null),
                   ],
                 ),
                 PlatformMenuItemGroup(
@@ -912,9 +1126,9 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 final theme = SailTheme.of(context);
 
                 final phone = SailStyleValues.phoneLayout(context);
-                final railMode = chainRailShown(context);
+                final modern = !theme.isClassic;
                 final tabsRouter = AutoTabsRouter.of(context);
-                _rail.inUse = railMode;
+                _rail.inUse = modern;
                 if (_shownTab != tabsRouter.activeIndex) {
                   if (_shownTab != null) {
                     WidgetsBinding.instance.addPostFrameCallback((_) => _rail.showL1());
@@ -922,7 +1136,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                   _shownTab = tabsRouter.activeIndex;
                 }
                 final controlsInQuote =
-                    !phone && !railMode && _homepageProvider.widgets.any((w) => w.widgetId == quoteBarWidgetId);
+                    !phone && !modern && _homepageProvider.widgets.any((w) => w.widgetId == quoteBarWidgetId);
                 final walletControl = _isWalletSwitching
                     ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -937,84 +1151,8 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                         ],
                       )
                     : ListenableBuilder(
-                        listenable: Listenable.merge([
-                          GetIt.I<ForkProvider>(),
-                          if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
-                        ]),
-                        builder: (context, _) => WalletDropdown(
-                          maxWidth: 200,
-                          summaries: walletMenuSummaries(),
-                          moreActions: [
-                            WalletMenuAction(
-                              icon: SailSVGAsset.plus,
-                              label: 'Generate wallet',
-                              onSelected: () => unawaited(openGenerateWallet(context)),
-                            ),
-                            WalletMenuAction(
-                              icon: SailSVGAsset.arrowDown,
-                              label: 'Import descriptor',
-                              onSelected: () => unawaited(showImportDescriptorDialog(context)),
-                            ),
-                          ],
-                          currentWallet: _walletReader.availableWallets
-                              .where((w) => w.id == _walletReader.activeWalletId)
-                              .firstOrNull,
-                          availableWallets: _walletReader.availableWallets,
-                          walletsNeedingAttention: GetIt.I<ForkProvider>().walletsWithClaims,
-                          onWalletSelected: (walletId) async {
-                            if (_isWalletSwitching) {
-                              return;
-                            }
-
-                            void showSwitchError(Object e) {
-                              GetIt.I.get<Logger>().e('Failed to switch wallet: $e');
-                              if (mounted) {
-                                showSailToast(
-                                  this.context,
-                                  'Could not switch wallet: ${extractConnectException(e)}',
-                                  variant: SailToastVariant.destructive,
-                                );
-                              }
-                            }
-
-                            // Resolve anything the backend needs from the
-                            // user before the spinner goes up.
-                            final String switchDataDir;
-                            try {
-                              switchDataDir = await _walletReader.resolveSwitchRequirements(context, walletId);
-                            } on NetworkChangeDeclined {
-                              return;
-                            } catch (e) {
-                              showSwitchError(e);
-                              return;
-                            }
-
-                            setState(() => _isWalletSwitching = true);
-                            try {
-                              await _walletReader
-                                  .switchWallet(walletId, dataDir: switchDataDir)
-                                  .timeout(
-                                    const Duration(minutes: 5),
-                                    onTimeout: () => throw TimeoutException('switchWallet timed out'),
-                                  );
-                            } catch (e) {
-                              showSwitchError(e);
-                            } finally {
-                              if (mounted) {
-                                setState(() => _isWalletSwitching = false);
-                              }
-                            }
-                          },
-                          onCreateWallet: () async {
-                            await GetIt.I.get<AppRouter>().push(CreateAnotherWalletRoute());
-                          },
-                          onEditWallet: (wallet) async => editWallet(context, wallet),
-                          noWalletActions: (
-                            onGenerate: () => unawaited(openGenerateWallet(context)),
-                            onPasteSeed: () => unawaited(openPasteSeed(context)),
-                            onImportDescriptor: () => unawaited(showImportDescriptorDialog(context)),
-                          ),
-                        ),
+                        listenable: _walletMenuSources,
+                        builder: (context, _) => _walletDropdown(context),
                       );
                 final networkControl = SailDropdownButton<String>(
                   value: _confProvider.currentNetworkOptionId,
@@ -1047,23 +1185,13 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     ],
                   ),
                 );
-                if (railMode) {
+                if (modern) {
                   return SailSelectionArea(
                     child: SailScaffold(
                       backgroundColor: theme.colors.background,
-                      body: ChainRailLayout(
-                        rail: _rail,
-                        sidechains: _confProvider.drivechainFeaturesAvailable,
-                        child: ListenableBuilder(
-                          listenable: _rail,
-                          builder: (context, _) => _railContent(
-                            context,
-                            tabsRouter,
-                            l1Page,
-                            wallet: walletControl,
-                            network: networkControl,
-                          ),
-                        ),
+                      body: ShellMenus(
+                        menus: phoneMenus(_cachedMenuList!),
+                        child: _modernShell(context, _navActions(tabsRouter), l1Page),
                       ),
                     ),
                   );
@@ -1107,70 +1235,89 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   static SailAppLook _unscaled(SailAppLook look) =>
       SailAppLook(theme: look.theme, font: look.font, fontScale: 1, style: look.style);
 
-  /// The page right of the rail: L1 with its tabs, or the view of the selected sidechain.
-  Widget _railContent(
-    BuildContext context,
-    TabsRouter controller,
-    Widget l1Page, {
-    required Widget wallet,
-    required Widget network,
-  }) {
-    Widget navEnd({Widget? newWindow}) => SailRow(
-      spacing: SailStyleValues.padding08,
+  /// Keeps the open page when a resize changes the layout around it.
+  final GlobalKey _shownPageKey = GlobalKey();
+  final _nodeColumns = GlobalKey<ModernColumnsState>();
+
+  /// The modern layout: the side nav and the top bar, or the header and the tab bar of a phone.
+  Widget _modernShell(BuildContext context, ChainNavActions actions, Widget l1Page) => ListenableBuilder(
+    listenable: _rail,
+    builder: (context, _) => _modernLayout(context, actions, l1Page),
+  );
+
+  Widget _modernLayout(BuildContext context, ChainNavActions actions, Widget l1Page) {
+    final sidechains = _confProvider.drivechainFeaturesAvailable;
+    // The editor of Home has its own bar, so the nav shows again on the other pages.
+    final locked = _homepageProvider.editing && _rail.request == null && actions.l1Page() == ShellPage.home;
+    final wallet = _walletReader.availableWallets.where((w) => w.id == _walletReader.activeWalletId).firstOrNull;
+    final over = _rail.over;
+    final phone = phoneShellShown(context);
+    _rail.sideNav = !phone;
+    final page = Stack(
+      key: _shownPageKey,
+      fit: StackFit.expand,
       children: [
-        const TelegramButton(label: 'Telegram'),
-        ?newWindow,
-        const NotificationBell(),
-      ],
-    );
-    final request = _rail.request;
-    if (request != null) {
-      return ChainNavEnd(
-        end: navEnd(
-          newWindow: SailTooltip(
-            message: 'Open in a new window',
-            child: SailButton(
-              key: const Key('chain_rail_new_window'),
-              variant: ButtonVariant.icon,
-              icon: SailSVGAsset.externalLink,
-              skipLoading: true,
-              onPressed: () => GetIt.I.get<SidechainWindows>().openRailChainInWindow(),
-            ),
+        Offstage(
+          offstage: over != null,
+          child: TickerMode(
+            enabled: over == null,
+            child: ModernBack(onBack: openMore, child: _shownChain(context, l1Page)),
           ),
         ),
-        child: SidechainWindowApp(
-          key: const ValueKey('rail_chain'),
-          arguments: request,
-          log: GetIt.I.get<Logger>(),
-          look: _unscaled(SailApp.of(context).look),
-        ),
+        if (over != null) ModernBack(onBack: () async => _rail.closeOver(), child: over),
+      ],
+    );
+    if (phone) {
+      return ModernPhoneShell(
+        actions: actions,
+        sidechains: sidechains,
+        walletName: _isWalletSwitching ? 'Switching wallet...' : wallet?.name,
+        onSearch: _openCommandPalette,
+        onWallet: () => unawaited(showWalletMenu(context, onSelect: (id) => _switchWallet(context, id))),
+        locked: locked,
+        child: QtPageInsets(insets: modernPhoneInsets, child: page),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        RailL1TopNav(
-          locked: _homepageProvider.editing,
-          wallet: wallet,
-          network: network,
-          end: navEnd(),
-          routes: withGroupSeparators([
-            for (final (i, t) in _navTabs.indexed)
-              if (t.id != TabIndices.sidechains)
-                (
-                  id: t.id,
-                  nav: TopNavRoute(
-                    label: t.nav.label,
-                    icon: t.nav.icon,
-                    optionalKey: i,
-                    onTap: () => controller.setActiveIndex(i),
-                  ),
-                ),
-          ], classic: SailTheme.of(context).isClassic),
+    return ChainRailLayout(
+      actions: actions,
+      sidechains: sidechains,
+      locked: locked,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: ModernColumns.maxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ModernTopBar(
+                locked: locked,
+                onSearch: _openCommandPalette,
+                onNode: () => unawaited(showNodePanel(context, actions, beside: _nodeColumns)),
+                onSettings: () => _showTab(TabIndices.settings),
+                wallet: _isWalletSwitching
+                    ? const ModernWalletSwitching()
+                    : ModernWalletPicker(wallet: wallet, onSelect: (id) => _switchWallet(context, id)),
+              ),
+              Expanded(child: nodeColumns(_nodeColumns, page)),
+            ],
+          ),
         ),
-        Expanded(child: l1Page),
-        if (!_homepageProvider.editing) const StatusBar(),
-      ],
+      ),
+    );
+  }
+
+  /// L1 with its tabs, or the view of the selected sidechain.
+  Widget _shownChain(BuildContext context, Widget l1Page) {
+    final request = _rail.request;
+    if (request == null) {
+      return l1Page;
+    }
+    return EmbeddedChain(
+      child: SidechainWindowApp(
+        key: const ValueKey('rail_chain'),
+        arguments: request,
+        log: GetIt.I.get<Logger>(),
+        look: _unscaled(SailApp.of(context).look),
+      ),
     );
   }
 
@@ -1320,8 +1467,10 @@ Map<String, WalletMenuSummary>? walletMenuSummaries() {
     return null;
   }
   final formatter = GetIt.I<FormatterProvider>();
+  final accounts = GetIt.I<AccountsProvider>();
+  final totals = SailApp.activeStyle == SailThemeStyle.classic ? accounts.walletTotals : accounts.ownTotals;
   return {
-    for (final MapEntry(:key, :value) in GetIt.I<AccountsProvider>().walletTotals.entries)
+    for (final MapEntry(:key, :value) in totals.entries)
       key: WalletMenuSummary(
         subtitle: value.subtitle,
         total: value.totalSats == null
@@ -1331,6 +1480,9 @@ Map<String, WalletMenuSummary>? walletMenuSummaries() {
       ),
   };
 }
+
+/// The connection to bitwindowd.
+ConnectionMonitor bitwindowConnection() => ConnectionMonitor(rpc: GetIt.I.get<BitwindowRPC>(), name: 'BitWindow');
 
 /// Window width under which each part of the status bar goes compact.
 const double statusBarFullWidth = 1440;
@@ -1345,7 +1497,6 @@ class StatusBar extends StatefulWidget {
 class _StatusBarState extends State<StatusBar> {
   BlockchainProvider get blockchainProvider => GetIt.I.get<BlockchainProvider>();
   BalanceProvider get balanceProvider => GetIt.I.get<BalanceProvider>();
-  BitwindowRPC get bitwindow => GetIt.I.get<BitwindowRPC>();
   BitcoinConfProvider get confProvider => GetIt.I.get<BitcoinConfProvider>();
 
   @override
@@ -1369,7 +1520,7 @@ class _StatusBarState extends State<StatusBar> {
     return CompactBarsWidth(
       width: statusBarFullWidth,
       child: BottomNav(
-        additionalConnection: ConnectionMonitor(rpc: bitwindow, name: 'BitWindow'),
+        additionalConnection: bitwindowConnection(),
         balance: GetIt.I.isRegistered<AccountsProvider>() ? const AccountsStatusBalance() : null,
         modeChip: const NodeModeChip(),
         onRunLocally: NodeModeChip.open,
@@ -1383,7 +1534,6 @@ class _StatusBarState extends State<StatusBar> {
         mainchainInfo: true,
         balanceEndWidgets: const [GetCoinsButton()],
         endWidgets: [
-          const BarPrice(),
           // Electrum wallets run no local bitcoind, so block height and peer
           // counts don't apply — only show them when a Bitcoin Core backend runs.
           if (NodeModeProvider.runsLocalBackends) ...[
@@ -1456,7 +1606,7 @@ List<PlatformMenuItem> encryptionMenuGroups({
 
 /// The menus without the items a phone has no use for: window controls, mining and the file manager.
 List<PlatformMenuItem> phoneMenus(List<PlatformMenuItem> menus) {
-  final hidden = {'Quit bitwindow', 'Minimize bitwindow', 'Mine', 'Mining Pools', openLogsLabel()};
+  final hidden = {'Quit BitWindow', 'Minimize BitWindow', 'Mine', 'Mining Pools', openLogsLabel()};
   List<PlatformMenuItem> keep(List<PlatformMenuItem> items) => [
     for (final item in items)
       if (item is PlatformMenuItemGroup)
@@ -1478,7 +1628,7 @@ List<PlatformMenuItem> buildVisibilityMenuItems() {
   // shortcut for window minimize.
   return [
     PlatformMenuItem(
-      label: 'Minimize bitwindow',
+      label: 'Minimize BitWindow',
       shortcut: const SingleActivator(LogicalKeyboardKey.keyM, meta: true),
       onSelected: () async {
         await windowManager.minimize();
@@ -1519,81 +1669,112 @@ class AboutBitwindowDialog extends StatelessWidget {
             const SizedBox(height: SailStyleValues.padding16),
             Flexible(
               child: SingleChildScrollView(
-                child: SailSelectableText.rich(
-                  TextSpan(
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colors.text,
-                      fontFamily: theme.chrome.textFamily(),
-                      height: 1.5,
-                    ),
-                    children: [
-                      const TextSpan(text: 'BitWindow — GUI for the BIP300/301 sidechain enforcer.\n\n'),
-                      const TextSpan(text: 'Copyright (C) 2009-2026 The Drivechain developers\n'),
-                      const TextSpan(text: 'Copyright (C) 2009-2026 The Bitcoin Core developers\n\n'),
-                      const TextSpan(text: 'Please contribute if you find Drivechain useful. Visit '),
-                      TextSpan(
-                        text: 'https://drivechain.info',
-                        style: TextStyle(color: theme.colors.primary),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            await openUrl(Uri.parse('https://drivechain.info'));
-                          },
-                      ),
-                      const TextSpan(text: ' for further information about the software.\n'),
-                      const TextSpan(text: 'The source code for this application is available from '),
-                      TextSpan(
-                        text: 'https://github.com/LayerTwo-Labs/drivechain-frontends',
-                        style: TextStyle(color: theme.colors.primary),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            await openUrl(Uri.parse('https://github.com/LayerTwo-Labs/drivechain-frontends'));
-                          },
-                      ),
-                      const TextSpan(text: '. The source code for the underlying enforcer is available from '),
-                      TextSpan(
-                        text: 'https://github.com/LayerTwo-Labs/bip300301_enforcer',
-                        style: TextStyle(color: theme.colors.primary),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            await openUrl(Uri.parse('https://github.com/LayerTwo-Labs/bip300301_enforcer'));
-                          },
-                      ),
-                      const TextSpan(text: '.\n\n'),
-                      const TextSpan(text: 'This is experimental software.\n'),
-                      const TextSpan(
-                        text: 'Distributed under the MIT software license, see the accompanying file COPYING or ',
-                      ),
-                      TextSpan(
-                        text: 'https://opensource.org/licenses/MIT',
-                        style: TextStyle(color: theme.colors.primary),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            await openUrl(Uri.parse('https://opensource.org/licenses/MIT'));
-                          },
-                      ),
-                      const TextSpan(text: '\n\n'),
-                      const TextSpan(
-                        text: 'This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit ',
-                      ),
-                      TextSpan(
-                        text: 'https://www.openssl.org',
-                        style: TextStyle(color: theme.colors.primary),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            await openUrl(Uri.parse('https://www.openssl.org'));
-                          },
-                      ),
-                      const TextSpan(
-                        text: ' and cryptographic software written by Eric Young and UPnP software written by Thomas Bernard.',
-                      ),
-                    ],
-                  ),
-                ),
+                child: AboutText(size: 13, link: TextStyle(color: theme.colors.primary)),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Shows the About text: a dialog in Classic, a panel in Modern.
+Future<void> showAbout(BuildContext context) => context.sailTheme.isClassic
+    ? showThemedDialog<void>(context: context, builder: (_) => const AboutBitwindowDialog())
+    : ModernColumns.show(
+        context,
+        id: 'about',
+        (_, close) => ModernPanel(
+          title: 'About Drivechain',
+          close: close,
+          children: const [
+            AboutText(size: 16, link: TextStyle(decoration: TextDecoration.underline)),
+          ],
+        ),
+      );
+
+/// The copyright, the licences and the links of the app.
+class AboutText extends StatelessWidget {
+  final double size;
+
+  /// The style of a link.
+  final TextStyle link;
+
+  const AboutText({super.key, required this.size, required this.link});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return SailSelectableText.rich(
+      TextSpan(
+        style: TextStyle(
+          fontSize: size,
+          color: theme.colors.text,
+          fontFamily: theme.chrome.textFamily(),
+          height: 1.5,
+        ),
+        children: [
+          const TextSpan(text: 'BitWindow — GUI for the BIP300/301 sidechain enforcer.\n\n'),
+          const TextSpan(text: 'Copyright (C) 2009-2026 The Drivechain developers\n'),
+          const TextSpan(text: 'Copyright (C) 2009-2026 The Bitcoin Core developers\n\n'),
+          const TextSpan(text: 'Please contribute if you find Drivechain useful. Visit '),
+          TextSpan(
+            text: 'https://drivechain.info',
+            style: link,
+            recognizer: TapGestureRecognizer()
+              ..onTap = () async {
+                await openUrl(Uri.parse('https://drivechain.info'));
+              },
+          ),
+          const TextSpan(text: ' for further information about the software.\n'),
+          const TextSpan(text: 'The source code for this application is available from '),
+          TextSpan(
+            text: 'https://github.com/LayerTwo-Labs/drivechain-frontends',
+            style: link,
+            recognizer: TapGestureRecognizer()
+              ..onTap = () async {
+                await openUrl(Uri.parse('https://github.com/LayerTwo-Labs/drivechain-frontends'));
+              },
+          ),
+          const TextSpan(text: '. The source code for the underlying enforcer is available from '),
+          TextSpan(
+            text: 'https://github.com/LayerTwo-Labs/bip300301_enforcer',
+            style: link,
+            recognizer: TapGestureRecognizer()
+              ..onTap = () async {
+                await openUrl(Uri.parse('https://github.com/LayerTwo-Labs/bip300301_enforcer'));
+              },
+          ),
+          const TextSpan(text: '.\n\n'),
+          const TextSpan(text: 'This is experimental software.\n'),
+          const TextSpan(
+            text: 'Distributed under the MIT software license, see the accompanying file COPYING or ',
+          ),
+          TextSpan(
+            text: 'https://opensource.org/licenses/MIT',
+            style: link,
+            recognizer: TapGestureRecognizer()
+              ..onTap = () async {
+                await openUrl(Uri.parse('https://opensource.org/licenses/MIT'));
+              },
+          ),
+          const TextSpan(text: '\n\n'),
+          const TextSpan(
+            text: 'This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit ',
+          ),
+          TextSpan(
+            text: 'https://www.openssl.org',
+            style: link,
+            recognizer: TapGestureRecognizer()
+              ..onTap = () async {
+                await openUrl(Uri.parse('https://www.openssl.org'));
+              },
+          ),
+          const TextSpan(
+            text: ' and cryptographic software written by Eric Young and UPnP software written by Thomas Bernard.',
+          ),
+        ],
       ),
     );
   }

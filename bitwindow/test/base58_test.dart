@@ -1,6 +1,6 @@
+import 'package:flutter_test/flutter_test.dart';
 import 'package:sidechain_core/utils/base58.dart';
 import 'package:sidechain_core/utils/hex.dart';
-import 'package:flutter_test/flutter_test.dart';
 
 // Bitcoin Core src/test/data/base58_encode_decode.json.
 const _vectors = <(String, String)>[

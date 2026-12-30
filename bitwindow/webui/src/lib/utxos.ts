@@ -1,6 +1,5 @@
 import type { FrozenOutpoint, UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { formatCoin } from '@/lib/format';
-import type { Tone } from '@/lib/l1';
+import type { Money } from '@/lib/unit';
 
 /** "txid:vout", with the txid in lower case. */
 export function outpointKey(txid: string, vout: number): string {
@@ -86,28 +85,9 @@ export function utxoStatus(utxo: UnspentOutput, holds: CoinHolds): string {
   }
 }
 
-export function utxoTone(status: string): Tone {
-  if (status === 'Locked' || status === 'Frozen') {
-    return 'info';
-  }
-  return status === 'Pending' ? 'warning' : 'success';
-}
-
 /** "Yes", "No", or null when the split engine has not checked the coin. */
 export function utxoSplitText(utxo: UnspentOutput): string | null {
   return utxo.splittable === undefined ? null : utxo.splittable ? 'Yes' : 'No';
-}
-
-/** The second line of the status of a coin row. [denial] is the denial state of the coin, such as "Active (1/3)". */
-export function utxoStatusDetail(utxo: UnspentOutput, denial: string | null = null): string {
-  if (utxo.confirmations === 0) {
-    return utxo.isChange ? 'Change, 0 conf.' : '0 conf.';
-  }
-  if (denial !== null) {
-    return `Deniability ${denial}`;
-  }
-  const split = utxoSplitText(utxo);
-  return split === null ? '' : `Split: ${split.toLowerCase()}`;
 }
 
 export function utxoTime(utxo: UnspentOutput): Date | null {
@@ -183,10 +163,10 @@ export function hasSmallUtxos(buckets: UtxoBucket[]): boolean {
 }
 
 /** What "Pay from" shows: the coin selection strategy, or the coins the user picked by hand. */
-export function payFromLabel(selected: UnspentOutput[], unit: string, strategy: string): string {
+export function payFromLabel(selected: UnspentOutput[], money: Money, strategy: string): string {
   if (selected.length === 0) {
     return strategy;
   }
   const total = selected.reduce((sum, u) => sum + u.amountSats, 0n);
-  return `${selected.length} ${selected.length === 1 ? 'UTXO' : 'UTXOs'} · ${formatCoin(total, unit)}`;
+  return `${selected.length} ${selected.length === 1 ? 'UTXO' : 'UTXOs'} · ${money.coin(total)}`;
 }

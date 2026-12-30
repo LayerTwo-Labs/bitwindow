@@ -110,6 +110,10 @@ class _CreateAnotherWalletPageState extends State<CreateAnotherWalletPage> {
 
     final List<Widget> pages = _buildPages();
 
+    if (!theme.isClassic) {
+      return PopScope(canPop: !_restoringBackup, child: pages.single);
+    }
+
     // A blocked pop mid-wizard walks back a step instead.
     return PopScope(
       canPop: _currentStep == 0 && !_restoringBackup,

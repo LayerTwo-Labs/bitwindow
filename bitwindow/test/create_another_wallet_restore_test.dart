@@ -217,9 +217,9 @@ void main() {
     await settle();
 
     Future<void> openPasswordDialog() async {
-      await tester.tap(find.widgetWithText(SailButton, 'Restore backup').first);
+      await tester.tap(find.widgetWithText(SailButton, 'Restore Backup').first);
       await settle();
-      expect(find.text('Encrypted wallet backup'), findsOneWidget);
+      expect(find.text('Encrypted Wallet Backup'), findsOneWidget);
       expect(find.text('backup.zip'), findsOneWidget);
     }
 

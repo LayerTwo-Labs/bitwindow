@@ -220,8 +220,8 @@ void main() {
 
   group('Create Check and Cash Check', () {
     for (final (name, page, heading) in [
-      ('Create Check', const CreateCheckPage(), 'How much should the check be for?'),
-      ('Cash Check', const CashCheckPage(), 'Enter the private key (WIF)'),
+      ('Create Check', const CreateCheckPage(), 'How Much Should the Check Be For?'),
+      ('Cash Check', const CashCheckPage(), 'Enter the Private Key (WIF)'),
     ]) {
       testWidgets('$name puts its content in one panel with a 15 px heading on a phone', (tester) async {
         _registerFakes();
@@ -359,9 +359,9 @@ void main() {
       await _pump(tester, const CheckDetailPage(checkId: 1), phone: true);
 
       expect(tester.takeException(), isNull);
-      expect(_inCard('Awaiting funding'), isTrue);
+      expect(_inCard('Awaiting Funding'), isTrue);
       final card = tester.getRect(find.byType(SailCard));
-      expect(tester.getCenter(find.text('Awaiting funding')).dx, greaterThan(card.center.dx));
+      expect(tester.getCenter(find.text('Awaiting Funding')).dx, greaterThan(card.center.dx));
       expect(find.byWidgetPredicate((w) => w is Container && w.constraints?.maxWidth == 8), findsOneWidget);
 
       final address = tester.getRect(find.text(_address));
@@ -427,9 +427,9 @@ void main() {
         await tester.pump();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Network fee'), findsOneWidget);
+        expect(find.text('Network Fee'), findsOneWidget);
         expect(find.text('0.00000220 BTC'), findsOneWidget);
-        expect(find.text('You receive'), findsOneWidget);
+        expect(find.text('You Receive'), findsOneWidget);
         expect(find.text('0.00999780 BTC'), findsOneWidget);
         final wallet = (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet;
         expect(wallet.sweep, isNull);
@@ -465,12 +465,12 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('chain source unavailable'), findsOneWidget);
-      expect(find.text('Network fee'), findsNothing);
+      expect(find.text('Network Fee'), findsNothing);
 
       await tester.tap(find.text('Sweep Check to Wallet'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Network fee'), findsOneWidget);
+      expect(find.text('Network Fee'), findsOneWidget);
       expect(wallet.sweep, isNull);
     });
 
@@ -495,14 +495,14 @@ void main() {
       await tester.tap(find.text('Sweep Check to Wallet'));
       await tester.pump();
       expect(find.textContaining('min relay fee not met'), findsOneWidget);
-      expect(find.text('Network fee'), findsNothing);
+      expect(find.text('Network Fee'), findsNothing);
 
       wallet.sweepError = null;
       final sweeps = wallet.sweepCalls;
       await tester.tap(find.text('Sweep Check to Wallet'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Network fee'), findsOneWidget);
+      expect(find.text('Network Fee'), findsOneWidget);
       expect(wallet.sweepCalls, sweeps);
     });
 
@@ -582,8 +582,8 @@ void main() {
       await _pump(tester, const CashCheckSuccessPage(txid: _txid, amountSats: 1000000), phone: true);
 
       expect(tester.takeException(), isNull);
-      expect(_inCard('Your Check was Cashed'), isTrue);
-      expect(_fontSize(tester, 'Your Check was Cashed'), 15);
+      expect(_inCard('Your Check Was Cashed'), isTrue);
+      expect(_fontSize(tester, 'Your Check Was Cashed'), 15);
 
       final label = tester.getRect(find.text('Amount'));
       final value = tester.getRect(find.text('0.01000000 ${activeTicker.symbol}'));
@@ -600,7 +600,7 @@ void main() {
     testWidgets('the desktop keeps the large title and the colon labels', (tester) async {
       await _pump(tester, const CashCheckSuccessPage(txid: _txid, amountSats: 1000000), phone: false);
 
-      expect(_fontSize(tester, 'Your Check was Cashed'), 40);
+      expect(_fontSize(tester, 'Your Check Was Cashed'), 40);
       expect(find.text('Amount:'), findsOneWidget);
     });
   });

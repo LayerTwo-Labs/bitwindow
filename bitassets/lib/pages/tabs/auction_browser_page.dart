@@ -5,7 +5,9 @@ import 'package:bitassets/providers/favorites_provider.dart';
 import 'package:bitassets/providers/price_alert_provider.dart';
 import 'package:bitassets/routing/router.dart';
 import 'package:bitassets/settings/price_alerts_settings.dart';
+import 'package:bitassets/widgets/asset_format.dart';
 import 'package:bitassets/widgets/auction_parts.dart';
+import 'package:bitassets/widgets/modern_auctions.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -22,6 +24,9 @@ class AuctionBrowserTabPage extends StatelessWidget {
       child: ViewModelBuilder<AuctionBrowserViewModel>.reactive(
         viewModelBuilder: () => AuctionBrowserViewModel(),
         builder: (context, model, child) {
+          if (!context.sailTheme.isClassic) {
+            return ModernAuctionBrowser(model: model);
+          }
           final selected = model.selectedAuction;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,7 +246,7 @@ class _AuctionsTable extends StatelessWidget {
           SailTableCell(
             value: '${auction.duration} blocks',
             secondaryValue: switch (status) {
-              'Upcoming' => 'Not started',
+              'Upcoming' => 'Not Started',
               'Ended' => 'Ended',
               _ => null,
             },
@@ -358,6 +363,9 @@ class AuctionBrowserViewModel extends BaseViewModel {
 
   int currentBlock = 0;
 
+  /// Why the last read of [currentBlock] failed.
+  String? blockError;
+
   AuctionBrowserViewModel() {
     bitAssetsProvider.addListener(_fetchCurrentBlock);
     analyticsProvider.addListener(notifyListeners);
@@ -378,8 +386,11 @@ class AuctionBrowserViewModel extends BaseViewModel {
   Future<void> _fetchCurrentBlock() async {
     try {
       currentBlock = await rpc.getBlockCount();
-      notifyListeners();
-    } catch (_) {}
+      blockError = null;
+    } catch (e) {
+      blockError = 'Could not read the current block: $e';
+    }
+    notifyListeners();
   }
 
   bool get isLoading => bitAssetsProvider.isLoadingAuctions;
@@ -432,11 +443,11 @@ class AuctionBrowserViewModel extends BaseViewModel {
         ),
       SailMenuItem(
         onSelected: () async => toggleFavorite(auction.baseAsset),
-        child: SailText.primary12(favorite ? 'Remove from favorites' : 'Favorite'),
+        child: SailText.primary12(favorite ? 'Remove from Favorites' : 'Favorite'),
       ),
       SailMenuItem(
         onSelected: () async => copyToClipboard(auction.id, context),
-        child: SailText.primary12('Copy auction ID'),
+        child: SailText.primary12('Copy Auction ID'),
       ),
     ];
   }
@@ -462,9 +473,10 @@ class AuctionBrowserViewModel extends BaseViewModel {
   }
 
   String getAssetName(String assetId) {
-    if (assetId == 'btc' || assetId.isEmpty) return activeTicker.symbol;
-    final asset = bitAssetsProvider.entries.where((e) => e.hash == assetId).firstOrNull;
-    return asset?.plaintextName ?? '${assetId.substring(0, 8)}...';
+    final key = assetKey(assetId);
+    if (key == nativeAssetId) return activeTicker.symbol;
+    final asset = bitAssetsProvider.entries.where((e) => e.hash == key).firstOrNull;
+    return asset?.plaintextName ?? '${key.substring(0, 8)}...';
   }
 
   Future<void> refresh() async {
@@ -479,6 +491,63 @@ class AuctionBrowserViewModel extends BaseViewModel {
     notificationProvider.add(
       title: 'Copied',
       content: 'Auction ID copied to clipboard',
+      dialogType: DialogType.success,
+    );
+  }
+
+  /// Bids [amount] of the quote asset. [onAccepted] runs before the notice of the result.
+  Future<void> submitBid(DutchAuctionEntry auction, int amount, {VoidCallback? onAccepted}) async {
+    final received = await rpc.dutchAuctionBid(
+      dutchAuctionId: auction.id,
+      bidSize: amount,
+    );
+    onAccepted?.call();
+    notificationProvider.add(
+      title: 'Bid Successful',
+      content: 'Received $received ${getAssetName(auction.baseAsset)}',
+      dialogType: DialogType.success,
+    );
+    await refresh();
+  }
+
+  PriceAlert? alertOf(DutchAuctionEntry auction) => priceAlertProvider.getAlertsForAuction(auction.id).firstOrNull;
+
+  /// Saves the price alert of [auction]. [onSaved] runs before the notice.
+  Future<void> saveAlert(
+    DutchAuctionEntry auction, {
+    required int targetPrice,
+    required bool alertWhenBelow,
+    VoidCallback? onSaved,
+  }) async {
+    final alert = PriceAlert(
+      auctionId: auction.id,
+      assetId: auction.baseAsset,
+      targetPrice: targetPrice,
+      alertWhenBelow: alertWhenBelow,
+      enabled: true,
+      createdAt: DateTime.now(),
+    );
+    if (alertOf(auction) != null) {
+      await priceAlertProvider.updateAlert(alert);
+    } else {
+      await priceAlertProvider.addAlert(alert);
+    }
+    onSaved?.call();
+    notificationProvider.add(
+      title: 'Alert Set',
+      content:
+          'You will be notified when price ${alertWhenBelow ? "drops below" : "rises above"} $targetPrice ${assetUnit(auction.quoteAsset)}',
+      dialogType: DialogType.success,
+    );
+  }
+
+  /// Removes the price alert of [auction]. [onRemoved] runs before the notice.
+  Future<void> removeAlert(DutchAuctionEntry auction, {VoidCallback? onRemoved}) async {
+    await priceAlertProvider.removeAlert(auction.id);
+    onRemoved?.call();
+    notificationProvider.add(
+      title: 'Alert Removed',
+      content: 'Price alert has been removed',
       dialogType: DialogType.success,
     );
   }
@@ -505,22 +574,15 @@ class AuctionBrowserViewModel extends BaseViewModel {
           }
 
           try {
-            final received = await rpc.dutchAuctionBid(
-              dutchAuctionId: auction.id,
-              bidSize: bidAmount,
+            await submitBid(
+              auction,
+              bidAmount,
+              onAccepted: () {
+                if (context.mounted) {
+                  Navigator.of(context, rootNavigator: true).pop();
+                }
+              },
             );
-
-            if (context.mounted) {
-              Navigator.of(context, rootNavigator: true).pop();
-            }
-
-            notificationProvider.add(
-              title: 'Bid Successful',
-              content: 'Received $received ${getAssetName(auction.baseAsset)}',
-              dialogType: DialogType.success,
-            );
-
-            await refresh();
           } catch (e) {
             notificationProvider.add(
               title: 'Bid Failed',
@@ -543,7 +605,7 @@ class AuctionBrowserViewModel extends BaseViewModel {
             ],
           ),
           SailTextField(
-            label: 'Bid amount in $quote',
+            label: 'Bid Amount in $quote',
             hintText: '',
             controller: bidController,
             suffix: quote,
@@ -555,7 +617,7 @@ class AuctionBrowserViewModel extends BaseViewModel {
 
   void showAlertDialog(BuildContext context, DutchAuctionEntry auction) {
     final priceController = TextEditingController();
-    final existingAlert = priceAlertProvider.getAlertsForAuction(auction.id).firstOrNull;
+    final existingAlert = alertOf(auction);
     bool alertWhenBelow = existingAlert?.alertWhenBelow ?? true;
 
     if (existingAlert != null) {
@@ -575,27 +637,13 @@ class AuctionBrowserViewModel extends BaseViewModel {
           return;
         }
 
-        final alert = PriceAlert(
-          auctionId: auction.id,
-          assetId: auction.baseAsset,
+        await saveAlert(
+          auction,
           targetPrice: targetPrice,
           alertWhenBelow: alertWhenBelow,
-          enabled: true,
-          createdAt: DateTime.now(),
-        );
-
-        if (existingAlert != null) {
-          await priceAlertProvider.updateAlert(alert);
-        } else {
-          await priceAlertProvider.addAlert(alert);
-        }
-
-        if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-        notificationProvider.add(
-          title: 'Alert Set',
-          content:
-              'You will be notified when price ${alertWhenBelow ? "drops below" : "rises above"} $targetPrice ${activeTicker.subunit}',
-          dialogType: DialogType.success,
+          onSaved: () {
+            if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+          },
         );
       },
     );
@@ -626,7 +674,7 @@ class AuctionBrowserViewModel extends BaseViewModel {
               Align(
                 alignment: Alignment.centerLeft,
                 child: SailSegments(
-                  labels: const ['Drops below', 'Rises above'],
+                  labels: const ['Drops Below', 'Rises Above'],
                   activeIndex: alertWhenBelow ? 0 : 1,
                   onSelect: (index) => setState(() => alertWhenBelow = index == 0),
                 ),
@@ -637,12 +685,11 @@ class AuctionBrowserViewModel extends BaseViewModel {
                   label: 'Remove Alert',
                   variant: ButtonVariant.ghost,
                   onPressed: () async {
-                    await priceAlertProvider.removeAlert(auction.id);
-                    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-                    notificationProvider.add(
-                      title: 'Alert Removed',
-                      content: 'Price alert has been removed',
-                      dialogType: DialogType.success,
+                    await removeAlert(
+                      auction,
+                      onRemoved: () {
+                        if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+                      },
                     );
                   },
                 ),

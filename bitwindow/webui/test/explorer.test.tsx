@@ -136,58 +136,73 @@ function renderWith(node: React.ReactNode, extra: Partial<Record<string, unknown
   return calls;
 }
 
-function phoneWidth() {
-  return vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-  );
-}
+const blockRows = () => within(screen.getByRole('list', { name: 'Blocks' })).getAllByRole('listitem');
+const panelOf = (name: string) => screen.findByRole('region', { name });
 
-const blockRows = () => within(screen.getByRole('table', { name: 'Blocks' })).getAllByRole('row').slice(1);
+async function searchFor(text: string, enter = true) {
+  if (!screen.queryByPlaceholderText('Enter a block height or hash')) {
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  }
+  const field = screen.getByPlaceholderText('Enter a block height or hash');
+  fireEvent.change(field, { target: { value: text } });
+  if (enter) {
+    fireEvent.keyDown(field, { key: 'Enter' });
+  }
+}
 
 describe('BlockExplorer', () => {
   it('lists the blocks and opens a block, a transaction and the Merkle tree', async () => {
     const calls = renderWith(<BlockExplorer />);
     await waitFor(() => expect(blockRows()).toHaveLength(3));
     expect(blockRows()[0].textContent).toContain('3');
+    expect(blockRows()[0].textContent).toMatch(/^32.*transactions$/);
 
-    fireEvent.click(blockRows()[1]);
-    const panel = (await screen.findByText('Block Details')).closest('section') as HTMLElement;
-    expect(within(panel).getByText(hex('2'))).toBeTruthy();
+    fireEvent.click(within(blockRows()[1]).getByRole('button'));
+    const panel = await panelOf('Block 2');
     expect(within(panel).getByText('0x207fffff')).toBeTruthy();
+    expect(within(panel).getByTitle(hex('2'))).toBeTruthy();
 
-    const txRows = within(within(panel).getByRole('table', { name: 'Block transactions' })).getAllByRole('row').slice(1);
-    expect(txRows).toHaveLength(2);
-    fireEvent.click(txRows[1]);
+    await waitFor(() => expect(within(panel).getAllByText('1 input · 1 output')).toHaveLength(2));
+    fireEvent.click(within(panel).getByRole('button', { name: /bbbb…bbbb/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Transaction' });
     await within(dialog).findByText('Transaction (by id)');
-    expect(calls.decode).toEqual([{ input: hex('b'), blockHash: hex('2') }]);
-    fireEvent.click(within(dialog).getByRole('tab', { name: 'Outputs (1)' }));
-    expect(within(dialog).getByText('bcrt1qout')).toBeTruthy();
+    expect(calls.decode).toContainEqual({ input: hex('b'), blockHash: hex('2') });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'View Merkle Tree' }));
-    const merkle = await screen.findByRole('dialog', { name: 'Merkle Tree' });
-    expect(await within(merkle).findByText('Merkle root matches block header ✓')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: /View Merkle Tree/ }));
+    expect(await screen.findByRole('heading', { name: 'Merkle Tree' })).toBeTruthy();
+    expect(await screen.findByText('Merkle root matches block header')).toBeTruthy();
     expect(calls.merkle).toEqual([[hex('a'), hex('b')]]);
+  });
+
+  it('shows every transaction of a large block, sorted by position or id', async () => {
+    const txids = ['5', '1', '4', '2', '3', '6'].map(hex);
+    renderWith(<BlockExplorer />, { listBlocks: () => ({ recentBlocks: [block(4, txids)], hasMore: false }) });
+    await waitFor(() => expect(blockRows()).toHaveLength(1));
+    fireEvent.click(within(blockRows()[0]).getByRole('button'));
+    const panel = await panelOf('Block 4');
+    fireEvent.click(within(panel).getByRole('button', { name: 'See All ›' }));
+    const all = await panelOf('Transactions');
+    const titles = () => within(all).getAllByRole('button', { name: /…/ }).map((b) => b.textContent?.slice(0, 1));
+    expect(titles()).toEqual(['5', '1', '4', '2', '3', '6']);
+    fireEvent.click(within(all).getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort by TXID' }));
+    expect(titles()).toEqual(['1', '2', '3', '4', '5', '6']);
+    fireEvent.click(within(all).getByRole('button', { name: 'Back' }));
+    expect(await panelOf('Block 4')).toBeTruthy();
   });
 
   it('searches by height and hash and shows a missing block', async () => {
     const calls = renderWith(<BlockExplorer />);
     await waitFor(() => expect(blockRows()).toHaveLength(3));
-    const field = screen.getByLabelText('Block height or hash');
 
-    fireEvent.change(field, { target: { value: ' 7 ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    const panel = (await screen.findByText('Block Details')).closest('section') as HTMLElement;
-    expect(within(panel).getByText('7', { selector: 'span.text-\\[28px\\]' })).toBeTruthy();
+    await searchFor(' 7 ');
+    expect(await panelOf('Block 7')).toBeTruthy();
 
-    fireEvent.change(field, { target: { value: hex('5') } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-    expect((await screen.findAllByText(hex('5'))).length).toBeGreaterThan(0);
+    await searchFor(hex('5'));
+    expect(await panelOf('Block 9')).toBeTruthy();
 
-    fireEvent.change(field, { target: { value: '999' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await searchFor('999');
     expect(await screen.findByText('No block at height 999.')).toBeTruthy();
     expect(calls.getBlock).toEqual([7, hex('5'), 999]);
   });
@@ -195,16 +210,16 @@ describe('BlockExplorer', () => {
   it('opens the block of the link from the node when the list does not hold it', async () => {
     search = new URLSearchParams({ block: hex('9') });
     const calls = renderWith(<BlockExplorer />);
-    const panel = (await screen.findByText('Block Details')).closest('section') as HTMLElement;
-    expect(within(panel).getAllByText(hex('9')).length).toBeGreaterThan(0);
+    const panel = await panelOf('Block 9');
+    expect(within(panel).getByTitle(hex('9'))).toBeTruthy();
     expect(calls.getBlock).toEqual([hex('9')]);
   });
 
   it('loads a pasted transaction', async () => {
     const calls = renderWith(<BlockExplorer />);
     await waitFor(() => expect(blockRows()).toHaveLength(3));
-    fireEvent.click(screen.getByRole('button', { name: 'Explorer menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Load transaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Load Transaction' }));
     const dialog = screen.getByRole('dialog', { name: 'Load Transaction' });
     fireEvent.change(within(dialog).getByLabelText('txid / transaction hex / base64 PSBT'), { target: { value: hex('d') } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Decode' }));
@@ -212,20 +227,37 @@ describe('BlockExplorer', () => {
     expect(calls.decode).toEqual([{ input: hex('d'), blockHash: '' }]);
   });
 
-  it('shows a list of blocks on a phone, and the panel in its place', async () => {
-    const media = phoneWidth();
-    try {
-      renderWith(<BlockExplorer />);
-      fireEvent.click(await screen.findByRole('button', { name: 'Block 2' }));
-      await screen.findByText('Block Details');
-      expect(screen.queryByRole('button', { name: 'Block 3' })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-      expect(await screen.findByRole('button', { name: 'Block 3' })).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Load transaction' }));
-      expect(screen.getByRole('dialog', { name: 'Load Transaction' })).toBeTruthy();
-    } finally {
-      media.mockRestore();
-    }
+  it('opens a block of the home page widget in the explorer page', async () => {
+    renderWith(<BlockExplorer embedded />);
+    await waitFor(() => expect(blockRows()).toHaveLength(3));
+    fireEvent.click(within(blockRows()[0]).getByRole('button'));
+    expect(push).toHaveBeenCalledWith(`/explorer?block=${hex('3')}`);
+    expect(screen.queryByRole('region', { name: 'Block 3' })).toBeNull();
+  });
+
+  it('shows the latest blocks of the home page at once and reads them again', async () => {
+    let reads = 0;
+    const Page = ({ explorer }: { explorer: boolean }) => (explorer ? <BlockExplorer /> : <LatestBlocksCard />);
+    const calls: Calls = { getBlock: [], decode: [], merkle: [] };
+    const node = (explorer: boolean) => (
+      <RpcProvider
+        transport={transports(calls)}
+        bitwindowdTransport={bitwindowdTransport(calls, {
+          listBlocks: () => {
+            reads++;
+            return reads === 1 ? { recentBlocks: chain, hasMore: false } : new Promise(() => {});
+          },
+        })}
+      >
+        <Page explorer={explorer} />
+      </RpcProvider>
+    );
+    const { rerender } = render(node(false));
+    const latest = screen.getByRole('table', { name: 'Latest Blocks' });
+    await waitFor(() => expect(within(latest).getAllByRole('row')).toHaveLength(4));
+    rerender(node(true));
+    expect(blockRows()).toHaveLength(3);
+    await waitFor(() => expect(reads).toBe(2));
   });
 });
 
@@ -305,10 +337,11 @@ describe('CensorshipPage', () => {
   it('ranks the mempool by score and raises the alarm', async () => {
     const state = { enabled: true, sets: 0 };
     renderWith(<CensorshipPage />, watch(state));
-    expect(await screen.findByText('Watching at height 10 · 2 in the mempool')).toBeTruthy();
-    expect(screen.getByText('Censorship alarm: 1 pending transaction scores above 100')).toBeTruthy();
-    const rows = within(screen.getByRole('table', { name: 'Mempool transactions' })).getAllByRole('row').slice(1);
-    expect(rows[0].textContent).toContain('2222222222');
+    const list = await screen.findByRole('list', { name: 'Watching at Height 10' });
+    expect(screen.getByText(/2 in the mempool\./)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Censorship alarm: 1 pending transaction scores above 100');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0].textContent).toContain('2222…2222');
     expect(rows[0].textContent).toContain('245.0');
   });
 
@@ -316,11 +349,11 @@ describe('CensorshipPage', () => {
     const state = { enabled: false, sets: 0 };
     renderWith(<CensorshipPage />, watch(state));
     expect(await screen.findByText('Not watching')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Start watching' }));
-    expect(await screen.findByText('Could not start the watcher: bitwindowd is busy')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Watching' }));
+    expect(await screen.findByText(/Could not start the watcher: bitwindowd is busy/i)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Start watching' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Watching' }));
     await waitFor(() => expect(state.sets).toBe(2));
-    expect(await screen.findByText('Watching at height 10 · 2 in the mempool')).toBeTruthy();
+    expect(await screen.findByRole('list', { name: 'Watching at Height 10' })).toBeTruthy();
   });
 });

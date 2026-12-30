@@ -3,19 +3,36 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { type Column, DataTable } from '@/components/data-table';
-import { Dialog } from '@/components/dialog';
-import { CalendarIcon, CheckCircleIcon, CopyIcon, SearchIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { TextArea, useMoney } from '@/components/news-parts';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
+import { useDatePicker } from '@/components/modern/date-pick';
+import { Field } from '@/components/modern/field';
+import { ListCard, type MenuItem, Panel, type Pill, ToolPage } from '@/components/modern/page';
+import {
+  Amount,
+  Button,
+  Card,
+  CardError,
+  Empty,
+  FactRow,
+  FormError,
+  GroupTitle,
+  Link,
+  Note,
+  RoundButton,
+  Row,
+  SkeletonRows,
+  SumRow,
+} from '@/components/modern/parts';
 import { useNotifyTx } from '@/components/notifications';
-import { Button, Card, copyText, cx, IconButton, InlineError, TextInput } from '@/components/ui';
+import { TransactionDialog } from '@/components/transaction-dialog';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { MiscService, type OPReturn } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { explorerTxUrl } from '@/lib/checks';
-import { formatDay, formatTime, shortId } from '@/lib/format';
+import { formatClock, formatDay, formatTime, groupThousands, shortId } from '@/lib/format';
 import {
   dayStart,
   dayValue,
@@ -27,10 +44,10 @@ import {
   nextGraffitiSort,
   opReturnHex,
 } from '@/lib/graffiti';
-import { usePhone } from '@/lib/phone';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import type { Sort } from '@/lib/sidechain-admin';
 import { useStream } from '@/lib/stream';
+import { useMoney } from '@/lib/unit';
 
 const graffitiKeys = {
   list: (request: unknown) => ['tools-graffiti', 'list', request],
@@ -70,184 +87,165 @@ function useGraffiti(search: string, from: string, to: string, sort: Sort<Graffi
   return query;
 }
 
-/** The OP_RETURN Graffiti page. */
-export function GraffitiPage() {
-  return <GraffitiExplorer className="min-h-0 flex-1" />;
+const sorts: { column: GraffitiColumn; label: string }[] = [
+  { column: 'time', label: 'Time' },
+  { column: 'height', label: 'Height' },
+  { column: 'fee', label: 'Fee' },
+  { column: 'txid', label: 'TXID' },
+  { column: 'message', label: 'Message' },
+];
+
+const graffitiPath = '/graffiti';
+
+/** The clock time for a time of today, else the day. */
+function shortTime(date: Date): string {
+  return date.toDateString() === new Date().toDateString() ? formatClock(date) : formatDay(date);
 }
 
-/** Browse OP_RETURN data, and write new graffiti. */
-export function GraffitiExplorer({ className }: { className?: string }) {
-  const phone = usePhone();
-  const { coin } = useMoney();
+function GraffitiRow({ entry, onClick }: { entry: OPReturn; onClick: () => void }) {
+  return (
+    <Row
+      icon="iconPen"
+      accent={!entry.height}
+      title={entry.message.replaceAll('\n', ' ')}
+      subtitle={entry.height ? `Block ${groupThousands(entry.height)}` : 'In mempool'}
+      trailing={<Amount value={entry.createTime ? shortTime(timestampDate(entry.createTime)) : ''} />}
+      chevron
+      onClick={onClick}
+    />
+  );
+}
+
+type Shown = { kind: 'entry'; id: bigint; writing: boolean } | { kind: 'new' };
+
+/** The texts that people wrote on the chain, with a search and a date filter. */
+export function GraffitiPage() {
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [sort, setSort] = useState<Sort<GraffitiColumn>>(defaultGraffitiSort);
-  const [writing, setWriting] = useState(false);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [txid, setTxid] = useState<string | null>(null);
   const list = useGraffiti(search, from, to, sort);
   const today = dayValue(new Date());
+  const fromPicker = useDatePicker({ label: 'From', value: from, max: to || today, onChange: setFrom });
+  const toPicker = useDatePicker({ label: 'To', value: to, min: from || undefined, max: today, onChange: setTo });
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchText.trim()), searchDelayMs);
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const hasFilters = from !== '' || to !== '' || searchText !== '';
-  const clear = () => {
-    setSearchText('');
-    setSearch('');
-    setFrom('');
-    setTo('');
-  };
-
-  const columns: Column<OPReturn>[] = [
-    { key: 'time', label: 'Time', width: phone ? '92px' : '130px', cell: (o) => (o.createTime ? formatTime(timestampDate(o.createTime)) : '-') },
-    { key: 'height', label: 'Height', width: phone ? '52px' : '80px', cell: (o) => (o.height ? `${o.height}` : '-') },
-    ...(phone
-      ? []
-      : [
-          { key: 'fee', label: 'Fee', width: '150px', cell: (o: OPReturn) => (o.feeSats === 0n ? '-' : coin(o.feeSats)) },
-          {
-            key: 'txid',
-            label: 'TXID',
-            width: '150px',
-           
-            cell: (o: OPReturn) => (
-              <span className="flex items-center gap-1">
-                <span className="truncate font-mono" title={o.txid}>
-                  {shortId(o.txid, 6)}
-                </span>
-                <IconButton
-                  label="Copy TXID"
-                  className="h-6 w-6 shrink-0 bg-transparent text-ink-2"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void copyText(o.txid);
-                  }}
-                >
-                  <CopyIcon size={12} />
-                </IconButton>
-              </span>
-            ),
-          },
-        ]),
-    {
-      key: 'message',
-      label: 'Message',
-      width: 'minmax(100px,1fr)',
-     
-      cell: (o) => (
-        <span title={o.message} className={cx(phone && 'block whitespace-normal break-words')}>
-          {o.message}
-        </span>
-      ),
-    },
+  const entries = list.data ?? [];
+  const close = () => setShown(null);
+  const filter: MenuItem[] = [
+    { label: 'From Date', onSelect: fromPicker.open },
+    { label: 'To Date', onSelect: toPicker.open },
+    ...sorts.map(({ column, label }) => ({
+      label: column === sort.column ? `Sort by ${label} ${sort.ascending ? '↑' : '↓'}` : `Sort by ${label}`,
+      checked: column === sort.column,
+      onSelect: () => setSort(nextGraffitiSort(sort, column)),
+    })),
+  ];
+  const pills: Pill[] = [
+    ...(from ? [{ label: `From ${formatDay(dayStart(from))}`, onClear: () => setFrom('') }] : []),
+    ...(to ? [{ label: `To ${formatDay(dayStart(to))}`, onClear: () => setTo('') }] : []),
   ];
 
-  const dateField = (label: string, value: string, onChange: (value: string) => void, min?: string, max?: string) => (
-    <DateField label={label} value={value} onChange={onChange} min={min} max={max} className={phone ? 'min-w-0 flex-1' : 'w-[170px] shrink-0'} />
-  );
-  const fromField = dateField('From', from, setFrom, undefined, to || today);
-  const toField = dateField('To', to, setTo, from || undefined, today);
-  const clearButton = hasFilters && (
-    <Button variant="ghost" className="shrink-0" onClick={clear}>
-      Clear
-    </Button>
-  );
-  const searchField = (
-    <TextInput
-      aria-label="Search"
-      placeholder="Search by message or txid..."
-      value={searchText}
-      onChange={(e) => setSearchText(e.target.value)}
-      leading={<SearchIcon size={16} className="ml-3 shrink-0 text-ink-2" />}
-      className="min-w-0 flex-1"
-    />
-  );
+  const entry = shown?.kind === 'entry' ? (entries.find((e) => e.id === shown.id) ?? null) : null;
+  const panel =
+    shown?.kind === 'new' ? (
+      <NewGraffitiPanel onSent={() => void list.refetch()} onClose={close} />
+    ) : shown?.kind === 'entry' && shown.writing ? (
+      <NewGraffitiPanel onSent={() => void list.refetch()} onBack={() => setShown({ ...shown, writing: false })} onClose={close} />
+    ) : entry ? (
+      <GraffitiPanel
+        key={`${entry.id}`}
+        entry={entry}
+        onNew={() => setShown({ kind: 'entry', id: entry.id, writing: true })}
+        onTransaction={setTxid}
+        onClose={close}
+      />
+    ) : undefined;
 
   return (
-    <Card className={cx('flex flex-col', className)}>
-      <div className="flex items-start gap-3 px-4 pt-[14px] pb-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="text-[16px] font-semibold">Graffiti Explorer</h2>
-          <p className="text-[13px] text-ink-2">Browse blockchain graffiti and OP_RETURN data</p>
-        </div>
-        <Button className="shrink-0" onClick={() => setWriting(true)}>
-          New Graffiti
-        </Button>
-      </div>
-      <div className="flex flex-col gap-2 px-4 pb-3">
-        {phone ? (
-          <>
-            {searchField}
-            <div className="flex items-center gap-2">
-              {fromField}
-              {toField}
-              {clearButton}
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-3">
-            {searchField}
-            {fromField}
-            {toField}
-            {clearButton}
-          </div>
-        )}
-        <InlineError>{list.error ? errorText(list.error) : null}</InlineError>
-      </div>
-      <DataTable
-        label="Graffiti"
-        columns={columns}
-        rows={list.data ?? []}
-        rowId={(o) => `${o.id}`}
-        empty={list.isPending ? 'Loading…' : 'No graffiti found'}
-        sort={sort}
-        onSort={(column) => setSort(nextGraffitiSort(sort, column as GraffitiColumn))}
-        fit
-        className="mx-2 min-h-[200px] pb-2"
-      />
-      {writing && <NewGraffitiDialog onClose={() => setWriting(false)} onSent={() => void list.refetch()} />}
+    <ToolPage
+      title="Graffiti"
+      search={{ query: searchText, onQuery: setSearchText, placeholder: 'Search by message or txid...' }}
+      filter={filter}
+      pills={pills}
+      actions={<RoundButton icon="plus" label="New Graffiti" onClick={() => setShown({ kind: 'new' })} />}
+      panel={panel}
+    >
+      {fromPicker.input}
+      {toPicker.input}
+      <ListCard
+        title="Graffiti"
+        error={list.error ? errorText(list.error) : null}
+        loading={list.isPending ? 'Reading the graffiti..' : null}
+        empty="No graffiti found"
+      >
+        {entries.map((e) => (
+          <GraffitiRow
+            key={`${e.id}`}
+            entry={e}
+            onClick={() => setShown(entry?.id === e.id ? null : { kind: 'entry', id: e.id, writing: false })}
+          />
+        ))}
+      </ListCard>
+      {txid && <TransactionDialog txid={txid} onClose={() => setTxid(null)} />}
+    </ToolPage>
+  );
+}
+
+/** The newest graffiti, for the home page. */
+export function GraffitiCard() {
+  const router = useAppRouter();
+  const list = useGraffiti('', '', '', defaultGraffitiSort);
+  const entries = list.data ?? [];
+  return (
+    <Card title="Graffiti" trailing={<Link label="See All ›" onClick={() => router.push(graffitiPath)} />}>
+      <CardError error={list.error ? errorText(list.error) : null} />
+      {list.isPending ? <SkeletonRows label="Reading the graffiti.." /> : entries.length === 0 && <Empty>No graffiti found</Empty>}
+      {entries.slice(0, 5).map((e) => (
+        <GraffitiRow key={`${e.id}`} entry={e} onClick={() => router.push(graffitiPath)} />
+      ))}
     </Card>
   );
 }
 
-/** The label or the picked day over a native date input, so an empty field shows its label on each browser. */
-function DateField({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  className,
+function GraffitiPanel({
+  entry,
+  onNew,
+  onTransaction,
+  onClose,
 }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  min?: string;
-  max?: string;
-  className?: string;
+  entry: OPReturn;
+  onNew: () => void;
+  onTransaction: (txid: string) => void;
+  onClose: () => void;
 }) {
+  const { coin } = useMoney();
+  const { copy, error, copied } = useCopy();
   return (
-    <div className={cx('relative flex h-10 items-center justify-between gap-2 rounded-control bg-sunken px-4 text-[14px]', className)}>
-      <span className={cx('truncate', value === '' && 'text-ink-2')}>{value === '' ? label : formatDay(dayStart(value))}</span>
-      <CalendarIcon size={16} className="shrink-0 text-ink-2" />
-      <input
-        aria-label={label}
-        type="date"
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => onChange(e.target.value)}
-        onClick={(e) => e.currentTarget.showPicker?.()}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-      />
-    </div>
+    <Panel title="Graffiti" onClose={onClose} footer={<Button label="New Graffiti" onClick={onNew} />}>
+      <p className="text-[22px] leading-[1.25] break-words whitespace-pre-wrap">{entry.message}</p>
+      <div className="h-2" />
+      <SumRow label="Date" value={entry.createTime ? formatTime(timestampDate(entry.createTime)) : '-'} />
+      <SumRow label="Block" value={entry.height ? groupThousands(entry.height) : 'In mempool'} />
+      {entry.feeSats !== 0n && <SumRow label="Fee" value={coin(entry.feeSats)} />}
+      <SumRow label="Transaction" value={<button type="button" onClick={() => copy(entry.txid)} className="hover:text-accent">{shortId(entry.txid)}</button>} />
+      <CardError error={error} />
+      <GroupTitle>Other Actions</GroupTitle>
+      <Row icon={copyIcon(copied === entry.message)} title={copyLabel(copied === entry.message, 'Copy Message')} onClick={() => copy(entry.message)} />
+      <Row icon="arrowRightLeft" title="Show Transaction" onClick={() => onTransaction(entry.txid)} />
+    </Panel>
   );
 }
 
-function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
+/** Writes a text and broadcasts it to the chain. */
+function NewGraffitiPanel({ onSent, onBack, onClose }: { onSent: () => void; onBack?: () => void; onClose: () => void }) {
   const wallet = useClient(WalletManagerService);
   const conf = useClient(BitcoinConfService);
   const notifyTx = useNotifyTx();
@@ -263,21 +261,21 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
     edits.current++;
     setMessage(value);
     setError(null);
+    setTxid(null);
   };
 
   const broadcast = async () => {
-    if (busy || message === '') {
-      return;
-    }
     const sentAt = edits.current;
     setBusy(true);
     setError(null);
     setTxid(null);
     try {
       const address = (await wallet.getNewAddress({ fresh: true })).address;
-      const res = await wallet.sendTransaction(
-        { destinations: { [address]: graffitiAmountSats }, opReturnHex: opReturnHex(message), feeRateSatPerVbyte: graffitiFeeRate },
-      );
+      const res = await wallet.sendTransaction({
+        destinations: { [address]: graffitiAmountSats },
+        opReturnHex: opReturnHex(message),
+        feeRateSatPerVbyte: graffitiFeeRate,
+      });
       setTxid(res.txid);
       notifyTx('Graffiti broadcast', res.txid, 'success');
       onSent();
@@ -292,36 +290,41 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
   };
 
   return (
-    <Dialog
+    <Panel
       title="New Graffiti"
-      subtitle="Write whatever you want and broadcast it to the blockchain"
       onClose={onClose}
-      onSubmit={() => void broadcast()}
+      onBack={onBack}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Broadcast" loading={busy} onClick={message === '' ? null : () => void broadcast()} />
+        </>
+      }
     >
-      <TextArea id="graffiti-message" label="Message" value={message} onChange={change} placeholder="Enter a message" rows={4} />
-      <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} disabled={message === ''} className="w-full">
-        Broadcast
-      </Button>
-      {txid && (
-        <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-          <span className="flex items-center gap-2">
-            <CheckCircleIcon size={16} className="text-positive" />
-            Graffiti broadcast
-          </span>
-          {current ? (
-            <a
-              href={explorerTxUrl(txid, current.network, current.explorerHost)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent underline"
-            >
-              View transaction
-            </a>
-          ) : null}
-          <span className="w-full break-all text-ink-2">{txid}</span>
+      <Field label="Message" value={message} onChange={change} placeholder="Enter a message" lines={4} />
+      {txid ? (
+        <div role="status">
+          <FactRow
+            icon="check"
+            title="Graffiti broadcast"
+            trailing={
+              current && (
+                <a
+                  href={explorerTxUrl(txid, current.network, current.explorerHost)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 py-1.5 text-[14px] font-medium whitespace-nowrap hover:text-accent"
+                >
+                  View Transaction
+                </a>
+              )
+            }
+          />
         </div>
+      ) : (
+        <Note>Write whatever you want and broadcast it to the blockchain</Note>
       )}
-    </Dialog>
+    </Panel>
   );
 }

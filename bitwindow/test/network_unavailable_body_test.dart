@@ -15,7 +15,7 @@ Widget _body() {
           child: NetworkUnavailableBody(
             heading: 'Unlock Sidechains with BIP300',
             intro: 'Sidechains are only available on Drivechain-enabled networks.',
-            sections: [('What are Sidechains?', 'Bitcoin-backed chains.')],
+            sections: [('What Are Sidechains?', 'Bitcoin-backed chains.')],
           ),
         ),
       ),
@@ -32,7 +32,7 @@ void main() {
 
     expect(tester.getRect(find.text('Unlock Sidechains with BIP300')).left, 0);
     expect(tester.widget<Text>(find.text('Unlock Sidechains with BIP300')).style!.fontSize, 16);
-    expect(tester.widget<Text>(find.text('What are Sidechains?')).style!.fontSize, 13);
+    expect(tester.widget<Text>(find.text('What Are Sidechains?')).style!.fontSize, 13);
   });
 
   testWidgets('the desktop keeps the 20 px inset, the 20 px heading and the 15 px subheads', (tester) async {
@@ -41,6 +41,6 @@ void main() {
 
     expect(tester.getRect(find.text('Unlock Sidechains with BIP300')).left, 20);
     expect(tester.widget<Text>(find.text('Unlock Sidechains with BIP300')).style!.fontSize, 20);
-    expect(tester.widget<Text>(find.text('What are Sidechains?')).style!.fontSize, 15);
+    expect(tester.widget<Text>(find.text('What Are Sidechains?')).style!.fontSize, 15);
   });
 }

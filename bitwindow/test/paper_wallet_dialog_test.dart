@@ -2,8 +2,8 @@ import 'package:bitwindow/dialogs/paper_check_dialog.dart';
 import 'package:bitwindow/dialogs/paper_wallet_dialog.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:get_it/get_it.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 import 'mocks/api_mock.dart';

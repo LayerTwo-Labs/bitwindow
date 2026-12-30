@@ -3,14 +3,17 @@ import 'dart:convert';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
-import 'package:sidechain_core/utils/bitcoin_address.dart' as bitcoin_address;
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
+import 'package:sidechain_core/utils/bitcoin_address.dart' as bitcoin_address;
+
+/// What pays the fee of a multisig spend.
+const String multisigFeeNote = 'The fee comes from change. If you spend the full balance, it comes from the payment.';
 
 class PSBTCoordinatorModal extends StatelessWidget {
   final MultisigGroup? group;
@@ -66,18 +69,22 @@ class PSBTCoordinatorModal extends StatelessWidget {
                   controller: viewModel.amountController,
                   error: viewModel.amountError,
                   suffixWidget: SailButton(
-                    label: 'MAX',
+                    label: 'Max',
                     variant: ButtonVariant.link,
                     onPressed: () async => viewModel.useMaxAmount(),
                     padding: EdgeInsets.zero,
                   ),
                 ),
-                SailText.secondary12(
-                  'The fee comes from change. If you spend the full balance, it comes from the payment.',
-                ),
+                SailText.secondary12(multisigFeeNote),
                 SailButton(
                   label: 'Create Transaction',
-                  onPressed: viewModel.canCreateTransaction ? () => viewModel.createTransaction(context) : null,
+                  onPressed: viewModel.canCreateTransaction
+                      ? () async {
+                          if (await viewModel.createTransaction() && context.mounted) {
+                            Navigator.of(context).pop(true);
+                          }
+                        }
+                      : null,
                   loading: viewModel.isCreating,
                   variant: ButtonVariant.primary,
                 ),
@@ -237,9 +244,10 @@ class CreateTransactionViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> createTransaction(BuildContext context) async {
+  /// Saves a draft that pays [destination]. False with [modalError] when it fails.
+  Future<bool> createTransaction() async {
     if (!canCreateTransaction) {
-      return;
+      return false;
     }
 
     try {
@@ -303,12 +311,10 @@ class CreateTransactionViewModel extends BaseViewModel {
       );
 
       await TransactionStorage.saveTransaction(transaction);
-
-      if (context.mounted) {
-        Navigator.of(context).pop(true);
-      }
+      return true;
     } catch (e) {
       _error = 'Failed to create transaction: $e';
+      return false;
     } finally {
       isCreating = false;
       notifyListeners();

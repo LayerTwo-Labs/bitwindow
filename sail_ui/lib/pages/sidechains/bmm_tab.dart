@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/widgets/modern/modern_bids.dart';
+import 'package:sail_ui/widgets/modern/modern_bmm.dart';
 import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
 import 'package:sidechain_core/utils/explorer_url.dart';
 
@@ -12,6 +14,13 @@ import 'package:sidechain_core/utils/explorer_url.dart';
 const String bidSourceInLightMode =
     'Light mode reads the rival bids from the enforcer, and raises up to the ceiling. '
     'It reads no mainchain mempool, so a bid the enforcer never saw stays hidden.';
+
+/// What the list of the bids of one block can leave out.
+String bidListNote({required bool light}) => light
+    ? 'Light mode reads the rival bids from the enforcer, not from a mainchain mempool. '
+          'A bid the enforcer never saw can exist and never appear here.'
+    : 'A losing bid never confirms and leaves the mempool, so this is every bid we saw '
+          'while the block was pending — not proof that it was all of them.';
 
 /// Reason bidding is unavailable, or null when it is allowed.
 ///
@@ -33,7 +42,7 @@ String? bidBlockedReasonFor(SyncProvider sync, {bool lightMode = false}) {
   if (lightMode) {
     return lightEnforcerBlockedReason(sync, enforcer);
   }
-  if (enforcer.isSynced) {
+  if (enforcer.atGoal) {
     return null;
   }
   return 'Enforcer is syncing — '
@@ -82,6 +91,7 @@ const String bidStateWaiting = 'Waiting for a miner';
 const String bidStateConnected = 'Connected';
 const String bidStateNotIncluded = 'Not included';
 const String bidStateSkipped = 'Skipped';
+const String bidStateFailed = 'Failed';
 
 /// One row of the historic bids table: our bid for a round, and its outcome.
 class HistoricBid {
@@ -104,6 +114,12 @@ class HistoricBid {
   });
 }
 
+/// True when a miner took [bid] of [round] but the sidechain did not connect its block.
+bool lostWin(bmmpb.Round round, bmmpb.Bid bid) =>
+    round.result == 'won' &&
+    const {'failed', 'missed'}.contains(bid.state) &&
+    (round.winnerTxid.isEmpty || round.winnerTxid == bid.txid);
+
 String historicBidState(String result) => switch (result) {
   'won' => bidStateConnected,
   'lost' => bidStateNotIncluded,
@@ -113,7 +129,7 @@ String historicBidState(String result) => switch (result) {
 
 SailStatusTone historicBidStateTone(String state) => switch (state) {
   bidStateConnected => SailStatusTone.success,
-  bidStateNotIncluded => SailStatusTone.error,
+  bidStateNotIncluded || bidStateFailed => SailStatusTone.error,
   bidStateWaiting => SailStatusTone.warning,
   _ => SailStatusTone.neutral,
 };
@@ -126,24 +142,31 @@ Color? historicBidStateColor(String state, SailColor colors) => switch (state) {
 
 /// Our bids on the rounds the chain already decided, newest first. A round we
 /// never bid on has no row, and the round in play stays in the current slot.
+/// [taken] names the bid that a miner took, or the last bid that went out, and a block that the sidechain refused as failed.
 List<HistoricBid> historicBids(
   bmmpb.Round? current,
-  List<bmmpb.Round> history,
-) {
+  List<bmmpb.Round> history, {
+  bool taken = false,
+}) {
   final rows = <HistoricBid>[];
   final seen = <String>{};
   if (current != null) {
     seen.add(current.prevMainHash);
   }
   for (final round in history) {
-    final bid = round.ourBids.lastOrNull;
+    // A miner can take a bid that a raise replaced.
+    final sent = round.ourBids.where((b) => taken && b.txid.isNotEmpty);
+    final bid =
+        sent.where((b) => b.txid == round.winnerTxid).firstOrNull ??
+        sent.where((b) => b.replacedByTxid.isEmpty).lastOrNull ??
+        round.ourBids.lastOrNull;
     if (bid == null || !seen.add(round.prevMainHash)) {
       continue;
     }
     rows.add(
       HistoricBid(
         prevMainHash: round.prevMainHash,
-        state: historicBidState(round.result),
+        state: taken && lostWin(round, bid) ? bidStateFailed : historicBidState(round.result),
         bidSats: bid.bidSats.toInt(),
         blockFeesSats: round.blockWorthSats.toInt(),
         profitSats: round.hasProfit ? round.profitSats.toInt() : null,
@@ -173,16 +196,28 @@ List<HistoricBid> historicBids(
 /// Names how many bids we placed on one block.
 String attemptCount(int count) => count == 1 ? '1 attempt' : '$count attempts';
 
-/// Opens the bids on the next block in a dialog.
-Future<void> showNextBlockBids(BuildContext context, BMMProvider provider) => widgetDialog(
-  context: context,
-  title: 'Next block',
-  maxWidth: 900,
-  child: ViewModelBuilder<BMMViewModel>.reactive(
-    viewModelBuilder: () => BMMViewModel(provider: provider),
-    builder: (context, viewModel, child) => _BidsOnNextBlock(viewModel: viewModel),
-  ),
-);
+/// Opens the bids on the next block, in a panel or in a dialog in the Classic look.
+Future<void> showNextBlockBids(BuildContext context, BMMProvider provider) => context.sailTheme.isClassic
+    ? widgetDialog(
+        context: context,
+        title: 'Next Block',
+        maxWidth: 900,
+        child: ViewModelBuilder<BMMViewModel>.reactive(
+          viewModelBuilder: () => BMMViewModel(provider: provider),
+          builder: (context, viewModel, child) => _BidsOnNextBlock(viewModel: viewModel),
+        ),
+      )
+    : ModernColumns.show(
+        context,
+        id: 'next_block_bids',
+        phonePage: true,
+        (context, close) => ViewModelBuilder<BMMViewModel>.reactive(
+          viewModelBuilder: () => BMMViewModel(provider: provider),
+          builder: (context, model, _) => ModernPanelStack(
+            home: (context) => ModernNextBids(model: model, close: close),
+          ),
+        ),
+      );
 
 String profitLabel(int? sats) {
   if (sats == null) {
@@ -214,6 +249,9 @@ class BMMTab extends StatelessWidget {
     return ViewModelBuilder.reactive(
       viewModelBuilder: () => BMMViewModel(provider: provider),
       builder: (context, viewModel, child) {
+        if (!context.sailTheme.isClassic) {
+          return ModernBmm(model: viewModel, note: note);
+        }
         if (SailStyleValues.phoneLayout(context)) {
           return SailCard(
             title: 'BMM',
@@ -357,7 +395,7 @@ class BmmControls extends StatelessWidget {
     // before it fell back has to be stoppable.
     final blocked = !viewModel.canBid;
     final toggle = SailButton(
-      label: viewModel.running ? 'Stop auto-bidding' : 'Start auto-bidding',
+      label: viewModel.running ? 'Stop Auto-Bidding' : 'Start Auto-Bidding',
       disabled: blocked && !viewModel.running,
       onPressed: () async => viewModel.running ? await viewModel.stopBidding() : await viewModel.startBidding(),
     );
@@ -370,7 +408,7 @@ class BmmControls extends StatelessWidget {
       ),
     );
     final minBid = _Field(
-      label: 'Min bid:',
+      label: 'Min Bid:',
       width: phone ? 130 : 140,
       child: SailTextField(
         controller: viewModel.minBidController,
@@ -379,7 +417,7 @@ class BmmControls extends StatelessWidget {
       ),
     );
     final maxBid = _Field(
-      label: 'Max bid:',
+      label: 'Max Bid:',
       width: phone ? 130 : 140,
       child: SailTextField(
         controller: viewModel.maxBidController,
@@ -407,7 +445,7 @@ class BmmControls extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: SailButton(
-              label: 'Bid manually',
+              label: 'Bid Manually',
               variant: ButtonVariant.secondary,
               disabled: blocked,
               onPressed: () async => _showManualBidDialog(context, viewModel),
@@ -439,7 +477,7 @@ class BmmControls extends StatelessWidget {
               items: () => [
                 SailMenuItem(
                   onSelected: blocked ? null : () => unawaited(_showManualBidDialog(context, viewModel)),
-                  child: SailText.primary13('Bid manually', color: blocked ? colors.textTertiary : null),
+                  child: SailText.primary13('Bid Manually', color: blocked ? colors.textTertiary : null),
                 ),
               ],
             ),
@@ -459,10 +497,10 @@ class BmmControls extends StatelessWidget {
 
     await widgetDialog(
       context: context,
-      title: 'Manual bid',
+      title: 'Manual Bid',
       maxWidth: 440,
       action: SailDialogAction(
-        label: 'Place bid',
+        label: 'Place Bid',
         onPressed: () async {
           final sats = int.tryParse(controller.text.trim());
           Navigator.of(dialogContext!).pop();
@@ -560,7 +598,7 @@ class BMMCurrentSlot extends StatelessWidget {
             SailRow(
               spacing: SailStyleValues.padding12,
               children: [
-                SailText.primary13('Current slot', bold: true),
+                SailText.primary13('Current Slot', bold: true),
                 SailBadge(viewModel.slotStatus, tone: viewModel.slotTone),
               ],
             ),
@@ -568,10 +606,10 @@ class BMMCurrentSlot extends StatelessWidget {
             SailStatList(
               panel: false,
               children: [
-                SailStatRow(title: 'Block worth', subtitle: '', value: viewModel.satsLabel(viewModel.blockWorthSats)),
-                SailStatRow(title: 'Your bid', subtitle: '', value: yourBid),
-                SailStatRow(title: 'Profit if won', subtitle: '', value: viewModel.satsLabel(viewModel.profitIfWon)),
-                SailStatRow(title: 'Sidechain block ready', subtitle: '', value: viewModel.currentCriticalHash),
+                SailStatRow(title: 'Block Worth', subtitle: '', value: viewModel.satsLabel(viewModel.blockWorthSats)),
+                SailStatRow(title: 'Your Bid', subtitle: '', value: yourBid),
+                SailStatRow(title: 'Profit If Won', subtitle: '', value: viewModel.satsLabel(viewModel.profitIfWon)),
+                SailStatRow(title: 'Sidechain Block Ready', subtitle: '', value: viewModel.currentCriticalHash),
               ],
             ),
           ],
@@ -590,7 +628,7 @@ class BMMCurrentSlot extends StatelessWidget {
               SailRow(
                 spacing: SailStyleValues.padding12,
                 children: [
-                  SailText.primary15('Current slot', bold: true),
+                  SailText.primary15('Current Slot', bold: true),
                   SailStatusPill(label: viewModel.slotStatus, tone: viewModel.slotStatusTone),
                 ],
               ),
@@ -605,10 +643,10 @@ class BMMCurrentSlot extends StatelessWidget {
             runSpacing: SailStyleValues.padding08,
             alignment: WrapAlignment.end,
             children: [
-              SailStat(label: 'Block worth', value: viewModel.satsLabel(viewModel.blockWorthSats)),
-              SailStat(label: 'Your bid', value: yourBid),
-              SailStat(label: 'Profit if won', value: viewModel.satsLabel(viewModel.profitIfWon)),
-              SailStat(label: 'Sidechain block ready', value: viewModel.currentCriticalHash),
+              SailStat(label: 'Block Worth', value: viewModel.satsLabel(viewModel.blockWorthSats)),
+              SailStat(label: 'Your Bid', value: yourBid),
+              SailStat(label: 'Profit If Won', value: viewModel.satsLabel(viewModel.profitIfWon)),
+              SailStat(label: 'Sidechain Block Ready', value: viewModel.currentCriticalHash),
             ],
           ),
         ),
@@ -762,9 +800,9 @@ class _BidsOnNextBlock extends StatelessWidget {
       headerBuilder: (context) => [
         SailTableHeaderCell(name: 'Bid (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
         SailTableHeaderCell(name: 'Bidder'),
-        SailTableHeaderCell(name: 'Sidechain block (h*)'),
-        SailTableHeaderCell(name: 'Prev mainchain block'),
-        SailTableHeaderCell(name: 'Mainchain txid'),
+        SailTableHeaderCell(name: 'Sidechain Block (h*)'),
+        SailTableHeaderCell(name: 'Prev Mainchain Block'),
+        SailTableHeaderCell(name: 'Mainchain TXID'),
         SailTableHeaderCell(name: 'Status'),
       ],
       rowBuilder: (context, row, selected) {
@@ -801,9 +839,9 @@ class _BidsOnNextBlock extends StatelessWidget {
           : (rowId) {
               final bid = bids.firstWhere((b) => b.txid == rowId, orElse: () => bmmpb.Bid());
               return [
-                if (bid.txid.isNotEmpty) _explorerItem('View on explorer', viewModel.txUrl(bid.txid)),
+                if (bid.txid.isNotEmpty) _explorerItem('View on Explorer', viewModel.txUrl(bid.txid)),
                 if (bid.replacedByTxid.isNotEmpty)
-                  _explorerItem('View replacement on explorer', viewModel.txUrl(bid.replacedByTxid)),
+                  _explorerItem('View Replacement on Explorer', viewModel.txUrl(bid.replacedByTxid)),
               ];
             },
       rowHasMenu: phone ? null : (rowId) => !rowId.startsWith('bid-'),
@@ -814,7 +852,7 @@ class _BidsOnNextBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHead(
-          title: 'Bids on next block',
+          title: 'Bids on Next Block',
           subtitle:
               'Every bid for slot ${viewModel.slot} in the mainchain mempool, highest first. '
               'Updates as bids arrive.',
@@ -882,9 +920,9 @@ class _HistoricBids extends StatelessWidget {
       headerBackgroundColor: phone ? colors.backgroundSecondary : null,
       // The columns of the Qt wallet's attempts table.
       headerBuilder: (context) => [
-        SailTableHeaderCell(name: 'Mainchain txid'),
-        SailTableHeaderCell(name: 'Mainchain block'),
-        SailTableHeaderCell(name: 'Block fees (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
+        SailTableHeaderCell(name: 'Mainchain TXID'),
+        SailTableHeaderCell(name: 'Mainchain Block'),
+        SailTableHeaderCell(name: 'Block Fees (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
         SailTableHeaderCell(name: 'Bid (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
         SailTableHeaderCell(name: 'Profit (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
         SailTableHeaderCell(name: 'State'),
@@ -942,12 +980,12 @@ class _HistoricBids extends StatelessWidget {
         return [
           SailMenuItem(
             onSelected: () => viewModel.showAllBids(context, rowId),
-            child: SailText.primary12('See all bids for block'),
+            child: SailText.primary12('See All Bids for Block'),
           ),
           if (!phone && bid != null && bid.txid.isNotEmpty)
-            _explorerItem('View on explorer', viewModel.txUrl(bid.txid)),
+            _explorerItem('View on Explorer', viewModel.txUrl(bid.txid)),
           if (!phone && bid != null && bid.mainchainBlock.isNotEmpty)
-            _explorerItem('View block on explorer', viewModel.blockUrl(bid.mainchainBlock)),
+            _explorerItem('View Block on Explorer', viewModel.blockUrl(bid.mainchainBlock)),
         ];
       },
       onDoubleTap: (rowId) => viewModel.showAllBids(context, rowId),
@@ -958,7 +996,7 @@ class _HistoricBids extends StatelessWidget {
       clear = null;
     } else if (phone) {
       clear = SailButton(
-        label: 'Clear history',
+        label: 'Clear History',
         variant: ButtonVariant.secondary,
         small: true,
         onPressed: () async => viewModel.bmmProvider.clearHistory(),
@@ -968,7 +1006,7 @@ class _HistoricBids extends StatelessWidget {
         items: () => [
           SailMenuItem(
             onSelected: () => unawaited(viewModel.bmmProvider.clearHistory()),
-            child: SailText.primary13('Clear history'),
+            child: SailText.primary13('Clear History'),
           ),
         ],
       );
@@ -979,7 +1017,7 @@ class _HistoricBids extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHead(
-          title: 'Historic bids',
+          title: 'Historic Bids',
           subtitle: 'What your bids came to. A bid only costs anything once a miner takes it.',
           action: clear,
         ),
@@ -1082,7 +1120,7 @@ class BMMViewModel extends BaseViewModel {
   String get slotHint {
     final live = bmmProvider.liveBid;
     if (!running && live == null) {
-      return bidBlockedReason ?? 'Press Start auto-bidding to bid for the next block';
+      return bidBlockedReason ?? 'Press Start Auto-Bidding to bid for the next block';
     }
     if (live == null) {
       return '';
@@ -1133,7 +1171,7 @@ class BMMViewModel extends BaseViewModel {
   /// The block that decided the round, by height when the enforcer gave us one.
   String blockLabel(bmmpb.Round round) {
     if (round.includedInHeight > 0) {
-      return round.includedInHeight.toString();
+      return formatWithThousandSpacers(round.includedInHeight);
     }
     return shortenHash(round.includedInBlock);
   }
@@ -1195,7 +1233,7 @@ class BMMViewModel extends BaseViewModel {
 
     await widgetDialog(
       context: context,
-      title: 'Bids for mainchain block ${blockLabel(round)}',
+      title: 'Bids for Mainchain Block ${blockLabel(round)}',
       maxWidth: phone ? 740 : 900,
       child: Builder(
         builder: (context) {
@@ -1206,11 +1244,7 @@ class BMMViewModel extends BaseViewModel {
             mainAxisSize: MainAxisSize.min,
             children: [
               SailText.secondary13(
-                isLight
-                    ? 'Light mode reads the rival bids from the enforcer, not from a mainchain mempool. '
-                          'A bid the enforcer never saw can exist and never appear here.'
-                    : 'A losing bid never confirms and leaves the mempool, so this is every bid we saw '
-                          'while the block was pending — not proof that it was all of them.',
+                bidListNote(light: isLight),
               ),
               Container(
                 width: double.infinity,
@@ -1224,8 +1258,8 @@ class BMMViewModel extends BaseViewModel {
                   headerBuilder: (context) => [
                     SailTableHeaderCell(name: 'Bid (sats)', alignment: Alignment.centerRight),
                     SailTableHeaderCell(name: 'Bidder'),
-                    SailTableHeaderCell(name: 'Sidechain block (h*)'),
-                    SailTableHeaderCell(name: 'Mainchain txid'),
+                    SailTableHeaderCell(name: 'Sidechain Block (h*)'),
+                    SailTableHeaderCell(name: 'Mainchain TXID'),
                     SailTableHeaderCell(name: 'Outcome'),
                   ],
                   rowBuilder: (context, row, selected) {

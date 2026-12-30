@@ -50,7 +50,7 @@ class LaunchArgs {
   /// The registry key of the chain this process shows as an app of its own. Null in BitWindow.
   final String? chain;
 
-  /// What the chain app shows: the chain, and an optional tab and page.
+  /// What the chain app shows: the chain, and an optional tab and page. With [show], what that page shows.
   final Map<String, dynamic>? open;
 
   /// The page of BitWindow to show.
@@ -95,8 +95,11 @@ List<String> chainAppArgs(Map<String, dynamic> request, Directory appDir) {
   return ['$_chainFlag$chain', '$_openFlag${jsonEncode(request)}', '$_logFlag${chainLogFile(appDir, chain).path}'];
 }
 
-/// The command line that shows the Sidechains tab of BitWindow.
-const showSidechainsArgs = ['$_showFlag$showSidechainsPage'];
+/// The command line that shows the Sidechains tab of BitWindow, at what [open] asks for.
+List<String> showSidechainsArgs([Map<String, dynamic>? open]) => [
+  '$_showFlag$showSidechainsPage',
+  if (open != null) '$_openFlag${jsonEncode(open)}',
+];
 
 /// The output of the chain app of [chain].
 File chainLogFile(Directory appDir, String chain) => File(p.join(appDir.path, 'chains', '$chain.log'));

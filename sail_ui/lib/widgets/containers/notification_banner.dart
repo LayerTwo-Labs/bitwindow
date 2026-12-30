@@ -106,14 +106,16 @@ class _NotificationBannerState extends State<NotificationBanner> {
         if (!mounted) {
           return;
         }
-        final confirmed = await showThemedDialog<bool>(
-          context: context,
-          builder: (context) => SailAlertCard(
-            title: item.title,
-            subtitle: item.content,
-            onConfirm: () async => Navigator.of(context).pop(true),
-          ),
-        );
+        final confirmed = context.sailTheme.isClassic
+            ? await showThemedDialog<bool>(
+                context: context,
+                builder: (context) => SailAlertCard(
+                  title: item.title,
+                  subtitle: item.content,
+                  onConfirm: () async => Navigator.of(context).pop(true),
+                ),
+              )
+            : await confirmInPanel(context, title: item.title, text: item.content, action: 'Confirm');
         if (confirmed == true && mounted) {
           await _runAction(context, provider, item);
         }

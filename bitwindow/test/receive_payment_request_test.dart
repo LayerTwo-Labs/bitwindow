@@ -1,5 +1,3 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-
 import 'dart:math';
 
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
@@ -14,6 +12,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 import 'test_utils.dart';
 
@@ -199,7 +198,7 @@ void main() {
     await _pumpReceiveTab(tester);
 
     expect(_qrData(tester), _first);
-    expect(find.text('Payment request'), findsNothing);
+    expect(find.text('Payment Request'), findsNothing);
   });
 
   testWidgets('the QR code and the copy field hold the amount, the label and the message', (tester) async {
@@ -211,9 +210,9 @@ void main() {
 
     const request = 'bitcoin:$_first?amount=0.25&label=Invoice%2042&message=Thanks%20for%20the%20coffee';
     expect(_qrData(tester), request);
-    expect(find.text('Payment request'), findsOneWidget);
+    expect(find.text('Payment Request'), findsOneWidget);
     expect(
-      tester.widget<CopyButton>(find.descendant(of: _field('Payment request'), matching: find.byType(CopyButton))).text,
+      tester.widget<CopyButton>(find.descendant(of: _field('Payment Request'), matching: find.byType(CopyButton))).text,
       request,
     );
   });
@@ -272,7 +271,7 @@ void main() {
 
     expect(find.text('Enter an amount above zero, or leave the field empty'), findsOneWidget);
     expect(_qrData(tester), _first);
-    expect(find.text('Payment request'), findsNothing);
+    expect(find.text('Payment Request'), findsNothing);
   });
 
   testWidgets('an amount above 21 million shows a field error', (tester) async {
@@ -291,7 +290,7 @@ void main() {
 
     expect(find.text('The label and the message are too long for a payment request'), findsOneWidget);
     expect(_qrData(tester), _first);
-    expect(find.text('Payment request'), findsNothing);
+    expect(find.text('Payment Request'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await _enter(tester, 'Message', 'Invoice 42');
@@ -301,7 +300,7 @@ void main() {
   testWidgets('New address asks the wallet for the next address', (tester) async {
     await _pumpReceiveTab(tester);
 
-    await tester.tap(find.widgetWithText(SailButton, 'New address'));
+    await tester.tap(find.widgetWithText(SailButton, 'New Address'));
     await tester.pump();
 
     expect(_transactions.issues, 1);

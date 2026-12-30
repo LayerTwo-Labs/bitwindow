@@ -1,6 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { DecodeTransactionResponse } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { formatCoin } from '@/lib/format';
 import type { Ticker } from '@/lib/ticker';
 
 const psbtMagic = [0x70, 0x73, 0x62, 0x74, 0xff];
@@ -44,8 +43,6 @@ export function psbtFileText(bytes: Uint8Array): string {
   return startsWithMagic(bytes) ? bytesToBase64(bytes) : new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim();
 }
 
-export type ReviewRow = { label: string; value: string };
-
 function isCoinbase(decoded: DecodeTransactionResponse): boolean {
   return decoded.inputs.some((input) => input.isCoinbase);
 }
@@ -59,23 +56,6 @@ export function feeRateText(decoded: DecodeTransactionResponse, ticker: Ticker):
     return 'Unknown';
   }
   return `${decoded.feeRateSatVb.toFixed(2)} ${ticker.subunitSingular}/vB`;
-}
-
-/** What a PSBT pays, where its change goes, and what it costs. */
-export function reviewRows(decoded: DecodeTransactionResponse, ticker: Ticker): ReviewRow[] {
-  const output = (sats: bigint, address: string) =>
-    `${formatCoin(sats, ticker.symbol)} to ${address === '' ? 'an unknown script' : address}`;
-  return [
-    ...decoded.outputs
-      .filter((o) => !o.isChange)
-      .map((o) => ({ label: 'Pays', value: output(o.valueSats, o.address) })),
-    ...decoded.outputs
-      .filter((o) => o.isChange)
-      .map((o) => ({ label: 'Change', value: output(o.valueSats, o.address) })),
-    { label: 'Fee', value: decoded.hasFee ? formatCoin(decoded.feeSats, ticker.symbol) : 'Unknown' },
-    { label: 'Fee rate', value: feeRateText(decoded, ticker) },
-    { label: 'Signed inputs', value: `${decoded.signedInputs} of ${decoded.inputs.length}` },
-  ];
 }
 
 /** Runs one PSBT step. An invalid argument becomes the refused text. */

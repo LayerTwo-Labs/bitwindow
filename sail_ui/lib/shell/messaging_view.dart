@@ -48,7 +48,46 @@ class _MessagingViewState extends State<MessagingView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => context.sailTheme.isClassic ? _classic(context) : _modern();
+
+  Widget _modern() => QtPage(
+    child: ModernToolPage(
+      title: 'Messaging',
+      children: (context) => [
+        _ModernMessageCard(
+          title: 'Encrypt',
+          noun: widget.noun,
+          receiver: encryptPubkeyController,
+          known: _hasEncryptMatch,
+          message: encryptMessageController,
+          messageLabel: 'Message',
+          messageHint: 'Enter a message to encrypt',
+          loading: encryptLoading,
+          error: encryptError,
+          result: encryptResult,
+          resultLabel: 'Ciphertext Message (Hex)',
+          onRun: handleEncrypt,
+        ),
+        _ModernMessageCard(
+          title: 'Decrypt',
+          noun: widget.noun,
+          receiver: decryptPubkeyController,
+          known: _hasDecryptMatch,
+          message: decryptMessageController,
+          messageLabel: 'Ciphertext Message (Hex)',
+          messageHint: 'Paste a message',
+          secondary: true,
+          loading: decryptLoading,
+          error: decryptError,
+          result: decryptResult,
+          resultLabel: 'Message',
+          onRun: handleDecrypt,
+        ),
+      ],
+    ),
+  );
+
+  Widget _classic(BuildContext context) {
     final encryptCard = SailCard(
       title: 'Encrypt',
       subtitle: 'Encrypt a message for a ${widget.noun} or pubkey',
@@ -64,18 +103,14 @@ class _MessagingViewState extends State<MessagingView> {
           ),
           const SizedBox(height: SailStyleValues.padding12),
           SailTextField(
-            label: 'Plaintext message:',
+            label: 'Plaintext Message:',
             hintText: 'Enter a message to encrypt',
             controller: encryptMessageController,
             minLines: 1,
             maxLines: 6,
           ),
           const SizedBox(height: SailStyleValues.padding12),
-          SailButton(
-            label: 'Encrypt',
-            onPressed: handleEncrypt,
-            loading: encryptLoading,
-          ),
+          SailButton(label: 'Encrypt', onPressed: handleEncrypt, loading: encryptLoading),
           if (encryptResult != null) ...[
             const SizedBox(height: SailStyleValues.padding12),
             _ResultBox(text: encryptResult!),
@@ -98,18 +133,14 @@ class _MessagingViewState extends State<MessagingView> {
           ),
           const SizedBox(height: SailStyleValues.padding12),
           SailTextField(
-            label: 'Ciphertext message (hex):',
+            label: 'Ciphertext Message (Hex):',
             hintText: 'Enter a ciphertext message',
             controller: decryptMessageController,
             minLines: 1,
             maxLines: 6,
           ),
           const SizedBox(height: SailStyleValues.padding12),
-          SailButton(
-            label: 'Decrypt',
-            onPressed: handleDecrypt,
-            loading: decryptLoading,
-          ),
+          SailButton(label: 'Decrypt', onPressed: handleDecrypt, loading: decryptLoading),
           if (decryptResult != null) ...[
             const SizedBox(height: SailStyleValues.padding12),
             _ResultBox(text: decryptResult!),
@@ -158,10 +189,7 @@ class _MessagingViewState extends State<MessagingView> {
         return;
       }
 
-      final ciphertext = await widget.encrypt(
-        msg: encryptMessageController.text.trim(),
-        encryptionPubkey: resolvedKey,
-      );
+      final ciphertext = await widget.encrypt(msg: encryptMessageController.text.trim(), encryptionPubkey: resolvedKey);
       setState(() => encryptResult = ciphertext);
     } catch (e) {
       setState(() => encryptError = e.toString());
@@ -228,4 +256,77 @@ class _ResultBox extends StatelessWidget {
       child: SailText.primary12(text, monospace: true, overflow: TextOverflow.visible),
     );
   }
+}
+
+/// The form that encrypts or decrypts one message, with its result.
+class _ModernMessageCard extends StatelessWidget {
+  final String title;
+  final String noun;
+  final TextEditingController receiver;
+
+  /// The chain has a key for the text of [receiver].
+  final bool known;
+  final TextEditingController message;
+  final String messageLabel;
+  final String messageHint;
+  final bool secondary;
+  final bool loading;
+  final String? error;
+  final String? result;
+  final String resultLabel;
+  final Future<void> Function() onRun;
+
+  const _ModernMessageCard({
+    required this.title,
+    required this.noun,
+    required this.receiver,
+    required this.known,
+    required this.message,
+    required this.messageLabel,
+    required this.messageHint,
+    this.secondary = false,
+    required this.loading,
+    required this.error,
+    required this.result,
+    required this.resultLabel,
+    required this.onRun,
+  });
+
+  @override
+  Widget build(BuildContext context) => ModernCard(
+    title: title,
+    child: ModernFields(
+      children: [
+        ModernField(
+          controller: receiver,
+          label: '$noun or Pubkey',
+          hint: '$noun or pubkey (Bech32m)',
+          trailing: SizedBox.square(
+            key: ValueKey('${known ? 'known' : 'unknown'}_$title'),
+            dimension: 20,
+            child: known ? SailSVG.fromAsset(SailSVGAsset.check, color: context.sailTheme.colors.success) : null,
+          ),
+        ),
+        ModernField(controller: message, label: messageLabel, hint: messageHint, lines: 3),
+        if (error case final error?) ModernFormError(error),
+        ModernButton(title, secondary: secondary, loading: loading, onPressed: onRun),
+        if (result case final result?)
+          ModernLabelled(
+            label: resultLabel,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Expanded(child: ModernText(result, maxLines: 100)),
+                ModernFieldButton(
+                  icon: SailSVGAsset.copy,
+                  tooltip: 'Copy',
+                  onTap: () => copyValue(context, resultLabel, result),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }

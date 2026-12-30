@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
-import 'package:fixnum/fixnum.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
@@ -315,7 +315,7 @@ void main() {
       LastActivityStats(
         stats: stats,
         now: () => now,
-        builder: (age) => SailStat(label: 'Last activity', value: age),
+        builder: (age) => SailStat(label: 'Last Activity', value: age),
       ),
     );
     expect(find.text('59s ago'), findsOneWidget);

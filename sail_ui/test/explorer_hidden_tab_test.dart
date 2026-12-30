@@ -15,6 +15,9 @@ class _Explorer extends Fake implements OrchestratorExplorerRPC {
     overviews++;
     return pb.GetOverviewResponse();
   }
+
+  @override
+  Future<pb.Transaction> getTransaction(String chain, String txid) async => pb.Transaction(txid: txid);
 }
 
 class _Store implements KeyValueStore {
@@ -98,6 +101,25 @@ void main() {
     await tester.pump();
     expect(explorer.overviews, 3);
 
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a deposit that another page asks for shows its amount', (tester) async {
+    explorerTransaction.value = (txid: 'd' * 64, sats: 75000000, address: '');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => SailTheme(
+          data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+          child: child!,
+        ),
+        home: const Scaffold(body: ChainExplorerTab()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Total Value'), findsNothing);
+    expect(find.text('Sidechain Address'), findsNothing, reason: 'the request has no address');
+    expect(find.textContaining('0.7500'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
   });
 }

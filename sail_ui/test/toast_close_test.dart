@@ -46,7 +46,7 @@ void main() {
         .map((c) => c.decoration)
         .whereType<BoxDecoration>()
         .first;
-    expect(card.borderRadius, const BorderRadius.all(Radius.circular(6)));
+    expect(card.borderRadius, const BorderRadius.all(Radius.circular(12)));
 
     await tester.tap(find.text(String.fromCharCode(0x00D7)));
     await tester.pumpAndSettle();

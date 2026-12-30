@@ -38,14 +38,22 @@ WalletTransaction l1Tx(
   return tx;
 }
 
-CoreTransaction sideTx(String txid, int sats, {int confirmations = 6, DateTime? time, double fee = 0}) {
+CoreTransaction sideTx(
+  String txid,
+  int sats, {
+  int confirmations = 6,
+  DateTime? time,
+  double fee = 0,
+  int vout = 0,
+  String? category,
+}) {
   final when = time ?? DateTime(2026, 11, 1, 14, 2);
   return CoreTransaction(
     address: '',
-    category: sats < 0 ? 'send' : 'receive',
+    category: category ?? (sats < 0 ? 'send' : 'receive'),
     amount: sats.toDouble(),
     label: '',
-    vout: 0,
+    vout: vout,
     fee: fee,
     confirmations: confirmations,
     trusted: confirmations > 0,

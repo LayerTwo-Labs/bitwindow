@@ -171,8 +171,8 @@ Future<void> _pump(
   await tester.binding.setSurfaceSize(const Size(1416, 860));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final theme = dark
-      ? SailThemeData.darkTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2)
-      : SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2);
+      ? SailThemeData.darkTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.classic)
+      : SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.classic);
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => SailTheme(data: theme, child: child!),
@@ -240,7 +240,7 @@ void main() {
     expect(find.text('Treasury'), findsOneWidget);
     expect(
       _top(tester, 'Search a block height, a block hash, a transaction or an address'),
-      lessThan(_top(tester, 'Recent transactions')),
+      lessThan(_top(tester, 'Recent Transactions')),
     );
     expect(find.byType(ExplorerBroadcastButton), findsNothing);
     await _capture(tester, 'chain');
@@ -250,9 +250,9 @@ void main() {
     await _pump(tester);
 
     expect(find.text('Treasury'), findsOneWidget);
-    expect(find.text('Pending withdrawals'), findsOneWidget);
-    expect(_left(tester, 'Treasury'), greaterThan(_left(tester, 'Recent transactions') + 900));
-    expect(_top(tester, 'Treasury'), lessThan(_top(tester, 'Pending withdrawals')));
+    expect(find.text('Pending Withdrawals'), findsOneWidget);
+    expect(_left(tester, 'Treasury'), greaterThan(_left(tester, 'Recent Transactions') + 900));
+    expect(_top(tester, 'Treasury'), lessThan(_top(tester, 'Pending Withdrawals')));
     expect(find.text('Deposits'), findsNothing);
   });
 
@@ -275,8 +275,8 @@ void main() {
 
     expect(find.byType(SailSidePanel), findsOneWidget);
     expect(find.text('Transaction'), findsWidgets);
-    expect(find.text('Total value'), findsWidgets);
-    expect(find.text('Inputs and outputs'), findsOneWidget);
+    expect(find.text('Total Value'), findsWidgets);
+    expect(find.text('Inputs and Outputs'), findsOneWidget);
     expect(find.text('Treasury'), findsNothing);
     await _capture(tester, 'transaction');
 
@@ -304,7 +304,7 @@ void main() {
         'Amount',
         _deposit,
         'Block 1284',
-        'Sidechain address',
+        'Sidechain Address',
         '3sCuYDsm…hq9YbGr2',
         '1284',
       ]) {
@@ -370,11 +370,11 @@ void main() {
     await _pump(tester);
     await tester.tap(find.text('9a10c73e…6f04471b'));
     await tester.pumpAndSettle();
-    expect(inPanel(find.text('Not found')), findsWidgets);
+    expect(inPanel(find.text('Not Found')), findsWidgets);
 
     await tester.tap(find.text('fb456612…9c0d1a77'));
     await tester.pumpAndSettle();
-    expect(inPanel(find.text('Not found')), findsNothing);
+    expect(inPanel(find.text('Not Found')), findsNothing);
     expect(inPanel(find.text('View on mempool.space')), findsOneWidget);
   });
 
@@ -387,7 +387,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SailSidePanel), findsOneWidget);
-    expect(find.text('Not found'), findsNWidgets(2));
+    expect(find.text('Not Found'), findsOneWidget);
+    expect(find.text('Not found'), findsOneWidget);
     expect(find.textContaining('9f2c41e0 not found'), findsOneWidget);
     await _capture(tester, 'not-found');
   });
@@ -396,9 +397,9 @@ void main() {
     await _pump(tester, page: const WithdrawalExplorerPage());
 
     expect(find.text('Bundle Explorer'), findsOneWidget);
-    expect(find.text('Withdrawals bundled'), findsOneWidget);
-    expect(find.text('Total withdrawal amount'), findsOneWidget);
-    expect(find.text('Recent transactions'), findsNothing);
+    expect(find.text('Withdrawals Bundled'), findsOneWidget);
+    expect(find.text('Total Withdrawal Amount'), findsOneWidget);
+    expect(find.text('Recent Transactions'), findsNothing);
     await _capture(tester, 'withdrawals');
   });
 

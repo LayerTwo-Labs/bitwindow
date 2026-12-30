@@ -1,5 +1,6 @@
 import { hmacSha256, hmacSha512, ripemd160, sha512 } from '@/lib/hashes';
-import { sha256, toHex } from '@/lib/sha256';
+import { sha256 } from '@/lib/sha256';
+import { toHex } from '@/lib/wallet/bytes';
 
 
 

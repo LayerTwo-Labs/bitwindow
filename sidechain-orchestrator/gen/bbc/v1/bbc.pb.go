@@ -1013,6 +1013,8 @@ type Transaction struct {
 	Time          int64                  `protobuf:"varint,4,opt,name=time,proto3" json:"time,omitempty"`
 	Address       string                 `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
 	Category      string                 `protobuf:"bytes,6,opt,name=category,proto3" json:"category,omitempty"`
+	// The fee of the transaction when this wallet sent it, else 0.
+	FeeSats       int64 `protobuf:"varint,7,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1087,6 +1089,13 @@ func (x *Transaction) GetCategory() string {
 		return x.Category
 	}
 	return ""
+}
+
+func (x *Transaction) GetFeeSats() int64 {
+	if x != nil {
+		return x.FeeSats
+	}
+	return 0
 }
 
 type ListTransactionsResponse struct {
@@ -1275,7 +1284,7 @@ const file_bbc_v1_bbc_proto_rawDesc = "" +
 	"\x11ListUtxosResponse\x12\"\n" +
 	"\x05utxos\x18\x01 \x03(\v2\f.bbc.v1.UtxoR\x05utxos\"/\n" +
 	"\x17ListTransactionsRequest\x12\x14\n" +
-	"\x05count\x18\x01 \x01(\x03R\x05count\"\xb2\x01\n" +
+	"\x05count\x18\x01 \x01(\x03R\x05count\"\xcd\x01\n" +
 	"\vTransaction\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x03R\n" +
@@ -1283,7 +1292,8 @@ const file_bbc_v1_bbc_proto_rawDesc = "" +
 	"\rconfirmations\x18\x03 \x01(\x03R\rconfirmations\x12\x12\n" +
 	"\x04time\x18\x04 \x01(\x03R\x04time\x12\x18\n" +
 	"\aaddress\x18\x05 \x01(\tR\aaddress\x12\x1a\n" +
-	"\bcategory\x18\x06 \x01(\tR\bcategory\"S\n" +
+	"\bcategory\x18\x06 \x01(\tR\bcategory\x12\x19\n" +
+	"\bfee_sats\x18\a \x01(\x03R\afeeSats\"S\n" +
 	"\x18ListTransactionsResponse\x127\n" +
 	"\ftransactions\x18\x01 \x03(\v2\x13.bbc.v1.TransactionR\ftransactions\"\r\n" +
 	"\vStopRequest\"\x0e\n" +

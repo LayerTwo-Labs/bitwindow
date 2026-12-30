@@ -37,7 +37,7 @@ Future<void> _open(
 }
 
 Widget _dialog(BuildContext context) => SailDialog(
-  title: 'Edit wallet',
+  title: 'Edit Wallet',
   child: SailCard(title: 'Inner', child: const SizedBox(height: 40)),
 );
 
@@ -73,7 +73,7 @@ void main() {
       await _open(tester, _dialog);
 
       expect(tester.takeException(), isNull);
-      final card = tester.getRect(find.widgetWithText(SailCard, 'Edit wallet').first);
+      final card = tester.getRect(find.widgetWithText(SailCard, 'Edit Wallet').first);
       expect(card.bottom, _screen.height);
       expect(card.left, 0);
       expect(card.width, _screen.width);
@@ -82,7 +82,7 @@ void main() {
     testWidgets('the sheet card has round top corners only, and the inner card keeps its corners', (tester) async {
       await _open(tester, _dialog);
 
-      final outer = _clip(tester, 'Edit wallet');
+      final outer = _clip(tester, 'Edit Wallet');
       expect(outer.topLeft, isNot(Radius.zero));
       expect(outer.bottomLeft, Radius.zero);
       expect(outer.bottomRight, Radius.zero);
@@ -94,10 +94,35 @@ void main() {
     testWidgets('the sheet keeps its content above the home indicator', (tester) async {
       await _open(tester, _dialog, padding: const EdgeInsets.only(top: 40, bottom: 34));
 
-      final card = tester.getRect(find.widgetWithText(SailCard, 'Edit wallet').first);
+      final card = tester.getRect(find.widgetWithText(SailCard, 'Edit Wallet').first);
       final inner = tester.getRect(find.widgetWithText(SailCard, 'Inner').first);
       expect(card.bottom, _screen.height);
       expect(card.bottom - inner.bottom, greaterThanOrEqualTo(34 + 16));
+    });
+
+    testWidgets('a drag that only goes back in the sheet puts the sheet at its place', (tester) async {
+      final inner = ValueNotifier(true);
+      addTearDown(inner.dispose);
+      await _open(
+        tester,
+        (context) => ValueListenableBuilder(
+          valueListenable: inner,
+          builder: (context, open, _) => PopScope(
+            canPop: !open,
+            onPopInvokedWithResult: (popped, _) => inner.value = popped && open,
+            child: _dialog(context),
+          ),
+        ),
+      );
+      final card = find.widgetWithText(SailCard, 'Edit Wallet').first;
+      await tester.drag(card, const Offset(0, 150));
+      await tester.pumpAndSettle();
+      expect(inner.value, isFalse);
+      expect(tester.getRect(card).bottom, _screen.height);
+
+      await tester.drag(card, const Offset(0, 150));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Wallet'), findsNothing);
     });
 
     testWidgets('a tap on the barrier closes the sheet', (tester) async {
@@ -105,7 +130,7 @@ void main() {
 
       await tester.tapAt(const Offset(200, 20));
       await tester.pumpAndSettle();
-      expect(find.text('Edit wallet'), findsNothing);
+      expect(find.text('Edit Wallet'), findsNothing);
     });
   });
 
@@ -113,10 +138,10 @@ void main() {
     SailStyleValues.phoneLayoutOverride = false;
     await _open(tester, _dialog);
 
-    final card = tester.getRect(find.widgetWithText(SailCard, 'Edit wallet').first);
+    final card = tester.getRect(find.widgetWithText(SailCard, 'Edit Wallet').first);
     expect(card.bottom, lessThan(_screen.height - 20));
     expect(card.center.dy, closeTo(_screen.height / 2, 1));
-    expect(_clip(tester, 'Edit wallet').bottomLeft, isNot(Radius.zero));
+    expect(_clip(tester, 'Edit Wallet').bottomLeft, isNot(Radius.zero));
   });
 
   group('a plain dialog', () {
@@ -186,26 +211,26 @@ void main() {
     testWidgets('a long drag down closes the sheet', (tester) async {
       await _open(tester, _dialog);
 
-      await tester.drag(find.text('Edit wallet'), const Offset(0, 200));
+      await tester.drag(find.text('Edit Wallet'), const Offset(0, 200));
       await tester.pumpAndSettle();
-      expect(find.text('Edit wallet'), findsNothing);
+      expect(find.text('Edit Wallet'), findsNothing);
     });
 
     testWidgets('a short drag down puts the sheet back at the bottom edge', (tester) async {
       await _open(tester, _dialog);
 
-      await tester.timedDrag(find.text('Edit wallet'), const Offset(0, 40), const Duration(seconds: 1));
+      await tester.timedDrag(find.text('Edit Wallet'), const Offset(0, 40), const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(find.text('Edit wallet'), findsOneWidget);
-      expect(tester.getRect(find.widgetWithText(SailCard, 'Edit wallet').first).bottom, _screen.height);
+      expect(find.text('Edit Wallet'), findsOneWidget);
+      expect(tester.getRect(find.widgetWithText(SailCard, 'Edit Wallet').first).bottom, _screen.height);
     });
 
     testWidgets('a sheet that the barrier does not close does not close on a drag', (tester) async {
       await _open(tester, _dialog, dismissible: false);
 
-      await tester.drag(find.text('Edit wallet'), const Offset(0, 200));
+      await tester.drag(find.text('Edit Wallet'), const Offset(0, 200));
       await tester.pumpAndSettle();
-      expect(find.text('Edit wallet'), findsOneWidget);
+      expect(find.text('Edit Wallet'), findsOneWidget);
     });
   });
 }

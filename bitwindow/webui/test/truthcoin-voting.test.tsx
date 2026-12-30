@@ -1,14 +1,15 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ImportKeyDialog } from '@/components/truthcoin-import-key';
+import { ImportKeyPanel } from '@/components/truthcoin-import-key';
 import { Voting } from '@/components/truthcoin-voting';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
 
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/chain',
   useSearchParams: () => new URLSearchParams('name=truthcoin&tab=voting'),
 }));
@@ -90,34 +91,51 @@ function renderVoting(page: 'voting' | 'import' = 'voting') {
   });
   render(
     <RpcProvider transport={transport}>
-      {page === 'voting' ? <Voting /> : <ImportKeyDialog onClose={() => {}} />}
+      {page === 'voting' ? <Voting /> : <ImportKeyPanel onClose={() => {}} />}
     </RpcProvider>,
   );
   return calls;
 }
 
-async function confirm(fail = false) {
-  const dialog = await screen.findByRole('dialog');
+async function confirm(title: string, fail = false) {
+  const panel = await screen.findByRole('region', { name: title });
   failNext = fail;
-  fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
-  return dialog;
+  fireEvent.click(within(panel).getByRole('button', { name: /^Confirm/ }));
+  return panel;
+}
+
+/** Opens the answer panel of the decision and picks the answer. */
+async function answer(question: string, label: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(question.replace('?', '\\?')) }));
+  const panel = await screen.findByRole('region', { name: 'Your Answer' });
+  fireEvent.click(within(panel).getByRole('button', { name: label }));
+  return panel;
 }
 
 describe('Voting', () => {
+  it('opens the vote simulator from Other Actions', async () => {
+    renderVoting();
+    const actions = await screen.findByText('Other Actions');
+    fireEvent.click(within(actions.closest('section') ?? document.body).getByRole('button', { name: 'Vote Simulator' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=simulator');
+  });
+
   it('seals a ballot that answers every decision, as the picked voter', async () => {
     const calls = renderVoting();
-    expect(await screen.findByText('Decisions in period 4')).toBeTruthy();
-    const submit = screen.getByRole('button', { name: 'Submit ballot' }) as HTMLButtonElement;
-    fireEvent.click(within(screen.getByRole('tablist', { name: 'Answer to Will it rain?' })).getByRole('tab', { name: 'Yes' }));
+    expect(await screen.findByText('Decisions in Period 4')).toBeTruthy();
+    const panel = await answer('Will it rain?', 'Yes');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
+    const ballot = await screen.findByRole('region', { name: 'Your Ballot' });
+    const submit = within(ballot).getByRole('button', { name: 'Submit Ballot' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Rest inconclusive' }));
+    fireEvent.click(within(ballot).getByRole('button', { name: 'Rest Inconclusive' }));
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
 
-    const dialog = await confirm(true);
-    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
-    await confirm();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const confirmPanel = await confirm('Submit Ballot', true);
+    expect(await within(confirmPanel).findByText('Wallet is locked')).toBeTruthy();
+    await confirm('Submit Ballot');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Submit Ballot' })).toBeNull());
     expect(calls.submits).toEqual([
       {
         votes: [
@@ -127,50 +145,49 @@ describe('Voting', () => {
         voter: 'tc1big',
       },
     ]);
-    expect(await screen.findByText('Ballot sealed')).toBeTruthy();
+    expect((await screen.findAllByText('Ballot sealed')).length).toBeGreaterThan(0);
     expect(JSON.parse(localStorage.getItem('truthcoin-sealed-ballots') ?? '[]')).toEqual(['4:tc1big']);
     expect(calls.reads.length).toBeGreaterThan(0);
   });
 
   it('takes a second tap on the picked answer away', async () => {
     renderVoting();
-    const answers = await screen.findByRole('tablist', { name: 'Answer to Will it rain?' });
-    fireEvent.click(within(answers).getByRole('tab', { name: 'No' }));
+    const panel = await answer('Will it rain?', 'No');
     expect(screen.getByText('1 of 2 answered')).toBeTruthy();
-    fireEvent.click(within(answers).getByRole('tab', { name: 'No' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'No' }));
     expect(screen.getByText('0 of 2 answered')).toBeTruthy();
   });
 
   it('reveals the sealed ballot of the closed period', async () => {
     localStorage.setItem('truthcoin-sealed-ballots', JSON.stringify(['3:tc1big']));
     const calls = renderVoting();
-    expect(await screen.findByText('Reveal your ballot')).toBeTruthy();
-    expect(screen.getByText('The reveal window lasts 2 blocks. An unrevealed ballot is lost.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal ballot' }));
-    await confirm();
+    fireEvent.click(await screen.findByRole('button', { name: /^Reveal Your Ballot/ }));
+    const panel = await screen.findByRole('region', { name: 'Reveal Your Ballot' });
+    expect(within(panel).getByText('The reveal window lasts 2 blocks. An unrevealed ballot is lost.')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Reveal Ballot' }));
     await waitFor(() => expect(calls.reveals).toEqual([{ period: 3, voter: 'tc1big' }]));
-    expect(await screen.findByText('Ballot revealed')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Ballot Revealed' })).toBeTruthy();
     expect(localStorage.getItem('truthcoin-sealed-ballots')).toBe('[]');
   });
 
   it('reveals a ballot that another device sealed', async () => {
     const calls = renderVoting();
-    expect(await screen.findByText('Period 3 has closed. If this address sealed a ballot on another device, reveal it now.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal ballot' }));
-    await confirm();
+    fireEvent.click(await screen.findByRole('button', { name: /^Reveal Your Ballot/ }));
+    const panel = await screen.findByRole('region', { name: 'Reveal Your Ballot' });
+    expect(within(panel).getByText('Period 3 has closed. If this address sealed a ballot on another device, reveal it now.')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Reveal Ballot' }));
     await waitFor(() => expect(calls.reveals).toEqual([{ period: 3, voter: 'tc1big' }]));
-    expect(await screen.findByText('Ballot revealed')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Ballot Revealed' })).toBeTruthy();
   });
 
   it('imports a private key and refreshes the wallet', async () => {
     const calls = renderVoting('import');
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Private key'), { target: { value: 'ab' } });
-    expect(within(dialog).getByText('A key is 64 characters long. This one is 2.')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Private key'), { target: { value: ` ${'c'.repeat(64)} ` } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import key' }));
-    expect(await screen.findByText('Key imported')).toBeTruthy();
-    expect(screen.getByText('tc1imported')).toBeTruthy();
+    const panel = await screen.findByRole('region', { name: 'Import Private Key' });
+    fireEvent.change(within(panel).getByLabelText('Private Key'), { target: { value: 'ab' } });
+    expect(within(panel).getByText('A key is 64 characters long. This one is 2.')).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText('Private Key'), { target: { value: ` ${'c'.repeat(64)} ` } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Import Key' }));
+    expect(await screen.findByText('Key Imported')).toBeTruthy();
     expect(calls.imports).toEqual(['c'.repeat(64)]);
     expect(calls.refreshes).toBe(1);
   });

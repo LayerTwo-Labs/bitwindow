@@ -4,8 +4,8 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/market.dart';
 import 'package:truthcoin/models/market_creation.dart';
-import 'package:truthcoin/providers/price_history_provider.dart';
 import 'package:truthcoin/models/voting.dart';
+import 'package:truthcoin/providers/price_history_provider.dart';
 
 /// Provider for prediction market data
 class MarketProvider extends ChangeNotifier {

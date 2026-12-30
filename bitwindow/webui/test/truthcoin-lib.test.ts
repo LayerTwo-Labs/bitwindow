@@ -9,10 +9,11 @@ import {
   filterMarkets,
   formatChance,
   formatChange,
-  formatVolume,
   leadOutcome,
   type Market,
   type MarketSummary,
+  marketMenuItems,
+  marketPositions,
   marketQuestions,
   matchingOutcomes,
   maxPayoutSats,
@@ -27,12 +28,13 @@ import {
   parseVoterAddresses,
   pickedOutcome,
   pnlText,
-  priceLines,
   priceSteps,
   reputationText,
   scaleValue,
   sellFloorSats,
   sortedOutcomes,
+  topOpenMarkets,
+  topPositions,
   truthcoinPath,
   yesOutcome,
 } from '@/lib/truthcoin';
@@ -118,16 +120,6 @@ describe('format', () => {
     expect(formatChance(0.654)).toBe('65%');
     expect(formatChange(3.4)).toBe('+3 pts');
     expect(formatChange(-2.6)).toBe('−3 pts');
-    expect(formatVolume(250_000_000)).toBe('2.50 BTC');
-    expect(formatVolume(1_500_000)).toBe('1.5M sats');
-    expect(formatVolume(12_000)).toBe('12.0k sats');
-    expect(formatVolume(900)).toBe('900 sats');
-  });
-
-  it('writes two price lines for each market kind', () => {
-    expect(priceLines(sortedOutcomes(rain))).toEqual(['Yes 65%', 'No 35%']);
-    expect(priceLines(grid.outcomes)).toEqual(['Yes · Gale 40% · Yes · Calm 30%', 'No · Gale 20% · + 1 more outcome']);
-    expect(priceLines([])).toEqual(['price loads', '']);
   });
 });
 
@@ -150,6 +142,31 @@ describe('filterMarkets', () => {
     expect(filterMarkets(markets, details, { state: 'ossified', tag: null, search: '' }, 'title', true).map((m) => m.marketId)).toEqual(['a']);
     expect(filterMarkets(markets, details, { state: null, tag: 'weather', search: '' }, 'title', true).map((m) => m.marketId)).toEqual(['m1']);
     expect(filterMarkets(markets, details, { state: null, tag: null, search: 'BET' }, 'title', true).map((m) => m.marketId)).toEqual(['b']);
+  });
+});
+
+describe('marketMenuItems', () => {
+  const [live, closed] = parseMarketList(
+    JSON.stringify([
+      { market_id: 'm1', title: 'Will it rain?' },
+      { market_id: 'm1', title: 'Will it rain?', state: 'Ossified' },
+    ]),
+  );
+
+  it('buys Yes, then No, then trades a live Yes/No market', () => {
+    const picked: (number | undefined)[] = [];
+    const items = marketMenuItems(live, rain, (outcome) => picked.push(outcome));
+    expect(items.map((i) => i.label)).toEqual(['Buy Yes', 'Buy No', 'Trade']);
+    for (const item of items) {
+      item.onSelect();
+    }
+    expect(picked).toEqual([1, 0, undefined]);
+  });
+
+  it('only trades a closed market or a market of more outcomes', () => {
+    expect(marketMenuItems(closed, rain, () => {}).map((i) => i.label)).toEqual(['Trade']);
+    expect(marketMenuItems(live, grid, () => {}).map((i) => i.label)).toEqual(['Trade']);
+    expect(marketMenuItems(live, undefined, () => {}).map((i) => i.label)).toEqual(['Trade']);
   });
 });
 
@@ -205,6 +222,35 @@ describe('positions', () => {
 
   it('writes the profit against the cost', () => {
     expect(holdings.positions.map(pnlText)).toEqual(['+8.3%', '-6.7%', '+0.0%']);
+  });
+
+  it('keeps the positions of one market with their value', () => {
+    const held = holdings.positions.map((position) => ({ address: 'tc1a', position }));
+    const m1 = marketPositions(held, 'm1');
+    expect(m1.positions.map((h) => h.position.outcomeIndex)).toEqual([1, 0]);
+    expect(m1.totalValue).toBe(790);
+  });
+
+  it('lists the largest positions first', () => {
+    const held = [...holdings.positions].reverse().map((position) => ({ address: 'tc1a', position }));
+    expect(topPositions(held, 2).map((h) => h.position.currentValue)).toEqual([650, 140]);
+  });
+});
+
+describe('topOpenMarkets', () => {
+  const summary = (marketId: string, state: MarketSummary['state'], volumeSats: number): MarketSummary => ({
+    marketId,
+    title: marketId,
+    description: '',
+    outcomeCount: 2,
+    state,
+    volumeSats,
+    createdAtHeight: 1,
+  });
+
+  it('lists live markets only, the most volume first', () => {
+    const markets = [summary('a', 'trading', 10), summary('b', 'ossified', 99), summary('c', 'trading', 30), summary('d', 'trading', 20)];
+    expect(topOpenMarkets(markets, 2).map((m) => m.marketId)).toEqual(['c', 'd']);
   });
 });
 
@@ -265,9 +311,9 @@ describe('voting', () => {
 
   it('counts blocks on a test node and time on any other node', () => {
     const period = { periodId: 1, status: 'Active', endTime: 110, totalVoters: 0, activeVoters: 0, participationRate: 0, decisions: [], consensus: null };
-    expect(closesInText(period, true, 109, 0)).toBe('closes in 1 block');
-    expect(closesInText(period, true, 120, 0)).toBe('voting has closed');
-    expect(closesInText({ ...period, endTime: 3 * 3600 }, false, null, 0)).toBe('closes in 3h 0m');
+    expect(closesInText(period, true, 109, 0)).toBe('Closes in 1 block');
+    expect(closesInText(period, true, 120, 0)).toBe('Voting has closed');
+    expect(closesInText({ ...period, endTime: 3 * 3600 }, false, null, 0)).toBe('Closes in 3h 0m');
   });
 });
 
@@ -277,5 +323,8 @@ describe('truthcoinPath', () => {
     expect(truthcoinPath('markets', { id: 'm1', outcome: 0 })).toBe('/chain?name=truthcoin&tab=markets&market=m1&outcome=0');
     expect(parseTruthcoinTab('voting')).toBe('voting');
     expect(parseTruthcoinTab('nope')).toBe('overview');
+    expect(parseTruthcoinTab('more')).toBe('more');
+    expect(parseTruthcoinTab('simulator')).toBe('simulator');
+    expect(truthcoinPath('more')).toBe('/chain?name=truthcoin&tab=more');
   });
 });

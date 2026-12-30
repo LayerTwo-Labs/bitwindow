@@ -62,4 +62,30 @@ void main() {
     expect(await pickFromMenu(tester, closeOnSelect: true), ['details']);
     expect(find.text('Show Details'), findsNothing);
   });
+
+  testWidgets('a Modern menu that is higher than the window scrolls to its last item', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SailTheme(
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            true,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SailMenu(items: [for (var i = 0; i < 20; i++) SailMenuItem(child: Text('item $i'))]),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('item 19'), 100);
+    expect(tester.getRect(find.text('item 19')).bottom, lessThanOrEqualTo(200));
+  });
 }

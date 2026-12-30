@@ -47,8 +47,7 @@ class WalletBlobAvatar extends StatelessWidget {
   }
 }
 
-/// The background SVGs hold one large embedded picture, so the avatar draws a
-/// copy rendered at its own pixel size.
+/// The background, rendered one time at the pixel size of the avatar.
 class _GeneratedAvatar extends StatefulWidget {
   const _GeneratedAvatar({required this.svg, required this.size});
 

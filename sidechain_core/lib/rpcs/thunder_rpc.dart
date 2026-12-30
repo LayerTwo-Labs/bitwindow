@@ -166,7 +166,13 @@ class ThunderLive extends ThunderRPC {
     final time = blockTime > 0 ? DateTime.fromMillisecondsSinceEpoch(blockTime * 1000) : DateTime.now();
     return CoreTransaction(
       address: '',
-      category: sats < 0 ? 'send' : 'receive',
+      category: tx.isDeposit
+          ? 'deposit'
+          : tx.isWithdrawal
+          ? 'withdrawal'
+          : sats < 0
+          ? 'send'
+          : 'receive',
       // The table converts this to BTC itself, so it holds satoshis.
       amount: sats.toDouble(),
       label: '',

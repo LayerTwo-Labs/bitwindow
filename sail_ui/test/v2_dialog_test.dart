@@ -54,11 +54,11 @@ void main() {
 
         final card = tester.getRect(find.byType(SailCard));
         final button = tester.getRect(find.byType(SailButton));
-        expect(button.width, closeTo(card.width - 32, 1));
+        expect(button.width, closeTo(card.width - 40, 1));
         expect(button.top, greaterThan(tester.getRect(find.text('Body')).bottom));
 
         final shape = tester.widget<Dialog>(find.byType(Dialog)).shape! as RoundedRectangleBorder;
-        expect(shape.borderRadius, const BorderRadius.all(Radius.circular(8)));
+        expect(shape.borderRadius, const BorderRadius.all(Radius.circular(20)));
 
         await tester.tap(find.text('Send now'));
         await tester.pump();
@@ -191,7 +191,7 @@ void main() {
     await _open(tester);
 
     final card = tester.getRect(find.byType(SailCard));
-    expect(tester.getRect(find.byType(SailButton)).width, closeTo(card.width - 32, 1));
+    expect(tester.getRect(find.byType(SailButton)).width, closeTo(card.width - 40, 1));
   });
 
   testWidgets('the app dialog theme gives a plain AlertDialog the card radius of each style', (tester) async {
@@ -207,7 +207,7 @@ void main() {
                 builder: (context) => TextButton(
                   onPressed: () => showDialog<void>(
                     context: context,
-                    builder: (_) => const AlertDialog(title: Text('Manual bid')),
+                    builder: (_) => const AlertDialog(title: Text('Manual Bid')),
                   ),
                   child: const Text('open'),
                 ),
@@ -225,7 +225,7 @@ void main() {
       final radius = (material.shape! as RoundedRectangleBorder).borderRadius;
       expect(radius, theme.chrome.radiusLarge);
 
-      Navigator.of(tester.element(find.text('Manual bid'))).pop();
+      Navigator.of(tester.element(find.text('Manual Bid'))).pop();
       await tester.pumpAndSettle();
     }
   });
@@ -256,7 +256,7 @@ void main() {
       await _open(tester);
 
       final card = tester.getRect(find.byType(SailCard));
-      final button = tester.getRect(find.widgetWithText(SailButton, 'Save changes').first);
+      final button = tester.getRect(find.widgetWithText(SailButton, 'Save Changes').first);
       expect(button.width, closeTo(card.width - 2 * theme.chrome.density.cardPadding, 2));
     });
   }

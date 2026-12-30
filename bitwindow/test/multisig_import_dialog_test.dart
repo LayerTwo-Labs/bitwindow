@@ -207,6 +207,26 @@ class _Picker extends FilePickerPlatform {
 Finder _button(String label) => find.byWidgetPredicate((widget) => widget is SailButton && widget.label == label);
 
 void main() {
+  for (final field in ['transaction_id', 'psbt']) {
+    test('a file whose $field is not text fails at the selection', () async {
+      final directory = Directory.systemTemp.createTempSync('multisig-import-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File('${directory.path}/bad.json')
+        ..writeAsStringSync(jsonEncode({'transaction_id': 'draft', 'psbt': 'packet', field: 5}));
+      final previousPicker = FilePickerPlatform.instance;
+      FilePickerPlatform.instance = _Picker(file);
+      addTearDown(() => FilePickerPlatform.instance = previousPicker);
+      final model = ImportPsbtModel();
+      addTearDown(model.dispose);
+
+      await model.pickFile();
+
+      expect(model.failure, startsWith('Invalid JSON format: '));
+      expect(model.data, isNull);
+      expect(model.fileName, isNull);
+    });
+  }
+
   for (final (description, owner, watchWalletLoaded, foreignPacket, initialCosigner, initialExport) in [
     ('keeps payments from the initial file', 'Initial', true, false, false, false),
     ('keeps payments from a cosigner file', 'Bob', true, false, false, false),

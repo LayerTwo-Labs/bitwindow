@@ -10,3 +10,5 @@ plugins:
   - remote: buf.build/protocolbuffers/dart:v25.1.0
     out: lib/gen
     include_imports: true
+    exclude_types:
+      - buf.validate

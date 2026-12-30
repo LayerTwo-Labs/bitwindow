@@ -86,8 +86,14 @@ class CoinShiftModule extends SidechainModule {
   Map<String, HomepageWidgetInfo> get widgetCatalog => CoinShiftWidgetCatalog.getCatalogMap();
 
   @override
+  List<ChainAction> get homeActions => const [
+    ChainAction(label: 'Buy ECX', icon: SailSVGAsset.coins, chainTab: 2),
+    ChainAction(label: 'Sell ECX', icon: SailSVGAsset.dollarSign, chainTab: 1),
+  ];
+
+  @override
   List<ShellTab> get tabs => const [
-    ShellTab(label: 'Headers', route: BtcHeadersRoute()),
+    ShellTab(label: 'Headers', route: BtcHeadersRoute(), modernIcon: SailSVGAsset.blocks, usesWallet: false),
     ShellTab(label: 'Sell ECX', route: SellEcxRoute()),
     ShellTab(label: 'Buy ECX', route: BuyEcxRoute()),
   ];

@@ -40,18 +40,23 @@ void main() {
 
   group('feeRateHelp', () {
     test('with an estimate, says what an empty field pays', () {
-      expect(feeRateHelp(suggested: 5, estimateError: null), contains('3 times the next-block estimate'));
+      expect(feeRateHelp(buy: true, suggested: 5, estimateError: null), contains('3 times the next-block estimate'));
     });
 
     test('with an error, shows the error and that the wallet sets the rate', () {
-      final help = feeRateHelp(suggested: null, estimateError: 'connection refused');
+      final help = feeRateHelp(buy: true, suggested: null, estimateError: 'connection refused');
       expect(help, contains('connection refused'));
       expect(help, contains('the wallet sets the rate'));
       expect(help, isNot(contains('3 times')));
     });
 
+    test('a cash-out does not say when a buy counts', () {
+      expect(feeRateHelp(buy: false, suggested: 5, estimateError: null), isNot(contains('A buy counts')));
+      expect(feeRateHelp(buy: true, suggested: 5, estimateError: null), contains('A buy counts'));
+    });
+
     test('with no estimate yet, does not promise three times', () {
-      expect(feeRateHelp(suggested: null, estimateError: null), isNot(contains('3 times')));
+      expect(feeRateHelp(buy: true, suggested: null, estimateError: null), isNot(contains('3 times')));
     });
   });
 }

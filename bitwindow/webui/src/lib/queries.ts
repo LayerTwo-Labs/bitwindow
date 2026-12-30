@@ -7,9 +7,11 @@ import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/
 import { type BinaryStatusMsg, type GetSyncStatusResponse, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type GetBalanceResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupTransactions } from '@/lib/l1';
+import { publicMode } from '@/lib/mode';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { type DownloadProgress, sidechainName } from '@/lib/sidechains';
 import { useStream } from '@/lib/stream';
+import { holdSynced } from '@/lib/sync';
 import { tickerForNetwork } from '@/lib/ticker';
 
 export const keys = {
@@ -153,7 +155,8 @@ export function useSyncStream() {
       if (frame.heartbeat || !frame.status) {
         return;
       }
-      queryClient.setQueryData(keys.sync, frame.status);
+      const status = frame.status;
+      queryClient.setQueryData<GetSyncStatusResponse>(keys.sync, (last) => holdSynced(last, status));
       const l1 = frame.status.mainchain?.blocks ?? null;
       if (lastL1.current !== null && l1 !== lastL1.current) {
         void queryClient.invalidateQueries({ queryKey: keys.l1, predicate: (q) => q.queryKey[1] !== 'balance' });
@@ -233,9 +236,14 @@ export function useSlots() {
 
 export function useSidechains() {
   const validator = useClient(ValidatorService);
+  const drivechain = useBitwindowdClient(DrivechainService);
   const query = useQuery({
     queryKey: keys.sidechains,
     queryFn: async () => {
+      if (publicMode) {
+        const { sidechains } = await drivechain.listSidechains({});
+        return new Map(sidechains.map((s) => [s.slot, s.title || `Sidechain ${s.slot}`]));
+      }
       const res = await validator.getSidechains({});
       const titles = new Map<number, string>();
       for (const s of res.sidechains) {

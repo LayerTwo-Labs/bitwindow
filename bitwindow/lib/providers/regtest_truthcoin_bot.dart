@@ -26,7 +26,7 @@ class TruthcoinBot {
   ];
   static const cities = ['Austin', 'Lisbon', 'Tokyo', 'Lagos', 'Denver', 'Oslo', 'Lima', 'Seoul'];
   static const categories = {
-    'Which chain ships its next upgrade first?': ['Thunder', 'BitNames', 'Truthcoin', 'zSide'],
+    'Which chain ships its next upgrade first?': ['Thunder', 'BitNames', 'Truthcoin', 'ZSide'],
     'Who wins the regtest league?': ['Reds', 'Blues', 'Greens'],
     'Where does the next conference land?': ['Austin', 'Lisbon', 'Tokyo', 'Lagos'],
   };

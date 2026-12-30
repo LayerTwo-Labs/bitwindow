@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/providers/price_provider.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 
 /// Mining runs on eCash only, so the miner line stays hidden elsewhere rather
 /// than offering a dead control.
@@ -257,182 +258,48 @@ class BottomNav extends StatelessWidget {
     return phone ? SafeArea(top: false, child: bar) : bar;
   }
 
+  /// The state of the node as a pill, for a layout with no bottom bar. A tap opens the daemon status.
+  Widget modernStatus() => ViewModelBuilder<BottomNavViewModel>.reactive(
+    viewModelBuilder: () => BottomNavViewModel(
+      additionalConnection: additionalConnection,
+      mainchainInfo: mainchainInfo,
+      navigateToLogs: navigateToLogs,
+    ),
+    fireOnViewModelReadyOnce: true,
+    builder: (context, model, _) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const UpdateIndicator(),
+        Flexible(
+          child: ModernStatusPill(
+            text: model.connectionStatus,
+            tone: model.connectionColor == SailColorScheme.grey
+                ? SailStatusTone.success
+                : model.connectionColor == SailColorScheme.red
+                ? SailStatusTone.error
+                : SailStatusTone.warning,
+            onTap: () => displayConnectionStatusDialog(context, additionalConnection, onlyShowAdditional),
+          ),
+        ),
+      ],
+    ),
+  );
+
   void displayConnectionStatusDialog(
     BuildContext context,
     ConnectionMonitor additionalConnection,
     bool onlyShowAdditional,
   ) {
-    final content = ViewModelBuilder.reactive(
-      viewModelBuilder: () => BottomNavViewModel(
-        mainchainInfo: mainchainInfo,
-        additionalConnection: additionalConnection,
-        navigateToLogs: navigateToLogs,
-      ),
-      builder: ((context, model, child) {
-        final binaryProvider = GetIt.I.get<BinaryProvider>();
-        final walletNeedsBackends = NodeModeProvider.runsLocalBackends;
-        final runLocally = onRunLocally;
-        final lightRemote = runLocally != null && (model.nodeMode?.isLight ?? false);
-        final showMainchain = showDaemonCard(
-          walletNeedsBackends: walletNeedsBackends,
-          connected: model.mainchain.connected,
-          initializing: model.mainchain.initializingBinary,
-        );
-        final showEnforcer = showDaemonCard(
-          walletNeedsBackends: model.needsEnforcer,
-          connected: model.enforcer.connected,
-          initializing: model.enforcer.initializingBinary,
-        );
-        final additional = additionalConnection.rpc;
-        final showAdditional = showDaemonCard(
-          walletNeedsBackends: model.needsAdditional,
-          connected: additional.connected,
-          initializing: additional.initializingBinary,
-        );
-
-        return SingleChildScrollView(
-          child: SailColumn(
-            spacing: SailStyleValues.padding20,
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SailColumn(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (lightRemote) ...[
-                    DaemonConnectionCard(
-                      connection: model.remoteChain,
-                      syncInfo: null,
-                      infoMessage: null,
-                      remote: true,
-                      remoteBadge: true,
-                      navigateToLogs: model.navigateToLogs,
-                    ),
-                    if (model.needsEnforcer)
-                      DaemonConnectionCard(
-                        connection: model.enforcer,
-                        syncInfo: null,
-                        infoMessage: null,
-                        remote: true,
-                        remoteBadge: true,
-                        navigateToLogs: model.navigateToLogs,
-                      ),
-                  ],
-                  if (!lightRemote &&
-                      showMainchain &&
-                      (!model.mainchain.connected ||
-                          !(model.syncProvider.mainchainSyncInfo?.allSyncsComplete ?? false) ||
-                          !onlyShowAdditional))
-                    DaemonConnectionCard(
-                      connection: model.mainchain,
-                      syncInfo: model.syncProvider.mainchainSyncInfo,
-                      restartDaemon: () => binaryProvider.restart(
-                        binaryProvider.binaries.firstWhere(
-                          (b) => b.name == BitcoinCore().name,
-                        ),
-                      ),
-                      stopDaemon: () => binaryProvider.stop(
-                        binaryProvider.binaries.firstWhere(
-                          (b) => b.name == BitcoinCore().name,
-                        ),
-                      ),
-                      infoMessage: null,
-                      navigateToLogs: model.navigateToLogs,
-                      onOpenConfConfigurator: onOpenConfConfigurator,
-                    ),
-                  if (!lightRemote &&
-                      showEnforcer &&
-                      (!model.enforcer.connected ||
-                          !(model.syncProvider.enforcerSyncInfo?.allSyncsComplete ?? false) ||
-                          !onlyShowAdditional))
-                    DaemonConnectionCard(
-                      connection: model.enforcer,
-                      syncInfo: model.syncProvider.enforcerSyncInfo,
-                      remote: !walletNeedsBackends,
-                      infoMessage: model.mainchain.initializingBinary
-                          ? 'Waiting for mainchain to finish initializing'
-                          : model.syncProvider.inHeaderSync
-                          ? 'Waiting for L1 to sync headers...'
-                          : null,
-                      restartDaemon: walletNeedsBackends
-                          ? () => binaryProvider.restart(
-                              binaryProvider.binaries.firstWhere(
-                                (b) => b.name == Enforcer().name,
-                              ),
-                            )
-                          : null,
-                      stopDaemon: walletNeedsBackends
-                          ? () => binaryProvider.stop(
-                              binaryProvider.binaries.firstWhere(
-                                (b) => b.name == Enforcer().name,
-                              ),
-                            )
-                          : null,
-                      navigateToLogs: model.navigateToLogs,
-                      onOpenConfConfigurator: onOpenEnforcerConfConfigurator,
-                    ),
-                  if (showAdditional)
-                    Builder(
-                      builder: (context) {
-                        final isSidechain = additionalConnection.rpc.binary.chainLayer == 2;
-                        final bool coreReady =
-                            !model.needsBackends ||
-                            !isSidechain ||
-                            (model.mainchain.connected &&
-                                !model.mainchain.initializingBinary &&
-                                model.mainchain.startupError == null &&
-                                !model.syncProvider.inHeaderSync);
-                        final infoMessage = additionalDaemonWait(
-                          headerSyncPending: isSidechain && !coreReady,
-                          waitsForCore: model.additionalSyncInfo?.waitsForCore ?? false,
-                        );
-                        return DaemonConnectionCard(
-                          connection: additionalConnection.rpc,
-                          syncInfo: infoMessage == null ? model.additionalSyncInfo : null,
-                          infoMessage: infoMessage,
-                          restartDaemon: () => binaryProvider.restart(
-                            binaryProvider.binaries.firstWhere(
-                              (b) => b.name == additionalConnection.rpc.binary.name,
-                            ),
-                          ),
-                          stopDaemon: () => binaryProvider.stop(
-                            binaryProvider.binaries.firstWhere(
-                              (b) => b.name == additionalConnection.rpc.binary.name,
-                            ),
-                          ),
-                          navigateToLogs: model.navigateToLogs,
-                          onOpenConfConfigurator: onOpenAdditionalConfConfigurator,
-                        );
-                      },
-                    ),
-                  // Everything else runs under drivechaind, and a hot start
-                  // adopts one this process never spawned. So it carries no
-                  // start or stop control.
-                  if (model.drivechaind case final orchestrator?)
-                    DaemonConnectionCard(
-                      connection: orchestrator,
-                      syncInfo: null,
-                      infoMessage: null,
-                      navigateToLogs: model.navigateToLogs,
-                    ),
-                ],
-              ),
-              if (lightRemote)
-                SailButton(
-                  label: 'Run everything locally',
-                  variant: ButtonVariant.secondary,
-                  onPressed: () async {
-                    Navigator.of(context).pop();
-                    runLocally();
-                  },
-                ),
-            ],
-          ),
-        );
-      }),
-    );
-
+    final content = _status(additionalConnection, onlyShowAdditional);
+    if (!context.sailTheme.isClassic) {
+      unawaited(
+        showSailSidePanel(
+          context,
+          (context, close) => ModernPanel(title: 'Daemon Status', close: close, children: [content]),
+        ),
+      );
+      return;
+    }
     if (SailStyleValues.phoneLayout(context)) {
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
@@ -443,6 +310,173 @@ class BottomNav extends StatelessWidget {
     }
     widgetDialog(context: context, title: 'Daemon Status', child: content);
   }
+
+  Widget _status(ConnectionMonitor additionalConnection, bool onlyShowAdditional) => ViewModelBuilder.reactive(
+    viewModelBuilder: () => BottomNavViewModel(
+      mainchainInfo: mainchainInfo,
+      additionalConnection: additionalConnection,
+      navigateToLogs: navigateToLogs,
+    ),
+    builder: ((context, model, child) {
+      final binaryProvider = GetIt.I.get<BinaryProvider>();
+      final walletNeedsBackends = NodeModeProvider.runsLocalBackends;
+      final runLocally = onRunLocally;
+      final lightRemote = runLocally != null && (model.nodeMode?.isLight ?? false);
+      final showMainchain = showDaemonCard(
+        walletNeedsBackends: walletNeedsBackends,
+        connected: model.mainchain.connected,
+        initializing: model.mainchain.initializingBinary,
+      );
+      final showEnforcer = showDaemonCard(
+        walletNeedsBackends: model.needsEnforcer,
+        connected: model.enforcer.connected,
+        initializing: model.enforcer.initializingBinary,
+      );
+      final additional = additionalConnection.rpc;
+      final showAdditional = showDaemonCard(
+        walletNeedsBackends: model.needsAdditional,
+        connected: additional.connected,
+        initializing: additional.initializingBinary,
+      );
+
+      return SingleChildScrollView(
+        child: SailColumn(
+          spacing: SailStyleValues.padding20,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SailColumn(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (lightRemote) ...[
+                  DaemonConnectionCard(
+                    connection: model.remoteChain,
+                    syncInfo: null,
+                    infoMessage: null,
+                    remote: true,
+                    remoteBadge: true,
+                    navigateToLogs: model.navigateToLogs,
+                  ),
+                  if (model.needsEnforcer)
+                    DaemonConnectionCard(
+                      connection: model.enforcer,
+                      syncInfo: null,
+                      infoMessage: null,
+                      remote: true,
+                      remoteBadge: true,
+                      navigateToLogs: model.navigateToLogs,
+                    ),
+                ],
+                if (!lightRemote &&
+                    showMainchain &&
+                    (!model.mainchain.connected ||
+                        !(model.syncProvider.mainchainSyncInfo?.allSyncsComplete ?? false) ||
+                        !onlyShowAdditional))
+                  DaemonConnectionCard(
+                    connection: model.mainchain,
+                    syncInfo: model.syncProvider.mainchainSyncInfo,
+                    restartDaemon: () => binaryProvider.restart(
+                      binaryProvider.binaries.firstWhere(
+                        (b) => b.name == BitcoinCore().name,
+                      ),
+                    ),
+                    stopDaemon: () => binaryProvider.stop(
+                      binaryProvider.binaries.firstWhere(
+                        (b) => b.name == BitcoinCore().name,
+                      ),
+                    ),
+                    infoMessage: null,
+                    navigateToLogs: model.navigateToLogs,
+                    onOpenConfConfigurator: onOpenConfConfigurator,
+                  ),
+                if (!lightRemote &&
+                    showEnforcer &&
+                    (!model.enforcer.connected ||
+                        !(model.syncProvider.enforcerSyncInfo?.allSyncsComplete ?? false) ||
+                        !onlyShowAdditional))
+                  DaemonConnectionCard(
+                    connection: model.enforcer,
+                    syncInfo: model.syncProvider.enforcerSyncInfo,
+                    remote: !walletNeedsBackends,
+                    infoMessage: model.enforcerWait,
+                    restartDaemon: walletNeedsBackends
+                        ? () => binaryProvider.restart(
+                            binaryProvider.binaries.firstWhere(
+                              (b) => b.name == Enforcer().name,
+                            ),
+                          )
+                        : null,
+                    stopDaemon: walletNeedsBackends
+                        ? () => binaryProvider.stop(
+                            binaryProvider.binaries.firstWhere(
+                              (b) => b.name == Enforcer().name,
+                            ),
+                          )
+                        : null,
+                    navigateToLogs: model.navigateToLogs,
+                    onOpenConfConfigurator: onOpenEnforcerConfConfigurator,
+                  ),
+                if (showAdditional)
+                  Builder(
+                    builder: (context) {
+                      final isSidechain = additionalConnection.rpc.binary.chainLayer == 2;
+                      final bool coreReady =
+                          !model.needsBackends ||
+                          !isSidechain ||
+                          (model.mainchain.connected &&
+                              !model.mainchain.initializingBinary &&
+                              model.mainchain.startupError == null &&
+                              !model.syncProvider.inHeaderSync);
+                      final infoMessage = additionalDaemonWait(
+                        headerSyncPending: isSidechain && !coreReady,
+                        waitsForCore: model.additionalSyncInfo?.waitsForCore ?? false,
+                      );
+                      return DaemonConnectionCard(
+                        connection: additionalConnection.rpc,
+                        syncInfo: infoMessage == null ? model.additionalSyncInfo : null,
+                        infoMessage: infoMessage,
+                        restartDaemon: () => binaryProvider.restart(
+                          binaryProvider.binaries.firstWhere(
+                            (b) => b.name == additionalConnection.rpc.binary.name,
+                          ),
+                        ),
+                        stopDaemon: () => binaryProvider.stop(
+                          binaryProvider.binaries.firstWhere(
+                            (b) => b.name == additionalConnection.rpc.binary.name,
+                          ),
+                        ),
+                        navigateToLogs: model.navigateToLogs,
+                        onOpenConfConfigurator: onOpenAdditionalConfConfigurator,
+                      );
+                    },
+                  ),
+                // Everything else runs under drivechaind, and a hot start
+                // adopts one this process never spawned. So it carries no
+                // start or stop control.
+                if (model.drivechaind case final orchestrator?)
+                  DaemonConnectionCard(
+                    connection: orchestrator,
+                    syncInfo: null,
+                    infoMessage: null,
+                    navigateToLogs: model.navigateToLogs,
+                  ),
+              ],
+            ),
+            if (lightRemote)
+              SailButton(
+                label: 'Run Everything Locally',
+                variant: ButtonVariant.secondary,
+                onPressed: () async {
+                  Navigator.of(context).pop();
+                  runLocally();
+                },
+              ),
+          ],
+        ),
+      );
+    }),
+  );
 }
 
 /// The wallet balance in the bottom bar, or "No wallet" while none exists.
@@ -595,6 +629,13 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
   /// True when another host runs the enforcer. A connection it cannot make is
   /// then a wait, so the bar stays amber rather than red.
   bool get enforcerIsRemote => !needsBackends;
+
+  /// What the enforcer waits for, or null.
+  String? get enforcerWait => mainchain.initializingBinary
+      ? 'Waiting for mainchain to finish initializing'
+      : syncProvider.inHeaderSync
+      ? 'Waiting for L1 to sync headers...'
+      : null;
 
   bool get needsAdditional => true;
 
@@ -1103,7 +1144,7 @@ class UpdateIndicator extends StatelessWidget {
             Tooltip(
               message: 'Update to v${updateProvider.latestVersion}',
               child: InkWell(
-                onTap: () => _showUpdateDialog(context, updateProvider),
+                onTap: () => showUpdateDialog(context, updateProvider),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -1124,7 +1165,7 @@ class UpdateIndicator extends StatelessWidget {
                         color: theme.colors.textSecondary,
                       ),
                       const SizedBox(width: 4),
-                      SailText.secondary12('Update available'),
+                      SailText.secondary12('Update Available'),
                     ],
                   ),
                 ),
@@ -1135,26 +1176,64 @@ class UpdateIndicator extends StatelessWidget {
       },
     );
   }
+}
 
-  void _showUpdateDialog(BuildContext context, UpdateProvider updateProvider) {
-    Widget alert(BuildContext context) => SailAlertCard(
-      title: 'Update Available',
-      subtitle:
-          'A new version (v${updateProvider.latestVersion}) is available.\n\n'
-          'The application will download and install the update, then restart automatically.',
-      cancelText: 'Hide Alert',
-      confirmText: 'Update',
-      onCancel: () async {
-        updateProvider.dismissUpdate();
-        Navigator.of(context).pop();
-      },
-      onConfirm: () async {
-        Navigator.of(context).pop();
-        await updateProvider.performUpdate();
-      },
+/// Asks to install the available update.
+void showUpdateDialog(BuildContext context, UpdateProvider updateProvider) {
+  const title = 'Update Available';
+  final text =
+      'A new version (v${updateProvider.latestVersion}) is available.\n\n'
+      'The application will download and install the update, then restart automatically.';
+  if (!context.sailTheme.isClassic) {
+    unawaited(
+      askInPanel<void>(
+        context,
+        (context, done) => ModernPanel(
+          key: const ValueKey('update_panel'),
+          title: title,
+          close: done,
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              ModernButton(
+                'Update',
+                onPressed: () async {
+                  await done();
+                  await updateProvider.performUpdate();
+                },
+              ),
+              ModernButton(
+                'Hide Alert',
+                secondary: true,
+                onPressed: () async {
+                  updateProvider.dismissUpdate();
+                  await done();
+                },
+              ),
+            ],
+          ),
+          children: [ModernText(text, maxLines: 20)],
+        ),
+      ),
     );
-    showSailDialog<void>(context: context, builder: alert);
+    return;
   }
+  Widget alert(BuildContext context) => SailAlertCard(
+    title: title,
+    subtitle: text,
+    cancelText: 'Hide Alert',
+    confirmText: 'Update',
+    onCancel: () async {
+      updateProvider.dismissUpdate();
+      Navigator.of(context).pop();
+    },
+    onConfirm: () async {
+      Navigator.of(context).pop();
+      await updateProvider.performUpdate();
+    },
+  );
+  showSailDialog<void>(context: context, builder: alert);
 }
 
 /// ElectrumScanStatus shows the active electrum wallet's scan progress in the

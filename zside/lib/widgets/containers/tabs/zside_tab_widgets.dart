@@ -11,6 +11,37 @@ import 'package:zside/providers/zside_provider.dart';
 import 'package:zside/widgets/containers/dashboard_action_modal.dart';
 import 'package:zside/widgets/v2_parts.dart';
 
+/// What an action did: one line, and its operation or what happens next.
+typedef ZSideDone = ({String title, String detail});
+
+/// The time in which a melt shields all its coins.
+const meltMinutes = 0.10;
+
+/// Reads the balance and the coins again. No action waits for it.
+void refreshZSideWallet() {
+  unawaited(GetIt.I.get<SidechainBalanceProvider>().fetch());
+  unawaited(GetIt.I.get<ZSideProvider>().fetch());
+  unawaited(GetIt.I.get<SidechainTransactionsProvider>().fetch());
+}
+
+/// Moves [amount] of a transparent coin to the Z-address of the wallet.
+Future<ZSideDone> shieldCoins(UnshieldedUTXO utxo, double amount) async {
+  final rpc = GetIt.I.get<ZSideRPC>();
+  final id = await rpc.shield(utxo, amount);
+  refreshZSideWallet();
+  final text = GetIt.I.get<FormatterProvider>().formatBTC(amount);
+  return (title: 'Initiated shield of $text to your Z\u2011address', detail: 'OPID: $id');
+}
+
+/// Moves [amount] of a private coin to a transparent address.
+Future<ZSideDone> deshieldCoins(ShieldedUTXO utxo, double amount) async {
+  final rpc = GetIt.I.get<ZSideRPC>();
+  final id = await rpc.deshield(utxo, amount);
+  refreshZSideWallet();
+  final text = GetIt.I.get<FormatterProvider>().formatBTC(amount);
+  return (title: 'Initiated deshield of $text to ${utxo.address}', detail: 'OPID: $id');
+}
+
 class ShieldUTXOAction extends StatelessWidget {
   final UnshieldedUTXO utxo;
 
@@ -21,7 +52,7 @@ class ShieldUTXOAction extends StatelessWidget {
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 540),
       child: SailCard(
-        title: 'Shield coins',
+        title: 'Shield Coins',
         withCloseButton: true,
         child: ShieldUTXOForm(utxo: utxo),
       ),
@@ -33,10 +64,7 @@ class ShieldUTXOAction extends StatelessWidget {
 class ShieldUTXOForm extends StatelessWidget {
   final UnshieldedUTXO utxo;
 
-  /// Runs after a shield starts. Null pops the dialog.
-  final VoidCallback? onDone;
-
-  const ShieldUTXOForm({super.key, required this.utxo, this.onDone});
+  const ShieldUTXOForm({super.key, required this.utxo});
 
   @override
   Widget build(BuildContext context) {
@@ -44,13 +72,13 @@ class ShieldUTXOForm extends StatelessWidget {
 
     return ViewModelBuilder.reactive(
       key: ValueKey(utxo.txid),
-      viewModelBuilder: () => ShieldUTXOActionViewModel(utxo, onDone: onDone),
+      viewModelBuilder: () => ShieldUTXOActionViewModel(utxo),
       builder: ((context, model, child) {
         return ListenableBuilder(
           listenable: formatter,
           builder: (context, child) => ActionForm(
             action: SailButton(
-              label: 'Execute shield',
+              label: 'Execute Shield',
               disabled: model.bitcoinAmountController.text.isEmpty,
               loading: model.isBusy,
               onPressed: () async {
@@ -67,19 +95,19 @@ class ShieldUTXOForm extends StatelessWidget {
                 autofocus: true,
               ),
               StaticActionField(
-                label: 'Shield from',
+                label: 'Shield From',
                 value: utxo.address,
               ),
               const StaticActionField(
-                label: 'Shield to',
+                label: 'Shield To',
                 value: 'Your Z-address',
               ),
               StaticActionField(
-                label: 'Shield fee',
+                label: 'Shield Fee',
                 value: formatter.formatBTC(model.shieldFee),
               ),
               StaticActionField(
-                label: 'Total amount',
+                label: 'Total Amount',
                 value: model.totalBitcoinAmount,
               ),
               if (utxo.generated)
@@ -97,7 +125,6 @@ class ShieldUTXOForm extends StatelessWidget {
 class ShieldUTXOActionViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
 
@@ -111,9 +138,8 @@ class ShieldUTXOActionViewModel extends BaseViewModel {
   String get ticker => _rpc.chain.ticker;
   double? get amount => double.tryParse(bitcoinAmountController.text);
   late double maxAmount;
-  final VoidCallback? onDone;
 
-  ShieldUTXOActionViewModel(UnshieldedUTXO utxo, {this.onDone}) {
+  ShieldUTXOActionViewModel(UnshieldedUTXO utxo) {
     maxAmount = max(0, utxo.amount - shieldFee);
     bitcoinAmountController.addListener(_withMaxAmount);
 
@@ -159,16 +185,7 @@ class ShieldUTXOActionViewModel extends BaseViewModel {
     );
 
     try {
-      final shieldID = await _rpc.shield(
-        utxo,
-        amount!,
-      );
-      log.i('deshield operation ID: $shieldID');
-
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_zsideProvider.fetch());
+      final done = await shieldCoins(utxo, amount!);
 
       if (!context.mounted) {
         return;
@@ -177,14 +194,10 @@ class ShieldUTXOActionViewModel extends BaseViewModel {
       await successDialog(
         context: context,
         action: 'Initiated shield',
-        title: 'Initiated shield of $amount $ticker to your Z-address',
-        subtitle: 'OPID: $shieldID',
+        title: done.title,
+        subtitle: done.detail,
       );
-      if (onDone != null) {
-        onDone!();
-      } else {
-        await _navigator.pop();
-      }
+      await _navigator.pop();
     } catch (error) {
       if (!context.mounted) {
         return;
@@ -192,7 +205,7 @@ class ShieldUTXOActionViewModel extends BaseViewModel {
 
       await errorDialog(
         context: context,
-        action: 'Shield coins',
+        action: 'Shield Coins',
         title: 'Could not shield coins',
         subtitle: error.toString(),
       );
@@ -216,7 +229,7 @@ class DeshieldUTXOAction extends StatelessWidget {
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 540),
       child: SailCard(
-        title: 'Deshield coins',
+        title: 'Deshield Coins',
         withCloseButton: true,
         child: DeshieldUTXOForm(utxo: utxo),
       ),
@@ -228,10 +241,7 @@ class DeshieldUTXOAction extends StatelessWidget {
 class DeshieldUTXOForm extends StatelessWidget {
   final ShieldedUTXO utxo;
 
-  /// Runs after a deshield starts. Null pops the dialog.
-  final VoidCallback? onDone;
-
-  const DeshieldUTXOForm({super.key, required this.utxo, this.onDone});
+  const DeshieldUTXOForm({super.key, required this.utxo});
 
   @override
   Widget build(BuildContext context) {
@@ -239,13 +249,13 @@ class DeshieldUTXOForm extends StatelessWidget {
 
     return ViewModelBuilder.reactive(
       key: ValueKey(utxo.txid),
-      viewModelBuilder: () => DeshieldUTXOActionViewModel(utxo, onDone: onDone),
+      viewModelBuilder: () => DeshieldUTXOActionViewModel(utxo),
       builder: ((context, model, child) {
         return ListenableBuilder(
           listenable: formatter,
           builder: (context, child) => ActionForm(
             action: SailButton(
-              label: 'Execute deshield',
+              label: 'Execute Deshield',
               disabled: model.bitcoinAmountController.text.isEmpty,
               loading: model.isBusy,
               onPressed: () async {
@@ -261,19 +271,19 @@ class DeshieldUTXOForm extends StatelessWidget {
                 autofocus: true,
               ),
               const StaticActionField(
-                label: 'Deshield from',
+                label: 'Deshield From',
                 value: 'Your Z-address',
               ),
               StaticActionField(
-                label: 'Deshield to',
+                label: 'Deshield To',
                 value: model.deshieldAddress,
               ),
               StaticActionField(
-                label: 'Deshield fee',
+                label: 'Deshield Fee',
                 value: formatter.formatBTC(model.deshieldFee),
               ),
               StaticActionField(
-                label: 'Total amount',
+                label: 'Total Amount',
                 value: model.totalBitcoinAmount,
               ),
             ],
@@ -286,7 +296,6 @@ class DeshieldUTXOForm extends StatelessWidget {
 
 class DeshieldUTXOActionViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
@@ -303,9 +312,8 @@ class DeshieldUTXOActionViewModel extends BaseViewModel {
 
   String deshieldAddress = '';
   late double maxAmount;
-  final VoidCallback? onDone;
 
-  DeshieldUTXOActionViewModel(ShieldedUTXO utxo, {this.onDone}) {
+  DeshieldUTXOActionViewModel(ShieldedUTXO utxo) {
     maxAmount = max(0, utxo.amount - deshieldFee);
     bitcoinAmountController.addListener(_withMaxAmount);
 
@@ -354,16 +362,7 @@ class DeshieldUTXOActionViewModel extends BaseViewModel {
     );
 
     try {
-      final deshieldID = await _rpc.deshield(
-        utxo,
-        amount!,
-      );
-      log.i('deshield operation ID: $deshieldID');
-
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_zsideProvider.fetch());
+      final done = await deshieldCoins(utxo, amount!);
 
       if (!context.mounted) {
         return;
@@ -372,14 +371,10 @@ class DeshieldUTXOActionViewModel extends BaseViewModel {
       await successDialog(
         context: context,
         action: 'Initiated deshield',
-        title: 'Initiated deshield of $amount $ticker to ${utxo.address}',
-        subtitle: 'OPID: $deshieldID',
+        title: done.title,
+        subtitle: done.detail,
       );
-      if (onDone != null) {
-        onDone!();
-      } else {
-        await _navigator.pop();
-      }
+      await _navigator.pop();
     } catch (error) {
       if (!context.mounted) {
         return;
@@ -387,7 +382,7 @@ class DeshieldUTXOActionViewModel extends BaseViewModel {
 
       await errorDialog(
         context: context,
-        action: 'Deshield coins',
+        action: 'Deshield Coins',
         title: 'Could not deshield coins',
         subtitle: error.toString(),
       );
@@ -398,158 +393,6 @@ class DeshieldUTXOActionViewModel extends BaseViewModel {
   void dispose() {
     super.dispose();
     bitcoinAmountController.removeListener(_withMaxAmount);
-  }
-}
-
-class CastSingleUTXOAction extends StatelessWidget {
-  final ShieldedUTXO utxo;
-
-  const CastSingleUTXOAction({super.key, required this.utxo});
-
-  @override
-  Widget build(BuildContext context) {
-    final formatter = GetIt.I<FormatterProvider>();
-
-    return ViewModelBuilder.reactive(
-      viewModelBuilder: () => CastSingleUTXOActionViewModel(utxo: utxo),
-      builder: ((context, model, child) {
-        return ListenableBuilder(
-          listenable: formatter,
-          builder: (context, child) => DashboardActionModal(
-            'Cast single UTXO',
-            endActionButton: SailButton(
-              label: 'Execute cast',
-              loading: model.isBusy,
-              disabled: model.includedInBills == null,
-              onPressed: () async {
-                await model.executeCast(context, utxo);
-              },
-            ),
-            children: [
-              const StaticActionField(
-                label: 'Deshield from',
-                value: 'Your Z-address',
-              ),
-              StaticActionField(
-                label: 'Deshield to',
-                value: model.castAddresses.join('\n'),
-              ),
-              StaticActionField(
-                label: 'Cast fee',
-                value: formatter.formatBTC(model.castFee),
-              ),
-              StaticActionField(
-                label: 'Castable amount',
-                value: formatter.formatBTC(model.castableAmount),
-              ),
-              StaticActionField(
-                label: 'Total amount',
-                value: formatter.formatBTC(model.totalBitcoinAmount),
-              ),
-            ],
-          ),
-        );
-      }),
-    );
-  }
-}
-
-class CastSingleUTXOActionViewModel extends BaseViewModel {
-  final log = Logger(level: Level.debug);
-  CastProvider get _castProvider => GetIt.I.get<CastProvider>();
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
-  ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
-  ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
-  ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
-
-  List<PendingDeshield>? get includedInBills => _castProvider.findBillsForAmount(utxo);
-  double get castableAmount => includedInBills!.fold(0, (sum, bill) => sum + bill.amount);
-  double get totalBitcoinAmount => castableAmount + castFee;
-  double get castFee => _zsideProvider.sideFee * _rpc.numUTXOsPerCast;
-  String get ticker => _rpc.chain.ticker;
-
-  List<String> castAddresses = [];
-
-  ShieldedUTXO utxo;
-
-  CastSingleUTXOActionViewModel({required this.utxo}) {
-    init();
-  }
-
-  void init() async {
-    castAddresses.add(await _rpc.getSideAddress());
-    castAddresses.add(await _rpc.getSideAddress());
-    castAddresses.add(await _rpc.getSideAddress());
-    castAddresses.add(await _rpc.getSideAddress());
-
-    notifyListeners();
-  }
-
-  void cast(BuildContext context, ShieldedUTXO utxo) async {
-    setBusy(true);
-    await executeCast(context, utxo);
-    setBusy(false);
-  }
-
-  Future<void> executeCast(BuildContext context, ShieldedUTXO utxo) async {
-    if (includedInBills == null) {
-      log.e('was not eligible for a bundle');
-      await errorDialog(
-        context: context,
-        action: 'Cast single UTXO',
-        title: 'This UTXO is not eligible for being included in a bundle, amount is probably too low.',
-        subtitle: '',
-      );
-      return;
-    }
-
-    // Because the function is async, the view might disappear/unmount
-    // by the time it's used. The linter doesn't like that, and wants
-    // you to check whether the view is mounted before using it
-    if (!context.mounted) {
-      return;
-    }
-
-    log.i(
-      'casting utxo: $castableAmount $ticker to $castAddresses with $castFee deshield fee',
-    );
-
-    try {
-      _castProvider.addPendingUTXO(
-        includedInBills!,
-        utxo: utxo,
-      );
-
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_zsideProvider.fetch());
-
-      if (!context.mounted) {
-        return;
-      }
-
-      await successDialog(
-        context: context,
-        action: 'Cast single UTXO',
-        title: 'Initiated cast of $totalBitcoinAmount $ticker to $castAddresses',
-        subtitle:
-            'Will cast to ${includedInBills!.length} new unique UTXOs.\n\nDont close the application until you have no private coins left in your wallet.',
-      );
-      // also pop the info modal
-      await _navigator.pop();
-    } catch (error) {
-      if (!context.mounted) {
-        return;
-      }
-
-      await errorDialog(
-        context: context,
-        action: 'Cast single UTXO',
-        title: 'Could not cast coins for UTXO',
-        subtitle: error.toString(),
-      );
-    }
   }
 }
 
@@ -572,9 +415,9 @@ class MeltAction extends StatelessWidget {
           listenable: formatter,
           builder: (context, child) => SingleChildScrollView(
             child: DashboardActionModal(
-              doEverythingMode ? 'Do everything for me' : 'Melt UTXOs',
+              doEverythingMode ? 'Do Everything for Me' : 'Melt UTXOs',
               endActionButton: SailButton(
-                label: doEverythingMode ? 'Execute melt, then cast' : 'Execute melt',
+                label: doEverythingMode ? 'Execute Melt, Then Cast' : 'Execute Melt',
                 loading: model.isBusy,
                 onPressed: () async {
                   model.melt(
@@ -586,28 +429,28 @@ class MeltAction extends StatelessWidget {
               children: [
                 if (doEverythingMode)
                   const DetailNote(
-                    '"Do everything for me" will first melt all your coins, then cast them. The entire process can take up to 7 days.',
+                    '"Do Everything for Me" will first melt all your coins, then cast them. The entire process can take up to 7 days.',
                   ),
                 const StaticActionField(
-                  label: 'Melt to',
+                  label: 'Melt To',
                   value: 'Your Z-address',
                 ),
                 StaticActionField(
-                  label: 'Melt from',
+                  label: 'Melt From',
                   value:
                       // extract address, then join on a newline
                       model.meltableUTXOs.map((utxo) => utxo.address).join('\n'),
                 ),
                 StaticActionField(
-                  label: 'Melt fee',
+                  label: 'Melt Fee',
                   value: formatter.formatBTC(model.meltFee),
                 ),
                 StaticActionField(
-                  label: 'Melt amount',
+                  label: 'Melt Amount',
                   value: formatter.formatBTC(model.meltAmount),
                 ),
                 StaticActionField(
-                  label: 'Total amount',
+                  label: 'Total Amount',
                   value: formatter.formatBTC(model.totalBitcoinAmount),
                 ),
               ],
@@ -621,7 +464,6 @@ class MeltAction extends StatelessWidget {
 
 class MeltActionViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
@@ -643,6 +485,28 @@ class MeltActionViewModel extends BaseViewModel {
     bitcoinAmountController.addListener(notifyListeners);
   }
 
+  /// Schedules a shield of each meltable coin.
+  Future<ZSideDone> start() async {
+    log.i(
+      'melting ${meltableUTXOs.length} utxos: $meltAmount $ticker to with $shieldFee shield fee',
+    );
+    final willMeltAt = await _zsideProvider.melt(meltableUTXOs, meltMinutes);
+    refreshZSideWallet();
+    return (
+      title:
+          'You will shield ${meltableUTXOs.length} coins for a total of ${GetIt.I<FormatterProvider>().formatBTC(totalBitcoinAmount)} to your Z-address',
+      detail: 'Will complete melt in ${willMeltAt.join(', ')} seconds.',
+    );
+  }
+
+  /// Schedules the melt, then casts its coins when it ends.
+  Future<ZSideDone> startEverything() async {
+    final amount = meltAmount;
+    final done = await start();
+    _castProvider.castWhenMeltCompleted(amount);
+    return done;
+  }
+
   void melt(BuildContext context, {bool castAfterCompletion = false}) async {
     setBusy(true);
     await _initiateMelt(context, castAfterCompletion: castAfterCompletion);
@@ -657,32 +521,18 @@ class MeltActionViewModel extends BaseViewModel {
       return;
     }
 
-    log.i(
-      'melting ${meltableUTXOs.length} utxos: $meltAmount $ticker to with $shieldFee shield fee',
-    );
-
     try {
-      final willMeltAt = await _zsideProvider.melt(
-        meltableUTXOs,
-        0.10,
-      );
-
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_zsideProvider.fetch());
+      final done = await start();
 
       if (!context.mounted) {
         return;
       }
 
-      final formatter = GetIt.I<FormatterProvider>();
       await successDialog(
         context: context,
         action: 'Initiated melt',
-        title:
-            'You will shield ${meltableUTXOs.length} coins for a total of ${formatter.formatBTC(totalBitcoinAmount)} to your Z-address',
-        subtitle: 'Will complete melt in ${willMeltAt.map((e) => e).join(', ')} seconds.',
+        title: done.title,
+        subtitle: done.detail,
       );
       // also pop the info modal
       await _navigator.pop();
@@ -728,9 +578,9 @@ class MeltSingleUTXOAction extends StatelessWidget {
         return ListenableBuilder(
           listenable: formatter,
           builder: (context, child) => DashboardActionModal(
-            'Melt single UTXO',
+            'Melt Single UTXO',
             endActionButton: SailButton(
-              label: 'Execute melt',
+              label: 'Execute Melt',
               loading: model.isBusy,
               onPressed: () async {
                 model.melt(context, utxo);
@@ -738,23 +588,23 @@ class MeltSingleUTXOAction extends StatelessWidget {
             ),
             children: [
               StaticActionField(
-                label: 'Shield from',
+                label: 'Shield From',
                 value: utxo.address,
               ),
               const StaticActionField(
-                label: 'Shield to',
+                label: 'Shield To',
                 value: 'Your Z-address',
               ),
               StaticActionField(
-                label: 'Cast amount',
+                label: 'Cast Amount',
                 value: formatter.formatBTC(model.castAmount),
               ),
               StaticActionField(
-                label: 'Cast fee',
+                label: 'Cast Fee',
                 value: formatter.formatBTC(model.shieldFee),
               ),
               StaticActionField(
-                label: 'Total amount',
+                label: 'Total Amount',
                 value: model.totalBitcoinAmount,
               ),
             ],
@@ -767,7 +617,6 @@ class MeltSingleUTXOAction extends StatelessWidget {
 
 class MeltSingleUTXOActionViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
@@ -803,10 +652,7 @@ class MeltSingleUTXOActionViewModel extends BaseViewModel {
       );
       log.i('melt operation ID: $shieldID');
 
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_zsideProvider.fetch());
+      refreshZSideWallet();
 
       if (!context.mounted) {
         return;
@@ -853,7 +699,7 @@ class CastAction extends StatelessWidget {
             child: DashboardActionModal(
               'Cast UTXOs',
               endActionButton: SailButton(
-                label: 'Execute cast',
+                label: 'Execute Cast',
                 loading: model.isBusy,
                 onPressed: () async {
                   model.cast(context);
@@ -861,7 +707,7 @@ class CastAction extends StatelessWidget {
               ),
               children: [
                 const StaticActionField(
-                  label: 'Deshield to',
+                  label: 'Deshield To',
                   value: 'Various transparent addresses',
                 ),
                 StaticActionField(
@@ -871,15 +717,15 @@ class CastAction extends StatelessWidget {
                       model.castableUTXOs.map((utxo) => utxo.txid).join('\n'),
                 ),
                 StaticActionField(
-                  label: 'Cast fee',
+                  label: 'Cast Fee',
                   value: formatter.formatBTC(model.castAllFee.toDouble()),
                 ),
                 StaticActionField(
-                  label: 'Cast amount',
+                  label: 'Cast Amount',
                   value: formatter.formatBTC(model.castAmount.toDouble()),
                 ),
                 StaticActionField(
-                  label: 'Total amount',
+                  label: 'Total Amount',
                   value: formatter.formatBTC(model.totalBitcoinAmount),
                 ),
               ],
@@ -894,7 +740,6 @@ class CastAction extends StatelessWidget {
 class CastActionViewModel extends BaseViewModel {
   final log = Logger(level: Level.debug);
   CastProvider get _castProvider => GetIt.I.get<CastProvider>();
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
@@ -924,6 +769,32 @@ class CastActionViewModel extends BaseViewModel {
 
   CastActionViewModel();
 
+  /// Adds each castable coin to the next bills.
+  ZSideDone start() {
+    log.i(
+      'casting ${_zsideProvider.shieldedUTXOs.length} utxos: $castAmount $ticker to with $castFee cast fee',
+    );
+    final bundles = <PendingDeshield>[];
+    for (final utxo in _zsideProvider.shieldedUTXOs) {
+      final utxoBundle = _castProvider.findBillsForAmount(utxo);
+      if (utxoBundle == null) {
+        continue;
+      }
+      bundles.addAll(utxoBundle);
+      log.i(
+        'casting utxo to bills of power ${utxoBundle.map((e) => e.amount).join(' $ticker, ')}',
+      );
+      _castProvider.addPendingUTXO(utxoBundle, utxo: utxo);
+    }
+    refreshZSideWallet();
+    return (
+      title:
+          'You will cast ${_zsideProvider.shieldedUTXOs.length} coins for a total of ${GetIt.I<FormatterProvider>().formatBTC(totalBitcoinAmount)} to your Z-address',
+      detail:
+          'Will cast to ${bundles.length} new unique UTXOs.\n\nDont close the application until you have no shielded coins left in your wallet.',
+    );
+  }
+
   void cast(BuildContext context) async {
     setBusy(true);
     await _initiateCast(context);
@@ -938,47 +809,18 @@ class CastActionViewModel extends BaseViewModel {
       return;
     }
 
-    log.i(
-      'casting ${_zsideProvider.shieldedUTXOs.length} utxos: $castAmount $ticker to with $castFee cast fee',
-    );
-
     try {
-      List<PendingDeshield>? bundles = [];
-
-      for (final utxo in _zsideProvider.shieldedUTXOs) {
-        final utxoBundle = _castProvider.findBillsForAmount(utxo);
-        if (utxoBundle == null) {
-          continue;
-        }
-        bundles.addAll(utxoBundle.toList());
-
-        log.i(
-          'casting utxo to bills of power ${utxoBundle.map((e) => e.amount).join(' $ticker, ')}',
-        );
-
-        _castProvider.addPendingUTXO(
-          utxoBundle,
-          utxo: utxo,
-        );
-      }
-
-      // refresh balance, but don't await, so dialog is showed instantly
-      unawaited(_balanceProvider.fetch());
-      // refresh transactions, but don't await, so dialog is showed instantly
-      unawaited(_zsideProvider.fetch());
+      final done = start();
 
       if (!context.mounted) {
         return;
       }
 
-      final formatter = GetIt.I<FormatterProvider>();
       await successDialog(
         context: context,
         action: 'Cast UTXOs',
-        title:
-            'You will cast ${_zsideProvider.shieldedUTXOs.length} coins for a total of ${formatter.formatBTC(totalBitcoinAmount)} to your Z-address',
-        subtitle:
-            'Will cast to ${bundles.length} new unique UTXOs.\n\nDont close the application until you have no shielded coins left in your wallet.',
+        title: done.title,
+        subtitle: done.detail,
       );
       // also pop the info modal
       await _navigator.pop();
@@ -997,88 +839,50 @@ class CastActionViewModel extends BaseViewModel {
   }
 }
 
+/// What melting is: the question, then the answer.
+const meltHelpTexts = [
+  'What Is Melting?',
+  'Melting shields your transparent UTXOs, but does it in a way to preserve your privacy.',
+  'It does this by making sure there is no change when you shield coins to your z-address.',
+  'Just like cast, melting gives you ultra-secure ultra-user-friendly “click button”-level coin anonymization.',
+  'You can melt per-UTXO, or all UTXOs at once. Both strategies makes sure to spend the full amount of the UTXO, leaving you with no change, or dust.',
+  "Together with cast, it's a great way to anonymize your coins.",
+  'When melting all your coins, you set the max time that you want the melt to take. The application automatically selects a timeout per UTXO, and makes sure to shield at that specific time. This furthers your privacy by not pegging you to a specific timezone.',
+  'Because this version uses test money, the melting frequency is much faster than in a real-world scenario. Here, it takes minutes, while with real money it would take days.',
+  'Read more here: https://www.truthcoin.info/blog/zside-meltcast/',
+];
+
+/// What casting is: the question, then the answer.
+List<String> get castHelpTexts {
+  String coins(double amount) => formatBitcoin(amount);
+  return [
+    'What Is Casting?',
+    'Casting gives you ultra-secure ultra-user-friendly “click button”-level coin anonymization.',
+    'Casting lets you deshield your coins in predefined amounts, at predefined times. The amounts are the same as everyone else that uses ZSide, making it impossible to match your inputs & outputs when moving coins from shielded to non-shielded.',
+    'The amounts are powers of two, starting at 1, e.g: ${coins(0.00000001)}, ${coins(0.00000002)}, ${coins(0.00000004)}, ${coins(0.00000008)} etc.',
+    'For example, ${coins(0.75)} will be withdrawn in 4 UTXOs. 1x${coins(0.67108864)}, 1x${coins(0.04194304)}, 1x${coins(0.02097152)} and 1x${coins(0.01048576)}. That sums to ${coins(0.74448896)}, which is 99.26% of ${coins(0.75)}.',
+    'The residual ${coins(0.00551104)} will stay un-withdrawn, in your z-address on the sidechain, to be withdrawn later.',
+    'Read more here: https://www.truthcoin.info/blog/zside-meltcast/',
+  ];
+}
+
+List<Widget> _helpParts(List<String> texts) => [
+  QuestionTitle(texts.first),
+  for (final text in texts.skip(1)) QuestionText(text),
+];
+
 class CastHelp extends StatelessWidget {
   const CastHelp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const ZSideHelpDialog(
-      title: 'Cast help',
-      children: [
-        QuestionTitle('What is casting?'),
-        QuestionText('Casting gives you ultra-secure ultra-user-friendly “click button”-level coin anonymization.'),
-        QuestionText(
-          'Casting lets you deshield your coins in predefined amounts, at predefined times. The amounts are the same as everyone else that uses zSide, making it impossible to match your inputs&outputs when moving coins from shielded to non-shielded.',
-        ),
-        QuestionText(
-          'The amounts are powers of two, starting at 1, e.g: 0.00000001 BTC, 0.00000002 BTC, 0.00000004 BTC, 0.00000008 BTC etc.',
-        ),
-        QuestionText(
-          'For example, 0.75 BTC will be withdrawn in 4 UTXOs. 1x0.67108864 BTC, 1x0.04194304 BTC, 1x0.02097152 BTC and 1x0.01048576 BTC. That sums to 0.74448896 BTC, which is 99.26% of 0.75 BTC.',
-        ),
-        QuestionText(
-          'The residual 0.00551104 BTC will stay un-withdrawn, in your z-address on the sidechain, to be withdrawn later.',
-        ),
-        QuestionText('Read more here: https://www.truthcoin.info/blog/zside-meltcast/'),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ZSideHelpDialog(title: 'Cast Help', children: _helpParts(castHelpTexts));
 }
 
 class MeltHelp extends StatelessWidget {
   const MeltHelp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const ZSideHelpDialog(
-      title: 'Melt help',
-      children: [
-        QuestionTitle('What is melting?'),
-        QuestionText(
-          'Melting shields your transparent UTXOs, but does it in a way to preserve your privacy.',
-        ),
-        QuestionText(
-          'It does this by making sure there is no change when you shield coins to your z-address.',
-        ),
-        QuestionText(
-          'Just like cast, melting gives you ultra-secure ultra-user-friendly “click button”-level coin anonymization.',
-        ),
-        QuestionText(
-          'You can melt per-UTXO, or all UTXOs at once. Both strategies makes sure to spend the full amount of the UTXO, leaving you with no change, or dust.',
-        ),
-        QuestionText(
-          "Together with cast, it's a great way to anonymize your coins.",
-        ),
-        QuestionText(
-          'When melting all your coins, you set the max time that you want the melt to take. The application automatically selects a timeout per UTXO, and makes sure to shield at that specific time. This furthers your privacy by not pegging you to a specific timezone.',
-        ),
-        QuestionText(
-          'Because this version uses test money, the melting frequency is much faster than in a real-world scenario. Here, it takes minutes, while with real money it would take days.',
-        ),
-        QuestionText('Read more here: https://www.truthcoin.info/blog/zside-meltcast/'),
-      ],
-    );
-  }
-}
-
-class OperationHelp extends StatelessWidget {
-  const OperationHelp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const ZSideHelpDialog(
-      title: 'Operation help',
-      children: [
-        QuestionTitle('What are operations?'),
-        QuestionText(
-          "Operations are zside's way of keeping track of what happens to zero-knowledge operations, for example when you shield/deshield/melt/cast.",
-        ),
-        QuestionText(
-          'In the table below, you can keep track of whether the z_operation fails or succeeds, and view all parameters to each zero-knowledge operation.',
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ZSideHelpDialog(title: 'Melt Help', children: _helpParts(meltHelpTexts));
 }
 
 class MeltAndCastHelp extends StatelessWidget {
@@ -1098,47 +902,9 @@ class MeltAndCastHelp extends StatelessWidget {
           width: MediaQuery.of(context).size.width,
         ),
         const SailSpacing(SailStyleValues.padding20),
-        const QuestionTitle('What is melting?'),
-        const QuestionText(
-          'Melting shields your transparent UTXOs, but does it in a way to preserve your privacy.',
-        ),
-        const QuestionText(
-          'It does this by making sure there is no change when you shield coins to your z-address.',
-        ),
-        const QuestionText(
-          'Just like cast, melting gives you ultra-secure ultra-user-friendly “click button”-level coin anonymization.',
-        ),
-        const QuestionText(
-          'You can melt per-UTXO, or all UTXOs at once. Both strategies makes sure to spend the full amount of the UTXO, leaving you with no change, or dust.',
-        ),
-        const QuestionText(
-          "Together with cast, it's a great way to anonymize your coins.",
-        ),
-        const QuestionText(
-          'When melting all your coins, you set the max time that you want the melt to take. The application automatically selects a timeout per UTXO, and makes sure to shield at that specific time. This furthers your privacy by not pegging you to a specific timezone.',
-        ),
-        const QuestionText(
-          'Because this version uses test money, the melting frequency is much faster than in a real-world scenario. Here, it takes minutes, while with real money it would take days.',
-        ),
-        const QuestionText('Read more here: https://www.truthcoin.info/blog/zside-meltcast/'),
+        ..._helpParts(meltHelpTexts),
         const SailSpacing(SailStyleValues.padding20),
-        const QuestionTitle('What is casting?'),
-        const QuestionText(
-          'Casting gives you ultra-secure ultra-user-friendly “click button”-level coin anonymization.',
-        ),
-        const QuestionText(
-          'Casting lets you deshield your coins in predefined amounts, at predefined times. The amounts are the same as everyone else that uses zSide, making it impossible to match your inputs&outputs when moving coins from shielded to non-shielded.',
-        ),
-        const QuestionText(
-          'The amounts are powers of two, starting at 1, e.g: 0.00000001 BTC, 0.00000002 BTC, 0.00000004 BTC, 0.00000008 BTC etc.',
-        ),
-        const QuestionText(
-          'For example, 0.75 BTC will be withdrawn in 4 UTXOs. 1x0.67108864 BTC, 1x0.04194304 BTC, 1x0.02097152 BTC and 1x0.01048576 BTC. That sums to 0.74448896 BTC, which is 99.26% of 0.75 BTC.',
-        ),
-        const QuestionText(
-          'The residual 0.00551104 BTC will stay un-withdrawn, in your z-address on the sidechain, to be withdrawn later.',
-        ),
-        const QuestionText('Read more here: https://www.truthcoin.info/blog/zside-meltcast/'),
+        ..._helpParts(castHelpTexts),
       ],
     );
   }
@@ -1166,6 +932,22 @@ Color? getCastColor(double amount, SailColor colors) {
   return isCasted ? colors.success : null;
 }
 
+const consolidateTransparentText =
+    'This sends all transparent coins to a new address in your wallet, merging them into a single UTXO.';
+const consolidateShieldedText =
+    'This sends all private coins to a new shielded address in your wallet, merging them into a single note.';
+
+/// Merges all coins of one kind into one.
+abstract class ConsolidateViewModel extends BaseViewModel {
+  double get fee => zsideFee;
+  int get utxoCount;
+  double get totalAmount;
+  double get sendAmount => max(0, totalAmount - fee);
+
+  /// Sends all the coins to a new address of the wallet.
+  Future<ZSideDone> start();
+}
+
 /// Consolidates all transparent UTXOs to a single new transparent address
 class ConsolidateTransparentAction extends StatelessWidget {
   const ConsolidateTransparentAction({super.key});
@@ -1189,11 +971,11 @@ class ConsolidateTransparentAction extends StatelessWidget {
             ),
             children: [
               StaticActionField(
-                label: 'UTXOs to merge',
+                label: 'UTXOs to Merge',
                 value: '${model.utxoCount}',
               ),
               StaticActionField(
-                label: 'Total amount',
+                label: 'Total Amount',
                 value: formatter.formatBTC(model.totalAmount),
               ),
               StaticActionField(
@@ -1201,12 +983,10 @@ class ConsolidateTransparentAction extends StatelessWidget {
                 value: formatter.formatBTC(model.fee),
               ),
               StaticActionField(
-                label: 'You will receive',
+                label: 'You Will Receive',
                 value: formatter.formatBTC(model.sendAmount),
               ),
-              const StaticActionInfo(
-                text: 'This sends all transparent coins to a new address in your wallet, merging them into a single UTXO.',
-              ),
+              const StaticActionInfo(text: consolidateTransparentText),
             ],
           ),
         );
@@ -1215,22 +995,34 @@ class ConsolidateTransparentAction extends StatelessWidget {
   }
 }
 
-class ConsolidateTransparentViewModel extends BaseViewModel {
+class ConsolidateTransparentViewModel extends ConsolidateViewModel {
   final log = Logger(level: Level.debug);
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
 
   String get ticker => _rpc.chain.ticker;
-  double get fee => zsideFee;
   List<UnshieldedUTXO> get utxos => _zsideProvider.unshieldedUTXOs;
+  @override
   int get utxoCount => utxos.length;
+  @override
   double get totalAmount => utxos.fold(0.0, (sum, u) => sum + u.amount);
-  double get sendAmount => max(0, totalAmount - fee);
 
   ConsolidateTransparentViewModel() {
     _zsideProvider.addListener(notifyListeners);
+  }
+
+  @override
+  Future<ZSideDone> start() async {
+    final address = await _rpc.getNewTransparentAddress();
+    final txid = await _rpc.sendTransparent(
+      address,
+      btcToSatoshi(sendAmount).toDouble(),
+      btcToSatoshi(fee).toDouble(),
+    );
+    log.i('Consolidated transparent UTXOs: $txid');
+    refreshZSideWallet();
+    return (title: 'Consolidated $utxoCount transparent UTXOs', detail: 'TXID: $txid');
   }
 
   Future<void> consolidate(BuildContext context) async {
@@ -1240,28 +1032,15 @@ class ConsolidateTransparentViewModel extends BaseViewModel {
     setBusy(true);
 
     try {
-      // Get a new transparent address
-      final address = await _rpc.getNewTransparentAddress();
-
-      // Send all to the new address
-      final txid = await _rpc.sendTransparent(
-        address,
-        btcToSatoshi(sendAmount).toDouble(),
-        btcToSatoshi(fee).toDouble(),
-      );
-
-      log.i('Consolidated transparent UTXOs: $txid');
-
-      unawaited(_balanceProvider.fetch());
-      unawaited(_zsideProvider.fetch());
+      final done = await start();
 
       if (!context.mounted) return;
 
       await successDialog(
         context: context,
         action: 'Consolidate',
-        title: 'Consolidated $utxoCount transparent UTXOs',
-        subtitle: 'TXID: $txid',
+        title: done.title,
+        subtitle: done.detail,
       );
 
       await _navigator.pop();
@@ -1308,11 +1087,11 @@ class ConsolidateShieldedAction extends StatelessWidget {
             ),
             children: [
               StaticActionField(
-                label: 'Notes to merge',
+                label: 'Notes to Merge',
                 value: '${model.utxoCount}',
               ),
               StaticActionField(
-                label: 'Total amount',
+                label: 'Total Amount',
                 value: formatter.formatBTC(model.totalAmount),
               ),
               StaticActionField(
@@ -1320,12 +1099,10 @@ class ConsolidateShieldedAction extends StatelessWidget {
                 value: formatter.formatBTC(model.fee),
               ),
               StaticActionField(
-                label: 'You will receive',
+                label: 'You Will Receive',
                 value: formatter.formatBTC(model.sendAmount),
               ),
-              const StaticActionInfo(
-                text: 'This sends all private coins to a new shielded address in your wallet, merging them into a single note.',
-              ),
+              const StaticActionInfo(text: consolidateShieldedText),
             ],
           ),
         );
@@ -1334,22 +1111,34 @@ class ConsolidateShieldedAction extends StatelessWidget {
   }
 }
 
-class ConsolidateShieldedViewModel extends BaseViewModel {
+class ConsolidateShieldedViewModel extends ConsolidateViewModel {
   final log = Logger(level: Level.debug);
   ZSideRPC get _rpc => GetIt.I.get<ZSideRPC>();
   ZSideProvider get _zsideProvider => GetIt.I.get<ZSideProvider>();
-  SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   ChainNavigator get _navigator => GetIt.I.get<ChainNavigator>();
 
   String get ticker => _rpc.chain.ticker;
-  double get fee => zsideFee;
   List<ShieldedUTXO> get utxos => _zsideProvider.shieldedUTXOs;
+  @override
   int get utxoCount => utxos.length;
+  @override
   double get totalAmount => utxos.fold(0.0, (sum, u) => sum + u.amount);
-  double get sendAmount => max(0, totalAmount - fee);
 
   ConsolidateShieldedViewModel() {
     _zsideProvider.addListener(notifyListeners);
+  }
+
+  @override
+  Future<ZSideDone> start() async {
+    final address = await _rpc.getNewShieldedAddress();
+    final txid = await _rpc.sendShielded(
+      address,
+      btcToSatoshi(sendAmount).toDouble(),
+      btcToSatoshi(fee).toDouble(),
+    );
+    log.i('Consolidated shielded UTXOs: $txid');
+    refreshZSideWallet();
+    return (title: 'Consolidated $utxoCount private notes', detail: 'TXID: $txid');
   }
 
   Future<void> consolidate(BuildContext context) async {
@@ -1359,28 +1148,15 @@ class ConsolidateShieldedViewModel extends BaseViewModel {
     setBusy(true);
 
     try {
-      // Get a new shielded address
-      final address = await _rpc.getNewShieldedAddress();
-
-      // Send all to the new address
-      final txid = await _rpc.sendShielded(
-        address,
-        btcToSatoshi(sendAmount).toDouble(),
-        btcToSatoshi(fee).toDouble(),
-      );
-
-      log.i('Consolidated shielded UTXOs: $txid');
-
-      unawaited(_balanceProvider.fetch());
-      unawaited(_zsideProvider.fetch());
+      final done = await start();
 
       if (!context.mounted) return;
 
       await successDialog(
         context: context,
         action: 'Consolidate',
-        title: 'Consolidated $utxoCount private notes',
-        subtitle: 'TXID: $txid',
+        title: done.title,
+        subtitle: done.detail,
       );
 
       await _navigator.pop();

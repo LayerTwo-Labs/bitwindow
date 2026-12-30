@@ -32,7 +32,7 @@ const bip300301 = SoftFork(
   name: 'BIP300301',
   bips: 'Drivechain · BIP 300, BIP 301',
   summary: 'Sidechains: deposits, withdrawals that miners vote on, and blind merged mining.',
-  rules: ['Sidechain slots', 'Deposits', 'Withdrawal bundles', 'Blind merged mining'],
+  rules: ['Sidechain Slots', 'Deposits', 'Withdrawal Bundles', 'Blind Merged Mining'],
   binaryName: 'bip300301_enforcer',
   byDefault: true,
 );
@@ -57,10 +57,13 @@ const bip360 = SoftFork(
 /// The soft forks a user can enforce.
 const softForks = [bip300301, bip360];
 
-const remoteEnforcerDetail = 'Remote enforcer';
+const remoteEnforcerDetail = 'Remote Enforcer';
 
 /// True when the status detail of [fork] opens the remote enforcer dialog.
 bool remoteEnforcerEditable(SoftFork fork) => fork == bip300301 && !GetIt.I.get<NodeModeProvider>().isFull;
+
+/// How many soft forks the node enforces, such as "1 enforced".
+String enforcedForksText() => '${softForks.where((fork) => softForkStatus(fork).label == 'Enforcing').length} enforced';
 
 /// The state of the enforcer of [fork].
 SidechainStatus softForkStatus(SoftFork fork) {
@@ -108,11 +111,12 @@ SidechainStatus _syncStatus(SyncInfo sync, String? source) {
   if (!sync.isSynced && sync.progressGoal > 0) {
     return SidechainStatus(
       'Syncing',
-      detail: '${formatProgress(sync.progressCurrent, false)} of ${formatProgress(sync.progressGoal, false)}',
+      detail:
+          '${formatWithThousandSpacers(sync.progressCurrent.toInt())} of ${formatWithThousandSpacers(sync.progressGoal.toInt())}',
       tone: SailStatusTone.warning,
     );
   }
-  final block = sync.progressCurrent > 0 ? 'block ${formatProgress(sync.progressCurrent, false)}' : null;
+  final block = sync.progressCurrent > 0 ? 'block ${formatWithThousandSpacers(sync.progressCurrent.toInt())}' : null;
   final detail = [?source, ?block];
   return SidechainStatus(
     'Enforcing',

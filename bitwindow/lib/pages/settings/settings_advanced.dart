@@ -33,17 +33,13 @@ class _SettingsAdvancedState extends State<SettingsAdvanced> {
     return SailSettingsBody(
       children: [
         SailSettingsGroup(
-          title: 'Developer options',
+          title: 'Developer Options',
           children: [
-            SailSettingsRow(
-              label: 'Paranoid mode',
+            SailSettingsSwitch(
+              label: 'Paranoid Mode',
               description: 'Lock chains_config.json. Edit the file by hand to change download URLs or versions. Takes effect on next launch.',
-              trailing: SailToggle(
-                value: _settingsProvider.bitwindowSettings.paranoidMode,
-                onChanged: (value) async {
-                  await _settingsProvider.updateParanoidMode(value);
-                },
-              ),
+              value: _settingsProvider.bitwindowSettings.paranoidMode,
+              onChanged: _settingsProvider.updateParanoidMode,
             ),
           ],
         ),

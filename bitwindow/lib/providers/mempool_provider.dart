@@ -5,11 +5,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/env.dart';
 import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart';
 import 'package:sidechain_core/gen/mempool/v1/mempool.pb.dart';
 import 'package:sidechain_core/rpcs/stream_supervisor.dart';
-import 'package:sail_ui/sail_ui.dart';
 
 /// Statistics about a fee bucket
 class FeeBucket {
@@ -116,7 +116,22 @@ class MempoolStats {
   );
 }
 
-class MempoolProvider extends ChangeNotifier {
+class MempoolProvider extends ChangeNotifier implements NetworkScoped {
+  @override
+  Future<void> onNetworkChanged() async {
+    _generation++;
+    stats = null;
+    statsError = null;
+    estimatesError = null;
+    _streamed = null;
+    _estimates = [];
+    _shownErrors = (null, null);
+    notifyListeners();
+  }
+
+  /// Counts the networks, so the answer of an old one does not land.
+  int _generation = 0;
+
   Logger get log => GetIt.I.get<Logger>();
   BitwindowRPC get api => GetIt.I.get<BitwindowRPC>();
   OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
@@ -206,21 +221,35 @@ class MempoolProvider extends ChangeNotifier {
       return;
     }
     isFetching = true;
+    final generation = _generation;
 
     try {
       try {
-        _estimates = _distinctTargets(await Future.wait(_confTargets.map(_estimate)));
+        final estimates = _distinctTargets(await Future.wait(_confTargets.map(_estimate)));
+        if (generation != _generation) {
+          return;
+        }
+        _estimates = estimates;
         estimatesError = null;
       } catch (e) {
+        if (generation != _generation) {
+          return;
+        }
         log.e('Error fetching fee estimates: $e');
         estimatesError = errorText(e);
         _dropEstimates();
       }
       final streamed = _streams ? _streamed : null;
       final res = streamed ?? await _orchestrator.mempool.getStats(_statsRequest);
+      if (generation != _generation) {
+        return;
+      }
       // A frame that came during the read is newer.
       _show(_streams ? _streamed! : res);
     } catch (e) {
+      if (generation != _generation) {
+        return;
+      }
       log.e('Error fetching mempool: $e');
       statsError = errorText(e);
       _notifyError();

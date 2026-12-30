@@ -13,7 +13,26 @@
         "useFocusableInteractive": "off",
         "noStaticElementInteractions": "off",
         "useKeyWithClickEvents": "off"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@/lib/unit": {
+                "importNames": ["moneyOf"],
+                "message": "Use useMoney or useMoneyOf, so the amount follows the unit of the app."
+              }
+            }
+          }
+        }
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["test/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
 }

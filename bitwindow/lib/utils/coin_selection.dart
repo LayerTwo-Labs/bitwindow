@@ -200,6 +200,12 @@ extension CoinSelectionStrategyExtension on CoinSelectionStrategy {
     }
   }
 
+  /// The name in sentence case, for a subtitle.
+  String get subtitleName {
+    final words = displayName.split(' ');
+    return [words.first, ...words.skip(1).map((w) => w.toLowerCase())].join(' ');
+  }
+
   String get description {
     switch (this) {
       case CoinSelectionStrategy.largestFirst:

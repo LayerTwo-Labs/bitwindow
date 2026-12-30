@@ -8,6 +8,7 @@ import {
   TargetKind,
   WorkMode,
 } from '@/gen/stratum/v1/stratum_pb';
+import { compactDuration } from '@/lib/network';
 
 export const soloKey = 'solo';
 export const customKey = 'custom';
@@ -108,7 +109,8 @@ export function formatPoolFee(feeBps: number): string {
   return `${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 1)}%`;
 }
 
-export function blocksText(count: number): string {
+/** "1 block" or "2000 blocks", with no thousands space, as the Pools page writes it. */
+export function poolBlocksText(count: number): string {
   return `${count} ${count === 1 ? 'block' : 'blocks'}`;
 }
 
@@ -188,12 +190,6 @@ export function targetItems(catalog: CatalogPool[], shares: MiningPoolShare[], w
   ];
 }
 
-/** The picker rows whose name or URL holds the query. */
-export function filterTargetItems(items: TargetItem[], query: string): TargetItem[] {
-  const q = query.trim().toLowerCase();
-  return q === '' ? items : items.filter((item) => item.search.toLowerCase().includes(q));
-}
-
 const hashrateUnits = ['H/s', 'KH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
 
 /** A hashrate with a unit, such as "6.02 TH/s". */
@@ -224,36 +220,6 @@ export function formatDifficulty(difficulty: number): string {
     suffix++;
   }
   return suffix === 0 ? value.toFixed(0) : `${value.toFixed(2)}${difficultySuffixes[suffix]}`;
-}
-
-const durationUnits: [string, number][] = [
-  ['y', 365 * 86400],
-  ['w', 7 * 86400],
-  ['d', 86400],
-  ['h', 3600],
-  ['m', 60],
-  ['s', 1],
-];
-
-/** A duration in its two largest units, such as "45s", "14m14s", "3h05m" or "5w". */
-export function compactDuration(totalSeconds: number): string {
-  const seconds = Math.floor(totalSeconds);
-  if (seconds <= 0) {
-    return '0s';
-  }
-  let i = durationUnits.findIndex(([, size]) => seconds >= size);
-  const [name, size] = durationUnits[i];
-  const head = `${Math.floor(seconds / size)}${name}`;
-  if (++i === durationUnits.length) {
-    return head;
-  }
-  const [subName, subSize] = durationUnits[i];
-  const sub = Math.floor((seconds % size) / subSize);
-  if (sub === 0) {
-    return head;
-  }
-  const width = `${Math.floor(size / subSize) - 1}`.length;
-  return `${head}${`${sub}`.padStart(width, '0')}${subName}`;
 }
 
 /** A past time relative to now, such as "14m14s ago". */
@@ -302,19 +268,6 @@ export function chartPoints(points: HashratePoint[]): { time: Date; value: numbe
   return points.map((p) => ({ time: p.time ? timestampDate(p.time) : new Date(0), value: p.hashrate }));
 }
 
-/** The SVG path of a line and of the area under it, in a box of width by height. */
-export function areaPaths(values: number[], width: number, height: number): { line: string; area: string } | null {
-  if (values.length < 2) {
-    return null;
-  }
-  const most = values.reduce((top, v) => (v > top ? v : top), 0);
-  const top = most <= 0 ? 1 : most;
-  const step = width / (values.length - 1);
-  const coords = values.map((v, i) => `${(step * i).toFixed(2)},${(height * (1 - v / top)).toFixed(2)}`);
-  const line = `M${coords.join('L')}`;
-  return { line, area: `${line}L${width},${height}L0,${height}Z` };
-}
-
 export function workModeLabel(mode: WorkMode): string {
   return workModes.find(([m]) => m === mode)?.[1] ?? '—';
 }
@@ -356,7 +309,7 @@ export function poolsSubtitle(blockCount: number, registrySource: string): strin
   if (blockCount === 0) {
     return `No blocks recorded in this window yet.${source}`;
   }
-  return `Who mined the last ${blocksText(blockCount)}, read from each coinbase.${source}`;
+  return `Who mined the last ${poolBlocksText(blockCount)}, read from each coinbase.${source}`;
 }
 
 /** The largest hash a difficulty of one allows. */
@@ -429,7 +382,7 @@ export function hashrateInfo(hashrate: number, networkHashrate: number, networkD
   if (networkHashrate <= 0 || expected === null) {
     return `${opening} ${spelled}`;
   }
-  return `${opening} ${spelled} The whole network makes ${formatHashrate(networkHashrate)}, so your miner is expected to find a block every ${compactDuration(expected)}.`;
+  return `${opening} ${spelled} The whole network makes ${networkHashrateText(networkHashrate)}, so your miner is expected to find a block every ${compactDuration(expected)}.`;
 }
 
 /** How close the best share came to a block, in zeros. */
@@ -445,4 +398,9 @@ export function bestShareInfo(bestShare: number, won: boolean, networkDifficulty
     return `${opening}, and is a smaller number than ${target}. Your best guess reached ${reached} zeros, but the digits after them were too big.`;
   }
   return `${opening}. Your best guess started with ${reached}.`;
+}
+
+/** The hashrate of a network, in ZH/s from 1000 EH/s. */
+export function networkHashrateText(hashesPerSecond: number): string {
+  return hashesPerSecond < 999.5e18 ? formatHashrate(hashesPerSecond) : `${(hashesPerSecond / 1e21).toPrecision(3)} ZH/s`;
 }

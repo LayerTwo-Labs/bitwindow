@@ -66,34 +66,6 @@ export function isSpam(data: string): boolean {
   return data.includes('rpc: fetch completed in');
 }
 
-const dartDateTime =
-  /^([+-]?\d{4,6})-?(\d\d)-?(\d\d)(?:[ T](\d\d)(?::?(\d\d)(?::?(\d\d)(?:[.,](\d+))?)?)?( ?[zZ]| ?([-+])(\d\d)(?::?(\d\d))?)?)?$/;
-
-/** Parses a date as Dart's DateTime.tryParse does, or returns null. */
-export function tryParseDate(text: string): Date | null {
-  const m = dartDateTime.exec(text);
-  if (!m) {
-    return null;
-  }
-  const [, y, mo, d, h = '0', mi = '0', s = '0', frac = '', zone, sign, zh = '0', zm = '0'] = m;
-  const ms = Number(frac.slice(0, 3).padEnd(3, '0'));
-  const parts = [Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s), ms] as const;
-  if (Number(mo) < 1 || Number(mo) > 12 || Number(d) < 1 || Number(d) > 31) {
-    return null;
-  }
-  if (!zone) {
-    return new Date(...parts);
-  }
-  const offset = sign ? (sign === '-' ? -1 : 1) * (Number(zh) * 60 + Number(zm)) : 0;
-  return new Date(Date.UTC(...parts) - offset * 60_000);
-}
-
-/** A file log line split into the timestamp in its first 20 characters and the rest. */
-export function parseFileLine(line: string): { timestamp: Date | null; message: string } {
-  const timestamp = line.length > 20 ? tryParseDate(line.slice(0, 20)) : null;
-  return { timestamp, message: timestamp ? line.slice(20) : line };
-}
-
 const leadingTimestamp = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?\s*/;
 
 /** The line without the timestamp that a daemon puts in front of it. */
@@ -178,4 +150,24 @@ export type ProcessLine = { key: string; timestamp: Date; message: string; stder
 export function addProcessLines(kept: ProcessLine[], lines: ProcessLine[]): ProcessLine[] {
   const next = [...kept, ...lines].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   return next.length > maxLogLines ? next.slice(next.length - maxLogLines) : next;
+}
+
+const esc = String.fromCharCode(27);
+const color = `(?:${esc}\\[[0-9;]*m)*`;
+const lineHead = new RegExp(
+  `^${color}(?:\\[([\\w.-]+)\\]\\s+)?${color}((?:\\d{4}-\\d{2}-\\d{2}[T ])?\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)?${color}\\s*`,
+);
+const colorCode = new RegExp(`${esc}\\[([0-9;]*)m`, 'g');
+
+/** A file log line: the source and the time in front of it, and the message with its ANSI colours. */
+export type LogLine = { source: string; time: string; message: string };
+
+export function parseLogLine(line: string): LogLine {
+  const head = lineHead.exec(line);
+  const text = head?.[0] ?? '';
+  let open = '';
+  for (const code of text.matchAll(colorCode)) {
+    open = code[1] === '' || code[1] === '0' ? '' : open + code[0];
+  }
+  return { source: head?.[1] ?? '', time: head?.[2] ?? '', message: open + line.slice(text.length) };
 }

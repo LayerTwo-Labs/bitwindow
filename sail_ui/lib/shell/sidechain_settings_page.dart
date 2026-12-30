@@ -13,7 +13,7 @@ class SidechainSettingsPage extends StatefulWidget {
 
   static void setSection(int index) {
     if (_currentState != null) {
-      _currentState!.setSelectedIndex(index);
+      _currentState!.openSection(index);
     } else {
       _pendingSection = index;
     }
@@ -27,6 +27,7 @@ class SidechainSettingsPageState extends State<SidechainSettingsPage> {
   static const _sectionCount = 3;
 
   late int _selectedIndex;
+  late int _openRequest;
 
   @override
   void initState() {
@@ -34,6 +35,7 @@ class SidechainSettingsPageState extends State<SidechainSettingsPage> {
     SidechainSettingsPage._currentState = this;
     final pending = SidechainSettingsPage._pendingSection;
     SidechainSettingsPage._pendingSection = null;
+    _openRequest = pending == null ? 0 : 1;
     _selectedIndex = (pending ?? 0).clamp(0, _sectionCount - 1);
   }
 
@@ -43,6 +45,11 @@ class SidechainSettingsPageState extends State<SidechainSettingsPage> {
       SidechainSettingsPage._currentState = null;
     }
     super.dispose();
+  }
+
+  void openSection(int index) {
+    setSelectedIndex(index);
+    setState(() => _openRequest++);
   }
 
   void setSelectedIndex(int index) {
@@ -59,13 +66,22 @@ class SidechainSettingsPageState extends State<SidechainSettingsPage> {
     final version = module.version;
 
     final sections = [
-      SailSettingsSection(label: 'Appearance', builder: (_) => const SettingsAppearance()),
+      SailSettingsSection(
+        label: 'Appearance',
+        icon: SailSVGAsset.darkMode,
+        summary: (context) => appearanceText(context.sailTheme),
+        builder: (_) => const SettingsAppearance(),
+      ),
       SailSettingsSection(
         label: 'Reset',
+        icon: SailSVGAsset.refreshCw,
+        summary: (_) => 'Choose what to delete',
         builder: (_) => SettingsReset(binary: module.chain, appName: module.fullName),
       ),
       SailSettingsSection(
         label: 'About',
+        icon: SailSVGAsset.info,
+        summary: (_) => module.fullName,
         builder: (_) => SettingsInfo(
           appName: module.fullName,
           versionString: version.versionString,
@@ -75,6 +91,16 @@ class SidechainSettingsPageState extends State<SidechainSettingsPage> {
         ),
       ),
     ];
+    if (!context.sailTheme.isClassic) {
+      return QtPage(
+        child: ModernSettings(
+          sections: sections,
+          selected: _selectedIndex,
+          onSelected: setSelectedIndex,
+          openRequest: _openRequest,
+        ),
+      );
+    }
     final subtitle = 'Manage your ${module.appName} settings';
 
     if (!SailStyleValues.phoneLayout(context)) {

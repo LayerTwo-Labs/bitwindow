@@ -7,6 +7,8 @@ import 'package:sail_ui/shell/sidechain_conf_editor_page.dart';
 import 'package:sail_ui/shell/sidechain_conf_editor_viewmodel.dart';
 import 'package:sail_ui/shell/sidechain_module.dart';
 
+import 'modern_harness.dart';
+
 const _conf =
     'headless=true\nlog-level=DEBUG\nrpc-addr=127.0.0.1:6009\nnet-addr=0.0.0.0:4009\n'
     'mainchain-grpc-url=http://localhost:50051\n';
@@ -42,6 +44,12 @@ class _Conf extends ChangeNotifier implements GenericSidechainConfProvider {
     }
     return content;
   }
+
+  @override
+  String getDefaultConfig() => 'headless=true\n';
+
+  @override
+  Future<void> writeConfig(String configContent) async => content = configContent;
 
   @override
   List<String> getCliArgs() => ['--headless', '--log-level', 'DEBUG'];
@@ -80,7 +88,7 @@ void main() {
             SailColorScheme.orange,
             true,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            SailThemeStyle.classic,
           ),
           child: Scaffold(
             body: ListenableBuilder(
@@ -136,5 +144,87 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, 'Retry'));
     await tester.pump();
     expect(find.text('Error loading configuration'), findsNothing);
+  });
+
+  group('Modern', () {
+    Finder key(String key) => find.byKey(ValueKey(key));
+
+    setUpAll(loadModernFonts);
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    for (final MapEntry(key: name, value: window) in modernWindows.entries) {
+      testWidgets('the configurator fits \$name', (tester) async {
+        await pumpModern(
+          tester,
+          const SidechainConfEditorPage(),
+          size: window.size,
+          phone: window.phone,
+          dark: window.dark,
+          shell: true,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Thunder Conf Configurator'), findsOneWidget);
+        expect(find.text('Preset'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await modernShot('sidechain_conf_$name');
+      });
+    }
+
+    testWidgets('a control changes the file, and Save writes it', (tester) async {
+      await pumpModern(tester, const SidechainConfEditorPage(), shell: true);
+      await tester.pumpAndSettle();
+      expect(find.text('signet'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
+
+      await tap(tester, find.descendant(of: key('conf_headless'), matching: find.byType(SailToggle)));
+      expect(find.text('Modified'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: key('conf_rpc-addr'), matching: find.byType(EditableText)),
+        '127.0.0.1:7000',
+      );
+      await tester.pump();
+      await tap(tester, find.text('Save'));
+      expect(conf.content, contains('headless=false'));
+      expect(conf.content, contains('rpc-addr=127.0.0.1:7000'));
+      expect(find.text('Saved'), findsOneWidget);
+    });
+
+    testWidgets('a cleared address stays empty and shows the default as its hint', (tester) async {
+      await pumpModern(tester, const SidechainConfEditorPage(), shell: true);
+      await tester.pumpAndSettle();
+      final field = find.descendant(of: key('conf_rpc-addr'), matching: find.byType(EditableText));
+      await tester.enterText(field, '');
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      final modern = find.descendant(of: key('conf_rpc-addr'), matching: find.byType(ModernField));
+      expect(tester.widget<ModernField>(modern).hint, '127.0.0.1:6009');
+      expect(find.text('Modified'), findsOneWidget);
+    });
+
+    testWidgets('Reset returns to the saved file, and the menu loads the default', (tester) async {
+      await pumpModern(tester, const SidechainConfEditorPage(), shell: true);
+      await tester.pumpAndSettle();
+      await tap(tester, key('conf_menu'));
+      await tap(tester, find.text('Reset to Default'));
+      expect(find.text('Modified'), findsOneWidget);
+      await tap(tester, find.text('Reset'));
+      expect(find.text('Saved'), findsOneWidget);
+    });
+
+    testWidgets('a load error shows with Retry', (tester) async {
+      conf.fail = true;
+      await pumpModern(tester, const SidechainConfEditorPage(), shell: true);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Unexpected character'), findsOneWidget);
+      conf.fail = false;
+      await tap(tester, find.text('Retry'));
+      expect(find.textContaining('Unexpected character'), findsNothing);
+      expect(find.text('Headless Mode'), findsOneWidget);
+    });
   });
 }

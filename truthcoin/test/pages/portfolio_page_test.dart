@@ -1,10 +1,8 @@
-import 'package:truthcoin/widgets/market_stat_tile.dart';
 import 'package:flutter/widgets.dart';
-import 'package:sail_ui/sail_ui.dart' show SailButton, SailRowMenuButton, SailStatList, SailStatRow, SailStyleValues;
-import 'package:truthcoin/widgets/v2_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart' show SailButton, SailRowMenuButton, SailStatList, SailStatRow, SailStyleValues;
 import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
@@ -14,6 +12,8 @@ import 'package:truthcoin/pages/tabs/portfolio_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
+import 'package:truthcoin/widgets/market_stat_tile.dart';
+import 'package:truthcoin/widgets/v2_parts.dart';
 
 import '../fixtures/test_data.dart';
 import '../mocks/mock_truthcoin_rpc.dart';
@@ -90,7 +90,7 @@ void main() {
       final refresh = tester.getCenter(find.text('Refresh'));
       final markets = tester.getCenter(find.text('Markets'));
       expect(markets.dy, closeTo(refresh.dy, 1));
-      expect(find.widgetWithText(SailStatRow, 'Pays at most'), findsOneWidget);
+      expect(find.widgetWithText(SailStatRow, 'Pays at Most'), findsOneWidget);
     });
     testWidgets('the head card "…" holds Refresh and Markets; rows have no buttons', (tester) async {
       await tester.pumpSailPage(const PortfolioPage());
@@ -110,10 +110,10 @@ void main() {
       await tester.pumpSailPage(const PortfolioPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('Portfolio value'), findsOneWidget);
-      expect(find.text('Pays at most'), findsOneWidget);
-      expect(find.text('Open positions'), findsWidgets);
-      expect(find.text('Your markets'), findsWidgets);
+      expect(find.text('Portfolio Value'), findsOneWidget);
+      expect(find.text('Pays at Most'), findsOneWidget);
+      expect(find.text('Open Positions'), findsWidgets);
+      expect(find.text('Your Markets'), findsWidgets);
       // Votecoin lives on the voting page.
       expect(find.text('Send Votecoin'), findsNothing);
       expect(find.text('Profit and loss'), findsNothing);
@@ -123,7 +123,7 @@ void main() {
       await tester.pumpSailPage(const PortfolioPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('Open positions'), findsWidgets);
+      expect(find.text('Open Positions'), findsWidgets);
       expect(find.textContaining('BTC reach'), findsWidgets);
       expect(find.text('Yes'), findsWidgets);
       expect(find.text('Republican'), findsWidgets);

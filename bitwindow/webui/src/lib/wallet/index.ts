@@ -1,0 +1,17 @@
+export { DecryptError, type DeviceKeyStore, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
+export { defaultFeeTarget, minFeeRate } from '@/lib/wallet/fees';
+export { connectNodeWallet, type NodeTransports } from '@/lib/wallet/node-wallet';
+export { type PublicReadClient, publicReadClient, publicReadMethods } from '@/lib/wallet/public-read';
+export * from '@/lib/wallet/types';
+export {
+  createAccount,
+  type NewWallet,
+  reopen,
+  signIn,
+  type Vault,
+  type VaultDeps,
+  type VaultUserData,
+  type VaultWallet,
+} from '@/lib/wallet/vault';
+export { webTransport } from '@/lib/wallet/web-transport';
+export { PasskeyCancelled, type Passkeys, PrfUnsupported } from '@/lib/wallet/webauthn';

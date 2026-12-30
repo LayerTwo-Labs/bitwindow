@@ -1,17 +1,18 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
-import { MnemonicKind, NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { Dialog } from '@/components/dialog';
+import { type ReactNode, type UIEvent, useEffect, useRef, useState } from 'react';
 import { EntropyKeyboard, shuffledKeys } from '@/components/entropy-keyboard';
-import { CaretDownIcon, CheckIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
-import { Button, Card, FieldLabel, InlineError, Menu, TextInput, copyText, cx } from '@/components/ui';
-import { usePhone } from '@/lib/phone';
-import { usePhoneBack } from '@/lib/phone-back';
+import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
+import { Field, Select } from '@/components/modern/field';
+import { Panel, useBack } from '@/components/modern/page';
+import { Button, RoundButton, Row } from '@/components/modern/parts';
+import { Step } from '@/components/modern/step';
+import { cx } from '@/components/ui';
+import { MnemonicKind, NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -22,14 +23,16 @@ import {
   firstWrongWord,
   reenterMatches,
   resizeFields,
+  type SeedBackup,
   spreadImport,
   spreadReentered,
-  type SeedBackup,
 } from '@/lib/wallet-setup';
 
 export type SeedEntryMode = 'generate' | 'import';
 
 type Stage = 'entropy' | 'reenter' | 'import';
+
+type SubStep = 'ownEntropy' | 'passphrase';
 
 const sampleTarget = 256;
 
@@ -37,43 +40,21 @@ function plural(n: number, word: string): string {
   return n === 1 ? `1 ${word}` : `${n} ${word}s`;
 }
 
-function Heading({ title, subtitle }: { title: string; subtitle: string }) {
+/** A grey or coloured line under a grid of words. */
+function Status({ tone, children }: { tone: 'grey' | 'good' | 'bad'; children: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col items-center gap-2 text-center sm:mb-10">
-      <h1 className="text-[20px] font-semibold sm:text-[24px]">{title}</h1>
-      <p className="text-[13px] text-ink-2">{subtitle}</p>
+    <div
+      className={cx(
+        'text-[14px] leading-[1.25] break-words',
+        tone === 'good' ? 'text-positive' : tone === 'bad' ? 'text-negative' : 'text-ink-2',
+      )}
+    >
+      {children}
     </div>
   );
 }
 
-function ValidChecksum() {
-  return (
-    <span className="flex items-center gap-1.5 text-[13px] text-positive">
-      <CheckIcon size={12} />
-      Valid checksum
-    </span>
-  );
-}
-
-function WordCountMenu({ value, counts, onChange }: { value: number; counts: number[]; onChange: (n: number) => void }) {
-  return (
-    <Menu
-      items={counts.map((n) => ({ label: `Use ${n} Words`, checked: n === value, onSelect: () => onChange(n) }))}
-      trigger={(toggle) => (
-        <button
-          type="button"
-          onClick={toggle}
-          className="flex h-8 items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold whitespace-nowrap"
-        >
-          {`Use ${value} Words`}
-          <CaretDownIcon size={12} className="text-ink-2" />
-        </button>
-      )}
-    />
-  );
-}
-
-/** Draws the OS entropy in the text color and every character after it in the accent color. */
+/** Draws the OS entropy in the text colour and every character after it in the accent colour. */
 function EntropyField({
   value,
   osEntropy,
@@ -85,24 +66,25 @@ function EntropyField({
 }) {
   const mirror = useRef<HTMLDivElement>(null);
   const os = osEntropy && value.startsWith(osEntropy) ? osEntropy : '';
-  const scroll = (e: UIEvent<HTMLInputElement>) => {
+  const scroll = (e: UIEvent<HTMLTextAreaElement>) => {
     if (mirror.current) {
-      mirror.current.scrollLeft = e.currentTarget.scrollLeft;
+      mirror.current.scrollTop = e.currentTarget.scrollTop;
     }
   };
+  const text = 'px-4 py-3.5 text-[16px] leading-[1.35] break-all whitespace-pre-wrap';
   return (
-    <div className="relative h-9 min-w-0 flex-1 rounded-control bg-sunken font-mono text-[16px] sm:text-[13px]">
-      <div
-        ref={mirror}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center overflow-hidden px-3 whitespace-pre"
-      >
+    <div className="relative h-[94px] rounded-[14px] bg-canvas">
+      <div ref={mirror} aria-hidden="true" className={cx('pointer-events-none absolute inset-0 overflow-hidden', text)}>
         <span>{os}</span>
         <span className="text-accent">{value.slice(os.length)}</span>
       </div>
-      <input
+      <textarea
         aria-label="Entropy"
-        className="absolute inset-0 h-full w-full bg-transparent px-3 text-transparent caret-ink outline-none focus:outline-2 focus:outline-offset-1 focus:outline-accent/60"
+        placeholder="A sentence, dice rolls, hex, whatever you like"
+        className={cx(
+          'absolute inset-0 h-full w-full resize-none bg-transparent text-transparent caret-ink outline-none placeholder:text-ink-2',
+          text,
+        )}
         autoComplete="off"
         autoCapitalize="none"
         autoCorrect="off"
@@ -110,24 +92,32 @@ function EntropyField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onScroll={scroll}
-        onKeyUp={scroll}
       />
     </div>
   );
 }
 
-function Legend() {
-  const entry = (label: string, color: string) => (
-    <span className="flex items-center gap-1.5 font-mono text-[12px] text-ink-2">
-      <span className={cx('h-2 w-2 rounded-[2px]', color)} />
+function LegendEntry({ label, color }: { label: string; color: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-[14px] text-ink-2">
+      <span className={cx('size-2 rounded-[2px]', color)} />
       {label}
     </span>
   );
+}
+
+/** Asks for the BIP39 passphrase of the phrase that the user pastes. */
+function PassphraseStep({ initial, onBack, onDone }: { initial: string; onBack: () => void; onDone: (passphrase: string) => void }) {
+  const [text, setText] = useState(initial);
   return (
-    <>
-      {entry('OS entropy', 'bg-ink')}
-      {entry('Your entropy', 'bg-accent')}
-    </>
+    <Step
+      title="Add a Passphrase?"
+      text="A passphrase is not a password. Any variation you enter later still loads a valid wallet, just with different addresses — and there is no way to tell which one was yours. Optional added security for advanced users."
+      onBack={onBack}
+      buttons={<Button label={text === '' ? 'No Passphrase' : 'Yes, Add One'} onClick={() => onDone(text)} />}
+    >
+      <Field label="Passphrase" placeholder="Passphrase" value={text} onChange={setText} autoFocus />
+    </Step>
   );
 }
 
@@ -148,7 +138,7 @@ export function WalletBackupPage({
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useAppRouter();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
 
@@ -169,10 +159,12 @@ export function WalletBackupPage({
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [wantPassphrase, setWantPassphrase] = useState(false);
   const [passphrase, setPassphrase] = useState('');
-  const [askPassphrase, setAskPassphrase] = useState(false);
+  const [sub, setSub] = useState<SubStep | null>(null);
   const [askSkip, setAskSkip] = useState(false);
+  const goBack = useBack();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { copy, copied } = useCopy(setError);
 
   const nextId = () => {
     deriveId.current += 1;
@@ -308,6 +300,10 @@ export function WalletBackupPage({
   const finish = () => create({ mnemonic: words.join(' '), passphrase: '' });
 
   const back = () => {
+    if (sub !== null) {
+      setSub(null);
+      return;
+    }
     if (stage === 'reenter') {
       setStage('entropy');
       return;
@@ -316,30 +312,16 @@ export function WalletBackupPage({
       onBack();
       return;
     }
-    router.push('/');
+    goBack();
   };
-  usePhoneBack(usePhone(), null, back);
 
-  const ready = stage === 'entropy' ? wordsCurrent : stage === 'reenter' ? entered === 0 || matches : importValid;
-  const label =
-    stage === 'entropy' ? 'Continue' : stage === 'reenter' && entered === 0 ? 'Skip and create wallet' : 'Create Wallet';
-
-  const next = () => {
-    if (stage === 'entropy') {
-      setReentered(Array(words.length).fill(''));
-      setStage('reenter');
-      return;
-    }
-    if (stage === 'reenter' && entered === 0) {
-      setAskSkip(true);
-      return;
-    }
-    if (stage === 'reenter') {
-      void finish();
-      return;
-    }
-    void create({ mnemonic: importedWords.join(' '), passphrase: wantPassphrase ? passphrase : '' });
+  const startReenter = () => {
+    setAskSkip(false);
+    setReentered(Array(words.length).fill(''));
+    setStage('reenter');
   };
+
+  const finishLabel = onSeed ? 'Continue' : 'Create Wallet';
 
   const paste = async () => {
     let text: string;
@@ -359,133 +341,137 @@ export function WalletBackupPage({
     setPasteError(res.error);
   };
 
-  let body: ReactNode;
-  if (stage === 'entropy') {
-    body = (
-      <>
-        <Heading
-          title="Add mouse entropy"
-          subtitle="Move your mouse in a random pattern inside the box below. We mix your movements into the randomness your computer supplies. When you are ready, press Continue to get your words."
+  if (sub === 'passphrase') {
+    return (
+      <PassphraseStep
+        initial={passphrase}
+        onBack={back}
+        onDone={(text) => {
+          setPassphrase(text);
+          setWantPassphrase(text !== '');
+          setSub(null);
+        }}
+      />
+    );
+  }
+
+  if (sub === 'ownEntropy') {
+    const count = Array.from(entropy).length;
+    return (
+      <Step
+        title="Your Entropy"
+        text="Type anything, or move your mouse over the keys. We mix it into the randomness your computer supplies."
+        onBack={back}
+        error={error}
+        actions={<RoundButton icon="shuffle" label="Shuffle" onCard onClick={() => setLayout(shuffledKeys())} />}
+        buttons={<Button label="Use These Words" onClick={wordsCurrent ? back : null} />}
+      >
+        <EntropyField
+          value={entropy}
+          osEntropy={osEntropy}
+          onChange={(v) => {
+            setOsPending(false);
+            earlySamples.current = '';
+            setEntropy(v);
+            void derive(v);
+          }}
         />
-        <Card className="flex flex-col gap-4 p-4">
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold sm:text-[16px]">Mnemonic Words (BIP39)</h2>
-            <WordCountMenu value={wordCount} counts={[12, 24]} onChange={setCount} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <div className="flex gap-2">
-              <EntropyField
-                value={entropy}
-                osEntropy={osEntropy}
-                onChange={(v) => {
-                  setOsPending(false);
-                  earlySamples.current = '';
-                  setEntropy(v);
-                  void derive(v);
-                }}
-              />
-              <Button variant="secondary" onClick={() => void randomEntropy()}>
-                Generate Random
-              </Button>
-            </div>
-            <span className="text-[12px] text-ink-2">{plural(Array.from(entropy).length, 'character')}</span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Legend />
-              <span className="font-mono text-[12px] text-ink-2">
-                Remove the OS entropy if you don&apos;t want it mixed in.
-              </span>
-              <Button
-                variant="secondary"
-                className="ml-auto h-7 px-3 text-[12px] lg:hidden"
-                onClick={() => setLayout(shuffledKeys())}
-              >
-                Shuffle
-              </Button>
-            </div>
-          </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <LegendEntry label="OS Entropy" color="bg-ink" />
+          <LegendEntry label="Your Entropy" color="bg-accent" />
+          <span className="ml-auto text-[14px] text-ink-2">{plural(count, 'character')}</span>
+        </div>
+        <div className="mt-1 text-[14px] leading-[1.25] text-ink-2">Remove the OS entropy if you don&apos;t want it mixed in.</div>
+        <div className="mt-4">
           <EntropyKeyboard
             layout={layout}
             onType={type}
-            onShuffle={() => setLayout(shuffledKeys())}
             caption="Move your mouse as randomly as you can across this grid. The more the better."
           />
-          <div className="flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-small bg-line">
-              <div
-                className="h-full rounded-small bg-ink"
-                style={{ width: `${Math.min(samples / sampleTarget, 1) * 100}%` }}
-              />
-            </div>
-            <span className="text-[12px] text-ink-2">{plural(samples, 'sample')}</span>
+        </div>
+        <div className="mt-4 flex items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-[4px] bg-line">
+            <div className="h-full rounded-[4px] bg-ink" style={{ width: `${Math.min(samples / sampleTarget, 1) * 100}%` }} />
           </div>
-          <MnemonicGrid words={words} />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {words.length > 0 ? <ValidChecksum /> : <span />}
-            <Button variant="secondary" disabled={!wordsCurrent} onClick={() => void copyText(words.join(' '))}>
-              Copy Mnemonic for backup
-            </Button>
-          </div>
-        </Card>
-      </>
+          <span className="text-[14px] text-ink-2">{plural(samples, 'sample')}</span>
+        </div>
+        <div className="mt-2 min-h-[18px]">{words.length > 0 && <Status tone="good">Valid checksum</Status>}</div>
+      </Step>
     );
-  } else if (stage === 'reenter') {
-    body = (
-      <>
-        <Heading
-          title="Re-enter your words"
-          subtitle={`Type the ${words.length} words back in, in the same order, to confirm your backup is correct.`}
-        />
-        <Card className="flex flex-col gap-4 p-4">
-          <div>
-            <h2 className="text-[16px] font-semibold">Re-enter Mnemonic Words</h2>
-            <p className="text-[13px] text-ink-2">Paste the whole phrase into the first box, or type them one by one.</p>
-          </div>
-          <MnemonicGrid fields={reentered} onChange={(i, v) => setReentered((f) => spreadReentered(f, i, v))} />
+  }
+
+  if (stage === 'reenter') {
+    return (
+      <Step
+        title="Re-enter Your Words"
+        text="Paste the whole phrase into the first box, or type them one by one."
+        onBack={back}
+        busy={busy}
+        error={error}
+        buttons={
+          <Button label={finishLabel} loading={busy} onClick={entered > 0 && matches ? () => void finish() : null} />
+        }
+      >
+        <MnemonicGrid fields={reentered} onChange={(i, v) => setReentered((f) => spreadReentered(f, i, v))} />
+        <div className="mt-3">
           {wrong !== null ? (
-            <span className="text-[12px] text-negative">Word {wrong} does not match your backup</span>
+            <Status tone="bad">Word {wrong} does not match your backup</Status>
           ) : (
-            <span className={cx('text-[12px]', matches ? 'text-positive' : 'text-ink-2')}>
+            <Status tone={matches ? 'good' : 'grey'}>
               {entered} of {words.length} entered
-            </span>
+            </Status>
           )}
-        </Card>
-      </>
+        </div>
+      </Step>
     );
-  } else {
+  }
+
+  if (stage === 'import') {
     let line: ReactNode;
     if (pasteError) {
-      line = <span className="text-[13px] text-negative">{pasteError}</span>;
+      line = <Status tone="bad">{pasteError}</Status>;
     } else if (importValid) {
-      line = <ValidChecksum />;
+      line = <Status tone="good">Valid checksum</Status>;
     } else if (!complete || importKind === undefined) {
       line = (
-        <span className="text-[13px] text-ink-2">
+        <Status tone="grey">
           {importedWords.length} of {imported.length} words entered
-        </span>
+        </Status>
       );
     } else {
       line = (
-        <span className="text-[13px] text-negative">
+        <Status tone="bad">
           {importKind === MnemonicKind.ELECTRUM
             ? 'These words are an Electrum seed, not a BIP39 phrase — restore them in Electrum'
             : 'These words are not a valid BIP39 phrase — check for a typo'}
-        </span>
+        </Status>
       );
     }
-    body = (
-      <>
-        <Heading
-          title="Enter your seed phrase"
-          subtitle="Paste the words from your backup, or type them into the numbered boxes. They rebuild the same keys, so any coins on them come back with the wallet."
+    return (
+      <Step
+        title="Enter Your Seed Phrase"
+        text="Paste the whole phrase into the first box, or fill them one by one."
+        onBack={back}
+        busy={busy}
+        error={error ?? (check.error ? `Could not check the phrase: ${errorText(check.error)}` : null)}
+        buttons={
+          <Button
+            label={finishLabel}
+            loading={busy}
+            onClick={
+              importValid
+                ? () => void create({ mnemonic: importedWords.join(' '), passphrase: wantPassphrase ? passphrase : '' })
+                : null
+            }
+          />
+        }
+      >
+        <Select
+          options={bip39WordCounts.map((n) => ({ value: n, label: `${n} Words` }))}
+          selected={imported.length}
+          onChange={setCount}
         />
-        <Card className="flex flex-col gap-4 p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[16px] font-semibold">Mnemonic Words (BIP39)</h2>
-              <p className="text-[13px] text-ink-2">Paste the whole phrase into the first box, or fill them one by one.</p>
-            </div>
-            <WordCountMenu value={imported.length} counts={bip39WordCounts} onChange={setCount} />
-          </div>
+        <div className="mt-2">
           <MnemonicGrid
             fields={imported}
             onChange={(i, v) => {
@@ -494,100 +480,75 @@ export function WalletBackupPage({
               setPasteError(res.error);
             }}
           />
-          <div>
-            <Button
-              variant="ghost"
-              className="h-7 px-2 text-[12px]"
-              disabled={wantPassphrase}
-              onClick={() => setAskPassphrase(true)}
-            >
-              Add passphrase
-            </Button>
-          </div>
-          {wantPassphrase && (
-            <div className="w-full sm:w-[300px]">
-              <FieldLabel htmlFor="seed-passphrase">Passphrase</FieldLabel>
-              <TextInput id="seed-passphrase" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
-            </div>
-          )}
-          {check.error && <InlineError>Could not check the phrase: {errorText(check.error)}</InlineError>}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {line}
-            <Button variant="secondary" onClick={() => void paste()}>
-              Paste from clipboard
-            </Button>
-          </div>
-        </Card>
-      </>
+        </div>
+        <div className="mt-3 mb-1">{line}</div>
+        <Row icon="clipboardPaste" title="Paste from Clipboard" onClick={() => void paste()} />
+        <Row
+          icon="shield"
+          title="Add Passphrase"
+          subtitle={wantPassphrase ? passphrase : 'Optional added security'}
+          onClick={() => setSub('passphrase')}
+        />
+      </Step>
     );
   }
 
+  const other = wordCount === 12 ? 24 : 12;
   return (
-    <div className="-m-3 flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
-        <div className="mx-auto flex w-full max-w-[900px] flex-col">
-          {body}
-          {error && (
-            <div className="mt-3">
-              <InlineError>{error}</InlineError>
-            </div>
-          )}
-        </div>
+    <Step
+      title="Write Down Your Seed Phrase"
+      onBack={back}
+      busy={busy}
+      error={error}
+      actions={
+        <RoundButton
+          icon={copyIcon(copied === words.join(' '))}
+          label={copyLabel(copied === words.join(' '), 'Copy Mnemonic for Backup')}
+          onCard
+          onClick={wordsCurrent && !busy ? () => copy(words.join(' ')) : null}
+        />
+      }
+      buttons={
+        <>
+          <Button label="Re-enter Words" onClick={wordsCurrent && !busy ? startReenter : null} />
+          <Button
+            label={onSeed ? 'Continue Without Backup' : 'Create Without Backup'}
+            secondary
+            loading={busy}
+            onClick={wordsCurrent ? () => setAskSkip(true) : null}
+          />
+        </>
+      }
+      panel={
+        askSkip && (
+          <Panel
+            title="Create Wallet Without a Backup?"
+            onClose={() => setAskSkip(false)}
+            footer={
+              <div className="flex flex-col gap-2">
+                <Button label="Re-enter Words" onClick={startReenter} />
+                <Button
+                  label="Create Without Backup"
+                  destructive
+                  onClick={() => {
+                    setAskSkip(false);
+                    void finish();
+                  }}
+                />
+              </div>
+            }
+          >
+            <p className="text-[16px] leading-[1.25]">If you lose the {words.length} words, you lose the coins in this wallet.</p>
+          </Panel>
+        )
+      }
+    >
+      <MnemonicGrid words={words.length > 0 ? words : Array(wordCount).fill('')} />
+      <div className="mt-2">
+        <Row icon="refreshCw" title="Generate Random" subtitle="New words from this device" onClick={() => void randomEntropy()} />
+        <Row icon="iconPen" title="Your Entropy" subtitle="A sentence, dice rolls or hex" onClick={() => setSub('ownEntropy')} />
+        <Row icon="layers" title={`Use ${other} Words`} onClick={() => setCount(other)} />
       </div>
-      <div className="shrink-0 border-t border-line px-4 py-3 sm:px-8">
-        <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
-          <Button variant="secondary" className="max-sm:hidden" onClick={back}>
-            ← Back
-          </Button>
-          <Button className="ml-auto" busy={busy} disabled={!ready} onClick={next}>
-            {label}
-          </Button>
-        </div>
-      </div>
-      {askPassphrase && (
-        <Dialog
-          title="Add a passphrase?"
-          onClose={() => setAskPassphrase(false)}
-          onSubmit={() => {
-            setWantPassphrase(true);
-            setAskPassphrase(false);
-          }}
-        >
-          <p className="text-[13px] leading-5 text-ink-2">
-            A passphrase is not a password. Any variation you enter later still loads a valid wallet, just with
-            different addresses — and there is no way to tell which one was yours. Optional added security for advanced
-            users. Are you sure?
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setAskPassphrase(false)}>
-              No
-            </Button>
-            <Button type="submit">Yes, add one</Button>
-          </div>
-        </Dialog>
-      )}
-      {askSkip && (
-        <Dialog
-          title="Create wallet without a backup?"
-          onClose={() => setAskSkip(false)}
-          onSubmit={() => {
-            setAskSkip(false);
-            void finish();
-          }}
-        >
-          <p className="text-[13px] leading-5 text-ink-2">
-            If you lose the {words.length} words, you lose the coins in this wallet.
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="submit" variant="danger">
-              Create without backup
-            </Button>
-            <Button variant="secondary" onClick={() => setAskSkip(false)}>
-              Re-enter words
-            </Button>
-          </div>
-        </Dialog>
-      )}
-    </div>
+    </Step>
   );
 }

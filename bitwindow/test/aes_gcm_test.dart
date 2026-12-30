@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:sidechain_core/utils/hex.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/api.dart';
 import 'package:pointycastle/block/aes.dart';
 import 'package:pointycastle/block/modes/gcm.dart';
+import 'package:sidechain_core/utils/hex.dart';
 
 Uint8List _b(String h) => Uint8List.fromList(hexDecode(h));
 

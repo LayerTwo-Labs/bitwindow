@@ -5,6 +5,7 @@ import { Channels } from '@/components/truthcoin-channels';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
+import { storeUnit, unitKey } from '@/lib/unit';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -12,7 +13,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('name=truthcoin&tab=channels'),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem(unitKey);
+});
 
 const market = {
   market_id: 'm1',
@@ -100,59 +104,92 @@ function renderChannels() {
   return calls;
 }
 
-async function confirm(fail = false) {
-  const dialog = await screen.findByRole('dialog');
+async function openChannel() {
+  const list = await screen.findByRole('list', { name: 'Your Channels' });
+  fireEvent.click(within(list).getByRole('button', { name: /Will it rain\?/ }));
+  return screen.findByRole('region', { name: 'Channel' });
+}
+
+async function confirm(title: string, fail = false) {
+  const panel = await screen.findByRole('region', { name: title });
   failNext = fail;
-  fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
-  return dialog;
+  fireEvent.click(within(panel).getByRole('button', { name: /^Confirm/ }));
+  return panel;
 }
 
 async function fillTrade() {
-  fireEvent.change(await screen.findByLabelText('Shares'), { target: { value: '10' } });
-  fireEvent.change(screen.getByLabelText('You pay (sats)'), { target: { value: '6' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Propose trade' }));
+  const channel = await openChannel();
+  fireEvent.click(within(channel).getByRole('button', { name: 'Propose Trade' }));
+  const trade = await screen.findByRole('region', { name: 'Trade' });
+  fireEvent.change(within(trade).getByLabelText('Shares'), { target: { value: '10' } });
+  fireEvent.change(within(trade).getByLabelText('You Pay (sats)'), { target: { value: '6' } });
+  fireEvent.click(within(trade).getByRole('button', { name: 'Propose Trade' }));
 }
 
 describe('Channels', () => {
-  it('lists a channel with both sides', async () => {
+  it('lists a channel with its status and side', async () => {
+    storeUnit('subunit');
     const calls = renderChannels();
-    const card = await screen.findByRole('button', { name: /Will it rain\?/ });
-    expect(within(card).getByText('Open')).toBeTruthy();
-    expect(within(card).getByText('You')).toBeTruthy();
-    expect(within(card).getByText('Them')).toBeTruthy();
+    const list = await screen.findByRole('list', { name: 'Your Channels' });
+    const row = within(list).getByRole('button', { name: /Will it rain\?/ });
+    expect(within(row).getByText('Open · 1 trade · with tc1b')).toBeTruthy();
+    expect(within(row).getByText('1 000')).toBeTruthy();
+    expect(screen.getByText('1 open · 1 000 szats')).toBeTruthy();
     expect(calls.reads).toBeGreaterThan(0);
+  });
+
+  it('shows both sides in the channel panel', async () => {
+    storeUnit('subunit');
+    renderChannels();
+    const panel = await openChannel();
+    expect(within(panel).getByText('1 000 szats')).toBeTruthy();
+    expect(within(panel).getByText('You hold · 10 Yes')).toBeTruthy();
+    expect(within(panel).getByText('500 sats · 5 No')).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: /Close Together/ })).toBeTruthy();
   });
 
   it('proposes a trade after the confirm and shows the outbox', async () => {
     const calls = renderChannels();
     await fillTrade();
-    await confirm();
+    await confirm('Propose Trade');
     expect(await screen.findByText('Trade offer ready. Send it, then paste their answer below.')).toBeTruthy();
     expect(calls.propose).toEqual([{ outcome_index: 0, shares: 10, sats: 6, fee_payer: 'tc1a' }]);
     expect(calls.sign).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Copy message' })).toBeTruthy();
+    const channel = await screen.findByRole('region', { name: 'Channel' });
+    expect(within(channel).getByRole('button', { name: /Copy Message/ })).toBeTruthy();
   });
 
-  it('keeps the dialog open after a failed call', async () => {
+  it('keeps the confirm panel open after a failed call', async () => {
     const calls = renderChannels();
     await fillTrade();
-    const dialog = await confirm(true);
-    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
-    expect(screen.getByRole('dialog')).toBe(dialog);
-    expect(calls.propose).toHaveLength(0);
+    const panel = await confirm('Propose Trade', true);
+    expect(await within(panel).findByText('Wallet is locked')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Propose Trade' })).toBe(panel);
+    expect(calls.sign).toHaveLength(0);
   });
 
   it('reviews a pasted offer and accepts it', async () => {
     const calls = renderChannels();
-    await screen.findByRole('button', { name: /Will it rain\?/ });
+    await screen.findByRole('list', { name: 'Your Channels' });
     const next = { sats: 994, shares: [0, 20] };
     const offer = { truthcoin_channel: 1, kind: 'propose', channel_id: 'c1', update: { state: state(4, next), authorization: 'x' }, lock_in: state(5, next) };
-    fireEvent.change(screen.getByLabelText('Message from the other party'), { target: { value: JSON.stringify(offer) } });
-    expect(await screen.findByText('They offer a trade')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Accept the trade' }));
-    await confirm();
+    fireEvent.change(screen.getByPlaceholderText('Paste a message from the other party'), { target: { value: JSON.stringify(offer) } });
+    expect(await screen.findByText('They Offer a Trade')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept the Trade' }));
     expect(await screen.findByText('Trade accepted. Send this back, then paste their last message.')).toBeTruthy();
     await waitFor(() => expect(calls.sign).toHaveLength(2));
     expect(calls.store).toHaveLength(1);
+  });
+
+  it('refuses a restore of text that is no backup', async () => {
+    renderChannels();
+    await screen.findByRole('list', { name: 'Your Channels' });
+    fireEvent.click(screen.getByRole('button', { name: 'More Actions' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Refresh', 'Back Up Records', 'Restore Records']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Restore Records' }));
+    const panel = await screen.findByRole('region', { name: 'Restore Records' });
+    fireEvent.change(within(panel).getByPlaceholderText('Paste the backup text'), { target: { value: 'hello' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Restore Records' }));
+    expect(await within(panel).findByText('Copy the backup text first, then restore.')).toBeTruthy();
   });
 });

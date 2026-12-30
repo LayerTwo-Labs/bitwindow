@@ -1,6 +1,3 @@
-import 'package:bitwindow/widgets/tx_flow_diagram.dart';
-import 'package:bitwindow/utils/fee_estimation.dart';
-
 import 'dart:async';
 
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
@@ -8,25 +5,26 @@ import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
-import 'package:bitwindow/signing/psbt_signer.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/signing/psbt_signer.dart';
 import 'package:bitwindow/utils/coin_selection.dart';
+import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:bitwindow/widgets/grouped_address.dart';
+import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as pb show CoinSelectionStrategy;
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 import 'test_utils.dart';
-
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as pb show CoinSelectionStrategy;
-import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 
 class _SendViewModel extends SendPageViewModel {
   @override
@@ -91,6 +89,9 @@ class _Drafts extends ChangeNotifier implements PsbtDraftProvider {
   Set<String> lockedOutpoints = {};
 
   @override
+  int generation = 0;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -119,6 +120,9 @@ class _AddressBook extends ChangeNotifier implements AddressBookProvider {
 class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   @override
   String? activeWalletId = 'qa-wallet';
+
+  @override
+  WalletData? activeWallet;
 
   void select(String walletId) {
     activeWalletId = walletId;
@@ -230,11 +234,23 @@ class _Wallet implements OrchestratorWalletRPC {
 
 class _Signer implements PsbtSigner {
   bool cancel = false;
+  String? error;
+
+  /// The PSBT of the last sign.
+  String? unsigned;
+
+  /// What the user does while the signer waits.
+  VoidCallback? meanwhile;
 
   @override
   Future<String> signPsbt(String unsignedPsbtBase64, BuildContext context) async {
+    unsigned = unsignedPsbtBase64;
+    meanwhile?.call();
     if (cancel) {
       throw const PsbtSigningCancelled();
+    }
+    if (error case final error?) {
+      throw Exception(error);
     }
     return 'signed';
   }
@@ -242,7 +258,16 @@ class _Signer implements PsbtSigner {
 
 class _Fork extends ChangeNotifier implements ForkProvider {
   @override
-  bool get replayProtectionAvailable => false;
+  bool replayProtectionAvailable = false;
+
+  @override
+  Set<String> get claimOutpoints => const {};
+
+  @override
+  bool get claimsLoaded => true;
+
+  @override
+  Set<String> get replayedTxids => const {};
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -350,6 +375,16 @@ void main() {
       model = _SendViewModel()..selectedConfTarget = null;
     });
 
+    /// The PSBT that Sign externally gives the signer, or null when the build stops.
+    Future<String?> buildForSigner(WidgetTester tester) async {
+      if (!GetIt.I.isRegistered<ForkProvider>()) {
+        GetIt.I.registerSingleton<ForkProvider>(_Fork());
+      }
+      final signer = _Signer()..cancel = true;
+      await model.signExternally(tester.element(find.byType(SizedBox).first), signer);
+      return signer.unsigned;
+    }
+
     testWidgets('a payment request pasted in the address field pays its address and amount', (tester) async {
       const address = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
       model.recipients.single.addressController.text = 'bitcoin:$address?amount=0.00054321&label=Rent';
@@ -358,7 +393,7 @@ void main() {
 
       expect(model.recipients.single.addressController.text, address);
       expect(model.recipients.single.amountController.text, '0.00054321');
-      final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+      final psbt = await buildForSigner(tester);
 
       expect(psbt, 'unsigned');
       expect(orchestrator.wallet.psbtDestinations, {address: 54321});
@@ -376,7 +411,7 @@ void main() {
         'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx is not a Regtest address',
       );
       expect(model.hasSend, isFalse);
-      expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), isNull);
+      expect(await buildForSigner(tester), isNull);
       expect(orchestrator.wallet.psbtDestinations, isNull);
     });
 
@@ -406,7 +441,7 @@ void main() {
         expect(model.hasSend, isFalse);
         expect(orchestrator.wallet.previewFixedFees, isEmpty);
 
-        expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(PayToCard))), isNull);
+        expect(await buildForSigner(tester), isNull);
         expect(model.sendError, error);
         expect(orchestrator.wallet.psbtDestinations, isNull);
       });
@@ -419,7 +454,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
 
       expect(model.addressErrorOf(model.recipients.single), isNull);
-      expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), 'unsigned');
+      expect(await buildForSigner(tester), 'unsigned');
       expect(orchestrator.wallet.psbtDestinations, {'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69': 100000});
     });
 
@@ -449,11 +484,35 @@ void main() {
         await model.signExternally(tester.element(find.byType(SizedBox)), signer);
 
         expect(orchestrator.wallet.broadcasts, ['raw-signed']);
-        expect(notifications.titles, ['Transaction broadcast']);
+        expect(notifications.titles, ['Transaction Broadcast']);
         expect(model.recipients.single.address, isEmpty);
         expect(model.recipients.single.amountController.text, isEmpty);
         expect(model.hasSend, isFalse);
         expect(model.sendError, isNull);
+      });
+
+      testWidgets('that fails after the user closed the page says so in a notification', (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        signer
+          ..error = 'the device refused'
+          ..meanwhile = model.dispose;
+
+        await model.signExternally(tester.element(find.byType(SizedBox)), signer);
+
+        expect(notifications.titles, ['Failed to broadcast']);
+        model = _SendViewModel()..selectedConfTarget = null;
+      });
+
+      testWidgets('the receipt shows what the signer signed, not a later edit', (tester) async {
+        signer.meanwhile = () {
+          model.recipients.single.addressController.text = 'later';
+          model.recipients.single.amountController.text = '9';
+        };
+        await tester.pumpWidget(const SizedBox());
+
+        await model.signExternally(tester.element(find.byType(SizedBox)), signer);
+
+        expect((model.sent!.address, model.sent!.sats), (address, 30000000));
       });
 
       testWidgets('keeps the form and shows why when the broadcast fails', (tester) async {
@@ -490,7 +549,7 @@ void main() {
       model.feeController.text = '0.00010000';
       await tester.pumpWidget(const SizedBox());
 
-      final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+      final psbt = await buildForSigner(tester);
 
       expect(psbt, 'unsigned');
       expect(orchestrator.wallet.psbtDestinations, {address: 15000});
@@ -503,7 +562,7 @@ void main() {
       model.feeController.text = '0.00010000';
       await tester.pumpWidget(const SizedBox());
 
-      await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+      await buildForSigner(tester);
 
       expect(orchestrator.wallet.psbtCoinOrder, wmpb.CoinOrder.COIN_ORDER_SMALLEST_FIRST);
     });
@@ -518,7 +577,7 @@ void main() {
 
       await model.selectFeeTarget(1);
       await tester.pump();
-      await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+      await buildForSigner(tester);
 
       expect(orchestrator.wallet.previewRates, [2.501]);
       expect(model.feeSats, 353);
@@ -540,7 +599,7 @@ void main() {
         expect(model.feeFailed, isTrue);
         expect(model.shownError, startsWith('Could not estimate the fee for next block: '));
 
-        final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+        final psbt = await buildForSigner(tester);
 
         expect(psbt, isNull);
         expect(orchestrator.wallet.psbtDestinations, isNull);
@@ -591,7 +650,7 @@ void main() {
         expect(model.feeFailed, isTrue);
         expect(model.shownError, 'No fee estimate for 3 blocks yet. Select Custom to type the fee.');
 
-        final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+        final psbt = await buildForSigner(tester);
 
         expect(psbt, isNull);
         expect(orchestrator.wallet.psbtDestinations, isNull);
@@ -618,7 +677,7 @@ void main() {
         orchestrator.wallet.estimate = 4;
         blockchain.mine('tip-3');
         await tester.pump();
-        await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+        await buildForSigner(tester);
 
         expect(orchestrator.wallet.psbtFeeRate, 4);
       });
@@ -702,7 +761,7 @@ void main() {
         );
         fill('0.00013000');
         await tester.pumpWidget(const SizedBox());
-        await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+        await buildForSigner(tester);
 
         expect(orchestrator.wallet.psbtFixedFee, 1000);
         expect(orchestrator.wallet.psbtInputs, ['aa:0']);
@@ -807,6 +866,48 @@ void main() {
         expect(model.feeIsEstimate, isTrue);
         expect(model.notificationCostSats, 1066);
         expect(model.totalSats, 13000 + 1000 + 1066);
+
+        final own = UnspentOutput(output: 'own:0', valueSats: Int64(100000));
+        model.selectedUtxos = [own];
+        orchestrator.wallet.fixedFeePreview = (fee) => wmpb.PreviewSendResponse(
+          feeSats: Int64(fee),
+          notificationInput: wmpb.UnspentOutput(txid: 'other', vout: 1, amountSats: Int64(2000)),
+        );
+        model.notifyListeners();
+        await tester.pump();
+        expect(model.addsCoins, isTrue, reason: 'the notification spends a coin that the user did not select');
+      });
+
+      testWidgets('a fee that changes during the replay question stops the send', (tester) async {
+        GetIt.I.registerSingleton<ForkProvider>(_Fork()..replayProtectionAvailable = true);
+        (GetIt.I<TransactionProvider>() as _Transactions).coinsRead = false;
+        await tester.pumpSailPage(const SizedBox(key: ValueKey('page')));
+        orchestrator.wallet.fixedFeePreview = (fee) => wmpb.PreviewSendResponse(feeSats: Int64(fee + 300));
+        fill('0.00013000');
+        final send = model.sendNow(tester.element(find.byKey(const ValueKey('page'))));
+        await tester.pumpAndSettle();
+        expect(model.paidFeeSats, 1300, reason: 'the preview came under the question');
+        await tester.tap(find.text('Enable Replay Protection'));
+        await tester.pumpAndSettle();
+        await send;
+        expect(model.sendError, startsWith('The fee changed.'));
+        expect(model.sent, isNull);
+      });
+
+      testWidgets('a wallet that changes during the replay question builds no transaction', (tester) async {
+        GetIt.I.registerSingleton<ForkProvider>(_Fork()..replayProtectionAvailable = true);
+        (GetIt.I<TransactionProvider>() as _Transactions).coinsRead = false;
+        await tester.pumpSailPage(const SizedBox(key: ValueKey('page')));
+        fill('0.00013000');
+        await tester.pumpAndSettle();
+        final create = model.createTransaction(tester.element(find.byKey(const ValueKey('page'))));
+        await tester.pumpAndSettle();
+        (GetIt.I<WalletReaderProvider>() as _WalletReader).select('core-wallet');
+        await tester.tap(find.text('Enable Replay Protection'));
+        await tester.pumpAndSettle();
+        await create;
+        expect(orchestrator.wallet.psbtDestinations, isNull);
+        expect(model.sendError, contains('wallet'));
       });
 
       testWidgets('a send with an unseen cost stops until the user sees it', (tester) async {
@@ -814,12 +915,11 @@ void main() {
         await tester.pump();
         orchestrator.wallet.fixedFeePreview = (fee) => wmpb.PreviewSendResponse(feeSats: Int64(fee + 300));
         await tester.pumpWidget(const SizedBox());
-        final context = tester.element(find.byType(SizedBox));
         model.recipients.single.amountController.text = '0.00014000';
 
-        expect(await model.buildUnsignedPsbtForAirgap(context), isNull);
+        expect(await buildForSigner(tester), isNull);
         expect(model.sendError, startsWith('The fee changed.'));
-        expect(await model.buildUnsignedPsbtForAirgap(context), 'unsigned');
+        expect(await buildForSigner(tester), 'unsigned');
       });
 
       testWidgets('asks for a preview of each fee one time', (tester) async {
@@ -861,6 +961,37 @@ void main() {
       expect(model.recipients.single.subtractFee, isTrue);
     });
 
+    test('MAX stays when the unit changes during its preview', () async {
+      final settings = GetIt.I<SettingsProvider>() as _Settings;
+      final recipient = model.recipients.single;
+      recipient.addressController.text = 'PM8TJTLJbPRGxSbc8EJi42Wrr6QbNSaSSVJ5Y3E4pbCYiTHUskHg13935Ubb7q8tx9GVbh2UuRnBc3WSyJHhUrw8KhprKnn9eDznYGieTzFcwQRya4GA';
+      recipient.amountController.text = '0.00010000';
+      model.feeController.text = '0.00001000';
+      final max = model.onUseAvailableBalance(0);
+      settings
+        ..bitcoinUnit = BitcoinUnit.sats
+        ..notifyListeners();
+      await max;
+
+      expect(recipient.amountController.text, '148934');
+      expect(recipient.subtractFee, isTrue);
+    });
+
+    test('MAX does not land on an address that came during its preview', () async {
+      (GetIt.I<SettingsProvider>() as _Settings).bitwindowSettings = BitwindowSettings(
+        themeStyle: SailThemeStyle.bitwindowV2.id,
+      );
+      final recipient = model.recipients.single;
+      recipient.addressController.text = 'PM8TJTLJbPRGxSbc8EJi42Wrr6QbNSaSSVJ5Y3E4pbCYiTHUskHg13935Ubb7q8tx9GVbh2UuRnBc3WSyJHhUrw8KhprKnn9eDznYGieTzFcwQRya4GA';
+      final max = model.onUseAvailableBalance(0);
+      recipient.addressController.text = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      recipient.amountController.text = '0.00010000';
+      await max;
+
+      expect(recipient.amountController.text, '0.00010000');
+      expect(recipient.subtractFee, isFalse);
+    });
+
     testWidgets('MAX to one of many recipients takes the fee from that recipient', (tester) async {
       const first = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
       const second = 'bcrt1qes7qr6phulr0tgmhjkjmvqyz0hqnfrj5pdwyxd';
@@ -878,7 +1009,7 @@ void main() {
       expect(model.totalSats, 150000);
 
       await tester.pumpWidget(const SizedBox());
-      final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+      final psbt = await buildForSigner(tester);
       expect(psbt, 'unsigned');
       expect(orchestrator.wallet.psbtDestinations, {first: 10009, second: 139991});
       expect(orchestrator.wallet.psbtSubtractFee, isTrue);

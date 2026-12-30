@@ -98,6 +98,44 @@ void main() {
       expect(historicBids(null, [empty]), isEmpty);
     });
 
+    test('a won round shows the bid that the miner took, and a refused block as failed', () {
+      final won = bmmpb.Round(
+        prevMainHash: 'f',
+        result: 'won',
+        winnerTxid: 'first',
+        includedInBlock: 'blk',
+        ourBids: [
+          bmmpb.Bid(txid: 'first', bidSats: Int64(1000), isOurs: true, replacedByTxid: 'second'),
+          bmmpb.Bid(txid: 'second', bidSats: Int64(2000), isOurs: true),
+        ],
+      );
+      expect(historicBids(null, [won]).single.txid, 'second');
+      final row = historicBids(null, [won], taken: true).single;
+      expect((row.txid, row.bidSats, row.state), ('first', 1000, bidStateConnected));
+
+      final outbid = bmmpb.Round(
+        prevMainHash: 'g',
+        result: 'lost',
+        winnerTxid: 'rival',
+        ourBids: [
+          bmmpb.Bid(txid: 'sent', bidSats: Int64(2000), isOurs: true),
+          bmmpb.Bid(bidSats: Int64(2100), isOurs: true, state: 'failed'),
+        ],
+      );
+      expect(historicBids(null, [outbid], taken: true).single.txid, 'sent', reason: 'the raise never went out');
+
+      won.ourBids.first.state = 'failed';
+      expect(historicBids(null, [won], taken: true).single.state, bidStateFailed);
+      won.ourBids.first.state = 'missed';
+      expect(
+        historicBids(null, [won], taken: true).single.state,
+        bidStateFailed,
+        reason: 'the sidechain built on another block',
+      );
+      won.ourBids.last.state = 'missed';
+      expect(lostWin(won, won.ourBids.last), isFalse, reason: 'no miner took this bid');
+    });
+
     // A lost bid never rode in a block, so the winner's block is not ours to
     // name.
     test('a lost round names no mainchain block', () {

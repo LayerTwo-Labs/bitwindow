@@ -124,6 +124,9 @@ class SidepotLive extends SidepotRPC {
   List<String> getMethods() => sidepotRPCMethods;
 
   @override
+  bool get findsTransactions => false;
+
+  @override
   Future<dynamic> callRAW(String method, [dynamic params]) async {
     final paramsJson = params != null ? jsonEncode(params) : '';
     final resp = await _client.callRaw(pb.CallRawRequest(method: method, paramsJson: paramsJson));

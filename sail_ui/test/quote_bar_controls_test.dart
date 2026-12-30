@@ -16,12 +16,12 @@ final _wallet = WalletMetadata(
   lastUsed: DateTime(2026),
 );
 
-Future<void> _pump(WidgetTester tester, SailThemeStyle style) async {
+Future<void> _pump(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(1024, 400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     SailTheme(
-      data: SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, style),
+      data: SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic),
       child: MaterialApp(
         home: Scaffold(
           body: Padding(
@@ -76,26 +76,24 @@ void main() {
 
   tearDown(() async => GetIt.I.reset());
 
-  for (final style in [SailThemeStyle.classic, SailThemeStyle.bitwindowV2]) {
-    testWidgets('the controls stack in aligned columns left of the quote (${style.name})', (tester) async {
-      await _pump(tester, style);
+  testWidgets('the controls stack in aligned columns left of the quote', (tester) async {
+    await _pump(tester);
 
-      expect(tester.takeException(), isNull);
-      double left(String key) => tester.getTopLeft(find.byKey(Key(key))).dx;
-      expect(left('network'), left('wallet'));
-      expect(left('telegram'), left('bell'));
-      expect(tester.getTopLeft(find.text('Network:')).dx, tester.getTopLeft(find.text('Wallet:')).dx);
-      expect(
-        tester.getTopLeft(find.byKey(const Key('network'))).dy,
-        lessThan(tester.getTopLeft(find.text('Wallet:')).dy),
-      );
-      expect(left('telegram'), lessThan(tester.getTopLeft(find.textContaining('Poorly paid')).dx));
-      expect(find.text('Set Notifications'), findsOneWidget);
-    });
-  }
+    expect(tester.takeException(), isNull);
+    double left(String key) => tester.getTopLeft(find.byKey(Key(key))).dx;
+    expect(left('network'), left('wallet'));
+    expect(left('telegram'), left('bell'));
+    expect(tester.getTopLeft(find.text('Network:')).dx, tester.getTopLeft(find.text('Wallet:')).dx);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('network'))).dy,
+      lessThan(tester.getTopLeft(find.text('Wallet:')).dy),
+    );
+    expect(left('telegram'), lessThan(tester.getTopLeft(find.textContaining('Poorly paid')).dx));
+    expect(find.text('Set Notifications'), findsOneWidget);
+  });
 
   testWidgets('Set Notifications opens the notification panel', (tester) async {
-    await _pump(tester, SailThemeStyle.bitwindowV2);
+    await _pump(tester);
 
     await tester.tap(find.text('Set Notifications'));
     await tester.pump();

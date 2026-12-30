@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:bitwindow/pages/welcome/multisig_config_step.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fixnum/fixnum.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
@@ -40,7 +40,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Multisig wallet created'), findsOneWidget);
+    expect(find.text('Multisig Wallet Created'), findsOneWidget);
   });
 
   test('the Core import command rescans from the wallet start', () {

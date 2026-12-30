@@ -17,10 +17,12 @@ import {
   TransactionInputSchema,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
+  ageText,
   blockFromNode,
   blockPath,
   blockQuery,
   blockSearchError,
+  blockTransactionOrder,
   decodedFeeRateText,
   decodedFeeText,
   decodedFormLabel,
@@ -52,7 +54,6 @@ import {
   alarmText,
   blocksEligible,
   blocksWaited,
-  compactDuration,
   compareMempoolTx,
   isAlarmed,
   referenceFeeRateAt,
@@ -289,15 +290,7 @@ describe('mempool watch logic', () => {
     expect(blocksEligible(tx('a', 3, 5), byHeight, 10)).toBe(2);
   });
 
-  it('writes a wait in its two largest units', () => {
-    expect([0, 45, 854, 11_100, 93_600, 3_024_000].map((s) => compactDuration(s * 1000))).toEqual([
-      '0s',
-      '45s',
-      '14m14s',
-      '3h05m',
-      '1d02h',
-      '5w',
-    ]);
+  it('counts the wait of a transaction', () => {
     const now = new Date(2026, 11, 17, 12, 1);
     expect(waitedMs(tx('a', 1, 1), now)).toBe(60_000);
   });
@@ -330,5 +323,24 @@ describe('mempool watch logic', () => {
     expect(watchEmptyText(status({ enabled: true }), 'ab')).toBe('No transaction matches');
     expect(alarmText(1)).toBe('Censorship alarm: 1 pending transaction scores above 100');
     expect(alarmText(2)).toBe('Censorship alarm: 2 pending transactions score above 100');
+  });
+});
+
+describe('block rows', () => {
+  it('says the age of a block, and its day and clock after a day', () => {
+    const now = new Date(2026, 11, 28, 12, 0);
+    expect(ageText(new Date(2026, 11, 28, 11, 59, 30), now)).toBe('Now');
+    expect(ageText(new Date(2026, 11, 28, 11, 59), now)).toBe('1 minute ago');
+    expect(ageText(new Date(2026, 11, 28, 11, 4), now)).toBe('56 minutes ago');
+    expect(ageText(new Date(2026, 11, 28, 9, 30), now)).toBe('2 hours ago');
+    expect(ageText(new Date(2026, 11, 27, 9, 5), now)).toBe('Yesterday 09:05');
+  });
+
+  it('orders the transactions of a block by position or by id', () => {
+    const txids = ['c', 'a', 'b'];
+    expect(blockTransactionOrder(txids, false, true)).toEqual([0, 1, 2]);
+    expect(blockTransactionOrder(txids, false, false)).toEqual([2, 1, 0]);
+    expect(blockTransactionOrder(txids, true, true)).toEqual([1, 2, 0]);
+    expect(blockTransactionOrder(txids, true, false)).toEqual([0, 2, 1]);
   });
 });

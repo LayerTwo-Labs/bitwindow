@@ -115,7 +115,11 @@ describe('ConsolePage', () => {
         normalizer: (t) => t.replace(/\s+/g, ' ').trim(),
       }),
     ).toBeTruthy();
-    expect(calls.core[0]).toEqual({ method: 'getblockchaininfo', params: '', wallet: '' });
+    expect(calls.core.find((c) => c.method === 'getblockchaininfo')).toEqual({
+      method: 'getblockchaininfo',
+      params: '',
+      wallet: '',
+    });
 
     await run('-rpcwallet=miner getnewaddress "" bech32');
     expect(await within(output()).findByText('bcrt1qnew')).toBeTruthy();
@@ -174,7 +178,6 @@ describe('ConsolePage', () => {
         return { resultJson: req.method === 'help' ? JSON.stringify('getblockchaininfo\ngetblockcount') : '{}' };
       },
     });
-    await run('getblockcount');
     await waitFor(() => expect(helps).toBe(1));
     await run('getblockcount');
     await waitFor(() => expect(helps).toBe(2));
@@ -240,26 +243,28 @@ describe('LogsPage', () => {
     });
 
     const file = await screen.findByRole('log', { name: 'Bitwindow Logs file' });
-    expect(await within(file).findByText('[drivechaind] started')).toBeTruthy();
-    expect(within(file).getByText('UpdateTip: height=1')).toBeTruthy();
+    await within(file).findByText('started');
+    expect(within(file).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'starteddrivechaind',
+      'UpdateTip: height=12026-12-17T10:00:00Z',
+    ]);
     expect(calls.names).toEqual(['bitwindowd']);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Process Output' }));
     const proc = await screen.findByRole('log', { name: 'Bitwindow Logs process output' });
     expect(await within(proc).findByText('thunder out')).toBeTruthy();
     expect(within(proc).getByText('bitcoind bad')).toBeTruthy();
-    expect(within(proc).getAllByText('ERR')).toHaveLength(3);
+    expect(within(proc).getAllByText(/ ERR$/)).toHaveLength(3);
     expect(processNames.sort()).toEqual(['bitcoind', 'enforcer', 'thunder']);
   });
 
-  it('shows a missing file and switches the log with the picker', async () => {
+  it('shows a missing file, with no filter in the head', async () => {
     search = new URLSearchParams({ name: 'enforcer' });
     const calls = { names: [] as string[] };
     renderWith(<LogsPage />, newCalls(), { streamLogFile: fileStream([], calls) });
     expect(await screen.findByText('Log file not found.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Enforcer Logs' })).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Log'), { target: { value: 'thunder' } });
-    expect(replace).toHaveBeenCalledWith('/logs?name=thunder');
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
   });
 });

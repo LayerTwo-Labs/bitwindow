@@ -64,7 +64,7 @@ Future<void> _removeEncryptionPage(WidgetTester tester) async {
 void main() {
   setUpAll(registerTestDependencies);
 
-  group('Change password', () {
+  group('Change Password', () {
     testWidgets('a wrong current password says so', (tester) async {
       _useReader(_wrongPassword);
       await _changePassword(tester);

@@ -3,15 +3,15 @@ import { ConvertFormat, type ConvertResponse } from '@/gen/utils/v1/utils_pb';
 
 
 export const converterFormats: { value: ConvertFormat; label: string }[] = [
-  { value: ConvertFormat.AUTO, label: 'Auto-detect' },
+  { value: ConvertFormat.AUTO, label: 'Auto-Detect' },
   { value: ConvertFormat.HEX, label: 'Hex' },
   { value: ConvertFormat.BASE64, label: 'Base64' },
   { value: ConvertFormat.BASE58, label: 'Base58' },
   { value: ConvertFormat.BASE58CHECK, label: 'Base58Check' },
   { value: ConvertFormat.BECH32, label: 'Bech32 / Bech32m' },
   { value: ConvertFormat.ASCII, label: 'ASCII' },
-  { value: ConvertFormat.WIF, label: 'WIF private key' },
-  { value: ConvertFormat.PASSPHRASE, label: 'Brainwallet passphrase' },
+  { value: ConvertFormat.WIF, label: 'WIF Private Key' },
+  { value: ConvertFormat.PASSPHRASE, label: 'Brainwallet Passphrase' },
 ];
 
 export function formatLabel(format: ConvertFormat): string {

@@ -19,12 +19,64 @@ const double _cellWidth = 112;
 double _widthOf(SimDecision decision) => decision.kind == SimDecisionKind.category ? 170 : _cellWidth;
 
 /// The dropdown value that casts no vote.
-const double _noVote = -1;
+const double simNoVote = -1;
 
-String _number(double value) =>
+/// [value] with no decimals that say nothing.
+String simNumber(double value) =>
     value == value.roundToDouble() ? value.toInt().toString() : double.parse(value.toStringAsFixed(4)).toString();
 
-String _percent(int units) => '${(units / votecoinTotal * 100).toStringAsFixed(2)}%';
+/// A share of all Votecoin, such as "12.50%".
+String simPercent(int units) => '${(units / votecoinTotal * 100).toStringAsFixed(2)}%';
+
+/// Reputation kept from a submitted period is in units; it shows as a percentage.
+double simShownWeight(SimScenario scenario, SimVoter voter) =>
+    scenario.voters.fold<double>(0, (sum, voter) => sum + voter.weight) == votecoinTotal
+    ? voter.weight / votecoinTotal * 100
+    : voter.weight;
+
+/// [scenario] with [weight] for the voter at [index], in the numbers of [simShownWeight].
+SimScenario withShownWeight(SimScenario scenario, int index, double weight) => SimScenario(
+  voters: [
+    for (final (k, other) in scenario.voters.indexed)
+      other.copyWith(weight: k == index ? weight : simShownWeight(scenario, other)),
+  ],
+  decisions: scenario.decisions,
+  votes: scenario.votes,
+);
+
+/// The answers of a menu to [decision]: Yes, No and 0.5, or the options of a category.
+Map<double, String> simVoteOptions(SimDecision decision) => {
+  simNoVote: '–',
+  if (decision.kind == SimDecisionKind.category) ...{
+    for (final (index, label) in decision.options.indexed) index.toDouble(): label,
+    decision.inconclusive: 'Inconclusive',
+  } else ...{
+    for (final answer in simAnswers.nonNulls) answer: simNumber(answer),
+  },
+};
+
+/// The words of [vote] on [decision].
+String simVoteLabel(SimDecision decision, double? vote) => vote == null
+    ? '–'
+    : decision.kind == SimDecisionKind.category
+    ? simVoteOptions(decision)[vote] ?? simNumber(vote)
+    : simNumber(vote);
+
+/// Loads the scenario of [text] in [sim]. Returns why [text] holds none, or null.
+String? loadScenarioText(SimulatorProvider sim, String text) {
+  try {
+    sim.load(SimScenario.fromJson(jsonDecode(text) as Map<String, dynamic>));
+    return null;
+  } on FormatException catch (e) {
+    return 'The clipboard holds no scenario: ${e.message}';
+  } on TypeError {
+    return 'The clipboard holds no scenario';
+  }
+}
+
+/// The name of [period] in a list.
+String simPeriodLabel(SimPeriod period) =>
+    'Period ${period.id} · ${period.status} · ${period.decisions} decision${period.decisions == 1 ? '' : 's'}';
 
 Future<void> showVotingSimulator(BuildContext context) =>
     showThemedDialog<void>(context: context, builder: (context) => const VotingSimulatorDialog());
@@ -60,14 +112,7 @@ class _VotingSimulatorDialogState extends State<VotingSimulatorDialog> {
 
   Future<void> _paste() async {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-    String? problem;
-    try {
-      sim.load(SimScenario.fromJson(jsonDecode(text) as Map<String, dynamic>));
-    } on FormatException catch (e) {
-      problem = 'The clipboard holds no scenario: ${e.message}';
-    } on TypeError {
-      problem = 'The clipboard holds no scenario';
-    }
+    final problem = loadScenarioText(sim, text);
     if (mounted) setState(() => notice = problem);
   }
 
@@ -90,19 +135,19 @@ class _VotingSimulatorDialogState extends State<VotingSimulatorDialog> {
         final resolved = sim.result?.scores.length == scenario.voters.length;
 
         return SailDialog(
-          title: 'Vote simulator · Period $period',
+          title: 'Vote Simulator · Period $period',
           actions: [
             if (sim.canGoBack)
               SailButton(
                 plainLabel: true,
-                label: 'Back to period ${period - 1}',
+                label: 'Back to Period ${period - 1}',
                 variant: ButtonVariant.secondary,
                 onPressed: () async => sim.back(),
               ),
             if (!sim.unsupported)
               SailButton(
                 plainLabel: true,
-                label: 'Submit period $period',
+                label: 'Submit Period $period',
                 disabled: !resolved || !sim.hasVotes,
                 onPressed: () async => sim.nextPeriod(),
               ),
@@ -128,18 +173,18 @@ class _VotingSimulatorDialogState extends State<VotingSimulatorDialog> {
                     showReveal: revealShown,
                     menuItems: () => [
                       if (!revealShown && scenario.voters.every((voter) => voter.revealHeight == 1))
-                        menuItem('Set reveal blocks', () => setState(() => revealShown = true)),
+                        menuItem('Set Reveal Blocks', () => setState(() => revealShown = true)),
                       menuItem(
-                        'Copy scenario',
+                        'Copy Scenario',
                         () => unawaited(Clipboard.setData(ClipboardData(text: jsonEncode(scenario.toJson())))),
                       ),
-                      menuItem('Paste scenario', () => unawaited(_paste())),
-                      menuItem('Start over', sim.startOver),
+                      menuItem('Paste Scenario', () => unawaited(_paste())),
+                      menuItem('Start Over', sim.startOver),
                     ],
                   ),
                   if (sim.error case final error?) SailInlineError(error),
-                  if (_unresolvedNote(scenario, sim.result) case final note?) SailText.secondary12(note),
-                  if (sim.rounds.length > 1) _Rounds(scenario: scenario, rounds: sim.rounds),
+                  if (simUnresolvedNote(scenario, sim.result) case final note?) SailText.secondary12(note),
+                  if (sim.rounds.length > 1) SimRounds(scenario: scenario, rounds: sim.rounds),
                 ],
               ],
             ),
@@ -179,9 +224,6 @@ class _Matrix extends StatelessWidget {
         ? result.firstScores
         : null;
     final means = outcomes != null && outcomes.any((outcome) => outcome.weightedMean != null);
-    // Reputation kept from a submitted period is in units; it shows as a percentage.
-    final inUnits = scenario.voters.fold<double>(0, (sum, voter) => sum + voter.weight) == votecoinTotal;
-    double shown(SimVoter voter) => inUnits ? voter.weight / votecoinTotal * 100 : voter.weight;
 
     Widget head(String label, double width) => SizedBox(width: width, child: SailText.secondary12(label));
 
@@ -195,14 +237,14 @@ class _Matrix extends StatelessWidget {
           children: [
             SailButton(
               plainLabel: true,
-              label: 'Add voter',
+              label: 'Add Voter',
               variant: ButtonVariant.secondary,
               small: true,
               onPressed: () async => sim.edit(scenario.addVoter(SimVoter('Voter ${scenario.voters.length + 1}', 10))),
             ),
             SailButton(
               plainLabel: true,
-              label: 'Add decision',
+              label: 'Add Decision',
               variant: ButtonVariant.secondary,
               small: true,
               onPressed: () async => onEditDecision(),
@@ -217,15 +259,15 @@ class _Matrix extends StatelessWidget {
             _MenuButton(
               label: 'Fill',
               items: () => [
-                if (sim.lastVotes case final last?) menuItem('Same as last period', () => sim.fill(last)),
+                if (sim.lastVotes case final last?) menuItem('Same as Last Period', () => sim.fill(last)),
                 for (final (name, rows) in simFills)
                   menuItem(name, () => sim.fill(rows(scenario.voters.length, math.Random()))),
-                menuItem('Clear votes', sim.clearVotes),
+                menuItem('Clear Votes', sim.clearVotes),
               ],
             ),
             SailButton(
               plainLabel: true,
-              label: 'Load period',
+              label: 'Load Period',
               variant: ButtonVariant.secondary,
               small: true,
               onPressed: onLoadPeriod,
@@ -244,7 +286,7 @@ class _Matrix extends StatelessWidget {
                 children: [
                   head('Voter', _nameWidth),
                   head('Reputation %', _numberWidth),
-                  if (reveal) head('Reveal block', _numberWidth),
+                  if (reveal) head('Reveal Block', _numberWidth),
                   for (final (j, decision) in scenario.decisions.indexed)
                     SizedBox(
                       width: _widthOf(decision),
@@ -293,22 +335,13 @@ class _Matrix extends StatelessWidget {
                     SizedBox(
                       width: _numberWidth,
                       child: _Field(
-                        text: _number(double.parse(shown(voter).toStringAsFixed(2))),
+                        text: simNumber(double.parse(simShownWeight(scenario, voter).toStringAsFixed(2))),
                         hint: 'Share',
                         number: true,
                         onChanged: (text) {
                           final weight = double.tryParse(text);
                           if (weight == null || weight <= 0) return;
-                          sim.edit(
-                            SimScenario(
-                              voters: [
-                                for (final (k, other) in scenario.voters.indexed)
-                                  other.copyWith(weight: k == i ? weight : shown(other)),
-                              ],
-                              decisions: scenario.decisions,
-                              votes: scenario.votes,
-                            ),
-                          );
+                          sim.edit(withShownWeight(scenario, i, weight));
                         },
                       ),
                     ),
@@ -366,7 +399,7 @@ class _Matrix extends StatelessWidget {
                       width: _widthOf(decision),
                       child: Center(
                         child: SailText.primary13(
-                          outcomes == null ? '–' : _outcomeLabel(decision, outcomes[j]),
+                          outcomes == null ? '–' : simOutcomeLabel(decision, outcomes[j]),
                           bold: true,
                         ),
                       ),
@@ -384,12 +417,12 @@ class _Matrix extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: _nameWidth + (reveal ? 2 : 1) * (_numberWidth + SailStyleValues.padding08),
-                      child: SailText.secondary12('Yes share, by new reputation'),
+                      child: SailText.secondary12('Yes Share, by New Reputation'),
                     ),
                     for (final (j, decision) in scenario.decisions.indexed)
                       SizedBox(
                         width: _widthOf(decision),
-                        child: Center(child: SailText.secondary12(_yesShare(decision, outcomes[j]))),
+                        child: Center(child: SailText.secondary12(simYesShare(decision, outcomes[j]))),
                       ),
                   ],
                 ),
@@ -405,7 +438,7 @@ class _Matrix extends StatelessWidget {
     final (before, after) = score;
     final change = after - before;
     return [
-      SizedBox(width: _numberWidth, child: SailText.primary13(_percent(after))),
+      SizedBox(width: _numberWidth, child: SailText.primary13(simPercent(after))),
       SizedBox(
         width: _numberWidth,
         child: SailText.primary13(
@@ -453,7 +486,7 @@ class _MenuButton extends StatelessWidget {
 }
 
 /// The answers a click on a binary cell steps through; null casts no vote.
-const _answers = <double?>[1, 0, 0.5, null];
+const simAnswers = <double?>[1, 0, 0.5, null];
 
 /// The vote of one voter on one decision.
 class _VoteCell extends StatelessWidget {
@@ -479,8 +512,8 @@ class _VoteCell extends StatelessWidget {
   Widget build(BuildContext context) {
     if (decision.kind == SimDecisionKind.scaled) {
       return _Field(
-        text: value == null ? '' : _number(value!),
-        hint: '${_number(decision.min)} to ${_number(decision.max)}',
+        text: value == null ? '' : simNumber(value!),
+        hint: '${simNumber(decision.min)} to ${simNumber(decision.max)}',
         number: true,
         onChanged: (text) => onChanged(double.tryParse(text)),
       );
@@ -488,14 +521,12 @@ class _VoteCell extends StatelessWidget {
 
     if (decision.kind == SimDecisionKind.category) {
       return SailDropdownButton<double>(
-        value: value ?? _noVote,
+        value: value ?? simNoVote,
         items: [
-          const SailDropdownItem<double>(value: _noVote, label: '–'),
-          for (final (index, label) in decision.options.indexed)
-            SailDropdownItem<double>(value: index.toDouble(), label: label),
-          SailDropdownItem<double>(value: decision.inconclusive, label: 'Inconclusive'),
+          for (final MapEntry(key: answer, value: label) in simVoteOptions(decision).entries)
+            SailDropdownItem<double>(value: answer, label: label),
         ],
-        onChanged: (answer) => onChanged(answer == null || answer == _noVote ? null : answer),
+        onChanged: (answer) => onChanged(answer == null || answer == simNoVote ? null : answer),
       );
     }
 
@@ -504,7 +535,7 @@ class _VoteCell extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(_answers[(_answers.indexOf(value) + 1) % _answers.length]),
+        onTap: () => onChanged(simAnswers[(simAnswers.indexOf(value) + 1) % simAnswers.length]),
         child: Container(
           height: 28,
           alignment: Alignment.center,
@@ -514,7 +545,7 @@ class _VoteCell extends StatelessWidget {
             borderRadius: theme.chrome.radiusSmall,
           ),
           child: SailText.primary13(
-            value == null ? '–' : _number(value!),
+            simVoteLabel(decision, value),
             bold: true,
             color: _lost
                 ? theme.colors.error
@@ -571,14 +602,14 @@ class _FieldState extends State<_Field> {
 }
 
 /// The share of reputation behind Yes on a binary decision.
-String _yesShare(SimDecision decision, SimOutcome outcome) {
+String simYesShare(SimDecision decision, SimOutcome outcome) {
   final mean = outcome.weightedMean;
   if (decision.kind != SimDecisionKind.binary || mean == null || !outcome.hadVotes) return '';
   return '${(mean * 100).toStringAsFixed(1)}%';
 }
 
 /// Says why a binary decision came out at 0.5, when one did.
-String? _unresolvedNote(SimScenario scenario, SimResult? result) {
+String? simUnresolvedNote(SimScenario scenario, SimResult? result) {
   if (result == null || result.decisions.length != scenario.decisions.length) return null;
   final unresolved = [
     for (final (j, outcome) in result.decisions.indexed)
@@ -590,12 +621,13 @@ String? _unresolvedNote(SimScenario scenario, SimResult? result) {
       'When the voters split both ways inside that range, the decision moves no reputation.';
 }
 
-String _outcomeLabel(SimDecision decision, SimOutcome outcome) {
+/// What a decision resolved to, in one word.
+String simOutcomeLabel(SimDecision decision, SimOutcome outcome) {
   if (!outcome.hadVotes) return 'No votes';
   switch (decision.kind) {
     case SimDecisionKind.binary:
     case SimDecisionKind.scaled:
-      return _number(outcome.outcome);
+      return simNumber(outcome.outcome);
     case SimDecisionKind.category:
       final winner = outcome.categoricalWinner;
       if (winner == null) return 'Tied';
@@ -604,30 +636,26 @@ String _outcomeLabel(SimDecision decision, SimOutcome outcome) {
 }
 
 /// Reputation of each voter at the start of each round.
-class _Rounds extends StatelessWidget {
+class SimRounds extends StatelessWidget {
   final SimScenario scenario;
   final List<List<int>> rounds;
 
-  const _Rounds({required this.scenario, required this.rounds});
+  /// Shows the title over the chart.
+  final bool titled;
+
+  const SimRounds({super.key, required this.scenario, required this.rounds, this.titled = true});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final palette = [
-      theme.colors.primary,
-      theme.colors.success,
-      theme.colors.error,
-      theme.colors.orange,
-      theme.colors.info,
-      theme.colors.warning,
-    ];
+    final palette = theme.colors.chartPalette;
     Color colorOf(int i) => palette[i % palette.length];
 
     return SailColumn(
       spacing: SailStyleValues.padding08,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SailText.primary13('Reputation at the start of each period', bold: true),
+        if (titled) SailText.primary13('Reputation at the Start of Each Period', bold: true),
         SizedBox(
           height: 160,
           width: double.infinity,
@@ -645,7 +673,7 @@ class _Rounds extends StatelessWidget {
           children: [
             for (final (i, voter) in scenario.voters.indexed)
               SailText.primary12(
-                i < rounds.last.length ? '${voter.name} ${_percent(rounds.last[i])}' : voter.name,
+                i < rounds.last.length ? '${voter.name} ${simPercent(rounds.last[i])}' : voter.name,
                 color: colorOf(i),
               ),
           ],
@@ -756,7 +784,7 @@ class _PeriodDialogState extends State<_PeriodDialog> {
     final periods = this.periods;
 
     return SailDialog(
-      title: 'Load a period',
+      title: 'Load a Period',
       subtitle: 'Fills the scenario with the voters, decisions and revealed votes of a voting period.',
       maxWidth: 420,
       error: error,
@@ -784,14 +812,62 @@ class _PeriodDialogState extends State<_PeriodDialog> {
                 for (final period in periods)
                   SailDropdownItem<int>(
                     value: period.id,
-                    label:
-                        'Period ${period.id} · ${period.status} · '
-                        '${period.decisions} decision${period.decisions == 1 ? '' : 's'}',
+                    label: simPeriodLabel(period),
                   ),
               ],
               onChanged: (id) => setState(() => picked = id),
             ),
     );
+  }
+}
+
+/// The form of a decision: a new one, or an edit of [old].
+class SimDecisionDraft {
+  final SimDecision? old;
+
+  SimDecisionDraft(this.old);
+
+  late SimDecisionKind kind = old?.kind ?? SimDecisionKind.binary;
+  late final question = TextEditingController(text: old?.question ?? '');
+  late final min = TextEditingController(text: simNumber(old?.min ?? 0));
+  late final max = TextEditingController(text: simNumber(old?.kind == SimDecisionKind.scaled ? old!.max : 100));
+  late final increment = TextEditingController(text: simNumber(old?.increment ?? 1));
+  late final options = [
+    for (final label in old?.options ?? const <String>[]) TextEditingController(text: label),
+    for (var i = old?.options.length ?? 0; i < 2; i++) TextEditingController(),
+  ];
+  String? error;
+
+  /// The decision of the form, or null with [error] set.
+  SimDecision? read() {
+    error = null;
+    final text = question.text.trim().isEmpty ? 'Decision' : question.text.trim();
+    switch (kind) {
+      case SimDecisionKind.binary:
+        return SimDecision.binary(text);
+      case SimDecisionKind.scaled:
+        final low = double.tryParse(min.text);
+        final high = double.tryParse(max.text);
+        final step = double.tryParse(increment.text);
+        if (low == null || high == null || step == null || low >= high || step <= 0) {
+          error = 'The range needs a minimum below its maximum and a step above 0';
+          return null;
+        }
+        return SimDecision.scaled(text, min: low, max: high, increment: step);
+      case SimDecisionKind.category:
+        final labels = optionLabelsOf(options);
+        if (labels.length < 2) {
+          error = 'A categorical decision needs at least 2 options';
+          return null;
+        }
+        return SimDecision.category(text, labels);
+    }
+  }
+
+  void dispose() {
+    for (final controller in [question, min, max, increment, ...options]) {
+      controller.dispose();
+    }
   }
 }
 
@@ -807,44 +883,21 @@ class _DecisionDialog extends StatefulWidget {
 
 class _DecisionDialogState extends State<_DecisionDialog> {
   late final SimDecision? old = widget.decision;
-  late SimDecisionKind kind = old?.kind ?? SimDecisionKind.binary;
-  late final question = TextEditingController(text: old?.question ?? '');
-  late final min = TextEditingController(text: _number(old?.min ?? 0));
-  late final max = TextEditingController(text: _number(old?.kind == SimDecisionKind.scaled ? old!.max : 100));
-  late final increment = TextEditingController(text: _number(old?.increment ?? 1));
-  late final options = [
-    for (final label in old?.options ?? const <String>[]) TextEditingController(text: label),
-    for (var i = old?.options.length ?? 0; i < 2; i++) TextEditingController(),
-  ];
-  String? error;
+  late final draft = SimDecisionDraft(old);
 
   void _save() {
-    final text = question.text.trim().isEmpty ? 'Decision' : question.text.trim();
-    switch (kind) {
-      case SimDecisionKind.binary:
-        return Navigator.of(context).pop(SimDecision.binary(text));
-      case SimDecisionKind.scaled:
-        final low = double.tryParse(min.text);
-        final high = double.tryParse(max.text);
-        final step = double.tryParse(increment.text);
-        if (low == null || high == null || step == null || low >= high || step <= 0) {
-          return setState(() => error = 'The range needs a minimum below its maximum and a step above 0');
-        }
-        return Navigator.of(context).pop(SimDecision.scaled(text, min: low, max: high, increment: step));
-      case SimDecisionKind.category:
-        final labels = optionLabelsOf(options);
-        if (labels.length < 2) return setState(() => error = 'A categorical decision needs at least 2 options');
-        return Navigator.of(context).pop(SimDecision.category(text, labels));
-    }
+    final decision = draft.read();
+    if (decision == null) return setState(() {});
+    Navigator.of(context).pop(decision);
   }
 
   @override
   Widget build(BuildContext context) {
     return SailDialog(
-      title: old == null ? 'Add a decision' : 'Edit the decision',
+      title: old == null ? 'Add a Decision' : 'Edit the Decision',
       subtitle: old == null ? null : 'The votes on this decision are cleared.',
       maxWidth: 480,
-      error: error,
+      error: draft.error,
       actions: [
         SailButton(
           plainLabel: true,
@@ -858,25 +911,29 @@ class _DecisionDialogState extends State<_DecisionDialog> {
         spacing: SailStyleValues.padding12,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SailTextField(controller: question, label: 'Question', hintText: 'What is decided'),
+          SailTextField(controller: draft.question, label: 'Question', hintText: 'What is decided'),
           Segments<SimDecisionKind>(
             items: const [
               (SimDecisionKind.binary, 'Binary'),
               (SimDecisionKind.scaled, 'Scaled'),
               (SimDecisionKind.category, 'Categorical'),
             ],
-            value: kind,
-            onChanged: (next) => setState(() => kind = next),
+            value: draft.kind,
+            onChanged: (next) => setState(() => draft.kind = next),
           ),
           // Sized to the tallest kind, so the dialog keeps its height.
           IndexedStack(
-            index: kind.index,
+            index: draft.kind.index,
             children: [
               const SizedBox.shrink(),
               Row(
                 spacing: SailStyleValues.padding08,
                 children: [
-                  for (final (label, controller) in [('Minimum', min), ('Maximum', max), ('Step', increment)])
+                  for (final (label, controller) in [
+                    ('Minimum', draft.min),
+                    ('Maximum', draft.max),
+                    ('Step', draft.increment),
+                  ])
                     Expanded(
                       child: SailTextField(
                         controller: controller,
@@ -888,10 +945,10 @@ class _DecisionDialogState extends State<_DecisionDialog> {
                 ],
               ),
               OptionLabelFields(
-                controllers: options,
-                onAdd: () => setState(() => options.add(TextEditingController())),
+                controllers: draft.options,
+                onAdd: () => setState(() => draft.options.add(TextEditingController())),
                 onRemove: (label) {
-                  setState(() => options.remove(label));
+                  setState(() => draft.options.remove(label));
                   WidgetsBinding.instance.addPostFrameCallback((_) => label.dispose());
                 },
               ),
@@ -904,9 +961,7 @@ class _DecisionDialogState extends State<_DecisionDialog> {
 
   @override
   void dispose() {
-    for (final controller in [question, min, max, increment, ...options]) {
-      controller.dispose();
-    }
+    draft.dispose();
     super.dispose();
   }
 }

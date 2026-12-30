@@ -13,6 +13,7 @@ class SettingsSoftForks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([
         GetIt.I.get<BinaryProvider>(),
@@ -22,9 +23,11 @@ class SettingsSoftForks extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SailText.primary13('Soft forks', bold: true),
-          const SailSpacing(SailStyleValues.padding04),
-          SailText.secondary12(
+          if (theme.isClassic) ...[
+            SailText.primary13('Soft Forks', bold: true),
+            const SailSpacing(SailStyleValues.padding04),
+          ],
+          (theme.isClassic ? SailText.secondary12 : SailText.secondary13)(
             'Each soft fork runs its own enforcer beside Bitcoin Core. '
             'Your node follows only blocks that every enforcer accepts.',
           ),
@@ -62,8 +65,12 @@ class SoftForkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final key = ValueKey('soft_fork_${fork.name}');
+    if (!theme.isClassic) {
+      return _ModernSoftFork(key: key, fork: fork, status: status);
+    }
     return Container(
-      key: ValueKey('soft_fork_${fork.name}'),
+      key: key,
       padding: const EdgeInsets.all(SailStyleValues.padding16),
       decoration: theme.chrome.panel(theme.colors),
       child: Column(
@@ -123,6 +130,66 @@ class SoftForkCard extends StatelessWidget {
           _Line(label: 'Enforcer', child: SailText.primary12(fork.binaryName)),
         ],
       ),
+    );
+  }
+}
+
+class _ModernSoftFork extends StatelessWidget {
+  final SoftFork fork;
+  final SidechainStatus status;
+
+  const _ModernSoftFork({super.key, required this.fork, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final detail = status.detail;
+    final editable = detail != null && remoteEnforcerEditable(fork);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ModernText(fork.name, bold: true),
+                    ModernText(fork.bips, size: 14, maxLines: 3, color: colors.textSecondary),
+                  ],
+                ),
+              ),
+              if (!fork.comingSoon)
+                Opacity(
+                  opacity: 0.4,
+                  child: IgnorePointer(
+                    child: SailToggle(value: fork.byDefault, onChanged: (_) {}),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        ModernText(fork.summary, size: 14, maxLines: 6),
+        const SizedBox(height: 4),
+        if (fork.byDefault) const ModernValueRow('Default', 'On'),
+        ModernValueRow('Rules', fork.rules.join(', ')),
+        ModernValueRow(
+          'Status',
+          detail == null || editable ? status.label : '${status.label} · $detail',
+          color: status.tone == SailStatusTone.error ? colors.error : null,
+        ),
+        if (editable)
+          ModernRow(
+            key: const ValueKey('sidechain_status_detail'),
+            title: detail,
+            titleLines: 4,
+            onTap: () => showRemoteEnforcerDialog(context),
+          ),
+        ModernValueRow('Enforcer', fork.binaryName),
+      ],
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
@@ -6,14 +7,13 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/utils/explorer_url.dart';
 
-/// What the explorer is looking at.
-/// _paidOut is what a transaction pays out. A withdrawal takes the mainchain
-/// fee as well as the payout.
-int _paidOut(pb.Transaction transaction) => transaction.outputs.fold<int>(
+/// What a transaction pays out. A withdrawal takes the mainchain fee as well as the payout.
+int explorerPaidOut(pb.Transaction transaction) => transaction.outputs.fold<int>(
   0,
   (sum, o) => sum + o.valueSats.toInt() + (o.contentType == 'withdrawal' ? o.mainFeeSats.toInt() : 0),
 );
 
+/// What the explorer is looking at.
 enum ExplorerTargetKind { block, transaction, deposit, address, search }
 
 /// ExplorerTarget names one thing to read. A search resolves to a block, a
@@ -24,14 +24,57 @@ class ExplorerTarget {
   final int? height;
   final pb.Activity? deposit;
 
-  const ExplorerTarget._(this.kind, this.id, this.height, [this.deposit]);
+  /// What a transaction pays and to whom, for a deposit that the chain gives with no outputs.
+  final int sats;
+  final String address;
+
+  const ExplorerTarget._(this.kind, this.id, this.height, {this.deposit, this.sats = 0, this.address = ''});
 
   factory ExplorerTarget.block({String? hash, int? height}) =>
       ExplorerTarget._(ExplorerTargetKind.block, hash ?? '', height);
-  factory ExplorerTarget.transaction(String txid) => ExplorerTarget._(ExplorerTargetKind.transaction, txid, null);
-  factory ExplorerTarget.deposit(pb.Activity row) => ExplorerTarget._(ExplorerTargetKind.deposit, row.id, null, row);
+  factory ExplorerTarget.transaction(String txid, {int sats = 0, String address = ''}) =>
+      ExplorerTarget._(ExplorerTargetKind.transaction, txid, null, sats: sats, address: address);
+  factory ExplorerTarget.deposit(pb.Activity row) =>
+      ExplorerTarget._(ExplorerTargetKind.deposit, row.id, null, deposit: row);
   factory ExplorerTarget.address(String address) => ExplorerTarget._(ExplorerTargetKind.address, address, null);
   factory ExplorerTarget.search(String query) => ExplorerTarget._(ExplorerTargetKind.search, query, null);
+}
+
+/// Reads what [target] names. A search tries each kind in turn, because a chain gives no way to tell a
+/// block hash from a txid by its shape alone.
+Future<Object> readExplorerTarget(ExplorerModel model, ExplorerTarget target) async {
+  switch (target.kind) {
+    case ExplorerTargetKind.block:
+      return await model.block(
+        hash: target.id.isEmpty ? null : target.id,
+        height: target.height,
+      );
+    case ExplorerTargetKind.transaction:
+      final transaction = await model.transaction(target.id);
+      return transaction.outputs.isEmpty && target.sats > 0
+          ? pb.Activity(
+              kind: pb.Kind.KIND_DEPOSIT,
+              id: target.id,
+              valueSats: Int64(target.sats),
+              address: target.address,
+              confirmed: transaction.confirmed,
+              blockHeight: transaction.blockHeight,
+              blockTime: transaction.blockTime,
+            )
+          : transaction;
+    case ExplorerTargetKind.deposit:
+      return target.deposit!;
+    case ExplorerTargetKind.address:
+      return await model.address(target.id);
+    case ExplorerTargetKind.search:
+      try {
+        return await model.transaction(target.id);
+      } catch (_) {}
+      try {
+        return await model.block(hash: target.id);
+      } catch (_) {}
+      return await model.address(target.id);
+  }
 }
 
 /// ExplorerDetail reads one block, transaction or address.
@@ -85,7 +128,7 @@ class _ExplorerDetailState extends State<ExplorerDetail> {
       return;
     }
     try {
-      final result = await _read();
+      final result = await readExplorerTarget(widget.model, widget.target);
       if (mounted && generation == _generation) {
         setState(() => _result = result);
       }
@@ -93,33 +136,6 @@ class _ExplorerDetailState extends State<ExplorerDetail> {
       if (mounted && generation == _generation) {
         setState(() => _error = e.toString());
       }
-    }
-  }
-
-  /// A search tries each kind in turn, because a chain gives no way to tell a
-  /// block hash from a txid by its shape alone.
-  Future<Object> _read() async {
-    final target = widget.target;
-    switch (target.kind) {
-      case ExplorerTargetKind.block:
-        return await widget.model.block(
-          hash: target.id.isEmpty ? null : target.id,
-          height: target.height,
-        );
-      case ExplorerTargetKind.transaction:
-        return await widget.model.transaction(target.id);
-      case ExplorerTargetKind.deposit:
-        return target.deposit!;
-      case ExplorerTargetKind.address:
-        return await widget.model.address(target.id);
-      case ExplorerTargetKind.search:
-        try {
-          return await widget.model.transaction(target.id);
-        } catch (_) {}
-        try {
-          return await widget.model.block(hash: target.id);
-        } catch (_) {}
-        return await widget.model.address(target.id);
     }
   }
 
@@ -131,7 +147,7 @@ class _ExplorerDetailState extends State<ExplorerDetail> {
     final colors = SailTheme.of(context).colors;
     if (_error != null) {
       return SailSidePanel(
-        title: 'Not found',
+        title: 'Not Found',
         onClose: _close,
         child: SailColumn(
           spacing: SailStyleValues.padding12,
@@ -222,7 +238,7 @@ class _BlockPanel extends StatelessWidget {
     return SailSidePanel(
       title: 'Block ${block.height}',
       onClose: onClose,
-      menuItems: () => _copyItem('Copy hash', block.hash),
+      menuItems: () => _copyItem('Copy Hash', block.hash),
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -242,40 +258,40 @@ class _BlockPanel extends StatelessWidget {
               SailDetailLine(label: 'Value', value: explorerAmount(context, block.valueSats.toInt())),
               if (block.depositCount != 0)
                 SailDetailLine(label: 'Deposited', value: explorerAmount(context, block.depositValueSats.toInt())),
-              SailDetailLine(label: 'Transaction bytes', value: block.sizeBytes == 0 ? '—' : '${block.sizeBytes}'),
+              SailDetailLine(label: 'Transaction Bytes', value: block.sizeBytes == 0 ? '—' : '${block.sizeBytes}'),
               if (block.feesKnown)
                 SailDetailLine(label: 'Fees', value: explorerAmount(context, block.feesSats.toInt())),
-              SailDetailLine(label: 'Merkle root', value: shortenId(block.merkleRoot)),
+              SailDetailLine(label: 'Merkle Root', value: shortenId(block.merkleRoot)),
             ],
           ),
-          SailDetailHeading('Blind merge mine', note: bid == null ? 'This install reads no bid for the block' : null),
+          SailDetailHeading('Blind Merge Mine', note: bid == null ? 'This install reads no bid for the block' : null),
           SailDetailGroup(
             fill: SailDetailFill.canvas,
             children: [
               if (bid != null) ...[
-                SailDetailLine(label: 'Winning bid', value: explorerAmount(context, bid.sats.toInt())),
+                SailDetailLine(label: 'Winning Bid', value: explorerAmount(context, bid.sats.toInt())),
                 SailDetailLine(
-                  label: 'Bid block',
+                  label: 'Bid Block',
                   value: '${bid.blockHeight}',
                   onTap: () async => openUrl(Uri.parse(mempoolBlockUrl(bid.blockHash, network))),
                 ),
                 SailDetailLine(
-                  label: 'Bid outpoint',
+                  label: 'Bid Outpoint',
                   value: '${shortenId(bid.txid)} : ${bid.vout}',
                   onTap: () async => openUrl(Uri.parse(mempoolTxUrl(bid.txid, network))),
                 ),
               ],
               if (block.mainchainHash.isEmpty)
-                const SailDetailLine(label: 'Parent block', value: 'Unknown')
+                const SailDetailLine(label: 'Parent Block', value: 'Unknown')
               else
                 SailDetailLine(
-                  label: 'Parent block',
+                  label: 'Parent Block',
                   value: block.mainchainHeight != 0 ? '${block.mainchainHeight}' : shortenId(block.mainchainHash),
                   onTap: () async => openUrl(Uri.parse(mempoolBlockUrl(block.mainchainHash, network))),
                 ),
               if (block.prevHash.isNotEmpty)
                 SailDetailLine(
-                  label: 'Previous block',
+                  label: 'Previous Block',
                   value: shortenId(block.prevHash),
                   onTap: () async => onOpen(ExplorerTarget.block(hash: block.prevHash)),
                 ),
@@ -295,7 +311,7 @@ class _BlockPanel extends StatelessWidget {
           ),
           SailDetailHeading('Deposits', note: '${block.depositCount} in this block'),
           _MiniTable(
-            headers: const ['Mainchain transaction', 'Amount'],
+            headers: const ['Mainchain Transaction', 'Amount'],
             empty: 'No deposits yet',
             rows: [
               for (final row in deposits)
@@ -428,7 +444,7 @@ class _TransactionPanelState extends State<_TransactionPanel> {
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _PanelAmount(value: explorerAmount(context, _paidOut(transaction)), caption: 'Total value'),
+          _PanelAmount(value: explorerAmount(context, explorerPaidOut(transaction)), caption: 'Total Value'),
           _PanelId(transaction.txid),
           Align(
             alignment: Alignment.centerLeft,
@@ -450,11 +466,11 @@ class _TransactionPanelState extends State<_TransactionPanel> {
               SailDetailLine(label: 'Kind', value: kindLabel(transaction.kind)),
               SailDetailLine(label: 'Size', value: '${transaction.sizeBytes} bytes'),
               SailDetailLine(label: 'Fee', value: explorerAmount(context, transaction.feeSats.toInt())),
-              SailDetailLine(label: 'Total value', value: explorerAmount(context, _paidOut(transaction))),
+              SailDetailLine(label: 'Total Value', value: explorerAmount(context, explorerPaidOut(transaction))),
             ],
           ),
           SailDetailHeading(
-            'Inputs and outputs',
+            'Inputs and Outputs',
             note: '${transaction.inputs.length} in · ${transaction.outputs.length} out',
           ),
           if (coins.isNotEmpty)
@@ -515,7 +531,7 @@ class _DepositPanel extends StatelessWidget {
     final details = [
       if (deposit.address.isNotEmpty)
         SailDetailLine(
-          label: 'Sidechain address',
+          label: 'Sidechain Address',
           value: shortenId(deposit.address),
           onTap: () async => onOpen(ExplorerTarget.address(deposit.address)),
         ),
@@ -570,14 +586,14 @@ class _AddressPanel extends StatelessWidget {
     return SailSidePanel(
       title: 'Address',
       onClose: onClose,
-      menuItems: () => _copyItem('Copy address', response.address),
+      menuItems: () => _copyItem('Copy Address', response.address),
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PanelAmount(
             value: explorerAmount(context, response.totalReceivedSats.toInt()),
-            caption: 'Total received',
+            caption: 'Total Received',
           ),
           _PanelId(response.address),
           SailDetailHeading(
@@ -588,14 +604,14 @@ class _AddressPanel extends StatelessWidget {
             fill: SailDetailFill.canvas,
             children: [
               SailDetailLine(
-                label: 'Total received',
+                label: 'Total Received',
                 value: explorerAmount(context, response.totalReceivedSats.toInt()),
               ),
               SailDetailLine(
                 label: 'Unconfirmed',
                 value: explorerAmount(context, response.unconfirmedBalanceSats.toInt()),
               ),
-              SailDetailLine(label: 'Unconfirmed coins', value: '${response.unconfirmedCoinCount}'),
+              SailDetailLine(label: 'Unconfirmed Coins', value: '${response.unconfirmedCoinCount}'),
               SailDetailLine(label: 'Transactions', value: '${response.txCount}'),
             ],
           ),

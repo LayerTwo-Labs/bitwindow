@@ -1,7 +1,6 @@
-import 'package:bitwindow/sidechains/chain_status_bar.dart';
-
 import 'dart:io';
 
+import 'package:bitwindow/sidechains/chain_status_bar.dart';
 import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,13 +28,36 @@ class _History extends ChangeNotifier implements WithdrawalHistoryProvider {
   @override
   final List<String> attacks;
 
-  _History({this.current, this.attacks = const []});
+  @override
+  final List<String> abandoned;
+
+  @override
+  bool get hasWarning => attacks.isNotEmpty || abandoned.isNotEmpty;
+
+  @override
+  final String? nodeError;
+
+  @override
+  bool get unjudged => nodeError != null;
+
+  _History({this.current, this.attacks = const [], this.abandoned = const [], this.nodeError});
 
   @override
   int? votesOf(String m6id) => 7;
 
   @override
   int get voteThreshold => 13150;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Sync extends ChangeNotifier implements SyncProvider {
+  MainchainSyncPhase phase = MainchainSyncPhase.values.first;
+
+  @override
+  SyncInfo? sidechainSyncInfo(Binary chain) =>
+      SyncInfo(progressCurrent: 120, progressGoal: 902118, lastBlockAt: null, mainchainSyncPhase: phase);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -111,6 +133,47 @@ void main() {
     testWidgets('a chain with no bundle reads None yet, whatever the mainchain votes on', (tester) async {
       GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History());
       expect(await pumpBar(tester, []), ['Bundle: None yet. Waiting for withdrawals.', 'dot', '2 peers']);
+    });
+
+    testWidgets('the headers of the mainchain do not count as blocks of the chain', (tester) async {
+      final sync = _Sync();
+      GetIt.I.registerSingleton<SyncProvider>(sync);
+      expect(await pumpBar(tester, []), ['120 blocks', 'dot', '2 peers']);
+      sync.phase = MainchainSyncPhase.values.last;
+      expect(await pumpBar(tester, []), ['2 peers']);
+    });
+
+    testWidgets('a narrow card shows the whole line on more lines', (tester) async {
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(current: 'ab' * 32));
+      await tester.pumpSailPage(
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 260,
+            child: ChainStatusBar(
+              chain: () => Thunder(),
+              onOpenBundles: () {},
+              leading: const [Text('100 000 blocks in the chain')],
+              inCard: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.textContaining('Bundle:')).width, greaterThan(100));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a bundle the chain gave up shows its own alert', (tester) async {
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(abandoned: ['cd' * 32]));
+      final parts = await pumpBar(tester, []);
+      expect(parts.first, "DROPPED: bundle ${'cd' * 8}… is no longer this chain's");
+    });
+
+    testWidgets('a node that cannot judge the bundles reads Unknown', (tester) async {
+      GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(nodeError: 'Method not found'));
+      expect(await pumpBar(tester, []), ['Bundle: Unknown', 'dot', '2 peers']);
     });
 
     testWidgets('no leading segment leaves the bar as it was', (tester) async {

@@ -125,7 +125,7 @@ void main() {
       sync.enforcerSyncInfo = SyncInfo(progressCurrent: 200, progressGoal: 200, lastBlockAt: null);
       final status = softForkStatus(bip300301);
       expect(status.label, 'Enforcing');
-      expect(status.detail, startsWith('Remote enforcer'));
+      expect(status.detail, startsWith('Remote Enforcer'));
       expect(status.tone, SailStatusTone.success);
 
       sync.enforcerError = 'connection refused';
@@ -142,8 +142,8 @@ void main() {
 
   test('Soft forks sits after Network in the settings, and a label finds its section', () {
     final labels = SettingsPage.sections.map((s) => s.label).toList();
-    expect(labels.indexOf('Soft forks'), labels.indexOf('Network') + 1);
-    expect(SettingsPage.sectionIndex('Soft forks'), labels.indexOf('Soft forks'));
+    expect(labels.indexOf('Soft Forks'), labels.indexOf('Network') + 1);
+    expect(SettingsPage.sectionIndex('Soft Forks'), labels.indexOf('Soft Forks'));
     expect(SettingsPage.sectionIndex('Reset'), labels.indexOf('Reset'));
   });
 
@@ -171,13 +171,13 @@ void main() {
     expect(bip360Card, findsOneWidget);
 
     expect(find.descendant(of: bip300301Card, matching: find.text('Default')), findsOneWidget);
-    expect(find.descendant(of: bip300301Card, matching: find.text('Enforcing')), findsOneWidget);
+    expect(find.descendant(of: bip300301Card, matching: find.textContaining('Enforcing')), findsOneWidget);
     expect(find.descendant(of: bip300301Card, matching: find.byType(SailToggle)), findsOneWidget);
 
     expect(find.descendant(of: bip360Card, matching: find.byType(SailToggle)), findsNothing);
-    expect(find.descendant(of: bip360Card, matching: find.text('Coming soon')), findsNWidgets(2));
+    expect(find.descendant(of: bip360Card, matching: find.text('Coming soon')), findsOneWidget);
     for (final scheme in ['ML-DSA-65', 'ML-DSA-87', 'SLH-DSA-SHA2-192s', 'SLH-DSA-SHAKE-256s']) {
-      expect(find.descendant(of: bip360Card, matching: find.text(scheme)), findsOneWidget);
+      expect(find.descendant(of: bip360Card, matching: find.textContaining(scheme)), findsOneWidget);
     }
   });
 }

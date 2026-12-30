@@ -121,7 +121,7 @@ func TestSignetNodeDialsTheSeedHost(t *testing.T) {
 	for name, want := range map[string][]string{
 		"thunder":   {"--headless", "--add-peer=signet.ecash.eu.com:4009"},
 		"bitnames":  {"--headless", "--add-peer=signet.ecash.eu.com:4002"},
-		"bitassets": {"--headless", "--add-peer=signet.ecash.eu.com:4004"},
+		"bitassets": {"--headless"},
 		"coinshift": {"--headless", "--add-peer=signet.ecash.eu.com:4015"},
 		"truthcoin": {"--headless", "--add-peer=signet.ecash.eu.com:4013"},
 		"zside":     {"--headless", "--add-peer=signet.ecash.eu.com:4098"},

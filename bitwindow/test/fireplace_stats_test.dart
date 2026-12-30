@@ -196,9 +196,9 @@ void main() {
     expect(find.byType(SailCardStats), findsNothing);
     final tops = [
       'ECX Price',
-      'New transactions',
-      'New coinnews',
-      'Number of blocks',
+      'New Transactions',
+      'New Coinnews',
+      'Number of Blocks',
     ].map((title) => tester.getTopLeft(find.text(title))).toList();
     for (var i = 1; i < tops.length; i++) {
       expect(tops[i].dy, tops[0].dy);

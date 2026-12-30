@@ -115,7 +115,7 @@ void main() {
 
     expect(model.networkSupportsSidechains, isTrue);
     expect(model.l1Gate, L1Gate.unavailable);
-    expect(find.text('Sidechains are unavailable in light mode'), findsOneWidget);
+    expect(find.text('Sidechains Are Unavailable in Light Mode'), findsOneWidget);
     expect(find.text('Your Bitcoin wallet still uses Electrum.'), findsOneWidget);
     expect(find.byType(DaemonConnectionCard), findsNothing);
     expect(find.byType(SailButton), findsNothing);
@@ -130,7 +130,7 @@ void main() {
     await pumpOverview(tester);
 
     expect(model.l1Gate, L1Gate.stopped);
-    expect(find.text('The enforcer connection is not ready'), findsOneWidget);
+    expect(find.text('The Enforcer Connection Is Not Ready'), findsOneWidget);
     expect(find.byType(DaemonConnectionCard), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -198,7 +198,7 @@ void main() {
     nodeMode.setMode(wmpb.NodeMode.NODE_MODE_LIGHT);
     await tester.pumpAndSettle();
 
-    expect(find.text('Sidechains are unavailable in light mode'), findsOneWidget);
+    expect(find.text('Sidechains Are Unavailable in Light Mode'), findsOneWidget);
     expect(find.byType(DaemonConnectionCard), findsNothing);
     expect(find.byType(SailButton), findsNothing);
   });

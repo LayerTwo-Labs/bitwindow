@@ -82,6 +82,6 @@ void main() {
     await pump(tester, expectedRoot: 'ef' * 32);
 
     final theme = SailTheme.of(tester.element(find.text('Display RCB')));
-    expect(tester.widget<Text>(find.text('Merkle root MISMATCH ✗')).style?.color, theme.colors.error);
+    expect(tester.widget<Text>(find.text('Merkle root mismatch ✗')).style?.color, theme.colors.error);
   });
 }

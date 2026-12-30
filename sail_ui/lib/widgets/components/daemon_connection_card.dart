@@ -9,7 +9,6 @@ import 'package:sail_ui/sail_ui.dart';
 
 class DaemonConnectionCard extends StatelessWidget {
   BinaryProvider get _binaryProvider => GetIt.I.get<BinaryProvider>();
-  LogProvider get _logProvider => GetIt.I.get<LogProvider>();
 
   final void Function(String name, String logPath, BinaryType type)? navigateToLogs;
   final DaemonState connection;
@@ -58,6 +57,9 @@ class DaemonConnectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return ModernDaemonGroup(this);
+    }
     final downloadProvider = GetIt.I.isRegistered<DownloadProvider>() ? GetIt.I.get<DownloadProvider>() : null;
     if (downloadProvider == null) {
       return Padding(
@@ -87,17 +89,12 @@ class DaemonConnectionCard extends StatelessWidget {
     );
     final isDownloading = downloadProgress != null;
     final phone = SailStyleValues.phoneLayout(context);
-    final status = _infoMessage != null || _connectionError != null || !connection.connected
-        ? prettifyLogMessage(
-            resolveDaemonStatusMessage(
-              connectionError: _connectionError,
-              startupError: connection.startupError,
-              infoMessage: _infoMessage,
-              initializingBinary: connection.initializingBinary,
-              initializingFallback: providerBinary?.startupLogs.lastOrNull?.message,
-            ),
-          )
-        : '';
+    final status = daemonStatusMessage(
+      connection,
+      infoMessage: infoMessage,
+      remote: remote,
+      startupLog: providerBinary?.startupLogs.lastOrNull?.message,
+    );
     final statusIcon = SailSVG.fromAsset(
       SailSVGAsset.iconConnectionStatus,
       width: 24,
@@ -144,13 +141,7 @@ class DaemonConnectionCard extends StatelessWidget {
               if (!remoteBadge)
                 Builder(
                   builder: (context) {
-                    final hasLogFile = File(
-                      connection.binary.logPath(),
-                    ).existsSync();
-                    final hasProcessLogs = _logProvider.hasLogsForBinary(
-                      connection.binary.type,
-                    );
-                    final hasLogs = hasLogFile || hasProcessLogs;
+                    final hasLogs = hasDaemonLogs(connection.binary);
                     return Tooltip(
                       message: hasLogs ? 'View logs' : 'No logs available yet',
                       child: SailButton(
@@ -161,7 +152,7 @@ class DaemonConnectionCard extends StatelessWidget {
                           connection.binary.type,
                         ),
                         disabled: !hasLogs,
-                        label: 'View logs',
+                        label: 'View Logs',
                       ),
                     );
                   },
@@ -180,16 +171,13 @@ class DaemonConnectionCard extends StatelessWidget {
               if (connection case final RPCConnection chain)
                 SailButton(
                   variant: ButtonVariant.icon,
-                  onPressed: () async {
-                    await showSailDialog<void>(
-                      context: context,
-                      builder: (context) => ChainSettingsModal(
-                        connection: chain,
-                        onOpenConfConfigurator: onOpenConfConfigurator,
-                        remote: remote,
-                      ),
-                    );
-                  },
+                  onPressed: () => showChainSettings(
+                    context,
+                    connection: chain,
+                    onOpenConfConfigurator: onOpenConfConfigurator,
+                    remote: remote,
+                    blur: false,
+                  ),
                   icon: SailSVGAsset.tabSettings,
                 ),
               if (deleteFunction != null)
@@ -357,7 +345,7 @@ class _DaemonStatusBlockState extends State<DaemonStatusBlock> {
                           variant: ButtonVariant.ghost,
                           small: true,
                           padding: EdgeInsets.zero,
-                          label: open ? 'Show less' : 'Show more',
+                          label: open ? 'Show Less' : 'Show More',
                           onPressed: () async => setState(() => _open = !_open),
                         ),
                       )
@@ -418,6 +406,32 @@ class DownloadStatusRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// True when [binary] has a log file, or output of this run.
+bool hasDaemonLogs(Binary binary) =>
+    File(binary.logPath()).existsSync() || GetIt.I.get<LogProvider>().hasLogsForBinary(binary.type);
+
+/// What [connection] waits for or fails on, or '' for a connected daemon with nothing to tell. [startupLog] is its
+/// last line while it starts.
+String daemonStatusMessage(DaemonState connection, {String? infoMessage, bool remote = false, String? startupLog}) {
+  final status = resolveRemoteDaemonStatus(
+    remote: remote,
+    connectionError: connection.connectionError,
+    infoMessage: infoMessage,
+  );
+  if (status.infoMessage == null && status.connectionError == null && connection.connected) {
+    return '';
+  }
+  return prettifyLogMessage(
+    resolveDaemonStatusMessage(
+      connectionError: status.connectionError,
+      startupError: connection.startupError,
+      infoMessage: status.infoMessage,
+      initializingBinary: connection.initializingBinary,
+      initializingFallback: startupLog,
+    ),
+  );
 }
 
 /// Pure function for the daemon-status text precedence. Exposed for testing.

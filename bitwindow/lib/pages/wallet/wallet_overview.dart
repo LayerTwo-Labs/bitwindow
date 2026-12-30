@@ -1,30 +1,30 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/bump_fee_dialog.dart';
 import 'package:bitwindow/pages/wallet/cpfp_dialog.dart';
+import 'package:bitwindow/pages/wallet/wallet_page.dart';
+import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/utils/csv.dart';
 import 'package:bitwindow/utils/second_clock.dart';
 import 'package:bitwindow/utils/transaction_search.dart';
 import 'package:bitwindow/utils/wallet_amount.dart';
+import 'package:bitwindow/widgets/modern_bump_fee.dart';
 import 'package:collection/collection.dart';
-import 'package:bitwindow/utils/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:bitwindow/pages/wallet/wallet_page.dart';
-import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 import 'package:logger/logger.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 /// "3h05m ago", from [when] to [now].
 String formatTimeAgo(DateTime when, DateTime now) => '${compactDuration(now.difference(when))} ago';
@@ -86,7 +86,7 @@ class _PhoneOverview extends StatelessWidget {
             phone: true,
             stats: [
               WalletStats(
-                title: 'Lifetime fees paid',
+                title: 'Lifetime Fees Paid',
                 value: formatter
                     .formatSats(model.stats?.totalFeesSats.toInt() ?? 0)
                     .replaceAll(' ${formatter.currentUnit.symbol}', ''),
@@ -107,7 +107,7 @@ class _PhoneOverview extends StatelessWidget {
                   opacity: conf.networkSupportsSidechains ? 1.0 : 0.4,
                   child: WalletStats(
                     title: 'Sidechain Deposit Volume',
-                    phoneTitle: 'Sidechain deposits',
+                    phoneTitle: 'Sidechain Deposits',
                     value: conf.networkSupportsSidechains
                         ? formatter
                               .formatSats(model.stats?.sidechainDepositVolume.toInt() ?? 0)
@@ -230,14 +230,14 @@ class WalletBalanceStrip extends StatelessWidget {
       stats: [
         balanceStat('Unconfirmed', model.pendingSats),
         if (!balanceFailed && model.maturingSats > 0) balanceStat('Maturing', model.maturingSats),
-        stat('Lifetime fees', value(walletAmountText(stats?.totalFeesSats.toInt() ?? 0))),
+        stat('Lifetime Fees', value(walletAmountText(stats?.totalFeesSats.toInt() ?? 0))),
         stat('UTXOs', value(utxoStatText(stats))),
         SailTooltip(
           message: conf.networkSupportsSidechains ? '' : 'Sidechains require eCash or Signet network',
           child: Opacity(
             opacity: conf.networkSupportsSidechains ? 1.0 : 0.4,
             child: stat(
-              'Sidechain deposits, 30 days',
+              'Sidechain Deposits, 30 Days',
               conf.networkSupportsSidechains
                   ? value(walletAmountText(stats?.sidechainDepositVolumeLast30Days.toInt() ?? 0))
                   : '-',
@@ -246,7 +246,7 @@ class WalletBalanceStrip extends StatelessWidget {
         ),
         LastActivityStats(
           stats: stats,
-          builder: (age) => stat('Last activity', value(age)),
+          builder: (age) => stat('Last Activity', value(age)),
         ),
       ],
       actions: [
@@ -285,7 +285,7 @@ String transactionStatusDetail(WalletTransaction tx) {
     return '$left block${left == 1 ? '' : 's'} left';
   }
   if (tx.hasDepositRequest()) {
-    return tx.confirmations == 0 ? 'unconfirmed' : 'confirmed';
+    return tx.confirmations == 0 ? 'Unconfirmed' : 'Confirmed';
   }
   return confirmationsText(tx.confirmations);
 }
@@ -367,21 +367,21 @@ List<SailMenuEntity> transactionMenuItems(
             showSailToast(context, error, variant: SailToastVariant.destructive);
           }
         },
-        child: SailText.primary12('Send again'),
+        child: SailText.primary12('Send Again'),
       ),
     if (canCancelBid(entry) && skip != TransactionPrimary.cancelBid)
       SailMenuItem(
         onSelected: () async {
           await model.cancelBid(context, entry);
         },
-        child: SailText.primary12('Cancel bid'),
+        child: SailText.primary12('Cancel Bid'),
       ),
     if (canBumpFee(entry, walletSigns: model.walletSigns) && skip != TransactionPrimary.bumpFee)
       SailMenuItem(
         onSelected: () async {
           await model.openBumpFee(context, entry);
         },
-        child: SailText.primary12('Bump fee'),
+        child: SailText.primary12('Bump Fee'),
       ),
     // CPFP - accelerate an unconfirmed incoming tx whose
     // output this wallet can spend (RBF can't bump it).
@@ -446,9 +446,9 @@ class TransactionSidePanel extends StatelessWidget {
             const SizedBox(height: 16),
             SailButton(
               label: switch (primary) {
-                TransactionPrimary.sendAgain => 'Send again',
-                TransactionPrimary.cancelBid => 'Cancel bid',
-                TransactionPrimary.bumpFee => 'Bump fee',
+                TransactionPrimary.sendAgain => 'Send Again',
+                TransactionPrimary.cancelBid => 'Cancel Bid',
+                TransactionPrimary.bumpFee => 'Bump Fee',
                 TransactionPrimary.accelerate => 'Accelerate (CPFP)',
               },
               loadingLabel: 'Wait',
@@ -479,7 +479,7 @@ class TransactionSidePanel extends StatelessWidget {
                 ),
               if (tx.opReturnText.isNotEmpty)
                 SailDetailLine(label: opReturnLabel, value: tx.opReturnText, wrap: true, gap: 16),
-              SailDetailLine(label: 'TXID', value: walletShortId(tx.txid), wrap: true, gap: 16),
+              SailDetailLine(label: 'TXID', value: shortId(tx.txid), wrap: true, gap: 16),
               if (tx.feeSats > 0)
                 SailDetailLine(label: 'Fee', value: formatter.formatSats(tx.feeSats.toInt()), wrap: true, gap: 16),
               if (tx.confirmations > 0)
@@ -499,7 +499,7 @@ class TransactionSidePanel extends StatelessWidget {
               children: [
                 if (tx.note.isNotEmpty) SailDetailLine(label: 'Note', value: tx.note, wrap: true, gap: 16),
                 if (tx.addressLabel.isNotEmpty)
-                  SailDetailLine(label: 'Address label', value: tx.addressLabel, wrap: true, gap: 16),
+                  SailDetailLine(label: 'Address Label', value: tx.addressLabel, wrap: true, gap: 16),
               ],
             ),
           ],
@@ -629,10 +629,10 @@ String transactionStatus(WalletTransaction tx) {
     return 'Not in mempool';
   }
   if (tx.hasBmmBid()) {
-    return tx.bmmBid.lost ? 'BMM bid \u00b7 lost' : 'BMM bid \u00b7 slot ${tx.bmmBid.slot}';
+    return tx.bmmBid.lost ? 'BMM bid \u00b7 Lost' : 'BMM bid \u00b7 Slot ${tx.bmmBid.slot}';
   }
   if (tx.hasDepositRequest()) {
-    return 'Deposit \u00b7 slot ${tx.depositRequest.slot}';
+    return 'Deposit \u00b7 Slot ${tx.depositRequest.slot}';
   }
   if (tx.immature) {
     return 'Maturing (${tx.confirmations}/${tx.maturityConfirmations})';
@@ -643,9 +643,6 @@ String transactionStatus(WalletTransaction tx) {
 /// The status of [tx] on one line, for a CSV or a label and value row.
 String transactionStatusLine(WalletTransaction tx) =>
     tx.hasDepositRequest() ? '${transactionStatus(tx)} \u00b7 ${transactionStatusDetail(tx)}' : transactionStatus(tx);
-
-/// [net] sats with its sign, as the history shows an amount.
-String signedAmount(int net, String Function(int sats) format) => '${net > 0 ? '+' : '-'}${format(net.abs())}';
 
 /// What [tx] did to this wallet, as label and value rows.
 List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProvider formatter) {
@@ -884,7 +881,7 @@ class _TransactionTableState extends State<TransactionTable> {
                   return [
                     SailTableCell(
                       value: transactionTitle(entry),
-                      secondaryValue: walletShortId(entry.txid),
+                      secondaryValue: shortId(entry.txid),
                       copyValue: entry.txid,
                       textColor: muted,
                       padding: _cellPadding,
@@ -1333,6 +1330,9 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   /// Opens the fee bump. A transaction with no change output has no
   /// replacement to build, so the dialog offers CPFP and hands it back here.
   Future<void> openBumpFee(BuildContext context, WalletTransaction tx) async {
+    if (!context.sailTheme.isClassic) {
+      return showBumpFee(context, tx.txid);
+    }
     final outcome = await showThemedDialog<BumpFeeOutcome>(
       context: context,
       builder: (context) => BumpFeeDialog(txid: tx.txid),
@@ -1389,6 +1389,9 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   }
 
   Future<void> accelerateCpfp(BuildContext context, WalletTransaction tx) async {
+    if (!context.sailTheme.isClassic) {
+      return showCpfp(context, tx.txid);
+    }
     await showThemedDialog(
       context: context,
       builder: (context) => CpfpDialog(txid: tx.txid),
@@ -1512,13 +1515,13 @@ class _LastActivityStatsState extends State<LastActivityStats> {
     final stats = widget.stats;
     final age = stats != null && stats.hasLastTxAt()
         ? formatTimeAgo(stats.lastTxAt.toDateTime().toLocal(), widget.now())
-        : 'No activity';
+        : 'No Activity';
     final builder = widget.builder;
     if (builder != null) {
       return builder(age);
     }
     return WalletStats(
-      title: 'Last activity',
+      title: 'Last Activity',
       value: age,
       subtitle: lastActivitySubtitle(stats),
       icon: SailSVGAsset.activity,

@@ -61,7 +61,7 @@ void main() {
   testWidgets('an encrypted wallet has a Lock button that locks it', (tester) async {
     await pump(tester, _WalletReader(encrypted: true));
 
-    expect(find.text('Lock wallet'), findsOneWidget);
+    expect(find.text('Lock Wallet'), findsOneWidget);
     await tester.tap(find.widgetWithText(SailButton, 'Lock'));
     await tester.pumpAndSettle();
 
@@ -71,7 +71,7 @@ void main() {
   testWidgets('a wallet with no password has no Lock button', (tester) async {
     await pump(tester, _WalletReader(encrypted: false));
 
-    expect(find.text('Lock wallet'), findsNothing);
+    expect(find.text('Lock Wallet'), findsNothing);
     expect(find.widgetWithText(SailButton, 'Lock'), findsNothing);
   });
 

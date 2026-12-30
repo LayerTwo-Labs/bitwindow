@@ -39,7 +39,7 @@ async function legacyAddress(page: Page, session: Session): Promise<string> {
   return (await res.json()).address;
 }
 
-const addressLabel = 'Enter a Drivechain address (e.g. n2wxQmfexkjwEPgdD6iJA7T7RtzkrnHxhFc)';
+const addressLabel = 'Address';
 
 async function expectInside(page: Page, card: Locator) {
   const width = page.viewportSize()?.width ?? 0;
@@ -62,9 +62,9 @@ test('the web signs a message that Core checks, and checks a message that Core s
   await openMenuItem(page, 'Sign / Verify Message');
   await expect(page).toHaveURL(/\/message-signer$/);
 
-  const sign = page.getByRole('heading', { name: 'Sign Message' }).locator('xpath=../..');
+  const sign = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sign Message' }) });
   await sign.getByLabel(addressLabel).fill(address);
-  await sign.getByPlaceholder('Message').fill(message);
+  await sign.getByLabel('Message', { exact: true }).fill(message);
   await expect(sign.getByLabel('Signature', { exact: true })).toHaveValue('');
 
   await sign.getByRole('button', { name: 'Sign Message' }).click();
@@ -81,14 +81,14 @@ test('the web signs a message that Core checks, and checks a message that Core s
   await sign.getByLabel(addressLabel).fill(foreign);
   await expect(sign.getByLabel('Signature', { exact: true })).toHaveValue('');
   await sign.getByRole('button', { name: 'Sign Message' }).click();
-  await expect(sign.getByRole('alert')).toHaveText(`the wallet holds no key for address ${foreign}`);
+  await expect(sign.getByRole('alert')).toHaveText(`The wallet holds no key for address ${foreign}`);
 
   const coreAddress = coreCli('getnewaddress', '', 'legacy');
   const coreMessage = 'Signed by Bitcoin Core';
   const coreSignature = coreCli('signmessage', coreAddress, coreMessage);
 
-  await page.getByRole('tab', { name: 'Verify Message' }).click();
-  const verify = page.getByRole('heading', { name: 'Verify Message' }).locator('xpath=../..');
+  await page.getByRole('tab', { name: 'Verify' }).click();
+  const verify = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Verify Message' }) });
   await verify.getByLabel(addressLabel).fill(coreAddress);
   await verify.getByLabel('Message', { exact: true }).fill(coreMessage);
   await verify.getByLabel('Signature', { exact: true }).fill(coreSignature);
@@ -116,6 +116,6 @@ test('the web signs a message that Core checks, and checks a message that Core s
   await expect(verify.getByText('Invalid signature')).toHaveCount(0);
   await expectInside(page, verify);
 
-  await page.getByRole('tab', { name: 'Sign Message' }).click();
+  await page.getByRole('tab', { name: 'Sign' }).click();
   await expect(sign.getByLabel(addressLabel)).toHaveValue(foreign);
 });

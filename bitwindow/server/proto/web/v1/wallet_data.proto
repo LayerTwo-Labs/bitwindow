@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// The plaintexts of a wallet row. Only the browser sees them.
+
+enum WalletKind {
+  WALLET_KIND_UNSPECIFIED = 0;
+  WALLET_KIND_KEYS = 1;
+  WALLET_KIND_WATCH_ONLY = 2;
+}
+
+// Encrypted with the view key into Wallet.view_ciphertext.
+message WalletView {
+  string name = 1;
+  WalletKind kind = 2;
+  // Network id from the drivechain.dev/config catalog, for example "signet".
+  string network = 3;
+  // BIP84 account xpub at m/84'/coin'/0'.
+  string l1_account_xpub = 4;
+  // Thunder addresses, 20 bytes each, made while the seed was open.
+  repeated bytes thunder_addresses = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Truthcoin addresses, 20 bytes each, made while the seed was open.
+  repeated bytes truthcoin_addresses = 7;
+  // Avatar gradient JSON, as walletmanager.v1.WalletMetadata.gradient_json holds it.
+  string gradient_json = 8;
+  // Coinshift addresses, 20 bytes each, made while the seed was open.
+  repeated bytes coinshift_addresses = 9;
+}
+
+// Encrypted with the seed key into Wallet.seed_ciphertext.
+message WalletSeed {
+  // BIP39 words, separated by one space.
+  string mnemonic = 1;
+  // BIP39 passphrase. Empty for none.
+  string passphrase = 2;
+}

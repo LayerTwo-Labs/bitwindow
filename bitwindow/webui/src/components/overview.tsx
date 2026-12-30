@@ -1,20 +1,17 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ChainBadge } from '@/components/chain-icon';
-import { ArrowsLeftRightIcon, CaretLeftIcon, CaretRightIcon, StackIcon } from '@/components/icons';
-import { useMoney } from '@/components/news-parts';
+import { ArrowsLeftRightIcon, StackIcon } from '@/components/icons';
+import { Icon } from '@/components/modern/icon';
 import { RemoteEnforcerDialog, useSoftForkStatuses } from '@/components/settings-soft-forks';
 import { SmallButton } from '@/components/settings-ui';
 import { TransactionDialog } from '@/components/transaction-dialog';
-import { AmountBlock, Card, copyText, cx, DetailGroup, DetailLine, InlineError, SidePanel, StatusCell, StatusChip } from '@/components/ui';
+import { Card, cx, InlineError, StatusCell, } from '@/components/ui';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
-import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
-import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
+import { useAppRouter } from '@/lib/app-router';
 import { blockPath } from '@/lib/explorer';
-import { formatTime, groupThousands, shortId } from '@/lib/format';
+import { formatTime } from '@/lib/format';
+import { useNow } from '@/lib/network-queries';
 import {
   activityDetail,
   activityHash,
@@ -22,27 +19,14 @@ import {
   activityTime,
   activityWhat,
   chainActivity,
-  type DrivechainTab,
-  drivechainAcks,
-  drivechainAmount,
-  drivechainBmmFee,
-  drivechainEmptyText,
-  drivechainEventId,
-  drivechainEventLines,
-  drivechainEventStatus,
-  drivechainEventsOf,
-  drivechainEventTitle,
-  drivechainTabs,
   shortHash,
   softForks,
 } from '@/lib/overview';
-import { useNow } from '@/lib/network-queries';
-import { useChainActivity, useDrivechainActivity, useFireplaceStats, usePrice } from '@/lib/overview-queries';
+import { useChainActivity, useFireplaceStats, usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { priceStatus, priceText, priceTitle } from '@/lib/price';
 import quotes from '@/lib/quotes.json';
 import { settingsPath } from '@/lib/settings';
-import { chainOfSlot } from '@/lib/sidechains';
 
 const quoteInterval = 5 * 60_000;
 
@@ -55,19 +39,24 @@ export function QuoteBar() {
   }, [index]);
   const step = (delta: number) => setIndex((index + delta + quotes.length) % quotes.length);
   const quote = quotes[index];
-  const arrow = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-ink-2 hover:bg-canvas hover:text-ink';
+  const arrow = (label: string, icon: 'chevronLeft' | 'chevronRight', delta: number) => (
+    <button
+      type="button"
+      aria-label={label}
+      className="flex size-7 shrink-0 items-center justify-center rounded-[14px] text-ink-2 hover:bg-ink/[0.03]"
+      onClick={() => step(delta)}
+    >
+      <Icon name={icon} size={14} />
+    </button>
+  );
   return (
-    <div className="flex min-h-14 shrink-0 items-center rounded-card border border-line bg-sunken p-2">
-      <button type="button" aria-label="Previous quote" className={arrow} onClick={() => step(-1)}>
-        <CaretLeftIcon size={10} />
-      </button>
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-3 text-center text-[12px]">
-        <div className="line-clamp-2 italic">{quote.quote}</div>
-        <div className="truncate text-ink-2">{`— ${quote.author}`}</div>
+    <div className="flex shrink-0 items-center gap-3">
+      {arrow('Previous quote', 'chevronLeft', -1)}
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center text-[13px] text-ink-2">
+        <div>{quote.quote}</div>
+        <div>{`— ${quote.author}`}</div>
       </div>
-      <button type="button" aria-label="Next quote" className={arrow} onClick={() => step(1)}>
-        <CaretRightIcon size={10} />
-      </button>
+      {arrow('Next quote', 'chevronRight', 1)}
     </div>
   );
 }
@@ -128,7 +117,7 @@ const timeColumnMinWidth = 520;
 
 /** The latest blocks and transactions in one table. */
 export function ChainActivityCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { blocks, txs, error } = useChainActivity();
   const rows = chainActivity(blocks, txs);
   const [shown, setShown] = useState<RecentTransaction | null>(null);
@@ -207,7 +196,7 @@ export function ChainActivityCard({ className }: { className?: string }) {
 
 /** Each soft fork and the state of its enforcer. */
 export function SoftForksCard({ className }: { className?: string }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const { nodeMode, status, editable } = useSoftForkStatuses();
   const [dialog, setDialog] = useState(false);
   const columns = 'grid grid-cols-[2fr_3fr_3fr] items-center gap-x-3';
@@ -239,143 +228,5 @@ export function SoftForksCard({ className }: { className?: string }) {
       </div>
       {dialog && <RemoteEnforcerDialog onClose={() => setDialog(false)} />}
     </Card>
-  );
-}
-
-function eventTime(e: DrivechainEvent): string {
-  return e.blockTime === 0n ? '—' : formatTime(new Date(Number(e.blockTime) * 1000));
-}
-
-/** The drivechain events of the last blocks, by tab. A click on a row opens the event. */
-export function DrivechainActivityCard({
-  className,
-  selected,
-  onSelect,
-}: {
-  className?: string;
-  selected: string | null;
-  onSelect: (event: DrivechainEvent) => void;
-}) {
-  const { events, loading, error } = useDrivechainActivity();
-  const { coin } = useMoney();
-  const [tab, setTab] = useState<DrivechainTab>('Overview');
-  const shown = drivechainEventsOf(events, tab);
-  const columns = 'grid grid-cols-[162px_minmax(0,1fr)_70px] items-center gap-x-4';
-  return (
-    <Card className={cx('flex min-h-0 min-w-0 flex-col', className)}>
-      <div className="flex h-[52px] shrink-0 items-center px-4">
-        <CardTitle>Drivechain Activity</CardTitle>
-      </div>
-      <div role="tablist" className="mx-4 mb-2 flex shrink-0 gap-[22px] overflow-x-auto border-b border-line">
-        {drivechainTabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={t === tab}
-            onClick={() => setTab(t)}
-            className={cx('relative h-8 shrink-0 text-[13px]', t === tab ? 'text-ink' : 'text-ink-2 hover:text-ink')}
-          >
-            {t}
-            {t === tab && <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-accent/60" />}
-          </button>
-        ))}
-      </div>
-      <div role="table" aria-label="Drivechain Activity" className="flex min-h-0 flex-1 flex-col overflow-auto px-2 pb-2">
-        <div role="row" className={cx(columns, 'sticky top-0 h-[30px] shrink-0 border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2')}>
-          <span>Event</span>
-          <span>Detail</span>
-          <span className="text-right">Block</span>
-        </div>
-        {loading && <div className="py-4 text-center text-[13px] text-ink-2">Waiting for the enforcer to read the drivechain events..</div>}
-        {!loading && shown.length === 0 && <div className="py-4 text-center text-[13px] text-ink-2">{drivechainEmptyText(tab)}</div>}
-        {shown.map((e) => {
-          const id = drivechainEventId(e);
-          const [main, rest] = drivechainEventLines(e, coin);
-          return (
-            <button
-              key={id}
-              type="button"
-              role="row"
-              onClick={() => onSelect(e)}
-              className={cx(columns, 'min-h-[44px] shrink-0 border-b border-sunken px-[10px] py-1 text-left hover:bg-canvas', selected === id && 'bg-canvas')}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <ChainBadge name={chainOfSlot(e.slot)} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[13px]">{drivechainEventTitle(e.kind)}</span>
-                  <span className="truncate text-[12px] text-ink-2">{eventTime(e)}</span>
-                </span>
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[13px]">{main}</span>
-                {rest && <span className="truncate text-[12px] text-ink-2">{rest}</span>}
-              </span>
-              <span className="text-right text-[13px]">{groupThousands(e.blockHeight)}</span>
-            </button>
-          );
-        })}
-      </div>
-      {error && <div className="px-4 pb-3 text-[12px] [overflow-wrap:anywhere] text-ink-2">{error}</div>}
-    </Card>
-  );
-}
-
-/** One drivechain event in the side panel. */
-export function DrivechainEventPanel({ event: e, onClose }: { event: DrivechainEvent; onClose: () => void }) {
-  const { coin, subunits } = useMoney();
-  const amount = drivechainAmount(e, coin);
-  const [status, tone] = drivechainEventStatus(e);
-  const [copied, setCopied] = useState<string | null>(null);
-  const copyLine = (label: string, value: string) => (
-    <DetailLine
-      label={label}
-      title={value}
-      value={
-        <button
-          type="button"
-          className="hover:text-accent"
-          onClick={async () => {
-            await copyText(value);
-            setCopied(value);
-          }}
-        >
-          {shortId(value)}
-        </button>
-      }
-    />
-  );
-  const fee = drivechainBmmFee(e, coin);
-  return (
-    <SidePanel title={drivechainEventTitle(e.kind)} onClose={onClose}>
-      {amount && <AmountBlock amount={amount} subunits={subunits(e.amountSatoshi)} />}
-      <StatusChip tone={tone} label={status} />
-      <DetailGroup title="Details">
-        {e.blockTime !== 0n && <DetailLine label="Date" value={eventTime(e)} />}
-        <DetailLine label="Sidechain" value={`${e.sidechainName} · slot ${e.slot}`} />
-        {e.m6id !== '' && copyLine('Bundle', e.m6id)}
-        {e.ackThreshold !== 0 && <DetailLine label="Acks" value={drivechainAcks(e)} />}
-        {e.kind === DrivechainEventKind.WITHDRAWAL_PAID && <DetailLine label="Payouts" value={`${e.payoutCount}`} />}
-        {e.kind === DrivechainEventKind.WITHDRAWAL_VOTE && <DetailLine label="Blocks left" value={groupThousands(e.blocksLeft)} />}
-        {e.kind === DrivechainEventKind.SIDECHAIN_PROPOSAL && <DetailLine label="Age" value={`${groupThousands(e.age)} blocks`} />}
-        {e.address !== '' && copyLine('Address', e.address)}
-        {e.bmmCommitment !== '' && copyLine('h*', e.bmmCommitment)}
-        {fee && <DetailLine label="Fee" value={fee} />}
-        {e.txid !== '' && copyLine('TXID', e.txid)}
-        <DetailLine
-          label="Block"
-          value={
-            e.blockHash === '' ? (
-              groupThousands(e.blockHeight)
-            ) : (
-              <Link href={blockPath(e.blockHash)} className="hover:text-accent">
-                {groupThousands(e.blockHeight)}
-              </Link>
-            )
-          }
-        />
-      </DetailGroup>
-      {copied && <div className="text-[12px] text-ink-2 break-all">{`Copied ${copied}`}</div>}
-    </SidePanel>
   );
 }

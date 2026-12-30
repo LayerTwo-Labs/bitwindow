@@ -1,3 +1,4 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -5,7 +6,6 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/sidechains/bmm_tab.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
-import 'package:fixnum/fixnum.dart';
 
 class _Bmm extends ChangeNotifier implements BMMProvider {
   @override
@@ -94,10 +94,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SailStatList), findsOneWidget);
-    final head = tester.getRect(find.text('Current slot'));
+    final head = tester.getRect(find.text('Current Slot'));
     final hint = tester.getRect(find.textContaining('Waiting for a miner'));
-    final worth = tester.getRect(find.text('Block worth'));
-    final bid = tester.getRect(find.text('Your bid'));
+    final worth = tester.getRect(find.text('Block Worth'));
+    final bid = tester.getRect(find.text('Your Bid'));
     expect(hint.top, greaterThan(head.bottom - 1));
     expect(hint.left, head.left);
     expect(worth.top, greaterThan(hint.bottom));
@@ -110,11 +110,11 @@ void main() {
     await pumpSlot(tester, 1100);
 
     expect(find.byType(SailStatList), findsNothing);
-    final head = tester.getRect(find.text('Current slot'));
+    final head = tester.getRect(find.text('Current Slot'));
     final hint = tester.getRect(find.textContaining('Waiting for a miner'));
     expect(hint.top, greaterThan(head.bottom - 1));
-    expect(tester.getRect(find.text('Block worth')).left, greaterThan(hint.right));
-    expect(tester.getRect(find.text('Your bid')).top, tester.getRect(find.text('Block worth')).top);
+    expect(tester.getRect(find.text('Block Worth')).left, greaterThan(hint.right));
+    expect(tester.getRect(find.text('Your Bid')).top, tester.getRect(find.text('Block Worth')).top);
   });
 
   testWidgets('a phone stacks the bid controls with full-width buttons', (tester) async {
@@ -124,9 +124,9 @@ void main() {
     expect(tester.takeException(), isNull);
     final stop = tester.getRect(find.byType(SailButton).first);
     final wallet = tester.getRect(find.text('Wallet:'));
-    final minBid = tester.getRect(find.text('Min bid:'));
-    final maxBid = tester.getRect(find.text('Max bid:'));
-    final manual = tester.getRect(find.widgetWithText(SailButton, 'Bid manually').first);
+    final minBid = tester.getRect(find.text('Min Bid:'));
+    final maxBid = tester.getRect(find.text('Max Bid:'));
+    final manual = tester.getRect(find.widgetWithText(SailButton, 'Bid Manually').first);
     expect(stop.width, 390);
     expect(manual.width, 390);
     expect(wallet.top, greaterThan(stop.bottom));
@@ -141,9 +141,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final wallet = tester.getRect(find.text('Wallet:'));
-    expect(tester.getCenter(find.text('Max bid:')).dy, closeTo(wallet.center.dy, 1));
-    expect(tester.getCenter(find.text('Min bid:')).dy, closeTo(wallet.center.dy, 1));
-    expect(find.widgetWithText(SailButton, 'Bid manually'), findsNothing);
+    expect(tester.getCenter(find.text('Max Bid:')).dy, closeTo(wallet.center.dy, 1));
+    expect(tester.getCenter(find.text('Min Bid:')).dy, closeTo(wallet.center.dy, 1));
+    expect(find.widgetWithText(SailButton, 'Bid Manually'), findsNothing);
     expect(find.byType(SailRowMenuButton), findsOneWidget);
   });
 }

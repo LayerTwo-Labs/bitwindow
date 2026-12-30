@@ -1,6 +1,42 @@
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// Why a page is not available on this network, with titled sections.
+typedef NetworkNotice = ({String heading, String intro, List<(String, String)> sections});
+
+/// The page [title] on a network that does not serve it, in the modern look.
+class ModernUnavailablePage extends StatelessWidget {
+  final String title;
+  final NetworkNotice notice;
+
+  const ModernUnavailablePage({super.key, required this.title, required this.notice});
+
+  @override
+  Widget build(BuildContext context) => ModernPushedPage(
+    child: ModernToolPage(title: title, children: (context) => networkNoticeCards(context, notice)),
+  );
+}
+
+/// The heading and the intro of [notice] on one card, then a card for each section.
+List<Widget> networkNoticeCards(BuildContext context, NetworkNotice notice) => [
+  ModernCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        ModernText(notice.heading, size: 18, bold: true, maxLines: 3),
+        ModernText(
+          'Not available on this network',
+          maxLines: 2,
+          color: SailTheme.of(context).colors.textSecondary,
+        ),
+        ModernText(notice.intro, maxLines: 20),
+      ],
+    ),
+  ),
+  for (final (title, body) in notice.sections) ModernCard(title: title, child: ModernText(body, maxLines: 20)),
+];
+
 /// The text a page shows on a network that does not serve it: a heading, an intro, then titled sections.
 class NetworkUnavailableBody extends StatelessWidget {
   final String heading;

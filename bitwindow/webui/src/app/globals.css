@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Tokens of the BitWindow v2 light theme in sail_ui/lib/theme/bitwindow_v2_theme.dart. */
+/* Tokens of the Modern look: the BitWindow v2 light theme in sail_ui/lib/theme/bitwindow_v2_theme.dart. */
 @theme {
   --color-canvas: #f7f7f7;
   --color-surface: #ffffff;
@@ -17,9 +17,12 @@
   --color-info: #0d7fff;
   --color-ecash: #e6a849;
   --color-scrim: #1f1f1f;
+  --color-tint-thunder: #5c25ab;
+  --color-tint-bitassets: #a52201;
 
   --radius-control: 6px;
-  --radius-card: 8px;
+  --radius-card: 12px;
+  --radius-panel: 20px;
   --radius-small: 4px;
 
   --font-sans: var(--font-special-gothic), system-ui, sans-serif;
@@ -41,8 +44,11 @@
     --color-disabled: #333333;
     --color-ink: #ffffff;
     --color-ink-2: #bbbbbb;
+    --color-negative: #fd7979;
     --color-accent-subtle: #311d06;
     --color-scrim: #000000;
+    --color-tint-thunder: #9d7ccd;
+    --color-tint-bitassets: #c97a67;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -56,8 +62,11 @@
       --color-disabled: #333333;
       --color-ink: #ffffff;
       --color-ink-2: #bbbbbb;
+      --color-negative: #fd7979;
       --color-accent-subtle: #311d06;
       --color-scrim: #000000;
+    --color-tint-thunder: #9d7ccd;
+    --color-tint-bitassets: #c97a67;
     }
   }
 
@@ -76,10 +85,9 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
 }
 
 button {

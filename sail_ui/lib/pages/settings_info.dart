@@ -58,15 +58,19 @@ class _SettingsInfoState extends State<SettingsInfo> {
       return;
     }
 
-    final confirmed = await showThemedDialog<bool>(
-      context: context,
-      builder: (context) => SailAlertCard(
-        title: 'Update ${widget.appName}?',
-        subtitle:
-            'The application will download and install version ${_updateProvider.latestVersion}, then restart automatically.',
-        onConfirm: () async => Navigator.of(context).pop(true),
-      ),
-    );
+    final title = 'Update ${widget.appName}?';
+    final text =
+        'The application will download and install version ${_updateProvider.latestVersion}, then restart automatically.';
+    final confirmed = context.sailTheme.isClassic
+        ? await showThemedDialog<bool>(
+            context: context,
+            builder: (context) => SailAlertCard(
+              title: title,
+              subtitle: text,
+              onConfirm: () async => Navigator.of(context).pop(true),
+            ),
+          )
+        : await confirmInPanel(context, title: title, text: text, action: 'Confirm');
 
     if (confirmed != true) {
       return;
@@ -88,47 +92,57 @@ class _SettingsInfoState extends State<SettingsInfo> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final checking = _updateProvider.checking || _updateProvider.updating;
+    final canInstall = _updateProvider.updateAvailable && Platform.isLinux;
+    const check = 'Check for Updates';
+    const install = 'Install';
 
     return SailSettingsBody(
       children: [
         SailSettingsGroup(
           title: 'Build',
           children: [
-            SailSettingsRow(label: 'Application', trailing: SailText.secondary13(widget.applicationName)),
-            SailSettingsRow(label: 'Version', trailing: SailText.secondary13(widget.versionString)),
-            SailSettingsRow(label: 'Build date', trailing: SailText.secondary13(widget.buildDate)),
-            SailSettingsRow(label: 'Commit', trailing: SailText.secondary13(widget.commitFull)),
+            SailSettingsFact(label: 'Application', value: widget.applicationName),
+            SailSettingsFact(label: 'Version', value: widget.versionString),
+            SailSettingsFact(label: 'Build Date', value: widget.buildDate),
+            SailSettingsFact(label: 'Commit', value: widget.commitFull),
           ],
         ),
         SailSettingsGroup(
           title: 'Updates',
           children: [
             SailSettingsRow(
-              label: 'Application updates',
+              label: 'Application Updates',
               description:
                   _updateProvider.errorMessage ??
                   (_updateProvider.updateAvailable
                       ? 'Update available: v${_updateProvider.latestVersion}'
                       : 'You are on the newest version'),
               descriptionColor: _updateProvider.errorMessage != null ? theme.colors.error : null,
-              trailing: SailRow(
-                spacing: SailStyleValues.padding08,
-                children: [
-                  SailButton(
-                    label: 'Check for updates',
-                    small: true,
-                    variant: ButtonVariant.secondary,
-                    loading: _updateProvider.checking || _updateProvider.updating,
-                    onPressed: () async => await _checkForUpdates(),
-                  ),
-                  if (_updateProvider.updateAvailable && Platform.isLinux)
-                    SailButton(
-                      label: 'Install',
-                      small: true,
-                      onPressed: () async => await _performUpdate(),
+              trailing: !theme.isClassic
+                  ? null
+                  : SailRow(
+                      spacing: SailStyleValues.padding08,
+                      children: [
+                        SailButton(
+                          label: check,
+                          small: true,
+                          variant: ButtonVariant.secondary,
+                          loading: checking,
+                          onPressed: _checkForUpdates,
+                        ),
+                        if (canInstall) SailButton(label: install, small: true, onPressed: _performUpdate),
+                      ],
                     ),
-                ],
-              ),
+              child: theme.isClassic
+                  ? null
+                  : ModernFieldPair(
+                      children: [
+                        ModernButton(check, secondary: true, loading: checking, onPressed: _checkForUpdates),
+                        if (canInstall)
+                          ModernTaskButton(install, onPressed: _updateProvider.updating ? null : _performUpdate),
+                      ],
+                    ),
             ),
           ],
         ),

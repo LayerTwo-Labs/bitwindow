@@ -7,16 +7,19 @@ import { UnspentOutputSchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
   coinsWithoutDenial,
   type DenialCoin,
+  defaultsText,
   delaySeconds,
+  delayText,
   denialCanControl,
   denialCoin,
-  denialDetailStatus,
-  denialHopsLabel,
   denialHopTxids,
   denialInputError,
+  denialMatches,
   denialNextLabel,
   denialPrimaryAction,
+  denialRuns,
   denialSortValue,
+  denialStateText,
   denialStatus,
   denialStatusWithHops,
   denialsByOutput,
@@ -24,10 +27,15 @@ import {
   hopsOf,
   maxHops,
   minValueSats,
+  normalDefaults,
+  paranoidDefaults,
   payingCoins,
   spreadTargetSizes,
   targetSizes,
+  usesDefaults,
 } from '@/lib/deniability';
+import { ecash } from '@/lib/ticker';
+import { moneyOf } from '@/lib/unit';
 
 const now = new Date(2026, 11, 18, 12, 0, 0);
 const later = (seconds: number) => timestampFromDate(new Date(now.getTime() + seconds * 1000));
@@ -65,7 +73,6 @@ describe('denial state', () => {
     expect(denialStatus(coin(1))).toBe('none');
     expect(denialStatusWithHops(coin(1))).toBe('-');
     expect(denialStatusWithHops(coin(1, ongoing))).toBe('Active (1/3)');
-    expect(denialDetailStatus(coin(1, ongoing))).toBe('Ongoing (1/3 hops)');
     expect(denialStatusWithHops(coin(1, { ...ongoing, pausedAt: later(0) }))).toBe('Paused (1/3)');
     expect(denialStatusWithHops(coin(1, { ...ongoing, cancelTime: later(0) }))).toBe('Cancelled (1)');
     expect(denialStatusWithHops(coin(1, { numHops: 3, hopsCompleted: 3 }))).toBe('Done (3)');
@@ -73,7 +80,6 @@ describe('denial state', () => {
     expect(
       denialStatus(coin(1, { numHops: 3, hopsCompleted: 3, nextExecutionTime: timestampFromDate(new Date(0)) })),
     ).toBe('completed');
-    expect(denialDetailStatus(coin(1))).toBe('No deniability');
   });
 
   it('picks the actions', () => {
@@ -85,8 +91,6 @@ describe('denial state', () => {
   });
 
   it('labels hops, the next hop and the hop transactions', () => {
-    expect(denialHopsLabel(coin(1))).toBe('0');
-    expect(denialHopsLabel(coin(1, ongoing))).toBe('1/3');
     const info = coin(1, ongoing).denial;
     expect(info && denialNextLabel(info, now)).toBe('in 2h05m');
     expect(info && denialNextLabel(info, new Date(now.getTime() + 200 * 60_000))).toBe('now');
@@ -152,7 +156,7 @@ describe('denial state', () => {
 });
 
 describe('denial dialog input', () => {
-  const base = { hops: 3, delaySeconds: 900, batch: null, valueSats: 1_000_000, sizes: [], symbol: 'ECX' };
+  const base = { hops: 3, delaySeconds: 900, batch: null, valueSats: 1_000_000, sizes: [], money: moneyOf('coin', ecash) };
 
   it('reads the fields as Flutter does', () => {
     expect(hopsOf('')).toBe(3);
@@ -193,5 +197,33 @@ describe('denial dialog input', () => {
     expect(spread).toHaveLength(4);
     expect(spread?.filter((s) => s !== 0n).sort()).toEqual([5_000n, 7_000n]);
     expect(spreadTargetSizes([5_000], 1)).toEqual([5_000n]);
+  });
+});
+
+describe('Modern denial text', () => {
+  it('names the state and tells which denials run', () => {
+    const none = coin(1);
+    const active = coin(1, ongoing);
+    const paused = coin(1, { ...ongoing, pausedAt: later(0) });
+    const done = coin(1, { numHops: 3, hopsCompleted: 3 });
+    expect([none, active, paused, done].map(denialStateText)).toEqual(['No deniability', 'Active', 'Paused', 'Completed']);
+    expect([none, active, paused, done].map(denialRuns)).toEqual([false, true, true, false]);
+  });
+
+  it('matches by output, state and exact denial ID', () => {
+    const active = coin(1, ongoing);
+    expect(denialMatches(active, 'aaaa')).toBe(true);
+    expect(denialMatches(active, 'active')).toBe(true);
+    expect(denialMatches(active, '7')).toBe(true);
+    expect(denialMatches(active, '77')).toBe(false);
+  });
+
+  it('writes delays and defaults', () => {
+    expect(delayText({ hops: '3', minutes: '0', hours: '0', days: '0' })).toBe('0 min');
+    expect(delayText({ hops: '3', minutes: '5', hours: '3', days: '1' })).toBe('1 day 3 hr 5 min');
+    expect(defaultsText(normalDefaults)).toBe('3 hops, up to 15 min');
+    expect(defaultsText(paranoidDefaults)).toBe('6 hops, up to 2 days');
+    expect(usesDefaults({ ...normalDefaults }, normalDefaults)).toBe(true);
+    expect(usesDefaults({ ...normalDefaults, hops: '4' }, normalDefaults)).toBe(false);
   });
 });

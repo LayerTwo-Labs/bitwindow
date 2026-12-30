@@ -1,8 +1,9 @@
+import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 void main() {
   tearDown(() async => GetIt.I.reset());
@@ -12,9 +13,16 @@ void main() {
     // never built, and the tab bar has no state to set.
     expect(WalletPage.tabKey.currentState, isNull);
 
-    WalletPage.openSubtab('Send');
+    WalletPage.openSubtab('UTXOs');
 
-    expect(WalletPage.pendingSubtab, 'Send');
+    expect(WalletPage.pendingSubtab, 'UTXOs');
+  });
+
+  test('Modern decodes a transaction with no wallet', () {
+    final decoder = walletTabs(
+      classic: false,
+    ).whereType<MultiSelectTabItem>().expand((tab) => tab.items).firstWhere((tab) => tab.label == 'Decode Transaction');
+    expect(decoder.child, isA<LoadTransactionDialog>());
   });
 
   test('a URI sent before the send form exists waits for it', () {
@@ -55,23 +63,24 @@ void main() {
     final tabs = walletTabs(classic: false);
     final tools = tabs.last as MultiSelectTabItem;
 
-    expect(tabs.length, 7);
+    expect([for (final tab in tabs.take(3)) tab.label], ['Overview', 'Addresses', 'UTXOs']);
+    expect(tabs.length, 6);
     expect(tools.title, 'Tools');
     expect(
       [for (final item in tools.items) item.label],
       [
         'Deniability',
         WalletPage.consolidateSubtabLabel,
-        'HD Wallet Explorer',
         'BitDrive',
         'Multisig Lounge',
         'Decode Transaction',
-        'PSBT Signer',
-        'Block Explorer',
+        WalletPage.startersSubtabLabel,
+        WalletPage.graffitiSubtabLabel,
+        WalletPage.coinNewsSubtabLabel,
       ],
     );
     final found = walletTabIndexForLabel(tabs, WalletPage.consolidateSubtabLabel)!;
-    expect((found.index, found.subLabel), (6, WalletPage.consolidateSubtabLabel));
+    expect((found.index, found.subLabel), (5, WalletPage.consolidateSubtabLabel));
   });
 
   test('a top level tab has no item label, and a label no tab carries is not found', () {

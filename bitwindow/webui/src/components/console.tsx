@@ -3,9 +3,9 @@
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { errorFromJson } from '@connectrpc/connect/protocol-connect';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { CaretRightIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { Card, cx, TextInput } from '@/components/ui';
+import { Console, ConsoleCard } from '@/components/modern/console';
+import { ToolPage } from '@/components/modern/page';
 import { BitAssetsService } from '@/gen/bitassets/v1/bitassets_pb';
 import { BitnamesService } from '@/gen/bitnames/v1/bitnames_pb';
 import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
@@ -18,7 +18,6 @@ import {
   type Completion,
   type ConsoleEntry,
   type ConsoleService,
-  consoleTime,
   coreCall,
   determineService,
   enforcerCall,
@@ -53,7 +52,7 @@ const sidechainServices = {
 type SidechainBinary = keyof typeof sidechainServices;
 
 /** Posts an enforcer call to the enforcer bridge of drivechaind as Connect JSON. */
-async function callEnforcer(method: string, body: string, onUnauthenticated: () => void): Promise<string> {
+async function callEnforcer(method: string, body: string, onUnauthenticated: () => Promise<void>): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1' };
   const token = readSession()?.drivechaind;
   if (token) {
@@ -70,7 +69,7 @@ async function callEnforcer(method: string, body: string, onUnauthenticated: () 
     err = errorFromJson(JSON.parse(text), res.headers, fallback);
   } catch {}
   if (err.code === Code.Unauthenticated) {
-    onUnauthenticated();
+    await onUnauthenticated();
   }
   throw err;
 }
@@ -123,9 +122,7 @@ function useConsoleServices() {
         if (!call) {
           return enforcerUsage;
         }
-        const text = await callEnforcer(call.method, call.body, () => {
-          void signOut().catch(() => {});
-        });
+        const text = await callEnforcer(call.method, call.body, signOut);
         return text.trim() === '' ? '' : indentJson(text);
       },
     };
@@ -159,20 +156,31 @@ function useConsoleServices() {
     setCommands((all) => ({ ...all, ...Object.fromEntries(lists.flat()) }));
   };
 
+  const latest = useRef(loadCommands);
+  latest.current = loadCommands;
+  const offered = downloaded.map((d) => d.cli).join(',');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new CLI loads its commands.
+  useEffect(() => {
+    void latest.current();
+  }, [offered]);
+
   return { services, loadCommands };
 }
 
-/** The console of the CLIs: an output list over a command line with history and completion. */
+/** The Console page: the console of the CLIs in a card. */
 export function ConsolePage() {
   return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ConsoleView />
-    </Card>
+    <ToolPage title="Console">
+      <ConsoleCard>
+        <ConsoleView />
+      </ConsoleCard>
+    </ToolPage>
   );
 }
 
 let nextEntryId = 0;
 
+/** The console of the CLIs: the results over a command line with history and completion. */
 export function ConsoleView() {
   const { services, loadCommands } = useConsoleServices();
   const phone = usePhone();
@@ -183,8 +191,8 @@ export function ConsoleView() {
   const [historySeed, setHistorySeed] = useState('');
   const [suggestions, setSuggestions] = useState<Completion[]>([]);
   const [sticky, setSticky] = useState<ConsoleService | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const output = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+  const input = () => field.current?.querySelector('input') ?? null;
 
   const stickyService = sticky ? (services.find((s) => s.name === sticky.name) ?? null) : null;
   const allCommands = useMemo(
@@ -192,16 +200,8 @@ export function ConsoleView() {
     [services],
   );
 
-  useEffect(() => {
-    if (entries.length === 0) {
-      return;
-    }
-    const el = output.current;
-    el?.scrollTo?.({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [entries]);
-
   const submit = async () => {
-    input.current?.focus();
+    input()?.focus();
     const line = text.trim();
     if (line === '') {
       return;
@@ -236,7 +236,7 @@ export function ConsoleView() {
 
   const setLine = (value: string) => {
     setText(value);
-    requestAnimationFrame(() => input.current?.setSelectionRange(value.length, value.length));
+    requestAnimationFrame(() => input()?.setSelectionRange(value.length, value.length));
   };
 
   const stepHistory = (step: number) => {
@@ -265,10 +265,10 @@ export function ConsoleView() {
     setLine(`${completion.command} `);
     setSuggestions([]);
     setSticky(completion.service);
-    input.current?.focus();
+    input()?.focus();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       stepHistory(-1);
@@ -287,111 +287,24 @@ export function ConsoleView() {
     }
   };
 
-  const hasResponse = (requestId: string) => entries.some((e) => e.requestId === requestId && e.type !== 'command');
-  const prompt = determineService(services, stickyService, firstWord(text)).name;
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={output} role="log" aria-label="Console output" className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4">
-        {entries.map((entry) => (
-          <div
-            key={entry.id}
-            className={cx('ml-4 border-l-2 border-accent/30 py-1', entry.type === 'command' && 'mt-4 first:mt-0')}
-          >
-            {phone && entry.type !== 'command' ? (
-              <EntryText entry={entry} className="pl-2" />
-            ) : (
-              <div className="flex items-start gap-2 pl-2">
-                <span className="shrink-0 font-mono text-[13px] leading-5 text-ink-2">{consoleTime(entry.timestamp)}</span>
-                <span className="flex h-5 w-4 shrink-0 items-center justify-center">
-                  {entry.type === 'command' &&
-                    (hasResponse(entry.requestId) ? (
-                      <CaretRightIcon size={12} className="text-ink-2" />
-                    ) : (
-                      <span
-                        role="status"
-                        aria-label="Running"
-                        className="h-3 w-3 animate-spin rounded-full border border-accent border-t-transparent"
-                      />
-                    ))}
-                </span>
-                <EntryText entry={entry} className="min-w-0 flex-1" />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-      <div className="flex shrink-0 flex-col gap-1 border-t border-line bg-canvas p-3">
-        {suggestions.length > 0 && (
-          <div
-            role="listbox"
-            aria-label="Command suggestions"
-            className="max-h-40 overflow-y-auto rounded-control border border-line bg-surface"
-          >
-            {suggestions.map((completion, i) => (
-              <button
-                key={`${completion.service.name}/${completion.command}`}
-                type="button"
-                role="option"
-                aria-selected={i === 0}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => accept(completion)}
-                className={cx(
-                  'flex min-h-8 w-full items-center gap-2 px-2 py-1 text-left font-mono text-[12px] hover:bg-canvas',
-                  i === 0 && 'bg-accent/10',
-                )}
-              >
-                <span className="min-w-0 truncate">{completion.command}</span>
-                {services.length > 1 && (
-                  <span className="shrink-0 rounded-small border border-line px-1 text-ink-2">{completion.service.name}</span>
-                )}
-                <span className="flex-1" />
-                {i === 0 && <span className="shrink-0 text-ink-2">tab</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <TextInput
-            ref={input}
-            aria-label="Command"
-            autoFocus
-            autoCapitalize="off"
-            autoCorrect="off"
-            enterKeyHint="send"
-            className="min-w-0 flex-1 font-mono"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setHistoryIndex(-1);
-              setSuggestions(matchCompletions(allCommands, e.target.value));
-            }}
-            onKeyDown={onKeyDown}
-            leading={
-              <span className="flex max-w-[150px] shrink-0 items-center gap-2 pl-3 font-mono text-[13px]">
-                <span className="truncate text-ink-2">{prompt}</span>
-                <span>&gt;</span>
-              </span>
-            }
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EntryText({ entry, className }: { entry: ConsoleEntry; className?: string }) {
-  return (
-    <pre
-      className={cx(
-        'font-mono text-[13px] leading-5 whitespace-pre-wrap select-text [overflow-wrap:anywhere]',
-        entry.type === 'command' && 'text-accent',
-        entry.type === 'response' && 'text-ink',
-        entry.type === 'error' && 'text-negative',
-        className,
-      )}
-    >
-      {entry.content}
-    </pre>
+    <Console
+      entries={entries}
+      commands={allCommands}
+      suggestions={suggestions}
+      onCommand={accept}
+      showServices={services.length > 1}
+      service={determineService(services, stickyService, firstWord(text)).name}
+      value={text}
+      onChange={(value) => {
+        setText(value);
+        setHistoryIndex(-1);
+        setSuggestions(matchCompletions(allCommands, value));
+      }}
+      onKeyDown={onKeyDown}
+      onRun={() => void submit()}
+      field={field}
+      phone={phone}
+    />
   );
 }

@@ -160,7 +160,7 @@ Future<void> _typeOnPad(WidgetTester tester, int keys) async {
 
 Future<void> _toReenter(WidgetTester tester) async {
   await _tapAndSettle(tester, 'Continue');
-  expect(find.text('Re-enter your words'), findsOneWidget);
+  expect(find.text('Re-enter Your Words'), findsOneWidget);
 }
 
 Future<void> _enterWords(WidgetTester tester, List<String> words) async {
@@ -188,7 +188,7 @@ void main() {
   testWidgets('opens with OS entropy in the field and its words shown', (tester) async {
     await _pumpPage(tester);
 
-    expect(find.text('Add mouse entropy'), findsOneWidget);
+    expect(find.text('Add Mouse Entropy'), findsOneWidget);
     expect(_fieldText(tester), _osHex);
     expect(writer.lastSourceText, _osHex, reason: 'the words come from the field text');
     expect(find.text(_wordsFor(_osHex, 12).first), findsOneWidget);
@@ -208,7 +208,7 @@ void main() {
 
     expect(tester.getSize(find.text('Mnemonic Words (BIP39)')).height, lessThan(25));
     expect(tester.widget<Text>(find.text('Mnemonic Words (BIP39)')).style!.fontSize, 15);
-    final legend = tester.getRect(find.text('OS entropy'));
+    final legend = tester.getRect(find.text('OS Entropy'));
     final shuffle = tester.getRect(find.widgetWithText(SailButton, 'Shuffle').first);
     expect(find.widgetWithText(SailButton, 'Shuffle'), findsWidgets);
     expect(tester.widget<SailEntropyKeyboard>(find.byType(SailEntropyKeyboard)).showShuffle, isFalse);
@@ -245,20 +245,20 @@ void main() {
     await _pumpPage(tester);
 
     final shuffle = tester.getRect(find.widgetWithText(SailButton, 'Shuffle').first);
-    expect(shuffle.top, greaterThan(tester.getRect(find.text('OS entropy')).bottom));
+    expect(shuffle.top, greaterThan(tester.getRect(find.text('OS Entropy')).bottom));
   });
 
   testWidgets('the legend swatches match the field colors', (tester) async {
     await _pumpPage(tester);
 
-    final colors = SailTheme.of(tester.element(find.text('OS entropy'))).colors;
+    final colors = SailTheme.of(tester.element(find.text('OS Entropy'))).colors;
     Color swatch(String label) {
       final box = tester.widget<Container>(find.byKey(ValueKey('entropy-legend-swatch-$label')));
       return (box.decoration! as BoxDecoration).color!;
     }
 
-    expect(swatch('OS entropy'), colors.text);
-    expect(swatch('Your entropy'), colors.primary);
+    expect(swatch('OS Entropy'), colors.text);
+    expect(swatch('Your Entropy'), colors.primary);
     expect(find.textContaining('white'), findsNothing);
 
     final field = tester.widget<EditableText>(find.byType(EditableText));
@@ -343,7 +343,7 @@ void main() {
   testWidgets('Copy waits for the newest derive', (tester) async {
     await _pumpPage(tester);
     SailButton copy() =>
-        tester.widgetList<SailButton>(find.widgetWithText(SailButton, 'Copy Mnemonic for backup')).first;
+        tester.widgetList<SailButton>(find.widgetWithText(SailButton, 'Copy Mnemonic for Backup')).first;
     expect(copy().disabled, isFalse);
 
     writer.gate = Completer<void>();
@@ -431,7 +431,7 @@ void main() {
   testWidgets('the removed steps and options are gone', (tester) async {
     await _pumpPage(tester);
 
-    expect(find.text('Paranoid mode'), findsNothing);
+    expect(find.text('Paranoid Mode'), findsNothing);
     expect(find.text('Enable mouse entropy'), findsNothing);
     expect(find.text('Backup your wallet'), findsNothing);
     expect(find.widgetWithText(SailButton, 'Shuffle'), findsWidgets);
@@ -444,11 +444,11 @@ void main() {
     final created = <SeedBackup>[];
     await _pumpPage(tester, onCreate: (seed) async => created.add(seed));
 
-    expect(find.text('Add passphrase'), findsNothing);
+    expect(find.text('Add Passphrase'), findsNothing);
     expect(find.widgetWithText(TextField, 'Passphrase'), findsNothing);
 
     await _toReenter(tester);
-    expect(find.text('Add passphrase'), findsNothing);
+    expect(find.text('Add Passphrase'), findsNothing);
     await _enterWords(tester, _wordsFor(_osHex, 12));
     await _tapAndSettle(tester, 'Create Wallet');
 
@@ -460,17 +460,17 @@ void main() {
     await _pumpPage(tester, onCreate: (seed) async => created.add(seed));
     await _toReenter(tester);
 
-    await _tapAndSettle(tester, 'Skip and create wallet');
-    expect(find.text('Create wallet without a backup?'), findsOneWidget);
+    await _tapAndSettle(tester, 'Skip and Create Wallet');
+    expect(find.text('Create Wallet Without a Backup?'), findsOneWidget);
     expect(find.text('If you lose the 12 words, you lose the coins in this wallet.'), findsOneWidget);
 
-    await _tapAndSettle(tester, 'Re-enter words');
-    expect(find.text('Create wallet without a backup?'), findsNothing);
-    expect(find.text('Re-enter your words'), findsOneWidget);
+    await _tapAndSettle(tester, 'Re-enter Words');
+    expect(find.text('Create Wallet Without a Backup?'), findsNothing);
+    expect(find.text('Re-enter Your Words'), findsOneWidget);
     expect(created, isEmpty);
 
-    await _tapAndSettle(tester, 'Skip and create wallet');
-    await _tapAndSettle(tester, 'Create without backup');
+    await _tapAndSettle(tester, 'Skip and Create Wallet');
+    await _tapAndSettle(tester, 'Create Without Backup');
 
     expect(created.single.mnemonic, _wordsFor(_osHex, 12).join(' '));
   });
@@ -520,7 +520,7 @@ void main() {
     await _enterWords(tester, _wordsFor(_osHex, 12));
     await _tapAndSettle(tester, 'Create Wallet');
 
-    expect(find.text('Re-enter your words'), findsOneWidget);
+    expect(find.text('Re-enter Your Words'), findsOneWidget);
     expect(find.textContaining('electrum is down'), findsOneWidget);
   });
 
@@ -534,7 +534,7 @@ void main() {
     await _enterWords(tester, _wordsFor(_osHex, 12));
     await _tapAndSettle(tester, 'Create Wallet');
 
-    expect(find.text('Re-enter your words'), findsOneWidget);
+    expect(find.text('Re-enter Your Words'), findsOneWidget);
     expect(find.text('Failed to create wallet: wallet "wallet1" has these keys already'), findsOneWidget);
   });
 
@@ -607,8 +607,8 @@ void main() {
       final created = <SeedBackup>[];
       await _pumpPage(tester, mode: SeedEntryMode.importExisting, onCreate: (seed) async => created.add(seed));
 
-      await _tapAndSettle(tester, 'Add passphrase');
-      await _tapAndSettle(tester, 'Yes, add one');
+      await _tapAndSettle(tester, 'Add Passphrase');
+      await _tapAndSettle(tester, 'Yes, Add One');
       await tester.enterText(find.widgetWithText(TextField, 'Passphrase'), 'my secret');
       await tester.enterText(find.byType(TextField).first, phrase);
       await tester.pump();
@@ -649,7 +649,7 @@ void main() {
     testWidgets('opens on an empty grid without minting a seed', (tester) async {
       await _pumpPage(tester, mode: SeedEntryMode.importExisting);
 
-      expect(find.text('Enter your seed phrase'), findsOneWidget);
+      expect(find.text('Enter Your Seed Phrase'), findsOneWidget);
       expect(find.byType(TextField), findsNWidgets(12));
       expect(writer.calls, 0, reason: 'importing a seed must not generate one');
       expect(_createWalletButton(tester).disabled, isTrue);

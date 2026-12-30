@@ -9,9 +9,9 @@ void main() {
     expect(billAmountLabel(1 << 26), '67 108 864');
   });
 
-  test('a bill from 1 BTC up shows in BTC with spaced decimals', () {
-    expect(billAmountLabel(1 << 27), '1.34 217 728');
-    expect(billAmountLabel(1 << 30), '10.73 741 824');
-    expect(billAmountLabel(1 << 41), '21 990.23 255 552');
+  test('a bill from 1 BTC up shows in the app amount format', () {
+    expect(billAmountLabel(1 << 27), '1.3421,7728');
+    expect(billAmountLabel(1 << 30), '10.7374,1824');
+    expect(billAmountLabel(1 << 41), '21990.2325,5552');
   });
 }

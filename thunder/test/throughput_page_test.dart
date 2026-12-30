@@ -73,7 +73,7 @@ void main() {
 
     await tester.tap(find.text('Fraud Proofs'));
     await tester.pumpAndSettle();
-    expect(find.text('each node commits to the total fees and total size below it'), findsOneWidget);
+    expect(find.text('Each node commits to the total fees and total size below it'), findsOneWidget);
     expect(find.text('Meditations on Fraud Proofs'), findsOneWidget);
     expect(throughputView.value, 3);
     await tester.pumpWidget(const SizedBox.shrink());

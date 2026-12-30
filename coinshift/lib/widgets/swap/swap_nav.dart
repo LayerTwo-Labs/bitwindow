@@ -11,6 +11,8 @@ class CoinShiftSwapNav {
 
   Future<void> openBuy() => _nav.openTab(const BuyEcxRoute());
 
+  Future<void> openHeaders() => _nav.openTab(const BtcHeadersRoute());
+
   /// Opens Buy ECX with the Pay panel of reservation [id].
   Future<void> selectReservation(String id) async {
     await openBuy();

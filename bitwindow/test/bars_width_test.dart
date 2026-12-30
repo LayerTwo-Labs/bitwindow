@@ -316,11 +316,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ChainLoader), findsNWidgets(3));
-    expect(find.text('Last block: Unknown'), findsNothing);
+    expect(find.text('Last Block: Unknown'), findsNothing);
     expect(find.text('Unknown'), findsOneWidget);
     expect(find.text('Reset'), findsNothing);
     expect(sailTooltip('Reset / Troubleshoot'), findsOneWidget);
-    expect(sailTooltip('Last block: Unknown'), findsOneWidget);
+    expect(sailTooltip('Last Block: Unknown'), findsOneWidget);
     expect(find.byType(NotificationBell), findsOneWidget);
     expect(tester.getTopRight(find.byType(NotificationBell)).dx, lessThanOrEqualTo(1024));
     expect(tester.getTopRight(find.byType(ResetButton)).dx, lessThanOrEqualTo(1024));
@@ -371,23 +371,6 @@ void main() {
     expect(find.byTooltip('All binaries connected'), findsOneWidget);
     expect(find.byTooltip('Maturing balance'), findsOneWidget);
     expect(find.byTooltip('Confirmed balance (\$10 000 000)'), findsOneWidget);
-    expect(tester.getTopRight(find.byType(ResetButton)).dx, lessThanOrEqualTo(1024));
-  });
-
-  testWidgets('the Modern status bar fits the price in a 1024 px window with every balance', (tester) async {
-    final lastBlockAt = Timestamp.fromDateTime(DateTime.now().subtract(const Duration(minutes: 59)));
-    sync.mainchainSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: lastBlockAt);
-    sync.enforcerSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: lastBlockAt);
-    sync.bitwindowdSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: lastBlockAt);
-    final balance = GetIt.I.get<BalanceProvider>() as _Balance;
-    balance.balance = 100;
-    balance.maturingBalance = 4950;
-    balance.pendingBalance = 12.3456789;
-
-    await pumpBars(tester, 1024, style: SailThemeStyle.bitwindowV2);
-
-    expect(tester.takeException(), isNull);
-    expect(find.text(r'ECX $100 000'), findsOneWidget);
     expect(tester.getTopRight(find.byType(ResetButton)).dx, lessThanOrEqualTo(1024));
   });
 
@@ -456,7 +439,7 @@ void main() {
     await pumpBars(tester, 1440);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Last block: Unknown'), findsOneWidget);
+    expect(find.text('Last Block: Unknown'), findsOneWidget);
     expect(find.text('Reset'), findsOneWidget);
   });
 
@@ -467,13 +450,13 @@ void main() {
       lastBlockAt: Timestamp.fromDateTime(DateTime.now().subtract(const Duration(seconds: 5))),
     );
     await pumpBars(tester, 1440);
-    expect(find.text('Last block: 5s ago'), findsOneWidget);
+    expect(find.text('Last Block: 5s ago'), findsOneWidget);
     final bar = tester.widget<BottomNav>(find.byType(BottomNav));
 
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1100)));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Last block: 6s ago'), findsOneWidget);
+    expect(find.text('Last Block: 6s ago'), findsOneWidget);
     expect(tester.widget<BottomNav>(find.byType(BottomNav)), same(bar));
   });
 

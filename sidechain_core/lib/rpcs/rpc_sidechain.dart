@@ -58,6 +58,9 @@ abstract class SidechainRPC extends RPCConnection {
 
   Future<PendingWithdrawalBundle?> getPendingWithdrawalBundle();
 
+  /// True when the node answers get_transaction, also for a transaction that no block holds.
+  bool get findsTransactions => true;
+
   /// True when the node answers get_stxos, so [myWithdrawals] also lists the paid ones.
   bool get listsSpentOutputs => true;
 

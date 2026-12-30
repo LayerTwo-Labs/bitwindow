@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:photon/widgets/modern_coins.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 @RoutePage()
@@ -16,6 +17,9 @@ class WithdrawalsPage extends StatelessWidget {
       child: ViewModelBuilder<WithdrawalsViewModel>.reactive(
         viewModelBuilder: () => WithdrawalsViewModel(),
         builder: (context, model, child) {
+          if (!SailTheme.of(context).isClassic) {
+            return PhotonWithdrawalsView(model: model);
+          }
           final theme = SailTheme.of(context);
           final formatter = GetIt.I<FormatterProvider>();
           final bundle = model.bundle;
@@ -72,14 +76,14 @@ class WithdrawalsPage extends StatelessWidget {
                       : ListenableBuilder(
                           listenable: formatter,
                           builder: (context, child) => SailTable(
-                            getRowId: (index) => _formatOutPoint(bundle.spendUtxos[index].outPoint),
+                            getRowId: (index) => formatOutPoint(bundle.spendUtxos[index].outPoint),
                             headerBuilder: (context) => [
                               SailTableHeaderCell(name: 'Outpoint'),
                               SailTableHeaderCell(name: 'Value', alignment: Alignment.centerRight),
                             ],
                             rowBuilder: (context, row, selected) {
                               final utxo = bundle.spendUtxos[row];
-                              final outpointStr = _formatOutPoint(utxo.outPoint);
+                              final outpointStr = formatOutPoint(utxo.outPoint);
                               final value = utxo.output.content.type == OutputContentType.value
                                   ? formatter.formatSats(utxo.output.content.value!)
                                   : '-';
@@ -97,7 +101,7 @@ class WithdrawalsPage extends StatelessWidget {
                             contextMenuItems: (rowId) => [
                               SailMenuItem(
                                 onSelected: () => Clipboard.setData(ClipboardData(text: rowId)),
-                                child: SailText.primary12('Copy outpoint'),
+                                child: SailText.primary12('Copy Outpoint'),
                               ),
                             ],
                           ),
@@ -109,23 +113,6 @@ class WithdrawalsPage extends StatelessWidget {
         },
       ),
     );
-  }
-
-  String _formatOutPoint(PWBOutPoint outPoint) {
-    switch (outPoint.type) {
-      case OutPointType.regular:
-        final regular = outPoint.regular!;
-        return '${regular.txid}:${regular.vout}';
-      case OutPointType.coinbase:
-        final coinbase = outPoint.coinbase!;
-        return 'coinbase:${coinbase.merkleRoot}:${coinbase.vout}';
-      case OutPointType.deposit:
-        final deposit = outPoint.deposit!;
-        return 'deposit:${deposit.txid}:${deposit.vout}';
-      case OutPointType.unsuccessfulWithdrawal:
-        final unsuccessfulWithdrawal = outPoint.unsuccessfulWithdrawal!;
-        return 'unsuccessful-withdrawal:${unsuccessfulWithdrawal.m6id}:${unsuccessfulWithdrawal.vout}';
-    }
   }
 
   String _truncateOutpoint(String outpoint) {
@@ -142,12 +129,33 @@ class WithdrawalsPage extends StatelessWidget {
   }
 }
 
+/// [outPoint] as text, such as `deposit:<txid>:0`.
+String formatOutPoint(PWBOutPoint outPoint) {
+  switch (outPoint.type) {
+    case OutPointType.regular:
+      final regular = outPoint.regular!;
+      return '${regular.txid}:${regular.vout}';
+    case OutPointType.coinbase:
+      final coinbase = outPoint.coinbase!;
+      return 'coinbase:${coinbase.merkleRoot}:${coinbase.vout}';
+    case OutPointType.deposit:
+      final deposit = outPoint.deposit!;
+      return 'deposit:${deposit.txid}:${deposit.vout}';
+    case OutPointType.unsuccessfulWithdrawal:
+      final unsuccessfulWithdrawal = outPoint.unsuccessfulWithdrawal!;
+      return 'unsuccessful-withdrawal:${unsuccessfulWithdrawal.m6id}:${unsuccessfulWithdrawal.vout}';
+  }
+}
+
 class WithdrawalsViewModel extends BaseViewModel {
   PhotonRPC get _rpc => GetIt.I.get<PhotonRPC>();
 
   PendingWithdrawalBundle? bundle;
   int? lastFailedHeight;
   bool isRefreshing = false;
+
+  /// Why the last read failed.
+  String? errorMessage;
   Timer? _refreshTimer;
 
   WithdrawalsViewModel() {
@@ -162,16 +170,19 @@ class WithdrawalsViewModel extends BaseViewModel {
 
       final results = await Future.wait([bundleFuture, failedHeightFuture]);
 
+      final recovered = errorMessage != null;
+      errorMessage = null;
       final newBundle = results[0] as PendingWithdrawalBundle?;
       final newFailedHeight = results[1] as int?;
 
-      if (bundle?.toJson() != newBundle?.toJson() || lastFailedHeight != newFailedHeight) {
+      if (recovered || bundle?.toJson() != newBundle?.toJson() || lastFailedHeight != newFailedHeight) {
         bundle = newBundle;
         lastFailedHeight = newFailedHeight;
         notifyListeners();
       }
     } catch (e) {
-      // Ignore errors during refresh
+      errorMessage = e.toString();
+      notifyListeners();
     }
   }
 

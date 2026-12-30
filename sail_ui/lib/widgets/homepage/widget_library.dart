@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// Shows every widget of the catalog as a live preview. A pick opens [WidgetSizeDialog].
-Future<void> showWidgetLibrary(BuildContext context, HomepageProvider provider) {
+/// Shows every widget of the catalog but those of [hidden] as a live preview. A pick opens [WidgetSizeDialog].
+Future<void> showWidgetLibrary(BuildContext context, HomepageProvider provider, {Set<String> hidden = const {}}) {
   final theme = SailTheme.of(context);
+  if (!theme.isClassic) {
+    return ModernColumns.step(
+      context,
+      (context, close) => _ModernWidgetLibrary(provider: provider, hidden: hidden, close: close),
+    );
+  }
   final height = MediaQuery.sizeOf(context).height;
   return showModalBottomSheet<void>(
     context: context,
@@ -16,24 +22,148 @@ Future<void> showWidgetLibrary(BuildContext context, HomepageProvider provider) 
     ),
     builder: (context) => ListenableBuilder(
       listenable: provider,
-      builder: (context, _) => _WidgetLibrary(provider: provider),
+      builder: (context, _) => _WidgetLibrary(provider: provider, hidden: hidden),
     ),
   );
 }
 
+/// The size of [info] on the homepage. Null when it is not there.
+WidgetSize? _sizeOnHomepage(HomepageProvider provider, HomepageWidgetInfo info) {
+  for (final config in provider.widgets) {
+    if (config.widgetId == info.id) {
+      return info.sizeOf(config);
+    }
+  }
+  return null;
+}
+
+/// The widgets of the catalog but those of [hidden], by group.
+Map<String?, List<HomepageWidgetInfo>> _groupsOf(HomepageProvider provider, Set<String> hidden) {
+  final groups = <String?, List<HomepageWidgetInfo>>{};
+  for (final info in provider.catalog.values.where((info) => !hidden.contains(info.id))) {
+    groups.putIfAbsent(info.group, () => []).add(info);
+  }
+  return groups;
+}
+
+/// The panel that adds a widget to the homepage, or changes its size.
+class _ModernWidgetLibrary extends StatelessWidget {
+  final HomepageProvider provider;
+  final Set<String> hidden;
+  final Future<void> Function() close;
+
+  const _ModernWidgetLibrary({required this.provider, required this.hidden, required this.close});
+
+  Widget _row(BuildContext context, HomepageWidgetInfo info) {
+    final size = _sizeOnHomepage(provider, info);
+    return ModernRow(
+      key: Key('WidgetLibrary-${info.id}'),
+      title: info.name,
+      subtitle: info.subtitle,
+      subtitleLines: 3,
+      trailing: SailSVG.fromAsset(
+        size == null ? SailSVGAsset.plus : SailSVGAsset.check,
+        width: 16,
+        height: 16,
+        color: SailTheme.of(context).colors.text,
+      ),
+      onTap: size != null && info.sizes.length < 2
+          ? null
+          : () => ModernColumns.step(
+              context,
+              (context, back) => _ModernWidgetSize(
+                info: info,
+                currentSize: size,
+                close: back,
+                onPick: (size) async {
+                  provider.add(info.id, size);
+                  await close();
+                },
+              ),
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: provider,
+    builder: (context, _) => ModernPanel(
+      key: const Key('WidgetLibrary'),
+      title: 'Add Widget',
+      close: close,
+      children: [
+        for (final MapEntry(key: title, value: infos) in _groupsOf(provider, hidden).entries) ...[
+          if (title != null) ModernGroupTitle(title),
+          for (final info in infos) _row(context, info),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Shows a widget in each size it has, and gives the size the user picks to [onPick].
+class _ModernWidgetSize extends StatefulWidget {
+  final HomepageWidgetInfo info;
+  final WidgetSize? currentSize;
+  final Future<void> Function() close;
+  final Future<void> Function(WidgetSize size) onPick;
+
+  const _ModernWidgetSize({required this.info, required this.currentSize, required this.close, required this.onPick});
+
+  @override
+  State<_ModernWidgetSize> createState() => _ModernWidgetSizeState();
+}
+
+class _ModernWidgetSizeState extends State<_ModernWidgetSize> {
+  late WidgetSize _size = widget.currentSize ?? widget.info.sizes.first;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = widget.info;
+    return ModernPanel(
+      key: const Key('WidgetSizeDialog'),
+      title: info.name,
+      close: widget.close,
+      footer: ModernButton(
+        widget.currentSize == null ? 'Add' : 'Save',
+        key: const Key('WidgetSizeConfirm'),
+        onPressed: () => widget.onPick(_size),
+      ),
+      children: [
+        if (info.sizes.length > 1) ...[
+          ModernPillTabs(
+            labels: [for (final size in info.sizes) size.label],
+            selected: info.sizes.indexOf(_size),
+            onChanged: (index) => setState(() => _size = info.sizes[index]),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: SailTheme.of(context).colors.background,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: IgnorePointer(
+            child: ExcludeFocus(
+              child: FittedBox(
+                child: SizedBox(width: _size == WidgetSize.half ? 560 : 1120, child: info.builder(_size)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _WidgetLibrary extends StatelessWidget {
   final HomepageProvider provider;
+  final Set<String> hidden;
 
-  const _WidgetLibrary({required this.provider});
+  const _WidgetLibrary({required this.provider, required this.hidden});
 
-  WidgetSize? _currentSize(HomepageWidgetInfo info) {
-    for (final config in provider.widgets) {
-      if (config.widgetId == info.id) {
-        return info.sizeOf(config);
-      }
-    }
-    return null;
-  }
+  WidgetSize? _currentSize(HomepageWidgetInfo info) => _sizeOnHomepage(provider, info);
 
   Future<void> _pick(BuildContext context, HomepageWidgetInfo info) async {
     final size = await showThemedDialog<WidgetSize>(
@@ -162,10 +292,7 @@ class _WidgetLibrary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final groups = <String?, List<HomepageWidgetInfo>>{};
-    for (final info in provider.catalog.values) {
-      groups.putIfAbsent(info.group, () => []).add(info);
-    }
+    final groups = _groupsOf(provider, hidden);
     final phone = SailStyleValues.phoneLayout(context);
 
     return Column(

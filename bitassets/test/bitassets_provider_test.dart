@@ -75,6 +75,23 @@ void main() {
     expect(rpc.listCalls, calls);
   });
 
+  test('a read of no auctions after a failed one ends the load', () async {
+    rpc.auctionsFault = Exception('timeout');
+    final provider = BitAssetsProvider();
+    addTearDown(provider.dispose);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(provider.auctionsError, isNotNull);
+    expect(provider.isLoadingAuctions, isTrue);
+
+    rpc.auctionsFault = null;
+    var notified = false;
+    provider.addListener(() => notified = true);
+    await provider.fetch();
+    expect(provider.auctionsError, isNull);
+    expect(provider.isLoadingAuctions, isFalse);
+    expect(notified, isTrue);
+  });
+
   test('saveHashNameMapping merges with persisted mappings', () async {
     final existingName = 'ExistingAsset';
     final existingHash = blake3Hex(utf8.encode(existingName));
@@ -274,6 +291,15 @@ class _AssetListBitAssetsRPC extends MockBitAssetsRPC {
   List<SidechainUTXO> utxos = [];
   String? utxoError;
   int listCalls = 0;
+  Object? auctionsFault;
+
+  @override
+  Future<List<DutchAuctionEntry>> dutchAuctions() async {
+    if (auctionsFault case final fault?) {
+      throw fault;
+    }
+    return [];
+  }
 
   @override
   Future<List<BitAssetEntry>> listBitAssets() async {

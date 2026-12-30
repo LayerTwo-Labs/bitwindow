@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:truthcoin/models/channel.dart';
 import 'package:truthcoin/pages/tabs/channels_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
@@ -112,8 +112,8 @@ void main() {
 
       expect(find.text('Open'), findsWidgets);
       expect(find.textContaining('15,000 sats'), findsWidgets);
-      expect(find.text('Propose trade'), findsOneWidget);
-      expect(find.text('Close together'), findsOneWidget);
+      expect(find.text('Propose Trade'), findsOneWidget);
+      expect(find.text('Close Together'), findsOneWidget);
     });
 
     testWidgets('no channel shows the way to open one', (tester) async {
@@ -122,7 +122,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No channel yet'), findsOneWidget);
-      expect(find.text('Open channel'), findsWidgets);
+      expect(find.text('Open Channel'), findsWidgets);
     });
 
     testWidgets('a load failure shows the error', (tester) async {
@@ -143,13 +143,13 @@ void main() {
       await tester.pumpSailPage(const ChannelsPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('Restored record'), findsOneWidget);
-      expect(find.text('Propose trade'), findsNothing);
+      expect(find.text('Restored Record'), findsOneWidget);
+      expect(find.text('Propose Trade'), findsNothing);
     });
 
     Future<void> tapAccept(WidgetTester tester) async {
-      await tester.ensureVisible(find.text('Accept and pay out now'));
-      await tester.tap(find.text('Accept and pay out now'));
+      await tester.ensureVisible(find.text('Accept and Pay Out Now'));
+      await tester.tap(find.text('Accept and Pay Out Now'));
       await spin(tester);
     }
 
@@ -218,12 +218,12 @@ void main() {
       await tester.pumpSailPage(const ChannelsPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('The other party broke the rules'), findsOneWidget);
-      expect(find.text('Accept and pay out now'), findsNothing);
+      expect(find.text('The Other Party Broke the Rules'), findsOneWidget);
+      expect(find.text('Accept and Pay Out Now'), findsNothing);
     });
 
     Future<void> fillOpening(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(SailButton, 'Open channel').first);
+      await tester.tap(find.widgetWithText(SailButton, 'Open Channel').first);
       await spin(tester);
       await tester.tap(find.text('Pick a live market'));
       await spin(tester);
@@ -236,7 +236,7 @@ void main() {
     }
 
     Finder openButton() =>
-        find.descendant(of: find.byType(OpenChannelDialog), matching: find.widgetWithText(SailButton, 'Open channel'));
+        find.descendant(of: find.byType(OpenChannelDialog), matching: find.widgetWithText(SailButton, 'Open Channel'));
 
     testWidgets('open shows the amounts and the fee, and back sends nothing', (tester) async {
       await tester.pumpSailPage(const ChannelsPage());
@@ -245,7 +245,7 @@ void main() {
 
       await tester.tap(openButton());
       await spin(tester);
-      expect(find.text('This wallet pays'), findsOneWidget);
+      expect(find.text('This Wallet Pays'), findsOneWidget);
       expect(find.text('15,000 sats'), findsWidgets);
       expect(find.text('1 sat per byte'), findsOneWidget);
 
@@ -284,22 +284,22 @@ void main() {
         }).encode(),
       );
       await tester.pumpAndSettle();
-      expect(find.text('They signed the opening'), findsOneWidget);
-      expect(find.text('This wallet pays'), findsOneWidget);
+      expect(find.text('They Signed the Opening'), findsOneWidget);
+      expect(find.text('This Wallet Pays'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Open the channel'));
-      await tester.tap(find.text('Open the channel'));
+      await tester.ensureVisible(find.text('Open the Channel'));
+      await tester.tap(find.text('Open the Channel'));
       await spin(tester);
       expect(find.text('Confirm open'), findsOneWidget);
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('They signed the opening'), findsOneWidget);
+      expect(find.text('They Signed the Opening'), findsOneWidget);
 
-      await tester.tap(find.text('Open the channel'));
+      await tester.tap(find.text('Open the Channel'));
       await spin(tester);
       await tester.tap(find.text('Confirm open'));
       await tester.pumpAndSettle();
-      expect(find.text('They signed the opening'), findsNothing);
+      expect(find.text('They Signed the Opening'), findsNothing);
       await tester.pump(const Duration(seconds: 10));
     });
 
@@ -315,16 +315,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('This pays more than the shares can ever be worth.'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Propose trade'));
-      await tester.tap(find.text('Propose trade'));
+      await tester.ensureVisible(find.text('Propose Trade'));
+      await tester.tap(find.text('Propose Trade'));
       await spin(tester);
-      expect(find.text('You then hold'), findsOneWidget);
+      expect(find.text('You Then Hold'), findsOneWidget);
       expect(find.text('300 sats'), findsOneWidget);
       expect(find.text('This pays more than the shares can ever be worth.'), findsNWidgets(2));
 
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Copy message'), findsNothing);
+      expect(find.text('Copy Message'), findsNothing);
     });
 
     testWidgets('a damaged paste shows the error', (tester) async {
@@ -418,7 +418,7 @@ void main() {
       );
 
       expect(model.inboxError, isNull);
-      expect(model.review!.title, 'They offer a trade');
+      expect(model.review!.title, 'They Offer a Trade');
       expect(model.review!.rows.map((row) => row.$2), containsAll(['+100 shares', '−300 sats']));
 
       await model.acceptMessage(tester.element(find.byType(SizedBox).first));
@@ -483,7 +483,7 @@ void main() {
           'lock_in': signedBy('tb1qthem', state(3, next)),
         }),
       );
-      expect(model.review!.title, 'They accepted your trade');
+      expect(model.review!.title, 'They Accepted Your Trade');
 
       await model.acceptMessage(tester.element(find.byType(SizedBox).first));
       expect(rpc.channelStored.length, 2);
@@ -502,7 +502,7 @@ void main() {
           'state': signedBy('tb1qthem', state(1, split(15000, 0, 0, 1000), type: 'Close')),
         }),
       );
-      expect(model.review!.action, 'Close and pay out');
+      expect(model.review!.action, 'Close and Pay Out');
 
       await model.acceptMessage(tester.element(find.byType(SizedBox).first));
       expect(rpc.lastChannelClose!['closer'], 'tb1qme');
@@ -596,7 +596,7 @@ void main() {
         }),
       );
       expect(model.inboxError, isNull);
-      expect(model.review!.action, 'Sign the opening');
+      expect(model.review!.action, 'Sign the Opening');
       model.dispose();
     });
 

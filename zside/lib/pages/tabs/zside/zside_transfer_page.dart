@@ -8,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
+import 'package:zside/pages/tabs/zside/modern_zside.dart';
 import 'package:zside/providers/transactions_provider.dart';
 import 'package:zside/providers/zside_provider.dart';
 import 'package:zside/widgets/containers/tabs/dashboard_tab_widgets.dart';
@@ -20,6 +21,9 @@ class ZSideTransferTabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!SailTheme.of(context).isClassic) {
+      return const ZSideView(lead: ZSideLead.transfer);
+    }
     return ViewModelBuilder.reactive(
       viewModelBuilder: () => ZSideTransferTabViewModel(),
       builder: ((context, model, child) {
@@ -33,11 +37,11 @@ class ZSideTransferTabPage extends StatelessWidget {
           menuItems: () => [
             SailMenuItem(
               onSelected: () => model.receiveTransparent(context),
-              child: SailText.primary12('Receive transparent coins'),
+              child: SailText.primary12('Receive Transparent Coins'),
             ),
             SailMenuItem(
               onSelected: () => model.copyTransparentAddress(context),
-              child: SailText.primary12('Copy address'),
+              child: SailText.primary12('Copy Address'),
             ),
           ],
         );
@@ -48,11 +52,11 @@ class ZSideTransferTabPage extends StatelessWidget {
           menuItems: () => [
             SailMenuItem(
               onSelected: () => model.receivePrivate(context),
-              child: SailText.primary12('Receive private coins'),
+              child: SailText.primary12('Receive Private Coins'),
             ),
             SailMenuItem(
               onSelected: () => model.copyPrivateAddress(context),
-              child: SailText.primary12('Copy address'),
+              child: SailText.primary12('Copy Address'),
             ),
           ],
         );
@@ -217,21 +221,31 @@ class ZSideTransferTabViewModel extends BaseViewModel {
     _transactionsProvider.addListener(notifyListeners);
   }
 
-  Future<void> sendPrivate(BuildContext context) async {
-    final privateBalance = satoshiToBTC(_zsideProvider.shieldedSats);
+  /// The most that a send of private coins can hold, in BTC.
+  double get maxPrivateSend => max(satoshiToBTC(_zsideProvider.shieldedSats) - _zsideProvider.sideFee, 0);
 
+  /// The most that a send of transparent coins can hold, in BTC.
+  double get maxTransparentSend => max(satoshiToBTC(_zsideProvider.transparentSats) - _zsideProvider.sideFee, 0);
+
+  Future<String> payPrivate(String address, double amount) async => _zsideProvider.rpc.sendShielded(
+    address,
+    btcToSatoshi(amount).toDouble(),
+    btcToSatoshi(await _zsideProvider.rpc.sideEstimateFee()).toDouble(),
+  );
+
+  Future<String> payTransparent(String address, double amount) async => _zsideProvider.rpc.sendTransparent(
+    address,
+    btcToSatoshi(amount).toDouble(),
+    btcToSatoshi(await _zsideProvider.rpc.sideEstimateFee()).toDouble(),
+  );
+
+  Future<void> sendPrivate(BuildContext context) async {
     await showThemedDialog(
       context: context,
       builder: (BuildContext context) {
         return SendOnSidechainAction(
-          maxAmount: max(privateBalance - _zsideProvider.sideFee, 0),
-          customSendAction: (address, amount) async {
-            return await _zsideProvider.rpc.sendShielded(
-              address,
-              btcToSatoshi(amount).toDouble(),
-              btcToSatoshi(await _zsideProvider.rpc.sideEstimateFee()).toDouble(),
-            );
-          },
+          maxAmount: maxPrivateSend,
+          customSendAction: payPrivate,
         );
       },
     );
@@ -244,7 +258,7 @@ class ZSideTransferTabViewModel extends BaseViewModel {
       context: context,
       builder: (BuildContext context) {
         return ReceiveAction(
-          customTitle: 'Receive private coins',
+          customTitle: 'Receive Private Coins',
           customReceiveAction: () => provider.rpc.getNewShieldedAddress(),
           initialAddress: provider.zsideAddress,
         );
@@ -253,20 +267,12 @@ class ZSideTransferTabViewModel extends BaseViewModel {
   }
 
   void sendTransparent(BuildContext context) async {
-    final transparentBalance = transparentUTXOs.fold(0.0, (sum, elem) => sum + elem.amount);
-
     await showThemedDialog(
       context: context,
       builder: (BuildContext context) {
         return SendOnSidechainAction(
-          maxAmount: max(transparentBalance - _zsideProvider.sideFee, 0),
-          customSendAction: (address, amount) async {
-            return await _zsideProvider.rpc.sendTransparent(
-              address,
-              btcToSatoshi(amount).toDouble(),
-              btcToSatoshi(await _zsideProvider.rpc.sideEstimateFee()).toDouble(),
-            );
-          },
+          maxAmount: maxTransparentSend,
+          customSendAction: payTransparent,
         );
       },
     );
@@ -286,7 +292,7 @@ class ZSideTransferTabViewModel extends BaseViewModel {
       }
       await errorDialog(
         context: context,
-        action: 'Copy address',
+        action: 'Copy Address',
         title: 'Could not get a transparent address',
         subtitle: error.toString(),
       );
@@ -346,7 +352,7 @@ class ZSideWidgetTitle extends StatelessWidget {
                 const SizedBox(width: SailStyleValues.padding08),
                 SailIconBoxButton(
                   icon: SailSVGAsset.iconCopy,
-                  tooltip: 'Copy address',
+                  tooltip: 'Copy Address',
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: model.zsideAddress));
                     if (!context.mounted) {
@@ -364,7 +370,7 @@ class ZSideWidgetTitle extends StatelessWidget {
           spacing: SailStyleValues.padding08,
           children: [
             SailButton(
-              label: 'Deposit coins',
+              label: 'Deposit Coins',
               variant: ButtonVariant.primary,
               onPressed: () async {
                 try {
@@ -376,7 +382,7 @@ class ZSideWidgetTitle extends StatelessWidget {
 
                   await errorDialog(
                     context: context,
-                    action: 'Deposit coins',
+                    action: 'Deposit Coins',
                     title: 'Could not move to deposit tab',
                     subtitle: err.toString(),
                   );

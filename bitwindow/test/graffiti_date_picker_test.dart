@@ -50,7 +50,7 @@ void main() {
 
   Future<void> pump(WidgetTester tester, {bool phone = false}) async {
     SailStyleValues.phoneLayoutOverride = phone;
-    await tester.pumpSailPage(const SizedBox(width: 1200, height: 700, child: GraffitiExplorerView()));
+    await tester.pumpClassicPage(const SizedBox(width: 1200, height: 700, child: GraffitiExplorerView()));
     await tester.pumpAndSettle();
   }
 

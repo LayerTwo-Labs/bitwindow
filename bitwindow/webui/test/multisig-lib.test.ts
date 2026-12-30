@@ -9,6 +9,7 @@ import {
   TxType,
 } from '@/gen/multisig/v1/multisig_pb';
 import { MultisigHistoryTxSchema, MultisigUtxoSchema } from '@/gen/multisiglounge/v1/multisiglounge_pb';
+import { formatDay } from '@/lib/format';
 import {
   applyChanges,
   canSign,
@@ -16,23 +17,24 @@ import {
   decodeIndexedGroup,
   draftStatus,
   groupIdFor,
+  groupLine,
   isDraft,
   isValidXpub,
   isWalletGeneratedPath,
   mergeHistory,
-  offersSign,
   parameterError,
   parseKeyFile,
   parsePsbtExport,
   psbtExport,
   recipientLines,
   recordSlots,
-  signatureProgress,
+  sortGroups,
   sortTransactions,
   spendableCoins,
-  statusTone,
   storePsbtInGroup,
   transactionIdFor,
+  txStatusText,
+  txWaits,
   uniqueKeyName,
   withStatus,
 } from '@/lib/multisig';
@@ -150,13 +152,6 @@ describe('multisig OP_RETURN', () => {
 });
 
 describe('multisig drafts', () => {
-  it('names and colors the status', () => {
-    expect(statusTone(TxStatus.NEEDS_SIGNATURES)).toBe('warning');
-    expect(statusTone(TxStatus.BROADCASTED)).toBe('info');
-    expect(statusTone(TxStatus.CONFIRMED)).toBe('success');
-    expect(statusTone(TxStatus.VOIDED)).toBe('error');
-  });
-
   it('records a signed PSBT and moves the status', () => {
     const tx = draft();
     const { slots, newlySigned } = recordSlots(tx, group, 'P1', new Set([xA]), new Date());
@@ -167,8 +162,6 @@ describe('multisig drafts', () => {
     ]);
     const recorded = create(MultisigTransactionSchema, { ...tx, keyPsbts: slots });
     expect(draftStatus(recorded, group)).toBe(TxStatus.AWAITING_SIGNED_PSBTS);
-    expect(signatureProgress(recorded, 2)).toBe('1/2');
-    expect(offersSign(recorded, group)).toBe(false);
     expect(canSign(tx, group)).toBe(true);
     const both = recordSlots(recorded, group, 'P2', new Set([xB]), new Date());
     expect(draftStatus(create(MultisigTransactionSchema, { ...tx, keyPsbts: both.slots }), group)).toBe(TxStatus.READY_TO_COMBINE);
@@ -201,7 +194,8 @@ describe('multisig drafts', () => {
   it('sorts drafts that need signatures first, then the newest', () => {
     const old = draft({ id: 'old', status: TxStatus.CONFIRMED, created: timestampFromDate(new Date(2026, 0, 1)) });
     const recent = draft({ id: 'new', status: TxStatus.BROADCASTED, created: timestampFromDate(new Date(2026, 11, 2)) });
-    expect(sortTransactions([old, recent, draft()]).map((t) => t.id)).toEqual(['T1', 'new', 'old']);
+    expect(sortTransactions([old, recent, draft()], 'date', false).map((t) => t.id)).toEqual(['T1', 'new', 'old']);
+    expect(sortTransactions([old, recent, draft()], 'date', true).map((t) => t.id)).toEqual(['T1', 'old', 'new']);
   });
 
   it('writes one Pays line per payee of a spend to many addresses', () => {
@@ -213,6 +207,41 @@ describe('multisig drafts', () => {
       ],
     });
     expect(recipientLines(many, String)[0]).toEqual(['Pays bcrt1qaa…aaaaaaaa', '1']);
+  });
+});
+
+describe('Modern multisig rows', () => {
+  it('writes the second line of a transaction row', () => {
+    expect(txStatusText(draft())).toBe('0 of 2 signatures');
+    expect(txStatusText(draft({ status: TxStatus.READY_FOR_BROADCAST }))).toBe('Ready to broadcast');
+    expect(txStatusText(draft({ status: TxStatus.CONFIRMED }))).toBe(`Confirmed · ${formatDay(new Date(2026, 11, 1))}`);
+    expect(txStatusText(draft({ type: TxType.DEPOSIT, status: TxStatus.CONFIRMED }))).toBe('Deposit · Confirmed');
+  });
+
+  it('waits only while not confirmed and not voided', () => {
+    expect([TxStatus.NEEDS_SIGNATURES, TxStatus.BROADCASTED, TxStatus.CONFIRMED, TxStatus.VOIDED].map(txWaits)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('writes the keys and coins of a group', () => {
+    expect(groupLine(2, 3, 4)).toBe('2 of 3 · 4 UTXOs');
+    expect(groupLine(3, 5, 1)).toBe('3 of 5 · 1 UTXO');
+  });
+
+  it('sorts groups by one column', () => {
+    const view = (name: string, balanceSats: bigint) => ({
+      group: create(MultisigGroupSchema, { ...group, name }),
+      balanceSats,
+      pendingSats: 0n,
+      utxos: 0,
+    });
+    const all = [view('B', 1n), view('A', 3n), view('C', 2n)];
+    expect(sortGroups(all, 'name', true).map((v) => v.group.name)).toEqual(['A', 'B', 'C']);
+    expect(sortGroups(all, 'balance', false).map((v) => v.group.name)).toEqual(['A', 'C', 'B']);
   });
 });
 

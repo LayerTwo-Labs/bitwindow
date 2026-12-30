@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/coinshift/v1"
 	svc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/coinshift/v1/coinshiftv1connect"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain"
@@ -16,11 +17,14 @@ var _ svc.CoinShiftServiceHandler = (*Handler)(nil)
 // Common methods delegate to the proxy field; CoinShift-specific methods are
 // implemented directly using the proxy's Client.
 type Handler struct {
-	proxy *sidechain.JSONRPCProxy
+	proxy     *sidechain.JSONRPCProxy
+	mainchain Mainchain
+	network   func() config.Network
 }
 
-func NewHandler(proxy *sidechain.JSONRPCProxy) *Handler {
-	return &Handler{proxy: proxy}
+// NewHandler answers the swaps from mainchain and the parent chain of network.
+func NewHandler(proxy *sidechain.JSONRPCProxy, mainchain Mainchain, network func() config.Network) *Handler {
+	return &Handler{proxy: proxy, mainchain: mainchain, network: network}
 }
 
 // WalletBalance reads the wallet balance in sats. Another service answers the

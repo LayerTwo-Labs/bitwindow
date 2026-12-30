@@ -86,7 +86,7 @@ void main() {
       find.descendant(of: find.byType(SailCardEditValues), matching: find.byType(EditableText)),
       note,
     );
-    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Save changes'));
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Save Changes'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }

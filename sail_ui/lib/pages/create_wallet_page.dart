@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -70,7 +71,11 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
   bool hasExistingWallet = false;
   bool _isGenerating = false;
   bool _awaitingBackend = false;
+  bool _restoring = false;
   bool _hasNavigatedInternally = false;
+
+  /// Modern sets the wallet type and the derivation on a step of their own.
+  bool _createStep = false;
   String? _error;
 
   void _clearErrorOnInput() {
@@ -124,6 +129,9 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return _buildModern(context);
+    }
     return Scaffold(
       backgroundColor: SailTheme.of(context).colors.background,
       appBar: AppBar(
@@ -160,6 +168,200 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
       ),
     );
   }
+
+  bool get _busy => _isGenerating || _awaitingBackend;
+
+  Future<void> _leave() async {
+    if (widget.onBack case final onBack?) {
+      onBack();
+    } else {
+      await context.router.maybePop();
+    }
+  }
+
+  bool get _onFirstScreen => widget.initialScreen == _currentScreen && !_hasNavigatedInternally;
+
+  Widget _buildModern(BuildContext context) {
+    final (step, Widget page) = switch (_currentScreen) {
+      WelcomeScreen.initial when _createStep => ('create', _modernCreate()),
+      WelcomeScreen.initial => ('start', _modernStart()),
+      WelcomeScreen.restore => ('restore', _modernRestore()),
+      WelcomeScreen.success => ('success', _modernSuccess(context)),
+    };
+    final held = _busy || _restoring;
+    return PopScope(
+      canPop: !held && (step == 'start' || step == 'success' || (step == 'restore' && _onFirstScreen)),
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !held) {
+          _modernBack();
+        }
+      },
+      child: KeyedSubtree(key: ValueKey(step), child: page),
+    );
+  }
+
+  void _modernBack() {
+    setState(() => _error = null);
+    if (_createStep) {
+      setState(() => _createStep = false);
+    } else {
+      _setScreen(WelcomeScreen.initial);
+    }
+  }
+
+  Widget _modernStart() => ModernStep(
+    title: hasExistingWallet ? 'Add a Wallet' : 'Set Up Your Wallet',
+    text: hasExistingWallet ? 'Runs alongside your existing wallets. Nothing you already have is touched.' : null,
+    onBack: hasExistingWallet || widget.onBack != null ? _leave : null,
+    children: [
+      ModernRow(
+        icon: SailSVGAsset.plus,
+        title: 'Create a Wallet',
+        subtitle: 'Generates a fresh 12-word seed phrase',
+        onTap: () async => setState(() => _createStep = true),
+      ),
+      ModernRow(
+        icon: SailSVGAsset.arrowDown,
+        title: 'Paste a Seed Phrase',
+        subtitle: '12 or 24 words',
+        onTap: () async => _setScreen(WelcomeScreen.restore),
+      ),
+      ?_modernBackupRow(),
+    ],
+  );
+
+  Widget? _modernBackupRow() => widget.additionalRestoreOptionsBuilder == null
+      ? null
+      : ModernRow(
+          icon: SailSVGAsset.wallet,
+          title: 'Restore from Backup',
+          subtitle: 'A local backup or a backup file',
+          onTap: _openBackups,
+        );
+
+  Future<void> _openBackups() async {
+    final restored = await showModernStep<bool>(context: context, builder: widget.additionalRestoreOptionsBuilder!);
+    if (restored == true && mounted) {
+      _handleContinue();
+    }
+  }
+
+  Widget _modernCreate() => ModernStep(
+    title: 'Create a Wallet',
+    text: _availableProviders.length > 1
+        ? 'Pick where ${widget.appName} reads chain data from. The seed phrase is the same either way.'
+        : 'Generates a fresh 12-word seed phrase',
+    onBack: () async => _modernBack(),
+    locked: _busy,
+    error: _error,
+    buttons: [
+      ModernButton(
+        'Create a New Wallet',
+        loading: _busy,
+        loadingLabel: _awaitingBackend ? 'Connecting to bitwindowd…' : 'Generating your wallet',
+        onPressed: _generate,
+      ),
+    ],
+    children: [..._modernProviders(), ..._modernDerivation()],
+  );
+
+  List<Widget> _modernProviders() {
+    final available = _availableProviders;
+    return [
+      if (available.length > 1)
+        for (final provider in InitialWalletProvider.values)
+          ModernChoiceRow(
+            icon: provider == InitialWalletProvider.electrum ? SailSVGAsset.iconGlobe : SailSVGAsset.bitcoin,
+            title: provider.label,
+            subtitle: provider == InitialWalletProvider.electrum
+                ? 'Chain data from a remote server'
+                : provider.description,
+            selected: _selectedProvider == provider,
+            onTap: available.contains(provider) ? () async => setState(() => _selectedProvider = provider) : null,
+          ),
+    ];
+  }
+
+  List<Widget> _modernDerivation() => [
+    const ModernGroupTitle('Advanced Derivation'),
+    const SizedBox(height: 8),
+    ModernFields(
+      children: [
+        ModernField(
+          controller: _accountController,
+          label: 'Account Index',
+          hint: '0',
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        ModernField(
+          controller: _derivationPathController,
+          label: 'Full Account Path',
+          hint: "m/84'/0'/0'",
+          detail: 'Overrides the account index.',
+        ),
+      ],
+    ),
+  ];
+
+  Widget _modernRestore() => ModernStep(
+    title: 'Paste Your Seed Phrase',
+    text: 'Restores your mainchain wallet and every sidechain wallet.',
+    onBack: _onFirstScreen ? _leave : () async => _modernBack(),
+    locked: _restoring,
+    error: _error,
+    buttons: [
+      ModernButton(
+        'Restore',
+        loading: _restoring,
+        loadingLabel: _awaitingBackend ? 'Connecting to bitwindowd…' : 'Restoring your wallet',
+        onPressed: _handleRestore,
+      ),
+    ],
+    children: [
+      if (widget.initialScreen == WelcomeScreen.restore) ?_modernBackupRow(),
+      ..._modernProviders(),
+      const SizedBox(height: 8),
+      ModernFields(
+        children: [
+          ModernField(
+            controller: _mnemonicController,
+            label: 'Seed Phrase',
+            hint: '12 or 24 words, separated by spaces',
+            lines: 3,
+          ),
+          ModernField(controller: _passphraseController, label: 'Passphrase', hint: 'Optional passphrase'),
+        ],
+      ),
+      if (widget.onRestoreFromFile != null) ...[
+        const SizedBox(height: 8),
+        ModernRow(
+          icon: SailSVGAsset.fileArrowUp,
+          title: 'Upload Wallet Backup',
+          subtitle: _selectedBackupFile?.uri.pathSegments.last ?? '.zip or .json',
+          trailing: _selectedBackupFile == null
+              ? null
+              : ModernFieldButton(
+                  icon: SailSVGAsset.x,
+                  tooltip: 'Remove the file',
+                  onTap: () async => setState(() => _selectedBackupFile = null),
+                ),
+          onTap: _pickBackupFile,
+        ),
+      ],
+      ..._modernDerivation(),
+    ],
+  );
+
+  Widget _modernSuccess(BuildContext context) => ModernStep(
+    title: 'Wallet Created',
+    done: true,
+    text: 'Your wallet was created successfully. You can now continue.',
+    buttons: [
+      widget.successActionsBuilder?.call(context, _handleContinue) ??
+          ModernButton('Continue', onPressed: () async => _handleContinue()),
+    ],
+  );
 
   Future<void> _awaitBackendReady() async {
     if (!GetIt.I.isRegistered<OrchestratorRPC>()) {
@@ -223,7 +425,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 BootTitle(
-                  title: hasExistingWallet ? 'Add a wallet' : 'Set up your wallet',
+                  title: hasExistingWallet ? 'Add a Wallet' : 'Set Up Your Wallet',
                   subtitle: hasExistingWallet
                       ? 'Runs alongside your existing wallets. Nothing you already have is touched.'
                       : 'Pick where ${widget.appName} reads chain data from. The seed phrase is the same either way.',
@@ -241,7 +443,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
                       Expanded(
                         child: _buildActionCard(
                           theme: theme,
-                          title: 'Paste a seed phrase',
+                          title: 'Paste a Seed Phrase',
                           subtitle: 'Import an existing 12 or 24-word mnemonic',
                           onPressed: (_isGenerating || _awaitingBackend)
                               ? null
@@ -330,10 +532,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
                   child: SailColumn(
                     spacing: 2,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SailText.primary15(provider.label, bold: true),
-                      SailText.secondary12(description),
-                    ],
+                    children: [SailText.primary15(provider.label, bold: true), SailText.secondary12(description)],
                   ),
                 ),
               ],
@@ -344,28 +543,26 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
     );
   }
 
+  Future<void> _generate() async {
+    setState(() => _isGenerating = true);
+    // Schedule the wallet generation to run after this frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleFastMode();
+    });
+  }
+
   Widget _buildGenerateButton(SailThemeData theme) {
-    final busy = _isGenerating || _awaitingBackend;
+    final busy = _busy;
     return MouseRegion(
       cursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: theme.colors.primary,
           borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
-          ],
+          boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
         ),
         child: TextButton(
-          onPressed: busy
-              ? null
-              : () {
-                  setState(() => _isGenerating = true);
-                  // Schedule the wallet generation to run after this frame
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    _handleFastMode();
-                  });
-                },
+          onPressed: busy ? null : _generate,
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             minimumSize: Size.zero,
@@ -383,7 +580,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
                           ? 'Connecting to bitwindowd…'
                           : _isGenerating
                           ? 'Generating your wallet'
-                          : 'Create a new wallet',
+                          : 'Create a New Wallet',
                       color: Colors.white,
                       bold: true,
                       textAlign: TextAlign.center,
@@ -456,7 +653,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
               children: [
                 const SizedBox(height: 32),
                 BootTitle(
-                  title: 'Paste your seed phrase',
+                  title: 'Paste Your Seed Phrase',
                   subtitle: 'Restores your mainchain wallet and every sidechain wallet from a seed phrase, local wallet backup, or backup file.',
                 ),
                 const SizedBox(height: 24),
@@ -545,7 +742,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SailText.secondary13('Advanced derivation'),
+            SailText.secondary13('Advanced Derivation'),
             const SizedBox(width: 6),
             SailText.secondary13('(optional)', color: theme.colors.textSecondary),
           ],
@@ -579,32 +776,31 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
     return Row(
       children: [
         Expanded(child: Divider(color: theme.colors.divider)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: SailText.secondary13('or'),
-        ),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SailText.secondary13('or')),
         Expanded(child: Divider(color: theme.colors.divider)),
       ],
     );
   }
 
+  Future<void> _pickBackupFile() async {
+    final result = await FilePicker.pickFile(
+      dialogTitle: 'Upload Wallet Backup',
+      type: FileType.custom,
+      allowedExtensions: ['zip', 'json'],
+    );
+    final pickedPath = result?.path;
+    if (pickedPath != null) {
+      setState(() {
+        _selectedBackupFile = File(pickedPath);
+        _error = null;
+      });
+    }
+  }
+
   Widget _buildFileRestoreField(SailThemeData theme) {
     final selected = _selectedBackupFile;
     return GestureDetector(
-      onTap: () async {
-        final result = await FilePicker.pickFile(
-          dialogTitle: 'Upload wallet backup',
-          type: FileType.custom,
-          allowedExtensions: ['zip', 'json'],
-        );
-        final pickedPath = result?.path;
-        if (pickedPath != null) {
-          setState(() {
-            _selectedBackupFile = File(pickedPath);
-            _error = null;
-          });
-        }
-      },
+      onTap: _pickBackupFile,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -617,7 +813,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
             const SizedBox(width: 12),
             Expanded(
               child: SailText.secondary13(
-                selected != null ? selected.uri.pathSegments.last : 'Upload wallet backup (.zip or .json)',
+                selected != null ? selected.uri.pathSegments.last : 'Upload Wallet Backup (.zip or .json)',
               ),
             ),
             if (selected != null)
@@ -653,11 +849,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
   /// always comes from the master flow — the backend generates it, or imports
   /// [customMnemonic] — so the user's backup is identical across providers.
   /// The provider only selects the wallet type and chain-data backend.
-  Future<void> _createForProvider({
-    required String name,
-    String? customMnemonic,
-    String? passphrase,
-  }) async {
+  Future<void> _createForProvider({required String name, String? customMnemonic, String? passphrase}) async {
     final account = _resolvedAccountIndex();
     final derivationPath = _derivationPathController.text.trim();
     switch (_selectedProvider) {
@@ -721,6 +913,20 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
   }
 
   Future<void> _handleRestore() async {
+    if (_restoring) {
+      return;
+    }
+    setState(() => _restoring = true);
+    try {
+      await _restore();
+    } finally {
+      if (mounted) {
+        setState(() => _restoring = false);
+      }
+    }
+  }
+
+  Future<void> _restore() async {
     if (mounted) {
       setState(() => _error = null);
     }
@@ -813,12 +1019,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
                 title: 'Wallet Created',
                 subtitle: 'Your wallet was created successfully. You can now continue.',
               ),
-              SailSVG.icon(
-                SailSVGAsset.iconSuccess,
-                width: 64,
-                height: 64,
-                color: theme.colors.success,
-              ),
+              SailSVG.icon(SailSVGAsset.iconSuccess, width: 64, height: 64, color: theme.colors.success),
               const Spacer(),
               if (widget.successActionsBuilder != null)
                 widget.successActionsBuilder!(context, _handleContinue)
@@ -843,10 +1044,7 @@ class _SailCreateWalletPageState extends State<SailCreateWalletPage> {
 }
 
 @visibleForTesting
-Future<void> awaitBackendReady(
-  ValueListenable<bool> ready, {
-  Duration timeout = const Duration(seconds: 60),
-}) async {
+Future<void> awaitBackendReady(ValueListenable<bool> ready, {Duration timeout = const Duration(seconds: 60)}) async {
   if (ready.value) {
     return;
   }

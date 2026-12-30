@@ -7,32 +7,35 @@ import {
   type SingleDeletionSchema,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, type WalletMetadata, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { type AppMode, appMode } from '@/lib/mode';
 
 export const settingsSections = [
-  { id: 'node-mode', label: 'Node mode' },
+  { id: 'node-mode', label: 'Node Mode' },
   { id: 'network', label: 'Network' },
-  { id: 'soft-forks', label: 'Soft forks' },
+  { id: 'soft-forks', label: 'Soft Forks' },
   { id: 'wallet', label: 'Wallet' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'advanced', label: 'Advanced' },
   { id: 'reset', label: 'Reset' },
+  { id: 'about', label: 'About' },
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
 
-export const settingsSubtitle = 'Manage your BitWindow settings';
+/** The node runs on the server in public mode, so the user cannot change it. */
+const publicSections: ReadonlySet<SettingsSectionId> = new Set(['soft-forks', 'wallet', 'appearance', 'about']);
 
-export function sectionFromQuery(value: string | null): SettingsSectionId | null {
-  return settingsSections.find((s) => s.id === value)?.id ?? null;
+/** The settings sections that exist in mode. */
+export function sectionsInMode(mode: AppMode = appMode): readonly (typeof settingsSections)[number][] {
+  return mode === 'node' ? settingsSections : settingsSections.filter((s) => publicSections.has(s.id));
+}
+
+export function sectionFromQuery(value: string | null, mode: AppMode = appMode): SettingsSectionId | null {
+  return sectionsInMode(mode).find((s) => s.id === value)?.id ?? null;
 }
 
 export function settingsPath(section: SettingsSectionId): string {
   return `/settings?section=${section}`;
-}
-
-/** The settings page that switches to the catalog network id. */
-export function networkSwapPath(id: string): string {
-  return `${settingsPath('network')}&page=network&to=${encodeURIComponent(id)}`;
 }
 
 export function nodeModeDescription(remoteEnforcerAvailable: boolean): string {
@@ -42,18 +45,18 @@ export function nodeModeDescription(remoteEnforcerAvailable: boolean): string {
 }
 
 export const lightModeStopsCore =
-  'Your active wallet is served by Bitcoin Core, which light mode stops. Switch to an electrum wallet first.';
+  'Your active wallet is served by Bitcoin Core, which light mode stops. Switch to an Electrum wallet first.';
 
 /** The title and text of the dialog that confirms a node mode switch. */
 export function nodeModeConfirm(toFull: boolean, remoteEnforcerAvailable: boolean): { title: string; text: string } {
   if (toFull) {
     return {
-      title: 'Switch to full mode',
+      title: 'Switch to Full Node',
       text: 'BitWindow downloads Bitcoin Core and the enforcer, then syncs the chain. That takes hours and hundreds of gigabytes. You can leave this page while it runs.',
     };
   }
   return {
-    title: 'Switch to light mode',
+    title: 'Switch to Light Mode',
     text: remoteEnforcerAvailable
       ? 'BitWindow stops Bitcoin Core and the local enforcer. Local sidechains use the remote enforcer. Your Bitcoin wallet uses Electrum. Your chain data stays on disk.'
       : 'BitWindow stops Bitcoin Core and the local enforcer. Your Bitcoin wallet uses Electrum. Your chain data stays on disk.',
@@ -270,7 +273,7 @@ export function resetRequest(choice: ResetChoice): MessageInitShape<typeof Singl
 }
 
 export type DeleteStatus = 'pending' | 'success' | 'error';
-export type DeleteItem = { path: string; isWallet: boolean; status: DeleteStatus; error?: string };
+export type DeleteItem = { path: string; isDirectory: boolean; isWallet: boolean; status: DeleteStatus; error?: string };
 
 export function resetTitle(complete: boolean, errorCount: number): string {
   if (!complete) {
@@ -293,7 +296,7 @@ export function resetStatusText(items: DeleteItem[], deleting: boolean, complete
 }
 
 export function resetButtonLabel(items: DeleteItem[]): string {
-  return `${items.some((i) => i.isWallet) ? 'Reset' : 'Delete'} ${items.length} items`;
+  return `${items.some((i) => i.isWallet) ? 'Reset' : 'Delete'} ${items.length} Items`;
 }
 
 export function deleteBlockedReason(wallets: WalletMetadata[], wallet: WalletMetadata): string | null {
@@ -306,26 +309,4 @@ export function deleteBlockedReason(wallets: WalletMetadata[], wallet: WalletMet
 export function deleteWalletSubtitle(name: string, amount: string | null): string {
   const leaves = 'The wallet leaves this computer. Its backup is the only way back.';
   return amount === null ? leaves : `${name} holds ${amount}. ${leaves}`;
-}
-
-/** The CSS background of a wallet avatar of size px, from the gradient the app saved. Null when it has none. */
-export function walletAvatarBackground(gradientJson: string, size: number): string | null {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(gradientJson);
-  } catch {
-    return null;
-  }
-  const g = (raw ?? {}) as Partial<Record<'colors' | 'stops' | 'center_x' | 'center_y' | 'radius', unknown>>;
-  if (!Array.isArray(g.colors) || g.colors.length === 0 || !g.colors.every((c) => typeof c === 'string')) {
-    return null;
-  }
-  const stops = Array.isArray(g.stops) ? g.stops : [];
-  const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback);
-  const at = `${((num(g.center_x, 0) + 1) / 2) * 100}% ${((num(g.center_y, 0) + 1) / 2) * 100}%`;
-  const parts = (g.colors as string[]).map((c, i) => {
-    const color = `#${c.replace('#', '')}`;
-    return typeof stops[i] === 'number' ? `${color} ${(stops[i] as number) * 100}%` : color;
-  });
-  return `radial-gradient(circle ${num(g.radius, 1) * size}px at ${at}, ${parts.join(', ')})`;
 }

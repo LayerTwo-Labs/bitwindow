@@ -59,7 +59,7 @@ async function receiveAddress(page: Page, session: Session): Promise<string> {
   return (await res.json()).address;
 }
 
-/** Sends the dialog with a wrong password, then with the right one. */
+/** Sends the panel and waits for it to close. */
 async function submit(dialog: Locator, button: string) {
   await dialog.getByRole('button', { name: button }).click();
   await expect(dialog).toBeHidden();
@@ -72,7 +72,7 @@ async function openBook(page: Page) {
 
 async function noOverflow(page: Page) {
   const wide = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('main *, [role=dialog] *'))
+    Array.from(document.querySelectorAll('main *'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.right > window.innerWidth + 1 && !el.closest('[role=table]');
@@ -82,8 +82,7 @@ async function noOverflow(page: Page) {
   expect(wide).toEqual([]);
 }
 
-test('the address book adds, finds, edits and deletes an entry', async ({ page }, info) => {
-  const phone = info.project.name !== 'desktop';
+test('the address book adds, edits and deletes an entry', async ({ page }, info) => {
   const session = await signIn(page);
   const tag = `${info.project.name.replace(/\s/g, '')}${Date.now()}`;
   const label = `E2E ${tag} with a label that is long enough to need a cut on a phone screen`;
@@ -92,38 +91,31 @@ test('the address book adds, finds, edits and deletes an entry', async ({ page }
   try {
     await openBook(page);
     await page.getByRole('button', { name: 'Add Address' }).click();
-    const create = page.getByRole('dialog', { name: 'New Sending Address' });
+    const create = page.getByRole('region', { name: 'New Sending Address' });
     await create.getByLabel('Address', { exact: true }).fill(address);
     await create.getByLabel('Label', { exact: true }).fill(label);
     await submit(create, 'Create');
 
-    const row = page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: label });
+    const row = page.getByRole('listitem').filter({ hasText: label });
     await expect(row).toBeVisible();
     expect((await entries(page, session)).find((e) => e.address === address)?.label).toBe(label);
     await noOverflow(page);
 
-    await page.getByLabel('Search addresses').fill(tag.toUpperCase());
-    await expect(page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: 'E2E' })).toHaveCount(1);
-    await page.getByLabel('Search addresses').fill('no-entry-has-this-text');
-    await expect(page.getByText('No address matches')).toBeVisible();
-    await page.getByLabel('Search addresses').fill(address.slice(-12));
-    await expect(row).toBeVisible();
-
-    await row.getByRole('button', { name: 'Row menu' }).click();
-    await page.getByRole('menuitem', { name: 'Edit Label' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit Label' });
+    await row.click();
+    await page.getByRole('region', { name: label }).getByRole('button', { name: 'Edit Label' }).click();
+    const edit = page.getByRole('region', { name: 'Edit Label' });
     await edit.getByLabel('Label', { exact: true }).fill(`${label} 2`);
     await submit(edit, 'Update');
-    await expect(page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: `${label} 2` })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: `${label} 2` })).toBeVisible();
     expect((await entries(page, session)).find((e) => e.address === address)?.label).toBe(`${label} 2`);
 
-    await row.getByRole('button', { name: 'Row menu' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    const remove = page.getByRole('dialog', { name: 'Delete Address' });
+    await page.getByRole('listitem').filter({ hasText: `${label} 2` }).click();
+    await page.getByRole('region', { name: `${label} 2` }).getByRole('button', { name: 'Delete' }).click();
+    const remove = page.getByRole('region', { name: 'Delete Address' });
     await expect(remove.getByText(`Are you sure you want to delete "${label} 2"?`)).toBeVisible();
     await noOverflow(page);
     await submit(remove, 'Delete');
-    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('listitem').filter({ hasText: label })).toHaveCount(0);
     expect((await entries(page, session)).some((e) => e.address === address)).toBe(false);
   } finally {
     await deleteEntries(page, session, (e) => e.address === address);
@@ -136,15 +128,17 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
   const label = `Pay ${info.project.name} ${Date.now()}`;
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   try {
-    await openTab(page, 'Wallet');
-    await expect(page).toHaveURL(/\/wallet$/);
-    await page.getByRole('link', { name: 'Send', exact: true }).click();
+    await openTab(page, 'Home');
+    await page.getByRole('main').getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page).toHaveURL(/\/send$/);
-    await page.getByLabel('Address 1').fill(address);
-    await page.getByRole('button', { name: 'Address book' }).click();
-    await page.getByRole('menuitem', { name: 'Save to address book' }).click();
-    const save = page.getByRole('dialog', { name: 'Save to Address Book' });
-    await expect(save.getByLabel('Address', { exact: true })).toHaveValue(address);
+    const send = page.getByRole('region', { name: 'Send' });
+    await send.getByLabel('To', { exact: true }).fill(address);
+    await send.getByLabel('Amount', { exact: true }).click();
+    await send.getByRole('button', { name: /^To/ }).click();
+    const recipient = page.getByRole('region', { name: 'Recipient' });
+    await recipient.getByRole('button', { name: 'Save to Address Book' }).click();
+    const save = page.getByRole('region', { name: 'Save to Address Book' });
+    await expect(save.getByText(address)).toBeVisible();
     await save.getByLabel('Label', { exact: true }).fill(label);
     await submit(save, 'Save');
     await expect
@@ -154,21 +148,18 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
       )
       .toBe(label);
 
-    await page.getByRole('button', { name: 'Address book' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Save to address book' })).toBeDisabled();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    await page.getByLabel('Address 1').fill('');
-    await page.getByRole('button', { name: 'Address book' }).click();
-    await page.getByRole('menuitem', { name: 'Pick from address book' }).click();
-    await page.getByRole('menu', { name: 'Address Book' }).getByRole('menuitem', { name: label }).click();
-    await expect(page.getByLabel('Address 1')).toHaveValue(address);
+    await expect(recipient.getByRole('button', { name: 'Save to Address Book' })).toHaveCount(0);
+    await recipient.getByLabel('To', { exact: true }).fill('');
+    await recipient.getByRole('button', { name: 'Pick from Address Book' }).click();
+    await page.getByRole('region', { name: 'Address Book' }).getByRole('button').filter({ hasText: label }).click();
+    await expect(recipient.getByLabel('To', { exact: true })).toHaveValue(address);
+    await recipient.getByRole('button', { name: 'Done' }).click();
 
-    await page.getByLabel('Amount 1').fill('0.001');
-    const createTx = page.getByRole('button', { name: 'Create Transaction' });
-    await expect(createTx).toBeEnabled();
-    await createTx.click();
-    await expect(page.getByText(/^Sent\. TXID/)).toBeVisible();
+    await send.getByLabel('Amount', { exact: true }).fill('0.001');
+    const sendButton = send.getByRole('button', { name: 'Send', exact: true });
+    await expect(sendButton).toBeEnabled();
+    await sendButton.click();
+    await expect(page.getByText(/^Sent .+ to/)).toBeVisible();
   } finally {
     await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   }
@@ -181,16 +172,17 @@ test('Receive gives a wallet address a label in the book', async ({ page }, info
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_RECEIVE');
   try {
     await page.goto('/receive');
-    const row = page.getByRole('row').filter({ has: page.locator(`[title="${address}"]`) });
-    await row.getByRole('button', { name: 'Address menu' }).click();
-    await page.getByRole('menuitem', { name: /^(Add|Update) Label$/ }).click();
-    const dialog = page.getByRole('dialog', { name: /^(Add|Edit) Label$/ });
-    await dialog.getByLabel('Label', { exact: true }).fill(label);
-    await submit(dialog, 'Save');
-    await expect(row).toContainText(label);
-    expect(
-      (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label,
-    ).toBe(label);
+    await page.getByRole('region', { name: 'Receive' }).getByRole('button', { name: /^Addresses/ }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByPlaceholder('Search address or label').fill(address);
+    await page.getByRole('list', { name: 'Addresses' }).getByRole('listitem').first().click();
+    const panel = page.getByRole('region', { name: 'Receive Address' });
+    await panel.getByLabel('Label', { exact: true }).fill(label);
+    await panel.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('list', { name: 'Addresses' })).toContainText(label);
+    await expect
+      .poll(async () => (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label)
+      .toBe(label);
 
     await openBook(page);
     await page.getByRole('tab', { name: 'Receive' }).click();

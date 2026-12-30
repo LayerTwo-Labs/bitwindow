@@ -4,12 +4,12 @@
 //   PHONE_QA_ROLE=back   (iOS, same install): unlock, see the Android payment, send to Android.
 // See phone_regtest/README.md.
 import 'package:bitwindow/main.dart' as app;
+import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:integration_test/integration_test.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
 
 import 'phone_regtest/regtest.dart';
 import 'phone_regtest/ui.dart';
@@ -54,12 +54,12 @@ Future<void> _newWallet(PhoneUi ui) async {
   await ui.waitFor(find.text('All binaries connected'), timeout: const Duration(minutes: 4));
   ui.watchLayoutErrors();
   await ui.tap(ui.topmost(find.text('No wallet')));
-  await ui.tapText('Generate wallet');
+  await ui.tapText('Generate Wallet');
   await ui.waitFor(find.text('Continue'));
   await ui.settle(const Duration(seconds: 3));
   await ui.tapText('Continue');
-  await ui.tapText('Skip and create wallet');
-  await ui.tapText('Create without backup');
+  await ui.tapText('Skip and Create Wallet');
+  await ui.tapText('Create Without Backup');
   await ui.waitFor(find.text('wallet1'), timeout: const Duration(minutes: 2));
 }
 
@@ -101,13 +101,13 @@ Future<void> _first(WidgetTester tester, PhoneUi ui, RegtestControl regtest) asy
   ui.step('note');
   await ui.longPressUntil(find.text('Confirmed'), find.text('Add Note'));
   await ui.tapText('Add Note');
-  await ui.waitFor(find.text('Save changes'));
+  await ui.waitFor(find.text('Save Changes'));
   await tester.enterText(
     find.descendant(of: find.byType(SailCardEditValues), matching: find.byType(EditableText)),
     'rent for October',
   );
   await ui.settle();
-  await ui.tapText('Save changes');
+  await ui.tapText('Save Changes');
   await ui.settle(const Duration(seconds: 2));
   final note = GetIt.I<TransactionProvider>().walletTransactions.map((t) => t.note);
   expect(note, contains('rent for October'));
@@ -137,7 +137,7 @@ Future<void> _first(WidgetTester tester, PhoneUi ui, RegtestControl regtest) asy
   ui.step('check');
   await ui.tapText('Checks');
   await ui.tap(find.textContaining(RegExp(r'^Create (New|Your First) Check$')));
-  await ui.waitFor(find.text('How much should the check be for?'));
+  await ui.waitFor(find.text('How Much Should the Check Be For?'));
   await ui.enter(find.text('0.00000000'), '0.3');
   await ui.tapText('Create');
   await ui.waitFor(find.text('Fund with Wallet'), timeout: const Duration(minutes: 1));

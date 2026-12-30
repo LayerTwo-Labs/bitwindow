@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flipBytes, hashRows, hexError, hexToBin, hmacRows, inputError } from '@/lib/hash-calculator';
 import { hmacSha256, hmacSha512, ripemd160, sha512 } from '@/lib/hashes';
-import { toHex } from '@/lib/sha256';
+import { toHex } from '@/lib/wallet/bytes';
 
 const text = (s: string) => new TextEncoder().encode(s);
 const value = (rows: { label: string; value: string | null }[], label: string) => rows.find((r) => r.label === label)?.value;

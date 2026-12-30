@@ -9,6 +9,14 @@ import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as path;
 import 'package:sail_ui/sail_ui.dart';
 
+/// How to use the key of [MultisigKeyModal].
+const String multisigKeyInstructions =
+    '1. Give your key a meaningful name above\n'
+    '2. Share this information with other multisig participants\n'
+    '3. Use the derivation path when creating the multisig wallet\n'
+    '4. Each participant needs their own unique key and path\n'
+    '5. Keep your private keys secure - never share them!';
+
 class MultisigKeyModal extends StatelessWidget {
   const MultisigKeyModal({super.key});
 
@@ -56,7 +64,7 @@ class MultisigKeyModal extends StatelessWidget {
                       ),
                     ),
                     SailTextField(
-                      label: 'Extended Public Key (xpub)',
+                      label: 'Extended Public Key (xPub)',
                       hintText: 'Extended public key',
                       controller: TextEditingController(text: viewModel.keyInfo!['xpub']),
                       readOnly: true,
@@ -103,14 +111,7 @@ class MultisigKeyModal extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           SailText.primary13('Instructions:', color: theme.colors.info),
-                          SailText.secondary12(
-                            '1. Give your key a meaningful name above\n'
-                            '2. Share this information with other multisig participants\n'
-                            '3. Use the derivation path when creating the multisig wallet\n'
-                            '4. Each participant needs their own unique key and path\n'
-                            '5. Keep your private keys secure - never share them!',
-                            color: theme.colors.info,
-                          ),
+                          SailText.secondary12(multisigKeyInstructions, color: theme.colors.info),
                         ],
                       ),
                     ),
@@ -122,7 +123,11 @@ class MultisigKeyModal extends StatelessWidget {
                       if (viewModel.keyInfo != null)
                         SailButton(
                           label: 'Save Key',
-                          onPressed: () async => viewModel.saveKey(context),
+                          onPressed: () async {
+                            if (await viewModel.saveKey(context) && context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
                           variant: ButtonVariant.primary,
                         )
                       else
@@ -215,16 +220,17 @@ class MultisigKeyModalViewModel extends BaseViewModel {
     await MultisigStorage.addSoloKey(soloKeyData);
   }
 
-  Future<void> saveKey(BuildContext context) async {
+  /// Stores the key, and writes it to a file that the user selects. False when no file holds it.
+  Future<bool> saveKey(BuildContext context) async {
     if (keyInfo == null) {
-      return;
+      return false;
     }
 
     final keyName = keyNameController.text.trim();
     if (keyName.isEmpty) {
       saveError = 'Please enter a key name';
       notifyListeners();
-      return;
+      return false;
     }
 
     saveError = null;
@@ -240,11 +246,12 @@ class MultisigKeyModalViewModel extends BaseViewModel {
           variant: SailToastVariant.success,
           duration: const Duration(seconds: 3),
         );
-        Navigator.of(context).pop();
       }
+      return savedFilePath != null;
     } catch (e) {
       saveError = 'Failed to save key: $e';
       notifyListeners();
+      return false;
     }
   }
 

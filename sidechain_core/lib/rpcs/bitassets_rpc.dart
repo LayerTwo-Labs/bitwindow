@@ -152,8 +152,8 @@ abstract class BitAssetsRPC extends SidechainRPC {
     required String asset1,
   });
 
-  /// Get the current price for the specified pair
-  Future<Map<String, dynamic>?> getAmmPrice({
+  /// The amount of [quote] for one [base] in their pool. Null without a pool.
+  Future<double?> getAmmPrice({
     required String base,
     required String quote,
   });
@@ -679,7 +679,7 @@ class BitAssetsLive extends BitAssetsRPC {
   }
 
   @override
-  Future<Map<String, dynamic>?> getAmmPrice({
+  Future<double?> getAmmPrice({
     required String base,
     required String quote,
   }) async {
@@ -689,10 +689,7 @@ class BitAssetsLive extends BitAssetsRPC {
         quote: quote,
       ),
     );
-    if (resp.priceJson.isEmpty) {
-      return null;
-    }
-    return jsonDecode(resp.priceJson) as Map<String, dynamic>;
+    return ammPriceFromJson(resp.priceJson);
   }
 
   // Dutch Auction Methods
@@ -1142,7 +1139,18 @@ class BitAssetsUTXO extends SidechainUTXO {
   }) : super(
          address: output['address'] as String,
          valueSats: _extractValueSats(output['content'] as Map<String, dynamic>),
+         withdrawal: withdrawalContent(output['content'] as Map<String, dynamic>) != null,
+         kind: _kind(output['content'] as Map<String, dynamic>),
        );
+
+  @override
+  int get lockedSats => lockedContentSats(output['content'] as Map<String, dynamic>);
+
+  /// A reservation and the receipt of an auction hold no value.
+  static UtxoKind _kind(Map<String, dynamic> content) =>
+      content.containsKey('BitAssetReservation') || content.containsKey('DutchAuctionReceipt')
+      ? UtxoKind.unknown
+      : UtxoKind.value;
 
   static int _extractValueSats(Map<String, dynamic> content) {
     final sats = content['BitcoinSats'];
@@ -1238,3 +1246,12 @@ Map<String, int> bitAssetAmounts(Iterable<SidechainUTXO> utxos) {
 /// The hashes of the BitAssets that the control coins own.
 Set<String> controlledBitAssets(Iterable<SidechainUTXO> utxos) =>
     utxos.whereType<BitAssetsUTXO>().map((utxo) => utxo.bitAssetControlHash).nonNulls.toSet();
+
+/// The price that get_amm_price returns: null, or a fraction as `{"Rational": ["Plus", [numer, denom]]}`.
+double? ammPriceFromJson(String json) {
+  if (json.isEmpty) return null;
+  final price = jsonDecode(json);
+  if (price == null) return null;
+  final ratio = ((price as Map<String, dynamic>)['Rational'] as List<dynamic>)[1] as List<dynamic>;
+  return (ratio[0] as num) / (ratio[1] as num);
+}

@@ -6,22 +6,20 @@ import {
   activityCsvHeader,
   activityCsvRows,
   activityGroup,
+  activityTime,
   activityTitle,
   bundleOutpointIds,
   csvTime,
-  filterActivity,
+  eventTime,
   groupActivity,
   mergeActivity,
-  moveSteps,
   outpointId,
   paidWithdrawals,
   type SidechainHistory,
-  shortMiddle,
   unpaidWithdrawals,
   type Withdrawal,
   withdrawalFacts,
 } from '@/lib/activity';
-import { shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
 
 const consensus = `${'00'.repeat(31)}ff`;
@@ -61,7 +59,7 @@ const withdrawal = (over: Partial<Withdrawal> = {}): Withdrawal => ({
 });
 
 function thunder(over: Partial<SidechainHistory> = {}): SidechainHistory {
-  return { key: 'thunder', name: 'Thunder', slot: 9, transactions: [], withdrawals: [], live: true, ...over };
+  return { key: 'thunder', name: 'Thunder', slot: 9, transactions: [], withdrawals: [], live: true, ownAddresses: null, ...over };
 }
 
 const chainName = (slot: number) => `Sidechain ${slot}`;
@@ -184,6 +182,18 @@ describe('mergeActivity', () => {
     expect(activityTitle(item)).toBe('Deposit to Thunder');
   });
 
+  it('does not wait for a credit of a deposit to another wallet', () => {
+    const merged = (depositAddress: string) =>
+      mergeActivity({
+        bitcoin: [l1({ depositSlot: 9, netSats: -2_000n, feeSats: 100n, depositAddress })],
+        sidechains: [thunder({ ownAddresses: new Set(['ownAddr']) })],
+        ownAddresses: null,
+        chainName,
+      })[0];
+    expect(merged('s9_ownAddr_322ddf')).toMatchObject({ status: 'Waits for Thunder', pending: true });
+    expect(merged('s9_foreignAddr_322ddf')).toMatchObject({ status: 'Confirmed', pending: false });
+  });
+
   it('confirms a credited deposit', () => {
     const tx = l1({ depositSlot: 9, netSats: -2_000n, feeSats: 100n });
     const credit = { txid: tx.txid, amountSats: 1_800n, feeSats: 0n, confirmations: 4, time: null };
@@ -194,6 +204,23 @@ describe('mergeActivity', () => {
       chainName,
     });
     expect(item).toMatchObject({ status: 'Confirmed', statusDetail: '4 blocks', pending: false, amountSats: 1_800n });
+  });
+
+  it('confirms a deposit that the sidechain lists in the other byte order', () => {
+    const txid = 'b06237a0016a0967cd242e4473db424f754df0384505eb96978d1f1de4d331dc';
+    const tx = l1({ txid, depositSlot: 9, netSats: -100_000_200n, feeSats: 200n, confirmations: 2 });
+    const merged = (credits: { txid: string }[]) =>
+      mergeActivity({
+        bitcoin: [tx],
+        sidechains: [
+          thunder({ transactions: credits.map((c) => ({ ...c, amountSats: 100_000_000n, feeSats: 0n, confirmations: 1, time: null })) }),
+        ],
+        ownAddresses: null,
+        chainName,
+      })[0];
+    expect(merged([])).toMatchObject({ status: 'Waits for Thunder', pending: true });
+    const internal = txid.match(/../g)?.reverse().join('') ?? '';
+    expect(merged([{ txid: internal }])).toMatchObject({ status: 'Confirmed', pending: false });
   });
 
   it('names a deposit to a sidechain that does not run by its slot', () => {
@@ -219,12 +246,6 @@ describe('mergeActivity', () => {
     });
     expect(item).toMatchObject({ kind: 'withdrawal', status: 'In bundle', statusDetail: '3 / 5 votes', toAccount: null });
     expect(activityTitle(item)).toBe('Withdrawal');
-    expect(moveSteps(item).map((s) => [s.title, s.state])).toEqual([
-      ['Requested on Thunder', 'current'],
-      [`In bundle ${shortId(m6id)}`, 'done'],
-      ['Votes: 3 of 5', 'current'],
-      ['Paid out to bc1other', 'next'],
-    ]);
   });
 
   it('matches a paid bundle with the payout to the wallet', () => {
@@ -289,19 +310,6 @@ describe('groups, filters and CSV', () => {
     expect(lines.map((l) => l.heading ?? l.item?.id)).toEqual(['Pending', 'wait', 'Today', 'new', 'Yesterday', 'old']);
   });
 
-  it('filters by slot, kind, period and text', () => {
-    const items = [
-      item('a', at(17)),
-      item('b', new Date(2026, 9, 1), { kind: 'withdrawal', slot: 2, note: 'rent', toAccount: null }),
-    ];
-    const base = { slot: null, kind: null, period: 'all' as const, query: '', now };
-    expect(filterActivity(items, base).map((i) => i.id)).toEqual(['a', 'b']);
-    expect(filterActivity(items, { ...base, slot: 2 }).map((i) => i.id)).toEqual(['b']);
-    expect(filterActivity(items, { ...base, kind: 'deposit' }).map((i) => i.id)).toEqual(['a']);
-    expect(filterActivity(items, { ...base, period: '7d' }).map((i) => i.id)).toEqual(['a']);
-    expect(filterActivity(items, { ...base, query: 'RENT' }).map((i) => i.id)).toEqual(['b']);
-  });
-
   it('writes one CSV row per item', () => {
     expect(activityCsvHeader).toHaveLength(9);
     expect(csvTime(new Date(2026, 0, 2, 3, 4, 5))).toBe('2026-01-02 03:04:05');
@@ -310,9 +318,23 @@ describe('groups, filters and CSV', () => {
       ['2026-12-17 10:00:00', 'Withdrawal', 'Bitcoin', 'Paid out', 'w', 's9_x', '-100', '1', ''],
     ]);
   });
+});
 
-  it('shortens a long address in the middle', () => {
-    expect(shortMiddle('short')).toBe('short');
-    expect(shortMiddle('bc1qxyzxyzxyzxyzxyzxyz1234')).toBe('bc1qxyzxyz…1234');
+describe('row times', () => {
+  const now = new Date(2026, 11, 28, 15, 0);
+
+  it('gives the age in the first hour, then the clock, then the day', () => {
+    expect(eventTime(new Date(2026, 11, 28, 14, 59, 30), now)).toBe('30 seconds ago');
+    expect(eventTime(new Date(2026, 11, 28, 14, 56), now)).toBe('4 minutes ago');
+    expect(eventTime(new Date(2026, 11, 28, 12, 18), now)).toBe('12:18');
+    expect(eventTime(new Date(2026, 11, 27, 12, 18), now)).toBe('Yesterday');
+    expect(eventTime(new Date(2026, 11, 9, 12, 18), now)).toBe('9 December');
+    expect(eventTime(new Date(2025, 11, 9, 12, 18), now)).toBe('9 December 2025');
+  });
+
+  it('gives the clock of yesterday in a row of activity', () => {
+    expect(activityTime(new Date(2026, 11, 27, 11, 20), now)).toBe('11:20');
+    expect(activityTime(new Date(2026, 10, 2, 11, 20), now)).toBe('2 November');
+    expect(activityTime(new Date(2025, 10, 2, 11, 20), now)).toBe('2 November 2025');
   });
 });

@@ -10,7 +10,7 @@ import 'package:sail_ui/sail_ui.dart';
 /// Asks the user to place a picture inside a round window, and returns the
 /// cropped PNG. Returns null when the user backs out.
 Future<Uint8List?> showPlacePictureDialog(BuildContext context, File source) {
-  return showThemedDialog<Uint8List>(
+  return showModernStep<Uint8List>(
     context: context,
     builder: (context) => _PlacePictureDialog(source: source),
   );
@@ -25,6 +25,9 @@ const double _pictureSmallestSide = 120;
 /// Height the card header, the help line, the buttons and the gaps take
 /// around the window.
 const double _pictureChrome = 260;
+
+/// The same height in the Modern step.
+const double _pictureStepChrome = 380;
 
 /// Keeps the picture over the whole window. A drag past this leaves empty
 /// space in the saved picture.
@@ -41,9 +44,9 @@ double zoomFactorAfter(double factor, double scrollDelta) {
 }
 
 /// The side the window takes in a window of [size].
-double pictureSideFor(Size size) {
+double pictureSideFor(Size size, {double chrome = _pictureChrome}) {
   final byWidth = size.width - 96;
-  final byHeight = size.height - _pictureChrome;
+  final byHeight = size.height - chrome;
   final side = byWidth < byHeight ? byWidth : byHeight;
   return side.clamp(_pictureSmallestSide, _pictureLargestSide);
 }
@@ -144,7 +147,10 @@ class _PlacePictureDialogState extends State<_PlacePictureDialog> {
     setState(() => _offset = clampPictureOffset(_offset + delta, _scaledSize, _side));
   }
 
-  double get _side => pictureSideFor(MediaQuery.sizeOf(context));
+  double get _side => pictureSideFor(
+    MediaQuery.sizeOf(context),
+    chrome: context.sailTheme.isClassic ? _pictureChrome : _pictureStepChrome,
+  );
 
   Future<void> _use() async {
     final boundary = _viewport.currentContext?.findRenderObject() as RenderRepaintBoundary?;
@@ -166,49 +172,25 @@ class _PlacePictureDialogState extends State<_PlacePictureDialog> {
     // the offset back inside its new bounds.
     _offset = clampPictureOffset(_offset, _scaledSize, side);
 
+    if (!context.sailTheme.isClassic) {
+      return ModernStep(
+        title: 'Place the Picture',
+        text: _error ?? 'Drag the picture. Scroll to zoom.',
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Use the Picture', onPressed: _source == null ? null : _use)],
+        children: [Center(child: _window(side))],
+      );
+    }
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 480),
       child: SailCard(
-        title: 'Place the picture',
+        title: 'Place the Picture',
         child: SailColumn(
           mainAxisSize: MainAxisSize.min,
           spacing: SailStyleValues.padding16,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Listener(
-              onPointerSignal: (event) {
-                if (event is PointerScrollEvent) {
-                  _zoom(event.scrollDelta.dy);
-                }
-              },
-              child: GestureDetector(
-                onPanUpdate: (details) => _drag(details.delta),
-                child: ClipOval(
-                  child: RepaintBoundary(
-                    key: _viewport,
-                    child: SizedBox(
-                      width: side,
-                      height: side,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          maxWidth: double.infinity,
-                          maxHeight: double.infinity,
-                          child: Transform.translate(
-                            offset: _offset,
-                            child: Transform.scale(
-                              scale: _scale,
-                              child: _source == null
-                                  ? const SizedBox.shrink()
-                                  : RawImage(image: _source, width: _source!.width.toDouble()),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _window(side),
             SailText.secondary13(_error ?? 'Drag the picture. Scroll to zoom.'),
             SailRow(
               spacing: SailStyleValues.padding08,
@@ -219,7 +201,7 @@ class _PlacePictureDialogState extends State<_PlacePictureDialog> {
                   onPressed: () async => Navigator.of(context).pop(),
                 ),
                 SailButton(
-                  label: 'Use the picture',
+                  label: 'Use the Picture',
                   // A click before the decode lands would write an empty
                   // picture, which reads as a real one.
                   disabled: _source == null,
@@ -232,4 +214,39 @@ class _PlacePictureDialogState extends State<_PlacePictureDialog> {
       ),
     );
   }
+
+  Widget _window(double side) => Listener(
+    onPointerSignal: (event) {
+      if (event is PointerScrollEvent) {
+        _zoom(event.scrollDelta.dy);
+      }
+    },
+    child: GestureDetector(
+      onPanUpdate: (details) => _drag(details.delta),
+      child: ClipOval(
+        child: RepaintBoundary(
+          key: _viewport,
+          child: SizedBox(
+            width: side,
+            height: side,
+            child: ClipRect(
+              child: OverflowBox(
+                maxWidth: double.infinity,
+                maxHeight: double.infinity,
+                child: Transform.translate(
+                  offset: _offset,
+                  child: Transform.scale(
+                    scale: _scale,
+                    child: _source == null
+                        ? const SizedBox.shrink()
+                        : RawImage(image: _source, width: _source!.width.toDouble()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

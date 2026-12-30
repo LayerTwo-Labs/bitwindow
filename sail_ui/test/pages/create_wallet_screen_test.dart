@@ -72,8 +72,8 @@ void main() {
     await _pumpPage(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Create a new wallet'), findsOneWidget);
-    expect(find.text('Paste a seed phrase'), findsOneWidget);
+    expect(find.text('Create a New Wallet'), findsOneWidget);
+    expect(find.text('Paste a Seed Phrase'), findsOneWidget);
   });
 
   // The paste button is the only way to reach the seed field, and the restore
@@ -81,11 +81,11 @@ void main() {
   testWidgets('paste opens a restore screen that lays out', (tester) async {
     await _pumpPage(tester);
 
-    await tester.tap(find.text('Paste a seed phrase'));
+    await tester.tap(find.text('Paste a Seed Phrase'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Paste your seed phrase'), findsOneWidget);
+    expect(find.text('Paste Your Seed Phrase'), findsOneWidget);
     expect(
       find.widgetWithText(TextField, 'Paste your seed phrase — 12 or 24 words, separated by spaces'),
       findsOneWidget,
@@ -98,7 +98,7 @@ void main() {
     GetIt.I.unregister<WalletWriterProvider>();
     GetIt.I.registerSingleton<WalletWriterProvider>(writer);
     await _pumpPage(tester);
-    await tester.tap(find.text('Paste a seed phrase'));
+    await tester.tap(find.text('Paste a Seed Phrase'));
     await tester.pumpAndSettle();
 
     const pasted = 'abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon  about\n';
@@ -119,7 +119,7 @@ void main() {
     GetIt.I.unregister<WalletWriterProvider>();
     GetIt.I.registerSingleton<WalletWriterProvider>(writer);
     await _pumpPage(tester);
-    await tester.tap(find.text('Paste a seed phrase'));
+    await tester.tap(find.text('Paste a Seed Phrase'));
     await tester.pumpAndSettle();
 
     final pasted = List.filled(18, 'abandon').join(' ');
@@ -139,7 +139,7 @@ void main() {
     GetIt.I.unregister<WalletWriterProvider>();
     GetIt.I.registerSingleton<WalletWriterProvider>(writer);
     await _pumpPage(tester);
-    await tester.tap(find.text('Paste a seed phrase'));
+    await tester.tap(find.text('Paste a Seed Phrase'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -157,7 +157,7 @@ void main() {
   // disabled there, which made a typed value unclearable and every restore fail.
   testWidgets('the passphrase field stays usable on electrum', (tester) async {
     await _pumpPage(tester);
-    await tester.tap(find.text('Paste a seed phrase'));
+    await tester.tap(find.text('Paste a Seed Phrase'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'Optional passphrase'), 'hunter2');
@@ -173,10 +173,10 @@ void main() {
     await _pumpPage(tester);
 
     final generate = tester.getSize(
-      find.ancestor(of: find.text('Create a new wallet'), matching: find.byType(TextButton)),
+      find.ancestor(of: find.text('Create a New Wallet'), matching: find.byType(TextButton)),
     );
     final paste = tester.getSize(
-      find.ancestor(of: find.text('Paste a seed phrase'), matching: find.byType(TextButton)),
+      find.ancestor(of: find.text('Paste a Seed Phrase'), matching: find.byType(TextButton)),
     );
     expect(generate.height, paste.height);
   });
@@ -190,6 +190,6 @@ void main() {
     await _pumpPage(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Create a new wallet'), findsOneWidget);
+    expect(find.text('Create a New Wallet'), findsOneWidget);
   });
 }

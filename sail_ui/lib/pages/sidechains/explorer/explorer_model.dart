@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 
 /// How often the overview refreshes. A sidechain block arrives with a
 /// mainchain block, so this only has to beat a reader's patience.

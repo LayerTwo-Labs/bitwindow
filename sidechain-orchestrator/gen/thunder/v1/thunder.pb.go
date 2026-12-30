@@ -2164,7 +2164,11 @@ type SidechainWalletTransaction struct {
 	Confirmed   bool   `protobuf:"varint,6,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
 	// The first output this wallet owns. A row the wallet only spends from
 	// carries zero, because it owns no output there.
-	Vout          uint32 `protobuf:"varint,7,opt,name=vout,proto3" json:"vout,omitempty"`
+	Vout uint32 `protobuf:"varint,7,opt,name=vout,proto3" json:"vout,omitempty"`
+	// True for a mainchain deposit, whose txid is a mainchain txid.
+	IsDeposit bool `protobuf:"varint,8,opt,name=is_deposit,json=isDeposit,proto3" json:"is_deposit,omitempty"`
+	// True when the wallet sends coins to the mainchain.
+	IsWithdrawal  bool `protobuf:"varint,9,opt,name=is_withdrawal,json=isWithdrawal,proto3" json:"is_withdrawal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2246,6 +2250,20 @@ func (x *SidechainWalletTransaction) GetVout() uint32 {
 		return x.Vout
 	}
 	return 0
+}
+
+func (x *SidechainWalletTransaction) GetIsDeposit() bool {
+	if x != nil {
+		return x.IsDeposit
+	}
+	return false
+}
+
+func (x *SidechainWalletTransaction) GetIsWithdrawal() bool {
+	if x != nil {
+		return x.IsWithdrawal
+	}
+	return false
 }
 
 var File_thunder_v1_thunder_proto protoreflect.FileDescriptor
@@ -2360,7 +2378,7 @@ const file_thunder_v1_thunder_proto_rawDesc = "" +
 	"\x1eListWalletTransactionsResponse\x12J\n" +
 	"\ftransactions\x18\x01 \x03(\v2&.thunder.v1.SidechainWalletTransactionR\ftransactions\x12\x1d\n" +
 	"\n" +
-	"tip_height\x18\x02 \x01(\rR\ttipHeight\"\xde\x01\n" +
+	"tip_height\x18\x02 \x01(\rR\ttipHeight\"\xa2\x02\n" +
 	"\x1aSidechainWalletTransaction\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x1d\n" +
 	"\n" +
@@ -2370,7 +2388,10 @@ const file_thunder_v1_thunder_proto_rawDesc = "" +
 	"\n" +
 	"block_time\x18\x05 \x01(\x03R\tblockTime\x12\x1c\n" +
 	"\tconfirmed\x18\x06 \x01(\bR\tconfirmed\x12\x12\n" +
-	"\x04vout\x18\a \x01(\rR\x04vout2\xf2\x11\n" +
+	"\x04vout\x18\a \x01(\rR\x04vout\x12\x1d\n" +
+	"\n" +
+	"is_deposit\x18\b \x01(\bR\tisDeposit\x12#\n" +
+	"\ris_withdrawal\x18\t \x01(\bR\fisWithdrawal2\xf2\x11\n" +
 	"\x0eThunderService\x12K\n" +
 	"\n" +
 	"GetBalance\x12\x1d.thunder.v1.GetBalanceRequest\x1a\x1e.thunder.v1.GetBalanceResponse\x12T\n" +

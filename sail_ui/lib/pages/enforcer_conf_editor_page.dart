@@ -12,9 +12,94 @@ class EnforcerConfEditorPage extends StatelessWidget {
     return ViewModelBuilder<EnforcerConfigEditorViewModel>.reactive(
       viewModelBuilder: () => EnforcerConfigEditorViewModel(),
       onViewModelReady: (viewModel) => viewModel.loadConfig(),
-      builder: (context, viewModel, child) => _EnforcerConfEditorPageContent(viewModel: viewModel),
+      builder: (context, viewModel, child) => context.sailTheme.isClassic
+          ? _EnforcerConfEditorPageContent(viewModel: viewModel)
+          : _ModernEnforcerConf(viewModel: viewModel),
     );
   }
+}
+
+const _cliHint =
+    'The Enforcer does not read from a config file. These settings are converted to CLI arguments when the Enforcer starts. '
+    'Restart the Enforcer after saving for changes to take effect.';
+const _syncWarning = 'Node RPC settings are out of sync with Bitcoin Core config.';
+
+Future<void> _syncNodeRpc(EnforcerConfigEditorViewModel viewModel) async {
+  await GetIt.I.get<EnforcerConfProvider>().syncNodeRpcFromBitcoinConf();
+  await viewModel.loadConfig();
+}
+
+/// The command that the saved config gives, with the password masked.
+String _cliPreview() {
+  final network = GetIt.I.get<BitcoinConfProvider>().network;
+  final args = [
+    for (final arg in GetIt.I.get<EnforcerConfProvider>().getCliArgs(network))
+      arg.startsWith('--node-rpc-pass=') ? '--node-rpc-pass=****' : arg,
+  ];
+  return args.isEmpty ? '(no args)' : 'bip300301-enforcer ${args.join(' ')}';
+}
+
+class _ModernEnforcerConf extends StatelessWidget {
+  final EnforcerConfigEditorViewModel viewModel;
+
+  const _ModernEnforcerConf({required this.viewModel});
+
+  ModernConfOption _option(EnforcerConfigOption option) {
+    final value = viewModel.workingConfig!.getSetting(option.key);
+    final defaultValue = option.inputType == EnforcerConfigInputType.url
+        ? GetIt.I.get<EnforcerConfProvider>().defaultEsploraUrl
+        : option.defaultValue;
+    return ModernConfOption(
+      name: option.key,
+      category: option.category,
+      label: option.description,
+      help: option.tooltip,
+      useful: option.isUseful,
+      input: switch (option.inputType) {
+        EnforcerConfigInputType.boolean => ModernConfInput.toggle,
+        EnforcerConfigInputType.select => ModernConfInput.select,
+        EnforcerConfigInputType.number => ModernConfInput.number,
+        _ => ModernConfInput.text,
+      },
+      hint: defaultValue != null ? 'Default: $defaultValue' : 'Enter ${option.description.toLowerCase()}',
+      options: option.selectOptions ?? const [],
+      value: option.inputType == EnforcerConfigInputType.select ? value ?? option.defaultValue?.toString() : value,
+      yes: 'true',
+      no: 'false',
+      onChanged: (value) => viewModel.updateSetting(option.key, value),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ModernConfEditor(
+    title: 'Enforcer Conf Configurator',
+    editorHint: 'Edit your Enforcer configuration here...',
+    options: viewModel.workingConfig == null
+        ? null
+        : [for (final option in EnforcerConfigOptions.editableOptions) _option(option)],
+    loading: viewModel.isLoading,
+    error: viewModel.errorMessage,
+    onRetry: viewModel.loadConfig,
+    original: viewModel.originalConfig == null ? null : viewModel.originalConfigText,
+    working: viewModel.workingConfigText,
+    changed: viewModel.hasUnsavedChanges,
+    onEdit: viewModel.updateFromRawText,
+    presets: {
+      for (final preset in EnforcerConfigPreset.values)
+        if (preset != EnforcerConfigPreset.custom)
+          EnforcerConfigPresets.getPresetName(preset): () => viewModel.applyPreset(preset),
+    },
+    preset: viewModel.currentPreset == EnforcerConfigPreset.custom
+        ? null
+        : EnforcerConfigPresets.getPresetName(viewModel.currentPreset),
+    onReset: viewModel.resetChanges,
+    onSave: viewModel.saveConfig,
+    note: _cliHint,
+    warning: GetIt.I.get<EnforcerConfProvider>().nodeRpcDiffers
+        ? (text: _syncWarning, action: 'Sync from Bitcoin Core', onTap: () => _syncNodeRpc(viewModel))
+        : null,
+    cliPreview: _cliPreview(),
+  );
 }
 
 class _EnforcerConfEditorPageContent extends StatelessWidget {
@@ -27,7 +112,7 @@ class _EnforcerConfEditorPageContent extends StatelessWidget {
     final theme = SailTheme.of(context);
 
     return SailPage(
-      widgetTitle: SailText.secondary12('Back to settings'),
+      widgetTitle: SailText.secondary12('Back to Settings'),
       body: QtPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,8 +174,7 @@ class _EnforcerConfEditorPageContent extends StatelessWidget {
                   const SailSpacing(SailStyleValues.padding08),
                   Expanded(
                     child: SailText.secondary12(
-                      'The Enforcer does not read from a config file. These settings are converted to CLI arguments when the Enforcer starts. '
-                      'Restart the Enforcer after saving for changes to take effect.',
+                      _cliHint,
                       color: theme.colors.info,
                     ),
                   ),
@@ -227,7 +311,7 @@ class _NodeRpcSyncWarning extends StatelessWidget {
           const SailSpacing(SailStyleValues.padding08),
           Expanded(
             child: SailText.secondary12(
-              'Node RPC settings are out of sync with Bitcoin Core config.',
+              _syncWarning,
               color: theme.colors.orange,
             ),
           ),
@@ -235,10 +319,7 @@ class _NodeRpcSyncWarning extends StatelessWidget {
           SailButton(
             label: 'Sync from Bitcoin Core',
             variant: ButtonVariant.secondary,
-            onPressed: () async {
-              await enforcerConfProvider.syncNodeRpcFromBitcoinConf();
-              await viewModel.loadConfig();
-            },
+            onPressed: () => _syncNodeRpc(viewModel),
           ),
         ],
       ),
@@ -252,21 +333,6 @@ class _CliPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final confProvider = GetIt.I.get<BitcoinConfProvider>();
-    final enforcerConfProvider = GetIt.I.get<EnforcerConfProvider>();
-
-    // Get CLI args from provider (includes node-rpc-* synced from Bitcoin conf)
-    // Note: This shows the saved config args, not the working config preview
-    final cliArgs = enforcerConfProvider.getCliArgs(confProvider.network);
-
-    // Mask the password for display
-    final displayArgs = cliArgs.map((arg) {
-      if (arg.startsWith('--node-rpc-pass=')) {
-        return '--node-rpc-pass=****';
-      }
-      return arg;
-    }).toList();
-
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -280,7 +346,7 @@ class _CliPreview extends StatelessWidget {
           const SailSpacing(SailStyleValues.padding08),
           Expanded(
             child: SelectableText(
-              displayArgs.isEmpty ? '(no args)' : 'bip300301-enforcer ${displayArgs.join(' ')}',
+              _cliPreview(),
               style: TextStyle(
                 fontFamily: SailFonts.mono,
                 fontSize: 12,

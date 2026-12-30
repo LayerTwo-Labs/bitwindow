@@ -36,7 +36,7 @@ void main() {
     await tester.tap(find.text('Rename').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Rename wallet'), findsNothing, reason: 'the dialog closes on rename');
+    expect(find.text('Rename Wallet'), findsNothing, reason: 'the dialog closes on rename');
   });
 
   testWidgets('an empty name cannot be submitted', (tester) async {
@@ -47,7 +47,7 @@ void main() {
     await tester.tap(find.text('Rename').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Rename wallet'), findsOneWidget, reason: 'a blank name must not close it');
+    expect(find.text('Rename Wallet'), findsOneWidget, reason: 'a blank name must not close it');
   });
 
   testWidgets('cancel keeps the wallet name', (tester) async {
@@ -56,6 +56,6 @@ void main() {
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Rename wallet'), findsNothing);
+    expect(find.text('Rename Wallet'), findsNothing);
   });
 }

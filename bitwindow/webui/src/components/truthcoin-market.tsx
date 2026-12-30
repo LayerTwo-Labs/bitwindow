@@ -1,43 +1,53 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
-import { WarningAlert } from '@/components/explorer-parts';
+import { type ReactNode, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
-import { Select } from '@/components/settings-ui';
+import { Fields, Select } from '@/components/modern/field';
+import { ListCard, MenuButton, Panel, ToolPage } from '@/components/modern/page';
+import {
+  BigValue,
+  Button,
+  Card,
+  CardError,
+  ChoiceRow,
+  Empty,
+  FormError,
+  GroupTitle,
+  Link,
+  Note,
+  PillTabs,
+  Row,
+  SkeletonRows,
+  ValueRow,
+} from '@/components/modern/parts';
+import { Choices, CountField, GreyText, MessageCard, noValue, TradeConfirm } from '@/components/modern/trade';
+import { useNotifyTx } from '@/components/notifications';
 import { PriceChart } from '@/components/truthcoin-chart';
-import {
-  BackLink,
-  ConfirmDialog,
-  ListMessage,
-  MarketAvatar,
-  negative,
-  positive,
-  Segments,
-  SentNote,
-  StatusPill,
-} from '@/components/truthcoin-parts';
-import { Button, Card, DetailGroup, DetailLine, DotsMenu, FieldLabel, InlineError, RowMenu, StatusCell, TextInput } from '@/components/ui';
-import { formatCoin, formatSubunits, shortAddress, shortId } from '@/lib/format';
+import { marketScale, useTruthcoinOpen } from '@/components/truthcoin-parts';
+import { copyText, cx } from '@/components/ui';
+import { formatClock, formatDay, shortAddress, shortId } from '@/lib/format';
 import { useNow } from '@/lib/network-queries';
+import { usePhone } from '@/lib/phone';
+import { useNetwork } from '@/lib/queries';
 import {
+  type AddressPosition,
   averagePrice,
   buyLimitSats,
   dayChangePoints,
   defaultOutcome,
   formatChance,
   formatChange,
+  formatCount,
   formatScaleValue,
-  formatVolume,
   type Market,
   marketQuestions,
   matchingOutcomes,
   type Outcome,
-  parseCount,
-  pickedOutcome,
   type PricePoint,
   type PriceRange,
+  parseCount,
+  pickedOutcome,
   pnlText,
   priceRanges,
   priceSteps,
@@ -47,7 +57,6 @@ import {
   stateNames,
   tradeMinerFeeSats,
   tradingFeePercent,
-  truthcoinPath,
   yesFirst,
 } from '@/lib/truthcoin';
 import {
@@ -62,26 +71,37 @@ import {
   useTruthcoinTip,
   useWalletAddresses,
 } from '@/lib/truthcoin-queries';
+import { useMoney } from '@/lib/unit';
 
-const sats = (value: number) => formatSubunits(value, 'sats');
+/** The way a trade panel trades. */
+export type TradeMode = 'buy' | 'sell';
 
 type Selection = { index: number | null; picks: (number | null)[] };
 
-/** One market: its prices, chart, rules, your position and the trade panel. */
-export function MarketDetail({ marketId, initialOutcome }: { marketId: string; initialOutcome: number | null }) {
-  const queryClient = useQueryClient();
-  const market = useMarket(marketId);
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+type MarketPanel = 'trade' | 'liquidity' | null;
 
-  if (market.isPending) {
-    return <ListMessage message="Market loads" />;
+/** The price of one share, such as "0.63 sats". */
+function useSharePrice(): (price: number) => string {
+  const subunit = useNetwork().ticker.subunit;
+  return (price) => `${price.toFixed(2)} ${subunit}`;
+}
+
+/** A share price as a chance, or as the scale value it stands for in a scaled market. */
+function priceText(market: Market, outcome: Outcome | null, price: number): string {
+  const scale = marketScale(market);
+  const coordinate = outcome?.coordinates[0];
+  if (!scale || coordinate === undefined) {
+    return formatChance(price);
   }
-  if (!market.data) {
-    return (
-      <ListMessage message={market.error ? errorText(market.error) : 'Market not found'} action="Try again" onAction={refresh} />
-    );
-  }
-  return <MarketPage key={market.data.marketId} market={market.data} initialOutcome={initialOutcome} onRefresh={refresh} />;
+  const value = scaleValue(scale, coordinate === 1 ? price : 1 - price);
+  return value === null ? formatChance(price) : formatScaleValue(value);
+}
+
+const afterTradeLabel = (market: Market) => (marketScale(market) ? 'Expected After Trade' : 'Chance After Trade');
+
+function txidOf(json: string): string | null {
+  const txid = (JSON.parse(json) as { txid?: unknown }).txid;
+  return typeof txid === 'string' ? txid : null;
 }
 
 function initialSelection(market: Market, initialOutcome: number | null): Selection {
@@ -94,9 +114,44 @@ function initialSelection(market: Market, initialOutcome: number | null): Select
   return { index: (initial ?? defaultOutcome(outcomes))?.index ?? null, picks: [] };
 }
 
+/** The page of one market: its price, outcomes, positions and rules, with the trade panel beside it. */
+export function MarketDetail({ marketId, initialOutcome }: { marketId: string; initialOutcome: number | null }) {
+  const queryClient = useQueryClient();
+  const market = useMarket(marketId);
+  const openPage = useTruthcoinOpen();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+  if (market.isPending) {
+    return (
+      <ToolPage title="Market" onBack={() => openPage('markets')}>
+        <Card>
+          <SkeletonRows label="Market loads" />
+        </Card>
+      </ToolPage>
+    );
+  }
+  if (!market.data) {
+    return (
+      <ToolPage title="Market" onBack={() => openPage('markets')}>
+        <MessageCard
+          text={market.error ? errorText(market.error) : 'Market not found'}
+          error
+          action="Try Again"
+          onAction={refresh}
+        />
+      </ToolPage>
+    );
+  }
+  return <MarketPage key={market.data.marketId} market={market.data} initialOutcome={initialOutcome} onRefresh={refresh} />;
+}
+
 function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; initialOutcome: number | null; onRefresh: () => void }) {
+  const phone = usePhone();
+  const openPage = useTruthcoinOpen();
+  const { coin } = useMoney();
   const [selection, setSelection] = useState<Selection>(() => initialSelection(market, initialOutcome));
-  const [liquidityOpen, setLiquidityOpen] = useState(false);
+  const [panel, setPanel] = useState<MarketPanel>(() => (!phone || initialOutcome !== null ? 'trade' : null));
+  const [mode, setMode] = useState<TradeMode>('buy');
+  const [seller, setSeller] = useState<string | null>(null);
   const addresses = useWalletAddresses();
   const outcomes = sortedOutcomes(market);
   const questions = marketQuestions(market);
@@ -108,309 +163,181 @@ function MarketPage({ market, initialOutcome, onRefresh }: { market: Market; ini
     setSelection({ index: pickedOutcome(outcomes, picks)?.index ?? null, picks });
   };
   const canAddLiquidity = market.state === 'trading' && (addresses.data ?? []).includes(market.marketMaker);
+  const matching = matchingOutcomes(outcomes, selection.picks);
+  const shown = matching.length === 2 && questions.length === 0 ? yesFirst(matching) : matching;
+  const hidden = outcomes.length - shown.length;
+  const sellPosition = (holder: AddressPosition) => {
+    const outcome = outcomes.find((o) => o.index === holder.position.outcomeIndex);
+    if (outcome) {
+      select(outcome);
+      setSeller(holder.address);
+      setMode('sell');
+      setPanel('trade');
+    }
+  };
 
-  const content = (
-    <>
-      <div className="flex items-center">
-        <BackLink href={truthcoinPath('markets')} label="Markets" />
-        <div className="ml-auto">
-          <DotsMenu
-            label="Market menu"
-            items={[
-              { label: 'Refresh', onSelect: onRefresh },
-              ...(canAddLiquidity ? [{ label: 'Add liquidity', onSelect: () => setLiquidityOpen(true) }] : []),
-            ]}
-          />
-        </div>
-      </div>
-      <Card className="flex items-start gap-4 p-4">
-        <MarketAvatar title={market.title} size={48} />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="text-[20px] leading-6 font-semibold break-words">{market.title}</h1>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-ink-2">
-            <StatusPill label={stateNames[market.state]} tone={market.state === 'trading' ? 'success' : 'neutral'} />
-            <span>{`${formatVolume(market.totalVolumeSats)} volume`}</span>
-            <span>{`${outcomes.length} outcomes`}</span>
-            {market.tags.map((tag) => (
-              <span key={tag} className="rounded-small bg-chip px-1.5 py-0.5 text-ink">
-                {tag}
-              </span>
-            ))}
-          </div>
-        </div>
-      </Card>
-      {questions.length > 0 && (
-        <PickOutcomeCard
-          market={market}
-          picks={selection.picks}
-          onPick={setPick}
-          onClear={() => setSelection({ index: null, picks: questions.map(() => null) })}
+  const side =
+    panel === 'trade' ? (
+      <TradePanel
+        market={market}
+        selected={selected}
+        picks={selection.picks}
+        onSelect={select}
+        mode={mode}
+        onMode={setMode}
+        seller={seller}
+        onSeller={setSeller}
+        onClose={() => setPanel(null)}
+      />
+    ) : panel === 'liquidity' ? (
+      <LiquidityPanel market={market} onClose={() => setPanel(null)} />
+    ) : undefined;
+
+  return (
+    <ToolPage
+      title={market.title}
+      titleLines={3}
+      onBack={() => openPage('markets')}
+      actions={
+        <MenuButton
+          icon="menu"
+          label="More Actions"
+          items={[
+            { label: 'Refresh', onSelect: onRefresh },
+            { label: 'Trade', onSelect: () => setPanel('trade') },
+            ...(canAddLiquidity ? [{ label: 'Add Liquidity', onSelect: () => setPanel('liquidity') }] : []),
+          ]}
         />
-      )}
+      }
+      panel={side}
+    >
       <PriceCard market={market} selected={selected} />
-      {(outcomes.length !== 2 || questions.length > 0) && (
-        <OutcomePricesCard market={market} picks={selection.picks} selected={selected} onSelect={select} />
+      {questions.length > 0 && (
+        <Card title="Pick Your Outcome" trailing={<Link label="Clear" onClick={() => setSelection({ index: null, picks: questions.map(() => null) })} />}>
+          <Fields>
+            {questions.map((question, i) => (
+              <Select
+                key={question.name}
+                label={question.name}
+                options={[{ value: -1, label: 'Any Answer' }, ...question.options.map((option, answer) => ({ value: answer, label: option }))]}
+                selected={selection.picks[i] ?? -1}
+                onChange={(answer) => setPick(i, answer === -1 ? null : answer)}
+              />
+            ))}
+            <p className="text-[14px] text-ink-2">{`${matching.length} of ${outcomes.length} outcomes match`}</p>
+          </Fields>
+        </Card>
       )}
-      <MarketTabs market={market} addresses={addresses.data} addressError={addresses.error} />
-    </>
-  );
-  const panel = (
-    <>
-      <TradePanel market={market} selected={selected} picks={selection.picks} onSelect={select} addresses={addresses.data ?? []} />
-      <Card className="flex flex-col gap-3 p-4">
-        <h2 className="text-[15px] font-semibold">About this market</h2>
-        <DetailGroup>
-          <DetailLine label="Volume" value={sats(market.totalVolumeSats)} />
-          <DetailLine label="Liquidity" value={formatCoin(market.liquiditySats)} />
-          <DetailLine label="Trading fee" value={tradingFeePercent(market.tradingFee)} />
-          {market.marketMaker && <DetailLine label="Creator" value={shortAddress(market.marketMaker, 8, 4)} title={market.marketMaker} />}
-          <DetailLine label="Market id" value={shortId(market.marketId, 6)} title={market.marketId} />
-        </DetailGroup>
-      </Card>
-    </>
-  );
-  return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">{content}</div>
-      <div className="flex w-full shrink-0 flex-col gap-3 lg:w-[360px]">{panel}</div>
-      {liquidityOpen && <AddLiquidityDialog market={market} onClose={() => setLiquidityOpen(false)} />}
-    </div>
-  );
-}
-
-function CardHead({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <h2 className="text-[15px] font-semibold">{title}</h2>
-      {subtitle && <p className="text-[12px] text-ink-2">{subtitle}</p>}
-    </div>
-  );
-}
-
-function PickOutcomeCard({
-  market,
-  picks,
-  onPick,
-  onClear,
-}: {
-  market: Market;
-  picks: (number | null)[];
-  onPick: (question: number, answer: number | null) => void;
-  onClear: () => void;
-}) {
-  const questions = marketQuestions(market);
-  const outcomes = sortedOutcomes(market);
-  return (
-    <Card className="flex flex-col gap-3 p-4">
-      <CardHead title="Pick your outcome" subtitle={'Answer each question to narrow the outcomes. Leave "Any answer" to see all.'} />
-      {questions.map((question, i) => (
-        <div key={question.name} className="flex flex-col gap-1">
-          <span className="text-[13px] font-semibold">{question.name}</span>
-          <div className="sm:w-[300px]">
-            <Select
-              label={question.name}
-              value={picks[i] === null ? 'any' : `${picks[i]}`}
-              options={[{ value: 'any', label: 'Any answer' }, ...question.options.map((option, answer) => ({ value: `${answer}`, label: option }))]}
-              onChange={(value) => onPick(i, value === 'any' ? null : Number(value))}
+      <ListCard title="Outcomes" empty="The node reports no outcome price.">
+        {[
+          ...shown.map((o) => (
+            <ChoiceRow
+              key={o.index}
+              title={o.label}
+              subtitle={`Volume ${coin(o.volumeSats)}`}
+              value={formatChance(o.price)}
+              selected={selected?.index === o.index}
+              onClick={() => {
+                select(o);
+                setPanel('trade');
+              }}
             />
-          </div>
+          )),
+          ...(hidden > 0 ? [<GreyText key="hidden">{`${hidden} outcome${hidden === 1 ? '' : 's'} hidden by your picks.`}</GreyText>] : []),
+        ]}
+      </ListCard>
+      <PositionsCard market={market} addresses={addresses.data} addressError={addresses.error} onSell={sellPosition} />
+      <Card title="Rules">
+        <p className="text-[16px] leading-[1.25] break-words whitespace-pre-wrap">{market.description || 'The creator gave no rules.'}</p>
+        <GreyText>The Truthcoin oracle vote settles the market.</GreyText>
+        {market.resolutionSummary !== null && (
+          <>
+            <GroupTitle>Resolved</GroupTitle>
+            <p className="text-[16px] leading-[1.25] break-words">{market.resolutionSummary}</p>
+          </>
+        )}
+        {canAddLiquidity && <Row icon="plus" title="Add Liquidity" onClick={() => setPanel('liquidity')} />}
+      </Card>
+      <FactsCard market={market} />
+      {phone && (
+        <div className="sticky bottom-0 z-10 -mb-6 bg-canvas pt-3 pb-6">
+          <Button label="Trade" onClick={() => setPanel('trade')} />
         </div>
-      ))}
-      <div className="flex items-center gap-2">
-        <span className="flex-1 text-[12px] text-ink-2">{`${matchingOutcomes(outcomes, picks).length} of ${outcomes.length} outcomes match`}</span>
-        <Button variant="ghost" className="h-8 px-3 text-[13px]" onClick={onClear}>
-          Clear
-        </Button>
-      </div>
-    </Card>
+      )}
+    </ToolPage>
   );
 }
 
+/** The price of the selected outcome, with the line of its history. */
 function PriceCard({ market, selected }: { market: Market; selected: Outcome | null }) {
+  const { coin } = useMoney();
   const [range, setRange] = useState<PriceRange>('1W');
   const [hovered, setHovered] = useState<PricePoint | null>(null);
   const now = useNow(60_000);
   const history = usePriceHistory(market.marketId);
   const tip = useTruthcoinTip();
   const outcomes = sortedOutcomes(market);
-  if (outcomes.length === 0) {
+  const lead = selected ?? outcomes.find((o) => o.label.toLowerCase() === 'yes') ?? outcomes[outcomes.length - 1];
+  if (!lead) {
     return (
-      <Card className="p-4">
-        <p className="text-[13px] text-ink-2">The node reports no outcome price.</p>
+      <Card>
+        <Empty>The node reports no outcome price.</Empty>
       </Card>
     );
   }
-  const lead = selected ?? outcomes.find((o) => o.label.toLowerCase() === 'yes') ?? outcomes[outcomes.length - 1];
-  const other = outcomes.length === 2 ? (outcomes.find((o) => o !== lead) ?? null) : null;
-  const dimensions = market.dimensions;
-  const scale = dimensions.length === 1 && dimensions[0].kind === 'scaled' ? dimensions[0] : null;
-  const upper = scale !== null && lead.coordinates[0] === 1;
+  const scale = lead.coordinates[0] === 1 ? marketScale(market) : null;
   const series = history.data?.series.get(lead.index) ?? [];
   const change = dayChangePoints(series, now);
   const lastTrade = history.data?.lastTradeHeight ?? null;
   const blocksAgo = lastTrade === null || tip === null ? null : Math.max(0, tip - lastTrade);
   const age = blocksAgo === null ? 'no trade yet' : `last trade ${blocksAgo} block${blocksAgo === 1 ? '' : 's'} ago`;
-  const shown = hovered?.price ?? lead.price;
-  const trend = (change ?? 0) >= 0 ? positive : negative;
-  const headline =
-    scale === null ? `${formatChance(shown)} chance` : upper ? `Expected ${formatScaleValue(scaleValue(scale, shown) ?? 0)}` : `Price ${formatChance(shown)}`;
+  const price = hovered?.price ?? lead.price;
+  const at = hovered ? new Date(hovered.at) : null;
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[13px] text-ink-2">{lead.label}</span>
-          <div className="flex flex-wrap items-end gap-2">
-            <span className="text-[24px] leading-7 font-semibold">{headline}</span>
-            {hovered === null && change !== null && Math.abs(change) >= 1 && (
-              <span className="pb-0.5 text-[13px]" style={{ color: trend }}>{`${formatChange(change)} today`}</span>
-            )}
-          </div>
-          <span className="text-[12px] text-ink-2">{other ? `${other.label} ${formatChance(other.price)}  ·  ${age}` : age}</span>
-        </div>
-        <div className="overflow-x-auto sm:ml-auto">
-          <Segments
-            label="Chart range"
-            value={range}
-            onChange={(next) => {
-              setRange(next);
-              setHovered(null);
-            }}
-            items={priceRanges.map((r) => ({ value: r, label: r }))}
-          />
-        </div>
-      </div>
-      <PriceChart
-        key={range}
-        points={priceSteps(series, range, now)}
-        color={trend}
-        formatPrice={upper && scale ? (price) => formatScaleValue(scaleValue(scale, price) ?? 0) : undefined}
-        onHover={setHovered}
+    <Card>
+      <BigValue
+        value={scale === null ? formatChance(price) : formatScaleValue(scaleValue(scale, price) ?? 0)}
+        detail={
+          <>
+            {[scale === null ? lead.label : 'Expected', `Volume ${coin(market.totalVolumeSats)}`].join(' · ')}
+            <br />
+            {at
+              ? `${formatDay(at)} ${formatClock(at)}`
+              : [...(change !== null && Math.abs(change) >= 1 ? [`${formatChange(change)} today`] : []), age].join(' · ')}
+          </>
+        }
       />
-      {history.error && <p className="text-[12px] text-ink-2">{`Could not load the price history: ${errorText(history.error)}`}</p>}
+      <PriceChart key={range} points={priceSteps(series, range, now)} color="var(--color-accent)" onHover={setHovered} />
+      <div className="pt-5">
+        <PillTabs
+          tabs={priceRanges.map((r) => ({ id: r, label: r }))}
+          selected={range}
+          onChange={(next) => {
+            setRange(next);
+            setHovered(null);
+          }}
+        />
+      </div>
+      <CardError error={history.error ? `Could not load the price history: ${errorText(history.error)}` : null} />
     </Card>
   );
 }
 
-function OutcomeAction({ outcome, selected, onSelect }: { outcome: Outcome; selected: Outcome | null; onSelect: (o: Outcome) => void }) {
-  if (selected?.index === outcome.index) {
-    return (
-      <div className="w-[88px] shrink-0">
-        <StatusCell tone="success" label="Selected" />
-      </div>
-    );
-  }
-  return (
-    <div className="flex w-[88px] shrink-0 justify-end">
-      <RowMenu label={`${outcome.label} menu`} items={[{ label: 'Trade', onSelect: () => onSelect(outcome) }]} />
-    </div>
-  );
-}
-
-function OutcomePricesCard({
+/** The shares that the wallet holds in this market. A tap sells them. */
+function PositionsCard({
   market,
-  picks,
-  selected,
-  onSelect,
+  addresses,
+  addressError,
+  onSell,
 }: {
   market: Market;
-  picks: (number | null)[];
-  selected: Outcome | null;
-  onSelect: (o: Outcome) => void;
+  addresses: string[] | undefined;
+  addressError: Error | null;
+  onSell: (holder: AddressPosition) => void;
 }) {
-  const questions = marketQuestions(market);
-  const outcomes = sortedOutcomes(market);
-  const subtitle = 'A share pays 1 sat if its outcome wins, so its price is the chance.';
-  if (questions.length > 0) {
-    const shown = matchingOutcomes(outcomes, picks);
-    const hidden = outcomes.length - shown.length;
-    return (
-      <Card className="flex flex-col gap-3 p-4">
-        <CardHead title="Outcome prices" subtitle={subtitle} />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-[13px]">
-            <thead>
-              <tr className="text-left text-[12px] text-ink-2">
-                {questions.map((q) => (
-                  <th key={q.name} className="truncate pr-3 pb-2 font-normal">
-                    {q.name}
-                  </th>
-                ))}
-                <th className="pr-3 pb-2 font-normal">Price</th>
-                <th className="pr-3 pb-2 font-normal">Volume</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((o) => (
-                <tr key={o.index}>
-                  {questions.map((q, i) => (
-                    <td key={q.name} className="py-1.5 pr-3">
-                      {q.options[o.coordinates[i]]}
-                    </td>
-                  ))}
-                  <td className="py-1.5 pr-3 font-semibold text-positive">{formatChance(o.price)}</td>
-                  <td className="py-1.5 pr-3">{sats(o.volumeSats)}</td>
-                  <td className="py-1.5">
-                    <OutcomeAction outcome={o} selected={selected} onSelect={onSelect} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {hidden > 0 && <p className="text-[12px] text-ink-2">{`${hidden} outcome${hidden === 1 ? '' : 's'} hidden by your picks.`}</p>}
-      </Card>
-    );
-  }
-  return (
-    <Card className="flex flex-col gap-3 p-4">
-      <CardHead title="Outcome prices" subtitle={subtitle} />
-      <div className="flex flex-col gap-3">
-        {outcomes.map((o) => (
-          <div key={o.index} className="flex items-center gap-3 text-[13px]">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <span className="truncate sm:w-[160px] sm:shrink-0 sm:text-[14px]">{o.label}</span>
-              <div className="h-1.5 min-w-0 flex-1 rounded-small bg-sunken">
-                <div className="h-full rounded-small bg-positive" style={{ width: `${Math.min(Math.max(o.price, 0), 1) * 100}%` }} />
-              </div>
-            </div>
-            <span className="w-[52px] shrink-0 text-right">{formatChance(o.price)}</span>
-            <span className="hidden w-[110px] shrink-0 text-[12px] text-ink-2 sm:block">{`${formatVolume(o.volumeSats)} vol`}</span>
-            <OutcomeAction outcome={o} selected={selected} onSelect={onSelect} />
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
-function MarketTabs({ market, addresses, addressError }: { market: Market; addresses: string[] | undefined; addressError: Error | null }) {
-  const [tab, setTab] = useState<'rules' | 'holders'>('rules');
-  return (
-    <div className="flex flex-col gap-3">
-      <Segments
-        label="Market sections"
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'rules', label: 'Rules' },
-          { value: 'holders', label: 'Your position' },
-        ]}
-      />
-      {tab === 'rules' ? (
-        <Card className="flex flex-col gap-3 p-4">
-          <CardHead title="Rules" subtitle="The Truthcoin oracle vote settles the market." />
-          <p className="text-[13px] break-words whitespace-pre-wrap">{market.description || 'The creator gave no rules.'}</p>
-          {market.resolutionSummary !== null && <div className="rounded-control bg-chip px-3 py-2 text-[13px]"><span className="font-semibold">Resolved</span> {market.resolutionSummary}</div>}
-        </Card>
-      ) : (
-        <HoldersCard market={market} addresses={addresses} addressError={addressError} />
-      )}
-    </div>
-  );
-}
-
-function HoldersCard({ market, addresses, addressError }: { market: Market; addresses: string[] | undefined; addressError: Error | null }) {
+  const { coin, subunits } = useMoney();
+  const sharePrice = useSharePrice();
+  const phone = usePhone();
   const positions = usePositions(addresses, market.marketId);
   const rows = positions.data?.positions ?? [];
   const error = addressError
@@ -419,268 +346,267 @@ function HoldersCard({ market, addresses, addressError }: { market: Market; addr
       ? `Failed to load the positions: ${errorText(positions.error)}`
       : null;
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <CardHead
-        title="Your positions in this market"
-        subtitle={positions.data && rows.length === 0 ? 'This wallet holds no share of this market.' : undefined}
-      />
-      <InlineError>{error}</InlineError>
-      {rows.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-[13px]">
-            <thead>
-              <tr className="text-[12px] text-ink-2">
-                {['Address', 'Outcome', 'Shares', 'Average price', 'Value', 'Profit'].map((h) => (
-                  <th key={h} className="pr-3 pb-2 font-normal">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ address, position }) => (
-                <tr key={`${address}:${position.outcomeIndex}`}>
-                  <td className="py-1.5 pr-3 font-mono" title={address}>
-                    {shortAddress(address, 8, 4)}
-                  </td>
-                  <td className="py-1.5 pr-3">{position.outcomeName}</td>
-                  <td className="py-1.5 pr-3">{position.shares}</td>
-                  <td className="py-1.5 pr-3">{formatChance(position.avgPurchasePrice)}</td>
-                  <td className="py-1.5 pr-3">{sats(Math.round(position.currentValue))}</td>
-                  <td className="py-1.5 pr-3" style={{ color: position.unrealizedPnl >= 0 ? positive : negative }}>
-                    {pnlText(position)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <Card title="Your Positions in This Market">
+      {error ? <CardError error={error} /> : positions.data && rows.length === 0 && <Empty>This wallet holds no share of this market.</Empty>}
+      {rows.map((holder) => {
+        const p = holder.position;
+        const pnl = Math.round(p.unrealizedPnl);
+        return (
+          <Row
+            key={`${holder.address}:${p.outcomeIndex}`}
+            icon="coins"
+            title={`${formatCount(p.shares)} ${p.outcomeName} shares`}
+            subtitle={`Average price ${sharePrice(p.avgPurchasePrice)} · ${shortAddress(holder.address, 8, 4)}`}
+            subtitleLines={phone ? 2 : 1}
+            trailing={
+              <Profit
+                value={phone ? subunits(p.currentValue) : coin(p.currentValue)}
+                profit={phone ? `${pnl > 0 ? '+' : ''}${subunits(pnl)}` : `${pnl > 0 ? '+' : ''}${coin(pnl)} (${pnlText(p)})`}
+                gain={p.unrealizedPnl >= 0}
+              />
+            }
+            chevron
+            onClick={() => onSell(holder)}
+          />
+        );
+      })}
     </Card>
   );
 }
 
-function SummaryBox({ rows }: { rows: [string, string][] }) {
+/** A value over its profit, in green or red. */
+export function Profit({ value, profit, gain }: { value: string; profit: string; gain: boolean }) {
   return (
-    <DetailGroup>
-      {rows.map(([label, value]) => (
-        <DetailLine key={label} label={label} value={value} />
-      ))}
-    </DetailGroup>
+    <div className="flex shrink-0 flex-col items-end text-right">
+      <div className="text-[16px] leading-[1.25] whitespace-nowrap">{value}</div>
+      <div className={cx('text-[14px] leading-[1.25] whitespace-nowrap', gain ? 'text-positive' : 'text-negative')}>{profit}</div>
+    </div>
   );
 }
 
-function txidOf(json: string): string | null {
-  const txid = (JSON.parse(json) as { txid?: unknown }).txid;
-  return typeof txid === 'string' ? txid : null;
+function FactsCard({ market }: { market: Market }) {
+  const { coin } = useMoney();
+  return (
+    <Card title="About This Market">
+      <GreyText>A share pays 1 sat if its outcome wins, so its price is the chance.</GreyText>
+      <ValueRow label="Status" value={stateNames[market.state]} />
+      <ValueRow label="Outcomes" value={`${market.outcomes.length}`} />
+      {market.tags.length > 0 && <ValueRow label="Topics" value={market.tags.join(', ')} />}
+      <ValueRow label="Liquidity" value={coin(market.liquiditySats)} />
+      <ValueRow label="Trading Fee" value={tradingFeePercent(market.tradingFee)} />
+      {market.marketMaker && (
+        <ValueRow
+          label="Creator"
+          value={shortAddress(market.marketMaker, 8, 4)}
+          title={market.marketMaker}
+          onClick={() => void copyText(market.marketMaker)}
+        />
+      )}
+      <ValueRow label="Market ID" value={shortId(market.marketId, 6)} title={market.marketId} onClick={() => void copyText(market.marketId)} />
+    </Card>
+  );
 }
 
-function TradePanel({
+type Confirm = { title: string; action: string; rows: [string, string][]; run: () => Promise<void> };
+
+/** Buys or sells shares of the selected outcome. */
+export function TradePanel({
   market,
   selected,
   picks,
   onSelect,
-  addresses,
+  mode,
+  onMode,
+  seller,
+  onSeller,
+  onClose,
 }: {
   market: Market;
   selected: Outcome | null;
+  /** The answer to each question of a market with questions. */
   picks: (number | null)[];
-  onSelect: (o: Outcome) => void;
-  addresses: string[];
+  onSelect: (outcome: Outcome) => void;
+  mode: TradeMode;
+  onMode: (mode: TradeMode) => void;
+  /** The address that sells. Null picks the largest holder. */
+  seller: string | null;
+  onSeller: (address: string) => void;
+  onClose: () => void;
 }) {
-  const [mode, setMode] = useState<'buy' | 'sell'>('buy');
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
   if (market.state !== 'trading') {
     return (
-      <Card className="flex flex-col gap-2 p-4">
-        <h2 className="text-[15px] font-semibold">Trading closed</h2>
-        <p className="text-[13px] text-ink-2">{`The market state is ${stateNames[market.state]}.`}</p>
-      </Card>
+      <Panel title="Trading Closed" onClose={onClose}>
+        <Empty>{`The market state is ${stateNames[market.state]}.`}</Empty>
+      </Panel>
     );
   }
-  return (
-    <Card className="flex flex-col gap-3 p-4">
-      <Segments
-        label="Trade"
-        expand
-        value={mode}
-        onChange={setMode}
-        items={[
-          { value: 'buy', label: 'Buy' },
-          { value: 'sell', label: 'Sell' },
-        ]}
-      />
-      {marketQuestions(market).length > 0 ? (
-        <PickedOutcome market={market} picks={picks} selected={selected} />
-      ) : (
-        <OutcomeSelector market={market} selected={selected} onSelect={onSelect} />
-      )}
-      {mode === 'buy' ? (
-        <BuyFields key={selected?.index ?? -1} market={market} outcome={selected} />
-      ) : (
-        <SellFields key={selected?.index ?? -1} market={market} outcome={selected} addresses={addresses} />
-      )}
-    </Card>
-  );
-}
-
-function OutcomeSelector({ market, selected, onSelect }: { market: Market; selected: Outcome | null; onSelect: (o: Outcome) => void }) {
-  const outcomes = sortedOutcomes(market);
-  const pick = (index: number) => {
-    const outcome = outcomes.find((o) => o.index === index);
-    if (outcome) {
-      onSelect(outcome);
-    }
-  };
-  if (outcomes.length === 2) {
+  if (confirm) {
     return (
-      <Segments
-        label="Outcome"
-        expand
-        value={selected?.index ?? null}
-        onChange={pick}
-        items={yesFirst(outcomes).map((o) => ({ value: o.index, label: `${o.label} ${formatChance(o.price)}` }))}
+      <TradeConfirm
+        title={confirm.title}
+        action={confirm.action}
+        rows={confirm.rows}
+        run={async () => {
+          await confirm.run();
+          setConfirm(null);
+        }}
+        onBack={() => setConfirm(null)}
       />
     );
   }
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[12px] text-ink-2">Outcome</span>
-      <Select
-        label="Outcome"
-        value={selected ? `${selected.index}` : ''}
-        options={outcomes.map((o) => ({ value: `${o.index}`, label: `${o.label}  ${formatChance(o.price)}` }))}
-        onChange={(value) => pick(Number(value))}
-      />
-      <span className="text-[12px] text-ink-2">{`Chance ${selected ? formatChance(selected.price) : '—'}`}</span>
-    </div>
+  const picker = <OutcomePicker market={market} selected={selected} picks={picks} onSelect={onSelect} />;
+  const tabs = (
+    <PillTabs
+      tabs={[
+        { id: 'buy', label: 'Buy' },
+        { id: 'sell', label: 'Sell' },
+      ]}
+      selected={mode}
+      onChange={onMode}
+    />
+  );
+  return mode === 'buy' ? (
+    <BuyPanel key={selected?.index ?? -1} market={market} outcome={selected} tabs={tabs} picker={picker} onConfirm={setConfirm} onClose={onClose} />
+  ) : (
+    <SellPanel
+      key={selected?.index ?? -1}
+      market={market}
+      outcome={selected}
+      seller={seller}
+      onSeller={onSeller}
+      tabs={tabs}
+      picker={picker}
+      onConfirm={setConfirm}
+      onClose={onClose}
+    />
   );
 }
 
-function PickedOutcome({ market, picks, selected }: { market: Market; picks: (number | null)[]; selected: Outcome | null }) {
-  const questions = marketQuestions(market);
-  return (
-    <div className="flex flex-col gap-2 text-[13px]">
-      <span className="text-[12px] text-ink-2">Outcome</span>
-      {questions.map((q, i) => {
-        const pick = picks[i];
-        return (
-          <div key={q.name} className="flex gap-2">
-            <span className="flex-1 text-ink-2">{q.name}</span>
-            {pick === null || pick === undefined ? <span className="text-ink-2">Not picked</span> : <span className="font-semibold">{q.options[pick]}</span>}
-          </div>
-        );
-      })}
-      {selected ? (
-        <div className="flex gap-2">
-          <span className="flex-1 text-ink-2">Price</span>
-          <span className="font-semibold text-positive">{formatChance(selected.price)}</span>
-        </div>
-      ) : (
-        <span className="text-[12px] text-ink-2">{'Pick an answer for each question in "Pick your outcome", or press Trade on a row.'}</span>
-      )}
-    </div>
-  );
-}
-
-function BuyFields({ market, outcome }: { market: Market; outcome: Outcome | null }) {
+function BuyPanel({
+  market,
+  outcome,
+  tabs,
+  picker,
+  onConfirm,
+  onClose,
+}: {
+  market: Market;
+  outcome: Outcome | null;
+  tabs: ReactNode;
+  picker: ReactNode;
+  onConfirm: (confirm: Confirm) => void;
+  onClose: () => void;
+}) {
   const client = useTruthcoin();
   const queryClient = useQueryClient();
+  const notifyTx = useNotifyTx();
+  const { coin } = useMoney();
+  const sats = coin;
+  const sharePrice = useSharePrice();
   const balance = useTruthcoinBalance();
   const [text, setText] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [txid, setTxid] = useState<string | null>(null);
   const shares = parseCount(text);
   const quote = useBuyQuote(market.marketId, outcome?.index ?? null, shares);
   const preview = shares > 0 && outcome ? (quote.data ?? null) : null;
   const balanceSats = Number(balance.data?.confirmedSats ?? 0n);
   const costsTooMuch = preview !== null && balance.data !== undefined && preview.totalCostSats + tradeMinerFeeSats > balanceSats;
   const profit = preview ? preview.shares - preview.totalCostSats - tradeMinerFeeSats : 0;
+  const value = (sats_: number | undefined) => (sats_ === undefined ? noValue : sats(sats_));
+  const average = !preview || preview.shares === 0 ? noValue : marketScale(market) ? priceText(market, outcome, averagePrice(preview)) : sharePrice(averagePrice(preview));
   const label = outcome ? `Buy ${outcome.label}` : 'Buy';
-  return (
-    <>
-      <div className="flex text-[12px] text-ink-2">
-        <span className="flex-1">Shares</span>
-        <span>{`balance ${formatCoin(balanceSats)}`}</span>
-      </div>
-      <TextInput aria-label="Shares to buy" placeholder="Shares to buy" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
-      <Segments
-        label="Add shares"
-        expand
-        value={null}
-        onChange={(more: number) => setText(`${shares + more}`)}
-        items={[
-          { value: 100, label: '+100' },
-          { value: 1000, label: '+1,000' },
-          { value: 10000, label: '+10,000' },
-        ]}
-      />
-      <InlineError>{shares > 0 && quote.error ? errorText(quote.error) : null}</InlineError>
-      {costsTooMuch && <WarningAlert>The total cost and the miner fee are above the wallet balance.</WarningAlert>}
-      {preview && (
-        <>
-          <SummaryBox
-            rows={[
-              ['Average price', formatChance(averagePrice(preview))],
-              ['Trading fee', sats(preview.feeSats)],
-              ['Total cost', sats(preview.totalCostSats)],
-              ['Miner fee', `from ${sats(tradeMinerFeeSats)}`],
-              ['Chance after trade', formatChance(preview.newPrice)],
-            ]}
-          />
-          <div className="flex items-center gap-3 rounded-control p-3" style={{ background: `color-mix(in srgb, ${positive} 10%, transparent)` }}>
-            <span className="flex-1 text-[13px] text-ink-2">{outcome ? `Payout if ${outcome.label} wins` : 'Payout if you are right'}</span>
-            <div className="flex flex-col items-end">
-              <span className="text-[16px] font-semibold text-positive">{sats(preview.shares)}</span>
-              {profit > 0 && <span className="text-[12px] text-ink-2">{`+${sats(profit)} profit after fees`}</span>}
-            </div>
-          </div>
-        </>
-      )}
-      <Button className="w-full" disabled={!preview || costsTooMuch} onClick={() => setConfirming(true)}>
-        {label}
-      </Button>
-      <SentNote text="Bought shares." txid={txid} />
-      <p className="text-[12px] text-ink-2">The price moves with the size of the trade. A buy fails past 2% above the quote.</p>
-      {confirming && preview && outcome && (
-        <ConfirmDialog
-          title={label}
-          action="Buy"
-          rows={[
-            ['Market', market.title],
-            ['Shares', `${preview.shares}`],
-            ['Total cost', sats(preview.totalCostSats)],
-            ['Most you pay', sats(buyLimitSats(preview.totalCostSats))],
-            ['Miner fee', `from ${sats(tradeMinerFeeSats)}`],
-            [`Payout if ${outcome.label} wins`, sats(preview.shares)],
-          ]}
-          onClose={() => setConfirming(false)}
-          run={async () => {
-            const response = await client.marketBuy(
-              {
+  const buy =
+    preview && outcome && !costsTooMuch
+      ? () =>
+          onConfirm({
+            title: label,
+            action: 'Buy',
+            rows: [
+              ['Market', market.title],
+              ['Shares', `${preview.shares}`],
+              ['Total Cost', sats(preview.totalCostSats)],
+              ['Most You Pay', sats(buyLimitSats(preview.totalCostSats))],
+              [`Payout If ${outcome.label} Wins`, sats(preview.shares)],
+            ],
+            run: async () => {
+              const response = await client.marketBuy({
                 marketId: market.marketId,
                 outcomeIndex: outcome.index,
                 sharesAmount: preview.shares,
                 maxCost: BigInt(buyLimitSats(preview.totalCostSats)),
-              },
-            );
-            setTxid(txidOf(response.resultJson));
-            setText('');
-            await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
-          }}
+              });
+              const txid = txidOf(response.resultJson);
+              if (txid) {
+                notifyTx('Bought shares', txid, 'success');
+              }
+              setText('');
+              await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+            },
+          })
+      : null;
+  return (
+    <Panel
+      title="Trade"
+      onClose={onClose}
+      footer={
+        <>
+          <FormError error={shares > 0 && quote.error ? errorText(quote.error) : null} />
+          {costsTooMuch && <FormError error="The total cost is above the wallet balance." />}
+          <Note>The price moves with the size of the trade. A buy fails past 2% above the quote.</Note>
+          <div className="pt-2">
+            <Button label={label} onClick={buy} />
+          </div>
+        </>
+      }
+    >
+      {tabs}
+      <CountField value={text} onChange={setText} unit="shares" label="Shares to buy" detail={`Balance ${coin(balanceSats)}`} />
+      <div className="flex justify-center">
+        <PillTabs<string>
+          tabs={[100, 1000, 10000].map((more) => ({ id: `${more}`, label: `+${formatCount(more)}` }))}
+          selected=""
+          onChange={(more) => setText(formatCount(shares + Number(more)))}
         />
-      )}
-    </>
+      </div>
+      <div className="py-2">{picker}</div>
+      <ValueRow label="Average Price" value={average} />
+      <ValueRow label="Trading Fee" value={value(preview?.feeSats)} />
+      <ValueRow label="Total Cost" value={value(preview?.totalCostSats)} />
+      <ValueRow label="Most You Pay" value={preview ? sats(buyLimitSats(preview.totalCostSats)) : noValue} />
+      <ValueRow label={afterTradeLabel(market)} value={preview ? priceText(market, outcome, preview.newPrice) : noValue} />
+      <ValueRow label={outcome ? `Payout If ${outcome.label} Wins` : 'Payout If You Are Right'} value={value(preview?.shares)} />
+      <ValueRow label="Profit" value={profit > 0 ? `+${sats(profit)}` : noValue} />
+    </Panel>
   );
 }
 
-function SellFields({ market, outcome, addresses }: { market: Market; outcome: Outcome | null; addresses: string[] }) {
+function SellPanel({
+  market,
+  outcome,
+  seller,
+  onSeller,
+  tabs,
+  picker,
+  onConfirm,
+  onClose,
+}: {
+  market: Market;
+  outcome: Outcome | null;
+  seller: string | null;
+  onSeller: (address: string) => void;
+  tabs: ReactNode;
+  picker: ReactNode;
+  onConfirm: (confirm: Confirm) => void;
+  onClose: () => void;
+}) {
   const client = useTruthcoin();
   const queryClient = useQueryClient();
-  const [seller, setSeller] = useState<string | null>(null);
+  const notifyTx = useNotifyTx();
+  const sats = useMoney().coin;
+  const addressesQuery = useWalletAddresses();
+  const addresses = addressesQuery.data ?? [];
   const [text, setText] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [txid, setTxid] = useState<string | null>(null);
-  const positions = usePositions(addresses, market.marketId);
+  const positions = usePositions(addressesQuery.data, market.marketId);
   const holders = (positions.data?.positions ?? []).filter((p) => p.position.outcomeIndex === outcome?.index);
   const largest = [...holders].sort((a, b) => b.position.shares - a.position.shares)[0]?.address ?? null;
   const sellerAddress = seller !== null && addresses.includes(seller) ? seller : (largest ?? addresses[0] ?? '');
@@ -690,134 +616,183 @@ function SellFields({ market, outcome, addresses }: { market: Market; outcome: O
   const preview = shares > 0 && outcome ? (quote.data ?? null) : null;
   const tooMany = shares > held;
   const label = outcome ? `Sell ${outcome.label}` : 'Sell';
-  return (
-    <>
-      {addresses.length === 0 ? (
-        <p className="text-[13px]">The wallet reports no address.</p>
-      ) : (
-        addresses.length > 1 && (
-          <div className="flex flex-col gap-1">
-            <FieldLabel htmlFor="truthcoin-seller">Sell from</FieldLabel>
-            <select
-              id="truthcoin-seller"
-              value={sellerAddress}
-              onChange={(e) => {
-                setSeller(e.target.value);
-                setText('');
-              }}
-              className="h-9 w-full rounded-control border border-line bg-surface px-2 font-mono text-[16px] text-ink sm:text-[13px]"
-            >
-              {addresses.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          </div>
-        )
-      )}
-      <div className="flex text-[12px] text-ink-2">
-        <span className="flex-1">Shares</span>
-        <span>{`you hold ${held}`}</span>
-      </div>
-      <div className="flex gap-2">
-        <TextInput
-          aria-label="Shares to sell"
-          placeholder="Shares to sell"
-          inputMode="numeric"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="min-w-0 flex-1"
-        />
-        <Button variant="secondary" className="h-10" disabled={held <= 0} onClick={() => setText(`${held}`)}>
-          Max
-        </Button>
-      </div>
-      <InlineError>{shares > 0 && quote.error ? errorText(quote.error) : null}</InlineError>
-      {shares > 0 && tooMany && <WarningAlert>You hold fewer shares than the sell asks for.</WarningAlert>}
-      {preview && (
-        <SummaryBox
-          rows={[
-            ['Trading fee', sats(preview.feeSats)],
-            ['You receive', sats(preview.netProceedsSats)],
-            ['Miner fee', `from ${sats(tradeMinerFeeSats)}`],
-            ['Chance after trade', formatChance(preview.newPrice)],
-          ]}
-        />
-      )}
-      <Button className="w-full" disabled={!preview || tooMany} onClick={() => setConfirming(true)}>
-        {label}
-      </Button>
-      <SentNote text="Sold shares." txid={txid} />
-      {confirming && preview && outcome && (
-        <ConfirmDialog
-          title={label}
-          action="Sell"
-          rows={[
-            ['Market', market.title],
-            ['Shares', `${shares}`],
-            ['You receive', sats(preview.netProceedsSats)],
-            ['Least you receive', sats(sellFloorSats(preview.netProceedsSats))],
-            ['Miner fee', `from ${sats(tradeMinerFeeSats)}`],
-          ]}
-          onClose={() => setConfirming(false)}
-          run={async () => {
-            const response = await client.marketSell(
-              {
+  const positionsError = addressesQuery.error
+    ? `Failed to read the wallet addresses: ${errorText(addressesQuery.error)}`
+    : positions.error
+      ? `Failed to load the positions: ${errorText(positions.error)}`
+      : null;
+  const sell =
+    preview && outcome && !tooMany
+      ? () =>
+          onConfirm({
+            title: label,
+            action: 'Sell',
+            rows: [
+              ['Market', market.title],
+              ['Shares', `${shares}`],
+              ['You Receive', sats(preview.netProceedsSats)],
+              ['Least You Receive', sats(sellFloorSats(preview.netProceedsSats))],
+            ],
+            run: async () => {
+              const response = await client.marketSell({
                 marketId: market.marketId,
                 outcomeIndex: outcome.index,
                 sharesAmount: BigInt(shares),
                 sellerAddress,
                 minProceeds: BigInt(sellFloorSats(preview.netProceedsSats)),
-              },
-            );
-            setTxid(txidOf(response.resultJson));
-            setText('');
-            await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
-          }}
-        />
+              });
+              const txid = txidOf(response.resultJson);
+              if (txid) {
+                notifyTx('Sold shares', txid, 'success');
+              }
+              setText('');
+              await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+            },
+          })
+      : null;
+  return (
+    <Panel
+      title="Trade"
+      onClose={onClose}
+      footer={
+        <>
+          <FormError
+            error={
+              positionsError ??
+              (addressesQuery.isSuccess && addresses.length === 0
+                ? 'The wallet reports no address.'
+                : shares > 0 && tooMany
+                  ? 'You hold fewer shares than the sell asks for.'
+                  : null)
+            }
+          />
+          <FormError error={shares > 0 && quote.error ? errorText(quote.error) : null} />
+          <Button label={label} onClick={sell} />
+        </>
+      }
+    >
+      {tabs}
+      <CountField
+        value={text}
+        onChange={setText}
+        unit="shares"
+        label="Shares to sell"
+        detail={`You hold ${formatCount(held)} shares`}
+        onMax={held > 0 ? () => setText(formatCount(held)) : null}
+      />
+      {picker}
+      {addresses.length > 1 && (
+        <div className="pt-2">
+          <Select
+            label="Sell From"
+            options={addresses.map((a) => ({ value: a, label: shortAddress(a, 8, 4) }))}
+            selected={sellerAddress}
+            onChange={(address) => {
+              onSeller(address);
+              setText('');
+            }}
+          />
+        </div>
       )}
-    </>
+      <div className="pt-2">
+        <ValueRow label="Trading Fee" value={preview ? sats(preview.feeSats) : noValue} />
+        <ValueRow label="You Receive" value={preview ? sats(preview.netProceedsSats) : noValue} />
+        <ValueRow label="Least You Receive" value={preview ? sats(sellFloorSats(preview.netProceedsSats)) : noValue} />
+        <ValueRow label={afterTradeLabel(market)} value={preview ? priceText(market, outcome, preview.newPrice) : noValue} />
+      </div>
+    </Panel>
   );
 }
 
-function AddLiquidityDialog({ market, onClose }: { market: Market; onClose: () => void }) {
-  const client = useTruthcoin();
-  const queryClient = useQueryClient();
-  const [text, setText] = useState('');
-  const [step, setStep] = useState<'amount' | 'confirm'>('amount');
-  const amount = parseCount(text);
-  if (step === 'confirm') {
+/** The outcome to trade: two boxes, a menu for more outcomes, or the picked answer of each question. */
+function OutcomePicker({
+  market,
+  selected,
+  picks,
+  onSelect,
+}: {
+  market: Market;
+  selected: Outcome | null;
+  picks: (number | null)[];
+  onSelect: (outcome: Outcome) => void;
+}) {
+  const outcomes = sortedOutcomes(market);
+  const questions = marketQuestions(market);
+  const pick = (index: number) => {
+    const outcome = outcomes.find((o) => o.index === index);
+    if (outcome) {
+      onSelect(outcome);
+    }
+  };
+  if (questions.length > 0) {
     return (
-      <ConfirmDialog
-        title="Add liquidity"
-        action="Add liquidity"
-        rows={[
-          ['Market', market.title],
-          ['Amount', sats(amount)],
-          ['Liquidity now', formatCoin(market.liquiditySats)],
-        ]}
-        onClose={onClose}
-        run={async () => {
-          await client.marketAmplifyBeta({ marketId: market.marketId, amountSats: BigInt(amount) });
-          await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
-        }}
+      <div>
+        {questions.map((q, i) => {
+          const answer = picks[i];
+          return <ValueRow key={q.name} label={q.name} value={answer === null || answer === undefined ? 'Not picked' : q.options[answer]} />;
+        })}
+        {selected ? <ValueRow label="Price" value={formatChance(selected.price)} /> : <GreyText>Pick an answer for each question.</GreyText>}
+      </div>
+    );
+  }
+  if (outcomes.length === 2) {
+    return (
+      <Choices
+        choices={yesFirst(outcomes).map((o) => ({ value: o.index, label: o.label, detail: formatChance(o.price) }))}
+        selected={selected?.index ?? null}
+        onChange={pick}
       />
     );
   }
   return (
-    <Dialog title="Add liquidity" onClose={onClose} onSubmit={() => amount > 0 && setStep('confirm')} className="w-[480px]">
-      <p className="text-[13px] text-ink-2">More liquidity moves the price less per trade. The subsidy goes to the market treasury.</p>
-      <div>
-        <FieldLabel htmlFor="truthcoin-liquidity">Amount (sats)</FieldLabel>
-        <TextInput id="truthcoin-liquidity" inputMode="numeric" placeholder="50000" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-      </div>
-      <DetailGroup>
-        <DetailLine label="Liquidity now" value={formatCoin(market.liquiditySats)} />
-      </DetailGroup>
-      <Button type="submit" className="w-full" disabled={amount <= 0}>
-        Add liquidity
-      </Button>
-    </Dialog>
+    <Select
+      label="Outcome"
+      options={outcomes.map((o) => ({ value: o.index, label: `${o.label} ${formatChance(o.price)}` }))}
+      selected={selected?.index ?? null}
+      onChange={pick}
+    />
+  );
+}
+
+/** Adds liquidity to a market that this wallet created. */
+function LiquidityPanel({ market, onClose }: { market: Market; onClose: () => void }) {
+  const client = useTruthcoin();
+  const queryClient = useQueryClient();
+  const notifyTx = useNotifyTx();
+  const { coin } = useMoney();
+  const subunit = useNetwork().ticker.subunit;
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const amount = parseCount(text);
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { txid } = await client.marketAmplifyBeta({ marketId: market.marketId, amountSats: BigInt(amount) });
+      notifyTx('Liquidity added', txid, 'success');
+      await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+      onClose();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel
+      title="Add Liquidity"
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <>
+          <FormError error={error} />
+          <Button label="Add Liquidity" loading={busy} onClick={amount > 0 ? () => void add() : null} />
+        </>
+      }
+    >
+      <CountField value={text} onChange={setText} unit={subunit} label="Amount" detail={`Liquidity now ${coin(market.liquiditySats)}`} />
+      <GreyText>More liquidity moves the price less per trade. The subsidy goes to the market treasury.</GreyText>
+    </Panel>
   );
 }

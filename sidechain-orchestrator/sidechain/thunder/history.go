@@ -213,6 +213,9 @@ func (h *nodeHistory) History(
 		entry.ValueSats += value
 	}
 
+	// withdrawals holds each transaction with an output that leaves the chain.
+	withdrawals := make(map[string]bool)
+
 	owned := make(map[string]bool, len(addresses))
 	for _, address := range addresses {
 		owned[address] = true
@@ -228,6 +231,9 @@ func (h *nodeHistory) History(
 		// wallet gained. The inputs and the change of the transaction that made
 		// it already record what left.
 		if utxo.Output.Content.isWithdrawal() {
+			if id, _, ok := utxo.OutPoint.id(); ok {
+				withdrawals[id] = true
+			}
 			continue
 		}
 		id, vout, ok := utxo.OutPoint.id()
@@ -246,6 +252,9 @@ func (h *nodeHistory) History(
 		// A bundle spends a withdrawal output. Counting it here would record
 		// the money leaving a second time, under the bundle.
 		if stxo.Output.Output.Content.isWithdrawal() {
+			if id, _, ok := stxo.OutPoint.id(); ok {
+				withdrawals[id] = true
+			}
 			continue
 		}
 		value := stxo.Output.Output.Content.valueSats()
@@ -278,6 +287,9 @@ func (h *nodeHistory) History(
 		}
 		pending[tx.Txid] = true
 		for _, out := range tx.Outputs {
+			if out.Withdrawal {
+				withdrawals[tx.Txid] = true
+			}
 			if owned[out.Address] && !out.Withdrawal {
 				add(tx.Txid, out.Vout, out.ValueSats, false, true)
 			}
@@ -295,6 +307,7 @@ func (h *nodeHistory) History(
 		if pending[id] {
 			entry.Confirmed = false
 		}
+		entry.IsWithdrawal = withdrawals[id] && entry.ValueSats < 0
 		out = append(out, entry)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Txid < out[j].Txid })

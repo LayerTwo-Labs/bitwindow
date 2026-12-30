@@ -5,6 +5,8 @@ import 'package:bitnames/gen/version.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitnames/routing/router.dart';
 import 'package:bitnames/widgets/homepage_widget_catalog.dart';
+import 'package:bitnames/widgets/your_bitnames.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -126,6 +128,17 @@ mainchain-grpc-url=${ports['mainchain-grpc-url']}
 
   @override
   String get homeTabLabel => 'Home';
+
+  @override
+  List<ChainAction> get homeActions => const [
+    ChainAction(label: 'Register', icon: SailSVGAsset.atSign, chainTab: 0),
+    ChainAction(label: 'Messaging', icon: SailSVGAsset.messageCircle, chainTab: 1),
+  ];
+
+  @override
+  List<Widget> homeSections(BuildContext context, {required void Function(int chainTab) openTab}) => [
+    YourBitnames(onSeeAll: () async => openTab(0)),
+  ];
 
   @override
   List<ShellTab> get tabs => const [

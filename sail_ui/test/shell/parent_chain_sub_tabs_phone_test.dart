@@ -94,21 +94,29 @@ void main() {
     await tester.pump();
   }
 
-  for (final style in SailThemeStyle.values) {
-    testWidgets('a phone shows each Withdrawal Explorer segment in the screen (${style.name})', (tester) async {
-      await pumpAt(tester, 390, style);
-      await _capture(tester, 'phone-390-${style.name}');
+  testWidgets('a Classic phone shows each Withdrawal Explorer segment in the screen', (tester) async {
+    await pumpAt(tester, 390, SailThemeStyle.classic);
+    await _capture(tester, 'phone-390-classic');
 
-      expect(tester.takeException(), isNull);
-      for (final label in ['Transfer', 'Withdrawal Explorer', 'BMM', 'Bundle Explorer', 'Next Bundle']) {
-        final rect = tester.getRect(find.text(label));
-        expect(rect.right, lessThanOrEqualTo(390), reason: label);
-      }
+    expect(tester.takeException(), isNull);
+    for (final label in ['Transfer', 'Withdrawal Explorer', 'BMM', 'Bundle Explorer', 'Next Bundle']) {
+      final rect = tester.getRect(find.text(label));
+      expect(rect.right, lessThanOrEqualTo(390), reason: label);
+    }
 
-      await tester.tap(find.text('Next Bundle'));
-      expect(withdrawalExplorerView.value, 1);
-    });
-  }
+    await tester.tap(find.text('Next Bundle'));
+    expect(withdrawalExplorerView.value, 1);
+  });
+
+  testWidgets('a Modern phone shows the pages as pills, and the page shows its own views', (tester) async {
+    await pumpAt(tester, 390, SailThemeStyle.bitwindowV2);
+
+    expect(tester.takeException(), isNull);
+    for (final label in ['Transfer', 'Withdrawal Explorer', 'BMM']) {
+      expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(390), reason: label);
+    }
+    expect(find.text('Bundle Explorer'), findsNothing);
+  });
 
   for (final (name, active) in [('Transfer', index.parentChain), ('Withdrawal Explorer', index.withdrawalExplorer)]) {
     testWidgets('a phone keeps the slot total in the screen on $name', (tester) async {
@@ -155,13 +163,12 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a wide window keeps the sub-tabs, the view segments and the slot total on one line', (tester) async {
+  testWidgets('a wide window keeps the tabs and the slot total on one line', (tester) async {
     await pumpDesktop(tester, 1280);
 
     expect(tester.takeException(), isNull);
     final line = tester.getCenter(find.text('BMM')).dy;
-    expect(tester.getCenter(find.text('Next Bundle')).dy, line);
-    expect(tester.getCenter(find.textContaining('Total in the Thunder slot')).dy, line);
+    expect(tester.getCenter(find.textContaining('Total in the Thunder slot')).dy, closeTo(line, 1));
   });
 
   testWidgets('a narrow window keeps the slot total in the window', (tester) async {

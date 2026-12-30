@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:coinshift/widgets/swap/export_descriptor_dialog.dart';
+import 'package:coinshift/widgets/swap/modern_sell.dart';
 import 'package:coinshift/widgets/swap/swap_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -14,6 +15,7 @@ class SellEcxPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final classic = SailTheme.of(context).isClassic;
     return QtPage(
       child: ViewModelBuilder<SellEcxViewModel>.reactive(
         viewModelBuilder: () => GetIt.I.get<SellEcxViewModel>(),
@@ -21,6 +23,9 @@ class SellEcxPage extends StatelessWidget {
         onViewModelReady: (model) => model.attach(),
         onDispose: (model) => model.detach(),
         builder: (context, model, _) {
+          if (!classic) {
+            return SellEcxView(model: model);
+          }
           final panel = _panel(context, model);
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +100,7 @@ class _SellHeader extends StatelessWidget {
             SailText.primary13('Available ${b == null ? '—' : swapAmount(b.availableSats)} ECX'),
             SailText.primary13('Locked in swaps ${b == null ? '—' : swapAmount(b.lockedInSwapsSats)} ECX'),
             SailText.primary13('BTC received ${btc == null ? '—' : swapAmount(btc.receivedSats)} BTC'),
-            if (btc != null) SailText.secondary13('pending ${swapAmount(btc.pendingSats)} BTC'),
+            if (btc != null) SailText.secondary13('Pending ${swapAmount(btc.pendingSats)} BTC'),
             SailText.secondary13(swapBtcTipLine(model.btcTip, tag: model.btcTag)),
           ],
         ),
@@ -144,7 +149,7 @@ class _OffersCard extends StatelessWidget {
                 SailTableHeaderCell(name: 'Window'),
                 SailTableHeaderCell(name: 'Confs'),
                 SailTableHeaderCell(name: 'Lifetime'),
-                SailTableHeaderCell(name: 'L2 burials'),
+                SailTableHeaderCell(name: 'L2 Burials'),
               ],
               rowBuilder: (context, i, selected) {
                 final o = offers[i];
@@ -166,7 +171,7 @@ class _OffersCard extends StatelessWidget {
                 SailMenuItem(onSelected: () async => model.openModify(id), child: SailText.primary12('Modify')),
                 SailMenuItem(
                   onSelected: () async => model.showExport(context, id),
-                  child: SailText.primary12('Export descriptor'),
+                  child: SailText.primary12('Export Descriptor'),
                 ),
               ],
               rowCount: offers.length,
@@ -188,7 +193,7 @@ class _MakerReservationsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = model.reservations;
     return SailCard(
-      title: "My offers' reservations",
+      title: "My Offers' Reservations",
       child: SailTable(
         getRowId: (i) => rows[i].id,
         selectedRowId: model.panel == SellPanel.reservation ? model.selectedId : null,
@@ -196,9 +201,9 @@ class _MakerReservationsCard extends StatelessWidget {
         headerBuilder: (context) => const [
           SailTableHeaderCell(name: 'ID'),
           SailTableHeaderCell(name: 'State'),
-          SailTableHeaderCell(name: 'Watch address'),
+          SailTableHeaderCell(name: 'Watch Address'),
           SailTableHeaderCell(name: 'BTC', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Pay by'),
+          SailTableHeaderCell(name: 'Pay By'),
           SailTableHeaderCell(name: 'Timeout'),
         ],
         rowBuilder: (context, i, selected) {
@@ -231,7 +236,7 @@ class _BtcBalanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final offers = model.btcBalance?.offers ?? const <SwapBtcOfferBalance>[];
     return SailCard(
-      title: 'BTC balance',
+      title: 'BTC Balance',
       child: SailTable(
         getRowId: (i) => '${offers[i].accountIndex}',
         selectableRows: false,
@@ -253,9 +258,9 @@ class _BtcBalanceCard extends StatelessWidget {
             SailTableCell(value: btcPaymentsLabel(o.payments)),
             SailTableCell(value: o.exported ? 'yes' : 'no'),
             SailTableCell(
-              value: 'Export descriptor',
+              value: 'Export Descriptor',
               child: SailButton(
-                label: 'Export descriptor',
+                label: 'Export Descriptor',
                 small: true,
                 insideTable: true,
                 variant: ButtonVariant.outline,
@@ -296,8 +301,8 @@ String _paymentStateWord(SwapBtcPaymentState state) => switch (state) {
 /// The offers of an account, else the reservations it was paid for, else its index.
 String btcBalanceLabel(SwapBtcOfferBalance o) {
   if (o.offerIds.isNotEmpty) return o.offerIds.map(swapShortId).join(', ');
-  if (o.payments.isEmpty) return 'account ${o.accountIndex}';
-  return 'reserved: ${o.payments.map((p) => swapShortId(p.id)).join(', ')}';
+  if (o.payments.isEmpty) return 'Account ${o.accountIndex}';
+  return 'Reserved: ${o.payments.map((p) => swapShortId(p.id)).join(', ')}';
 }
 
 class _OfferForm extends StatelessWidget {
@@ -314,17 +319,14 @@ class _OfferForm extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SailTextField(
-          label: 'ECX amount (sats)',
+          label: 'ECX Amount (sats)',
           hintText: 'ECX to sell',
           controller: model.escrowController,
           readOnly: modify,
         ),
-        SailTextField(label: 'BTC amount (sats)', hintText: 'BTC to receive', controller: model.btcController),
+        SailTextField(label: 'BTC Amount (sats)', hintText: 'BTC to receive', controller: model.btcController),
         if (model.formDust)
-          SailText.secondary13(
-            'Under ${model.swapParams.dustSats} sats: $swapDustText',
-            color: theme.colors.orange,
-          ),
+          SailText.secondary13('Under ${model.swapParams.dustSats} sats: $swapDustText', color: theme.colors.orange),
         SailTextField(
           label: 'Bond %',
           hintText: 'Bond in percent of the ECX',
@@ -333,13 +335,13 @@ class _OfferForm extends StatelessWidget {
         ),
         if (model.formZeroBond) SailText.secondary13(swapZeroBondWarning, color: theme.colors.orange),
         SailTextField(
-          label: 'Lifetime (BTC height)',
+          label: 'Lifetime (BTC Height)',
           hintText: 'Reservable until this BTC height',
           controller: model.lifetimeController,
         ),
-        SailTextField(label: 'Window (BTC blocks)', hintText: 'Blocks to pay', controller: model.windowController),
+        SailTextField(label: 'Window (BTC Blocks)', hintText: 'Blocks to pay', controller: model.windowController),
         SailTextField(
-          label: 'Min confs (${model.swapParams.minConfsMin}..${model.swapParams.minConfsMax})',
+          label: 'Min Confs (${model.swapParams.minConfsMin}..${model.swapParams.minConfsMax})',
           hintText: 'BTC confirmations until final',
           controller: model.minConfsController,
         ),
@@ -378,7 +380,7 @@ class _OfferDetails extends StatelessWidget {
               onPressed: () async => model.openModify(offer.id),
             ),
             SailButton(
-              label: 'Export descriptor',
+              label: 'Export Descriptor',
               variant: ButtonVariant.outline,
               onPressed: () async => unawaited(model.showExport(context, offer.id)),
             ),
@@ -392,7 +394,7 @@ class _OfferDetails extends StatelessWidget {
             SailStackedDetail(label: 'BTC', value: swapAmount(offer.terms.btcSats)),
             SailStackedDetail(label: 'Bond', value: swapBond(offer.terms.bondSats, offer.bondPercent)),
             SailStackedDetail(label: 'Lifetime', value: swapHeightLeft(offer.terms.reserveUntil, model.btcTip)),
-            SailStackedDetail(label: 'Next child', value: '${offer.nextChild}'),
+            SailStackedDetail(label: 'Next Child', value: '${offer.nextChild}'),
           ],
         ),
       ],
@@ -425,9 +427,9 @@ class _MakerReservationDetails extends StatelessWidget {
           children: [
             SailStackedDetail(label: 'ID', value: row.id),
             SailStackedDetail(label: 'State', value: makerStateLabel(row)),
-            SailStackedDetail(label: 'Watch address', value: row.watchAddress ?? '—'),
+            SailStackedDetail(label: 'Watch Address', value: row.watchAddress ?? '—'),
             SailStackedDetail(label: 'BTC', value: swapAmount(row.terms.btcSats)),
-            SailStackedDetail(label: 'Pay by', value: 'BTC block ${row.payDeadline}'),
+            SailStackedDetail(label: 'Pay By', value: 'BTC block ${row.payDeadline}'),
             SailStackedDetail(label: 'Timeout', value: 'BTC block ${row.timeoutAt}'),
           ],
         ),
@@ -448,19 +450,16 @@ Future<void> confirmOffer(BuildContext context, SellEcxViewModel model) async {
     maxWidth: 480,
     child: SailDetailGroup(
       children: [
-        SailDetailLine(label: 'You sell', value: '${swapAmount(model.formEscrowSats!)} ECX'),
-        SailDetailLine(label: 'You get', value: '${swapAmount(model.formBtcSats!)} BTC'),
+        SailDetailLine(label: 'You Sell', value: '${swapAmount(model.formEscrowSats!)} ECX'),
+        SailDetailLine(label: 'You Get', value: '${swapAmount(model.formBtcSats!)} BTC'),
         SailDetailLine(label: 'Bond', value: '${swapAmount(model.formBondSats)} ECX'),
         SailDetailLine(label: 'Lifetime', value: 'BTC block ${model.lifetimeController.text.trim()}'),
         SailDetailLine(label: 'Window', value: '${model.windowController.text.trim()} BTC blocks'),
-        SailDetailLine(label: 'Min confs', value: model.minConfsController.text.trim()),
-        SailDetailLine(label: 'BTC tip', value: '${model.btcTip ?? '—'}'),
+        SailDetailLine(label: 'Min Confs', value: model.minConfsController.text.trim()),
+        SailDetailLine(label: 'BTC Tip', value: '${model.btcTip ?? '—'}'),
       ],
     ),
-    action: SailDialogAction(
-      label: label,
-      onPressed: () async => Navigator.of(context, rootNavigator: true).pop(true),
-    ),
+    action: SailDialogAction(label: label, onPressed: () async => Navigator.of(context, rootNavigator: true).pop(true)),
   );
   if (confirmed != true) {
     return;
@@ -470,14 +469,16 @@ Future<void> confirmOffer(BuildContext context, SellEcxViewModel model) async {
 
 /// Why Reclaim is off for [row].
 String reclaimDisabledTooltip(SwapRowView row) =>
-    'reclaimable once CoinShift sees BTC block ${row.timeoutAt} (timeout_at) without a proof; until then the taker may '
+    'Reclaimable once CoinShift sees BTC block ${row.timeoutAt} (timeout_at) without a proof; until then the taker may '
     'still prove';
+
+const swapReclaimText = 'Withdraw the ECX, or offer it again on the next address of this offer';
 
 /// Asks Withdraw or Re-offer, then reclaims [id].
 Future<void> showReclaimDialog(BuildContext context, SellEcxViewModel model, String id) => widgetDialog<void>(
   context: context,
   title: 'Reclaim ${swapShortId(id)}',
-  subtitle: 'Withdraw the ECX, or offer it again on the next address of this offer',
+  subtitle: swapReclaimText,
   maxWidth: 440,
   child: Builder(
     builder: (dialogContext) {
@@ -732,22 +733,26 @@ class SellEcxViewModel extends BaseViewModel {
 
   /// Exports the descriptor of the offer of [id] and shows it.
   Future<void> showExport(BuildContext context, String id) async {
+    final export = await exportDescriptor(id);
+    if (export == null || !context.mounted) return;
+    await showExportDescriptorDialog(context, export, onSweep: sweepOf(id, export));
+  }
+
+  /// The descriptor of the offer of [id]. Null sets [actionError].
+  Future<SwapDescriptorExport?> exportDescriptor(String id) async {
     _clearAction();
-    final SwapDescriptorExport export;
     try {
-      export = await _rpc.exportSwapOfferDescriptor(id);
+      return await _rpc.exportSwapOfferDescriptor(id);
     } catch (e) {
       actionError = swapErrorText(e);
       notifyListeners();
-      return;
+      return null;
     }
-    if (!context.mounted) return;
-    await showExportDescriptorDialog(
-      context,
-      export,
-      onSweep: export.network == 'regtest' ? () async => (await _rpc.sweepToBtcGuest(id)).txid : null,
-    );
   }
+
+  /// Sweeps the BTC of [export] into the BTC guest wallet. Only regtest has it.
+  Future<String> Function()? sweepOf(String id, SwapDescriptorExport export) =>
+      export.network == 'regtest' ? () async => (await _rpc.sweepToBtcGuest(id)).txid : null;
 
   void _clearAction() {
     _actionCount++;

@@ -1,7 +1,6 @@
-import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
-
 import 'dart:io';
 
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/wallet_hd.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

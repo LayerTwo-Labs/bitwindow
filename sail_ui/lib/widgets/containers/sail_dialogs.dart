@@ -46,14 +46,22 @@ Future<void> showSailSidePanel(
   if (SailStyleValues.phoneLayout(context)) {
     return showSailDialog<void>(context: context, builder: (context) => builder(context, closer(context)));
   }
+  final classic = context.sailTheme.isClassic;
   return showDialog<void>(
     context: context,
     barrierColor: const Color(0x00000000),
     builder: (context) => SafeArea(
       child: Align(
-        alignment: Alignment.centerRight,
+        alignment: classic ? Alignment.centerRight : Alignment.topRight,
         child: Padding(
-          padding: const EdgeInsets.all(SailStyleValues.padding12),
+          padding: classic
+              ? const EdgeInsets.all(SailStyleValues.padding12)
+              : const EdgeInsets.fromLTRB(
+                  modernPageMargin,
+                  modernControlHeight + 2 * modernGap,
+                  modernPageMargin,
+                  modernPageMargin,
+                ),
           child: Material(type: MaterialType.transparency, child: builder(context, closer(context))),
         ),
       ),
@@ -131,8 +139,10 @@ class _DialogSheetState extends State<_DialogSheet> {
 
   Future<void> _end(DragEndDetails details) async {
     if (_drag > _closeDistance || (details.primaryVelocity ?? 0) > _closeVelocity) {
+      final classic = context.sailTheme.isClassic;
+      final route = ModalRoute.of(context);
       final closed = await Navigator.of(context).maybePop();
-      if (closed || !mounted) {
+      if (!mounted || (classic ? closed : !(route?.isActive ?? false))) {
         return;
       }
     }
@@ -217,6 +227,16 @@ Future<T?> successDialog<T>({
   required String title,
   required String subtitle,
 }) async {
+  if (!context.sailTheme.isClassic) {
+    await tellInPanel(
+      context,
+      title: action,
+      children: [
+        ModernDone(title: title, rows: [ModernText(subtitle, size: 14, maxLines: 6)]),
+      ],
+    );
+    return null;
+  }
   return await _baseDialogSimple(
     context: context,
     title: title,
@@ -231,6 +251,14 @@ Future<T?> errorDialog<T>({
   required String title,
   required String subtitle,
 }) async {
+  if (!context.sailTheme.isClassic) {
+    await tellInPanel(
+      context,
+      title: title,
+      children: [ModernText(subtitle, maxLines: 40, color: context.sailTheme.colors.error)],
+    );
+    return null;
+  }
   return await _baseDialogSimple(
     context: context,
     title: title,

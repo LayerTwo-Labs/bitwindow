@@ -70,6 +70,7 @@ class OrchestratorBmmRPC {
     required int bidSats,
     String? walletId,
     String? replaceTxid,
+    int? maxBidSats,
   }) {
     return _unaryClient.createBid(
       bmmpb.CreateBidRequest(
@@ -77,6 +78,7 @@ class OrchestratorBmmRPC {
         walletId: walletId ?? '',
         bidSats: Int64(bidSats),
         replaceTxid: replaceTxid ?? '',
+        maxBidSats: Int64(maxBidSats ?? 0),
       ),
     );
   }

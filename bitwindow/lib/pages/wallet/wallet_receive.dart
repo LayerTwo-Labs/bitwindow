@@ -1,24 +1,24 @@
 import 'dart:async';
 
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
-import 'package:fixnum/fixnum.dart';
-import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
-import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:collection/collection.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
-import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 const _maxSats = 21000000 * 100000000;
 
@@ -134,12 +134,12 @@ class ReceiveTab extends StatelessWidget {
                         ],
                       ),
                       if (model.address.isEmpty)
-                        SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
+                        SailButton(label: 'Generate New Address', onPressed: model.generateNewAddress)
                       else
                         SizedBox(
                           width: double.infinity,
                           child: SailButton(
-                            label: 'New address',
+                            label: 'New Address',
                             variant: ButtonVariant.secondary,
                             onPressed: model.newAddress,
                           ),
@@ -153,7 +153,7 @@ class ReceiveTab extends StatelessWidget {
 
           if (!model.hideBip47)
             SailCard(
-              title: 'Your BIP47 payment code',
+              title: 'Your BIP47 Payment Code',
               child: SailColumn(
                 spacing: SailStyleValues.padding16,
                 mainAxisSize: MainAxisSize.min,
@@ -276,7 +276,7 @@ class ReceiveAddressStrip extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      SailText.primary13('Your address', color: theme.colors.textSecondary),
+                      SailText.primary13('Your Address', color: theme.colors.textSecondary),
                       // A wallet that derives one kind has nothing to choose.
                       if (model.addressTypes.length > 1) ...[
                         const SizedBox(width: 8),
@@ -319,7 +319,7 @@ class ReceiveAddressStrip extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        SailText.secondary12('BIP47 payment code'),
+                        SailText.secondary12('BIP47 Payment Code'),
                         const SizedBox(width: 6),
                         Flexible(
                           child: SailText.primary12(
@@ -345,7 +345,7 @@ class ReceiveAddressStrip extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             if (model.address.isEmpty)
-              SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
+              SailButton(label: 'Generate New Address', onPressed: model.generateNewAddress)
             else ...[
               SailButton(
                 label: 'Copy',
@@ -363,7 +363,7 @@ class ReceiveAddressStrip extends StatelessWidget {
                 },
               ),
               const SizedBox(width: 8),
-              SailButton(label: 'New address', variant: ButtonVariant.secondary, onPressed: model.newAddress),
+              SailButton(label: 'New Address', variant: ButtonVariant.secondary, onPressed: model.newAddress),
             ],
           ],
         ),
@@ -427,7 +427,7 @@ class PaymentRequestFields extends StatelessWidget {
         if (model.labelError case final error?) SailInlineError(error),
         if (request != model.shownAddress)
           SailTextField(
-            label: 'Payment request',
+            label: 'Payment Request',
             controller: TextEditingController(text: request),
             hintText: '',
             readOnly: true,
@@ -465,7 +465,7 @@ class PaymentCodeField extends StatelessWidget {
 
 /// The address filter of the Addresses table.
 enum ReceiveAddressKind {
-  all('All types'),
+  all('All Types'),
   receive('Receive'),
   change('Change');
 
@@ -478,6 +478,71 @@ enum ReceiveAddressKind {
     ReceiveAddressKind.receive => !address.isChange,
     ReceiveAddressKind.change => address.isChange,
   };
+}
+
+/// The [addresses] of [kind] that match [query], in the order of [column]. [unusedLast] keeps the addresses that were
+/// never used at the end of the "last used" order.
+List<ReceiveAddress> sortReceiveAddresses(
+  List<ReceiveAddress> addresses, {
+  required String query,
+  required ReceiveAddressKind kind,
+  required String column,
+  required bool ascending,
+  bool unusedLast = false,
+}) {
+  final search = query.trim().toLowerCase();
+  final entries = addresses
+      .where((a) => kind.matches(a))
+      .where(
+        (a) => search.isEmpty || addressMatchesSearch(a.address, search) || a.label.toLowerCase().contains(search),
+      )
+      .toList();
+  entries.sort((a, b) {
+    dynamic aValue, bValue;
+    switch (column) {
+      case 'last_used_at':
+        if (a.lastUsedAt.seconds == 0 && b.lastUsedAt.seconds == 0) {
+          return ascending ? a.address.compareTo(b.address) : b.address.compareTo(a.address);
+        } else if (a.lastUsedAt.seconds == 0) {
+          return ascending || unusedLast ? 1 : -1;
+        } else if (b.lastUsedAt.seconds == 0) {
+          return ascending || unusedLast ? -1 : 1;
+        }
+        aValue = a.lastUsedAt.toDateTime();
+        bValue = b.lastUsedAt.toDateTime();
+        int cmp = aValue.compareTo(bValue);
+        if (cmp == 0) {
+          return ascending ? a.address.compareTo(b.address) : b.address.compareTo(a.address);
+        }
+        return ascending ? cmp : -cmp;
+      case 'address':
+        aValue = a.address;
+        bValue = b.address;
+        break;
+      case 'path':
+        aValue = a.derivationPath;
+        bValue = b.derivationPath;
+        break;
+      case 'type':
+        aValue = receiveAddressType(a.address);
+        bValue = receiveAddressType(b.address);
+        break;
+      case 'chain':
+        aValue = a.isChange ? 'Change' : 'Receive';
+        bValue = b.isChange ? 'Change' : 'Receive';
+        break;
+      case 'label':
+        aValue = a.label;
+        bValue = b.label;
+        break;
+      case 'current_balance_sat':
+        aValue = a.currentBalanceSat;
+        bValue = b.currentBalanceSat;
+        break;
+    }
+    return ascending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
+  });
+  return entries;
 }
 
 class ReceiveAddressesTable extends StatefulWidget {
@@ -619,61 +684,13 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
       ? 'No receive addresses yet'
       : 'No addresses match';
 
-  List<ReceiveAddress> get sortedEntries {
-    final query = _search.text.trim().toLowerCase();
-    final entries = widget.model.receiveAddresses
-        .where((a) => _kind.matches(a))
-        .where(
-          (a) => query.isEmpty || addressMatchesSearch(a.address, query) || a.label.toLowerCase().contains(query),
-        )
-        .toList();
-    entries.sort((a, b) {
-      dynamic aValue, bValue;
-      switch (sortColumn) {
-        case 'last_used_at':
-          if (a.lastUsedAt.seconds == 0 && b.lastUsedAt.seconds == 0) {
-            return sortAscending ? a.address.compareTo(b.address) : b.address.compareTo(a.address);
-          } else if (a.lastUsedAt.seconds == 0) {
-            return sortAscending ? 1 : -1;
-          } else if (b.lastUsedAt.seconds == 0) {
-            return sortAscending ? -1 : 1;
-          }
-          aValue = a.lastUsedAt.toDateTime();
-          bValue = b.lastUsedAt.toDateTime();
-          int cmp = aValue.compareTo(bValue);
-          if (cmp == 0) {
-            return sortAscending ? a.address.compareTo(b.address) : b.address.compareTo(a.address);
-          }
-          return sortAscending ? cmp : -cmp;
-        case 'address':
-          aValue = a.address;
-          bValue = b.address;
-          break;
-        case 'path':
-          aValue = a.derivationPath;
-          bValue = b.derivationPath;
-          break;
-        case 'type':
-          aValue = receiveAddressType(a.address);
-          bValue = receiveAddressType(b.address);
-          break;
-        case 'chain':
-          aValue = a.isChange ? 'Change' : 'Receive';
-          bValue = b.isChange ? 'Change' : 'Receive';
-          break;
-        case 'label':
-          aValue = a.label;
-          bValue = b.label;
-          break;
-        case 'current_balance_sat':
-          aValue = a.currentBalanceSat;
-          bValue = b.currentBalanceSat;
-          break;
-      }
-      return sortAscending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
-    });
-    return entries;
-  }
+  List<ReceiveAddress> get sortedEntries => sortReceiveAddresses(
+    widget.model.receiveAddresses,
+    query: _search.text,
+    kind: _kind,
+    column: sortColumn,
+    ascending: sortAscending,
+  );
 
   void onSort(String column) {
     setState(() {
@@ -747,7 +764,7 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
               SailTableHeaderCell(name: 'Address', onSort: () => onSort('address')),
               SailTableHeaderCell(name: 'Path', onSort: () => onSort('path')),
               SailTableHeaderCell(name: 'Type', onSort: () => onSort('type')),
-              SailTableHeaderCell(name: 'Last used', onSort: () => onSort('last_used_at')),
+              SailTableHeaderCell(name: 'Last Used', onSort: () => onSort('last_used_at')),
               SailTableHeaderCell(
                 name: 'Balance',
                 alignment: Alignment.centerRight,
@@ -764,7 +781,7 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
                   fill: true,
                   child: ReceiveAddressCellText(
                     address: entry.address,
-                    label: entry.label.isEmpty ? 'No label' : entry.label,
+                    label: entry.label.isEmpty ? 'No Label' : entry.label,
                   ),
                 ),
                 SailTableCell(
@@ -1090,18 +1107,23 @@ class ReceivePageViewModel extends BaseViewModel {
 
   Future<void> newAddress() => transactionsProvider.issueAddress();
 
-  /// Returns the error to show in the label dialog, or null on success.
+  /// Saves [label] for [address] and closes the label dialog. Returns the error to show, or null on success.
   Future<String?> saveLabel(BuildContext context, String address, String label) async {
+    final error = await storeLabel(address, label);
+    if (error == null && context.mounted) {
+      Navigator.of(context).pop();
+    }
+    return error;
+  }
+
+  /// Saves [label] for [address]. Returns the error to show, or null on success.
+  Future<String?> storeLabel(String address, String label) async {
     try {
       setBusy(true);
       await _addressBookProvider.createEntry(label, address, Direction.DIRECTION_RECEIVE);
 
       // Fetch the transactions provider to update the receiveAddresses list
       await transactionsProvider.fetch();
-
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
       return null;
     } catch (error) {
       return errorText(error);

@@ -1,10 +1,16 @@
-import 'package:sail_ui/sail_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 /// Dialog for changing the wallet password
 class ChangePasswordDialog extends StatefulWidget {
-  const ChangePasswordDialog({super.key});
+  /// Closes the panel of the modern look. Null in a dialog.
+  final Future<void> Function()? close;
+
+  /// Runs with the context of the panel after the change, before the panel closes.
+  final void Function(BuildContext context)? onDone;
+
+  const ChangePasswordDialog({super.key, this.close, this.onDone});
 
   @override
   State<ChangePasswordDialog> createState() => _ChangePasswordDialogState();
@@ -80,6 +86,11 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
         return;
       }
 
+      if (widget.close case final close?) {
+        widget.onDone?.call(context);
+        await close();
+        return;
+      }
       // Password change successful, close dialog
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -92,13 +103,64 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
             : 'Error changing password: ${extractConnectException(e)}';
         _isChanging = false;
       });
-      _oldPasswordFocus.requestFocus();
+      // The panel takes no focus until it builds again.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _oldPasswordFocus.requestFocus());
     }
   }
+
+  Widget _panel(Future<void> Function() close) => ModernPanel(
+    busy: _isChanging,
+    title: 'Change Password',
+    close: close,
+    footer: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (_errorMessage case final error?) ModernCardError(error),
+        ModernButton('Change Password', loading: _isChanging, onPressed: _changePassword),
+      ],
+    ),
+    children: [
+      ModernFields(
+        children: [
+          ModernText(
+            'Enter your current password and choose a new password for your wallet.',
+            size: 14,
+            maxLines: 4,
+            color: SailTheme.of(context).colors.textSecondary,
+          ),
+          ModernPasswordField(
+            label: 'Current Encryption Password',
+            hint: 'Enter your current encryption password',
+            controller: _oldPasswordController,
+            focusNode: _oldPasswordFocus,
+            autofocus: true,
+            readOnly: _isChanging,
+          ),
+          ModernPasswordField(
+            label: 'New Encryption Password',
+            hint: 'Choose a new encryption password',
+            controller: _newPasswordController,
+            readOnly: _isChanging,
+          ),
+          ModernPasswordField(
+            label: 'Confirm New Encryption Password',
+            hint: 'Confirm your new encryption password',
+            controller: _confirmPasswordController,
+            readOnly: _isChanging,
+            onSubmitted: (_) => _changePassword(),
+          ),
+        ],
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (widget.close case final close?) {
+      return _panel(close);
+    }
 
     return SailDialog(
       title: 'Change Encryption Password',

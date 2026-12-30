@@ -126,7 +126,7 @@ class ClassicMeltCastPage extends StatelessWidget {
                                         items: () => [
                                           SailMenuItem(
                                             onSelected: () => model.doEverything(context),
-                                            child: SailText.primary12('Do everything for me'),
+                                            child: SailText.primary12('Do Everything for Me'),
                                           ),
                                           SailMenuItem(
                                             onSelected: () => model.consolidateTransparent(context),
@@ -430,7 +430,7 @@ class ClassicMeltCastViewModel extends ZSideMeltCastViewModel {
       await errorDialog(
         context: context,
         action: 'Cast',
-        title: 'No private coins',
+        title: 'No Private Coins',
         subtitle: 'You need confirmed private coins to cast.',
       );
       return;
@@ -449,7 +449,7 @@ class ClassicMeltCastViewModel extends ZSideMeltCastViewModel {
     if (!context.mounted ||
         !await _confirm(
           context,
-          'Confirm cast request',
+          'Confirm Cast Request',
           'You are going to deshield:\n${billBTC(powerOf)}\n\n'
               'From your Z Address:\n$zAddress\n\n'
               'To a new T Address.\n\n'
@@ -484,10 +484,10 @@ class ClassicMeltCastViewModel extends ZSideMeltCastViewModel {
     ];
     await widgetDialog(
       context: context,
-      title: 'Scheduled z operation information',
+      title: 'Scheduled Z Operation Information',
       child: SailText.primary13(
         'Scheduled Z Operations will run at the UTC time specified.\n'
-        'zSide must be running at the scheduled time for the operation to complete!\n\n'
+        'ZSide must be running at the scheduled time for the operation to complete!\n\n'
         'Your currently scheduled operation times (UTC):\n\n'
         '${lines.isEmpty ? 'None scheduled.' : lines.join('\n')}',
       ),
@@ -497,7 +497,7 @@ class ClassicMeltCastViewModel extends ZSideMeltCastViewModel {
   Future<void> zAddressHelp(BuildContext context) async {
     await widgetDialog(
       context: context,
-      title: 'z-address information',
+      title: 'Z-Address Information',
       child: SailText.primary13(
         'This z-address is saved by your wallet to be used for all cast / melt transactions.\n'
         'z-addresses are fully private. It is therefore safe to re-use them.',

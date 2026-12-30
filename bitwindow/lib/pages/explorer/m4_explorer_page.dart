@@ -3,12 +3,51 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/m4_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/widgets/modern_withdrawal_admin.dart';
+import 'package:bitwindow/widgets/network_unavailable_body.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/drivechain/v1/drivechain.pb.dart' as drivechainpb;
 import 'package:sidechain_core/gen/m4/v1/m4.pb.dart' as m4pb;
-import 'package:sail_ui/sail_ui.dart';
+
+/// Why the page is not available on a network with no sidechains.
+const NetworkNotice withdrawalAdminNotice = (
+  heading: 'Unlock M4 Features with BIP300',
+  intro:
+      'The Sidechain Withdrawal Admin (M4 Explorer) is only available on Drivechain-enabled networks '
+      '(eCash and Signet). These networks implement BIP300, which enables trustless two-way pegged sidechains.',
+  sections: [
+    (
+      'What Is M4?',
+      'M4 is the mechanism for handling sidechain withdrawals in BIP300. As a miner or node operator, '
+          'you can vote on withdrawal bundles and help secure the sidechain-to-mainchain peg.',
+    ),
+    (
+      'How to Enable',
+      '1. Go to Settings\n'
+          '2. Switch to "eCash" or "Signet" network\n'
+          '3. Restart BitWindow\n'
+          '4. Return here to manage sidechain withdrawals',
+    ),
+  ],
+);
+
+/// The default votes, with their labels.
+const votePolicies = [
+  (m4pb.VotePolicy.VOTE_POLICY_ABSTAIN, 'Abstain'),
+  (m4pb.VotePolicy.VOTE_POLICY_UPVOTE_KNOWN, 'Upvote Bundles from This Node'),
+  (m4pb.VotePolicy.VOTE_POLICY_UPVOTE_ALL, 'Upvote the First Bundle'),
+  (m4pb.VotePolicy.VOTE_POLICY_ALARM, 'Alarm'),
+];
+
+/// The label of a vote in the history, and its icon.
+(String, SailSVGAsset) voteLook(m4pb.M4Vote vote) => switch (vote.voteType.toLowerCase()) {
+  'upvote' => ('Upvote', SailSVGAsset.arrowUp),
+  'alarm' || 'downvote' => ('Alarm', SailSVGAsset.triangleAlert),
+  _ => ('Abstain', SailSVGAsset.minus),
+};
 
 @RoutePage()
 class M4ExplorerPage extends StatefulWidget {
@@ -32,6 +71,12 @@ class _M4ExplorerPageState extends State<M4ExplorerPage> {
     final confProvider = GetIt.I.get<BitcoinConfProvider>();
     final theme = SailTheme.of(context);
 
+    if (!theme.isClassic) {
+      return confProvider.networkSupportsSidechains
+          ? ModernPushedPage(child: ModernWithdrawalAdmin(initialSlot: widget.initialSlot))
+          : const ModernUnavailablePage(title: 'Withdrawal Admin', notice: withdrawalAdminNotice);
+    }
+
     if (!confProvider.networkSupportsSidechains) {
       return SailScaffold(
         backgroundColor: theme.colors.background,
@@ -47,27 +92,22 @@ class _M4ExplorerPageState extends State<M4ExplorerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SailText.primary20('Unlock M4 Features with BIP300'),
+                  SailText.primary20(withdrawalAdminNotice.heading),
                   const SailSpacing(SailStyleValues.padding20),
                   SailText.secondary13(
-                    'The Sidechain Withdrawal Admin (M4 Explorer) is only available on Drivechain-enabled networks '
-                    '(eCash and Signet). These networks implement BIP300, which enables trustless two-way pegged sidechains.',
+                    withdrawalAdminNotice.intro,
                   ),
                   const SailSpacing(SailStyleValues.padding20),
-                  SailText.primary15('What is M4?'),
+                  SailText.primary15(withdrawalAdminNotice.sections[0].$1),
                   const SailSpacing(SailStyleValues.padding08),
                   SailText.secondary13(
-                    'M4 is the mechanism for handling sidechain withdrawals in BIP300. As a miner or node operator, '
-                    'you can vote on withdrawal bundles and help secure the sidechain-to-mainchain peg.',
+                    withdrawalAdminNotice.sections[0].$2,
                   ),
                   const SailSpacing(SailStyleValues.padding20),
-                  SailText.primary15('How to Enable'),
+                  SailText.primary15(withdrawalAdminNotice.sections[1].$1),
                   const SailSpacing(SailStyleValues.padding08),
                   SailText.secondary13(
-                    '1. Go to Settings\n'
-                    '2. Switch to "eCash" or "Signet" network\n'
-                    '3. Restart BitWindow\n'
-                    '4. Return here to manage sidechain withdrawals',
+                    withdrawalAdminNotice.sections[1].$2,
                   ),
                 ],
               ),
@@ -91,21 +131,12 @@ class _M4ExplorerPageState extends State<M4ExplorerPage> {
                 SailStrip(
                   lead: SailRow(
                     children: [
-                      SailText.primary13('Default vote for all sidechains'),
+                      SailText.primary13('Default Vote for All Sidechains'),
                       const SizedBox(width: SailStyleValues.padding12),
                       SailDropdownButton<m4pb.VotePolicy>(
                         value: _m4Provider.votePolicy,
-                        items: const [
-                          SailDropdownItem(value: m4pb.VotePolicy.VOTE_POLICY_ABSTAIN, label: 'Abstain'),
-                          SailDropdownItem(
-                            value: m4pb.VotePolicy.VOTE_POLICY_UPVOTE_KNOWN,
-                            label: 'Upvote bundles from this node',
-                          ),
-                          SailDropdownItem(
-                            value: m4pb.VotePolicy.VOTE_POLICY_UPVOTE_ALL,
-                            label: 'Upvote the first bundle',
-                          ),
-                          SailDropdownItem(value: m4pb.VotePolicy.VOTE_POLICY_ALARM, label: 'Alarm'),
+                        items: [
+                          for (final (policy, label) in votePolicies) SailDropdownItem(value: policy, label: label),
                         ],
                         onChanged: (policy) async {
                           if (policy != null) {
@@ -125,144 +156,9 @@ class _M4ExplorerPageState extends State<M4ExplorerPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(
-                        width: 320,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: SailCard(
-                                title: 'Active Sidechains',
-                                bottomPadding: false,
-                                child: Builder(
-                                  builder: (context) {
-                                    if (_sidechainProvider.sidechains.isEmpty) {
-                                      return const Center(child: LoadingIndicator());
-                                    }
-
-                                    final activeSidechains = _activeSidechains;
-
-                                    return SailTable(
-                                      getRowId: (index) => activeSidechains[index].toString(),
-                                      selectedRowId: _selectedSidechainSlot?.toString(),
-                                      headerBuilder: (context) => [
-                                        const SailTableHeaderCell(name: '#'),
-                                        const SailTableHeaderCell(name: 'Name'),
-                                      ],
-                                      rowBuilder: (context, row, selected) {
-                                        final slot = activeSidechains[row];
-                                        final sidechain = _sidechainProvider.sidechains[slot];
-                                        return [
-                                          SailTableCell(value: '$slot'),
-                                          SailTableCell(value: sidechain?.info.title ?? 'Sidechain $slot'),
-                                        ];
-                                      },
-                                      rowCount: activeSidechains.length,
-                                      emptyPlaceholder: 'No active sidechains',
-                                      onSelectedRow: (rowId) {
-                                        setState(
-                                          () => _selectedSidechainSlot = rowId != null ? int.tryParse(rowId) : null,
-                                        );
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      SizedBox(width: 320, child: _chainList()),
                       const SizedBox(width: SailStyleValues.padding12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _selectedSidechainSlot == null
-                                  ? Center(
-                                      child: SailText.secondary13('Select a sidechain from the list'),
-                                    )
-                                  // M4 Details
-                                  : Builder(
-                                      builder: (context) {
-                                        final hasData =
-                                            _m4Provider.withdrawalBundlesBySidechain.isNotEmpty ||
-                                            _m4Provider.history.isNotEmpty;
-                                        if (_m4Provider.isLoading && !hasData) {
-                                          return const Center(child: LoadingIndicator());
-                                        }
-
-                                        if (_m4Provider.modelError != null) {
-                                          return Center(child: SailText.primary15('Error: ${_m4Provider.modelError}'));
-                                        }
-
-                                        final bundles = _m4Provider.getWithdrawalBundles(_selectedSidechainSlot!)
-                                          ..sort((a, b) => b.blockHeight.compareTo(a.blockHeight));
-                                        final history = _m4Provider.history;
-                                        final upvote = _m4Provider.upvotes[_selectedSidechainSlot];
-
-                                        return Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Expanded(
-                                              flex: 3,
-                                              child: SailCard(
-                                                title: 'Pending Withdrawals',
-                                                subtitle: 'Withdrawal bundles waiting for votes',
-                                                child: bundles.isEmpty
-                                                    ? Center(
-                                                        child: SailText.secondary13('No withdrawal bundles pending'),
-                                                      )
-                                                    : ListView(
-                                                        children: bundles
-                                                            .map(
-                                                              (bundle) => _BundleRow(
-                                                                bundle: bundle,
-                                                                upvoted: upvote == bundle.m6id,
-                                                                onCopy: () {
-                                                                  Clipboard.setData(
-                                                                    ClipboardData(text: txidOrder(bundle.m6id)),
-                                                                  );
-                                                                  showSailToast(context, 'Copied M6 Bundle Hash');
-                                                                },
-                                                                onUpvote: () => _setUpvote(
-                                                                  upvote == bundle.m6id ? null : bundle.m6id,
-                                                                ),
-                                                              ),
-                                                            )
-                                                            .toList(),
-                                                      ),
-                                              ),
-                                            ),
-                                            const SizedBox(height: SailStyleValues.padding12),
-
-                                            Expanded(
-                                              flex: 2,
-                                              child: SailCard(
-                                                title: 'Vote History',
-                                                subtitle: 'Recent blocks showing withdrawal bundle votes',
-                                                child: history.isEmpty
-                                                    ? Center(child: SailText.secondary13('No vote history available'))
-                                                    : ListView(
-                                                        children: history
-                                                            .map(
-                                                              (entry) => _HistoryEntry(
-                                                                entry: entry,
-                                                                selectedSidechainSlot: _selectedSidechainSlot!,
-                                                              ),
-                                                            )
-                                                            .toList(),
-                                                      ),
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      },
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      Expanded(child: _details()),
                     ],
                   ),
                 ),
@@ -273,6 +169,124 @@ class _M4ExplorerPageState extends State<M4ExplorerPage> {
       ),
     );
   }
+
+  Widget _chainList() => SailCard(
+    title: 'Active Sidechains',
+    bottomPadding: false,
+    child: Builder(
+      builder: (context) {
+        if (_sidechainProvider.sidechains.isEmpty) {
+          return const Center(child: LoadingIndicator());
+        }
+
+        final activeSidechains = _activeSidechains;
+
+        return SailTable(
+          getRowId: (index) => activeSidechains[index].toString(),
+          selectedRowId: _selectedSidechainSlot?.toString(),
+          headerBuilder: (context) => [
+            const SailTableHeaderCell(name: '#'),
+            const SailTableHeaderCell(name: 'Name'),
+          ],
+          rowBuilder: (context, row, selected) {
+            final slot = activeSidechains[row];
+            final sidechain = _sidechainProvider.sidechains[slot];
+            return [
+              SailTableCell(value: '$slot'),
+              SailTableCell(value: sidechain?.info.title ?? 'Sidechain $slot'),
+            ];
+          },
+          rowCount: activeSidechains.length,
+          emptyPlaceholder: 'No active sidechains',
+          onSelectedRow: (rowId) {
+            setState(
+              () => _selectedSidechainSlot = rowId != null ? int.tryParse(rowId) : null,
+            );
+          },
+        );
+      },
+    ),
+  );
+
+  Widget _details() => _selectedSidechainSlot == null
+      ? Center(
+          child: SailText.secondary13('Select a sidechain from the list'),
+        )
+      // M4 Details
+      : Builder(
+          builder: (context) {
+            final hasData = _m4Provider.withdrawalBundlesBySidechain.isNotEmpty || _m4Provider.history.isNotEmpty;
+            if (_m4Provider.isLoading && !hasData) {
+              return const Center(child: LoadingIndicator());
+            }
+
+            if (_m4Provider.modelError != null) {
+              return Center(child: SailText.primary15('Error: ${_m4Provider.modelError}'));
+            }
+
+            final bundles = _m4Provider.getWithdrawalBundles(_selectedSidechainSlot!)
+              ..sort((a, b) => b.blockHeight.compareTo(a.blockHeight));
+            final history = _m4Provider.history;
+            final upvote = _m4Provider.upvotes[_selectedSidechainSlot];
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: SailCard(
+                    title: 'Pending Withdrawals',
+                    subtitle: 'Withdrawal bundles waiting for votes',
+                    child: bundles.isEmpty
+                        ? Center(
+                            child: SailText.secondary13('No withdrawal bundles pending'),
+                          )
+                        : ListView(
+                            children: bundles
+                                .map(
+                                  (bundle) => _BundleRow(
+                                    bundle: bundle,
+                                    upvoted: upvote == bundle.m6id,
+                                    onCopy: () {
+                                      Clipboard.setData(
+                                        ClipboardData(text: txidOrder(bundle.m6id)),
+                                      );
+                                      showSailToast(context, 'Copied M6 Bundle Hash');
+                                    },
+                                    onUpvote: () => _setUpvote(
+                                      upvote == bundle.m6id ? null : bundle.m6id,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: SailStyleValues.padding12),
+
+                Expanded(
+                  flex: 2,
+                  child: SailCard(
+                    title: 'Vote History',
+                    subtitle: 'Recent blocks showing withdrawal bundle votes',
+                    child: history.isEmpty
+                        ? Center(child: SailText.secondary13('No vote history available'))
+                        : ListView(
+                            children: history
+                                .map(
+                                  (entry) => _HistoryEntry(
+                                    entry: entry,
+                                    selectedSidechainSlot: _selectedSidechainSlot!,
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
 
   List<int> get _activeSidechains {
     final result = <int>[];
@@ -336,6 +350,27 @@ class _BundleRow extends StatelessWidget {
     }
 
     final isPending = bundle.status.toLowerCase() == 'pending';
+    final blocksLeft = SailText.secondary13('Blocks Left: ${bundle.blocksLeft}');
+    final status = SailRow(
+      spacing: SailStyleValues.padding08,
+      mainAxisAlignment: MainAxisAlignment.start,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+        ),
+        SailText.primary13(bundle.status.toUpperCase()),
+      ],
+    );
+    const upvote = SailRow(
+      spacing: SailStyleValues.padding08,
+      mainAxisAlignment: MainAxisAlignment.start,
+      children: [
+        SailStatusDot(tone: SailStatusTone.success),
+        _UpvotedLabel(),
+      ],
+    );
 
     return SailTappable(
       onTap: () async => onCopy(),
@@ -358,37 +393,11 @@ class _BundleRow extends StatelessWidget {
               ),
             ),
             if (isPending) ...[
-              SizedBox(width: 140, child: SailText.secondary13('Blocks left: ${bundle.blocksLeft}')),
+              SizedBox(width: 140, child: blocksLeft),
               const SizedBox(width: SailStyleValues.padding12),
             ],
-            SizedBox(
-              width: 110,
-              child: SailRow(
-                spacing: SailStyleValues.padding08,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
-                  ),
-                  SailText.primary13(bundle.status.toUpperCase()),
-                ],
-              ),
-            ),
-            SizedBox(
-              width: 100,
-              child: upvoted
-                  ? const SailRow(
-                      spacing: SailStyleValues.padding08,
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        SailStatusDot(tone: SailStatusTone.success),
-                        _UpvotedLabel(),
-                      ],
-                    )
-                  : null,
-            ),
+            SizedBox(width: 110, child: status),
+            SizedBox(width: 100, child: upvoted ? upvote : null),
             SizedBox(
               width: 28,
               child: isPending
@@ -469,25 +478,12 @@ class _VoteEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
 
-    Color voteColor;
-    String voteLabel;
-    SailSVGAsset voteIcon;
-
-    switch (vote.voteType.toLowerCase()) {
-      case 'upvote':
-        voteColor = theme.colors.success;
-        voteLabel = 'Upvote';
-        voteIcon = SailSVGAsset.arrowUp;
-      case 'alarm':
-      case 'downvote':
-        voteColor = theme.colors.error;
-        voteLabel = 'Alarm';
-        voteIcon = SailSVGAsset.triangleAlert;
-      default:
-        voteColor = theme.colors.textSecondary;
-        voteLabel = 'Abstain';
-        voteIcon = SailSVGAsset.minus;
-    }
+    final (voteLabel, voteIcon) = voteLook(vote);
+    final voteColor = switch (voteIcon) {
+      SailSVGAsset.arrowUp => theme.colors.success,
+      SailSVGAsset.triangleAlert => theme.colors.error,
+      _ => theme.colors.textSecondary,
+    };
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

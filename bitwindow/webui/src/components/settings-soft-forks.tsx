@@ -2,10 +2,12 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { Badge, Toggle } from '@/components/settings-ui';
-import { Button, Card, DetailLine, FieldLabel, InlineError, StatusCell, TextInput } from '@/components/ui';
+import { Field, FieldPair } from '@/components/modern/field';
+import { PanelLayer } from '@/components/modern/layer';
+import { Panel } from '@/components/modern/page';
+import { Button, CardError, FormError, Row, Toggle, ValueRow } from '@/components/modern/parts';
+import { useSettingsAsk } from '@/components/settings';
 import { NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { remoteEnforcerEditable, type SoftFork, softForkStatus, softForks } from '@/lib/overview';
 import { keys, useBinaries, useNodeMode, useSync } from '@/lib/queries';
@@ -13,15 +15,14 @@ import { useClient } from '@/lib/rpc';
 
 const remoteEnforcerKey = ['settings', 'remoteEnforcer'];
 
-/** Shows the remote enforcer endpoint, and sets or clears the user URL. */
-export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
+/** The remote enforcer endpoint, and a save of a new user URL. An empty URL goes back to the default. */
+function useRemoteEnforcer(onSaved: () => void) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const current = useQuery({ queryKey: remoteEnforcerKey, queryFn: () => wallet.getRemoteEnforcer({}) });
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const set = async (value: string) => {
     if (busy) {
       return;
@@ -38,35 +39,50 @@ export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
     setBusy(false);
     await queryClient.invalidateQueries({ queryKey: remoteEnforcerKey });
     await queryClient.invalidateQueries({ queryKey: keys.nodeMode });
-    onClose();
+    onSaved();
   };
+  return {
+    url,
+    setUrl,
+    busy,
+    set,
+    endpoint: current.data?.url,
+    isOverride: current.data?.isOverride === true,
+    error: error ?? (current.error ? errorText(current.error) : null),
+  };
+}
 
-  const endpoint = current.data?.url;
+/** The remote enforcer panel at the right of the window, for a page with no panel column. */
+export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Dialog title="Remote enforcer" onClose={onClose} onSubmit={() => void set(url)} closable={!busy} className="w-[480px]">
-      <div className="rounded-control bg-chip px-3 py-[13px]">
-        <DetailLine label="Endpoint" value={<span className="font-mono break-all">{endpoint ? endpoint : 'None'}</span>} />
-      </div>
-      <div>
-        <FieldLabel htmlFor="remote-enforcer-url">New URL</FieldLabel>
-        <TextInput
-          id="remote-enforcer-url"
-          placeholder="https://host:port"
-          value={url}
-          readOnly={busy}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-      </div>
-      <InlineError>{error ?? (current.error ? errorText(current.error) : null)}</InlineError>
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" disabled={!current.data?.isOverride || busy} onClick={() => void set('')}>
-          Use default
-        </Button>
-        <Button type="submit" busy={busy}>
-          Save
-        </Button>
-      </div>
-    </Dialog>
+    <PanelLayer>
+      <RemoteEnforcerPanel onClose={onClose} />
+    </PanelLayer>
+  );
+}
+
+/** The remote enforcer endpoint in a panel, with a field for a new URL. */
+export function RemoteEnforcerPanel({ onClose }: { onClose: () => void }) {
+  const r = useRemoteEnforcer(onClose);
+  return (
+    <Panel
+      title="Remote Enforcer"
+      onClose={onClose}
+      busy={r.busy}
+      footer={
+        <>
+          <FormError error={r.error} />
+          <FieldPair>
+            <Button label="Use Default" secondary onClick={r.isOverride && !r.busy ? () => void r.set('') : null} />
+            <Button label="Save" loading={r.busy} onClick={() => void r.set(r.url)} />
+          </FieldPair>
+        </>
+      }
+    >
+      <ValueRow label="Endpoint" value={r.endpoint ? r.endpoint : 'None'} />
+      <div className="h-2" />
+      <Field label="New URL" placeholder="https://host:port" value={r.url} onChange={r.setUrl} onSubmit={() => void r.set(r.url)} />
+    </Panel>
   );
 }
 
@@ -85,61 +101,55 @@ export function useSoftForkStatuses() {
   };
 }
 
-function SoftForkCard({ fork, onDetail }: { fork: SoftFork; onDetail?: () => void }) {
+function SoftForkSection({ fork, onDetail }: { fork: SoftFork; onDetail?: () => void }) {
   const { status } = useSoftForkStatuses();
   const s = status(fork);
+  const editable = s.detail !== undefined && s.detail !== '' && onDetail !== undefined;
   return (
-    <Card className="flex flex-col gap-3 p-4" >
-      <div className="flex items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[14px] font-semibold">{fork.name}</span>
-            {fork.byDefault && <Badge>Default</Badge>}
-          </div>
-          <span className="text-[12px] text-ink-2">{fork.bips}</span>
+    <section aria-label={fork.name} className="flex flex-col">
+      <div className="flex items-center gap-3 pt-3 pb-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[16px] leading-[1.25] font-medium">{fork.name}</span>
+          <span className="line-clamp-3 text-[14px] leading-[1.25] text-ink-2">{fork.bips}</span>
         </div>
-        {fork.comingSoon ? (
-          <Badge tone="warning">Coming soon</Badge>
-        ) : (
-          <Toggle label={fork.name} checked={fork.byDefault} disabled onChange={() => {}} />
+        {!fork.comingSoon && (
+          <span className="opacity-40">
+            <Toggle on={fork.byDefault} />
+          </span>
         )}
       </div>
-      <p className="text-[12px] text-ink-2">{fork.summary}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {fork.rules.map((rule) => (
-          <Badge key={rule}>{rule}</Badge>
-        ))}
-      </div>
-      <div className="h-px bg-line" />
-      <div className="flex items-start gap-2">
-        <span className="w-[120px] shrink-0 text-[12px] text-ink-2">Status</span>
-        <StatusCell tone={s.tone} label={s.label} detail={s.detail} onDetail={onDetail} />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="w-[120px] shrink-0 text-[12px] text-ink-2">Enforcer</span>
-        <span className="min-w-0 truncate text-[12px]">{fork.binaryName}</span>
-      </div>
-    </Card>
+      <p className="line-clamp-6 text-[14px] leading-[1.25]">{fork.summary}</p>
+      <div className="h-1" />
+      {fork.byDefault && <ValueRow label="Default" value="On" />}
+      <ValueRow label="Rules" value={fork.rules.join(', ')} />
+      <ValueRow
+        label="Status"
+        value={!s.detail || editable ? s.label : `${s.label} · ${s.detail}`}
+        valueClassName={s.tone === 'error' ? 'text-negative' : undefined}
+      />
+      {editable && <Row title={s.detail} titleLines={4} onClick={onDetail} />}
+      <ValueRow label="Enforcer" value={fork.binaryName} />
+    </section>
   );
 }
 
-/** The soft forks the node enforces, one card each. */
+/** The soft forks the node enforces. */
 export function SettingsSoftForks() {
   const { editable, nodeMode } = useSoftForkStatuses();
-  const [dialog, setDialog] = useState(false);
+  const ask = useSettingsAsk();
   return (
     <div className="flex flex-col">
-      <h3 className="text-[13px] font-semibold">Soft forks</h3>
-      <p className="mt-1 mb-3 text-[12px] text-ink-2">
+      <p className="text-[14px] leading-[1.25] text-ink-2">
         Each soft fork runs its own enforcer beside Bitcoin Core. Your node follows only blocks that every enforcer accepts.
       </p>
-      {nodeMode.error && <InlineError>{`Could not read the node mode: ${errorText(nodeMode.error)}`}</InlineError>}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {softForks.map((fork) => (
-          <SoftForkCard key={fork.name} fork={fork} onDetail={editable(fork) ? () => setDialog(true) : undefined} />
-        ))}
-      </div>
-      {dialog && <RemoteEnforcerDialog onClose={() => setDialog(false)} />}
+      <CardError error={nodeMode.error ? `Could not read the node mode: ${errorText(nodeMode.error)}` : null} />
+      {softForks.map((fork) => (
+        <SoftForkSection
+          key={fork.name}
+          fork={fork}
+          onDetail={editable(fork) ? () => ask.ask(<RemoteEnforcerPanel onClose={ask.close} />) : undefined}
+        />
+      ))}
     </div>
   );
 }

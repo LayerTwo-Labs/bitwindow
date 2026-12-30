@@ -130,6 +130,21 @@ void main() {
     provider.removeListener(listener);
   });
 
+  test('another network drops the stats of the old one, also a late answer', () async {
+    transport.mempool = {'a': _tx(100, 50)};
+    final provider = MempoolProvider();
+    await provider.fetch();
+    expect(provider.stats?.txCount, 1);
+
+    final late = provider.fetch();
+    await provider.onNetworkChanged();
+    await late;
+    expect(provider.stats, isNull);
+
+    await provider.fetch();
+    expect(provider.stats?.txCount, 1);
+  });
+
   test('the stats hold the buckets, the median and the estimates', () async {
     transport.mempool = {
       'a': _tx(100, 50),
@@ -378,7 +393,7 @@ void main() {
     for (final label in ['20 minutes', '30 minutes', '1 hour', '2 hours', '2 hours 20 minutes']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.text('Next block'), findsNothing);
+    expect(find.text('Next Block'), findsNothing);
     expect(find.text('Low priority'), findsNothing);
     expect(find.text('Economy'), findsNothing);
   });

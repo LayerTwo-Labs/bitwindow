@@ -761,6 +761,8 @@ const WalletTransaction$json = {
     {'1': 'value_sats', '3': 2, '4': 1, '5': 3, '10': 'valueSats'},
     {'1': 'confirmed', '3': 3, '4': 1, '5': 8, '10': 'confirmed'},
     {'1': 'vout', '3': 4, '4': 1, '5': 13, '10': 'vout'},
+    {'1': 'is_deposit', '3': 5, '4': 1, '5': 8, '10': 'isDeposit'},
+    {'1': 'is_withdrawal', '3': 6, '4': 1, '5': 8, '10': 'isWithdrawal'},
   ],
 };
 
@@ -768,7 +770,8 @@ const WalletTransaction$json = {
 final $typed_data.Uint8List walletTransactionDescriptor =
     $convert.base64Decode('ChFXYWxsZXRUcmFuc2FjdGlvbhISCgR0eGlkGAEgASgJUgR0eGlkEh0KCnZhbHVlX3NhdHMYAi'
         'ABKANSCXZhbHVlU2F0cxIcCgljb25maXJtZWQYAyABKAhSCWNvbmZpcm1lZBISCgR2b3V0GAQg'
-        'ASgNUgR2b3V0');
+        'ASgNUgR2b3V0Eh0KCmlzX2RlcG9zaXQYBSABKAhSCWlzRGVwb3NpdBIjCg1pc193aXRoZHJhd2'
+        'FsGAYgASgIUgxpc1dpdGhkcmF3YWw=');
 
 const $core.Map<$core.String, $core.dynamic> ZSideServiceBase$json = {
   '1': 'ZSideService',

@@ -48,8 +48,11 @@ func TestListTransactionsReadsTheIndex(t *testing.T) {
 			_, _ = w.Write([]byte(`[{"txid":"aa","fee":120,
 				"vin":[],"vout":[{"scriptpubkey_address":"alice","value":7000}],
 				"status":{"confirmed":true,"block_height":5,"block_time":99}}]`))
-		case "/address/alice/txs/chain/aa", "/address/alice/deposits":
+		case "/address/alice/txs/chain/aa":
 			_, _ = w.Write([]byte(`[]`))
+		case "/address/alice/deposits":
+			_, _ = w.Write([]byte(`[{"txid":"dd","vout":0,"value":900,
+				"status":{"confirmed":true,"block_height":4,"block_time":98}}]`))
 		case "/blocks/tip/height":
 			_, _ = w.Write([]byte(`12`))
 		default:
@@ -66,10 +69,13 @@ func TestListTransactionsReadsTheIndex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list transactions: %v", err)
 	}
-	if len(resp.Transactions) != 1 {
-		t.Fatalf("got %d transactions, want 1", len(resp.Transactions))
+	if len(resp.Transactions) != 2 {
+		t.Fatalf("got %d transactions, want 2", len(resp.Transactions))
 	}
-	got := resp.Transactions[0]
+	got, deposit := resp.Transactions[0], resp.Transactions[1]
+	if got.IsDeposit || !deposit.IsDeposit || deposit.Txid != "dd" {
+		t.Errorf("deposits = %v and %+v", got.IsDeposit, deposit)
+	}
 	if got.Txid != "aa" || got.ValueSats != 7000 || got.FeeSats != 120 {
 		t.Errorf("transaction = %+v", got)
 	}

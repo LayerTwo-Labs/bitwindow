@@ -4,22 +4,6 @@ function toBig(sats: bigint | number): bigint {
   return typeof sats === 'bigint' ? sats : BigInt(Math.round(sats));
 }
 
-/** "1.5000,0000", or "1.5000,0000 ECX" with a unit. */
-export function formatCoin(sats: bigint | number, unit?: string): string {
-  const value = toBig(sats);
-  const negative = value < 0n;
-  const abs = negative ? -value : value;
-  const fraction = (abs % coin).toString().padStart(8, '0');
-  const text = `${negative ? '-' : ''}${abs / coin}.${fraction.slice(0, 4)},${fraction.slice(4)}`;
-  return unit ? `${text} ${unit}` : text;
-}
-
-/** "+0.5000,0000" for a gain, "-0.2500,0000" for a loss. */
-export function formatSignedCoin(sats: bigint | number, unit?: string): string {
-  const value = toBig(sats);
-  return value > 0n ? `+${formatCoin(value, unit)}` : formatCoin(value, unit);
-}
-
 /** "150 000 000". */
 export function groupThousands(value: bigint | number): string {
   const big = toBig(value);
@@ -27,11 +11,6 @@ export function groupThousands(value: bigint | number): string {
   const digits = (negative ? -big : big).toString();
   const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return negative ? `-${grouped}` : grouped;
-}
-
-/** "150 000 000 szats". */
-export function formatSubunits(sats: bigint | number, subunit: string): string {
-  return `${groupThousands(sats)} ${subunit}`;
 }
 
 /** Sats of a typed coin amount such as "0.25", or null when the text is no amount. */
@@ -67,9 +46,19 @@ const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const pad = (n: number) => n.toString().padStart(2, '0');
 
-/** "31 Oct". */
-export function formatDay(date: Date): string {
-  return `${date.getDate()} ${months[date.getMonth()]}`;
+/** The local day of date: "Today", "Yesterday", "Oct 31", or "Oct 31 2025" in another year. */
+export function formatDay(date: Date, now = new Date()): string {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (day.getTime() === today.getTime()) {
+    return 'Today';
+  }
+  if (day.getTime() === yesterday.getTime()) {
+    return 'Yesterday';
+  }
+  const monthDay = `${months[date.getMonth()]} ${date.getDate()}`;
+  return date.getFullYear() === now.getFullYear() ? monthDay : `${monthDay} ${date.getFullYear()}`;
 }
 
 /** "18:42". */
@@ -79,7 +68,7 @@ export function formatClock(date: Date): string {
 
 /** "31 Oct 2026, 18:42". */
 export function formatDateTime(date: Date): string {
-  return `${formatDay(date)} ${date.getFullYear()}, ${formatClock(date)}`;
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}, ${formatClock(date)}`;
 }
 
 /** "3 hours ago". */

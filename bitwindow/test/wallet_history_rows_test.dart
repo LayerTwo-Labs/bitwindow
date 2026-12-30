@@ -1,14 +1,14 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart' show middleEllipsis;
-import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/utils/csv.dart';
 import 'package:bitwindow/utils/wallet_amount.dart';
-import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sail_ui/sail_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 WalletTransaction _tx(String address, {String label = '', int confirmations = 2, int height = 102}) =>
     WalletTransaction(

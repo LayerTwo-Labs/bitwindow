@@ -52,13 +52,31 @@ class TxFlowPlot extends StatelessWidget {
   final List<FlowSlot> inputs;
   final List<FlowSlot> outputs;
 
-  const TxFlowPlot({super.key, required this.inputs, required this.outputs});
+  /// The center of the label of each output. Null ends each output band at its own band center.
+  final List<double>? outputCenters;
+
+  /// The tallest output cap when [outputCenters] is set.
+  final double maxCap;
+
+  const TxFlowPlot({
+    super.key,
+    required this.inputs,
+    required this.outputs,
+    this.outputCenters,
+    this.maxCap = double.infinity,
+  });
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size.infinite,
-      painter: SankeyPainter(inputs: inputs, outputs: outputs, colors: FlowColors.of(context)),
+      painter: SankeyPainter(
+        inputs: inputs,
+        outputs: outputs,
+        colors: FlowColors.of(context),
+        outputCenters: outputCenters,
+        maxCap: maxCap,
+      ),
     );
   }
 }
@@ -121,13 +139,39 @@ class SankeyPainter extends CustomPainter {
   final List<FlowSlot> inputs;
   final List<FlowSlot> outputs;
   final FlowColors colors;
+  final List<double>? outputCenters;
+  final double maxCap;
 
   static const _capWidth = 90.0;
   static const _arrowWidth = 24.0;
   static const gap = 10.0;
   static const _minBand = 2.0;
 
-  SankeyPainter({required this.inputs, required this.outputs, required this.colors});
+  SankeyPainter({
+    required this.inputs,
+    required this.outputs,
+    required this.colors,
+    this.outputCenters,
+    this.maxCap = double.infinity,
+  });
+
+  /// The output caps of [outputs] in a plot of [height]: stacked like the bands, or at each of [centers] and at most
+  /// [maxCap] tall.
+  static List<({double top, double height})> outputCaps(
+    List<FlowSlot> outputs,
+    double height, {
+    List<double>? centers,
+    double maxCap = double.infinity,
+  }) {
+    final bands = flowBandLayout(outputs, height);
+    if (centers == null) {
+      return bands;
+    }
+    return [
+      for (var i = 0; i < bands.length; i++)
+        (top: centers[i] - min(bands[i].height, maxCap) / 2, height: min(bands[i].height, maxCap)),
+    ];
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -164,18 +208,18 @@ class SankeyPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(trunkLeft, trunkTop, trunkRight - trunkLeft, trunkHeight), paint);
 
     // Split bands out of the trunk, then the output caps.
-    slotTop = stackTop(outHeights, size.height);
+    final caps = outputCaps(outputs, size.height, centers: outputCenters, maxCap: maxCap);
     trunkY = trunkTop;
     for (var i = 0; i < outputs.length; i++) {
       final h = outHeights[i];
+      final cap = caps[i];
       final outPaint = Paint()..color = colors.forKind(outputs[i].kind);
-      _band(canvas, outPaint, trunkRight, trunkY, h, outCapLeft, slotTop, h);
+      _band(canvas, outPaint, trunkRight, trunkY, h, outCapLeft, cap.top, cap.height);
       if (!outputs[i].isFee) {
-        canvas.drawPath(_outputCap(slotTop, h, outCapLeft, size.width), outPaint);
+        canvas.drawPath(_outputCap(cap.top, cap.height, outCapLeft, size.width), outPaint);
       } else {
-        canvas.drawRect(Rect.fromLTWH(outCapLeft, slotTop, size.width - outCapLeft, h), outPaint);
+        canvas.drawRect(Rect.fromLTWH(outCapLeft, cap.top, size.width - outCapLeft, cap.height), outPaint);
       }
-      slotTop += h + gap;
       trunkY += h;
     }
   }
@@ -243,6 +287,8 @@ class SankeyPainter extends CustomPainter {
   @override
   bool shouldRepaint(SankeyPainter oldDelegate) {
     return oldDelegate.colors != colors ||
+        oldDelegate.maxCap != maxCap ||
+        !listEquals(oldDelegate.outputCenters, outputCenters) ||
         !listEquals(oldDelegate.inputs.map((s) => s.kind).toList(), inputs.map((s) => s.kind).toList()) ||
         !listEquals(oldDelegate.outputs.map((s) => s.kind).toList(), outputs.map((s) => s.kind).toList()) ||
         !listEquals(oldDelegate.inputs.map((s) => s.sats).toList(), inputs.map((s) => s.sats).toList()) ||

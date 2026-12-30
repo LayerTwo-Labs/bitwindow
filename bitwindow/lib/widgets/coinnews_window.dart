@@ -1,22 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:bitwindow/pages/overview_page.dart';
-import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
-import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/utils/web_link.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
-import 'package:bitwindow/widgets/news_send.dart';
+import 'package:bitwindow/widgets/modern_news.dart';
+import 'package:bitwindow/widgets/news_story_model.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
-
-/// The emoji that a reaction can carry.
-const reactionEmoji = ['👍', '👎', '💯', '😂', '🔥'];
 
 TextStyle _text(BuildContext context, {double size = 13, bool bold = false, Color? color, bool underline = false}) {
   final theme = SailTheme.of(context);
@@ -54,6 +51,31 @@ class ReadStoriesSetting extends SettingValue<List<String>> {
   SettingValue<List<String>> withValue([List<String>? value]) => ReadStoriesSetting(newValue: value);
 }
 
+/// The stories that the user opened, in this window and before it.
+class ReadStories extends ChangeNotifier {
+  final _settings = GetIt.I.get<ClientSettings>();
+  List<String> _keys = const [];
+
+  bool contains(CoinNews news) => _keys.contains(storyKey(news));
+
+  Future<void> load() async {
+    _keys = (await _settings.getValue(ReadStoriesSetting())).value;
+    notifyListeners();
+  }
+
+  /// Adds the story of [key].
+  Future<void> add(String key) async {
+    await load();
+    if (_keys.contains(key)) {
+      return;
+    }
+    final keys = [..._keys, key];
+    _keys = keys.sublist(max(0, keys.length - ReadStoriesSetting.limit));
+    notifyListeners();
+    await _settings.setValue(ReadStoriesSetting(newValue: _keys));
+  }
+}
+
 /// True once the user turns off the warning before a story link opens.
 class LinkWarningOffSetting extends SettingValue<bool> {
   LinkWarningOffSetting({super.newValue});
@@ -77,49 +99,44 @@ class LinkWarningOffSetting extends SettingValue<bool> {
 /// The key of [news] in the window arguments and the read list: its outpoint, which its block does not change.
 String storyKey(CoinNews news) => news.txid.isNotEmpty ? '${news.txid}:${news.vout}' : news.itemId;
 
-/// The comments of story [rootId] as a thread: each reply under its parent, siblings by fee, the highest first.
-/// A comment whose parent is not in [comments] starts its own thread.
-List<({Comment comment, int depth})> commentThread(String rootId, List<Comment> comments) {
-  final ids = comments.map((c) => c.itemId).toSet();
-  final replies = groupBy(comments, (Comment c) => ids.contains(c.parentId) ? c.parentId : rootId);
-  final out = <({Comment comment, int depth})>[];
-  void add(String parent, int depth) {
-    for (final comment in (replies[parent] ?? const <Comment>[]).sorted((a, b) => b.feeSats.compareTo(a.feeSats))) {
-      out.add((comment: comment, depth: depth));
-      add(comment.itemId, depth + 1);
-    }
-  }
-
-  add(rootId, 0);
-  return out;
-}
-
-/// The most levels that a reply moves in, so a deep thread keeps its text width.
-const _maxReplyIndent = 4;
+/// The story of [news] with the [storyKey] or the item id [key].
+CoinNews? findStory(List<CoinNews> news, String key) =>
+    news.firstWhereOrNull((story) => story.itemId == key || storyKey(story) == key);
 
 /// Coin News in its own window: the stories of one topic, highest fee first, and one story with its comments.
-class CoinNewsWindow extends StatefulWidget {
+class CoinNewsWindow extends StatelessWidget {
   /// The story to open first, by [storyKey].
   final String? story;
 
   const CoinNewsWindow({super.key, this.story});
 
   @override
-  State<CoinNewsWindow> createState() => _CoinNewsWindowState();
+  Widget build(BuildContext context) =>
+      SailTheme.of(context).isClassic ? _ClassicNewsWindow(story: story) : CoinNewsPage(story: story);
 }
 
-class _CoinNewsWindowState extends State<CoinNewsWindow> {
+class _ClassicNewsWindow extends StatefulWidget {
+  final String? story;
+
+  const _ClassicNewsWindow({required this.story});
+
+  @override
+  State<_ClassicNewsWindow> createState() => _ClassicNewsWindowState();
+}
+
+class _ClassicNewsWindowState extends State<_ClassicNewsWindow> {
   final _settings = GetIt.I.get<ClientSettings>();
   final _topicSetting = FeeTopicSetting('coin_news_window_topic');
   NewsProvider get _news => GetIt.I.get<NewsProvider>();
 
   String? _topic;
   String? _open;
-  List<String> _read = const [];
+  final _read = ReadStories();
 
   @override
   void initState() {
     super.initState();
+    _read.addListener(_changed);
     _open = widget.story;
     _news.addListener(_changed);
     unawaited(_load());
@@ -139,33 +156,19 @@ class _CoinNewsWindowState extends State<CoinNewsWindow> {
 
   Future<void> _load() async {
     final topic = (await _settings.getValue(_topicSetting)).value;
-    final read = (await _settings.getValue(ReadStoriesSetting())).value;
+    await _read.load();
     if (!mounted) {
       return;
     }
-    setState(() {
-      _topic = topic.isEmpty ? null : topic;
-      _read = read;
-    });
-    final open = _open;
-    if (open != null) {
-      await _markRead(open);
+    setState(() => _topic = topic.isEmpty ? null : topic);
+    if (_open case final open?) {
+      await _read.add(open);
     }
-  }
-
-  Future<void> _markRead(String key) async {
-    if (_read.contains(key)) {
-      return;
-    }
-    final read = [..._read, key];
-    final kept = read.sublist(read.length > ReadStoriesSetting.limit ? read.length - ReadStoriesSetting.limit : 0);
-    setState(() => _read = kept);
-    await _settings.setValue(ReadStoriesSetting(newValue: kept));
   }
 
   Future<void> _openStory(CoinNews news) async {
     setState(() => _open = storyKey(news));
-    await _markRead(storyKey(news));
+    await _read.add(storyKey(news));
   }
 
   Future<void> _pickTopic(String? topic) async {
@@ -179,15 +182,12 @@ class _CoinNewsWindowState extends State<CoinNewsWindow> {
   @override
   Widget build(BuildContext context) {
     final open = _open;
-    final story = open == null
-        ? null
-        : _news.news.firstWhereOrNull((n) => n.itemId == open || (n.txid.isNotEmpty && '${n.txid}:${n.vout}' == open));
+    final story = open == null ? null : findStory(_news.news, open);
     final theme = SailTheme.of(context);
-    final modern = theme.style == SailThemeStyle.bitwindowV2;
     return ColoredBox(
-      color: modern ? SailColorScheme.transparent : theme.colors.background,
+      color: theme.colors.background,
       child: Padding(
-        padding: modern ? EdgeInsets.zero : EdgeInsets.all(theme.chrome.density.pagePadding),
+        padding: EdgeInsets.all(theme.chrome.density.pagePadding),
         child: open == null
             ? _FeedPage(
                 topics: _news.topics,
@@ -230,7 +230,7 @@ class _FeedPage extends StatelessWidget {
   final Topic? topic;
   final List<CoinNews> stories;
   final String emptyText;
-  final List<String> read;
+  final ReadStories read;
   final String? error;
   final Future<void> Function(String?) onTopic;
   final Future<void> Function(CoinNews) onStory;
@@ -290,14 +290,14 @@ class _FeedPage extends StatelessWidget {
               if (error != null) SailInlineError(error),
               if (stories.isEmpty && error == null) SailText.secondary13(emptyText),
               for (final story in stories)
-                _FeedRow(story: story, read: read.contains(storyKey(story)), onTap: () => onStory(story)),
+                _FeedRow(story: story, read: read.contains(story), onTap: () => onStory(story)),
             ],
           ),
         ),
         _StatusBar(
           cells: [
             '${stories.length} ${stories.length == 1 ? 'story' : 'stories'}',
-            days == 0 ? 'All stories' : 'Last $days ${days == 1 ? 'day' : 'days'}',
+            days == 0 ? 'All Stories' : 'Last $days ${days == 1 ? 'Day' : 'Days'}',
           ],
         ),
       ],
@@ -390,165 +390,34 @@ class CoinNewsStoryPage extends StatefulWidget {
 }
 
 class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
-  MiscAPI get _api => GetIt.I.get<BitwindowRPC>().misc;
-  final _blockchain = GetIt.I.get<BlockchainProvider>();
-  final _news = GetIt.I.get<NewsProvider>();
-
-  final _body = TextEditingController();
-  late final _fee = TextEditingController(text: formatWithThousandSpacers(widget.story.feeSats));
-
-  List<({Comment comment, int depth})> _comments = const [];
-
-  /// The comment that the form replies to, or null for a comment on the story.
-  Comment? _replyTo;
+  late final _model = StoryViewModel(widget.story)..addListener(_changed);
 
   /// The item that the reaction form is open on, its first emoji, and the count of the request that opened it.
   ({String itemId, String emoji, int request})? _reacting;
   int _reactRequests = 0;
-  String? _loadError;
-  String? _postError;
-  bool _posting = false;
-  int _reads = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _body.addListener(_changed);
-    _fee.addListener(_changed);
-    _blockchain.addListener(_reload);
-    _blockchain.recentChanged.addListener(_reload);
-    _news.indexState.addListener(_reload);
-    _reload();
-  }
 
   @override
   void didUpdateWidget(CoinNewsStoryPage old) {
     super.didUpdateWidget(old);
-    if (old.story.itemId != widget.story.itemId) {
-      _replyTo = null;
-      _reload();
-    }
+    _model.story = widget.story;
   }
 
   @override
   void dispose() {
-    _blockchain.removeListener(_reload);
-    _blockchain.recentChanged.removeListener(_reload);
-    _news.indexState.removeListener(_reload);
-    _body.dispose();
-    _fee.dispose();
+    _model.dispose();
     super.dispose();
   }
 
   void _changed() => setState(() {});
 
-  void _reload() => unawaited(_loadComments());
-
-  Future<void> _loadComments() async {
-    final read = ++_reads;
-    if (widget.story.itemId.isEmpty) {
-      setState(() {
-        _comments = const [];
-        _loadError = null;
-      });
-      return;
-    }
-    String? error;
-    var comments = _comments;
-    try {
-      final response = await _api.listComments(widget.story.itemId);
-      comments = commentThread(widget.story.itemId, response.comments);
-      error = response.indexerError.isEmpty ? null : errorText(response.indexerError);
-    } catch (e) {
-      error = errorText(e);
-    }
-    if (!mounted || read != _reads) {
-      return;
-    }
-    setState(() {
-      _comments = comments;
-      _loadError = error;
-    });
-  }
-
-  int? get _feeSats => ThousandSpacerInputFormatter.parse(_fee.text);
-
-  int get _length => _body.text.trim().runes.length;
-
-  /// Why the comment cannot go out, or null when it can.
-  String? get _refusal {
-    final fee = _feeSats;
-    final min = widget.story.feeSats.toInt();
-    if (fee == null || fee < min) {
-      return 'The fee must be ${formatSatoshis(min)} or more.';
-    }
-    if (_length > widget.story.maxCommentChars) {
-      return 'The comment is longer than the story.';
-    }
-    return null;
-  }
-
-  Future<void> _post() async {
-    final fee = _feeSats;
-    if (fee == null || _refusal != null) {
-      return;
-    }
-    setState(() {
-      _posting = true;
-      _postError = null;
-    });
-    try {
-      final body = _body.text.trim();
-      await sendNews(
-        () => _api.commentNews(
-          _replyTo?.itemId ?? widget.story.itemId,
-          body,
-          feeSats: fee,
-          rootId: _replyTo == null ? null : widget.story.itemId,
-        ),
-        shown: () => mounted,
-        done: 'Comment posted',
-        detail: body,
-      );
-      if (!mounted) {
-        return;
-      }
-      _body.clear();
-      setState(() => _replyTo = null);
-      await _loadComments();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _postError = errorText(e));
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _posting = false);
-      }
-    }
-  }
-
-  /// Sets the form to reply to [comment]. Null for a comment with no block: its reply has no parent to point at yet.
-  VoidCallback? _replyAction(Comment comment) {
-    if (comment.pending || comment.itemId.isEmpty) {
-      return null;
-    }
-    return () => setState(() {
-      _replyTo = comment;
-      _postError = null;
-    });
-  }
+  VoidCallback? _replyAction(Comment comment) => _model.canAnswer(comment) ? () => _model.setReplyTo(comment) : null;
 
   Future<void> _react([String? emoji]) async {
     _openReaction(widget.story.itemId, emoji);
   }
 
-  /// Opens the reaction form under [comment]. Null for a comment with no block: a reaction has no item to point at yet.
-  ValueChanged<String?>? _reactToComment(Comment comment) {
-    if (comment.pending || comment.itemId.isEmpty) {
-      return null;
-    }
-    return (emoji) => _openReaction(comment.itemId, emoji);
-  }
+  ValueChanged<String?>? _reactToComment(Comment comment) =>
+      _model.canAnswer(comment) ? (emoji) => _openReaction(comment.itemId, emoji) : null;
 
   /// Each request opens a new form, so a tap on a total always selects that emoji.
   void _openReaction(String itemId, String? emoji) => setState(
@@ -564,7 +433,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
       return null;
     }
     return Padding(
-      padding: EdgeInsets.only(left: _replyIndent(depth)),
+      padding: EdgeInsets.only(left: replyIndent(depth)),
       child: ReactionForm.comment(
         key: ValueKey(reacting.request),
         comment: comment,
@@ -572,7 +441,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
         onClose: _closeReaction,
         onSent: () async {
           _closeReaction();
-          await _loadComments();
+          await _model.load();
         },
       ),
     );
@@ -581,110 +450,59 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   @override
   Widget build(BuildContext context) {
     final story = widget.story;
-    final canComment = story.itemId.isNotEmpty;
-    final loadError = _loadError;
-    final modern = SailTheme.of(context).style == SailThemeStyle.bitwindowV2;
-
-    final storyChildren = [
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: SailStyleValues.padding04,
-        children: [
-          SailSelectableText(story.headline, style: _text(context, size: modern ? 22 : 18, bold: true)),
-          _meta(context, size: modern ? 13 : 12),
-          ?_link(context, modern: modern),
-        ],
-      ),
-      if (story.content.isNotEmpty && story.content.trim() != story.url.trim())
-        SailSelectableText(story.content, style: modern ? _text(context, size: 15) : null),
-      if (canComment) _reactions(modern: modern),
-      if (_reacting case (:final itemId, :final emoji, :final request) when itemId == story.itemId)
-        ReactionForm(
-          key: ValueKey(request),
-          story: story,
-          emoji: emoji,
-          onClose: _closeReaction,
-          onSent: () async => _closeReaction(),
-        ),
-      const SailSeparator(),
-      Row(
-        children: [
-          Expanded(
-            child: modern
-                ? SailText.primary15('Comments (${_comments.length})', bold: true)
-                : SailText.primary13('Comments (${_comments.length})', bold: true),
-          ),
-          SailText.secondary12('sorted by fee'),
-        ],
-      ),
-      if (!canComment) SailText.secondary13('Comments open when the story is in a block.'),
-      if (loadError != null) SailInlineError(loadError),
-      if (modern)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, entry) in _comments.indexed) ...[
-              _ModernCommentRow(
-                comment: entry.comment,
-                depth: entry.depth,
-                divided: i > 0,
-                onReply: _replyAction(entry.comment),
-                onReact: _reactToComment(entry.comment),
-              ),
-              ?_commentReactionForm(entry.comment, entry.depth),
-            ],
-          ],
-        )
-      else
-        for (final entry in _comments) ...[
-          _CommentRow(
-            comment: entry.comment,
-            depth: entry.depth,
-            onReply: _replyAction(entry.comment),
-            onReact: _reactToComment(entry.comment),
-          ),
-          ?_commentReactionForm(entry.comment, entry.depth),
-        ],
-    ];
-
-    if (modern) {
-      final theme = SailTheme.of(context);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: SailStyleValues.padding16,
-                children: storyChildren,
-              ),
-            ),
-          ),
-          if (canComment)
-            DecoratedBox(
-              key: const Key('coin_news_composer'),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: theme.colors.border)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(top: SailStyleValues.padding16),
-                child: _composer(story, modern: true),
-              ),
-            ),
-        ],
-      );
-    }
-
+    final loadError = _model.loadError;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Toolbar(children: [_BackButton(onBack: widget.onBack)]),
-        Expanded(child: _Paper(children: storyChildren)),
-        if (canComment)
+        Expanded(
+          child: _Paper(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: SailStyleValues.padding04,
+                children: [
+                  SailSelectableText(story.headline, style: _text(context, size: 18, bold: true)),
+                  _meta(context),
+                  ?_link(context),
+                ],
+              ),
+              if (story.content.isNotEmpty && story.content.trim() != story.url.trim())
+                SailSelectableText(story.content),
+              if (_model.canComment) _reactions(),
+              if (_reacting case (:final itemId, :final emoji, :final request) when itemId == story.itemId)
+                ReactionForm(
+                  key: ValueKey(request),
+                  story: story,
+                  emoji: emoji,
+                  onClose: _closeReaction,
+                  onSent: () async => _closeReaction(),
+                ),
+              const SailSeparator(),
+              Row(
+                children: [
+                  Expanded(child: SailText.primary13('Comments (${_model.comments.length})', bold: true)),
+                  SailText.secondary12('sorted by fee'),
+                ],
+              ),
+              if (!_model.canComment) SailText.secondary13('Comments open when the story is in a block.'),
+              if (loadError != null) SailInlineError(loadError),
+              for (final entry in _model.comments) ...[
+                _CommentRow(
+                  comment: entry.comment,
+                  depth: entry.depth,
+                  onReply: _replyAction(entry.comment),
+                  onReact: _reactToComment(entry.comment),
+                ),
+                ?_commentReactionForm(entry.comment, entry.depth),
+              ],
+            ],
+          ),
+        ),
+        if (_model.canComment)
           Padding(
             padding: const EdgeInsets.only(top: SailStyleValues.padding08),
-            child: _composer(story, modern: false),
+            child: _composer(story),
           ),
         _StatusBar(
           cells: [
@@ -696,11 +514,11 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     );
   }
 
-  Widget _meta(BuildContext context, {required double size}) {
+  Widget _meta(BuildContext context) {
     final story = widget.story;
     return Text.rich(
       TextSpan(
-        style: _text(context, size: size, color: SailTheme.of(context).colors.textSecondary),
+        style: _text(context, size: 12, color: SailTheme.of(context).colors.textSecondary),
         children: [
           TextSpan(
             text:
@@ -712,7 +530,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
             WidgetSpan(
               child: _Link(
                 text: '${story.txid.substring(0, 4)}…${story.txid.substring(story.txid.length - 4)}',
-                size: size,
+                size: 12,
                 onTap: () => openUrl(Uri.parse(mempoolTxUrl(story.txid, GetIt.I.get<BitcoinConfProvider>().network))),
               ),
             ),
@@ -722,162 +540,78 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     );
   }
 
-  Widget? _link(BuildContext context, {required bool modern}) {
+  Widget? _link(BuildContext context) {
     final story = widget.story;
     final link = webLink(story.url);
-    final colors = SailTheme.of(context).colors;
     if (link == null) {
       if (story.url.isEmpty) {
         return null;
       }
-      return SailSelectableText(story.url, style: _text(context, color: colors.textSecondary));
+      return SailSelectableText(
+        story.url,
+        style: _text(context, color: SailTheme.of(context).colors.textSecondary),
+      );
     }
-    final text = _Link(text: link.toString(), size: modern ? 14 : 13, onTap: () => openStoryLink(context, link));
-    if (!modern) {
-      return text;
-    }
-    return Row(
-      spacing: 6,
-      children: [
-        SailSVG.icon(SailSVGAsset.externalLink, width: 14, height: 14, color: colors.linkButtonText),
-        Flexible(child: text),
-      ],
-    );
+    return _Link(text: link.toString(), onTap: () => openStoryLink(context, link));
   }
 
-  Widget _reactions({required bool modern}) {
-    final variant = modern ? ButtonVariant.outline : ButtonVariant.secondary;
-    return Wrap(
-      spacing: modern ? 8 : 6,
-      runSpacing: modern ? 8 : 6,
-      children: [
-        for (final r in widget.story.reactions)
-          SailButton(
-            label: '${r.emoji} ${formatSatoshis(r.feeSats.toInt())}',
-            variant: variant,
-            skipLoading: true,
-            onPressed: () => _react(r.emoji),
-          ),
-        if (modern)
-          SailButton(
-            label: 'Add a reaction',
-            icon: SailSVGAsset.plus,
-            variant: variant,
-            skipLoading: true,
-            onPressed: _react,
-          )
-        else
-          SailButton(label: '+', variant: variant, skipLoading: true, onPressed: _react),
-      ],
-    );
-  }
+  Widget _reactions() => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final r in widget.story.reactions)
+        SailButton(
+          label: '${r.emoji} ${formatSatoshis(r.feeSats.toInt())}',
+          variant: ButtonVariant.secondary,
+          skipLoading: true,
+          onPressed: () => _react(r.emoji),
+        ),
+      SailButton(label: '+', variant: ButtonVariant.secondary, skipLoading: true, onPressed: _react),
+    ],
+  );
 
-  Widget _composer(CoinNews story, {required bool modern}) {
-    final refusal = _body.text.trim().isEmpty ? null : _refusal;
-    final postError = _postError;
+  Widget _composer(CoinNews story) {
+    final refusal = _model.refusal;
+    final postError = _model.postError;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: modern ? 10 : 6,
+      spacing: 6,
       children: [
-        if (_replyTo case final parent?)
+        if (_model.replyTo case final parent?)
           Row(
             spacing: 8,
             children: [
               Flexible(child: SailText.primary13('Reply to the comment of ${formatSatoshis(parent.feeSats.toInt())}')),
-              _Link(text: 'Cancel', onTap: () async => setState(() => _replyTo = null)),
+              _Link(text: 'Cancel', onTap: () async => _model.setReplyTo(null)),
             ],
           ),
-        SailTextField(controller: _body, hintText: 'Comment', minLines: 3, maxLines: 3),
+        SailTextField(controller: _model.body, hintText: 'Comment', minLines: 3, maxLines: 3),
         Row(
-          spacing: modern ? 10 : 6,
+          spacing: 6,
           children: [
-            if (modern) SailText.primary13('Fee', bold: true) else SailText.primary13('Fee:'),
+            SailText.primary13('Fee:'),
             SizedBox(
-              width: modern ? 160 : 120,
+              width: 120,
               child: SailTextField(
-                controller: _fee,
+                controller: _model.fee,
                 hintText: '',
-                suffix: modern ? activeTicker.subunit : null,
                 inputFormatters: [ThousandSpacerInputFormatter()],
               ),
             ),
-            if (!modern) SailText.primary13(activeTicker.subunit),
+            SailText.primary13(activeTicker.subunit),
             const Spacer(),
-            if (modern)
-              SailText.secondary12('$_length / ${story.maxCommentChars}', bold: _length > story.maxCommentChars)
-            else
-              SailText.primary13('$_length / ${story.maxCommentChars}', bold: _length > story.maxCommentChars),
+            SailText.primary13('${_model.length} / ${story.maxCommentChars}', bold: _model.tooLong),
             SailButton(
               label: 'Comment',
-              loading: _posting,
-              disabled: _body.text.trim().isEmpty || refusal != null,
-              onPressed: _post,
+              loading: _model.isBusy,
+              disabled: !_model.canPost,
+              onPressed: _model.post,
             ),
           ],
         ),
         if (refusal != null) SailInlineError(refusal),
         if (postError != null) SailInlineError(postError),
       ],
-    );
-  }
-}
-
-/// One comment in the modern look: the fee and date on one line, the text under it.
-class _ModernCommentRow extends StatelessWidget {
-  final Comment comment;
-  final int depth;
-  final bool divided;
-  final VoidCallback? onReply;
-  final ValueChanged<String?>? onReact;
-
-  const _ModernCommentRow({
-    required this.comment,
-    required this.depth,
-    required this.divided,
-    required this.onReply,
-    required this.onReact,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SailTheme.of(context).colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: divided ? Border(top: BorderSide(color: colors.divider)) : null,
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: _replyIndent(depth),
-          top: SailStyleValues.padding12,
-          bottom: SailStyleValues.padding12,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Row(
-              spacing: 6,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    style: _text(context, size: 12, color: colors.textSecondary),
-                    children: [
-                      TextSpan(
-                        text: formatSatoshis(comment.feeSats.toInt()),
-                        style: _text(context, size: 12, bold: true),
-                      ),
-                      TextSpan(text: ' · ${comment.pending ? 'Pending' : formatTime(comment.createTime.toDateTime())}'),
-                    ],
-                  ),
-                ),
-                ..._commentActions(onReply, onReact, size: 12),
-              ],
-            ),
-            ..._commentText(context, comment, size: 14, modern: true),
-            ?_commentReactions(comment, onReact, modern: true),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -893,7 +627,7 @@ class _CommentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(left: _replyIndent(depth)),
+      padding: EdgeInsets.only(left: replyIndent(depth)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -917,8 +651,8 @@ class _CommentRow extends StatelessWidget {
                     ..._commentActions(onReply, onReact, size: 12),
                   ],
                 ),
-                ..._commentText(context, comment, size: 13, modern: false),
-                ?_commentReactions(comment, onReact, modern: false),
+                ..._commentText(context, comment),
+                ?_commentReactions(comment, onReact),
               ],
             ),
           ),
@@ -928,8 +662,6 @@ class _CommentRow extends StatelessWidget {
   }
 }
 
-double _replyIndent(int depth) => 24.0 * depth.clamp(0, _maxReplyIndent);
-
 /// The Reply and React links of a comment, each when the comment takes it.
 List<Widget> _commentActions(VoidCallback? onReply, ValueChanged<String?>? onReact, {required double size}) => [
   if (onReply != null) _Link(text: 'Reply', size: size, onTap: () async => onReply()),
@@ -937,7 +669,7 @@ List<Widget> _commentActions(VoidCallback? onReply, ValueChanged<String?>? onRea
 ];
 
 /// The total of each emoji on [comment]. A tap adds to that emoji.
-Widget? _commentReactions(Comment comment, ValueChanged<String?>? onReact, {required bool modern}) {
+Widget? _commentReactions(Comment comment, ValueChanged<String?>? onReact) {
   if (comment.reactions.isEmpty) {
     return null;
   }
@@ -950,7 +682,7 @@ Widget? _commentReactions(Comment comment, ValueChanged<String?>? onReact, {requ
         for (final r in comment.reactions)
           SailButton(
             label: '${r.emoji} ${formatSatoshis(r.feeSats.toInt())}',
-            variant: modern ? ButtonVariant.outline : ButtonVariant.secondary,
+            variant: ButtonVariant.secondary,
             small: true,
             skipLoading: true,
             disabled: onReact == null,
@@ -962,41 +694,35 @@ Widget? _commentReactions(Comment comment, ValueChanged<String?>? onReact, {requ
 }
 
 /// The quote, the body and the link of [comment], each when it has one.
-List<Widget> _commentText(BuildContext context, Comment comment, {required double size, required bool modern}) {
+List<Widget> _commentText(BuildContext context, Comment comment) {
   final colors = SailTheme.of(context).colors;
   final link = webLink(comment.url);
   return [
     if (comment.replyQuote.isNotEmpty)
       SailSelectableText(
         '> ${comment.replyQuote}',
-        style: _text(context, size: size, color: colors.textSecondary),
+        style: _text(context, color: colors.textSecondary),
       ),
-    if (comment.body.isNotEmpty) SailSelectableText(comment.body, style: modern ? _text(context, size: size) : null),
+    if (comment.body.isNotEmpty) SailSelectableText(comment.body),
     if (link != null)
-      _Link(text: link.toString(), size: size, onTap: () => openStoryLink(context, link))
+      _Link(text: link.toString(), onTap: () => openStoryLink(context, link))
     else if (comment.url.isNotEmpty)
       SailSelectableText(
         comment.url,
-        style: _text(context, size: size, color: colors.textSecondary),
+        style: _text(context, color: colors.textSecondary),
       ),
   ];
 }
 
 /// Adds the fee of a new reaction to the total of one emoji on a story or a comment.
 class ReactionForm extends StatefulWidget {
-  final String itemId;
-  final List<Reaction> reactions;
-
-  /// What the reaction is on, as the notification names it.
-  final String subject;
+  final ReactionTarget target;
   final String emoji;
   final VoidCallback onClose;
   final Future<void> Function() onSent;
 
   ReactionForm({super.key, required CoinNews story, required this.emoji, required this.onClose, required this.onSent})
-    : itemId = story.itemId,
-      reactions = story.reactions,
-      subject = '"${story.headline}"';
+    : target = storyTarget(story);
 
   ReactionForm.comment({
     super.key,
@@ -1004,79 +730,38 @@ class ReactionForm extends StatefulWidget {
     required this.emoji,
     required this.onClose,
     required this.onSent,
-  }) : itemId = comment.itemId,
-       reactions = comment.reactions,
-       subject = 'the comment of ${formatSatoshis(comment.feeSats.toInt())}';
+  }) : target = commentTarget(comment);
 
   @override
   State<ReactionForm> createState() => _ReactionFormState();
 }
 
 class _ReactionFormState extends State<ReactionForm> {
-  MiscAPI get _api => GetIt.I.get<BitwindowRPC>().misc;
+  late final _model = ReactionViewModel(widget.target, emoji: widget.emoji)..addListener(_changed);
 
-  late String _emoji = widget.emoji;
-  final _fee = TextEditingController();
-  String? _error;
-  String? _estimateError;
+  void _changed() => setState(() {});
 
   @override
-  void initState() {
-    super.initState();
-    _fee.addListener(() => setState(() {}));
-    unawaited(_estimate());
+  void didUpdateWidget(ReactionForm old) {
+    super.didUpdateWidget(old);
+    _model.target = widget.target;
   }
 
   @override
   void dispose() {
-    _fee.dispose();
+    _model.dispose();
     super.dispose();
   }
 
-  Future<void> _estimate() async {
-    try {
-      final estimate = await _api.estimateNewsFee(NewsAction.NEWS_ACTION_REACTION, emoji: _emoji);
-      if (mounted && _fee.text.isEmpty) {
-        _fee.text = formatWithThousandSpacers(estimate.feeSats);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = _estimateError = errorText(e));
-      }
-    }
-  }
-
-  int get _total => widget.reactions.firstWhereOrNull((r) => r.emoji == _emoji)?.feeSats.toInt() ?? 0;
-
   Future<void> _send() async {
-    final fee = ThousandSpacerInputFormatter.parse(_fee.text);
-    if (fee == null || fee <= 0) {
-      final estimateFailed = _fee.text.trim().isEmpty ? _estimateError : null;
-      setState(() => _error = estimateFailed ?? 'The fee must be more than zero.');
-      return;
-    }
-    try {
-      final emoji = _emoji;
-      await sendNews(
-        () => _api.reactNews(widget.itemId, emoji, feeSats: fee),
-        shown: () => mounted,
-        done: 'Reaction sent',
-        detail: '$emoji ${formatSatoshis(fee)} on ${widget.subject}',
-      );
-      if (mounted) {
-        await widget.onSent();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = errorText(e));
-      }
+    if (await _model.send() && mounted) {
+      await widget.onSent();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final fee = ThousandSpacerInputFormatter.parse(_fee.text) ?? 0;
-    final error = _error;
+    final error = _model.sendError;
     return Column(
       key: const Key('reaction_form'),
       mainAxisSize: MainAxisSize.min,
@@ -1089,10 +774,10 @@ class _ReactionFormState extends State<ReactionForm> {
             for (final emoji in reactionEmoji)
               SailButton(
                 label: emoji,
-                variant: emoji == _emoji ? ButtonVariant.primary : ButtonVariant.secondary,
+                variant: emoji == _model.emoji ? ButtonVariant.primary : ButtonVariant.secondary,
                 small: true,
                 skipLoading: true,
-                onPressed: () async => setState(() => _emoji = emoji),
+                onPressed: () async => _model.setEmoji(emoji),
               ),
           ],
         ),
@@ -1103,17 +788,14 @@ class _ReactionFormState extends State<ReactionForm> {
             SizedBox(
               width: 160,
               child: SailTextField(
-                controller: _fee,
+                controller: _model.fee,
                 hintText: '',
                 suffix: activeTicker.subunit,
                 inputFormatters: [ThousandSpacerInputFormatter()],
               ),
             ),
             Flexible(
-              child: SailText.primary13(
-                '$_emoji ${formatSatoshis(_total)} → ${formatSatoshis(_total + fee)}',
-                bold: true,
-              ),
+              child: SailText.primary13(_model.totals, bold: true),
             ),
             SailButton(label: 'Send', onPressed: _send),
             SailButton(
@@ -1140,10 +822,12 @@ Future<void> openStoryLink(BuildContext context, Uri link) async {
   if (!context.mounted) {
     return;
   }
-  final open = await showThemedDialog<bool>(
-    context: context,
-    builder: (_) => LinkWarningDialog(link: link),
-  );
+  final open = context.sailTheme.isClassic
+      ? await showThemedDialog<bool>(
+          context: context,
+          builder: (_) => LinkWarningDialog(link: link),
+        )
+      : await askInPanel<bool>(context, (_, done) => LinkWarningDialog(link: link, done: done));
   if (open == true) {
     await openUrl(link);
   }
@@ -1153,7 +837,10 @@ Future<void> openStoryLink(BuildContext context, Uri link) async {
 class LinkWarningDialog extends StatefulWidget {
   final Uri link;
 
-  const LinkWarningDialog({super.key, required this.link});
+  /// Closes the Modern panel with the answer. Null in the Classic dialog.
+  final ModernAnswer<bool>? done;
+
+  const LinkWarningDialog({super.key, required this.link, this.done});
 
   @override
   State<LinkWarningDialog> createState() => _LinkWarningDialogState();
@@ -1166,17 +853,50 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
     if (open && _off) {
       await GetIt.I.get<ClientSettings>().setValue(LinkWarningOffSetting(newValue: true));
     }
-    if (mounted) {
+    if (widget.done case final done?) {
+      await done(open);
+    } else if (mounted) {
       Navigator.of(context).pop(open);
     }
   }
 
+  static const _title = 'Open Link?';
+  static const _from = 'You clicked a link from a random crypto user.';
+  static const _advice = 'Read the address. Open it only if you trust it.';
+  static const _never = 'Do Not Warn Me Again';
+
+  Widget _panel(BuildContext context) => ModernPanel(
+    key: const ValueKey('link_warning_panel'),
+    title: _title,
+    close: () => _close(false),
+    footer: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        ModernButton('Cancel', onPressed: () => _close(false)),
+        ModernButton('Open Link', secondary: true, onPressed: () => _close(true)),
+      ],
+    ),
+    children: [
+      const ModernText(_from, bold: true, maxLines: 3),
+      const SizedBox(height: 4),
+      const ModernText(_advice, maxLines: 3),
+      const SizedBox(height: 16),
+      SelectionArea(child: ModernText(widget.link.toString(), maxLines: 40)),
+      const SizedBox(height: 8),
+      ModernSwitchRow(title: _never, value: _off, onChanged: (value) => setState(() => _off = value)),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (widget.done != null) {
+      return _panel(context);
+    }
     return SailDialogFrame(
       child: SailCard(
-        title: 'Open link?',
+        title: _title,
         width: 460,
         withCloseButton: true,
         child: Column(
@@ -1194,8 +914,8 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 6,
                     children: [
-                      SailText.primary13('You clicked a link from a random crypto user.', bold: true),
-                      SailText.primary13('Read the address. Open it only if you trust it.'),
+                      SailText.primary13(_from, bold: true),
+                      SailText.primary13(_advice),
                     ],
                   ),
                 ),
@@ -1209,7 +929,7 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
             ),
             SailCheckbox(
               value: _off,
-              label: 'Do not warn me again',
+              label: _never,
               onChanged: (value) => setState(() => _off = value),
             ),
             Row(
@@ -1217,7 +937,7 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
               spacing: 6,
               children: [
                 SailButton(
-                  label: 'Open link',
+                  label: 'Open Link',
                   variant: ButtonVariant.secondary,
                   skipLoading: true,
                   onPressed: () => _close(true),
@@ -1253,15 +973,6 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).style == SailThemeStyle.bitwindowV2) {
-      return SailButton(
-        label: 'Back',
-        icon: SailSVGAsset.chevronLeft,
-        variant: ButtonVariant.ghost,
-        skipLoading: true,
-        onPressed: () async => onBack(),
-      );
-    }
     return SailButton(
       label: '< Back',
       variant: ButtonVariant.secondary,

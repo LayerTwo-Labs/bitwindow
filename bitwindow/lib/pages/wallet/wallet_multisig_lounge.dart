@@ -1,20 +1,17 @@
-import 'package:sidechain_core/utils/bitcoin_address.dart';
-
 import 'dart:async';
-
 import 'dart:convert';
 
-import 'package:path/path.dart' as path;
-import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart' show middleEllipsis;
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:bitwindow/widgets/combine_broadcast_modal.dart';
+import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:bitwindow/widgets/fund_group_modal.dart';
 import 'package:bitwindow/widgets/import_psbt_modal.dart';
 import 'package:bitwindow/widgets/import_txid_modal.dart';
+import 'package:bitwindow/widgets/modern_multisig.dart';
 import 'package:bitwindow/widgets/multisig_key_modal.dart';
 import 'package:bitwindow/widgets/psbt_coordinator_modal.dart';
 import 'package:bitwindow/widgets/sign_preview_modal.dart';
@@ -24,7 +21,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:path/path.dart' as path;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 const int kDescriptorAddressRange = 999;
 const double kTableHeight = 300.0;
@@ -66,6 +65,9 @@ class MultisigLoungeTab extends StatefulWidget {
 class _MultisigLoungeTabState extends State<MultisigLoungeTab> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
+    if (!context.sailTheme.isClassic) {
+      return const MultisigLoungeView();
+    }
     return ViewModelBuilder<MultisigLoungeViewModel>.reactive(
       viewModelBuilder: () => MultisigLoungeViewModel(),
       onViewModelReady: (model) => model.initialize(),
@@ -326,6 +328,59 @@ class _ToolGrid extends StatelessWidget {
   }
 }
 
+/// [groups] in the order of one [column] of the groups table.
+List<MultisigGroup> sortGroups(List<MultisigGroup> groups, {required String column, required bool ascending}) {
+  Comparable<dynamic> value(MultisigGroup group) => switch (column) {
+    'name' => group.name,
+    'balance' => group.balance,
+    'pending' => group.pendingBalance,
+    'utxos' => group.utxos,
+    'total' => group.n,
+    'required' => group.m,
+    'txid' => group.txid ?? '',
+    _ => '',
+  };
+  return [...groups]..sort((a, b) => ascending ? value(a).compareTo(value(b)) : value(b).compareTo(value(a)));
+}
+
+/// The group [id] of [groups], or a group with the name Unknown.
+MultisigGroup groupOrUnknown(List<MultisigGroup> groups, String id) => groups.firstWhere(
+  (group) => group.id == id,
+  orElse: () => MultisigGroup(id: id, name: 'Unknown', n: 0, m: 0, keys: [], created: 0),
+);
+
+bool _waitsForSignatures(MultisigTransaction tx) =>
+    (tx.status == TxStatus.needsSignatures || tx.status == TxStatus.awaitingSignedPSBTs) && tx.type != TxType.deposit;
+
+/// [rows] in the order of one [column] of the transactions table. The ones that wait for signatures are first.
+/// The column "group" gives the newest first.
+List<TransactionRow> sortTransactionRows(
+  List<TransactionRow> rows,
+  List<MultisigGroup> groups, {
+  required String column,
+  required bool ascending,
+}) {
+  Comparable<dynamic> value(MultisigTransaction tx) => switch (column) {
+    'date' => tx.created,
+    'amount' => tx.amount,
+    'signatures' => tx.signatureCount,
+    'status' => tx.status.index,
+    'type' => tx.type.index,
+    'confirmations' => tx.confirmations,
+    _ => groupOrUnknown(groups, tx.groupId).name,
+  };
+  return [...rows]..sort((rowA, rowB) {
+    final (a, b) = (rowA.transaction, rowB.transaction);
+    if (_waitsForSignatures(a) != _waitsForSignatures(b)) {
+      return _waitsForSignatures(a) ? -1 : 1;
+    }
+    if (column == 'group') {
+      return b.created.compareTo(a.created);
+    }
+    return ascending ? value(a).compareTo(value(b)) : value(b).compareTo(value(a));
+  });
+}
+
 class MultisigGroupsTable extends StatefulWidget {
   final List<MultisigGroup> groups;
   final MultisigGroup? selectedGroup;
@@ -381,47 +436,9 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
 
   MultisigGroup _byId(String id) => _sortedGroups.firstWhere((g) => g.id == id, orElse: () => _sortedGroups.first);
 
-  void _updateSortedGroups() {
-    _sortedGroups = List<MultisigGroup>.from(widget.groups);
-    _sortedGroups.sort((a, b) {
-      dynamic aValue = '';
-      dynamic bValue = '';
-
-      switch (sortColumn) {
-        case 'name':
-          aValue = a.name;
-          bValue = b.name;
-          break;
-        case 'balance':
-          aValue = a.balance;
-          bValue = b.balance;
-          break;
-        case 'pending':
-          aValue = a.pendingBalance;
-          bValue = b.pendingBalance;
-          break;
-        case 'utxos':
-          aValue = a.utxos;
-          bValue = b.utxos;
-          break;
-        case 'total':
-          aValue = a.n;
-          bValue = b.n;
-          break;
-        case 'required':
-          aValue = a.m;
-          bValue = b.m;
-          break;
-        case 'txid':
-          aValue = a.txid ?? '';
-          bValue = b.txid ?? '';
-          break;
-      }
-
-      return sortAscending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
-    });
-    setState(() {});
-  }
+  void _updateSortedGroups() => setState(() {
+    _sortedGroups = sortGroups(widget.groups, column: sortColumn, ascending: sortAscending);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -661,10 +678,7 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
     ),
   ];
 
-  MultisigGroup _groupOf(MultisigTransaction tx) => widget.groups.firstWhere(
-    (g) => g.id == tx.groupId,
-    orElse: () => MultisigGroup(id: tx.groupId, name: 'Unknown', n: 0, m: 0, keys: [], created: 0),
-  );
+  MultisigGroup _groupOf(MultisigTransaction tx) => groupOrUnknown(widget.groups, tx.groupId);
 
   String sortColumn = 'group';
   bool sortAscending = true;
@@ -694,85 +708,14 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
     _updateSortedTransactions();
   }
 
-  void _updateSortedTransactions() {
-    _sortedTransactionRows = List<TransactionRow>.from(widget.transactionRows);
-
-    _sortedTransactionRows.sort((a, b) {
-      final aNeedsSignatures =
-          (a.transaction.status == TxStatus.needsSignatures || a.transaction.status == TxStatus.awaitingSignedPSBTs) &&
-          a.transaction.type != TxType.deposit;
-      final bNeedsSignatures =
-          (b.transaction.status == TxStatus.needsSignatures || b.transaction.status == TxStatus.awaitingSignedPSBTs) &&
-          b.transaction.type != TxType.deposit;
-
-      if (aNeedsSignatures && !bNeedsSignatures) {
-        return -1;
-      }
-      if (!aNeedsSignatures && bNeedsSignatures) {
-        return 1;
-      }
-
-      if (sortColumn != 'group') {
-        dynamic aValue = '';
-        dynamic bValue = '';
-
-        final aGroup = widget.groups.firstWhere(
-          (g) => g.id == a.transaction.groupId,
-          orElse: () => MultisigGroup(
-            id: a.transaction.groupId,
-            name: 'Unknown',
-            n: 0,
-            m: 0,
-            keys: [],
-            created: 0,
-          ),
-        );
-
-        final bGroup = widget.groups.firstWhere(
-          (g) => g.id == b.transaction.groupId,
-          orElse: () => MultisigGroup(
-            id: b.transaction.groupId,
-            name: 'Unknown',
-            n: 0,
-            m: 0,
-            keys: [],
-            created: 0,
-          ),
-        );
-
-        switch (sortColumn) {
-          case 'amount':
-            aValue = a.transaction.amount;
-            bValue = b.transaction.amount;
-            break;
-          case 'signatures':
-            aValue = a.transaction.signatureCount;
-            bValue = b.transaction.signatureCount;
-            break;
-          case 'status':
-            aValue = a.transaction.status.index;
-            bValue = b.transaction.status.index;
-            break;
-          case 'type':
-            aValue = a.transaction.type.index;
-            bValue = b.transaction.type.index;
-            break;
-          case 'confirmations':
-            aValue = a.transaction.confirmations;
-            bValue = b.transaction.confirmations;
-            break;
-          default:
-            aValue = aGroup.name;
-            bValue = bGroup.name;
-        }
-
-        return sortAscending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
-      }
-
-      return b.transaction.created.compareTo(a.transaction.created);
-    });
-    setState(() {});
-  }
+  void _updateSortedTransactions() => setState(() {
+    _sortedTransactionRows = sortTransactionRows(
+      widget.transactionRows,
+      widget.groups,
+      column: sortColumn,
+      ascending: sortAscending,
+    );
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -791,7 +734,7 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
           rowBuilder: (context, row, selected) => [
             const SailTableCell(value: 'Loading Group'),
             const SailTableCell(value: 'abc123'),
-            const SailTableCell(value: 'Needs Signatures'),
+            const SailTableCell(value: 'Needs signatures'),
             const SailTableCell(value: '1/2'),
             const SailTableCell(value: 'Withdrawal'),
             const SailTableCell(value: 'abc123...'),
@@ -843,17 +786,7 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
       rowBuilder: (context, row, selected) {
         final txRow = _sortedTransactionRows[row];
         final tx = txRow.transaction;
-        final group = widget.groups.firstWhere(
-          (g) => g.id == tx.groupId,
-          orElse: () => MultisigGroup(
-            id: tx.groupId,
-            name: 'Unknown',
-            n: 0,
-            m: 0,
-            keys: [],
-            created: 0,
-          ),
-        );
+        final group = _groupOf(tx);
 
         return [
           SailTableCell(value: group.name),
@@ -1063,6 +996,14 @@ class MultisigLoungeViewModel extends BaseViewModel {
         tx.keyPSBTs.any((kp) => !kp.isSigned && kp.psbt != null && walletKeys.any((wk) => wk.xpub == kp.keyId));
   }
 
+  /// Gives [transactionsError] to a panel, so the list does not show it too.
+  String? takeTransactionsError() {
+    final error = transactionsError;
+    transactionsError = null;
+    notifyListeners();
+    return error;
+  }
+
   /// Sets a draft that is not broadcast to Voided.
   Future<void> voidDraft(MultisigTransaction tx) async {
     transactionsError = null;
@@ -1168,7 +1109,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
       // Make sure the watch wallet is loaded. The modal asks it for the
       // address, so taking one here would consume a second one and leave a
       // gap in the group's recorded addresses.
-      await _ensureWatchWalletLoaded(group);
+      await ensureWatchWalletLoaded(group);
 
       if (context.mounted) {
         await showThemedDialog<bool>(
@@ -1200,7 +1141,8 @@ class MultisigLoungeViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> _ensureWatchWalletLoaded(MultisigGroup group) async {
+  /// Loads the watch wallet that gives the addresses of [group].
+  Future<void> ensureWatchWalletLoaded(MultisigGroup group) async {
     final walletName = group.watchWalletName ?? 'multisig_${group.id}';
 
     try {
@@ -1330,10 +1272,10 @@ class MultisigLoungeViewModel extends BaseViewModel {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SailText.secondary12(
-                        'Required signatures: ${transaction.requiredSignatures}',
+                        'Required Signatures: ${transaction.requiredSignatures}',
                       ),
                       SailText.secondary12(
-                        'Current signatures: ${transaction.keyPSBTs.where((k) => k.isSigned).length}',
+                        'Current Signatures: ${transaction.keyPSBTs.where((k) => k.isSigned).length}',
                       ),
                       const SizedBox(height: 8),
                       ...transaction.keyPSBTs.map((keyPSBT) {
@@ -1391,7 +1333,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
                       SailRow(
                         children: [
                           Expanded(
-                            child: SailText.secondary12('Initial PSBT (unsigned)'),
+                            child: SailText.secondary12('Initial PSBT (Unsigned)'),
                           ),
                           const SizedBox(width: 16),
                           Container(
@@ -1413,7 +1355,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
                             label: 'Export',
                             variant: ButtonVariant.ghost,
                             small: true,
-                            onPressed: () async => _exportPSBTToFile(
+                            onPressed: () async => exportPsbt(
                               context,
                               transaction.initialPSBT,
                               transaction,
@@ -1466,7 +1408,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
                               variant: ButtonVariant.ghost,
                               small: true,
                               onPressed: (keyPSBT.psbt?.isNotEmpty ?? false)
-                                  ? () async => _exportPSBTToFile(
+                                  ? () async => exportPsbt(
                                       context,
                                       keyPSBT.psbt!,
                                       transaction,
@@ -1545,13 +1487,13 @@ class MultisigLoungeViewModel extends BaseViewModel {
   String _getStatusText(TxStatus status) {
     switch (status) {
       case TxStatus.needsSignatures:
-        return 'Needs Signatures';
+        return 'Needs signatures';
       case TxStatus.awaitingSignedPSBTs:
-        return 'Awaiting Signed PSBTs';
+        return 'Awaiting signed PSBTs';
       case TxStatus.readyToCombine:
-        return 'Ready to Combine';
+        return 'Ready to combine';
       case TxStatus.readyForBroadcast:
-        return 'Ready to Broadcast';
+        return 'Ready to broadcast';
       case TxStatus.broadcasted:
         return 'Broadcasted';
       case TxStatus.confirmed:
@@ -1697,7 +1639,8 @@ class MultisigLoungeViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> _exportPSBTToFile(
+  /// Writes a PSBT of [transaction] to a file that the user selects. A failure goes to [exportError].
+  Future<void> exportPsbt(
     BuildContext context,
     String psbtData,
     MultisigTransaction transaction,
@@ -1865,7 +1808,7 @@ class _MultisigPanel extends StatelessWidget {
       onClose: () async => viewModel.closePanel(),
       menuItems: () => [
         SailMenuItem(
-          onSelected: () => viewModel._exportPSBTToFile(
+          onSelected: () => viewModel.exportPsbt(
             context,
             tx.initialPSBT,
             tx,
@@ -1879,7 +1822,7 @@ class _MultisigPanel extends StatelessWidget {
         for (final keyPSBT in tx.keyPSBTs)
           if (keyPSBT.psbt?.isNotEmpty ?? false)
             SailMenuItem(
-              onSelected: () => viewModel._exportPSBTToFile(
+              onSelected: () => viewModel.exportPsbt(
                 context,
                 keyPSBT.psbt!,
                 tx,
@@ -1933,10 +1876,10 @@ class _MultisigPanel extends StatelessWidget {
           SailDetailGroup(
             fill: SailDetailFill.canvas,
             children: [
-              SailDetailLine(wrap: true, label: 'Required signatures:', value: '${tx.requiredSignatures}'),
+              SailDetailLine(wrap: true, label: 'Required Signatures:', value: '${tx.requiredSignatures}'),
               SailDetailLine(
                 wrap: true,
-                label: 'Current signatures:',
+                label: 'Current Signatures:',
                 value: '${tx.keyPSBTs.where((k) => k.isSigned).length}',
               ),
               for (final keyPSBT in tx.keyPSBTs)
@@ -1951,7 +1894,7 @@ class _MultisigPanel extends StatelessWidget {
           SailDetailGroup(
             fill: SailDetailFill.canvas,
             children: [
-              const SailDetailLine(wrap: true, label: 'Initial PSBT (unsigned)', value: 'Unsigned'),
+              const SailDetailLine(wrap: true, label: 'Initial PSBT (Unsigned)', value: 'Unsigned'),
               for (final keyPSBT in tx.keyPSBTs)
                 SailDetailLine(
                   wrap: true,

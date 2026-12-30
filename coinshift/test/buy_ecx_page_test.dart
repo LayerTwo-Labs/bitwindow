@@ -14,11 +14,7 @@ import 'test_utils.dart';
 
 Future<MockCoinShiftRPC> _setUp({int? guest, int availableSats = 77000}) async {
   final rpc = await setUpSwaps(guest: guest, availableSats: availableSats);
-  rpc.swapOffers = [
-    swapOffer(swapId(1)),
-    swapOffer(swapId(2), mine: true),
-    swapOffer(swapId(3), l2Burials: 1),
-  ];
+  rpc.swapOffers = [swapOffer(swapId(1)), swapOffer(swapId(2), mine: true), swapOffer(swapId(3), l2Burials: 1)];
   return rpc;
 }
 
@@ -78,7 +74,7 @@ void main() {
       acceptDust: false,
     );
     expect(check(SwapOfferState.offered).blockers, isEmpty);
-    expect(check(SwapOfferState.expired).blockers, ['the offer has expired']);
+    expect(check(SwapOfferState.expired).blockers, ['The offer has expired']);
   });
 
   testWidgets('tags the BTC tip mainnet when CoinShift follows real Bitcoin headers', (tester) async {
@@ -103,7 +99,7 @@ void main() {
     for (final column in ['Offer', 'ECX', 'BTC', 'Price', 'Bond', 'Window', 'Confs']) {
       expect(find.text(column), findsWidgets, reason: column);
     }
-    for (final column in ['Maker', 'Lifetime', 'L2 burials']) {
+    for (final column in ['Maker', 'Lifetime', 'L2 Burials']) {
       expect(find.text(column), findsNothing, reason: '$column is in the Reserve dialog');
     }
     expect(find.text('01010101…:0'), findsOneWidget);
@@ -112,7 +108,7 @@ void main() {
     expect(find.text('BTC tip 110 (test, guest 111)'), findsOneWidget);
     expect(find.text('0.500000'), findsNWidgets(3));
 
-    await tester.tap(find.text('Not mine'));
+    await tester.tap(find.text('Not Mine'));
     await tester.pumpAndSettle();
     expect(find.textContaining('02020202…:0'), findsNothing);
     expect(find.text('01010101…:0'), findsOneWidget);
@@ -136,7 +132,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pay'), findsOneWidget);
 
-    final offersCard = find.ancestor(of: find.text('Not mine'), matching: find.byType(SailCard));
+    final offersCard = find.ancestor(of: find.text('Not Mine'), matching: find.byType(SailCard));
     final scroll = tester.widget<SingleChildScrollView>(
       find.descendant(
         of: offersCard,
@@ -161,14 +157,14 @@ void main() {
     expect(find.text(swapId(1)), findsOneWidget);
     expect(find.textContaining('other_maker'), findsNothing, reason: 'the dialog never shows an address');
     expect(find.text('reservable until BTC block 210 (100 left)'), findsOneWidget);
-    expect(find.text('3 of 3'), findsOneWidget, reason: 'L2 burials');
+    expect(find.text('3 of 3'), findsOneWidget, reason: 'L2 Burials');
     expect(find.text(swapAmount(77000)), findsOneWidget, reason: 'available ECX');
     expect(find.text('${swapAmount(1000)} ECX (1.0%)'), findsOneWidget, reason: 'bond');
     expect(find.text('${swapAmount(1000)} ECX'), findsOneWidget, reason: 'fee');
     expect(find.text('BTC block 120 (10 blocks from tip 110)'), findsOneWidget);
     expect(find.text('BTC block 121'), findsOneWidget);
     expect(find.textContaining('without your proof'), findsOneWidget);
-    expect(find.text('Relay first'), findsNothing);
+    expect(find.text('Relay First'), findsNothing);
     expect(_anyAddress, findsNothing);
     expect(_button(tester, 'Confirm Reserve').disabled, isFalse);
 
@@ -186,7 +182,7 @@ void main() {
     await _pump(tester);
     await _openReserve(tester, swapId(1));
     expect(_button(tester, 'Confirm Reserve').disabled, isTrue);
-    expect(find.textContaining('not enough free ECX'), findsOneWidget);
+    expect(find.textContaining('Not enough free ECX'), findsOneWidget);
     // header relays are free: no ECX needs to stay back for them
     expect(find.textContaining('header relay'), findsNothing);
   });
@@ -196,7 +192,7 @@ void main() {
     await _pump(tester);
     await _openReserve(tester, swapId(3));
     expect(_button(tester, 'Confirm Reserve').disabled, isTrue);
-    expect(find.text('offer too new: wait 2 more L2 blocks'), findsOneWidget);
+    expect(find.text('Offer too new: wait 2 more L2 blocks'), findsOneWidget);
     expect(find.text(swapRushWarning), findsNothing);
 
     await tester.tap(find.text('Rush'));
@@ -214,7 +210,7 @@ void main() {
     await _openReserve(tester, swapId(1));
     expect(find.text('CoinShift is 2 BTC blocks behind'), findsNWidgets(2));
     expect(_button(tester, 'Confirm Reserve').disabled, isTrue);
-    await tester.tap(find.text('Relay first'));
+    await tester.tap(find.text('Relay First'));
     await tester.pumpAndSettle();
     expect(rpc.relayCalls, 1);
   });
@@ -242,28 +238,28 @@ void main() {
       await select(tester);
 
       expect(find.text(mockSwapAddress), findsOneWidget);
-      expect(find.text('pay now'), findsOneWidget);
-      expect(find.text('Real BTC tip'), findsNothing);
+      expect(find.text('Pay Now'), findsOneWidget);
+      expect(find.text('Real BTC Tip'), findsNothing);
       expect(find.text(swapPayByLine(120)), findsOneWidget);
       expect(
-        find.text('pay by BTC block 120, and the proof must be in CoinShift before block 121 is: pay early'),
+        find.text('Send your BTC payment by BTC block 120 so its proof reaches CoinShift before block 121'),
         findsOneWidget,
       );
       expect(find.text(swapPayEarlyText), findsOneWidget);
 
-      await tester.tap(find.text('Pay from BTC guest wallet'));
+      await tester.tap(find.text('Pay from BTC Guest Wallet'));
       await tester.pumpAndSettle();
       expect(rpc.swapCalls.where((c) => c.$1 == 'swap_regtest_pay_from_guest').single.$2, [swapId(9), null]);
       expect(_anyAddress, findsNothing);
-      expect(find.text('Pay from BTC guest wallet'), findsNothing);
+      expect(find.text('Pay from BTC Guest Wallet'), findsNothing);
       expect(
         find.text(
-          'paid in mock_btc_txid_pay_from_guest:0: the proof is sent automatically once the payment is in a BTC block '
-          'CoinShift has; on regtest, use "Mine 1 BTC block and relay"',
+          'Paid in mock_btc_txid_pay_from_guest:0: the proof is sent automatically once the payment is in a BTC block '
+          'CoinShift has; on regtest, use "Mine 1 BTC Block and Relay"',
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('paid in '), findsOneWidget, reason: 'the already-paid reason is not repeated');
+      expect(find.textContaining('Paid in '), findsOneWidget, reason: 'the already-paid reason is not repeated');
       expect(find.textContaining('from the BTC guest wallet: mock_btc_txid_pay_from_guest'), findsOneWidget);
     });
 
@@ -274,13 +270,13 @@ void main() {
       rpc.swapHistory = [mockSwapHistoryEntry(swapId(9), paid: SwapBtcOutPoint(txid: 'cd' * 32, vout: 0))];
       await _pump(tester);
       await select(tester);
-      expect(find.text('BTC tip of the guest'), findsOneWidget);
+      expect(find.text('BTC Tip of the Guest'), findsOneWidget);
       expect(find.text('112'), findsOneWidget);
       expect(find.textContaining('relaying'), findsNothing);
       expect(
         find.text(
-          'paid in ${'cd' * 32}:0: the proof is sent automatically once the payment is in a BTC block CoinShift has; '
-          'on regtest, use "Mine 1 BTC block and relay"',
+          'Paid in ${'cd' * 32}:0: the proof is sent automatically once the payment is in a BTC block CoinShift has; '
+          'on regtest, use "Mine 1 BTC Block and Relay"',
         ),
         findsOneWidget,
       );
@@ -304,16 +300,16 @@ void main() {
       expect(find.text('unknown real BTC tip; configure --btc-rpc-url or enter the tip'), findsWidgets);
 
       final field = find.descendant(
-        of: find.widgetWithText(SailTextField, 'Real BTC tip'),
+        of: find.widgetWithText(SailTextField, 'Real BTC Tip'),
         matching: find.byType(EditableText),
       );
       await tester.enterText(field, '110');
-      await tester.tap(find.text('Use tip'));
+      await tester.tap(find.text('Use Tip'));
       await tester.pumpAndSettle();
       expect(rpc.swapCalls.where((c) => c.$1 == 'swap_payment_instructions').last.$2, [swapId(9), 110, false]);
       expect(find.text(mockSwapAddress), findsOneWidget);
-      expect(find.text('pay now'), findsOneWidget);
-      expect(find.text('Real BTC tip'), findsOneWidget);
+      expect(find.text('Pay Now'), findsOneWidget);
+      expect(find.text('Real BTC Tip'), findsOneWidget);
     });
 
     testWidgets('a typed real BTC tip applies to one reservation and expires once CoinShift passes it', (tester) async {
@@ -327,10 +323,10 @@ void main() {
       Object? lastTip() => rpc.swapCalls.where((c) => c.$1 == 'swap_payment_instructions').last.$2[1];
 
       await tester.enterText(
-        find.descendant(of: find.widgetWithText(SailTextField, 'Real BTC tip'), matching: find.byType(EditableText)),
+        find.descendant(of: find.widgetWithText(SailTextField, 'Real BTC Tip'), matching: find.byType(EditableText)),
         '112',
       );
-      await tester.tap(find.text('Use tip'));
+      await tester.tap(find.text('Use Tip'));
       await tester.pumpAndSettle();
       expect(lastTip(), 112);
 
@@ -341,10 +337,10 @@ void main() {
       expect(lastTip(), isNull, reason: 'a tip typed for one reservation never goes to another');
 
       await tester.enterText(
-        find.descendant(of: find.widgetWithText(SailTextField, 'Real BTC tip'), matching: find.byType(EditableText)),
+        find.descendant(of: find.widgetWithText(SailTextField, 'Real BTC Tip'), matching: find.byType(EditableText)),
         '110',
       );
-      await tester.tap(find.text('Use tip'));
+      await tester.tap(find.text('Use Tip'));
       await tester.pumpAndSettle();
       expect(lastTip(), 110);
 
@@ -404,18 +400,18 @@ void main() {
       expect(find.text('7'), findsNothing);
       await select(tester);
 
-      expect(find.text('final: the payout is yours; a BTC reorg can no longer change it'), findsOneWidget);
+      expect(find.text('Final: the payout is yours; a BTC reorg can no longer change it'), findsOneWidget);
       expect(find.text(swapPayByLine(117)), findsNothing);
       expect(find.text(swapPayEarlyText), findsNothing);
-      expect(find.text('Relay BTC headers'), findsNothing);
+      expect(find.text('Relay BTC Headers'), findsNothing);
       expect(find.text('Prove'), findsNothing);
     });
 
-    testWidgets('Mine 1 BTC block and relay mines on the guest, then relays', (tester) async {
+    testWidgets('Mine 1 BTC Block and Relay mines on the guest, then relays', (tester) async {
       final rpc = await withReservation();
       await _pump(tester);
       await select(tester);
-      await tester.tap(find.text('Mine 1 BTC block and relay'));
+      await tester.tap(find.text('Mine 1 BTC Block and Relay'));
       await tester.pumpAndSettle();
       expect((GetIt.I.get<OrchestratorRPC>() as GuestOrchestrator).mined, 1);
       expect(rpc.relayCalls, 1);

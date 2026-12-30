@@ -4,13 +4,14 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/models/market.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
+import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/routing/router.dart';
 import 'package:truthcoin/widgets/market_card.dart';
+import 'package:truthcoin/widgets/modern/modern_markets.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
 const double _cardGap = 12;
@@ -37,9 +38,11 @@ class MarketExplorerPage extends StatelessWidget {
     return ViewModelBuilder<MarketExplorerViewModel>.reactive(
       viewModelBuilder: () => MarketExplorerViewModel(),
       onViewModelReady: (model) => model.init(),
-      builder: (context, model, child) => LayoutBuilder(
-        builder: (context, constraints) => _ExplorerBody(model: model, width: constraints.maxWidth),
-      ),
+      builder: (context, model, child) => context.sailTheme.isClassic
+          ? LayoutBuilder(
+              builder: (context, constraints) => _ExplorerBody(model: model, width: constraints.maxWidth),
+            )
+          : MarketsView(model: model),
     );
   }
 }
@@ -127,7 +130,7 @@ class _ExplorerHead extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SailText.primary16('Prediction markets', bold: true),
+                SailText.primary16('Prediction Markets', bold: true),
                 SailText.secondary12(
                   [
                     if (model.isLoadingPrices) 'Prices load' else 'Trade on what happens next',
@@ -150,7 +153,7 @@ class _ExplorerHead extends StatelessWidget {
               ),
               SailButton(
                 plainLabel: true,
-                label: 'Create market',
+                label: 'Create Market',
                 icon: SailSVGAsset.plus,
                 onPressed: () async => model.openCreateMarket(),
               ),
@@ -292,6 +295,13 @@ class _SearchField extends StatelessWidget {
   }
 }
 
+/// The name of each order of the market list.
+const Map<MarketSort, String> marketSortLabels = {
+  MarketSort.volume: 'Top Volume',
+  MarketSort.created: 'Newest',
+  MarketSort.title: 'A to Z',
+};
+
 class _SortDropdown extends StatelessWidget {
   final MarketExplorerViewModel model;
 
@@ -301,10 +311,9 @@ class _SortDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     return SailDropdownButton<MarketSort>(
       value: model.sortBy,
-      items: const [
-        SailDropdownItem<MarketSort>(value: MarketSort.volume, label: 'Top volume'),
-        SailDropdownItem<MarketSort>(value: MarketSort.created, label: 'Newest'),
-        SailDropdownItem<MarketSort>(value: MarketSort.title, label: 'A to Z'),
+      items: [
+        for (final MapEntry(key: sort, value: label) in marketSortLabels.entries)
+          SailDropdownItem<MarketSort>(value: sort, label: label),
       ],
       onChanged: (sort) {
         if (sort != null) model.onSortChanged(sort);
@@ -370,6 +379,11 @@ MarketOutcome? yesOutcome(List<MarketOutcome> outcomes) {
   return outcomes.firstWhere((o) => o.label.toLowerCase() == 'yes', orElse: () => outcomes.last);
 }
 
+/// The outcome a market leads with: Yes, or else the likeliest.
+MarketOutcome? leadOutcome(List<MarketOutcome> outcomes) => outcomes.isEmpty
+    ? null
+    : yesOutcome(outcomes) ?? ([...outcomes]..sort((a, b) => b.currentPrice.compareTo(a.currentPrice))).first;
+
 /// The two price lines of a market row.
 (String, String) priceLines(List<MarketOutcome> outcomes) {
   if (outcomes.isEmpty) return ('price loads', '');
@@ -428,17 +442,17 @@ class _MarketTable extends StatelessWidget {
     if (model.marketError != null) {
       return _ListMessage(
         message: model.marketError!,
-        action: 'Try again',
+        action: 'Try Again',
         onAction: () => unawaited(model.loadMarkets(refresh: true)),
       );
     }
 
     if (model.markets.isEmpty) {
       return model.hasFilter
-          ? _ListMessage(message: 'No market matches the filter', action: 'Clear filters', onAction: model.clearFilters)
+          ? _ListMessage(message: 'No market matches the filter', action: 'Clear Filters', onAction: model.clearFilters)
           : _ListMessage(
               message: 'No market yet',
-              action: 'Create the first market',
+              action: 'Create the First Market',
               onAction: () => unawaited(model.openCreateMarket()),
             );
     }
@@ -532,9 +546,7 @@ class MarketSidePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final formatter = GetIt.I.get<FormatterProvider>();
     final outcomes = sortedOutcomes(detail);
-    final lead =
-        yesOutcome(outcomes) ??
-        (outcomes.isEmpty ? null : ([...outcomes]..sort((a, b) => b.currentPrice.compareTo(a.currentPrice))).first);
+    final lead = leadOutcome(outcomes);
 
     return SailSidePanel(
       title: 'Market',
@@ -566,7 +578,7 @@ class MarketSidePanel extends StatelessWidget {
             onPressed: () async => market.isTrading && lead != null ? onTradeOutcome(lead.index) : onOpen(),
           ),
           if (outcomes.isNotEmpty) ...[
-            const SailDetailHeading('Outcome prices'),
+            const SailDetailHeading('Outcome Prices'),
             SailDetailGroup(
               fill: SailDetailFill.canvas,
               children: [
@@ -580,7 +592,7 @@ class MarketSidePanel extends StatelessWidget {
             fill: SailDetailFill.canvas,
             children: [
               SailDetailLine(wrap: true, label: 'Outcomes', value: '${market.outcomeCount}'),
-              if (detail != null) SailDetailLine(wrap: true, label: 'Trading fee', value: detail!.tradingFeePercent),
+              if (detail != null) SailDetailLine(wrap: true, label: 'Trading Fee', value: detail!.tradingFeePercent),
               SailDetailLine(wrap: true, label: 'Volume', value: formatter.formatSats(market.volumeSats)),
             ],
           ),
@@ -607,7 +619,7 @@ class _HeaderSection extends StatelessWidget {
           SailColumn(
             spacing: SailStyleValues.padding04,
             children: [
-              SailText.primary24('Prediction markets', bold: true),
+              SailText.primary24('Prediction Markets', bold: true),
               SailText.secondary12(
                 '${model.totalMarkets} markets  ·  ${model.activeMarkets} live  ·  '
                 '${formatter.formatBTC(model.totalVolumeBTC)} traded',
@@ -622,7 +634,7 @@ class _HeaderSection extends StatelessWidget {
               SizedBox(width: 150, child: _SortDropdown(model: model)),
               SailButton(
                 plainLabel: true,
-                label: 'Create market',
+                label: 'Create Market',
                 icon: SailSVGAsset.plus,
                 onPressed: () async => model.openCreateMarket(),
               ),
@@ -685,17 +697,17 @@ class _MarketGrid extends StatelessWidget {
     if (!loading && model.marketError != null) {
       return _ListMessage(
         message: model.marketError!,
-        action: 'Try again',
+        action: 'Try Again',
         onAction: () => unawaited(model.loadMarkets(refresh: true)),
       );
     }
 
     if (!loading && model.markets.isEmpty) {
       return model.hasFilter
-          ? _ListMessage(message: 'No market matches the filter', action: 'Clear filters', onAction: model.clearFilters)
+          ? _ListMessage(message: 'No market matches the filter', action: 'Clear Filters', onAction: model.clearFilters)
           : _ListMessage(
               message: 'No market yet',
-              action: 'Create the first market',
+              action: 'Create the First Market',
               onAction: () => unawaited(model.openCreateMarket()),
             );
     }
@@ -752,6 +764,7 @@ class MarketExplorerViewModel extends BaseViewModel {
   bool get isLoadingPrices => _marketProvider.isLoadingPrices;
   String? get marketError => _marketProvider.error;
   String? get priceError => _marketProvider.priceError;
+  String get searchQuery => _marketProvider.searchQuery;
   MarketState? get stateFilter => _marketProvider.stateFilter;
   String? get tagFilter => _marketProvider.tagFilter;
   List<String> get availableTags => _marketProvider.availableTags;
@@ -775,11 +788,8 @@ class MarketExplorerViewModel extends BaseViewModel {
 
   /// The outcome a card leads with: Yes, or else the likeliest.
   String? _leadKey(MarketSummary market) {
-    final outcomes = sortedOutcomes(marketDetails[market.marketId]);
-    if (outcomes.isEmpty) return null;
-    final lead =
-        yesOutcome(outcomes) ?? ([...outcomes]..sort((a, b) => b.currentPrice.compareTo(a.currentPrice))).first;
-    return '${market.marketId}:${lead.index}';
+    final lead = leadOutcome(sortedOutcomes(marketDetails[market.marketId]));
+    return lead == null ? null : '${market.marketId}:${lead.index}';
   }
 
   List<PricePoint> historyOf(MarketSummary market) {

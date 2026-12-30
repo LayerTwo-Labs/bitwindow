@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { openMenuItem, openTab } from './shell';
+import { isPhone, openMenuItem, openTab, openWalletItem } from './shell';
 
 function cookieToken(): string {
   const path = process.env.WEBUI_COOKIE;
@@ -72,10 +72,15 @@ test('the cookie token signs in to the news and the wallet shows the balance', a
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  await openTab(page, 'Wallet');
-  await expect(page).toHaveURL(/\/wallet$/);
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^\d+\.\d{4},\d{4} (ECX|BTC)$/).first()).toBeVisible();
+  if (isPhone(page)) {
+    await expect(page.getByRole('main').getByText(/^\d+\.\d{4},\d{4} \w+$/).first()).toBeVisible();
+  } else {
+    await openTab(page, 'Activity');
+    await expect(page).toHaveURL(/\/wallet$/);
+    const balance = page.getByText('Balance', { exact: true });
+    await expect(balance).toBeVisible();
+    await expect(balance.locator('xpath=following-sibling::*[1]')).toHaveText(/^\d+\.\d{4},\d{4} \w+$/);
+  }
   expect(await page.content()).not.toContain(token);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(token);
   expect(console.join('\n')).not.toContain(token);
@@ -92,12 +97,12 @@ test('a send runs with only the session token', async ({ page }) => {
   const session = await signIn(page);
   const { address } = await (await rpc(page, 'walletmanager.v1.WalletManagerService/GetNewAddress', session)).json();
   await page.goto('/send');
-  await page.getByLabel('Address 1').fill(address);
-  await page.getByLabel('Amount 1').fill('0.001');
-  const create = page.getByRole('button', { name: 'Create Transaction' });
+  await page.getByRole('region', { name: 'Send' }).getByLabel('To', { exact: true }).fill(address);
+  await page.getByRole('region', { name: 'Send' }).getByLabel('Amount', { exact: true }).fill('0.001');
+  const create = page.getByRole('region', { name: 'Send' }).getByRole('button', { name: 'Send', exact: true });
   await expect(create).toBeEnabled();
   await create.click();
-  await expect(page.getByText(/^Sent\. TXID/)).toBeVisible();
+  await expect(page.getByText(/^Sent .+ to/)).toBeVisible();
 });
 
 test('a seed and a raw Core call need only the session token', async ({ page }) => {
@@ -176,15 +181,13 @@ test('the wallet menu switches after the confirm', async ({ page }) => {
     throw new Error('no active wallet');
   }
 
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: other.name, exact: true }).click();
+  await openWalletItem(page, other.name);
   const dialog = page.getByRole('dialog', { name: 'Switch wallet' });
   await expect(dialog).toContainText(`BitWindow uses the wallet ${other.name}`);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: other.name, exact: true }).click();
+  await openWalletItem(page, other.name);
   await dialog.getByRole('button', { name: 'Switch wallet' }).click();
   await expect(dialog).toBeHidden();
   const after = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();

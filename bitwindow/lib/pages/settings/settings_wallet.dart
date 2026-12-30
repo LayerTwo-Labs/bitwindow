@@ -1,8 +1,6 @@
+import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/widgets/edit_wallet_flow.dart';
 import 'package:bitwindow/widgets/lock_wallet_action.dart';
-import 'package:bitwindow/dialogs/change_password_dialog.dart';
-import 'package:bitwindow/dialogs/encrypt_wallet_dialog.dart';
-import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/pages/router.gr.dart' as sail_routes;
@@ -52,7 +50,7 @@ class _SettingsWalletState extends State<SettingsWallet> {
           children: [
             if (_walletReader.availableWallets.isEmpty)
               SailSettingsRow(
-                label: 'No wallets',
+                label: 'No Wallets',
                 description: 'Create one to get started',
               )
             else
@@ -71,7 +69,7 @@ class _SettingsWalletState extends State<SettingsWallet> {
                 );
               }),
             SailSettingsRow(
-              label: 'New wallet',
+              label: 'New Wallet',
               description: 'Add another wallet to this node',
               trailing: SailButton(
                 label: 'Create',
@@ -88,44 +86,34 @@ class _SettingsWalletState extends State<SettingsWallet> {
           children: [
             if (!_walletReader.walletStateKnown)
               SailSettingsRow(
-                label: 'Wallet encryption',
+                label: 'Wallet Encryption',
                 trailing: SizedBox(width: 20, height: 20, child: LoadingIndicator(color: theme.colors.primary)),
               )
             else if (!encrypted)
               SailSettingsRow(
-                label: 'Wallet encryption',
+                label: 'Wallet Encryption',
                 description: 'Protect your wallet with a password',
                 trailing: SailButton(
                   label: 'Encrypt',
                   small: true,
-                  onPressed: () async {
-                    final result = await EncryptWalletDialog.show(context);
-                    if (result == true && context.mounted) {
-                      showSailToast(context, 'Wallet encrypted', variant: SailToastVariant.success);
-                    }
-                  },
+                  onPressed: () => encryptWallet(context),
                 ),
               )
             else ...[
               SailSettingsRow(
-                label: 'Wallet encryption',
+                label: 'Wallet Encryption',
                 description: 'This wallet is encrypted',
                 descriptionColor: theme.colors.success,
                 trailing: SailButton(
-                  label: 'Change password',
+                  label: 'Change Password',
                   small: true,
                   variant: ButtonVariant.secondary,
                   skipLoading: true,
-                  onPressed: () async {
-                    final result = await ChangePasswordDialog.show(context);
-                    if (result == true && context.mounted) {
-                      showSailToast(context, 'Password changed', variant: SailToastVariant.success);
-                    }
-                  },
+                  onPressed: () => changeWalletPassword(context),
                 ),
               ),
               SailSettingsRow(
-                label: 'Lock wallet',
+                label: 'Lock Wallet',
                 description: 'Close the wallet until you type the password',
                 trailing: SailButton(
                   label: 'Lock',
@@ -135,7 +123,7 @@ class _SettingsWalletState extends State<SettingsWallet> {
                 ),
               ),
               SailSettingsRow(
-                label: 'Remove encryption',
+                label: 'Remove Encryption',
                 description: 'Store the wallet unencrypted again',
                 destructive: true,
                 trailing: SailButton(
@@ -155,10 +143,10 @@ class _SettingsWalletState extends State<SettingsWallet> {
           title: 'Backup',
           children: [
             SailSettingsRow(
-              label: 'Create backup',
+              label: 'Create Backup',
               description: 'Writes a ZIP of all wallet files and multisig data',
               trailing: SailButton(
-                label: 'Back up',
+                label: 'Back Up',
                 small: true,
                 onPressed: () async {
                   await GetIt.I.get<AppRouter>().push(sail_routes.BackupWalletRoute(appName: 'bitwindow'));
@@ -166,7 +154,7 @@ class _SettingsWalletState extends State<SettingsWallet> {
               ),
             ),
             SailSettingsRow(
-              label: 'Restore from backup',
+              label: 'Restore from Backup',
               description: 'Reads a local backup file back into this node',
               trailing: SailButton(
                 label: 'Restore',

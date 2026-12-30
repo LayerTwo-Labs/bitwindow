@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:sail_ui/sail_ui.dart';
 
 /// A controllable mock for TruthcoinRPC that allows tests to configure
@@ -79,10 +81,14 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   String? marketCreateError;
 
   List<Map<String, dynamic>> openPeriodsResponse = [];
+  String? openPeriodsError;
 
   /// Arguments of the last market_amplify_beta call.
   String? lastAmplifyMarketId;
   int? lastAmplifyAmountSats;
+
+  /// Holds market_amplify_beta until it completes.
+  Completer<void>? amplifyGate;
 
   /// Arguments of the last transfer_votecoin call.
   String? lastVotecoinDest;
@@ -170,10 +176,13 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   List<String> getMethods() => truthcoinRPCMethods;
 
   @override
-  Future<dynamic> callRAW(String method, [dynamic params]) async => switch (method) {
-    'list_open_periods_with_pricing' => openPeriodsResponse,
-    _ => null,
-  };
+  Future<dynamic> callRAW(String method, [dynamic params]) async {
+    if (method == 'list_open_periods_with_pricing' && openPeriodsError != null) throw Exception(openPeriodsError);
+    return switch (method) {
+      'list_open_periods_with_pricing' => openPeriodsResponse,
+      _ => null,
+    };
+  }
 
   @override
   Future<String> getDepositAddress() async => 'tb1qdeposit';
@@ -359,7 +368,15 @@ class TestTruthcoinRPC extends TruthcoinRPC {
       throw Exception(errorMessage);
     }
     if (address != null && marketPositionsByAddress.containsKey(address)) {
-      return marketPositionsByAddress[address]!;
+      final holdings = marketPositionsByAddress[address]!;
+      if (marketId == null) return holdings;
+      return {
+        ...holdings,
+        'positions': [
+          for (final position in holdings['positions'] as List)
+            if ((position as Map)['market_id'] == marketId) position,
+        ],
+      };
     }
     return marketPositionsResponse;
   }
@@ -368,6 +385,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<String> marketAmplifyBeta({required String marketId, required int amountSats}) async {
     lastAmplifyMarketId = marketId;
     lastAmplifyAmountSats = amountSats;
+    await amplifyGate?.future;
     return 'amplify_txid';
   }
 

@@ -31,7 +31,7 @@ class TransactionByteView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SailText.primary13('Byte-level view'),
+              SailText.primary13('Byte-Level View'),
               SailButton(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: rawHex));
@@ -39,7 +39,7 @@ class TransactionByteView extends StatelessWidget {
                     showSailToast(context, 'Copied to clipboard');
                   }
                 },
-                label: 'Copy hex',
+                label: 'Copy Hex',
                 small: true,
               ),
             ],

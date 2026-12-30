@@ -20,47 +20,35 @@ class ComingSoonPage extends StatefulWidget {
   State<ComingSoonPage> createState() => _ComingSoonPageState();
 }
 
-class _ComingSoonPageState extends State<ComingSoonPage> with TickerProviderStateMixin {
-  late AnimationController _starController;
-  late List<_Star> _stars;
+const String _title = 'This Could Be Bitcoin';
+const String _text =
+    'Drivechain (BIP-300/301) enables sidechains on Bitcoin. '
+    'This feature requires activation with a soft fork.\n\n'
+    'Until activated, you can continue this demo and take a peek into the future by switching to Signet, where Drivechain is already active.';
 
-  @override
-  void initState() {
-    super.initState();
-    _starController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 20),
-    )..repeat();
-
-    _stars = List.generate(100, (_) => _Star.random());
-  }
-
-  @override
-  void dispose() {
-    _starController.dispose();
-    super.dispose();
+class _ComingSoonPageState extends State<ComingSoonPage> {
+  Future<void> _switch() async {
+    Navigator.of(context).pop();
+    await widget.router.push(NetworkSwitchRoute());
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    if (!theme.isClassic) {
+      return ModernStep(
+        title: _title,
+        text: widget.message,
+        onBack: ModernStep.closer(context),
+        buttons: [ModernButton('Switch to Signet', onPressed: _switch)],
+        children: const [ModernText(_text, size: 14, maxLines: 12)],
+      );
+    }
     return Scaffold(
       backgroundColor: theme.colors.background,
       body: Stack(
         children: [
-          AnimatedBuilder(
-            animation: _starController,
-            builder: (context, child) {
-              return CustomPaint(
-                painter: _StarfieldPainter(
-                  stars: _stars,
-                  animation: _starController.value,
-                  color: theme.colors.textSecondary,
-                ),
-                size: Size.infinite,
-              );
-            },
-          ),
+          const _Starfield(),
           Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(SailStyleValues.padding32),
@@ -79,21 +67,11 @@ class _ComingSoonPageState extends State<ComingSoonPage> with TickerProviderStat
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      SailText.primary22('THIS COULD BE BITCOIN', bold: true),
+                      SailText.primary22(_title, bold: true),
                       SailText.primary13(widget.message),
-                      SailText.secondary13(
-                        'Drivechain (BIP-300/301) enables sidechains on Bitcoin. '
-                        'This feature requires activation with a soft fork.\n\n'
-                        'Until activated, you can continue this demo and take a peak into the future by switching to Signet, where Drivechain is already active.',
-                      ),
+                      SailText.secondary13(_text),
                       const SizedBox(height: SailStyleValues.padding04),
-                      SailButton(
-                        label: 'Switch to Signet',
-                        onPressed: () async {
-                          Navigator.of(context).pop();
-                          await widget.router.push(NetworkSwitchRoute());
-                        },
-                      ),
+                      SailButton(label: 'Switch to Signet', onPressed: _switch),
                     ],
                   ),
                 ),
@@ -110,6 +88,39 @@ class _ComingSoonPageState extends State<ComingSoonPage> with TickerProviderStat
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Starfield extends StatefulWidget {
+  const _Starfield();
+
+  @override
+  State<_Starfield> createState() => _StarfieldState();
+}
+
+class _StarfieldState extends State<_Starfield> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 20),
+  )..repeat();
+  final List<_Star> _stars = List.generate(100, (_) => _Star.random());
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = SailTheme.of(context).colors.textSecondary;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => CustomPaint(
+        painter: _StarfieldPainter(stars: _stars, animation: _controller.value, color: color),
+        size: Size.infinite,
       ),
     );
   }

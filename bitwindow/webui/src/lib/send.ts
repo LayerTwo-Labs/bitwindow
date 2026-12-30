@@ -26,3 +26,24 @@ export function notificationKeepBack(probe: {
   }
   return probe.notificationInput?.amountSats ?? 0n;
 }
+
+/** The fee targets of the Fee panel, in blocks. */
+export const sendFeeTargets = [1, 3, 6] as const;
+
+/** The name of a fee target in blocks. Null is a fee rate the user typed. */
+export function sendFeeTargetLabel(target: number | null): string {
+  return target === null ? 'Custom' : target === 1 ? 'Next Block' : `${target} Blocks`;
+}
+
+/** A fee rate such as "2 sat/vB", with one decimal only when the rate has one. */
+export function feeRateLabel(rate: number, subunitSingular: string): string {
+  return `${Number.isInteger(rate) ? rate.toFixed(0) : rate.toFixed(1)} ${subunitSingular}/vB`;
+}
+
+/** What the Fee row shows while the fee is unknown: the target and its rate. */
+export function feeChoiceLabel(target: number | null, rate: number | null, subunitSingular: string): string {
+  if (target === null || rate === null) {
+    return sendFeeTargetLabel(target);
+  }
+  return `${sendFeeTargetLabel(target)} · ${feeRateLabel(rate, subunitSingular)}`;
+}

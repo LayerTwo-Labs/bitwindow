@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/providers/bitassets_provider.dart';
 import 'package:bitassets/widgets/auction_parts.dart';
+import 'package:bitassets/widgets/modern_auctions.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -16,6 +17,9 @@ class DutchAuctionTabPage extends StatelessWidget {
       child: ViewModelBuilder<DutchAuctionViewModel>.reactive(
         viewModelBuilder: () => DutchAuctionViewModel(),
         builder: (context, model, child) {
+          if (!context.sailTheme.isClassic) {
+            return ModernDutchAuction(model: model);
+          }
           if (SailStyleValues.phoneLayout(context)) {
             return SingleChildScrollView(
               child: SailColumn(
@@ -184,7 +188,7 @@ class _CreateAuctionForm extends StatelessWidget {
             hintText: 'Block to start auction',
             controller: model.startBlockController,
           ),
-          SailTextField(label: 'Duration (blocks)', hintText: 'Auction duration', controller: model.durationController),
+          SailTextField(label: 'Duration (Blocks)', hintText: 'Auction duration', controller: model.durationController),
         ),
         pair(
           SailTextField(label: 'Initial Price', hintText: 'Starting price', controller: model.initialPriceController),

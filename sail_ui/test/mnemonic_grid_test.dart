@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -155,5 +156,48 @@ void main() {
     await tester.pumpWidget(host(const SailMnemonicGrid(words: [])));
     await tester.pumpAndSettle();
     expect(find.text('1.'), findsNothing);
+  });
+
+  testWidgets('a Modern cell with bits grows with a large font', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(2400, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      SailTheme(
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(2400, 1600), textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: SizedBox(
+                width: 2400,
+                child: SailMnemonicGrid(words: List.generate(12, (i) => 'w$i'), bits: List.filled(12, '10000000100')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('10000000100'), findsNWidgets(12));
+  });
+
+  testWidgets('a Modern cell shows a long word in full with a large font', (tester) async {
+    await tester.pumpWidget(
+      SailTheme(
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: SizedBox(width: 432, child: SailMnemonicGrid(words: List.filled(12, 'umbrella'), columns: 3)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = tester.renderObject<RenderParagraph>(find.text('umbrella').first);
+    expect(text.didExceedMaxLines, isFalse);
   });
 }

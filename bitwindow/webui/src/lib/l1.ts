@@ -104,22 +104,6 @@ export function isImmature(tx: L1Tx): boolean {
   return tx.mining && tx.maturity > 0 && tx.confirmations < tx.maturity;
 }
 
-export function txTitle(tx: L1Tx, chainName: (slot: number) => string): string {
-  if (tx.note) {
-    return tx.note;
-  }
-  if (tx.depositSlot !== null) {
-    return `Deposit to ${chainName(tx.depositSlot)}`;
-  }
-  if (tx.bmmSlot !== null) {
-    return 'BMM bid';
-  }
-  if (tx.mining) {
-    return 'Mining reward';
-  }
-  return tx.netSats > 0n ? 'Received' : 'Sent';
-}
-
 export function txStatus(tx: L1Tx): { label: string; detail: string; tone: Tone } {
   if (tx.abandoned) {
     return { label: 'Abandoned', detail: '', tone: 'neutral' };
@@ -130,7 +114,7 @@ export function txStatus(tx: L1Tx): { label: string; detail: string; tone: Tone 
   if (isImmature(tx)) {
     const left = tx.maturity - tx.confirmations;
     return {
-      label: `Maturing ${tx.confirmations}/${tx.maturity}`,
+      label: `Maturing (${tx.confirmations}/${tx.maturity})`,
       detail: `${left} block${left === 1 ? '' : 's'} left`,
       tone: 'info',
     };
@@ -139,11 +123,6 @@ export function txStatus(tx: L1Tx): { label: string; detail: string; tone: Tone 
     return { label: 'Unconfirmed', detail: '0 confirmations', tone: 'warning' };
   }
   return { label: 'Confirmed', detail: confirmationsText(tx.confirmations), tone: 'success' };
-}
-
-/** A send of this wallet that no block holds yet can pay a higher fee. */
-export function canBumpFee(tx: L1Tx): boolean {
-  return tx.confirmations === 0 && !tx.abandoned && !tx.notInMempool && tx.netSats < 0n && tx.bmmSlot === null;
 }
 
 export type Period = 'all' | '7d' | '30d' | '90d';

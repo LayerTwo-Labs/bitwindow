@@ -4,8 +4,12 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:photon/widgets/modern_coins.dart';
 import 'package:sail_ui/pages/sidechains/sidechain_overview_page.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+const mempoolNote =
+    'Showing all UTXOs on the sidechain. Full mempool transaction list requires additional RPC support.';
 
 @RoutePage()
 class MempoolExplorerPage extends StatelessWidget {
@@ -17,6 +21,9 @@ class MempoolExplorerPage extends StatelessWidget {
       child: ViewModelBuilder<MempoolExplorerViewModel>.reactive(
         viewModelBuilder: () => MempoolExplorerViewModel(),
         builder: (context, model, child) {
+          if (!SailTheme.of(context).isClassic) {
+            return PhotonUtxosView(model: model);
+          }
           final theme = SailTheme.of(context);
           final formatter = GetIt.I<FormatterProvider>();
           final phone = SailStyleValues.phoneLayout(context);
@@ -50,7 +57,7 @@ class MempoolExplorerPage extends StatelessWidget {
                   actions: [_RefreshButton(model: model)],
                 ),
               SidechainNotice(
-                message: 'Showing all UTXOs on the sidechain. Full mempool transaction list requires additional RPC support.',
+                message: mempoolNote,
                 trailing: phone ? _RefreshButton(model: model) : null,
               ),
               Expanded(
@@ -98,11 +105,11 @@ class MempoolExplorerPage extends StatelessWidget {
                               return [
                                 SailMenuItem(
                                   onSelected: () => Clipboard.setData(ClipboardData(text: utxo.outpoint)),
-                                  child: SailText.primary12('Copy outpoint'),
+                                  child: SailText.primary12('Copy Outpoint'),
                                 ),
                                 SailMenuItem(
                                   onSelected: () => Clipboard.setData(ClipboardData(text: utxo.address)),
-                                  child: SailText.primary12('Copy address'),
+                                  child: SailText.primary12('Copy Address'),
                                 ),
                               ];
                             },

@@ -288,10 +288,11 @@ type Unspent struct {
 	Confirmations int64   `json:"confirmations"`
 }
 
-// WalletTransaction is one entry from listtransactions, amount in BTC.
+// WalletTransaction is one entry from listtransactions, in BTC. Fee is negative, and 0 on an entry that is no send.
 type WalletTransaction struct {
 	Txid          string  `json:"txid"`
 	Amount        float64 `json:"amount"`
+	Fee           float64 `json:"fee"`
 	Confirmations int64   `json:"confirmations"`
 	Time          int64   `json:"time"`
 	Address       string  `json:"address"`

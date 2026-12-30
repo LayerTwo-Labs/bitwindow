@@ -14,15 +14,21 @@ class _ConsolePageState extends State<ConsolePage> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    return QtPage(
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border.all(color: theme.colors.border),
-          borderRadius: theme.chrome.radiusLarge,
-        ),
-        child: ClipRRect(borderRadius: theme.chrome.radiusLarge, child: const CLIConsoleView()),
+    final console = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colors.border),
+        borderRadius: theme.chrome.radiusLarge,
       ),
+      child: ClipRRect(borderRadius: theme.chrome.radiusLarge, child: const CLIConsoleView()),
+    );
+    return QtPage(
+      child: theme.isClassic
+          ? console
+          : ModernToolPage(
+              title: 'Console',
+              children: (context) => const [ModernFillSliver(child: CLIConsoleView())],
+            ),
     );
   }
 }

@@ -356,7 +356,7 @@ void main() {
 
     expect(find.text('Abandoned'), findsOneWidget);
     expect(find.text('Unconfirmed'), findsNothing);
-    expect(find.text('Bump fee'), findsNothing);
+    expect(find.text('Bump Fee'), findsNothing);
     final hints = tester.widgetList<SailTooltip>(find.byType(SailTooltip)).where((t) => t.message == abandonedHint);
     expect(hints, hasLength(1));
     expect(tester.takeException(), isNull);

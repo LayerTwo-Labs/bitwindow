@@ -25,87 +25,95 @@ async function openOverview(page: Page) {
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
-test('the overview shows the stats, the news and the chain', async ({ page }) => {
+test('Home shows the balance, the news and the chain', async ({ page }) => {
   await openOverview(page);
-  await expect(page.getByText('ECX Price')).toBeVisible();
-  await expect(page.getByText(/^(Last updated .+ ago|Could not read.*|Never updated)$/)).toBeVisible();
-  await expect(page.getByText('New transactions')).toBeVisible();
-  await expect(page.getByText('Number of blocks')).toBeVisible();
-  await expect(page.getByText(/^\d+$/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Receive', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Your Topics' })).toHaveText(/\d+ topics?/);
   await expect(page.getByRole('heading', { name: 'Drivechain Activity' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Latest Chain Activity' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Latest Chain Activity' }).getByText(/^Block \d+$/).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
-  await expect(page.getByText('BIP300301', { exact: true })).toBeVisible();
+  for (const card of ['Latest Block', 'Mempool', 'Deniability', 'Soft Forks']) {
+    await expect(page.getByRole('button', { name: new RegExp(`^${card}`) })).toBeVisible();
+  }
+  await page.getByRole('button', { name: /^Latest Block/ }).click();
+  const blocks = page.getByRole('region', { name: 'Latest Blocks' });
+  await expect(blocks.getByRole('button', { name: /^\d[\d ]*/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other Actions' })).toBeVisible();
 });
 
-const menuOrder = [
+const moreOrder = [
+  'UTXOs',
   'Address Book',
+  'Checks',
   'Deniability',
-  'Multisig Lounge',
-  'Transaction Censorship',
-  'Write a Check',
   'Consolidate',
+  'Multisig Lounge',
   'PSBT Signer',
-  'M4 Explorer',
-  'Timestamp File(s)',
-  'OP_RETURN Graffiti',
-  'BitDrive',
-  'Sign / Verify Message',
+  'Transaction Censorship',
   'Chain Merchants',
-  'Hash Calculator',
-  'Converter',
-  'Learn',
+  'Starters',
+  'Timestamps',
+  'BitDrive',
+  'OP_RETURN Graffiti',
+  'Sign / Verify Message',
+  'Block Explorer',
+  'Console',
   'HD Wallet Explorer',
+  'Hash Calculator',
+  'Merkle Tree',
+  'Converter',
+  'Mining',
+  'Mining Pools',
   'Debug Window',
+  'View Logs',
+  'Sidechain Activation',
+  'Learn',
+  'Documentation',
+  'Report Issue',
+  'Telegram',
   'Settings',
   'Sign out',
 ];
 
-test('the news is the L1 home and the wallet tab has the balance', async ({ page }) => {
+test('the news is the L1 home and the Activity tab opens from the nav', async ({ page }) => {
   await openOverview(page);
   if (isPhone(page)) {
     const tabs = page.getByRole('navigation', { name: 'Tabs' });
-    await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   } else {
-    await expect(page.getByRole('navigation', { name: 'Chains' }).getByRole('link', { name: 'Overview' })).toHaveCount(0);
+    const nav = page.getByRole('navigation', { name: 'Chains' });
+    await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   }
-  await openTab(page, 'Wallet');
-  await expect(page).toHaveURL(/\/wallet$/);
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page).toHaveURL(/\/send$/);
   await page.goBack();
-  await page.getByRole('link', { name: 'Receive', exact: true }).click();
+  await page.getByRole('button', { name: 'Receive', exact: true }).click();
   await expect(page).toHaveURL(/\/receive$/);
-  await openTab(page, 'Overview');
+  await page.goBack();
+  await openTab(page, 'Activity');
+  await expect(page).toHaveURL(/\/wallet$/);
+  await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
+  if (!isPhone(page)) {
+    await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
+  await openTab(page, 'Home');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   await page.goto('/overview');
   await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
 });
 
-test('the top nav and the menu are in the order of BitWindow', async ({ page }) => {
+test('the side nav and the More page are in the order of BitWindow', async ({ page }) => {
   await openOverview(page);
-  await openTab(page, 'Wallet');
-  await expect(page).toHaveURL(/\/wallet$/);
-  const tabs = await page.locator('header a').allTextContents();
-  const order = ['Overview', 'Send/Receive', 'UTXOs', 'Sidechains', 'Network', 'Block Explorer', 'Mining', 'Pools', 'Logs', 'Console'];
-  expect(tabs.filter((t) => order.includes(t))).toEqual(order.filter((t) => tabs.includes(t)));
-  expect(tabs.indexOf('Logs')).toBeLessThan(tabs.indexOf('Console'));
-
-  if (isPhone(page)) {
-    await openTab(page, 'More');
-    const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
-    expect(rows.filter((r) => !r.startsWith('Network')).sort()).toEqual([...menuOrder, 'Telegram'].sort());
-    return;
+  if (!isPhone(page)) {
+    const nav = page.getByRole('navigation', { name: 'Chains' });
+    const links = await nav.getByRole('link').allTextContents();
+    expect(links.slice(1, 4)).toEqual(['Home', 'Activity', 'More']);
   }
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('menuitem').first()).toBeVisible();
-  expect(await page.getByRole('menuitem').allTextContents()).toEqual(menuOrder);
+  await openTab(page, 'More');
+  await expect(page.getByRole('main').getByRole('button', { name: 'Mining', exact: true })).toBeVisible();
+  const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
+  expect(rows.filter((r) => !r.startsWith('Network'))).toEqual(moreOrder);
 });
 
 test('a story and a comment go out', async ({ page }) => {
@@ -113,42 +121,49 @@ test('a story and a comment go out', async ({ page }) => {
   await openOverview(page);
   const headline = `Web story ${Date.now()}`;
   await page.getByRole('button', { name: 'Broadcast News' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Broadcast News' });
-  await expect(dialog.getByLabel('Topic')).not.toHaveValue('');
-  await dialog.getByLabel('Message (highlighted = headline)').fill(`${headline}\nThe body of the story.`);
-  await expect(dialog.getByText(/^Network fee: ≈ /)).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Broadcast News' });
+  await expect(panel.getByText('Select a Topic')).toHaveCount(0);
+  await panel.getByLabel('Message').fill(`${headline}\nThe body of the story.`);
+  await expect(panel.getByPlaceholder(/^≈ /)).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Broadcast', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await panel.getByRole('button', { name: 'Broadcast', exact: true }).click();
+  await expect(panel).toBeHidden();
   mineBlock();
+  await page.getByRole('region', { name: 'Coin News' }).getByRole('button', { name: /^See All/ }).click();
 
-  const story = page.getByText(headline, { exact: true }).first();
+  const story = page.getByRole('list', { name: 'All Stories' }).getByText(headline, { exact: true });
   await expect(story).toBeVisible({ timeout: 30_000 });
   await story.click();
-  const storyDialog = page.getByRole('dialog', { name: 'Coin News' });
-  await expect(storyDialog.getByText('The body of the story.')).toBeVisible();
-  await expect(storyDialog.getByText('Comments (0)')).toBeVisible();
-  await expect(storyDialog.getByLabel('Comment')).toBeVisible({ timeout: 30_000 });
-  await storyDialog.getByLabel('Comment').fill('A web comment');
-  await storyDialog.getByRole('button', { name: 'Comment', exact: true }).click();
-  await expect(storyDialog.getByText('Comments (1)')).toBeVisible({ timeout: 30_000 });
-  await expect(storyDialog.getByLabel('Comment')).toHaveValue('', { timeout: 30_000 });
-  await expect(storyDialog.getByText('A web comment')).toBeVisible();
+  const storyPanel = page.getByRole('region', { name: 'Story' });
+  await expect(storyPanel.getByText('The body of the story.')).toBeVisible();
+  await expect(storyPanel.getByText('Comments (0)')).toBeVisible();
+  const comment = storyPanel.getByPlaceholder('Comment');
+  await expect(comment).toBeVisible({ timeout: 30_000 });
+  await comment.fill('A web comment');
+  await storyPanel.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(storyPanel.getByText('Comments (1)')).toBeVisible({ timeout: 30_000 });
+  await expect(comment).toHaveValue('', { timeout: 30_000 });
+  await expect(storyPanel.getByText('A web comment')).toBeVisible();
 });
 
 test('manage topics lists the topics on the chain', async ({ page }) => {
   await openOverview(page);
-  await page.getByRole('button', { name: 'Coin News menu' }).click();
+  await page.getByRole('region', { name: 'Coin News' }).getByRole('button', { name: 'See All ›' }).click();
+  await expect(page).toHaveURL(/\?view=news$/);
+  await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('menuitem', { name: 'Manage Topics' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Manage News Subscriptions' });
-  await expect(dialog.getByRole('table', { name: 'Your Topics' }).getByText('US Weekly')).toBeVisible();
-  await dialog.getByRole('tab', { name: 'Subscribe' }).click();
-  await dialog.getByLabel('Add news topic by URL:').fill('7{a1a1a1a1}US Weekly');
-  await expect(dialog.getByText('US Weekly (a1a1a1a1) is already in Your Topics. It costs nothing.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
-  await dialog.getByRole('tab', { name: 'Create Topic' }).click();
-  await dialog.getByLabel('Header Bytes (8 hex chars to identify this news type)').fill('zz');
-  await expect(dialog.getByText('Identifier must be exactly 8 hex characters')).toBeVisible();
+  const topics = page.getByRole('region', { name: 'Topics' });
+  await expect(topics.getByRole('button', { name: /US Weekly/ })).toBeVisible();
+  await topics.getByRole('button', { name: 'Add by URL' }).click();
+  const add = page.getByRole('region', { name: 'Add by URL' });
+  await add.getByLabel('Topic URL').fill('7{a1a1a1a1}US Weekly');
+  await expect(add.getByText('US Weekly (a1a1a1a1) is already in Your Topics. It costs nothing.')).toBeVisible();
+  await expect(add.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await add.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('region', { name: 'Topics' }).getByRole('button', { name: 'Create Topic' }).click();
+  const create = page.getByRole('region', { name: 'Create Topic' });
+  await create.getByLabel('Header Bytes (8 Hex Characters)').fill('zz');
+  await expect(create.getByText('Identifier must be exactly 8 hex characters')).toBeVisible();
 });
 
 test('a session that bitwindowd ends ends on drivechaind too', async ({ page }) => {

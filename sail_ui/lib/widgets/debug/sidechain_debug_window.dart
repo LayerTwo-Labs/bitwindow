@@ -20,50 +20,28 @@ class SidechainDebugWindow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.sailTheme;
-    final tabs = [
-      ('Information', SidechainInfoTab(rpc: rpc, sidechainName: sidechainName)),
-      ('Processes', const SidechainProcessesTab()),
-      ('Console', SidechainConsoleTab(sidechainName: sidechainName)),
-      ('Peers', SidechainPeersTab(rpc: rpc)),
-      ('RPC Methods', SidechainRPCMethodsTab(rpc: rpc)),
-    ];
-    if (!theme.chrome.folderTabs) {
-      return _DebugSegments(tabs: tabs);
+    if (!context.sailTheme.isClassic) {
+      return ModernSidechainDebug(rpc: rpc, sidechainName: sidechainName);
     }
     return InlineTabBar(
       tabs: [
-        for (final (label, child) in tabs) TabItem(label: label, child: child),
-      ],
-    );
-  }
-}
-
-/// The tabs of the debug window as one segmented control over the selected tab.
-class _DebugSegments extends StatefulWidget {
-  final List<(String, Widget)> tabs;
-
-  const _DebugSegments({required this.tabs});
-
-  @override
-  State<_DebugSegments> createState() => _DebugSegmentsState();
-}
-
-class _DebugSegmentsState extends State<_DebugSegments> {
-  int _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SailSegments(
-          labels: [for (final (label, _) in widget.tabs) label],
-          activeIndex: _index,
-          onSelect: (index) => setState(() => _index = index),
+        TabItem(
+          label: 'Information',
+          child: SidechainInfoTab(rpc: rpc, sidechainName: sidechainName),
         ),
-        const SizedBox(height: SailStyleValues.padding16),
-        Expanded(child: widget.tabs[_index].$2),
+        const TabItem(label: 'Processes', child: SidechainProcessesTab()),
+        TabItem(
+          label: 'Console',
+          child: SidechainConsoleTab(sidechainName: sidechainName),
+        ),
+        TabItem(
+          label: 'Peers',
+          child: SidechainPeersTab(rpc: rpc),
+        ),
+        TabItem(
+          label: 'RPC Methods',
+          child: SidechainRPCMethodsTab(rpc: rpc),
+        ),
       ],
     );
   }
@@ -140,6 +118,57 @@ class _DotLabel extends StatelessWidget {
   }
 }
 
+/// What the node of a sidechain says about its chain and its wallet. The wealth is null for a chain that has none.
+typedef SidechainInfo = ({BlockchainInfo chain, double confirmed, double unconfirmed, double? wealth});
+
+Future<SidechainInfo> readSidechainInfo(SidechainRPC rpc) async {
+  final chain = await rpc.getBlockchainInfo();
+  final (confirmed, unconfirmed) = await rpc.balance();
+  return (chain: chain, confirmed: confirmed, unconfirmed: unconfirmed, wealth: await _sidechainWealth(rpc));
+}
+
+Future<double?> _sidechainWealth(SidechainRPC rpc) async {
+  try {
+    final result = await rpc.callRAW('sidechain_wealth');
+    return result is int ? satoshiToBTC(result) : null;
+  } catch (_) {
+    // Not every sidechain has this method.
+    return null;
+  }
+}
+
+/// The sections of the Information tab. [keep] is the count of characters at each end of a hash.
+List<DebugSection> sidechainSections(SidechainRPC rpc, String sidechainName, SidechainInfo info, {int keep = 10}) {
+  final coins = GetIt.I<FormatterProvider>().formatBTC;
+  return [
+    (
+      'General Info',
+      {'Sidechain': sidechainName, 'Network': info.chain.chain, 'Connected': rpc.connected ? 'Yes' : 'No'},
+    ),
+    (
+      'Blockchain Info',
+      {
+        'Current Block Height': formatWithThousandSpacers(info.chain.blocks),
+        'Headers': formatWithThousandSpacers(info.chain.headers),
+        'Best Block Hash': _truncateHash(info.chain.bestBlockHash, keep),
+        'Sync Progress': '${(info.chain.verificationProgress * 100).toStringAsFixed(0)}%',
+      },
+    ),
+    (
+      'Wallet Info',
+      {
+        'Confirmed Balance': coins(info.confirmed),
+        'Unconfirmed Balance': coins(info.unconfirmed),
+        'Total Balance': coins(info.confirmed + info.unconfirmed),
+        if (info.wealth case final wealth?) 'Total Sidechain Wealth': coins(wealth),
+      },
+    ),
+  ];
+}
+
+String _truncateHash(String hash, int keep) =>
+    hash.length <= keep * 2 ? hash : '${hash.substring(0, keep)}...${hash.substring(hash.length - keep)}';
+
 /// Information tab showing sidechain blockchain info, balance, and wealth.
 class SidechainInfoTab extends StatefulWidget {
   final SidechainRPC rpc;
@@ -156,10 +185,7 @@ class SidechainInfoTab extends StatefulWidget {
 }
 
 class _SidechainInfoTabState extends State<SidechainInfoTab> {
-  BlockchainInfo? _blockchainInfo;
-  double? _confirmedBalance;
-  double? _unconfirmedBalance;
-  double? _sidechainWealth;
+  SidechainInfo? _info;
   bool _isLoading = true;
   String? _error;
   Timer? _autoRefreshTimer;
@@ -200,23 +226,10 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
     });
 
     try {
-      final blockchainInfo = await widget.rpc.getBlockchainInfo();
-      final (confirmed, unconfirmed) = await widget.rpc.balance();
-
-      // Try to get sidechain wealth - may not be available on all sidechains
-      double? wealth;
-      try {
-        wealth = await _getSidechainWealth();
-      } catch (e) {
-        // Sidechain wealth not available
-      }
-
+      final info = await readSidechainInfo(widget.rpc);
       if (mounted) {
         setState(() {
-          _blockchainInfo = blockchainInfo;
-          _confirmedBalance = confirmed;
-          _unconfirmedBalance = unconfirmed;
-          _sidechainWealth = wealth;
+          _info = info;
           _isLoading = false;
         });
       }
@@ -228,18 +241,6 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
         });
       }
     }
-  }
-
-  Future<double?> _getSidechainWealth() async {
-    try {
-      final result = await widget.rpc.callRAW('sidechain_wealth');
-      if (result is int) {
-        return satoshiToBTC(result);
-      }
-    } catch (e) {
-      return null;
-    }
-    return null;
   }
 
   @override
@@ -278,7 +279,7 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
       SailRow(
         spacing: SailStyleValues.padding08,
         children: [
-          SailText.secondary12('Auto-refresh'),
+          SailText.secondary12('Auto-Refresh'),
           SailToggle(
             value: _autoRefreshEnabled,
             onChanged: (_) => _toggleAutoRefresh(),
@@ -292,36 +293,8 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
       ),
     ];
     final sections = [
-      SidechainInfoSection(
-        title: 'General Info',
-        details: {
-          'Sidechain': widget.sidechainName,
-          'Network': _blockchainInfo?.chain ?? 'Unknown',
-          'Connected': widget.rpc.connected ? 'Yes' : 'No',
-        },
-      ),
-      SidechainInfoSection(
-        title: 'Blockchain Info',
-        details: {
-          'Current Block Height': _blockchainInfo?.blocks.toString() ?? 'Loading...',
-          'Headers': _blockchainInfo?.headers.toString() ?? 'Loading...',
-          'Best Block Hash': _truncateHash(
-            _blockchainInfo?.bestBlockHash ?? '',
-          ),
-          'Sync Progress': '${((_blockchainInfo?.verificationProgress ?? 0) * 100).toStringAsFixed(0)}%',
-        },
-      ),
-      SidechainInfoSection(
-        title: 'Wallet Info',
-        details: {
-          'Confirmed Balance': '${_confirmedBalance?.toStringAsFixed(8) ?? '0.00000000'} ${activeTicker.symbol}',
-          'Unconfirmed Balance': '${_unconfirmedBalance?.toStringAsFixed(8) ?? '0.00000000'} ${activeTicker.symbol}',
-          'Total Balance':
-              '${((_confirmedBalance ?? 0) + (_unconfirmedBalance ?? 0)).toStringAsFixed(8)} ${activeTicker.symbol}',
-          if (_sidechainWealth != null)
-            'Total Sidechain Wealth': '${_sidechainWealth!.toStringAsFixed(8)} ${activeTicker.symbol}',
-        },
-      ),
+      for (final (title, details) in sidechainSections(widget.rpc, widget.sidechainName, _info!))
+        SidechainInfoSection(title: title, details: details),
     ];
 
     return _DebugPanel(
@@ -340,13 +313,6 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
         ),
       ),
     );
-  }
-
-  String _truncateHash(String hash) {
-    if (hash.length <= 20) {
-      return hash;
-    }
-    return '${hash.substring(0, 10)}...${hash.substring(hash.length - 10)}';
   }
 }
 
@@ -398,6 +364,14 @@ class SidechainInfoSection extends StatelessWidget {
   }
 }
 
+/// The state of [binary].
+({String label, SailStatusTone tone}) binaryState(BinaryProvider binaries, Binary binary) =>
+    binaries.isConnected(binary)
+    ? (label: 'Connected', tone: SailStatusTone.success)
+    : binaries.isInitializing(binary)
+    ? (label: 'Initializing', tone: SailStatusTone.warning)
+    : (label: 'Disconnected', tone: SailStatusTone.error);
+
 /// Processes tab showing running binaries managed by the application.
 class SidechainProcessesTab extends StatelessWidget {
   const SidechainProcessesTab({super.key});
@@ -427,27 +401,14 @@ class SidechainProcessesTab extends StatelessWidget {
               ],
               rowBuilder: (context, row, selected) {
                 final binary = allBinaries[row];
-                final connected = binaryProvider.isConnected(binary);
-                final initializing = binaryProvider.isInitializing(binary);
-
-                final status = connected
-                    ? 'Connected'
-                    : initializing
-                    ? 'Initializing'
-                    : 'Disconnected';
-
-                final tone = connected
-                    ? SailStatusTone.success
-                    : initializing
-                    ? SailStatusTone.warning
-                    : SailStatusTone.error;
+                final state = binaryState(binaryProvider, binary);
                 return [
                   SailTableCell(value: binary.name),
                   SailTableCell(value: binary.type.name),
                   SailTableCell(value: binary.port.toString()),
                   SailTableCell(
-                    value: status,
-                    child: _DotLabel(label: status, tone: tone),
+                    value: state.label,
+                    child: _DotLabel(label: state.label, tone: state.tone),
                   ),
                 ];
               },
@@ -475,6 +436,15 @@ class SidechainConsoleTab extends StatelessWidget {
       child: const CLIConsoleView(),
     );
   }
+}
+
+Future<List<SidechainPeerInfo>> readSidechainPeers(SidechainRPC rpc) async {
+  final peers = await rpc.callRAW('list_peers');
+  return [
+    if (peers is List)
+      for (final peer in peers)
+        if (peer is Map<String, dynamic>) SidechainPeerInfo.fromJson(peer),
+  ];
 }
 
 /// Peers tab showing connected peers.
@@ -554,17 +524,7 @@ class _SidechainPeersTabState extends State<SidechainPeersTab> {
     });
 
     try {
-      final peersRaw = await widget.rpc.callRAW('list_peers');
-      final peers = <SidechainPeerInfo>[];
-
-      if (peersRaw is List) {
-        for (final peer in peersRaw) {
-          if (peer is Map<String, dynamic>) {
-            peers.add(SidechainPeerInfo.fromJson(peer));
-          }
-        }
-      }
-
+      final peers = await readSidechainPeers(widget.rpc);
       if (mounted) {
         setState(() {
           _peers = peers;
@@ -619,7 +579,7 @@ class _SidechainPeersTabState extends State<SidechainPeersTab> {
         SailRow(
           spacing: SailStyleValues.padding08,
           children: [
-            SailText.secondary12('Auto-refresh'),
+            SailText.secondary12('Auto-Refresh'),
             SailToggle(
               value: _autoRefreshEnabled,
               onChanged: (_) => _toggleAutoRefresh(),
@@ -658,9 +618,7 @@ class _SidechainPeersTabState extends State<SidechainPeersTab> {
                       value: peer.status,
                       child: _DotLabel(
                         label: peer.status,
-                        tone: peer.status.toLowerCase().contains('connected')
-                            ? SailStatusTone.success
-                            : SailStatusTone.neutral,
+                        tone: peer.tone,
                       ),
                     ),
                   ];
@@ -683,6 +641,9 @@ class SidechainPeerInfo {
 
   SidechainPeerInfo({required this.address, required this.status});
 
+  SailStatusTone get tone =>
+      status.toLowerCase().contains('connected') ? SailStatusTone.success : SailStatusTone.neutral;
+
   factory SidechainPeerInfo.fromJson(Map<String, dynamic> json) {
     return SidechainPeerInfo(
       address: json['address'] as String? ?? json['addr'] as String? ?? 'Unknown',
@@ -690,6 +651,8 @@ class SidechainPeerInfo {
     );
   }
 }
+
+const String peerAddressHint = 'e.g., 127.0.0.1:8080 or peer.example.com:8080';
 
 /// Dialog for connecting to a new peer.
 class ConnectPeerDialog extends StatefulWidget {
@@ -759,7 +722,7 @@ class _ConnectPeerDialogState extends State<ConnectPeerDialog> {
               SailText.secondary13('Enter the address of the peer you want to connect to.'),
               SailTextField(
                 controller: _addressController,
-                hintText: 'e.g., 127.0.0.1:8080 or peer.example.com:8080',
+                hintText: peerAddressHint,
                 enabled: !_isConnecting,
                 errorText: _error,
               ),
@@ -776,6 +739,128 @@ class _ConnectPeerDialogState extends State<ConnectPeerDialog> {
       ),
     );
   }
+}
+
+/// Calls [method] with [params], which is a JSON array, one value or empty. Returns the result as text.
+Future<String> callSidechainMethod(SidechainRPC rpc, String method, String params) async =>
+    _formatResult(await rpc.callRAW(method, _parseParams(params.trim())));
+
+List<dynamic>? _parseParams(String text) {
+  if (text.isEmpty) {
+    return null;
+  }
+  return text.startsWith('[') ? _parseJsonArray(text) : [text];
+}
+
+List<dynamic> _parseJsonArray(String text) {
+  // Simple JSON array parser
+  final result = <dynamic>[];
+  var depth = 0;
+  var inString = false;
+  var escape = false;
+  var currentItem = StringBuffer();
+
+  for (var i = 0; i < text.length; i++) {
+    final char = text[i];
+
+    if (escape) {
+      currentItem.write(char);
+      escape = false;
+      continue;
+    }
+
+    if (char == '\\' && inString) {
+      currentItem.write(char);
+      escape = true;
+      continue;
+    }
+
+    if (char == '"') {
+      inString = !inString;
+      currentItem.write(char);
+      continue;
+    }
+
+    if (inString) {
+      currentItem.write(char);
+      continue;
+    }
+
+    if (char == '[') {
+      if (depth > 0) {
+        currentItem.write(char);
+      }
+      depth++;
+      continue;
+    }
+
+    if (char == ']') {
+      depth--;
+      if (depth == 0) {
+        final item = currentItem.toString().trim();
+        if (item.isNotEmpty) {
+          result.add(_parseValue(item));
+        }
+      } else {
+        currentItem.write(char);
+      }
+      continue;
+    }
+
+    if (char == ',' && depth == 1) {
+      final item = currentItem.toString().trim();
+      if (item.isNotEmpty) {
+        result.add(_parseValue(item));
+      }
+      currentItem = StringBuffer();
+      continue;
+    }
+
+    if (depth > 0) {
+      currentItem.write(char);
+    }
+  }
+
+  return result;
+}
+
+dynamic _parseValue(String value) {
+  if (value == 'null') {
+    return null;
+  }
+  if (value == 'true') {
+    return true;
+  }
+  if (value == 'false') {
+    return false;
+  }
+  if (value.startsWith('"') && value.endsWith('"')) {
+    return value.substring(1, value.length - 1);
+  }
+  final asInt = int.tryParse(value);
+  if (asInt != null) {
+    return asInt;
+  }
+  final asDouble = double.tryParse(value);
+  if (asDouble != null) {
+    return asDouble;
+  }
+  return value;
+}
+
+String _formatResult(dynamic result) {
+  if (result == null) {
+    return 'null';
+  }
+  if (result is Map || result is List) {
+    try {
+      const encoder = JsonEncoder.withIndent('  ');
+      return encoder.convert(result);
+    } catch (e) {
+      return result.toString();
+    }
+  }
+  return result.toString();
 }
 
 /// RPC Methods tab showing available RPC methods for the sidechain.
@@ -841,28 +926,10 @@ class _SidechainRPCMethodsTabState extends State<SidechainRPCMethodsTab> {
     });
 
     try {
-      List<dynamic>? params;
-      final paramsText = _paramsController.text.trim();
-      if (paramsText.isNotEmpty) {
-        // If it looks like JSON array, try to parse it
-        if (paramsText.startsWith('[')) {
-          try {
-            final parsed = _parseJsonArray(paramsText);
-            params = parsed;
-          } catch (e) {
-            // Use as single string param
-            params = [paramsText];
-          }
-        } else {
-          // Single parameter - wrap in list
-          params = [paramsText];
-        }
-      }
-
-      final result = await widget.rpc.callRAW(_selectedMethod!, params);
+      final result = await callSidechainMethod(widget.rpc, _selectedMethod!, _paramsController.text);
       if (mounted) {
         setState(() {
-          _methodResult = _formatResult(result);
+          _methodResult = result;
           _isExecuting = false;
         });
       }
@@ -874,117 +941,6 @@ class _SidechainRPCMethodsTabState extends State<SidechainRPCMethodsTab> {
         });
       }
     }
-  }
-
-  List<dynamic> _parseJsonArray(String text) {
-    // Simple JSON array parser
-    final result = <dynamic>[];
-    var depth = 0;
-    var inString = false;
-    var escape = false;
-    var currentItem = StringBuffer();
-
-    for (var i = 0; i < text.length; i++) {
-      final char = text[i];
-
-      if (escape) {
-        currentItem.write(char);
-        escape = false;
-        continue;
-      }
-
-      if (char == '\\' && inString) {
-        currentItem.write(char);
-        escape = true;
-        continue;
-      }
-
-      if (char == '"') {
-        inString = !inString;
-        currentItem.write(char);
-        continue;
-      }
-
-      if (inString) {
-        currentItem.write(char);
-        continue;
-      }
-
-      if (char == '[') {
-        if (depth > 0) {
-          currentItem.write(char);
-        }
-        depth++;
-        continue;
-      }
-
-      if (char == ']') {
-        depth--;
-        if (depth == 0) {
-          final item = currentItem.toString().trim();
-          if (item.isNotEmpty) {
-            result.add(_parseValue(item));
-          }
-        } else {
-          currentItem.write(char);
-        }
-        continue;
-      }
-
-      if (char == ',' && depth == 1) {
-        final item = currentItem.toString().trim();
-        if (item.isNotEmpty) {
-          result.add(_parseValue(item));
-        }
-        currentItem = StringBuffer();
-        continue;
-      }
-
-      if (depth > 0) {
-        currentItem.write(char);
-      }
-    }
-
-    return result;
-  }
-
-  dynamic _parseValue(String value) {
-    if (value == 'null') {
-      return null;
-    }
-    if (value == 'true') {
-      return true;
-    }
-    if (value == 'false') {
-      return false;
-    }
-    if (value.startsWith('"') && value.endsWith('"')) {
-      return value.substring(1, value.length - 1);
-    }
-    final asInt = int.tryParse(value);
-    if (asInt != null) {
-      return asInt;
-    }
-    final asDouble = double.tryParse(value);
-    if (asDouble != null) {
-      return asDouble;
-    }
-    return value;
-  }
-
-  String _formatResult(dynamic result) {
-    if (result == null) {
-      return 'null';
-    }
-    if (result is Map || result is List) {
-      try {
-        const encoder = JsonEncoder.withIndent('  ');
-        return encoder.convert(result);
-      } catch (e) {
-        return result.toString();
-      }
-    }
-    return result.toString();
   }
 
   void _copyResult() {
@@ -1058,7 +1014,7 @@ class _SidechainRPCMethodsTabState extends State<SidechainRPCMethodsTab> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SailText.secondary12('${_filteredMethods.length} methods'),
+                SailText.secondary12('${_filteredMethods.length} method${_filteredMethods.length == 1 ? '' : 's'}'),
               ],
             ),
           ),
@@ -1076,7 +1032,7 @@ class _SidechainRPCMethodsTabState extends State<SidechainRPCMethodsTab> {
                     children: [
                       SailText.primary15(_selectedMethod!),
                       const SizedBox(height: 16),
-                      SailText.secondary13('Parameters (optional):'),
+                      SailText.secondary13('Parameters (Optional):'),
                       const SizedBox(height: 8),
                       SailTextField(
                         controller: _paramsController,

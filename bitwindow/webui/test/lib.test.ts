@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { TransactionEntrySchema } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { toCsv } from '@/lib/csv';
 import { depositFeeSats } from '@/lib/deposit';
-import { canBumpFee, groupTransactions, txStatus, txTitle } from '@/lib/l1';
-import { notificationKeepBack, sendTotals } from '@/lib/send';
+import { groupTransactions, txStatus } from '@/lib/l1';
+import { feeChoiceLabel, feeRateLabel, notificationKeepBack, sendFeeTargetLabel, sendFeeTargets, sendTotals } from '@/lib/send';
 import { parsePendingBundle } from '@/lib/sidechains';
 
 describe('groupTransactions', () => {
@@ -24,21 +24,16 @@ describe('groupTransactions', () => {
     expect(send.feeSats).toBe(1000n);
     expect(send.netSats).toBe(-51_000n);
     expect(send.address).toBe('out');
-    expect(txTitle(send, () => '')).toBe('Sent');
     expect(txStatus(send).label).toBe('Unconfirmed');
-    expect(canBumpFee(send)).toBe(true);
     expect(txStatus(txs[0])).toMatchObject({ label: 'Confirmed', detail: '3 confirmations' });
-    expect(canBumpFee(txs[0])).toBe(false);
   });
 
   it('names deposits and immature rewards', () => {
-    const [deposit, reward] = groupTransactions([
+    const [, reward] = groupTransactions([
       create(TransactionEntrySchema, { txid: 'd', category: 'send', amountSats: -10n, sidechainDeposit: { slot: 9 }, time: 20n }),
       create(TransactionEntrySchema, { txid: 'r', category: 'immature', amountSats: 50n, confirmations: 10, maturityConfirmations: 100, time: 10n }),
     ]);
-    expect(txTitle(deposit, (slot) => `Thunder ${slot}`)).toBe('Deposit to Thunder 9');
-    expect(txTitle(reward, () => '')).toBe('Mining reward');
-    expect(txStatus(reward)).toMatchObject({ label: 'Maturing 10/100', detail: '90 blocks left' });
+    expect(txStatus(reward)).toMatchObject({ label: 'Maturing (10/100)', detail: '90 blocks left' });
   });
 });
 
@@ -123,5 +118,17 @@ describe('notificationKeepBack', () => {
 
   it('keeps fee and dust back for an estimate', () => {
     expect(notificationKeepBack({ feeIsEstimate: true, notificationFeeSats: 300n })).toBe(846n);
+  });
+});
+
+describe('send fee labels', () => {
+  it('names the fee targets and rates as Flutter does', () => {
+    expect(sendFeeTargets.map((t) => sendFeeTargetLabel(t))).toEqual(['Next Block', '3 Blocks', '6 Blocks']);
+    expect(sendFeeTargetLabel(null)).toBe('Custom');
+    expect(feeRateLabel(2, 'sat')).toBe('2 sat/vB');
+    expect(feeRateLabel(2.25, 'sat')).toBe('2.3 sat/vB');
+    expect(feeChoiceLabel(1, 3, 'szat')).toBe('Next Block · 3 szat/vB');
+    expect(feeChoiceLabel(3, null, 'sat')).toBe('3 Blocks');
+    expect(feeChoiceLabel(null, 3, 'sat')).toBe('Custom');
   });
 });

@@ -1,24 +1,11 @@
 import type { ExploreSeedResponse, ExploredKey } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { shortId } from '@/lib/format';
 import { coinType } from '@/lib/multisig';
 
 export const entriesPerPage = 20;
-export const hiddenKey = '••••••••••••••••';
-export const keyPreviewLength = 12;
 
 /** The BIP84 receive chain of the wallet on the network. */
 export function defaultDerivationPath(network: string): string {
   return `m/84'/${coinType(network)}/0'/0`;
-}
-
-/** The chain and the index of path, for a table with no room for the account. */
-export function chainPath(path: string): string {
-  return `…/${path.split('/').slice(-2).join('/')}`;
-}
-
-/** An address or a public key with both ends kept. */
-export function middleCut(value: string): string {
-  return shortId(value, 7);
 }
 
 export type HdEntry = {
@@ -70,9 +57,5 @@ export function keyRows(keys: MasterKeys): KeyRow[] {
     { label: 'XPUB', value: keys.xpub, secret: false },
     { label: 'Watch Descriptor', value: keys.watchDescriptor, secret: false },
   ];
-}
-
-export function displayKey(value: string, secret: boolean, hideSecrets: boolean): string {
-  return secret && hideSecrets && value !== '' ? hiddenKey + hiddenKey : value;
 }
 

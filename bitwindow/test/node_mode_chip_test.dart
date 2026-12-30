@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bitwindow/widgets/modern_node_mode.dart';
 import 'package:bitwindow/widgets/node_mode_chip.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,8 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.pb.dart' as orch_pb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
+
+import '../../sail_ui/test/modern_harness.dart';
 
 class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   @override
@@ -93,6 +96,22 @@ class _FakeOrchestrator implements OrchestratorRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _CoreWallet extends ChangeNotifier implements WalletReaderProvider {
+  @override
+  WalletData? get activeWallet => _CoreWalletData();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CoreWalletData implements WalletData {
+  @override
+  bool get isElectrum => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Widget _host(Widget child, {SailThemeStyle style = SailThemeStyle.classic}) => SailTheme(
   data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
   child: MaterialApp(
@@ -127,6 +146,17 @@ void main() {
     await tester.pump();
   }
 
+  /// Taps [browse], and waits until the write test of the directory ends.
+  Future<void> pickDirectory(WidgetTester tester, Finder browse, String path) async {
+    await tester.runAsync(() async {
+      await tester.tap(browse);
+      for (var i = 0; i < 100 && find.text(path).evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
+    });
+  }
+
   testWidgets('the chip names the mode and follows a switch', (tester) async {
     await pump(tester, const NodeModeChip());
     expect(find.text('Light'), findsOneWidget);
@@ -134,7 +164,7 @@ void main() {
     nodeMode.mode = wmpb.NodeMode.NODE_MODE_FULL;
     nodeMode.notifyListeners();
     await tester.pump();
-    expect(find.text('Full node'), findsOneWidget);
+    expect(find.text('Full Node'), findsOneWidget);
   });
 
   testWidgets('a click opens the popover with both mode cards', (tester) async {
@@ -143,22 +173,22 @@ void main() {
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Node mode'), findsOneWidget);
+    expect(find.text('Node Mode'), findsOneWidget);
     expect(find.byType(NodeModeCard), findsNWidgets(2));
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    expect(find.text('Node mode'), findsNothing);
+    expect(find.text('Node Mode'), findsNothing);
   });
 
   testWidgets('full mode with no data directory asks for one first', (tester) async {
     await pump(tester, NodeModePopover(onDone: () {}));
 
-    await tester.tap(find.text('Full node'));
+    await tester.tap(find.text('Full Node'));
     await tester.pump();
-    expect(find.widgetWithText(SailButton, 'Confirm node mode'), findsWidgets);
+    expect(find.widgetWithText(SailButton, 'Confirm Node Mode'), findsWidgets);
 
-    await tester.tap(find.widgetWithText(SailButton, 'Confirm node mode').first);
+    await tester.tap(find.widgetWithText(SailButton, 'Confirm Node Mode').first);
     await tester.pump();
     await tester.pump();
 
@@ -170,7 +200,7 @@ void main() {
 
     await tester.tap(find.byType(SailIconBoxButton));
     await tester.pump();
-    expect(find.text('Node mode'), findsOneWidget);
+    expect(find.text('Node Mode'), findsOneWidget);
   });
 
   testWidgets('full mode with a data directory switches at once', (tester) async {
@@ -178,9 +208,9 @@ void main() {
     var done = 0;
     await pump(tester, NodeModePopover(onDone: () => done++));
 
-    await tester.tap(find.text('Full node'));
+    await tester.tap(find.text('Full Node'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(SailButton, 'Switch to full mode').first);
+    await tester.tap(find.widgetWithText(SailButton, 'Switch to Full Node').first);
     await tester.pump();
     await tester.pump();
 
@@ -208,9 +238,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Configure Data Directory'), findsNothing);
 
-    await tester.tap(find.text('Full node'));
+    await tester.tap(find.text('Full Node'));
     await tester.pumpAndSettle();
-    expect(find.text('Node mode'), findsOneWidget, reason: 'a plain click opens the mode cards');
+    expect(find.text('Node Mode'), findsOneWidget, reason: 'a plain click opens the mode cards');
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -220,10 +250,10 @@ void main() {
     nodeMode.mode = wmpb.NodeMode.NODE_MODE_FULL;
     await pump(tester, NodeModePopover(onDone: () {}));
 
-    final confirm = tester.widgetList<SailButton>(find.widgetWithText(SailButton, 'Confirm node mode')).first;
+    final confirm = tester.widgetList<SailButton>(find.widgetWithText(SailButton, 'Confirm Node Mode')).first;
     expect(confirm.disabled, isFalse);
 
-    await tester.tap(find.widgetWithText(SailButton, 'Confirm node mode').first);
+    await tester.tap(find.widgetWithText(SailButton, 'Confirm Node Mode').first);
     await tester.pump();
     expect(find.text('Configure Data Directory'), findsOneWidget);
   });
@@ -259,11 +289,7 @@ void main() {
     NodeModeChip.open(dataDir: true);
     await tester.pumpAndSettle();
 
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(SailButton, 'Browse').first);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
+    await pickDirectory(tester, find.widgetWithText(SailButton, 'Browse').first, dir.path);
     expect(find.text(dir.path), findsOneWidget);
 
     conf.saveGate = Completer<void>();
@@ -274,7 +300,7 @@ void main() {
     await tester.pump();
     expect(find.text('Configure Data Directory'), findsOneWidget, reason: 'the save holds the popover open');
 
-    await tester.tap(find.text('Full node').first, warnIfMissed: false);
+    await tester.tap(find.text('Full Node').first, warnIfMissed: false);
     await tester.pump();
     expect(find.text('Configure Data Directory'), findsOneWidget, reason: 'the chip does not close it either');
 
@@ -327,46 +353,103 @@ void main() {
     expect(opens, 2, reason: 'a directory that goes away asks again');
   });
 
-  testWidgets('in v2 the mode cards carry a radio dot and the one button is full width', (tester) async {
-    await pump(tester, NodeModePopover(onDone: () {}), style: SailThemeStyle.bitwindowV2);
+  group('Modern', () {
+    Finder key(String key) => find.byKey(ValueKey(key));
 
-    await tester.tap(find.text('Full node'));
-    await tester.pump();
+    setUpAll(loadModernFonts);
 
-    final card = tester.getRect(find.widgetWithText(NodeModeCard, 'Full node'));
-    final button = tester.getRect(find.widgetWithText(SailButton, 'Confirm node mode').first);
-    expect(button.width, closeTo(card.width, 1));
-    expect(tester.takeException(), isNull);
-  });
+    Future<void> openPanel(WidgetTester tester, {String window = 'desktop', bool dataDir = false}) async {
+      final (:size, :phone, :dark) = modernWindows[window]!;
+      await pumpModern(
+        tester,
+        ModernColumns(
+          child: Builder(
+            builder: (context) => GestureDetector(
+              onTap: () => showNodeModePanel(context, dataDir: dataDir),
+              child: const ModernText('Open'),
+            ),
+          ),
+        ),
+        size: size,
+        phone: phone,
+        dark: dark,
+        shell: true,
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
 
-  testWidgets('in v2 the data directory page has a back box, a 40 px field with Browse, and a full-width Continue', (
-    tester,
-  ) async {
-    final dir = Directory.systemTemp.createTempSync('node-mode-v2-dir');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final previous = FilePickerPlatform.instance;
-    FilePickerPlatform.instance = _FakePicker(dir.path);
-    addTearDown(() => FilePickerPlatform.instance = previous);
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
 
-    nodeMode.mode = wmpb.NodeMode.NODE_MODE_FULL;
-    await pump(tester, NodeModePopover(onDone: () {}, dataDirFirst: true), style: SailThemeStyle.bitwindowV2);
+    for (final window in modernWindows.keys) {
+      testWidgets('the node mode panel fits $window', (tester) async {
+        await openPanel(tester, window: window);
+        expect(key('node_mode_light'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await modernShot('node_mode_$window');
 
-    final field = find.byType(DataDirField);
-    expect(tester.getSize(field).height, 40);
-    expect(find.descendant(of: field, matching: find.widgetWithText(SailButton, 'Browse')), findsOneWidget);
-    final continueButton = tester.getRect(find.widgetWithText(SailButton, 'Continue').first);
-    expect(continueButton.width, closeTo(tester.getSize(field).width, 1));
+        await tap(tester, key('node_mode_full'));
+        await tap(tester, find.text('Confirm Node Mode'));
+        expect(find.text('No directory selected'), findsOneWidget);
+        expect(tester.widget<ModernButton>(find.widgetWithText(ModernButton, 'Continue')).onPressed, isNull);
+        expect(orchestrator.wallet.selections, isEmpty);
+        expect(tester.takeException(), isNull);
+        await modernShot('node_mode_datadir_$window');
 
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(SailButton, 'Browse').first);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+        await tap(tester, key('modern_panel_back'));
+        expect(key('node_mode_light'), findsOneWidget);
+      });
+    }
+
+    testWidgets('full mode with a data directory switches at once and closes the panel', (tester) async {
+      conf.dataDir = true;
+      await openPanel(tester);
+      await tap(tester, key('node_mode_full'));
+      await tap(tester, find.text('Switch to Full Node'));
+      expect(orchestrator.wallet.selections, [wmpb.NodeMode.NODE_MODE_FULL]);
+      expect(key('node_mode_panel'), findsNothing);
     });
-    await tester.pump();
-    expect(find.descendant(of: field, matching: find.text(dir.path)), findsOneWidget);
-    expect(tester.widgetList<SailButton>(find.widgetWithText(SailButton, 'Continue')).first.disabled, isFalse);
 
-    await tester.tap(find.byType(SailIconBoxButton));
-    await tester.pump();
-    expect(find.text('Node mode'), findsOneWidget);
+    testWidgets('a Bitcoin Core wallet refuses light mode', (tester) async {
+      nodeMode.mode = wmpb.NodeMode.NODE_MODE_FULL;
+      conf.dataDir = true;
+      GetIt.I.registerSingleton<WalletReaderProvider>(_CoreWallet());
+      await openPanel(tester);
+      await tap(tester, key('node_mode_light'));
+      await tap(tester, find.text('Switch to Light Mode'));
+      expect(find.textContaining('Switch to an Electrum wallet first.'), findsOneWidget);
+      expect(orchestrator.wallet.selections, isEmpty);
+      await modernShot('node_mode_refused');
+    });
+
+    testWidgets('a save holds the panel open until the switch is done', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('node-mode-modern-dir');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final previous = FilePickerPlatform.instance;
+      FilePickerPlatform.instance = _FakePicker(dir.path);
+      addTearDown(() => FilePickerPlatform.instance = previous);
+
+      nodeMode.mode = wmpb.NodeMode.NODE_MODE_FULL;
+      await openPanel(tester, dataDir: true);
+      await pickDirectory(tester, find.text('Data Directory'), dir.path);
+      expect(find.text(dir.path), findsOneWidget);
+
+      conf.saveGate = Completer<void>();
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.tap(key('modern_panel_back'), warnIfMissed: false);
+      await tester.tap(find.text('Open'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(key('node_mode_datadir'), findsOneWidget);
+
+      conf.saveGate!.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(orchestrator.wallet.selections, [wmpb.NodeMode.NODE_MODE_FULL]);
+      expect(key('node_mode_datadir'), findsNothing);
+    });
   });
 }

@@ -69,7 +69,7 @@ Future<void> _pumpChat(WidgetTester tester, {required bool phone, required bool 
   if (phone) {
     await loadBundledFonts();
   }
-  await tester.pumpSailPage(const ChatPage());
+  await tester.pumpClassicPage(const ChatPage());
   if (phone) {
     await tester.binding.setSurfaceSize(const Size(390, 800));
   }

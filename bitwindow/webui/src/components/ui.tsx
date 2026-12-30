@@ -1,7 +1,7 @@
 'use client';
 
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CheckIcon, CloseIcon, DotsIcon, EyeIcon, EyeSlashIcon, SwapIcon } from '@/components/icons';
+import { CloseIcon, DotsIcon, EyeIcon, EyeSlashIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';
 
 export function cx(...names: (string | false | null | undefined)[]): string {
@@ -9,7 +9,7 @@ export function cx(...names: (string | false | null | undefined)[]): string {
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx('rounded-card border border-line bg-surface', className)}>{children}</section>;
+  return <section className={cx('rounded-panel bg-surface', className)}>{children}</section>;
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -23,8 +23,8 @@ export function Button({ variant = 'primary', busy = false, className, children,
       type="button"
       disabled={disabled || busy}
       className={cx(
-        'inline-flex h-9 items-center justify-center rounded-control px-4 text-[14px] font-semibold whitespace-nowrap',
-        variant === 'primary' && 'bg-accent text-surface enabled:hover:bg-accent/90 disabled:bg-disabled',
+        'inline-flex h-9 items-center justify-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap',
+        variant === 'primary' && 'bg-ink text-surface enabled:hover:bg-ink/90 disabled:bg-sunken disabled:text-ink-2',
         variant === 'secondary' && 'bg-sunken text-ink enabled:hover:bg-sunken/90 disabled:text-ink-2',
         variant === 'ghost' && 'text-ink enabled:hover:bg-canvas disabled:text-ink-2',
         variant === 'danger' && 'bg-negative text-surface enabled:hover:bg-negative/90 disabled:bg-disabled',
@@ -64,55 +64,6 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
     <IconButton label="Close" onClick={onClick}>
       <CloseIcon size={14} />
     </IconButton>
-  );
-}
-
-/** A grey label over a large amount and its subunit line. The swap icon swaps the two lines. */
-export function AmountBlock({
-  label,
-  amount,
-  subunits,
-  className,
-  amountClassName,
-}: {
-  label?: string;
-  amount: string;
-  subunits?: string;
-  className?: string;
-  amountClassName?: string;
-}) {
-  const [swapped, setSwapped] = useState(false);
-  const big = subunits && swapped ? subunits : amount;
-  const small = subunits ? (swapped ? amount : subunits) : null;
-  return (
-    <div className={cx('flex min-w-0 flex-col', className)}>
-      {label && <div className="mb-0.5 text-[12px] font-medium text-ink-2">{label}</div>}
-      <div className={cx('text-[28px] leading-[36px] font-semibold tracking-[-0.01em] whitespace-nowrap', amountClassName)}>
-        {big}
-      </div>
-      {small && (
-        <div className="mt-0.5 flex items-center gap-1.5 text-[14px] font-medium text-ink-2">
-          <span className="whitespace-nowrap">{small}</span>
-          <button
-            type="button"
-            aria-label="Swap units"
-            className="rounded-control p-0.5 hover:bg-canvas"
-            onClick={() => setSwapped(!swapped)}
-          >
-            <SwapIcon size={14} />
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function Stat({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
-  return (
-    <div className="flex flex-col gap-0.5 whitespace-nowrap">
-      <div className="text-[12px] font-medium text-ink-2">{label}</div>
-      <div className={cx('text-[14px] font-medium', loading && 'text-ink-2')}>{loading ? '…' : value}</div>
-    </div>
   );
 }
 
@@ -162,15 +113,6 @@ export function StatusCell({
   );
 }
 
-export function StatusChip({ tone, label }: { tone: Tone; label: string }) {
-  return (
-    <div className="inline-flex h-[28px] items-center gap-2 self-start rounded-control border border-line bg-sunken px-3 text-[13px] font-semibold text-ink-2">
-      <StatusDot tone={tone} />
-      {label}
-    </div>
-  );
-}
-
 export function DetailGroup({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
@@ -187,16 +129,6 @@ export function DetailLine({ label, value, title }: { label: ReactNode; value: R
       <div className="min-w-0 flex-1 text-right font-semibold break-words" title={title}>
         {value}
       </div>
-    </div>
-  );
-}
-
-/** A label over a long value, such as a txid. */
-export function StackedDetail({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1 text-[13px] leading-4">
-      <div className="text-ink-2">{label}</div>
-      <div className="font-semibold break-all">{value}</div>
     </div>
   );
 }
@@ -218,7 +150,7 @@ export function TextInput({
   return (
     <div
       className={cx(
-        'flex h-10 items-center rounded-control bg-sunken pr-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60',
+        'flex h-10 items-center rounded-card bg-sunken pr-3',
         className,
       )}
     >
@@ -277,14 +209,6 @@ export function SecretInput({
   );
 }
 
-export function MaxButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="text-[12px] font-semibold hover:text-accent" onClick={onClick}>
-      MAX
-    </button>
-  );
-}
-
 export function InlineError({ children }: { children: ReactNode }) {
   if (!children) {
     return null;
@@ -338,7 +262,7 @@ export function Popover({
         <div
           role={role}
           className={cx(
-            'absolute top-full z-30 mt-1 rounded-card border border-line bg-surface shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
+            'absolute top-full z-30 mt-2 rounded-card bg-surface shadow-[0_6px_24px_rgba(0,0,0,0.12)]',
             align === 'right' ? 'right-0' : 'left-0',
             panelClassName,
           )}
@@ -368,7 +292,7 @@ export function Menu({
       align={align}
       className={className}
       role="menu"
-      panelClassName="max-h-[calc(100dvh-5rem)] min-w-[160px] overflow-y-auto py-1"
+      panelClassName="max-h-[calc(100dvh-5rem)] min-w-[200px] overflow-y-auto py-1"
     >
       {(close) =>
         items.map((item) => (
@@ -425,30 +349,6 @@ export function RowMenu({ label, items }: { label: string; items: { label: strin
   );
 }
 
-/** The 380 px panel beside a table. */
-export function SidePanel({
-  title,
-  actions,
-  onClose,
-  children,
-}: {
-  title: string;
-  actions?: ReactNode;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Card className="flex w-full shrink-0 flex-col overflow-hidden md:w-[380px]">
-      <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">{title}</h2>
-        {actions}
-        <CloseButton onClick={onClose} />
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">{children}</div>
-    </Card>
-  );
-}
-
 export async function copyText(text: string): Promise<void> {
   if (window.isSecureContext && navigator.clipboard) {
     await navigator.clipboard.writeText(text);
@@ -467,27 +367,4 @@ export async function copyText(text: string): Promise<void> {
   if (!copied) {
     throw new Error('The browser refused to copy.');
   }
-}
-
-/** A checkbox with its label at the right. */
-export function LabeledCheckbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="flex min-h-9 shrink-0 items-center gap-2 text-left text-[13px]"
-    >
-      <span
-        className={cx(
-          'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-small border',
-          checked ? 'border-accent bg-accent text-surface' : 'border-disabled bg-surface',
-        )}
-      >
-        {checked && <CheckIcon size={12} />}
-      </span>
-      {label}
-    </button>
-  );
 }

@@ -304,9 +304,9 @@ void main() {
     await tester.usePhoneSize();
     await tester.pump();
 
-    final button = find.descendant(of: _addressCard(), matching: find.widgetWithText(SailButton, 'New address'));
+    final button = find.descendant(of: _addressCard(), matching: find.widgetWithText(SailButton, 'New Address'));
     expect(button, findsOneWidget);
-    expect(find.text('Generate new address'), findsNothing);
+    expect(find.text('Generate New Address'), findsNothing);
     // The button spans from the address field's left edge to the QR card's right edge, whatever the theme's gaps and padding.
     final qrCard = tester.getRect(find.ancestor(of: _qr(), matching: find.byType(SailCard)).first);
     final buttonRect = tester.getRect(button);
@@ -327,8 +327,8 @@ void main() {
     await tester.usePhoneSize();
     await tester.pump();
 
-    expect(find.widgetWithText(SailButton, 'Generate new address'), findsOneWidget);
-    expect(find.widgetWithText(SailButton, 'New address'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Generate New Address'), findsOneWidget);
+    expect(find.widgetWithText(SailButton, 'New Address'), findsNothing);
   });
 
   testWidgets('the address type dropdown sits above the address', (tester) async {
@@ -407,10 +407,10 @@ void main() {
     await tester.pump();
 
     expect(find.descendant(of: _strip(), matching: find.widgetWithText(SailButton, 'Copy')), findsOneWidget);
-    expect(find.descendant(of: _strip(), matching: find.widgetWithText(SailButton, 'New address')), findsOneWidget);
+    expect(find.descendant(of: _strip(), matching: find.widgetWithText(SailButton, 'New Address')), findsOneWidget);
     final table = find.byType(ReceiveAddressesTable);
     expect(find.descendant(of: table, matching: find.text('Exchange')), findsOneWidget);
-    expect(find.descendant(of: table, matching: find.text('No label')), findsOneWidget);
+    expect(find.descendant(of: table, matching: find.text('No Label')), findsOneWidget);
     await _shot(tester, 'receive');
 
     await tester.enterText(
@@ -419,7 +419,7 @@ void main() {
     );
     await tester.pump();
     expect(find.descendant(of: table, matching: find.text('Exchange')), findsOneWidget);
-    expect(find.descendant(of: table, matching: find.text('No label')), findsNothing);
+    expect(find.descendant(of: table, matching: find.text('No Label')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

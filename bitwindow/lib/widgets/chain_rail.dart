@@ -1,21 +1,47 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart' hide SidechainStatus;
 import 'package:sail_ui/shell/shell.dart';
 
-/// The chain that the main window shows: L1, or a sidechain from the chain rail.
+/// The pages that every chain has.
+enum ShellPage {
+  home('Home', SailSVGAsset.house),
+  activity('Activity', SailSVGAsset.clock),
+  more('More', SailSVGAsset.ellipsis);
+
+  final String label;
+  final SailSVGAsset icon;
+
+  const ShellPage(this.label, this.icon);
+
+  /// The route of the page in the view of a sidechain.
+  PageRouteInfo get chainRoute => switch (this) {
+    home => const SidechainHomepageRoute(),
+    activity => const ChainActivityRoute(),
+    more => const ChainMoreRoute(),
+  };
+
+  /// The page that holds the sidechain tab [routeName]. Every tab with no page of its own is under More.
+  static ShellPage ofChainRoute(String routeName) =>
+      values.firstWhere((p) => p.chainRoute.routeName == routeName, orElse: () => more);
+}
+
+/// The chain that the main window shows: L1, or a sidechain from the side nav.
 class ChainRail extends ChangeNotifier {
   bool _inUse = false;
 
-  /// True while the main window shows the rail. Then a sidechain opens in the main window.
+  /// True while the main window has the side nav or the phone tab bar. Then a sidechain opens in the main window.
   bool get inUse => _inUse;
 
   /// Set during a build, so it changes the selection without a notice. Off drops the selected chain.
@@ -23,7 +49,29 @@ class ChainRail extends ChangeNotifier {
     _inUse = value;
     if (!value) {
       _request = null;
+      _over = null;
     }
+  }
+
+  /// True while the side nav stands beside the page.
+  bool sideNav = false;
+
+  Widget? _over;
+
+  /// The page that covers the page of the selected chain.
+  Widget? get over => _over;
+
+  void showOver(Widget page) {
+    _over = page;
+    notifyListeners();
+  }
+
+  void closeOver() {
+    if (_over == null) {
+      return;
+    }
+    _over = null;
+    notifyListeners();
   }
 
   Map<String, dynamic>? _request;
@@ -34,8 +82,38 @@ class ChainRail extends ChangeNotifier {
   /// The registry key of the selected sidechain, or null for L1.
   String? get chain => _request?['chain'] as String?;
 
+  ShellPage _chainPage = ShellPage.home;
+
+  /// The page that the view of the selected sidechain shows.
+  ShellPage get chainPage => _chainPage;
+
+  set chainPage(ShellPage value) {
+    if (value == _chainPage) {
+      return;
+    }
+    _chainPage = value;
+    notifyListeners();
+  }
+
+  bool _walletUnderMore = false;
+
+  /// True while the wallet page shows a tool that More opened.
+  bool get walletUnderMore => _walletUnderMore;
+
+  set walletUnderMore(bool value) {
+    if (value == _walletUnderMore) {
+      return;
+    }
+    _walletUnderMore = value;
+    notifyListeners();
+  }
+
+  /// Shows [page] of the sidechain [chain].
+  Future<void> openPage(String chain, ShellPage page) => show({'chain': chain, 'tab': encodeRoute(page.chainRoute)});
+
   /// Shows the chain of [request] in the main window, at its tab and page.
   Future<void> show(Map<String, dynamic> request) async {
+    closeOver();
     if (request['chain'] == chain) {
       if (request.containsKey('tab') || request.containsKey('page')) {
         await showSidechainRoute(jsonEncode(request));
@@ -43,10 +121,13 @@ class ChainRail extends ChangeNotifier {
       return;
     }
     _request = request;
+    final tab = request['tab'] as Map<String, dynamic>?;
+    _chainPage = tab == null ? ShellPage.home : ShellPage.ofChainRoute(tab['name'] as String);
     notifyListeners();
   }
 
   void showL1() {
+    closeOver();
     if (_request == null) {
       return;
     }
@@ -55,147 +136,182 @@ class ChainRail extends ChangeNotifier {
   }
 }
 
-/// True where the main window shows the chain rail: the modern look, on a desktop layout.
-bool chainRailShown(BuildContext context) =>
-    !SailStyleValues.phoneLayout(context) && !SailTheme.of(context).chrome.folderTabs;
+/// True where the main window shows the phone tab bar: the modern look, on a phone layout.
+bool phoneShellShown(BuildContext context) =>
+    SailStyleValues.phoneLayout(context) && !SailTheme.of(context).chrome.folderTabs;
 
-const double chainRailWidth = 68;
-
-/// The fixed rail of chains at the left of the main window, with [child] to its right.
-class ChainRailLayout extends StatelessWidget {
+/// The chains of the main window, and what a tap on one does.
+class ChainNavActions {
   final ChainRail rail;
+
+  /// Reads the page that L1 shows. Null for Drivechain.
+  final ShellPage? Function() l1Page;
+
+  final void Function(ShellPage page) openL1;
+  final VoidCallback openDrivechain;
+
+  const ChainNavActions({
+    required this.rail,
+    required this.l1Page,
+    required this.openL1,
+    required this.openDrivechain,
+  });
+
+  bool get onDrivechain => rail.chain == null && l1Page() == null;
+
+  /// The chain that the phone header names. On Drivechain it is the chain that the page shows alone.
+  String? get headerChain => onDrivechain
+      ? hostedModules.firstWhereOrNull((m) => m.chain.slot == drivechainFilter.value)?.chain.registryKey
+      : rail.chain;
+
+  /// Opens Drivechain with the events of the chain in the phone header.
+  void openHeaderDrivechain() {
+    drivechainFilter.value = chainSlot(headerChain);
+    openDrivechain();
+  }
+
+  /// Selects [chain] in the phone header, and keeps the tab.
+  void openHeaderChain(String? chain) {
+    if (onDrivechain) {
+      drivechainFilter.value = chainSlot(chain);
+    } else {
+      open(chain);
+    }
+  }
+
+  /// The page on screen. Null for Drivechain.
+  ShellPage? get page => rail.chain == null ? l1Page() : rail.chainPage;
+
+  /// Opens [chain], or L1 for null, at [page]. Null keeps the page on screen.
+  void open(String? chain, [ShellPage? page]) {
+    final target = page ?? this.page ?? ShellPage.home;
+    if (chain == null) {
+      openL1(target);
+    } else {
+      unawaited(rail.openPage(chain, target));
+    }
+  }
+}
+
+/// The slot of the chain with the registry key [chain], or null for L1.
+int? chainSlot(String? chain) => hostedModules.firstWhereOrNull((m) => m.chain.registryKey == chain)?.chain.slot;
+
+/// The name of the chain in [slot].
+String chainName(int slot) =>
+    hostedModules.firstWhereOrNull((m) => m.chain.slot == slot)?.appName ??
+    GetIt.I.get<SidechainProvider>().sidechains.elementAtOrNull(slot)?.info.title ??
+    'Slot $slot';
+
+/// What a chain list redraws on.
+Listenable chainListSources(ChainRail rail) => Listenable.merge([
+  rail,
+  drivechainFilter,
+  GetIt.I.get<BinaryProvider>(),
+  GetIt.I.get<BitcoinConfProvider>(),
+  GetIt.I.get<SidechainProvider>(),
+  if (GetIt.I.isRegistered<BackendStateProvider>()) GetIt.I.get<BackendStateProvider>(),
+  if (GetIt.I.isRegistered<DownloadProvider>()) GetIt.I.get<DownloadProvider>(),
+  if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
+]);
+
+/// The side nav at the left of the main window, with [child] to its right.
+class ChainRailLayout extends StatelessWidget {
+  final ChainNavActions actions;
 
   /// False shows L1 alone, for a network with no sidechains.
   final bool sidechains;
+
+  /// Dims the nav and blocks its taps, while the user edits the home page.
+  final bool locked;
   final Widget child;
 
   const ChainRailLayout({
     super.key,
-    required this.rail,
+    required this.actions,
     required this.sidechains,
+    this.locked = false,
     required this.child,
   });
 
-  void _select(String? chain) {
-    if (chain == null) {
-      rail.showL1();
-    } else {
-      unawaited(rail.show({'chain': chain}));
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          key: const ValueKey('chain_rail'),
-          width: chainRailWidth,
-          decoration: BoxDecoration(
-            color: theme.colors.background,
-            border: Border(right: BorderSide(color: theme.colors.divider)),
-          ),
-          child: ListenableBuilder(
-            listenable: Listenable.merge([
-              rail,
-              GetIt.I.get<BinaryProvider>(),
-              GetIt.I.get<BitcoinConfProvider>(),
-              GetIt.I.get<SidechainProvider>(),
-              if (GetIt.I.isRegistered<BackendStateProvider>()) GetIt.I.get<BackendStateProvider>(),
-              if (GetIt.I.isRegistered<DownloadProvider>()) GetIt.I.get<DownloadProvider>(),
-              if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
-            ]),
-            builder: (context, _) => _RailBody(
-              selected: rail.chain,
-              sidechains: sidechains,
-              onSelect: _select,
-            ),
-          ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: chainListSources(actions.rail),
+    builder: (context, child) => ModernSideNav(
+      locked: locked,
+      items: _items(),
+      child: child!,
+    ),
+    child: child,
+  );
+
+  List<Widget> _items() {
+    final selected = actions.rail.chain;
+    final onDrivechain = actions.onDrivechain;
+    final groups = chainGroups();
+
+    List<Widget> pages(String? chain) => [
+      for (final page in ShellPage.values)
+        ChainPageItem(
+          key: ValueKey('chain_page_${page.name}'),
+          page: page,
+          selected: page == actions.page,
+          onTap: () => actions.open(chain, page),
         ),
-        Expanded(child: child),
+      const SizedBox(height: 8),
+    ];
+
+    List<Widget> chains(List<SidechainModule> modules, {required bool muted}) => [
+      if (modules.isNotEmpty) const ModernNavDivider(),
+      for (final module in modules) ...[
+        ChainRailItem.of(
+          module,
+          muted: muted,
+          selected: selected == module.chain.registryKey,
+          onTap: () => actions.open(module.chain.registryKey),
+        ),
+        if (selected == module.chain.registryKey) ...pages(module.chain.registryKey),
       ],
-    );
-  }
-}
+    ];
 
-class _RailBody extends StatelessWidget {
-  final String? selected;
-  final bool sidechains;
-  final void Function(String? chain) onSelect;
-
-  const _RailBody({
-    required this.selected,
-    required this.sidechains,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final provider = GetIt.I.get<BinaryProvider>();
-    Sidechain binaryOf(SidechainModule module) =>
-        (provider.binaries.firstWhereOrNull((b) => b.type == module.chain.type) as Sidechain?) ?? module.chain;
-    bool installed(SidechainModule module) => binaryOf(module).isDownloaded;
-    final activation = GetIt.I.get<SidechainProvider>();
-    final showAll =
-        GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST || !activation.loaded;
-    bool active(SidechainModule module) => showAll || activation.sidechains[module.chain.slot] != null;
-    final activeModules = hostedModules.where(active);
-    final yours = activeModules.where(installed).toList();
-    final available = activeModules.whereNot(installed).toList();
-    final ticker = activeTicker;
-
-    Widget chainItem(SidechainModule module, {required bool muted}) {
-      final status = muted ? null : sidechainNodeStatus(binaryOf(module));
-      return ChainRailItem(
-        key: ValueKey('chain_rail_${module.chain.registryKey}'),
-        icon: SailSVG.icon(
-          chainRailIcon(module.chain.type),
-          width: 18,
-          height: 18,
-          color: chainColor(module.chain.type),
+    return [
+      ChainRailItem.l1(selected: selected == null && !onDrivechain, onTap: () => actions.open(null)),
+      if (selected == null && !onDrivechain) ...pages(null),
+      if (sidechains) ...[
+        const ModernNavDivider(),
+        ChainRailItem.drivechain(
+          selected: onDrivechain,
+          onTap: () {
+            drivechainFilter.value = null;
+            actions.openDrivechain();
+          },
         ),
-        label: module.appName,
-        selected: selected == module.chain.registryKey,
-        muted: muted,
-        tone: status?.tone,
-        toneMessage: status == null ? null : chainStatusText(status),
-        onTap: () => onSelect(module.chain.registryKey),
-      );
-    }
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding08),
-      child: Column(
-        children: [
-          ChainRailItem(
-            key: const ValueKey('chain_rail_l1'),
-            icon: SailSVG.fromAsset(
-              ticker == Ticker.bitcoin ? SailSVGAsset.bitcoin : SailSVGAsset.ecashLogo,
-              width: 18,
-              height: 18,
-            ),
-            label: ticker.name,
-            selected: selected == null,
-            tone: SailStatusTone.success,
-            onTap: () => onSelect(null),
-          ),
-          if (sidechains && yours.isNotEmpty) ...[
-            const _RailDivider(),
-            for (final module in yours) chainItem(module, muted: false),
-          ],
-          if (sidechains && available.isNotEmpty) ...[
-            const _RailDivider(),
-            for (final module in available) chainItem(module, muted: true),
-          ],
-        ],
-      ),
-    );
+        ...chains(groups.yours, muted: false),
+        ...chains(groups.available, muted: true),
+      ],
+    ];
   }
 }
 
-/// The icon of [type] in the chain rail.
+/// The current state of the binary of [module].
+Sidechain railBinary(SidechainModule module) =>
+    (GetIt.I.get<BinaryProvider>().binaries.firstWhereOrNull((b) => b.type == module.chain.type) as Sidechain?) ??
+    module.chain;
+
+/// The chains of the network: those that this device can start, then the others.
+({List<SidechainModule> yours, List<SidechainModule> available}) chainGroups() {
+  final activation = GetIt.I.get<SidechainProvider>();
+  final showAll =
+      GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST || !activation.loaded;
+  final active = hostedModules.where((m) => showAll || activation.sidechains[m.chain.slot] != null);
+  bool installed(SidechainModule module) {
+    final chain = railBinary(module);
+    return chain.isDownloaded || sidechainRunsInApp(chain);
+  }
+
+  return (yours: active.where(installed).toList(), available: active.whereNot(installed).toList());
+}
+
+/// The icon of [type] in the side nav.
 SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
   BinaryType.BINARY_TYPE_THUNDER => SailSVGAsset.zap,
   BinaryType.BINARY_TYPE_BITNAMES => SailSVGAsset.atSign,
@@ -208,99 +324,126 @@ SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
   _ => SailSVGAsset.layers,
 };
 
-/// The colour of [type], or null for the theme icon colour.
-Color? chainColor(BinaryType type) => switch (type) {
-  BinaryType.BINARY_TYPE_THUNDER => const Color(0xFF5C25AB),
-  BinaryType.BINARY_TYPE_BITNAMES => const Color(0xFFBA9131),
-  BinaryType.BINARY_TYPE_BITASSETS => const Color(0xFFA52201),
-  BinaryType.BINARY_TYPE_TRUTHCOIN => const Color(0xFF6D7D8C),
-  BinaryType.BINARY_TYPE_ZSIDE => const Color(0xFF3DBCAF),
-  BinaryType.BINARY_TYPE_PHOTON => const Color(0xFF64C6F1),
-  BinaryType.BINARY_TYPE_COINSHIFT => const Color(0xFFE11D48),
-  BinaryType.BINARY_TYPE_SIDEPOT => const Color(0xFF16A34A),
-  _ => null,
-};
-
 /// The status of a chain as one line, with its detail after the label.
 String chainStatusText(SidechainStatus status) =>
     status.detail == null ? status.label : '${status.label} · ${status.detail}';
 
-/// One chain in the rail: the icon on a tile, the status dot on the tile corner, and the name under the tile.
-class ChainRailItem extends StatelessWidget {
+/// A chain icon on a 40 px tile, with the status dot on its corner.
+class ChainTile extends StatelessWidget {
   final Widget icon;
-  final String label;
   final bool selected;
-
-  /// True for a chain that is not installed: no dot, and grey.
-  final bool muted;
-
-  /// Null shows no status dot.
   final SailStatusTone? tone;
 
-  /// The tooltip of the item. Null shows no tooltip.
-  final String? toneMessage;
+  const ChainTile({super.key, required this.icon, required this.selected, this.tone});
 
-  final VoidCallback onTap;
+  /// The tile of L1.
+  ChainTile.l1({super.key, required this.selected, SailStatusTone this.tone = SailStatusTone.success})
+    : icon = SailSVG.fromAsset(
+        activeTicker == Ticker.bitcoin ? SailSVGAsset.bitcoin : SailSVGAsset.ecashLogo,
+        width: 18,
+        height: 18,
+      );
 
-  const ChainRailItem({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.muted = false,
-    this.tone,
-    this.toneMessage,
-  });
+  /// The tile of [module]. A [muted] tile, for a chain that is not installed, shows a grey icon and no status dot.
+  ChainTile.of(SidechainModule module, {super.key, required this.selected, bool muted = false})
+    : icon = Builder(
+        builder: (context) => SailSVG.icon(
+          chainRailIcon(module.chain.type),
+          width: 18,
+          height: 18,
+          color: muted ? SailTheme.of(context).colors.textSecondary : iconTint(context, chainColor(module.chain.type)),
+        ),
+      ),
+      tone = muted ? null : sidechainNodeStatus(railBinary(module)).tone;
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final tone = this.tone;
-    final item = SelectionContainer.disabled(
-      child: InkWell(
-        onTap: onTap,
+    return Container(
+      key: const ValueKey('chain_rail_tile'),
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: selected ? theme.colors.backgroundSecondary : null,
+        border: selected ? Border.all(color: theme.colors.border) : null,
         borderRadius: theme.chrome.radiusSmall,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      ),
+      child: Stack(
+        children: [
+          Center(child: SizedBox.square(dimension: 18, child: icon)),
+          if (tone != null)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: SailStatusDot(tone: tone),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One chain in the side nav: its tile, with the name beside it.
+class ChainRailItem extends StatelessWidget {
+  final ChainTile tile;
+  final String label;
+  final bool selected;
+
+  /// The tooltip of the item. Null shows no tooltip.
+  final String? tooltip;
+
+  final VoidCallback onTap;
+
+  const ChainRailItem({
+    super.key,
+    required this.tile,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  ChainRailItem.l1({required this.selected, required this.onTap})
+    : tile = ChainTile.l1(selected: selected),
+      label = activeTicker.name,
+      tooltip = null,
+      super(key: const ValueKey('chain_rail_l1'));
+
+  ChainRailItem.drivechain({required this.selected, required this.onTap})
+    : tile = ChainTile(
+        selected: selected,
+        icon: SailSVG.icon(SailSVGAsset.arrowRightLeft, width: 18, height: 18),
+      ),
+      label = 'Drivechain',
+      tooltip = null,
+      super(key: const ValueKey('chain_rail_drivechain'));
+
+  ChainRailItem.of(SidechainModule module, {required bool muted, required this.selected, required this.onTap})
+    : tile = ChainTile.of(module, selected: selected, muted: muted),
+      label = module.appName,
+      tooltip = muted ? null : chainStatusText(sidechainNodeStatus(railBinary(module))),
+      super(key: ValueKey('chain_rail_${module.chain.registryKey}'));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final tooltip = this.tooltip;
+    final item = SelectionContainer.disabled(
+      child: SailTappable(
+        onTap: () async => onTap(),
+        borderRadius: theme.chrome.radiusSmall,
+        child: SizedBox(
+          height: 48,
+          child: Row(
             children: [
-              Container(
-                key: const ValueKey('chain_rail_tile'),
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: selected ? theme.colors.backgroundSecondary : null,
-                  border: selected ? Border.all(color: theme.colors.border) : null,
-                  borderRadius: theme.chrome.radiusSmall,
-                ),
-                child: Stack(
-                  children: [
-                    Center(
-                      child: Opacity(
-                        opacity: muted ? 0.45 : 1,
-                        child: SizedBox.square(dimension: 18, child: icon),
-                      ),
-                    ),
-                    if (tone != null)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: SailStatusDot(tone: tone),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: SailStyleValues.eleven.copyWith(
+              tile,
+              const SizedBox(width: 12),
+              Expanded(
+                child: ModernText(
+                  label,
+                  bold: selected,
                   color: selected ? theme.colors.text : theme.colors.textSecondary,
-                  fontFamily: theme.chrome.textFamily(),
                 ),
               ),
             ],
@@ -308,59 +451,19 @@ class ChainRailItem extends StatelessWidget {
         ),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: toneMessage == null ? item : SailTooltip(message: toneMessage!, child: item),
-    );
+    return tooltip == null ? item : SailTooltip(message: tooltip, child: item);
   }
 }
 
-class _RailDivider extends StatelessWidget {
-  const _RailDivider();
+/// One page of the open chain in the side nav.
+class ChainPageItem extends StatelessWidget {
+  final ShellPage page;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const ChainPageItem({super.key, required this.page, required this.selected, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Divider(
-        height: 1,
-        thickness: 1,
-        color: SailTheme.of(context).colors.divider,
-      ),
-    );
-  }
-}
-
-/// The top bar of the L1 view beside the rail: the wallet picker, the L1 tabs, the network picker and [end].
-class RailL1TopNav extends StatelessWidget {
-  final List<TopNavRoute> routes;
-  final bool locked;
-  final Widget wallet;
-  final Widget network;
-  final Widget end;
-
-  const RailL1TopNav({
-    super.key,
-    required this.routes,
-    required this.locked,
-    required this.wallet,
-    required this.network,
-    required this.end,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final height = SailTheme.of(context).chrome.density.topNavHeight;
-    return SizedBox(
-      height: height,
-      child: TopNav(
-        height: height,
-        locked: locked,
-        showBell: false,
-        routes: routes,
-        leadingWidget: wallet,
-        endWidget: SailRow(spacing: SailStyleValues.padding08, children: [network, end]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ModernNavPage(label: page.label, icon: page.icon, selected: selected, indent: 40, onTap: onTap);
 }

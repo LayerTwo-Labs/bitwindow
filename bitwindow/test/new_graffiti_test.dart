@@ -92,7 +92,7 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
-    await tester.pumpSailPage(const NewGraffitiView());
+    await tester.pumpClassicPage(const NewGraffitiView());
     await tester.tap(field);
     await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.meta);
@@ -111,7 +111,7 @@ void main() {
   testWidgets('Broadcast sends the submitted text and keeps the next draft', (tester) async {
     final wallet = _WalletRPC();
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(wallet));
-    await tester.pumpSailPage(const NewGraffitiView());
+    await tester.pumpClassicPage(const NewGraffitiView());
     await tester.enterText(field, 'First 🧪');
     await tester.pump();
     await tester.tap(broadcast);
@@ -128,7 +128,7 @@ void main() {
     const message = 'First 🧪\nSecond line';
     final wallet = _WalletRPC();
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(wallet));
-    await tester.pumpSailPage(const NewGraffitiView());
+    await tester.pumpClassicPage(const NewGraffitiView());
     await tester.enterText(field, message);
     await tester.pump();
     await tester.tap(broadcast);

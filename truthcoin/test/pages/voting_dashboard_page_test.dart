@@ -1,20 +1,20 @@
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:sail_ui/sail_ui.dart'
-    show SailBadge, SailButton, SailCheckbox, SailDetailLine, SailStatList, SailStyleValues;
-import 'package:truthcoin/widgets/v2_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart'
+    show SailBadge, SailButton, SailCheckbox, SailDetailLine, SailStatList, SailStyleValues;
 import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
 import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
-import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:truthcoin/pages/voting_dashboard_page.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
+import 'package:truthcoin/widgets/v2_parts.dart';
 
 import '../fixtures/test_data.dart';
 import '../mocks/mock_truthcoin_rpc.dart';
@@ -67,7 +67,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SailStatList), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Oracle voting')).style!.fontSize, 20);
+      expect(tester.widget<Text>(find.text('Oracle Voting')).style!.fontSize, 20);
       final badge = tester.getCenter(find.byType(SailBadge).first);
       final refresh = tester.getCenter(find.text('Refresh').first);
       expect(refresh.dy, closeTo(badge.dy, 6));
@@ -107,7 +107,7 @@ void main() {
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Oracle voting'), findsWidgets);
+      expect(find.textContaining('Oracle Voting'), findsWidgets);
     });
 
     testWidgets('shows voter status section', (WidgetTester tester) async {
@@ -247,17 +247,17 @@ void main() {
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('Voter address'), findsOneWidget);
+      expect(find.text('Voter Address'), findsOneWidget);
       expect(find.text('Xc3D7ZjN…vYe1'), findsOneWidget);
       // The period facts live in the ballot card now.
       expect(find.text('Voter record'), findsNothing);
 
-      await tester.tap(find.text('Your decisions'));
+      await tester.tap(find.text('Your Decisions'));
       await tester.pumpAndSettle();
       expect(find.text('Lula wins the 2026 Brazilian presidential election (binary)'), findsOneWidget);
       expect(find.text('Will BTC reach \$100k by Q2 2026? (binary)'), findsNothing);
 
-      await tester.tap(find.text('Your votes'));
+      await tester.tap(find.text('Your Votes'));
       await tester.pumpAndSettle();
       expect(find.text('Will eCash use a different DAA than Bitcoin by Jan 1, 2027?'), findsOneWidget);
       expect(find.text('Yes'), findsWidgets);
@@ -275,7 +275,7 @@ void main() {
 
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Your decisions'));
+      await tester.tap(find.text('Your Decisions'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Failed to load slots'), findsWidgets);
@@ -344,10 +344,10 @@ void main() {
       GetIt.I<VotingProvider>().addPendingVote('002a0001', 1.0);
       await tester.pumpAndSettle();
       // One answer is no full ballot: the rest goes in as Inconclusive.
-      await tester.tap(find.text('Rest inconclusive'));
+      await tester.tap(find.text('Rest Inconclusive'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Submit ballot').first);
+      await tester.tap(find.text('Submit Ballot').first);
       // The pressed button spins while the dialog is open, so the frames never settle.
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -359,7 +359,7 @@ void main() {
         {'decision_id': '002a0002', 'vote_value': null},
       ]);
 
-      await tester.tap(find.text('Your votes'));
+      await tester.tap(find.text('Your Votes'));
       await tester.pumpAndSettle();
       expect(find.text('Will eCash use a different DAA than Bitcoin by Jan 1, 2027?'), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
@@ -380,11 +380,11 @@ void main() {
 
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
-      expect(find.text('Reveal your ballot'), findsOneWidget);
+      expect(find.text('Reveal Your Ballot'), findsOneWidget);
       expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, false);
       expect(mockRpc.lastRevealPeriod, isNot(41));
 
-      await tester.tap(find.text('Reveal ballot'));
+      await tester.tap(find.text('Reveal Ballot'));
       await tester.pumpAndSettle();
       expect(mockRpc.lastRevealPeriod, 41);
       expect(mockRpc.lastRevealVoter, mockRpc.voterAddressResponse);
@@ -404,7 +404,7 @@ void main() {
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
 
-      expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'Reveal ballot')).disabled, true);
+      expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'Reveal Ballot')).disabled, true);
       expect(find.textContaining('nothing to reveal'), findsOneWidget);
       expect(mockRpc.lastRevealPeriod, isNull);
 
@@ -479,7 +479,7 @@ void main() {
 
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Reveal ballot'));
+      await tester.tap(find.text('Reveal Ballot'));
       await tester.pumpAndSettle();
       expect(find.text('This wallet sealed no ballot in period 41.'), findsOneWidget);
 
@@ -490,7 +490,7 @@ void main() {
     testWidgets('an open last period shows no reveal', (WidgetTester tester) async {
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
-      expect(find.text('Reveal your ballot'), findsNothing);
+      expect(find.text('Reveal Your Ballot'), findsNothing);
     });
 
     test('a test node counts the period in blocks', () async {
@@ -502,7 +502,7 @@ void main() {
       await model.loadData();
 
       // The mock tip is 100.
-      expect(model.closesIn, 'closes in 6 blocks');
+      expect(model.closesIn, 'Closes in 6 blocks');
       expect(model.opensIn, 'opens in 6 blocks');
       expect(model.revealWindow, 'The reveal window lasts 1 block.');
 
@@ -659,9 +659,9 @@ void main() {
 
       provider.addPendingVote('002a0001', 1.0);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Rest inconclusive'));
+      await tester.tap(find.text('Rest Inconclusive'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Submit ballot').first);
+      await tester.tap(find.text('Submit Ballot').first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Confirm submit'));

@@ -3,10 +3,15 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/timestamp_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/widgets/modern_timestamps.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+
+const createTimestampText =
+    'Upload a file (max 1MB) to timestamp on the Bitcoin blockchain. '
+    'This will create a permanent, verifiable proof that the file existed at this time.';
 
 class CreateTimestampViewModel extends BaseViewModel {
   final TimestampProvider _timestampProvider = GetIt.I.get<TimestampProvider>();
@@ -115,10 +120,7 @@ class CreateTimestampPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: SailStyleValues.padding20,
                     children: [
-                      SailText.secondary13(
-                        'Upload a file (max 1MB) to timestamp on the Bitcoin blockchain. '
-                        'This will create a permanent, verifiable proof that the file existed at this time.',
-                      ),
+                      SailText.secondary13(createTimestampText),
                       if (model.selectedFile == null)
                         Column(
                           spacing: SailStyleValues.padding12,
@@ -203,6 +205,15 @@ class CreateTimestampPage extends StatelessWidget {
   }
 }
 
+/// Opens "Timestamp a File" from anywhere: the page of Classic, or a panel.
+Future<void> openCreateTimestamp(BuildContext context) async {
+  if (context.sailTheme.isClassic) {
+    await GetIt.I.get<AppRouter>().push(const CreateTimestampRoute());
+    return;
+  }
+  await showCreateTimestampPanel(context);
+}
+
 /// Opens "Timestamp a File" as a dialog. Returns the new timestamp, or null.
 Future<FileTimestamp?> showCreateTimestampDialog(BuildContext context) {
   return showThemedDialog<FileTimestamp>(context: context, builder: (context) => const CreateTimestampDialog());
@@ -227,10 +238,7 @@ class CreateTimestampDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SailText.secondary13(
-                'Upload a file (max 1MB) to timestamp on the Bitcoin blockchain. '
-                'This will create a permanent, verifiable proof that the file existed at this time.',
-              ),
+              SailText.secondary13(createTimestampText),
               DecoratedBox(
                 decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
                 child: Padding(

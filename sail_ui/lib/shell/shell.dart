@@ -1,6 +1,7 @@
 export 'chain_events.dart';
 export 'chain_navigator.dart';
 export 'messaging_view.dart';
+export 'modern_sidechain_home.dart';
 export 'run_sidechain_app.dart';
 export 'sidechain_conf_editor_page.dart';
 export 'sidechain_conf_editor_viewmodel.dart';

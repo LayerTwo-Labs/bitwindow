@@ -5,8 +5,13 @@ import 'package:sail_ui/pages/console_tab_page.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 
+import 'modern_harness.dart';
+
 void main() {
-  setUp(() async => GetIt.I.reset());
+  setUp(() async {
+    await GetIt.I.reset();
+    GetIt.I.registerSingleton<FormatterProvider>(BtcFormatter());
+  });
 
   for (final style in SailThemeStyle.values) {
     testWidgets('the console tab sits in one card in the $style style', (tester) async {
@@ -20,11 +25,15 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(CLIConsoleView), findsOneWidget);
+      final console = find.byType(CLIConsoleView);
+      final classic = style == SailThemeStyle.classic;
+      expect(console, findsOneWidget);
+      expect(find.ancestor(of: console, matching: find.byType(SailCard)), classic ? findsOneWidget : findsNothing);
       expect(
-        find.ancestor(of: find.byType(CLIConsoleView), matching: find.byType(SailCard)),
-        findsOneWidget,
+        find.descendant(of: console, matching: find.byType(ModernConsoleCard)),
+        classic ? findsNothing : findsOneWidget,
       );
+      expect(find.text('Console'), classic ? findsNothing : findsOneWidget);
     });
   }
 
