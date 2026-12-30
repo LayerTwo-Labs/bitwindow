@@ -212,15 +212,20 @@ pub fn build(
     let change_policy =
         ChangePolicy::min_value_and_waste(drain_weights, P2WPKH_DUST_SATS, rate, rate);
     let mut selector = CoinSelector::new(&candidates);
-    let bnb = selector.run_bnb(
-        LowestFee {
-            target,
-            long_term_feerate: rate,
-            change_policy,
-        },
-        BNB_ROUNDS,
-    );
-    if bnb.is_err() {
+    // At a fixed fee every selection pays the same, and the LowestFee bound
+    // fails its f32 `ideal_fee >= 0` assert at a zero rate.
+    let bnb_selected = fixed_fee_sats.is_none()
+        && selector
+            .run_bnb(
+                LowestFee {
+                    target,
+                    long_term_feerate: rate,
+                    change_policy,
+                },
+                BNB_ROUNDS,
+            )
+            .is_ok();
+    if !bnb_selected {
         selector.sort_candidates_by_descending_value_pwu();
         selector
             .select_until_target_met(target)

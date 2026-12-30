@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   buildDeposit,
+  buildL1Data,
   buildL1Send,
   l1Addresses,
   loadWalletCore,
@@ -64,6 +65,14 @@ describe('wallet-core', () => {
       'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu',
       'bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g',
     ]);
+  });
+
+  it('builds a data send at a fixed fee from a whole coin', () => {
+    const view = walletViewFromSeed(mnemonic, '', 'ecash');
+    const utxos = [{ txid: new Uint8Array(32).fill(7), vout: 0, valueSats: 100_000_000n, change: false, index: 0 }];
+    const built = buildL1Data(view, utxos, new Uint8Array(20).fill(0xab), { sats: 6_886n }, 0);
+    expect(built.preview.feeSats).toBe(6_886n);
+    expect(built.preview.outputs.at(-1)?.valueSats).toBe(100_000_000n - 6_886n);
   });
 
   it('builds and signs a send and a deposit', async () => {
