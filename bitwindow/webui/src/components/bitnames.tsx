@@ -710,7 +710,7 @@ function NamePage({ nameHash }: { nameHash: string }) {
                   subtitle="An older claim can still take it, and you cannot send it yet."
                 />
               )}
-              {mine && (
+              {mine && s?.kind !== 'notFinal' && (
                 <Row icon="layers" title="Advanced" subtitle="Optional keys, addresses, and postage fee" onClick={() => setAdvanced(true)} />
               )}
             </Card>

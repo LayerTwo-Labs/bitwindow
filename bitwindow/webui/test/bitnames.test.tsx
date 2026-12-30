@@ -583,6 +583,15 @@ describe('BitNames messages', () => {
 });
 
 describe('BitNames Advanced', () => {
+  it('offers no Advanced before the name is final, because the node refuses to spend it', async () => {
+    chatWorld();
+    const alice = toHex(bitnamesNameHash('alice'));
+    world.records.set(alice, { ...bitname('alice', own, 500n, new Uint8Array(64).fill(7)), reservationL1Height: 900 });
+    render(withQueries(<BitNamesPage view={{ kind: 'name', nameHash: alice }} />));
+    expect(await screen.findByText('Final in ~3 days')).toBeTruthy();
+    expect(screen.queryByText('Advanced')).toBeNull();
+  });
+
   it('commits to the record the domain serves', async () => {
     chatWorld();
     world.update.mockResolvedValue('ff'.repeat(32));
