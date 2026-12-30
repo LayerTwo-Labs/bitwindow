@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import { UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { toHex } from '@/lib/wallet/bytes';
-import { type MaturityHeights, thunderOutputMature } from '@/lib/wallet/thunder-maturity';
+import { bitnamesOutputMature, type MaturityHeights, thunderOutputMature } from '@/lib/wallet/thunder-maturity';
 
 const l1Txid = new Uint8Array(32).fill(6);
 const deposit = create(UtxoSchema, {
@@ -36,5 +36,22 @@ describe('thunderOutputMature', () => {
 
   it('takes a regular output as mature', () => {
     expect(thunderOutputMature(create(UtxoSchema, {}), heights(0))).toBe(true);
+  });
+});
+
+describe('bitnamesOutputMature', () => {
+  const bitnamesDeposit = create(UtxoSchema, {
+    height: 40,
+    bitnamesOutpoint: { kind: { case: 'deposit', value: { txid: l1Txid, vout: 0 } } },
+  });
+  const at = (l1Tip: number) => ({ ...heights(l1Tip, 5342), bitnamesTip: 0 });
+
+  it('lets a deposit spend 50 mainchain blocks after its block, not 49', () => {
+    expect(bitnamesOutputMature(bitnamesDeposit, at(5391))).toBe(false);
+    expect(bitnamesOutputMature(bitnamesDeposit, at(5392))).toBe(true);
+  });
+
+  it('reads the BitNames outpoint, not the Thunder one', () => {
+    expect(bitnamesOutputMature(deposit, at(5391))).toBe(true);
   });
 });
