@@ -630,16 +630,21 @@ void main() {
     }
   });
 
-  testWidgets('the header starts at the left of the pane, and only the subtabs of one slot show it', (tester) async {
+  testWidgets('the header sits at the left of the band on every subtab', (tester) async {
     setUpChain(_thunder());
     GetIt.I.registerSingleton<AccountsProvider>(AccountsProvider.fixed(accounts: const []));
     await pumpPage(tester);
 
-    final pane = tester.getRect(find.byKey(const ValueKey('sidechain_subtabs')));
-    expect(tester.getTopLeft(header('9: Thunder')).dx, lessThan(pane.left + 12));
-    for (final label in ['Activity', 'Fast Withdrawal', 'Wallet Starters']) {
+    final band = find.byKey(const ValueKey('sidechain_title_bar'));
+    for (final label in sidechainSubtabs) {
       await openSubtab(tester, label);
-      expect(find.byType(SidechainHeader), findsNothing, reason: label);
+      expect(
+        find.descendant(of: band, matching: find.byType(SidechainHeader)),
+        findsOneWidget,
+        reason: label,
+      );
+      expect(find.byType(SidechainHeader), findsOneWidget, reason: label);
+      expect(tester.getTopLeft(header('9: Thunder')).dx, lessThan(tester.getRect(band).left + 12), reason: label);
       expect(tester.takeException(), isNull, reason: label);
     }
     expect(find.text('Wallet Starters'), findsWidgets);

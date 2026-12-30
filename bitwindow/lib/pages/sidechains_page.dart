@@ -283,7 +283,7 @@ class SidechainsBody extends ViewModelWidget<SidechainsViewModel> {
   }
 }
 
-/// The subtabs; the two about one slot start with its header.
+/// The chain's band and the subtabs under it.
 class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
   const _SelectedSidechainPane();
 
@@ -301,14 +301,7 @@ class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
           ),
         );
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SidechainHeader(slot: slot),
-          const SailSpacing(SailStyleValues.padding08),
-          Expanded(child: body(slot, title)),
-        ],
-      );
+      return body(slot, title);
     }
 
     final tabs = ValueListenableBuilder<int>(
@@ -369,7 +362,7 @@ class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
   }
 }
 
-/// A band in the selected chain's colour over the subtabs, as tall as the tab row.
+/// A band in the selected chain's colour over the subtabs, at least as tall as the tab row, with its header.
 class _SidechainTitleBar extends StatelessWidget {
   final int? slot;
 
@@ -383,12 +376,15 @@ class _SidechainTitleBar extends StatelessWidget {
     final height = (style.fontSize ?? 13) * MediaQuery.textScalerOf(context).scale(1) * 1.3 + 9;
     return Container(
       key: const ValueKey('sidechain_title_bar'),
-      height: height.ceilToDouble(),
+      constraints: BoxConstraints(minHeight: height.ceilToDouble()),
       margin: const EdgeInsets.only(bottom: SailStyleValues.padding04),
+      padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
+      alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: shade ?? theme.colors.backgroundSecondary,
         border: Border.all(color: theme.colors.border),
       ),
+      child: slot == null ? null : SidechainHeader(slot: slot!),
     );
   }
 }
