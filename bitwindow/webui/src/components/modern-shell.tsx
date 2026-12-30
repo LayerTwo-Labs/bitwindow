@@ -21,6 +21,7 @@ import { PanelLayer } from '@/components/modern/layer';
 import { useMenuEntries } from '@/components/more';
 import { NodePanel } from '@/components/node-panel';
 import { NotificationBell } from '@/components/notifications';
+import { trendStroke, usePriceHistory } from '@/components/price-page';
 import { WalletAvatar } from '@/components/settings-wallet';
 import { cx, StatusDot } from '@/components/ui';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -32,9 +33,10 @@ import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
-import { usePrice } from '@/lib/overview-queries';
+import { pricePollMs, usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { pricePillText } from '@/lib/price';
+import { type LinePoint, lastHourPoints, priceSeries, sparkPath, trendOf } from '@/lib/price-history';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -106,13 +108,45 @@ export function PricePill({ onClick }: { onClick?: () => void }) {
   if (!text) {
     return null;
   }
-  const className = 'flex h-11 shrink-0 items-center rounded-full bg-surface px-4 text-[16px] whitespace-nowrap text-ink';
+  return publicMode ? <PublicPricePill text={text} onClick={onClick} /> : <PricePillView text={text} points={[]} onClick={onClick} />;
+}
+
+function PublicPricePill({ text, onClick }: { text: string; onClick?: () => void }) {
+  const history = usePriceHistory('1D', pricePollMs);
+  const points = lastHourPoints(history.data ? priceSeries(history.data) : null);
+  return <PricePillView text={text} points={points} onClick={onClick} />;
+}
+
+const sparkWidth = 40;
+const sparkHeight = 16;
+const sparkStroke = 1.5;
+
+/** The pill with the text and, from 2 points, a line of the points in the trend colour. */
+export function PricePillView({ text, points, onClick }: { text: string; points: readonly LinePoint[]; onClick?: () => void }) {
+  const className = 'flex h-11 shrink-0 items-center gap-2.5 rounded-full bg-surface px-4 text-[16px] whitespace-nowrap text-ink';
+  const body = (
+    <>
+      {text}
+      {points.length >= 2 && (
+        <svg aria-hidden="true" data-testid="price-spark" width={sparkWidth} height={sparkHeight} className="shrink-0 overflow-visible">
+          <path
+            d={sparkPath(points, sparkWidth, sparkHeight, sparkStroke / 2)}
+            fill="none"
+            stroke={trendStroke[trendOf(points[points.length - 1].usd - points[0].usd)]}
+            strokeWidth={sparkStroke}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+    </>
+  );
   return onClick ? (
     <button type="button" className={cx(className, 'hover:brightness-95 dark:hover:brightness-125')} onClick={onClick}>
-      {text}
+      {body}
     </button>
   ) : (
-    <span className={className}>{text}</span>
+    <span className={className}>{body}</span>
   );
 }
 

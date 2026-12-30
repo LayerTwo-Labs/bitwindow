@@ -170,7 +170,7 @@ export function useDrivechainActivity() {
   return { events: query.data?.events ?? [], loading: query.isPending, error };
 }
 
-const pricePollMs = 10_000;
+export const pricePollMs = 10_000;
 
 /** The USD price of the coin of the network, read every 10 seconds. */
 export function usePrice() {

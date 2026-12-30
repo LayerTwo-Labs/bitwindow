@@ -62,19 +62,20 @@ export function useChartKind(): [ChartKind, (kind: ChartKind) => void] {
   return [kind, set];
 }
 
-function usePriceHistory(period: ChartPeriod) {
+/** The price history of one period from the gateway. Public mode only. */
+export function usePriceHistory(period: ChartPeriod, pollMs = historyPollMs) {
   const session = usePublicSession();
   return useQuery({
     queryKey: ['price-history', period],
     queryFn: () => session.prices.getPriceHistory({ period: periodOfChart[period] }),
-    refetchInterval: historyPollMs,
+    refetchInterval: pollMs,
   });
 }
 
 /** What the pointer holds: a point of the line or a candle. */
 type Hold = { kind: 'point'; point: LinePoint } | { kind: 'candle'; candle: Candle } | null;
 
-const trendStroke = { up: 'var(--color-positive)', down: 'var(--color-negative)' } as const;
+export const trendStroke = { up: 'var(--color-positive)', down: 'var(--color-negative)' } as const;
 const trendText = { up: 'text-positive', down: 'text-negative' } as const;
 
 /**
