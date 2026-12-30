@@ -268,6 +268,8 @@ export interface TruthcoinUtxo {
   /** Truthcoin key index of `address`. */
   keyIndex: number;
   withdrawal?: UtxoWithdrawal;
+  /** The input of a signed reveal. A buy spends it only when no other coin can pay. */
+  held?: boolean;
 }
 
 /** An output that a Truthcoin transaction spends. */

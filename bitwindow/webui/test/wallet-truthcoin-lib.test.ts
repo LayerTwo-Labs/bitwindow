@@ -71,6 +71,16 @@ async function rescan(session: PublicSession) {
   await session.switchWallet(session.open().walletId);
 }
 
+const binaryMarket = JSON.stringify({
+  beta: 1_000_000,
+  trading_fee_rate: 0.005,
+  outcomes: [
+    { outcome_index: 0, price: 0.5 },
+    { outcome_index: 1, price: 0.5 },
+  ],
+  tx_pow_difficulty: 0,
+});
+
 const signed = (raw: Uint8Array) => JSON.parse(new TextDecoder().decode(raw));
 const ballots = (server: WebApiDouble) =>
   [...server.accounts.values()].flatMap((a) => [...a.userData.values()]).filter((d) => d.kind === ballotKind);
@@ -246,12 +256,17 @@ describe('browser Truthcoin wallet', () => {
         truthcoinOutpoint: { kind: { case: 'regular', value: { txid: sealTxid, vout: 0 } } },
       }),
     );
-    fundTruthcoin(server, addresses[2], 30_000n, 5);
+    fundTruthcoin(server, addresses[2], 300_000n, 5);
     await rescan(session);
 
     await truthcoin.transfer({ address: truthcoinAddressText(addresses[3]), amountSats: 10_000n });
     const send = signed(server.broadcasts.at(-1)?.raw ?? new Uint8Array()).transaction;
     expect(send.inputs.map((i: [{ Regular: { txid: string } }]) => i[0].Regular.txid)).toEqual([toHex(new Uint8Array(32).fill(5))]);
+
+    server.truthcoin.markets.set(marketId, binaryMarket);
+    await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost: BigInt(change) - 1000n });
+    const buy = signed(server.broadcasts.at(-1)?.raw ?? new Uint8Array()).transaction;
+    expect(buy.inputs.map((i: [{ Regular: { txid: string } }]) => i[0].Regular.txid)).not.toContain(txid);
 
     server.truthcoin.slotStatusJson = '{"current_period":43}';
     server.truthcoin.periods.set(42, JSON.stringify({ period_id: 42, status: 'Closed', decisions: [] }));
