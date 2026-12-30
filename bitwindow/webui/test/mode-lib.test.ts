@@ -44,11 +44,11 @@ describe('slotInMode', () => {
 });
 
 describe('paymentInMode', () => {
-  it('builds fee bumps and news posts only in node mode', () => {
-    for (const payment of ['feeBump', 'news'] as const) {
-      expect(paymentInMode(payment, 'node')).toBe(true);
-      expect(paymentInMode(payment, 'public')).toBe(false);
-    }
+  it('builds fee bumps only in node mode, and news posts in both modes', () => {
+    expect(paymentInMode('feeBump', 'node')).toBe(true);
+    expect(paymentInMode('feeBump', 'public')).toBe(false);
+    expect(paymentInMode('news', 'node')).toBe(true);
+    expect(paymentInMode('news', 'public')).toBe(true);
   });
 });
 

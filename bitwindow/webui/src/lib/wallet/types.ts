@@ -132,6 +132,12 @@ export interface L1SendRequest {
   opReturn?: Uint8Array;
 }
 
+/** The miner fee of an L1 send: a rate, or an exact fee. */
+export type L1Fee = { rateSatVb: number } | { sats: bigint };
+
+/** The data of an OP_RETURN send: plain bytes, or a CoinNews comment that the seed signs. */
+export type L1Data = { kind: 'bytes'; bytes: Uint8Array } | { kind: 'comment'; parent: Uint8Array; tlvs: Uint8Array };
+
 export interface L1SendPreview {
   feeSats: bigint;
   vsize: bigint;
@@ -208,6 +214,10 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   previewL1(request: L1SendRequest): Promise<L1SendPreview>;
   /** Asks the passkey, signs and broadcasts. Returns the txid. */
   sendL1(request: L1SendRequest): Promise<string>;
+  /** A send of `data` in one OP_RETURN, with change as the only other output. */
+  previewL1Data(data: L1Data, fee: L1Fee): Promise<L1SendPreview>;
+  /** Asks the passkey, signs the comment and the send, and broadcasts. Returns the txid. */
+  sendL1Data(data: L1Data, fee: L1Fee): Promise<string>;
   /** The sidechain deposits of the wallet, newest first. `l1Txs` saves a read of the L1 transactions. */
   deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]>;
   readonly coinshift: CoinshiftWallet;
