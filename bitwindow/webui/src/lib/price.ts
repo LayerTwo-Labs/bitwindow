@@ -10,6 +10,11 @@ export function formatUsd(usd: number): string {
   return `$${groupThousands(Math.round(usd))}`;
 }
 
+/** The USD value of sats at the price, such as "$93.72". Null while no price is known. */
+export function usdValue(sats: bigint, price: GetPriceResponse | undefined): string | null {
+  return price && price.usd > 0 ? formatUsd((Number(sats) / 1e8) * price.usd) : null;
+}
+
 /** The price pill text, such as "ECX $15.62". Null while no price is known. */
 export function pricePillText(symbol: string, price: GetPriceResponse | undefined): string | null {
   return price && price.usd > 0 ? `${symbol} ${formatUsd(price.usd)}` : null;
