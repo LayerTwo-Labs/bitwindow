@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MorePage, moreGroups } from '@/components/more';
 import { Settings } from '@/components/settings';
 import { Shell } from '@/components/shell';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import {
@@ -92,6 +93,7 @@ const transport = createRouterTransport(({ service }) => {
   service(ThunderService, {
     getBalance: () => ({ totalSats: 50_000_000n, availableSats: 0n }),
   });
+  service(BitwindowdService, { getPrice: () => ({ usd: 15.62 }) });
 });
 
 function walletsTransport(activeWalletId: string) {
@@ -285,6 +287,13 @@ describe('phone tab bar', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
+  it('shows the coin price in the top bar, left of the bell', async () => {
+    renderShell('/', false);
+    const pill = await screen.findByText('ECX $15.62');
+    expect(pill.closest('header')).toBeTruthy();
+    expect(pill.nextElementSibling?.querySelector('[aria-label="Notifications"]')).toBeTruthy();
+  });
+
   it('opens the node panel in a column beside the page, and closes it on a second click', async () => {
     renderShell('/', false);
     const pill = await screen.findByRole('button', { name: 'Node' });
@@ -416,6 +425,13 @@ describe('search', () => {
 });
 
 describe('phone chain picker', () => {
+  it('shows the coin price in the header, after the chain picker and left of the bell', async () => {
+    renderShell('/', true);
+    const pill = await screen.findByText('ECX $15.62');
+    expect(pill.closest('header')?.firstElementChild?.getAttribute('aria-label')).toBe('Chains');
+    expect(pill.nextElementSibling?.querySelector('[aria-label="Notifications"]')).toBeTruthy();
+  });
+
   it('opens a sheet with the open wallet and its chains, then New Wallet and the node', async () => {
     renderShell('/', true);
     const button = await screen.findByRole('button', { name: 'Chains' });

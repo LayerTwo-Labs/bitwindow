@@ -52,9 +52,7 @@ import { walletPath } from '@/lib/l1';
 import { publicMode } from '@/lib/mode';
 import { drivechainPath } from '@/lib/nav';
 import { notifications } from '@/lib/notifications';
-import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
-import { formatUsd } from '@/lib/price';
 import { useNetwork, useWallets } from '@/lib/queries';
 import quotes from '@/lib/quotes.json';
 import { useLockShell } from '@/lib/shell-lock';
@@ -521,7 +519,6 @@ function HomeHero() {
   const { coin, ticker } = useMoney();
   const balance = useWalletBalance('l1');
   const wallets = useWallets();
-  const price = usePrice();
   const moves = useActivity();
   const coins = useGetCoins();
   const miner = useMiningStore();
@@ -530,7 +527,6 @@ function HomeHero() {
   const error = balance.error ? balance.error.message : null;
   const b = !noWallet && !error ? balance.data : undefined;
   const arriving = withdrawalsOnTheWayIn(moves.items).reduce((sum, m) => sum + m.amountSats, 0n);
-  const usd = price.price && price.price.usd > 0 ? `${ticker.symbol} ${formatUsd(price.price.usd)}` : null;
   return (
     <Hero
       balance={b ? coin(b.confirmedSats) : null}
@@ -538,7 +534,6 @@ function HomeHero() {
       loading={!noWallet && !error && !balance.data}
       error={error}
       other={b ? <OtherUnit sats={b.confirmedSats} ticker={ticker} /> : undefined}
-      price={usd}
       notes={[
         ...(b && b.pendingSats > 0n ? [`${coin(b.pendingSats)} unconfirmed`] : []),
         ...(b && b.maturingSats > 0n ? [`${coin(b.maturingSats)} maturing`] : []),

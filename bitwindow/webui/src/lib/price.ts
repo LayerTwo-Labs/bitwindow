@@ -10,6 +10,11 @@ export function formatUsd(usd: number): string {
   return `$${groupThousands(Math.round(usd))}`;
 }
 
+/** The price pill text, such as "ECX $15.62". Null while no price is known. */
+export function pricePillText(symbol: string, price: GetPriceResponse | undefined): string | null {
+  return price && price.usd > 0 ? `${symbol} ${formatUsd(price.usd)}` : null;
+}
+
 /** "Bitcoin Price" on mainnet, "ECX Price" on each other network. */
 export function priceTitle(symbol: string): string {
   return symbol === 'BTC' ? 'Bitcoin Price' : `${symbol} Price`;

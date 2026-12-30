@@ -14,6 +14,7 @@ import {
   NodeColumn,
   type NodeState,
   nodeState,
+  PricePill,
   SearchDialog,
   SideNav,
   TabBar,
@@ -295,7 +296,10 @@ function PhoneHeader({
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(8px,env(safe-area-inset-top))] pb-2">
       <ChainPickerButton place={place} binaries={binaries} walletName={walletName} onClick={onPicker} />
-      <NotificationBell />
+      <span className="flex shrink-0 items-center gap-2">
+        <PricePill />
+        <NotificationBell />
+      </span>
     </header>
   );
 }
