@@ -1,10 +1,18 @@
-import { create, toBinary } from '@bufbuild/protobuf';
+import { create, type MessageInitShape, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from '@connectrpc/connect';
 import { type DrivechainEvent, DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { AuthService, type Session, SessionSchema } from '@/gen/web/v1/auth_pb';
+import {
+  type BitName,
+  type BitNameRegistration,
+  BitNameRegistrationState,
+  BitNamesService,
+  type Paymail,
+  type ReadBitNameCommitmentResponseSchema,
+} from '@/gen/web/v1/bitnames_pb';
 import {
   type Address,
   Chain,
@@ -214,6 +222,16 @@ export class WebApiDouble {
   readonly proofReads: string[] = [];
   /** The raw L1 payment of each `GetPaymentProof`. */
   paymentTx: Uint8Array = new Uint8Array();
+  /** The signed registrations of SubmitBitNameRegistration, by reservation txid hex. */
+  readonly submittedRegistrations = new Map<string, Uint8Array>();
+  /** The registration states of GetBitNameRegistrations, by reservation txid hex. */
+  readonly registrations = new Map<string, BitNameRegistration>();
+  /** The records of GetBitName, by name hash hex. */
+  readonly bitnames = new Map<string, BitName>();
+  readonly paymail: Paymail[] = [];
+  /** ReadBitNameCommitment answers, by host:port. */
+  readonly commitments = new Map<string, MessageInitShape<typeof ReadBitNameCommitmentResponseSchema>>();
+  readonly paymailRequests: Uint8Array[][] = [];
   /** The tip height of each chain. */
   readonly tips = new Map<Chain, number>();
   /** The addresses of each faucet claim, oldest first. */
@@ -238,7 +256,7 @@ export class WebApiDouble {
 
   state(addresses: Address[]) {
     const keys = new Set(addresses.map((a) => `${a.chain}:${toHex(a.value)}`));
-    const chains = [Chain.L1, Chain.THUNDER, Chain.TRUTHCOIN, Chain.COINSHIFT].map((chain) => {
+    const chains = [Chain.L1, Chain.THUNDER, Chain.TRUTHCOIN, Chain.COINSHIFT, Chain.BITNAMES].map((chain) => {
       const utxos = this.utxos.filter((u) => u.address?.chain === chain && keys.has(`${chain}:${toHex(u.address.value)}`));
       const used = addresses.filter(
         (a) =>
@@ -294,6 +312,36 @@ export class WebApiDouble {
           getPaymentProof: (req) => {
             this.proofReads.push(toHex(req.txid));
             return { merkleBlock: new Uint8Array([1, 2, 3]), rawTx: this.paymentTx };
+          },
+        });
+        service(BitNamesService, {
+          getBitName: (req) => ({
+            bitname: this.bitnames.get(toHex(req.nameHash)),
+            bitnamesTip: { height: this.tips.get(Chain.BITNAMES) ?? 100 },
+            l1Tip: { height: this.tips.get(Chain.L1) ?? 100 },
+          }),
+          submitBitNameRegistration: (req) => {
+            this.submittedRegistrations.set(toHex(req.reservationTxid), req.registrationTx);
+            return {};
+          },
+          getBitNameRegistrations: (req) => ({
+            registrations: req.reservationTxids.map(
+              (t) => this.registrations.get(toHex(t)) ?? { reservationTxid: t, state: BitNameRegistrationState.UNKNOWN },
+            ),
+            bitnamesTip: { height: this.tips.get(Chain.BITNAMES) ?? 100 },
+            l1Tip: { height: this.tips.get(Chain.L1) ?? 100 },
+          }),
+          listBitNamesPaymail: (req) => {
+            this.paymailRequests.push(req.addresses);
+            const wanted = new Set(req.addresses.map(toHex));
+            return { paymail: this.paymail.filter((p) => wanted.has(toHex(p.address))), bitnamesTip: { height: this.tips.get(Chain.BITNAMES) ?? 100 } };
+          },
+          readBitNameCommitment: (req) => {
+            const answer = this.commitments.get(req.address);
+            if (answer === undefined) {
+              throw new ConnectError('nothing serves bitname_commit there', Code.Unavailable);
+            }
+            return answer;
           },
         });
         service(FaucetService, {

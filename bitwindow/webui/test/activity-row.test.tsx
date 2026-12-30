@@ -23,6 +23,7 @@ const entry = (slot: number | null): ActivityEntry => ({
   timestamp: false,
   tx: null,
   move: null,
+  bitnames: null,
 });
 
 function view(e: ActivityEntry) {
@@ -45,4 +46,5 @@ describe('ActivityRow', () => {
     expect(container.querySelector('.text-tint-thunder\\!')).toBeNull();
     expect(container.querySelector('.bg-accent')).not.toBeNull();
   });
+
 });

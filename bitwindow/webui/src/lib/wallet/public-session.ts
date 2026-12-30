@@ -1,4 +1,5 @@
 import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
+import { BitNamesService } from '@/gen/web/v1/bitnames_pb';
 import { BmmService } from '@/gen/web/v1/bmm_pb';
 import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
@@ -118,6 +119,11 @@ export class PublicSession {
   /** The Coinshift swaps of the server. */
   get swaps(): Client<typeof CoinshiftService> {
     return createClient(CoinshiftService, this.deps.vault.transport);
+  }
+
+  /** The BitNames names and claims of the server. */
+  get bitnames(): Client<typeof BitNamesService> {
+    return createClient(BitNamesService, this.deps.vault.transport);
   }
 
   /** The node reads of the server. */

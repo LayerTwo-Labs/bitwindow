@@ -98,8 +98,6 @@ export interface DeviceKeyStore {
   delete(accountId: string): Promise<void>;
 }
 
-const storeName = 'device-keys';
-
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
@@ -107,12 +105,12 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** Device keys in IndexedDB. A CryptoKey stays non-extractable there. */
-export function indexedDbDeviceKeys(dbName = 'bitwindow-web', factory: IDBFactory = indexedDB): DeviceKeyStore {
+/** One object store of an IndexedDB database. `factory` defaults to the global `indexedDB` at first use. */
+function idbStore(dbName: string, storeName: string, factory?: IDBFactory) {
   let db: Promise<IDBDatabase> | undefined;
   const openDb = () => {
     db ??= new Promise((resolve, reject) => {
-      const req = factory.open(dbName, 1);
+      const req = (factory ?? indexedDB).open(dbName, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(storeName);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => {
@@ -122,7 +120,12 @@ export function indexedDbDeviceKeys(dbName = 'bitwindow-web', factory: IDBFactor
     });
     return db;
   };
-  const store = async (mode: IDBTransactionMode) => (await openDb()).transaction(storeName, mode).objectStore(storeName);
+  return async (mode: IDBTransactionMode) => (await openDb()).transaction(storeName, mode).objectStore(storeName);
+}
+
+/** Device keys in IndexedDB. A CryptoKey stays non-extractable there. */
+export function indexedDbDeviceKeys(dbName = 'bitwindow-web', factory?: IDBFactory): DeviceKeyStore {
+  const store = idbStore(dbName, 'device-keys', factory);
   return {
     get: async (accountId) => (await request((await store('readonly')).get(accountId))) as CryptoKey | undefined,
     put: async (accountId, key) => {
@@ -130,6 +133,42 @@ export function indexedDbDeviceKeys(dbName = 'bitwindow-web', factory: IDBFactor
     },
     delete: async (accountId) => {
       await request((await store('readwrite')).delete(accountId));
+    },
+  };
+}
+
+/** BitNames chat signing keys of one wallet, sealed with the device key. */
+export interface SealedChatKeys {
+  ciphertext: Uint8Array;
+  /** Unix milliseconds. */
+  expiresAt: number;
+}
+
+/** Where the browser keeps the sealed chat signing keys of each wallet. */
+export interface ChatKeyStore {
+  get(accountId: string, walletId: string): Promise<SealedChatKeys | undefined>;
+  put(accountId: string, walletId: string, keys: SealedChatKeys): Promise<void>;
+  delete(accountId: string, walletId: string): Promise<void>;
+  /** Deletes the keys of every wallet of the account. */
+  deleteAccount(accountId: string): Promise<void>;
+}
+
+/** Chat signing keys in IndexedDB. */
+export function indexedDbChatKeys(dbName = 'bitwindow-web-chat-keys', factory?: IDBFactory): ChatKeyStore {
+  const store = idbStore(dbName, 'chat-keys', factory);
+  return {
+    get: async (accountId, walletId) =>
+      (await request((await store('readonly')).get([accountId, walletId]))) as SealedChatKeys | undefined,
+    put: async (accountId, walletId, keys) => {
+      await request((await store('readwrite')).put(keys, [accountId, walletId]));
+    },
+    delete: async (accountId, walletId) => {
+      await request((await store('readwrite')).delete([accountId, walletId]));
+    },
+    deleteAccount: async (accountId) => {
+      const s = await store('readwrite');
+      const keys = (await request(s.getAllKeys())) as [string, string][];
+      await Promise.all(keys.filter(([a]) => a === accountId).map((k) => request(s.delete(k))));
     },
   };
 }

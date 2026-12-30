@@ -586,3 +586,190 @@ export function coinshiftSwapCancel(
 ): Uint8Array {
   return withFunds(() => wasm.coinshiftSwapCancel(walletSeed, escrow, cancel));
 }
+
+/** A BitNames value output of the wallet. BitNames has the outpoint kinds of Thunder. */
+export interface BitNamesUtxo {
+  outpoint: ThunderOutPoint;
+  /** 20 address bytes. */
+  address: Uint8Array;
+  valueSats: bigint;
+  /** Transaction key index of `address`. */
+  keyIndex: number;
+}
+
+/** A BitNames output of the wallet that holds a name. */
+export interface BitNamesNameUtxo {
+  outpoint: ThunderOutPoint;
+  /** 20 address bytes. */
+  address: Uint8Array;
+  keyIndex: number;
+}
+
+export interface BitNamesRecipient {
+  /** 20 address bytes. */
+  address: Uint8Array;
+  valueSats: bigint;
+  memo?: Uint8Array;
+}
+
+/** A reservation and its registration, signed together. Txids are in internal byte order. */
+export interface BitNamesClaimed {
+  nameHash: Uint8Array;
+  reservationTxid: Uint8Array;
+  /** JSON bytes of the `submit_transaction` argument. */
+  reservation: Uint8Array;
+  registrationTxid: Uint8Array;
+  /** JSON bytes of the `submit_transaction` argument. */
+  registration: Uint8Array;
+}
+
+/** A change of one field of the data of a name. */
+export type BitNamesFieldUpdate<T> = 'retain' | 'delete' | { set: T };
+
+export interface BitNamesDataUpdate {
+  /** 32 bytes. */
+  commitment?: BitNamesFieldUpdate<Uint8Array>;
+  /** "a.b.c.d:port". */
+  socketAddrV4?: BitNamesFieldUpdate<string>;
+  /** "[addr]:port". */
+  socketAddrV6?: BitNamesFieldUpdate<string>;
+  /** 64 bytes, as `bitnamesEncryptionXpubkey` gives them. */
+  encryptionXpubkey?: BitNamesFieldUpdate<Uint8Array>;
+  paymailFeeSats?: BitNamesFieldUpdate<bigint>;
+}
+
+/** 20-byte BitNames addresses of transaction keys `start..start + count`. */
+export function bitnamesAddresses(walletSeed: Uint8Array, start: number, count: number): Uint8Array[] {
+  return wasm.bitnamesAddresses(walletSeed, start, count);
+}
+
+/** Deposit form `s2_<base58>_<checksum>` of a BitNames address. */
+export function bitnamesDepositAddress(address: Uint8Array): string {
+  return wasm.bitnamesDepositAddress(address);
+}
+
+/** Address bytes of a base58 or deposit-form BitNames address. Throws on a bad checksum. */
+export function parseBitnamesAddress(address: string): Uint8Array {
+  return wasm.parseBitnamesAddress(address);
+}
+
+/** The 32-byte hash of a plaintext name. */
+export function bitnamesNameHash(name: string): Uint8Array {
+  return wasm.bitnamesNameHash(name);
+}
+
+/** 64-byte encryption xpubkey of transaction key `keyIndex`. */
+export function bitnamesEncryptionXpubkey(walletSeed: Uint8Array, keyIndex: number): Uint8Array {
+  return wasm.bitnamesEncryptionXpubkey(walletSeed, keyIndex);
+}
+
+/** Signed transfer, as the JSON bytes of the `submit_transaction` argument. */
+export function bitnamesTransfer(
+  walletSeed: Uint8Array,
+  utxos: BitNamesUtxo[],
+  recipients: BitNamesRecipient[],
+  feeSats: bigint,
+  changeAddress: Uint8Array,
+): Uint8Array {
+  return withFunds(() => wasm.bitnamesTransfer(walletSeed, utxos, recipients, feeSats, changeAddress));
+}
+
+/** A reservation of `name` and the registration that spends it. Both pay `feeSats`. Key `keyIndex` owns the name and the change. */
+export function bitnamesClaim(
+  walletSeed: Uint8Array,
+  utxos: BitNamesUtxo[],
+  claim: { name: string; keyIndex: number; feeSats: bigint },
+): BitNamesClaimed {
+  return withFunds(() => wasm.bitnamesClaim(walletSeed, utxos, claim));
+}
+
+/** Signed update of the data of the name in `nameUtxo`. `utxos` pay the fee. */
+export function bitnamesUpdate(
+  walletSeed: Uint8Array,
+  nameUtxo: BitNamesNameUtxo,
+  utxos: BitNamesUtxo[],
+  data: BitNamesDataUpdate,
+  feeSats: bigint,
+  changeAddress: Uint8Array,
+): Uint8Array {
+  return withFunds(() => wasm.bitnamesUpdate(walletSeed, nameUtxo, utxos, data, feeSats, changeAddress));
+}
+
+/** ECIES ciphertext of `plaintext` for a 64-byte encryption xpubkey. */
+export function bitnamesEncrypt(recipientXpubkey: Uint8Array, plaintext: Uint8Array): Uint8Array {
+  return wasm.bitnamesEncrypt(recipientXpubkey, plaintext);
+}
+
+/** Plaintext of an ECIES ciphertext for the encryption key of `keyIndex`. */
+export function bitnamesDecrypt(walletSeed: Uint8Array, keyIndex: number, ciphertext: Uint8Array): Uint8Array {
+  return wasm.bitnamesDecrypt(walletSeed, keyIndex, ciphertext);
+}
+
+/** Signed BitNames withdrawal to an L1 address on `network`, as the JSON bytes of the `submit_transaction` argument. */
+export function bitnamesWithdrawal(
+  walletSeed: Uint8Array,
+  network: WalletNetwork,
+  utxos: BitNamesUtxo[],
+  withdrawal: ThunderWithdrawal,
+): Uint8Array {
+  return withFunds(() => wasm.bitnamesWithdrawal(walletSeed, network, utxos, withdrawal));
+}
+
+/** The 32-byte encryption secrets of transaction keys `start..start + count`. They decrypt messages and cannot spend. */
+export function bitnamesEncryptionSecrets(walletSeed: Uint8Array, start: number, count: number): Uint8Array[] {
+  return wasm.bitnamesEncryptionSecrets(walletSeed, start, count);
+}
+
+/** Plaintext of an ECIES ciphertext for a secret from `bitnamesEncryptionSecrets`. Throws for a ciphertext to another key. */
+export function bitnamesDecryptWith(secret: Uint8Array, ciphertext: Uint8Array): Uint8Array {
+  return wasm.bitnamesDecryptWith(secret, ciphertext);
+}
+
+/** A signature of an arbitrary message, as the node RPC `sign_arbitrary_msg_as_addr` gives it. */
+export interface BitNamesSignature {
+  verifying_key: string;
+  signature: string;
+}
+
+/** Signs `message` with BitNames transaction key `keyIndex`. */
+export function bitnamesSignMessage(walletSeed: Uint8Array, keyIndex: number, message: string): BitNamesSignature {
+  return JSON.parse(new TextDecoder().decode(wasm.bitnamesSignMessage(walletSeed, keyIndex, message))) as BitNamesSignature;
+}
+
+/** The 20 address bytes of the key that signed `message`. Throws for a bad signature. */
+export function bitnamesVerifyMessage(signature: BitNamesSignature, message: string): Uint8Array {
+  return wasm.bitnamesVerifyMessage(new TextEncoder().encode(JSON.stringify(signature)), message);
+}
+
+/** A 32-byte BitNames signing key of transaction key `keyIndex`. */
+export interface BitNamesSigningKey {
+  keyIndex: number;
+  key: Uint8Array;
+}
+
+/** The signing keys of `keyIndexes`. They spend only BitNames coins of those keys. */
+export function bitnamesSigningKeys(walletSeed: Uint8Array, keyIndexes: number[]): BitNamesSigningKey[] {
+  return wasm.bitnamesSigningKeys(walletSeed, keyIndexes);
+}
+
+/** `bitnamesTransfer` signed with `signingKeys`, with no seed. */
+export function bitnamesTransferWithKeys(
+  signingKeys: BitNamesSigningKey[],
+  utxos: BitNamesUtxo[],
+  recipients: BitNamesRecipient[],
+  feeSats: bigint,
+  changeAddress: Uint8Array,
+): Uint8Array {
+  return withFunds(() => wasm.bitnamesTransferWithKeys(signingKeys, utxos, recipients, feeSats, changeAddress));
+}
+
+/** `bitnamesSignMessage` signed with `signingKeys`, with no seed. */
+export function bitnamesSignMessageWithKeys(
+  signingKeys: BitNamesSigningKey[],
+  keyIndex: number,
+  message: string,
+): BitNamesSignature {
+  return JSON.parse(
+    new TextDecoder().decode(wasm.bitnamesSignMessageWithKeys(signingKeys, keyIndex, message)),
+  ) as BitNamesSignature;
+}

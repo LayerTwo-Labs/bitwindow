@@ -6,7 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { WalletKind } from '@/gen/web/v1/wallet_data_pb';
-import { DecryptError, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
+import { DecryptError, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
 import { createAccount, reopen, signIn, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
 import { PasskeyCancelled, PrfUnsupported } from '@/lib/wallet/webauthn';
 import { loadWalletCore } from '@/lib/wallet-core';
@@ -24,6 +24,7 @@ function device(server: WebApiDouble, passkeys: FakeAuthenticator): VaultDeps {
     transport: server.browser().transport,
     passkeys,
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+    chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
   };
 }
 

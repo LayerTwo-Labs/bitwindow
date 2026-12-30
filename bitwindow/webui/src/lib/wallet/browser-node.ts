@@ -10,6 +10,7 @@ import {
   type Transport,
 } from '@connectrpc/connect';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
+import { BitnamesService } from '@/gen/bitnames/v1/bitnames_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
@@ -122,6 +123,7 @@ export const browserNodeMethods = {
     'claimSwap',
     'cancelSwap',
   ]),
+  bitnames: served(BitnamesService, ['getBalance', 'getNewAddress', 'transfer', 'withdraw']),
   bitwindowd: served(BitwindowdService, [
     'listTransactionNotes',
     'setTransactionNote',
@@ -636,15 +638,17 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             yield { heartbeat: true };
             continue;
           }
-          const [thunder, truthcoin, coinshift] = await Promise.all([
+          const [thunder, truthcoin, coinshift, bitnames] = await Promise.all([
             readError(() => session.read.thunder.getBlockCount({}, { signal: ctx.signal })),
             readError(() => session.read.truthcoin.getBlockCount({}, { signal: ctx.signal })),
             readError(() => session.read.coinshift.getBlockCount({}, { signal: ctx.signal })),
+            readError(() => session.read.bitnames.getBlockCount({}, { signal: ctx.signal })),
           ]);
           const reads = new Map([
             ['thunder', thunder],
             ['truthcoin', truthcoin],
             ['coinshift', coinshift],
+            ['bitnames', bitnames],
           ]);
           yield { binaries: serverBinaries(frame.status, titles, reads) };
         }
@@ -655,7 +659,9 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
             ? await wallet().truthcoinBalance()
             : req.sidechain === BinaryType.COINSHIFT
               ? await wallet().coinshift.balance()
-              : await balanceSats(wallet(), 'thunder');
+              : req.sidechain === BinaryType.BITNAMES
+                ? await wallet().bitnames.balance()
+                : await balanceSats(wallet(), 'thunder');
         return { confirmedSats: b.confirmedSats, pendingSats: b.pendingSats > 0n ? b.pendingSats : 0n };
       },
       getBallotAutoReveal: () => {
@@ -718,6 +724,19 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       setSwapPayment: () => ({}),
       claimSwap: async (req) => ({ txid: await wallet().coinshift.claimSwap(req.swapId, req.l1Txid, req.claimerAddress) }),
       cancelSwap: async (req) => ({ txid: await wallet().coinshift.cancelSwap(req.swapId, sideFeeSats) }),
+    },
+    bitnames: {
+      getBalance: async () => {
+        const b = await wallet().bitnames.balance();
+        return { availableSats: b.confirmedSats, totalSats: b.confirmedSats + b.pendingSats };
+      },
+      getNewAddress: async () => ({ address: await wallet().bitnames.receiveAddress() }),
+      transfer: async (req) => ({
+        txid: await wallet().bitnames.send(req.address, req.amountSats, req.feeSats === 0n ? sideFeeSats : req.feeSats),
+      }),
+      withdraw: async (req) => ({
+        txid: await wallet().bitnames.withdraw(req.address, req.amountSats, req.sideFeeSats, req.mainFeeSats),
+      }),
     },
     bitwindowd: {
       listTransactionNotes: (req) => {
@@ -839,6 +858,7 @@ function browserNodeRoutes(session: PublicSession): (router: ConnectRouter) => v
     router.service(ThunderService, impl.thunder);
     router.service(TruthcoinService, impl.truthcoin);
     router.service(CoinShiftService, impl.coinshift);
+    router.service(BitnamesService, impl.bitnames);
     router.service(BitwindowdService, impl.bitwindowd);
     router.service(WalletService, impl.wallet);
     router.service(UtilsService, impl.utils);

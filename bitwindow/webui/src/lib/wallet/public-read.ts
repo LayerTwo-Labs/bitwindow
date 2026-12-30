@@ -1,5 +1,6 @@
 import type { DescService } from '@bufbuild/protobuf';
 import { type Client, createClient, type Transport } from '@connectrpc/connect';
+import { BitnamesService } from '@/gen/bitnames/v1/bitnames_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
@@ -28,6 +29,7 @@ export const publicReadMethods = {
   thunder: reads(ThunderService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
   truthcoin: reads(TruthcoinService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight', 'getTransaction', 'getTransactionInfo', 'marketList', 'marketGet', 'marketPriceHistory', 'marketPositions', 'listOpenPeriods', 'calculateInitialLiquidity', 'slotStatus', 'slotList', 'slotGet', 'votePeriod', 'voteList', 'voteVoter', 'voteVoters', 'votecoinBalance']),
   coinshift: reads(CoinShiftService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
+  bitnames: reads(BitnamesService, ['getBlockCount', 'getBlock', 'getBestMainchainBlockHash', 'getBestSidechainBlockHash', 'getBmmInclusions', 'getSidechainWealth', 'getPendingWithdrawalBundle', 'getLatestFailedWithdrawalBundleHeight']),
   bitwindowd: reads(BitwindowdService, ['getSyncInfo', 'watchSyncInfo', 'getFireplaceStats', 'watchFireplaceStats', 'getPrice', 'listRecentTransactions', 'watchRecentTransactions', 'listBlocks', 'getNetworkStats', 'listBlockStats', 'listMiningPools']),
   drivechain: reads(DrivechainService, ['listSidechains', 'listSidechainProposals', 'listWithdrawals', 'listDrivechainActivity']),
   sidechain: reads(SidechainService, ['getDetectedWithdrawals', 'getWithdrawalByTxid']),
@@ -45,6 +47,7 @@ export interface PublicReadClient {
   thunder: Pick<Client<typeof ThunderService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
   truthcoin: Pick<Client<typeof TruthcoinService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight' | 'getTransaction' | 'getTransactionInfo' | 'marketList' | 'marketGet' | 'marketPriceHistory' | 'marketPositions' | 'listOpenPeriods' | 'calculateInitialLiquidity' | 'slotStatus' | 'slotList' | 'slotGet' | 'votePeriod' | 'voteList' | 'voteVoter' | 'voteVoters' | 'votecoinBalance'>;
   coinshift: Pick<Client<typeof CoinShiftService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
+  bitnames: Pick<Client<typeof BitnamesService>, 'getBlockCount' | 'getBlock' | 'getBestMainchainBlockHash' | 'getBestSidechainBlockHash' | 'getBmmInclusions' | 'getSidechainWealth' | 'getPendingWithdrawalBundle' | 'getLatestFailedWithdrawalBundleHeight'>;
   bitwindowd: Pick<Client<typeof BitwindowdService>, 'getSyncInfo' | 'watchSyncInfo' | 'getFireplaceStats' | 'watchFireplaceStats' | 'getPrice' | 'listRecentTransactions' | 'watchRecentTransactions' | 'listBlocks' | 'getNetworkStats' | 'listBlockStats' | 'listMiningPools'>;
   drivechain: Pick<Client<typeof DrivechainService>, 'listSidechains' | 'listSidechainProposals' | 'listWithdrawals' | 'listDrivechainActivity'>;
   sidechain: Pick<Client<typeof SidechainService>, 'getDetectedWithdrawals' | 'getWithdrawalByTxid'>;
@@ -70,6 +73,7 @@ export function publicReadClient(transport: Transport): PublicReadClient {
     thunder: pick(publicReadMethods.thunder),
     truthcoin: pick(publicReadMethods.truthcoin),
     coinshift: pick(publicReadMethods.coinshift),
+    bitnames: pick(publicReadMethods.bitnames),
     bitwindowd: pick(publicReadMethods.bitwindowd),
     drivechain: pick(publicReadMethods.drivechain),
     sidechain: pick(publicReadMethods.sidechain),

@@ -1,4 +1,5 @@
-import type { TruthcoinBallot, TruthcoinTxPow, TruthcoinVote } from '@/lib/wallet-core';
+import type { Claim } from '@/lib/bitnames';
+import type { BitNamesDataUpdate, TruthcoinBallot, TruthcoinTxPow, TruthcoinVote } from '@/lib/wallet-core';
 
 export type ChainId = 'l1' | 'thunder';
 
@@ -221,6 +222,7 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   /** The sidechain deposits of the wallet, newest first. `l1Txs` saves a read of the L1 transactions. */
   deposits(l1Txs?: WalletTx[]): Promise<WalletDeposit[]>;
   readonly coinshift: CoinshiftWallet;
+  readonly bitnames: BitNamesWallet;
 }
 
 /** A new open swap of the wallet. */
@@ -251,6 +253,88 @@ export interface CoinshiftWallet {
   claimSwap(swapId: string, l1Txid: string, claimerAddress: string): Promise<string>;
   /** Cancels an open swap of the wallet. The escrow less the fee comes back. */
   cancelSwap(swapId: string, feeSats: bigint): Promise<string>;
+}
+
+/** A name output of the wallet. */
+export interface OwnedName {
+  /** Hex. */
+  nameHash: string;
+  /** Hex of the 20 address bytes. */
+  owner: string;
+  confirmed: boolean;
+}
+
+/** The BitNames coins, names and claims of the browser wallet. Txids are hex in node order. */
+export interface BitNamesWallet {
+  /** Hex of the 20 address bytes the wallet watches. */
+  ownerHexes(): ReadonlySet<string>;
+  /** Value coins that no open claim holds. */
+  balance(): Promise<WalletBalance>;
+  /** Asks the passkey one time for a wallet with no BitNames addresses yet. */
+  receiveAddress(): Promise<string>;
+  names(): OwnedName[];
+  claims(): Claim[];
+  /** Signs the reservation and the registration with one passkey prompt, broadcasts the reservation, and gives the registration to the server. */
+  claim(name: string, feeSats: bigint): Promise<Claim>;
+  /** Broadcasts the registration copy of `claim`. */
+  sendRegistration(claim: Claim): Promise<void>;
+  /** Frees the change of a lost claim for new spends. */
+  release(reservationTxid: string): void;
+  /** `to` is a base58 BitNames address or 20 address bytes. */
+  send(to: string | Uint8Array, amountSats: bigint, feeSats: bigint, memo?: Uint8Array): Promise<string>;
+  update(nameHash: string, data: NameDataChange, feeSats: bigint): Promise<string>;
+  withdraw(l1Address: string, amountSats: bigint, feeSats: bigint, mainchainFeeSats: bigint): Promise<string>;
+  /** The plaintext of a memo to the owner `ownerHex`, with the decrypt keys of the wallet view. Unset for a memo to another key. */
+  decrypt(ownerHex: string, memo: Uint8Array): string | undefined;
+  /** Signs, encrypts and broadcasts a message, then keeps its text in the vault. The first send of 24 hours asks the passkey. */
+  sendMessage(message: OutgoingMessage): Promise<SentMessage>;
+  sentMessages(): SentMessage[];
+  /** Hex txids of the BitNames transactions of the wallet that a block holds. */
+  confirmedTxids(): Promise<ReadonlySet<string>>;
+}
+
+/** A name that sends or receives a message. */
+export interface MessageName {
+  name: string;
+  /** Hex. */
+  nameHash: string;
+}
+
+export interface OutgoingMessage {
+  /** A name of the wallet. Its owner key signs the message. */
+  from: MessageName;
+  to: MessageName & { owner: Uint8Array; encryptionKey: Uint8Array };
+  text: string;
+  /** At least the postage of the receiver. */
+  amountSats: bigint;
+  feeSats: bigint;
+}
+
+/** A message the wallet sent. Only the receiver can decrypt its memo, so the vault keeps the text. */
+export interface SentMessage {
+  /** Hex in node order. */
+  txid: string;
+  recipient: string;
+  text: string;
+  amountSats: bigint;
+  /** Unix seconds. */
+  sentAt: number;
+}
+
+/** Keeps the sent messages of a wallet. */
+export interface SentStore {
+  list(): SentMessage[];
+  put(message: SentMessage): Promise<void>;
+}
+
+/** A change of the data of a name. `own` sets the encryption key of the owner key of the name. */
+export type NameDataChange = Omit<BitNamesDataUpdate, 'encryptionXpubkey'> & { encryptionKey?: 'retain' | 'delete' | 'own' };
+
+/** Keeps the claims of a wallet. */
+export interface ClaimStore {
+  list(): Claim[];
+  put(claim: Claim): Promise<void>;
+  remove(reservationTxid: string): Promise<void>;
 }
 
 /** A send the wallet coins cannot pay for. */

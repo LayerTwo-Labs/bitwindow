@@ -16,7 +16,7 @@ import { Chain, UtxoSchema, WalletTransactionSchema } from '@/gen/web/v1/chain_p
 import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { keys } from '@/lib/queries';
 import { refreshOnSession } from '@/lib/rpc';
-import { InsufficientFunds, indexedDbDeviceKeys } from '@/lib/wallet';
+import { InsufficientFunds, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/lib/wallet/browser-node';
 import { orderCoins } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -57,17 +57,18 @@ function setup(immediate = false) {
   const auth = new FakeAuthenticator();
   const browser = server.browser();
   const deviceKeys = indexedDbDeviceKeys('bitwindow-web', new IDBFactory());
+  const chatKeys = indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory());
   const active = storage();
   const session = (transport = browser.transport, store = active) =>
     new PublicSession({
-      vault: { transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()) },
+      vault: { transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()), chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()) },
       read: publicReadClient(nodeReads('signet')),
       storage: store,
       immediateSignIn: async () => immediate,
     });
   const sameDevice = (transport = browser.transport, store = active) =>
     new PublicSession({
-      vault: { transport, passkeys: auth, deviceKeys },
+      vault: { transport, passkeys: auth, deviceKeys, chatKeys },
       read: publicReadClient(nodeReads('signet')),
       storage: store,
       immediateSignIn: async () => immediate,
@@ -365,6 +366,7 @@ describe('PublicSession', () => {
         transport: server.browser().transport,
         passkeys: new FakeAuthenticator(),
         deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+        chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
       },
       read: publicReadClient(nodeReads('testnet4')),
     });

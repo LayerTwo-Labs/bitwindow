@@ -12,6 +12,7 @@ import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { chainEntries } from '@/lib/chain-home';
 import {
   InsufficientFunds,
+  indexedDbChatKeys,
   indexedDbDeviceKeys,
   signIn,
   type VaultDeps,
@@ -60,6 +61,7 @@ async function setup() {
     transport: server.browser().transport,
     passkeys: auth,
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+    chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
   };
   const vault = await accountWithWallet(deps, 'Laptop', { name: 'Main', network: 'signet', mnemonic });
   const view = vault.wallets()[0];
