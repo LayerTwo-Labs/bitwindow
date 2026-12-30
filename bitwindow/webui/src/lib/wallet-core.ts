@@ -262,6 +262,13 @@ export interface TruthcoinUtxo {
   withdrawal?: UtxoWithdrawal;
 }
 
+/** An output that a Truthcoin transaction spends. */
+export interface TruthcoinSpentCoin {
+  /** 20 address bytes. */
+  address: Uint8Array;
+  valueSats: bigint;
+}
+
 export interface TruthcoinRecipient {
   /** 20 address bytes. */
   address: Uint8Array;
@@ -393,6 +400,14 @@ export function truthcoinTrade(
   traderKeyIndex?: number,
 ): Uint8Array {
   return withFunds(() => wasm.truthcoinTrade(walletSeed, utxos, trade, traderKeyIndex));
+}
+
+/**
+ * The least change that the node pays at the block that settles a trade, or undefined for a transaction that is no
+ * trade. `getTransactionJson` is the node `get_transaction` result of a transaction that spends `coins`.
+ */
+export function truthcoinTradeChange(getTransactionJson: string, coins: TruthcoinSpentCoin[]): bigint | undefined {
+  return wasm.truthcoinTradeChange(getTransactionJson, coins);
 }
 
 /** Signed sealed ballot, as the JSON bytes of `{ transaction, salt }`. */
