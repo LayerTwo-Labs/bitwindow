@@ -23,6 +23,7 @@ enum Chain {
   CHAIN_THUNDER = 2;
   CHAIN_TRUTHCOIN = 3;
   CHAIN_COINSHIFT = 4;
+  CHAIN_BITNAMES = 5;
 }
 
 message Address {
@@ -30,7 +31,8 @@ message Address {
     defined_only: true
     not_in: [0]
   }];
-  // L1: the scriptPubKey. Thunder, Truthcoin and Coinshift: the 20 address bytes.
+  // L1: the scriptPubKey. Thunder, Truthcoin, Coinshift and BitNames: the 20
+  // address bytes.
   bytes value = 2 [(buf.validate.field).bytes.min_len = 1];
 }
 
@@ -62,6 +64,41 @@ message Utxo {
   ThunderOutPoint coinshift_outpoint = 10;
   // Set for a Coinshift output that a swap locks: the 32-byte swap id.
   bytes swap_id = 11;
+  // Set for BitNames, which has the outpoint kinds of Thunder.
+  ThunderOutPoint bitnames_outpoint = 12;
+  // Set for a BitNames output that holds a name or a reservation. Only a
+  // BitNames transaction with that data can spend it.
+  BitNameContent bitname = 13;
+}
+
+// What a BitNames output holds other than value.
+message BitNameContent {
+  message Reservation {
+    // Txid of the reservation, in internal byte order.
+    bytes txid = 1;
+    // 32 bytes.
+    bytes commitment = 2;
+  }
+
+  oneof kind {
+    // The 32-byte hash of the name.
+    bytes name_hash = 1;
+    Reservation reservation = 2;
+  }
+}
+
+// What a BitNames history row is.
+enum BitNamesTxKind {
+  BIT_NAMES_TX_KIND_UNSPECIFIED = 0;
+  // A transaction with no data.
+  BIT_NAMES_TX_KIND_TRANSFER = 1;
+  BIT_NAMES_TX_KIND_RESERVATION = 2;
+  BIT_NAMES_TX_KIND_REGISTRATION = 3;
+  BIT_NAMES_TX_KIND_UPDATE = 4;
+  BIT_NAMES_TX_KIND_BATCH_ICANN = 5;
+  // These rows have no transaction: the txid is the hash of the outpoint.
+  BIT_NAMES_TX_KIND_DEPOSIT = 6;
+  BIT_NAMES_TX_KIND_UNSUCCESSFUL_WITHDRAWAL = 7;
 }
 
 // The L1 payout of a sidechain withdrawal output. value_sats of the Utxo
@@ -182,6 +219,8 @@ message WalletTransaction {
   TruthcoinTxKind truthcoin_kind = 7;
   // Truthcoin: a trade that failed its price limit. It spent and made nothing.
   bool skipped = 8;
+  // Set for BitNames.
+  BitNamesTxKind bitnames_kind = 9;
 }
 
 message GetWalletStateRequest {
@@ -251,8 +290,8 @@ message BroadcastRequest {
     defined_only: true
     not_in: [0]
   }];
-  // L1: the signed raw transaction. Thunder, Truthcoin and Coinshift: the
-  // JSON of the authorized transaction.
+  // L1: the signed raw transaction. Thunder, Truthcoin, Coinshift and
+  // BitNames: the JSON of the authorized transaction.
   bytes raw = 2 [(buf.validate.field).bytes.min_len = 1];
 }
 

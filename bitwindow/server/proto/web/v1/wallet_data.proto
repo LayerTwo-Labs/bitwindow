@@ -29,6 +29,12 @@ message WalletView {
   string gradient_json = 8;
   // Coinshift addresses, 20 bytes each, made while the seed was open.
   repeated bytes coinshift_addresses = 9;
+  // BitNames addresses, 20 bytes each, made while the seed was open. Position
+  // i is the address of transaction key i.
+  repeated bytes bitnames_addresses = 10;
+  // BitNames message decrypt keys, 32 bytes each. Position i is the key of
+  // transaction key i. They cannot spend.
+  repeated bytes bitnames_message_keys = 11;
 }
 
 // Encrypted with the seed key into Wallet.seed_ciphertext.
