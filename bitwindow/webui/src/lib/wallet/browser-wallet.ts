@@ -99,6 +99,7 @@ import {
   thunderTransfer,
   thunderWithdrawal,
   truthcoinAmplifyBeta,
+  truthcoinBuy,
   truthcoinDepositAddress,
   truthcoinRevealBallot,
   truthcoinSealBallot,
@@ -251,8 +252,16 @@ interface LocalSend {
   tx: Omit<WalletTx, 'chain'>;
 }
 
-/** True when the server state of the chain of `send` shows it, or shows that it cannot confirm. */
-function serverKnows(send: LocalSend, state: ChainState | undefined): boolean {
+/** The outputs of local sends, as `outputKey`. */
+function localOutputs(sends: LocalSend[]): Set<string> {
+  return new Set(sends.flatMap((p) => p.owned.map((u) => outputKey(p.chain, u.txid, u.vout))));
+}
+
+/**
+ * True when the server state of the chain of `send` shows it, or shows that it cannot confirm. `local` holds the
+ * outputs of the other local sends, which the server does not show yet.
+ */
+function serverKnows(send: LocalSend, state: ChainState | undefined, local: ReadonlySet<string>): boolean {
   const txid = toHex(send.txid);
   const listed = new Map((state?.utxos ?? []).map((u) => [outputKey(send.chain, u.txid, u.vout), u]));
   if ((state?.utxos ?? []).some((u) => toHex(u.txid) === txid)) {
@@ -260,7 +269,7 @@ function serverKnows(send: LocalSend, state: ChainState | undefined): boolean {
   }
   return [...send.inputs].every((key) => {
     const u = listed.get(key);
-    return u === undefined || u.spentTxid.length > 0;
+    return u === undefined ? !local.has(key) : u.spentTxid.length > 0;
   });
 }
 
@@ -754,10 +763,21 @@ export class BrowserWallet implements BrowserWalletApi {
       prevBlockHash: tradePrevBlockHash(this.chains.get(Chain.TRUTHCOIN)?.tip, Number(count)),
     };
     const txPowNonce = request.pow ? await (this.options.powNonce ?? workerPowNonce)(trade, request.pow) : undefined;
-    return this.signTruthcoin(
-      (seed, utxos) => truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index),
-      coins,
+    if (request.maxCostSats <= 0n) {
+      return this.signTruthcoin(
+        (seed, utxos) => truthcoinTrade(seed, utxos, { ...trade, txPowNonce }, seller?.index),
+        coins,
+      );
+    }
+    const change = this.firstUnused('truthcoin').value;
+    const buy = await this.options.seeds.withSeed(this.wallet.id, (seed) =>
+      truthcoinBuy(seed, coins.coins, { ...trade, txPowNonce }, trader.index, truthcoinFeeRate, change),
     );
+    if ('coin' in buy) {
+      return this.broadcastTruthcoin(buy.trade, [coins.keys[buy.coin]]);
+    }
+    const split = await this.broadcastTruthcoin(buy.split, coins.keys);
+    return this.broadcastTruthcoin(buy.trade, [outputKey(Chain.TRUTHCOIN, fromHex(split), 0)]);
   }
 
   async truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed> {
@@ -1196,7 +1216,12 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private dropSeenSends(): void {
-    this.pending = this.pending.filter((p) => !serverKnows(p, this.chains.get(p.chain)));
+    let count: number;
+    do {
+      count = this.pending.length;
+      const local = localOutputs(this.pending);
+      this.pending = this.pending.filter((p) => !serverKnows(p, this.chains.get(p.chain), local));
+    } while (this.pending.length !== count);
   }
 
   private locallySpent(chain: Chain): Set<string> {
@@ -1363,7 +1388,11 @@ export class BrowserWallet implements BrowserWalletApi {
     const mature = await this.truthcoinMature();
     const holds = new Set((this.options.revealHolds?.() ?? []).map((h) => `${toHex(h.sealTxid)}:${h.voterKeyIndex}`));
     const held = (u: Utxo) => holds.has(`${toHex(u.txid)}:${this.ownAddress(u).index}`);
-    const utxos = this.spendable(Chain.TRUTHCOIN).filter(mature).sort((a, b) =>
+    const spent = this.locallySpent(Chain.TRUTHCOIN);
+    const unspent = this.withLocalChange(Chain.TRUTHCOIN).filter(
+      (u) => u.spentTxid.length === 0 && !spent.has(outputKey(Chain.TRUTHCOIN, u.txid, u.vout)),
+    );
+    const utxos = unspent.filter(mature).sort((a, b) =>
       held(a) !== held(b) ? (held(a) ? 1 : -1) : a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0,
     );
     return {
@@ -1710,7 +1739,7 @@ export class BrowserWallet implements BrowserWalletApi {
         confirmed: false,
       },
     };
-    if (!serverKnows(send, state)) {
+    if (!serverKnows(send, state, localOutputs(this.pending))) {
       this.pending.push(send);
     }
     this.notify();

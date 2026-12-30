@@ -600,29 +600,38 @@ pub fn trade_pow_nonce(
     Ok((start..end).find(|&nonce| config.verify(&pow_data, nonce)))
 }
 
-/// Signed trade. A sell from a trader with no input needs `actor`, the trader's key.
-pub fn trade(
+impl Trade {
+    fn tx_data(&self) -> Result<(TxData, Address), Error> {
+        let TradeData {
+            market_id,
+            deltas,
+            trader,
+            prev_block_hash,
+        } = self.data()?;
+        trading::check_deltas(&deltas, usize::MAX)?;
+        let data = TxData::Trade {
+            market_id,
+            deltas,
+            trader,
+            max_cost: self.max_cost,
+            tx_pow_nonce: self.tx_pow_nonce,
+            prev_block_hash,
+        };
+        Ok((data, trader))
+    }
+
+    fn cost(&self) -> u64 {
+        self.max_cost.max(0).unsigned_abs()
+    }
+}
+
+fn signed_trade(
     seed: &Seed,
     utxos: &[Utxo],
-    trade: &Trade,
+    data: &TxData,
+    cost: u64,
     actor: Option<Actor>,
 ) -> Result<AuthorizedTransaction, Error> {
-    let TradeData {
-        market_id,
-        deltas,
-        trader,
-        prev_block_hash,
-    } = trade.data()?;
-    trading::check_deltas(&deltas, usize::MAX)?;
-    let data = TxData::Trade {
-        market_id,
-        deltas,
-        trader,
-        max_cost: trade.max_cost,
-        tx_pow_nonce: trade.tx_pow_nonce,
-        prev_block_hash,
-    };
-    let cost = trade.max_cost.max(0).unsigned_abs();
     funded(
         seed,
         utxos,
@@ -632,6 +641,98 @@ pub fn trade(
         actor,
         |inputs| Ok(unfunded_tx(inputs, Vec::new(), Some(data.clone()))),
     )
+}
+
+/// Signed trade. A sell from a trader with no input needs `actor`, the trader's key.
+pub fn trade(
+    seed: &Seed,
+    utxos: &[Utxo],
+    trade: &Trade,
+    actor: Option<Actor>,
+) -> Result<AuthorizedTransaction, Error> {
+    let (data, _) = trade.tx_data()?;
+    signed_trade(seed, utxos, &data, trade.cost(), actor)
+}
+
+/// A signed buy that spends one output of exactly its max cost and miner fee
+#[derive(Debug)]
+pub enum Buy {
+    /// `split` pays that output, and `trade` spends it
+    Split {
+        split: Box<AuthorizedTransaction>,
+        trade: AuthorizedTransaction,
+    },
+    /// `trade` spends the coin at index `coin`, which holds that output already
+    Exact {
+        coin: usize,
+        trade: AuthorizedTransaction,
+    },
+}
+
+/// Signed buy that spends one output of exactly its max cost and miner fee, so that no change
+/// waits for the block that settles it. Without such a coin, a transfer at `fee_rate` from `utxos`
+/// pays that output to the trader, the key `trader_key_index`, and its change pays the next buy
+/// before that block.
+pub fn buy(
+    seed: &Seed,
+    utxos: &[Utxo],
+    trade: &Trade,
+    trader_key_index: u32,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<Buy, Error> {
+    let (data, trader) = trade.tx_data()?;
+    let cost = trade.cost();
+    let probe = Transaction {
+        inputs: vec![(
+            OutPoint::Regular {
+                txid: [0; 32].into(),
+                vout: 0,
+            },
+            Default::default(),
+        )]
+        .into(),
+        proof: Default::default(),
+        outputs: Vec::new().into(),
+        data: Some(data.clone()),
+    };
+    let input_sats = cost
+        .checked_add(fee::trade_miner_fee(&probe, false)?.to_sat())
+        .ok_or(Error::AmountOverflow)?;
+    if let Some(coin) = utxos
+        .iter()
+        .position(|utxo| utxo.withdrawal.is_none() && utxo.value_sats == input_sats)
+    {
+        return Ok(Buy::Exact {
+            coin,
+            trade: signed_trade(seed, &utxos[coin..=coin], &data, cost, None)?,
+        });
+    }
+    let split = transfer(
+        seed,
+        utxos,
+        &[Recipient {
+            address: trader.0.to_vec(),
+            value_sats: input_sats,
+        }],
+        fee_rate,
+        change_address,
+    )?;
+    let input = Utxo {
+        outpoint: TruthcoinOutPoint::Regular(OutPointRef {
+            txid: split.transaction.txid().0.to_vec(),
+            vout: 0,
+        }),
+        address: trader.0.to_vec(),
+        value_sats: input_sats,
+        key_index: trader_key_index,
+        withdrawal: None,
+    };
+    let trade = signed_trade(seed, &[input], &data, cost, None)?;
+    Ok(Buy::Split {
+        split: Box::new(split),
+        trade,
+    })
 }
 
 /// An output that a transaction spends

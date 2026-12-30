@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { create } from '@bufbuild/protobuf';
 import { createClient } from '@connectrpc/connect';
@@ -8,7 +9,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
-import { WatchEventSchema } from '@/gen/web/v1/watch_pb';
 import { indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { autoReveal } from '@/lib/wallet/browser-truthcoin';
@@ -71,13 +71,6 @@ async function rescan(session: PublicSession) {
   await session.switchWallet(session.open().walletId);
 }
 
-const until = async (check: () => Promise<boolean>) => {
-  for (let i = 0; i < 200 && !(await check()); i++) {
-    await new Promise((r) => setTimeout(r, 5));
-  }
-  expect(await check()).toBe(true);
-};
-
 const signed = (raw: Uint8Array) => JSON.parse(new TextDecoder().decode(raw));
 const ballots = (server: WebApiDouble) =>
   [...server.accounts.values()].flatMap((a) => [...a.userData.values()]).filter((d) => d.kind === ballotKind);
@@ -134,7 +127,7 @@ describe('browser Truthcoin wallet', () => {
     );
   });
 
-  it('shows the least change of an unconfirmed trade as pending, also after a reload, until its block pays it', async () => {
+  it('places bet after bet from one coin before a block, each from the change of the split before it', async () => {
     const { server, session, truthcoin, orchestrator, addresses } = await setup();
     fundTruthcoin(server, addresses[1], 100_000n, 1);
     await rescan(session);
@@ -151,40 +144,50 @@ describe('browser Truthcoin wallet', () => {
       }),
     );
     const balance = () => orchestrator.getSidechainBalance({ sidechain: BinaryType.TRUTHCOIN });
+    const regular = (input: [{ Regular: { txid: string; vout: number } }, string]) => input[0].Regular;
+    const value = (tx: { outputs: { address: string; content: { Value: number } }[] }, vout: number) => BigInt(tx.outputs[vout].content.Value);
 
-    const { txid } = JSON.parse((await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost: 2000n })).resultJson);
-    expect(await balance()).toMatchObject({ confirmedSats: 0n, pendingSats: 97_000n });
-    await expect(truthcoin.marketBuy({ marketId, outcomeIndex: 0, sharesAmount: 1000, maxCost: 2000n })).rejects.toThrow();
+    for (let bet = 0; bet < 3; bet++) {
+      await truthcoin.marketBuy({ marketId, outcomeIndex: bet % 2, sharesAmount: 1000, maxCost: 2000n });
+    }
+    const raws = server.broadcasts.slice(-6).map((b) => b.raw);
+    const sent = raws.map((raw) => signed(raw).transaction);
+    const txidOf = (raw: Uint8Array) => createHash('sha256').update(raw).digest('hex');
+    const splitTxids = [raws[0], raws[2], raws[4]].map(txidOf);
+    const tradeTxids = [raws[1], raws[3], raws[5]].map(txidOf);
+    const splits = [sent[0], sent[2], sent[4]];
+    const trades = [sent[1], sent[3], sent[5]];
+    for (const [i, trade] of trades.entries()) {
+      expect(trade.outputs).toEqual([]);
+      expect(trade.inputs).toHaveLength(1);
+      expect(regular(trade.inputs[0]).vout).toBe(0);
+      expect(value(splits[i], 0)).toBeGreaterThanOrEqual(2000n + 1000n);
+      if (i > 0) {
+        expect(splits[i].inputs).toHaveLength(1);
+        expect(regular(splits[i].inputs[0])).toEqual({ txid: splitTxids[i - 1], vout: 1 });
+      }
+    }
+    const change = value(splits[2], 1);
+    expect(await balance()).toMatchObject({ confirmedSats: change, pendingSats: 0n });
 
+    const coin = (address: Uint8Array, txid: string, vout: number, sats: bigint, spentBy?: string) =>
+      create(UtxoSchema, {
+        address: { chain: Chain.TRUTHCOIN, value: address },
+        txid: fromHex(txid),
+        vout,
+        valueSats: sats,
+        spentTxid: spentBy === undefined ? undefined : fromHex(spentBy),
+        truthcoinOutpoint: { kind: { case: 'regular', value: { txid: fromHex(txid), vout } } },
+      });
     const [funded] = server.utxos;
-    funded.spentTxid = fromHex(txid);
-    server.utxos.push(
-      create(UtxoSchema, {
-        address: { chain: Chain.TRUTHCOIN, value: addresses[2] },
-        txid: new Uint8Array(32).fill(5),
-        valueSats: 5_000n,
-        truthcoinOutpoint: { kind: { case: 'regular', value: { txid: new Uint8Array(32).fill(5), vout: 0 } } },
-      }),
-    );
-    const watched = server.watchOpens.at(-1) ?? [];
-    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
-    await until(async () => (await balance()).pendingSats === 102_000n);
+    funded.spentTxid = fromHex(splitTxids[0]);
+    const bytesOf = (text: string) => addresses.find((a) => truthcoinAddressText(a) === text) ?? new Uint8Array();
+    for (const [i, split] of splits.entries()) {
+      server.utxos.push(coin(bytesOf(split.outputs[0].address), splitTxids[i], 0, value(split, 0), tradeTxids[i]));
+      server.utxos.push(coin(bytesOf(split.outputs[1].address), splitTxids[i], 1, value(split, 1), splitTxids[i + 1]));
+    }
     await rescan(session);
-    expect(await balance()).toMatchObject({ confirmedSats: 0n, pendingSats: 102_000n });
-
-    server.utxos.length = 0;
-    server.utxos.push(
-      create(UtxoSchema, {
-        address: { chain: Chain.TRUTHCOIN, value: addresses[1] },
-        txid: new Uint8Array(32).fill(9),
-        valueSats: 97_400n,
-        height: 51,
-        truthcoinOutpoint: { kind: { case: 'payout', value: { hash: new Uint8Array(32).fill(9), vout: 0 } } },
-      }),
-    );
-    server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(server.watchOpens.at(-1) ?? []) } }));
-    await until(async () => (await balance()).confirmedSats === 97_400n);
-    expect(await balance()).toMatchObject({ confirmedSats: 97_400n, pendingSats: 0n });
+    expect(await balance()).toMatchObject({ confirmedSats: change, pendingSats: 0n });
   });
 
   it('writes the ballot salt to the vault before the broadcast, then reveals from the seal change with no prompt', async () => {
