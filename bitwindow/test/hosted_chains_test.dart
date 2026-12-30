@@ -101,6 +101,8 @@ void main() {
     appDir = await Directory.systemTemp.createTemp('hosted-chains');
     GetIt.I.registerSingleton<Logger>(log);
     GetIt.I.registerSingleton<ClientSettings>(ClientSettings(store: MockStore(), log: log));
+    // The BitNames address book keeps its contacts in the bitwindow store.
+    GetIt.I.registerSingleton<BitwindowClientSettings>(BitwindowClientSettings(store: MockStore(), log: log));
     thunderRPC = MockThunderRPC();
     truthcoinRPC = MockTruthcoinRPC();
     bitnamesRPC = MockBitnamesRPC();
