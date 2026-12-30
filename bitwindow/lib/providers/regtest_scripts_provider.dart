@@ -32,6 +32,9 @@ enum RegtestTab {
 }
 
 const findBlockDescription = 'Use Blind Merged Mining to find an L2 block.';
+const roundTripDescription =
+    'Deposits 0.21 ECX to the sidechain, mines some blocks, withdraws 0.18 ECX back, '
+    'mines blocks to complete the withdrawal.';
 
 enum RegtestScript {
   resetEnvironment(
@@ -67,12 +70,14 @@ enum RegtestScript {
     RegtestTab.thunder,
   ),
   findBlockThunder('Find a Block', findBlockDescription, RegtestTab.thunder),
+  roundTripThunder('Round Trip', roundTripDescription, RegtestTab.thunder),
   activateZSide(
     'Activate ZSide',
     'Propose and activate ZSide (slot 98), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.zside,
   ),
   findBlockZSide('Find a Block', findBlockDescription, RegtestTab.zside),
+  roundTripZSide('Round Trip', roundTripDescription, RegtestTab.zside),
   zSideRoundTrip(
     'ZSide: Deposit, Shield, Deshield',
     'Deposit 0.21 ECX to ZSide, shield 0.10, send 0.01 to a new shielded address, deshield 0.02, '
@@ -85,6 +90,7 @@ enum RegtestScript {
     RegtestTab.bitnames,
   ),
   findBlockBitNames2('Find a Block', findBlockDescription, RegtestTab.bitnames),
+  roundTripBitNames2('Round Trip', roundTripDescription, RegtestTab.bitnames),
   registerTwoBitNames(
     'Register Two Names',
     'Reserve two free BitNames II names, let each reservation mature, then register them with a paymail fee.',
@@ -96,6 +102,7 @@ enum RegtestScript {
     RegtestTab.truthcoin,
   ),
   findBlockTruthcoin('Find a Block', findBlockDescription, RegtestTab.truthcoin),
+  roundTripTruthcoin('Round Trip', roundTripDescription, RegtestTab.truthcoin),
   truthcoinActivity(
     'Truthcoin Activity',
     'Activate Truthcoin (slot 13) and deposit 0.21 ECX, then create markets, trade and vote until you press Cancel.',
@@ -108,6 +115,7 @@ enum RegtestScript {
     RegtestTab.coinshift,
   ),
   findBlockCoinShift('Find a Block', findBlockDescription, RegtestTab.coinshift),
+  roundTripCoinShift('Round Trip', roundTripDescription, RegtestTab.coinshift),
   btcGuestMine(
     'BTC Guest: Mine & Relay',
     'Mine 6 blocks on the BTC guest chain, relay the new headers to CoinShift and BMM them in.',
@@ -437,6 +445,16 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _startChain(RegtestChain.truthcoin);
         case RegtestScript.findBlockCoinShift:
           await _startChain(RegtestChain.coinshift);
+        case RegtestScript.roundTripThunder:
+          await _roundTrip(RegtestChain.thunder);
+        case RegtestScript.roundTripZSide:
+          await _roundTrip(RegtestChain.zside);
+        case RegtestScript.roundTripBitNames2:
+          await _roundTrip(RegtestChain.bitnames2);
+        case RegtestScript.roundTripTruthcoin:
+          await _roundTrip(RegtestChain.truthcoin);
+        case RegtestScript.roundTripCoinShift:
+          await _roundTrip(RegtestChain.coinshift);
         case RegtestScript.activateZSide:
           await _activate(RegtestChain.zside);
         case RegtestScript.activateBitNames2:
@@ -588,6 +606,19 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   Future<void> _activate(RegtestChain chain) async {
     final follow = chain == RegtestChain.coinshift && await _startGuest();
+    await _roundTrip(chain);
+
+    _check();
+    if (follow) {
+      await _followGuest(chain);
+    } else if (chain == RegtestChain.coinshift) {
+      await _followRealHeaders(chain);
+    }
+  }
+
+  /// Deposits, lets the deposit mature, withdraws and mines until the bundle pays: no feature of the chain itself.
+  /// It starts the chain first, activating its slot if it is not active.
+  Future<void> _roundTrip(RegtestChain chain) async {
     _check();
     await _startChain(chain);
 
@@ -602,13 +633,6 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
     _check();
     await _withdraw(chain, withdrawSats);
-
-    _check();
-    if (follow) {
-      await _followGuest(chain);
-    } else if (chain == RegtestChain.coinshift) {
-      await _followRealHeaders(chain);
-    }
   }
 
   /// Relays the live BTC, LTC, BCH and XMR headers and BMMs them in; a source that fails is logged, not fatal.

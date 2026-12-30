@@ -81,6 +81,11 @@ SailSVGAsset _icon(RegtestScript script) => switch (script) {
   RegtestScript.findBlockBitNames2 ||
   RegtestScript.findBlockTruthcoin ||
   RegtestScript.findBlockCoinShift => SailSVGAsset.pickaxe,
+  RegtestScript.roundTripThunder ||
+  RegtestScript.roundTripZSide ||
+  RegtestScript.roundTripBitNames2 ||
+  RegtestScript.roundTripTruthcoin ||
+  RegtestScript.roundTripCoinShift => SailSVGAsset.refreshCw,
   RegtestScript.activateThunder ||
   RegtestScript.activateZSide ||
   RegtestScript.activateBitNames2 ||

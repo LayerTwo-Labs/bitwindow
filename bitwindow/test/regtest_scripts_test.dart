@@ -787,6 +787,7 @@ void main() {
     for (final tab in RegtestTab.values.skip(1)) {
       expect(RegtestScript.inTab(tab)[2].title, 'Find a Block', reason: tab.title);
       expect(RegtestScript.inTab(tab)[2].description, 'Use Blind Merged Mining to find an L2 block.');
+      expect(RegtestScript.inTab(tab)[3].title, 'Round Trip', reason: tab.title);
     }
     expect(
       {for (final tab in RegtestTab.values) ...RegtestScript.inTab(tab)},
@@ -1386,6 +1387,28 @@ void main() {
       _log(scripts),
       containsAllInOrder(['Bitcoin Core and the enforcer are at block 0', 'The BTC guest chain is at block 0']),
     );
+  });
+
+  test('Round Trip deposits and withdraws on each chain, and uses none of its features', () async {
+    for (final (script, slot) in [
+      (RegtestScript.roundTripThunder, 9),
+      (RegtestScript.roundTripZSide, 98),
+      (RegtestScript.roundTripBitNames2, 3),
+      (RegtestScript.roundTripTruthcoin, 13),
+      (RegtestScript.roundTripCoinShift, 15),
+    ]) {
+      final chain = _Chain();
+      final (scripts, miner) = _setup(chain);
+
+      await scripts.run(script);
+
+      expect(scripts.status[script], ScriptStatus.done, reason: _log(scripts).join('\n'));
+      expect(chain.calls, contains('deposit $slot side 21000000 1000000'), reason: script.name);
+      expect(chain.calls.where((c) => c.startsWith('withdraw')), hasLength(1), reason: script.name);
+      expect(chain.calls.where((c) => c.startsWith('relay')), isEmpty, reason: 'no CoinShift header relay');
+      expect(_log(scripts), contains('Withdrawal paid: 0.18 ECX to bcrt1qmain'), reason: script.name);
+      expect(miner.held, isFalse);
+    }
   });
 
   test('Find a Block activates the chain if needed, then BMMs one block each run', () async {
