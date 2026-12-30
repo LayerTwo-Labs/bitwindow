@@ -225,13 +225,13 @@ describe('BitNames Home', () => {
     expect(await screen.findByText(/oldest claim wins/)).toBeTruthy();
   });
 
-  it('finds a free name and claims it', async () => {
+  it('finds a free name and claims it with a postage of 1 000 sats', async () => {
     world.claim.mockResolvedValue(carol);
     render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
     expect(await screen.findByText('dave is available')).toBeTruthy();
     fireEvent.click(screen.getByText('Get nickname', { selector: 'button' }));
-    await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n));
+    await waitFor(() => expect(world.claim).toHaveBeenCalledWith('dave', 1000n, 1000n));
   });
 
   it('shows a free name with a green check', async () => {

@@ -716,11 +716,11 @@ export function bitnamesTransfer(
   return withFunds(() => wasm.bitnamesTransfer(walletSeed, utxos, recipients, feeSats, changeAddress));
 }
 
-/** A reservation of `name` and the registration that spends it. Both pay `feeSats`. Key `keyIndex` owns the name and the change. */
+/** A reservation of `name` and the registration that spends it. Both pay `feeSats`. Key `keyIndex` owns the name and the change. The registration sets postage `paymailFeeSats`, or none when unset. */
 export function bitnamesClaim(
   walletSeed: Uint8Array,
   utxos: BitNamesUtxo[],
-  claim: { name: string; keyIndex: number; feeSats: bigint },
+  claim: { name: string; keyIndex: number; feeSats: bigint; paymailFeeSats: bigint | undefined },
 ): BitNamesClaimed {
   return withFunds(() => wasm.bitnamesClaim(walletSeed, utxos, claim));
 }

@@ -17,6 +17,9 @@ export const bitnamesKey = (...rest: unknown[]) => [...keys.chain('bitnames'), .
 /** The fee of each BitNames transaction. */
 export const bitnamesFeeSats = sideFeeSats;
 
+/** The postage a new name sets. */
+export const DEFAULT_POSTAGE_SATS = 1000n;
+
 /** The BitNames part of the open browser wallet, or undefined while none is open. */
 export function useBitNamesWallet(): BitNamesWallet | undefined {
   const session = usePublicSession();
@@ -169,7 +172,7 @@ export function useClaimName() {
       if (!wallet) {
         throw new Error('the wallet is not connected');
       }
-      return wallet.claim(name, bitnamesFeeSats);
+      return wallet.claim(name, bitnamesFeeSats, DEFAULT_POSTAGE_SATS);
     },
     onSuccess: refresh,
   });

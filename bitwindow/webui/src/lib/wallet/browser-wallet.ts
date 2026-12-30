@@ -483,11 +483,11 @@ export class BrowserWallet implements BrowserWalletApi {
           : [],
       ),
     claims: () => this.claimStore.list(),
-    claim: async (name, feeSats) => {
+    claim: async (name, feeSats, paymailFeeSats) => {
       await this.ensureBitnames();
       const owner = this.firstUnused('bitnames');
       const { coins, keys } = await this.bitnamesCoins(2n * feeSats);
-      const claimed = await this.withSeed((seed) => bitnamesClaim(seed, coins, { name, keyIndex: owner.index, feeSats }));
+      const claimed = await this.withSeed((seed) => bitnamesClaim(seed, coins, { name, keyIndex: owner.index, feeSats, paymailFeeSats }));
       const claim = {
         name,
         keyIndex: owner.index,
