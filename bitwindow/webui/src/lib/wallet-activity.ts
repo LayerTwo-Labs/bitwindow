@@ -45,8 +45,11 @@ export type ActivityEntry = {
   bitnames: BitNamesActivity | null;
 };
 
-/** What a BitNames row of the Activity shows: a claim of a nickname or a chat message. */
-export type BitNamesActivity = { kind: 'claim'; nameHash: string; state: ClaimState['kind'] } | { kind: 'message'; peer: string };
+/** What a BitNames row of the Activity shows: a claim of a nickname, a chat message, or an L1 payment to a nickname. */
+export type BitNamesActivity =
+  | { kind: 'claim'; nameHash: string; state: ClaimState['kind'] }
+  | { kind: 'message'; peer: string }
+  | { kind: 'payment' };
 
 /** The withdrawals of moves that are on their way to the L1 wallet. */
 export function withdrawalsOnTheWayIn(moves: ActivityItem[]): ActivityItem[] {

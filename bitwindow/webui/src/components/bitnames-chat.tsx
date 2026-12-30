@@ -16,6 +16,7 @@ import {
   chatsOf,
   coversPostage,
   markRead,
+  paymentsPeer,
   type RecipientCheck,
   readTimes,
   recipientCheck,
@@ -24,9 +25,11 @@ import {
   timeText,
 } from '@/lib/bitnames-chat';
 import { type Nickname, nicknamesOf, useInbox, useSendMessage } from '@/lib/bitnames-chat-queries';
+import { depositMature, depositWaitText } from '@/lib/bitnames-pay';
 import { bitnamesFeeSats, nameHashHex, useBitName, useYourNames } from '@/lib/bitnames-queries';
 import { groupThousands } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
+import { useNetwork } from '@/lib/queries';
 
 const sats = (n: bigint) => `${groupThousands(n)} sats`;
 
@@ -158,6 +161,8 @@ export function MessagesPage({ peer }: { peer: string | null }) {
         }}
       />
     );
+  } else if (peer === paymentsPeer && from) {
+    panel = <PaymentsPanel messages={chatMessages} onClose={() => openChat(null)} />;
   } else if (peer !== null && from) {
     panel = (
       <ChatPanel
@@ -217,20 +222,26 @@ function EmptyCard({
   );
 }
 
+function usePaymentsTitle() {
+  return `${useNetwork().ticker.name} payments`;
+}
+
 function ChatRow({ chat, selected, onClick }: { chat: Chat; selected: boolean; onClick: () => void }) {
   const last = chat.last;
   const unread = chat.unread > 0;
+  const paymentsTitle = usePaymentsTitle();
+  const payments = chat.peer === paymentsPeer;
   return (
     <div className={cx('rounded-[14px]', selected && 'bg-canvas')}>
       <Row
-        leading={<IconCircle icon="atSign" />}
-        title={chat.peer}
+        leading={<IconCircle icon={payments ? 'layers' : 'atSign'} />}
+        title={payments ? paymentsTitle : chat.peer}
         subtitleLines={1}
         subtitle={
           <span className="flex items-center gap-1.5">
             {last.state === 'waiting' && <Icon name="clock" size={14} className="shrink-0" />}
             {last.state === 'failed' && <Icon name="circleAlert" size={14} className="shrink-0 text-negative" />}
-            <span className="truncate">{last.text}</span>
+            <span className="truncate">{payments ? 'Payment received' : last.text}</span>
           </span>
         }
         trailing={
@@ -312,6 +323,56 @@ function ChatPanel({
         />
       </div>
     </section>
+  );
+}
+
+/** The L1 deposits to the wallet nicknames: amounts only, with no reply. */
+function PaymentsPanel({ messages, onClose }: { messages: ChatMessage[]; onClose: () => void }) {
+  const phone = usePhone();
+  const title = usePaymentsTitle();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface sm:rounded-[20px]">
+      <div className="flex shrink-0 items-center gap-3 px-5 py-4">
+        <RoundButton icon={phone ? 'arrowLeft' : 'x'} label={phone ? 'Back' : 'Close'} iconSize={16} onCard onClick={onClose} />
+        <IconCircle icon="layers" size={36} />
+        <h2 className="min-w-0 flex-1 truncate text-[18px] leading-[1.25] font-medium">{title}</h2>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-5">
+        <div className="flex flex-col gap-2 pb-4">
+          {byDay(messages, now()).map((d) => (
+            <div key={d.day} className="flex flex-col gap-2">
+              <span className="mx-auto my-2 rounded-full bg-chip px-3 py-1 text-[14px] leading-[1.25] text-ink-2">{d.day}</span>
+              {d.messages.map((m) => (
+                <PaymentBubble key={m.key} m={m} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="shrink-0 px-5 pb-5 text-center text-[14px] leading-[1.35] text-ink-2">You cannot reply because the payer is unknown.</p>
+    </section>
+  );
+}
+
+function PaymentBubble({ m }: { m: ChatMessage }) {
+  const blocks = m.payment?.blocks ?? 0;
+  return (
+    <div className="flex max-w-[85%] flex-col gap-1 self-start rounded-[20px] rounded-bl-[6px] bg-sunken px-4 py-3 text-ink">
+      <span className="flex items-center gap-2 text-[18px] leading-[1.25] font-medium">
+        <Icon name="coins" size={18} className="shrink-0" />
+        {sats(m.sats)}
+      </span>
+      <span className="flex items-center gap-1.5 text-[14px] leading-[1.25] text-ink-2">
+        <Icon name={depositMature(blocks) ? 'check' : 'clock'} size={14} className="shrink-0" />
+        {depositMature(blocks) ? 'Ready to spend' : depositWaitText(blocks)}
+      </span>
+      <span className="text-right text-[13px] leading-[1.25] text-ink-2">{timeText(m.time)}</span>
+    </div>
   );
 }
 

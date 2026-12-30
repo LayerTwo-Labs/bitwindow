@@ -9,10 +9,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BitNamesPage } from '@/components/bitnames';
 import { GettingStarted } from '@/components/getting-started';
 import { HomePanelsProvider } from '@/components/home-panels';
-import { BitNameRegistrationState, BitNameSchema, type Paymail } from '@/gen/web/v1/bitnames_pb';
+import { BitNameRegistrationState, BitNameSchema, type Paymail, PaymailSchema } from '@/gen/web/v1/bitnames_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import type { Claim } from '@/lib/bitnames';
-import { encodeEnvelope, messagePayload, signedText } from '@/lib/bitnames-chat';
+import { encodeEnvelope, messagePayload, paymentsPeer, signedText } from '@/lib/bitnames-chat';
 import { toHex } from '@/lib/wallet/bytes';
 import type { BitNamesWallet, SentMessage } from '@/lib/wallet/types';
 import { bitnamesAddresses, bitnamesNameHash, bitnamesSignMessage, loadWalletCore } from '@/lib/wallet-core';
@@ -89,7 +89,7 @@ const session = {
     }),
     getBitNamesStats: async () => ({ pendingCount: 12, registered24hCount: 48 }),
     listBitNames: async () => ({ bitnames: [world.records.get(toHex(bitnamesNameHash('satoshi')))].filter(Boolean) }),
-    listBitNamesPaymail: async () => ({ paymail: world.paymail }),
+    listBitNamesPaymail: async () => ({ paymail: world.paymail, l1Tip: { height: 1000 } }),
     readBitNameCommitment: async (req: { address: string }) => {
       world.commitmentReads.push(req.address);
       return { commitment: new Uint8Array(32).fill(5), socketAddrV4: '203.0.113.7:6002', socketAddrV6: '' };
@@ -102,7 +102,10 @@ const session = {
   },
 };
 
-vi.mock('@/lib/rpc', () => ({ usePublicSession: () => session }));
+vi.mock('@/lib/rpc', () => ({
+  usePublicSession: () => session,
+  useClient: () => ({ getDatadirNetwork: async () => ({ selectedId: 'regtest' }) }),
+}));
 vi.mock('@/lib/labels', () => ({ useTransactionNotes: () => ({ walletId: undefined }) }));
 vi.mock('@/lib/phone', () => ({ usePhone: () => false }));
 vi.mock('@/lib/core-network', () => ({ useExplorer: () => undefined }));
@@ -346,6 +349,24 @@ describe('BitNames messages', () => {
     render(withQueries(<BitNamesPage view={{ kind: 'name', nameHash: toHex(bitnamesNameHash('bob')) }} />));
     fireEvent.click(await screen.findByText('Send message'));
     expect(push).toHaveBeenCalledWith('/chain?name=bitnames&tab=messages&peer=bob');
+  });
+
+  it('shows an L1 payment in its own chat with no text, waiting until 50 L1 blocks', async () => {
+    chatWorld();
+    const now = timestampFromDate(new Date());
+    world.paymail = [
+      create(PaymailSchema, { txid: new Uint8Array(32).fill(4), address: own, valueSats: 15_000n, time: now, deposit: true, depositL1Height: 988 }),
+    ];
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: null }} />));
+    expect(await screen.findByText('eCash payments')).toBeTruthy();
+    expect(screen.getByText('Payment received')).toBeTruthy();
+    cleanup();
+
+    render(withQueries(<BitNamesPage view={{ kind: 'messages', peer: paymentsPeer }} />));
+    expect(await screen.findByText('15 000 sats')).toBeTruthy();
+    expect(screen.getByText('Waiting (12 of 50 blocks)')).toBeTruthy();
+    expect(screen.getByText('You cannot reply because the payer is unknown.')).toBeTruthy();
+    expect(screen.queryByLabelText('Message')).toBeNull();
   });
 });
 

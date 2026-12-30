@@ -1,0 +1,44 @@
+import type { BitName } from '@/gen/web/v1/bitnames_pb';
+import { formatDepositAddress } from '@/lib/sidechains';
+import { depositMaturity } from '@/lib/wallet/thunder-maturity';
+
+/** The BitNames sidechain slot. */
+export const bitnamesSlot = 2;
+
+/** A nickname that an L1 deposit can pay. */
+export interface PayTarget {
+  name: string;
+  /** 20 owner address bytes. */
+  owner: Uint8Array;
+}
+
+/** The target of a pay to `name`. Null while nobody holds the name. */
+export function payTargetOf(name: string, record: BitName | undefined): PayTarget | null {
+  return record && record.owner.length === 20 ? { name, owner: record.owner } : null;
+}
+
+/** The deposit address of the owner of the target: "s2_<base58>_<checksum>". */
+export function payDepositAddress(ownerText: string): string {
+  return formatDepositAddress(ownerText, bitnamesSlot);
+}
+
+/**
+ * The L1 blocks a deposit has toward its maturity, 0 to `depositMaturity`. A deposit with no known L1 height is
+ * older than the L1 index and mature.
+ */
+export function depositBlocks(depositL1Height: number | undefined, l1Tip: number): number {
+  if (depositL1Height === undefined) {
+    return depositMaturity;
+  }
+  return Math.min(depositMaturity, Math.max(0, l1Tip - depositL1Height));
+}
+
+/** BitNames lets the next block spend a deposit with `depositMaturity` blocks. */
+export function depositMature(blocks: number): boolean {
+  return blocks >= depositMaturity;
+}
+
+/** "Waiting (12 of 50 blocks)". */
+export function depositWaitText(blocks: number): string {
+  return `Waiting (${blocks} of ${depositMaturity} blocks)`;
+}

@@ -2,7 +2,7 @@
 
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ChatMessage, decodeInbox, sentToChat } from '@/lib/bitnames-chat';
+import { type ChatMessage, decodeInbox, depositsToChat, sentToChat } from '@/lib/bitnames-chat';
 import { bitnamesFeeSats, bitnamesKey, useBitNamesWallet, type YourNames } from '@/lib/bitnames-queries';
 import { usePublicSession } from '@/lib/rpc';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -47,15 +47,18 @@ export function useInbox(nicknames: Nickname[]) {
         session.bitnames.listBitNamesPaymail({ addresses: nicknames.map((n) => fromHex(n.owner)) }),
         wallet.confirmedTxids(),
       ]);
+      const paymail = res.paymail.map((p) => ({
+        txid: toHex(p.txid),
+        vout: p.vout,
+        address: toHex(p.address),
+        valueSats: p.valueSats,
+        memo: p.memo,
+        time: p.time ? Math.floor(timestampDate(p.time).getTime() / 1000) : 0,
+        deposit: p.deposit,
+        depositL1Height: p.depositL1Height,
+      }));
       const received = await decodeInbox(
-        res.paymail.map((p) => ({
-          txid: toHex(p.txid),
-          vout: p.vout,
-          address: toHex(p.address),
-          valueSats: p.valueSats,
-          memo: p.memo,
-          time: p.time ? Math.floor(timestampDate(p.time).getTime() / 1000) : 0,
-        })),
+        paymail,
         {
           owners: new Map(nicknames.map((n) => [n.nameHash, n.owner])),
           decrypt: (owner, memo) => wallet.decrypt(owner, memo),
@@ -63,7 +66,8 @@ export function useInbox(nicknames: Nickname[]) {
           record: async (hash) => (await session.bitnames.getBitName({ nameHash: fromHex(hash) })).bitname,
         },
       );
-      return [...received, ...sentToChat(wallet.sentMessages(), confirmed)];
+      const payments = depositsToChat(paymail, new Map(nicknames.map((n) => [n.owner, n.name])), res.l1Tip?.height ?? 0);
+      return [...received, ...payments, ...sentToChat(wallet.sentMessages(), confirmed)];
     },
   });
 }

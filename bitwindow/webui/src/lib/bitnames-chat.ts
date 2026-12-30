@@ -1,4 +1,5 @@
 import type { BitName } from '@/gen/web/v1/bitnames_pb';
+import { depositBlocks } from '@/lib/bitnames-pay';
 
 /** The plaintext of a memo starts with this, as the BitWindow desktop chat writes it. */
 export const messagePrefix = 'bitnames-message:';
@@ -126,6 +127,17 @@ export function showSats(sats: bigint, postage: bigint | undefined): boolean {
 
 export type MessageState = 'received' | 'waiting' | 'sent' | 'failed';
 
+/** The peer of the chat that holds the L1 deposits to the names of the wallet. A deposit has no sender. */
+export const paymentsPeer = 'l1:payments';
+
+/** An L1 deposit to a name of the wallet. */
+export interface DepositPayment {
+  /** The name of the wallet that got the deposit. */
+  to: string;
+  /** L1 blocks toward maturity. */
+  blocks: number;
+}
+
 export interface ChatMessage {
   /** Unique in the chat. */
   key: string;
@@ -137,6 +149,8 @@ export interface ChatMessage {
   /** Unix seconds. */
   time: number;
   state: MessageState;
+  /** Set for an L1 deposit. It has no text. */
+  payment?: DepositPayment;
 }
 
 export interface Chat {
@@ -240,6 +254,9 @@ export interface PaymailOutput {
   memo: Uint8Array;
   /** Unix seconds. */
   time: number;
+  deposit: boolean;
+  /** L1 height of a deposit. Unset for a deposit older than the L1 index. */
+  depositL1Height?: number;
 }
 
 /** What the inbox decode needs from the wallet and the chain. */
@@ -269,6 +286,9 @@ export async function decodeInbox(paymail: PaymailOutput[], deps: InboxDeps): Pr
   };
   const out: ChatMessage[] = [];
   for (const p of paymail) {
+    if (p.deposit) {
+      continue;
+    }
     const plain = deps.decrypt(p.address, p.memo);
     const e = plain === undefined ? undefined : decodeEnvelope(plain);
     if (e === undefined || deps.owners.get(e.recipient) !== p.address) {
@@ -295,6 +315,28 @@ export async function decodeInbox(paymail: PaymailOutput[], deps: InboxDeps): Pr
     });
   }
   return out;
+}
+
+/** The deposits in `paymail` to the names of the wallet. `names` gives the name of each owner hex. */
+export function depositsToChat(paymail: PaymailOutput[], names: ReadonlyMap<string, string>, l1Tip: number): ChatMessage[] {
+  return paymail.flatMap((p) => {
+    const to = names.get(p.address);
+    if (!p.deposit || to === undefined) {
+      return [];
+    }
+    return [
+      {
+        key: `${p.txid}:${p.vout}`,
+        peer: paymentsPeer,
+        mine: false,
+        text: '',
+        sats: p.valueSats,
+        time: p.time,
+        state: 'received',
+        payment: { to, blocks: depositBlocks(p.depositL1Height, l1Tip) },
+      },
+    ];
+  });
 }
 
 function hex(bytes: Uint8Array): string {
