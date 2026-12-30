@@ -918,6 +918,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       BinaryType.BINARY_TYPE_THUNDER => 'Thunder',
       BinaryType.BINARY_TYPE_ZSIDE => 'ZSide',
       BinaryType.BINARY_TYPE_BITNAMES => 'BitNames',
+      BinaryType.BINARY_TYPE_BITNAMES2 => 'BitNames II',
       BinaryType.BINARY_TYPE_BITASSETS => 'BitAssets',
       BinaryType.BINARY_TYPE_TRUTHCOIN => 'Truthcoin',
       BinaryType.BINARY_TYPE_PHOTON => 'Photon',

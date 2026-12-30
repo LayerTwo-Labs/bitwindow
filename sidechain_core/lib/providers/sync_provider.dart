@@ -240,6 +240,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       Thunder() => orch_pb.SidechainType.SIDECHAIN_TYPE_THUNDER,
       ZSide() => orch_pb.SidechainType.SIDECHAIN_TYPE_ZSIDE,
       BitNames() => orch_pb.SidechainType.SIDECHAIN_TYPE_BITNAMES,
+      BitNamesII() => orch_pb.SidechainType.SIDECHAIN_TYPE_BITNAMES2,
       BitAssets() => orch_pb.SidechainType.SIDECHAIN_TYPE_BITASSETS,
       Truthcoin() => orch_pb.SidechainType.SIDECHAIN_TYPE_TRUTHCOIN,
       Photon() => orch_pb.SidechainType.SIDECHAIN_TYPE_PHOTON,

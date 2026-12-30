@@ -37,20 +37,22 @@ const (
 	SidechainType_SIDECHAIN_TYPE_PHOTON      SidechainType = 6
 	SidechainType_SIDECHAIN_TYPE_COINSHIFT   SidechainType = 7
 	SidechainType_SIDECHAIN_TYPE_SIDEPOT     SidechainType = 9
+	SidechainType_SIDECHAIN_TYPE_BITNAMES2   SidechainType = 10
 )
 
 // Enum value maps for SidechainType.
 var (
 	SidechainType_name = map[int32]string{
-		0: "SIDECHAIN_TYPE_UNSPECIFIED",
-		1: "SIDECHAIN_TYPE_THUNDER",
-		2: "SIDECHAIN_TYPE_ZSIDE",
-		3: "SIDECHAIN_TYPE_BITNAMES",
-		4: "SIDECHAIN_TYPE_BITASSETS",
-		5: "SIDECHAIN_TYPE_TRUTHCOIN",
-		6: "SIDECHAIN_TYPE_PHOTON",
-		7: "SIDECHAIN_TYPE_COINSHIFT",
-		9: "SIDECHAIN_TYPE_SIDEPOT",
+		0:  "SIDECHAIN_TYPE_UNSPECIFIED",
+		1:  "SIDECHAIN_TYPE_THUNDER",
+		2:  "SIDECHAIN_TYPE_ZSIDE",
+		3:  "SIDECHAIN_TYPE_BITNAMES",
+		4:  "SIDECHAIN_TYPE_BITASSETS",
+		5:  "SIDECHAIN_TYPE_TRUTHCOIN",
+		6:  "SIDECHAIN_TYPE_PHOTON",
+		7:  "SIDECHAIN_TYPE_COINSHIFT",
+		9:  "SIDECHAIN_TYPE_SIDEPOT",
+		10: "SIDECHAIN_TYPE_BITNAMES2",
 	}
 	SidechainType_value = map[string]int32{
 		"SIDECHAIN_TYPE_UNSPECIFIED": 0,
@@ -62,6 +64,7 @@ var (
 		"SIDECHAIN_TYPE_PHOTON":      6,
 		"SIDECHAIN_TYPE_COINSHIFT":   7,
 		"SIDECHAIN_TYPE_SIDEPOT":     9,
+		"SIDECHAIN_TYPE_BITNAMES2":   10,
 	}
 )
 
@@ -117,6 +120,7 @@ const (
 	BinaryType_BINARY_TYPE_BBC         BinaryType = 15
 	BinaryType_BINARY_TYPE_SOLANA      BinaryType = 17
 	BinaryType_BINARY_TYPE_SIDEPOT     BinaryType = 18
+	BinaryType_BINARY_TYPE_BITNAMES2   BinaryType = 19
 )
 
 // Enum value maps for BinaryType.
@@ -139,6 +143,7 @@ var (
 		15: "BINARY_TYPE_BBC",
 		17: "BINARY_TYPE_SOLANA",
 		18: "BINARY_TYPE_SIDEPOT",
+		19: "BINARY_TYPE_BITNAMES2",
 	}
 	BinaryType_value = map[string]int32{
 		"BINARY_TYPE_UNSPECIFIED": 0,
@@ -158,6 +163,7 @@ var (
 		"BINARY_TYPE_BBC":         15,
 		"BINARY_TYPE_SOLANA":      17,
 		"BINARY_TYPE_SIDEPOT":     18,
+		"BINARY_TYPE_BITNAMES2":   19,
 	}
 )
 
@@ -7241,7 +7247,7 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\"2\n" +
 	"\x16SetParanoidModeRequest\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\"\x19\n" +
-	"\x17SetParanoidModeResponse*\xb2\x02\n" +
+	"\x17SetParanoidModeResponse*\xd0\x02\n" +
 	"\rSidechainType\x12\x1e\n" +
 	"\x1aSIDECHAIN_TYPE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SIDECHAIN_TYPE_THUNDER\x10\x01\x12\x18\n" +
@@ -7251,7 +7257,9 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x18SIDECHAIN_TYPE_TRUTHCOIN\x10\x05\x12\x19\n" +
 	"\x15SIDECHAIN_TYPE_PHOTON\x10\x06\x12\x1c\n" +
 	"\x18SIDECHAIN_TYPE_COINSHIFT\x10\a\x12\x1a\n" +
-	"\x16SIDECHAIN_TYPE_SIDEPOT\x10\t\"\x04\b\b\x10\b*\x17SIDECHAIN_TYPE_FREEBANK*\xfd\x03\n" +
+	"\x16SIDECHAIN_TYPE_SIDEPOT\x10\t\x12\x1c\n" +
+	"\x18SIDECHAIN_TYPE_BITNAMES2\x10\n" +
+	"\"\x04\b\b\x10\b*\x17SIDECHAIN_TYPE_FREEBANK*\x98\x04\n" +
 	"\n" +
 	"BinaryType\x12\x1b\n" +
 	"\x17BINARY_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -7271,7 +7279,8 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x12BINARY_TYPE_ZSIDED\x10\r\x12\x13\n" +
 	"\x0fBINARY_TYPE_BBC\x10\x0f\x12\x16\n" +
 	"\x12BINARY_TYPE_SOLANA\x10\x11\x12\x17\n" +
-	"\x13BINARY_TYPE_SIDEPOT\x10\x12\"\x04\b\x0e\x10\x0e\"\x04\b\x10\x10\x10*\x19BINARY_TYPE_LIQUID_SIGNET*\x14BINARY_TYPE_FREEBANK*\xbe\x01\n" +
+	"\x13BINARY_TYPE_SIDEPOT\x10\x12\x12\x19\n" +
+	"\x15BINARY_TYPE_BITNAMES2\x10\x13\"\x04\b\x0e\x10\x0e\"\x04\b\x10\x10\x10*\x19BINARY_TYPE_LIQUID_SIGNET*\x14BINARY_TYPE_FREEBANK*\xbe\x01\n" +
 	"\x12MainchainSyncPhase\x12$\n" +
 	" MAINCHAIN_SYNC_PHASE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cMAINCHAIN_SYNC_PHASE_HEADERS\x10\x01\x12\x1e\n" +

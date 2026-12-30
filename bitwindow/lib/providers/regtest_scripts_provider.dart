@@ -81,6 +81,11 @@ enum RegtestScript {
     'Propose and activate BitNames (slot 2), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
     RegtestTab.bitnames,
   ),
+  activateBitNames2(
+    'Activate BitNames II',
+    'Propose and activate BitNames II (slot 3), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
+    RegtestTab.bitnames,
+  ),
   registerTwoBitNames(
     'Register Two Names',
     'Reserve two free names, let each reservation mature, then register them with a key and a paymail fee.',
@@ -176,6 +181,12 @@ class RegtestChain {
     title: 'BitNames',
     slot: 2,
     binary: BinaryType.BINARY_TYPE_BITNAMES,
+  );
+  static const bitnames2 = RegtestChain(
+    name: 'bitnames2',
+    title: 'BitNames II',
+    slot: 3,
+    binary: BinaryType.BINARY_TYPE_BITNAMES2,
   );
   static const truthcoin = RegtestChain(
     name: 'truthcoin',
@@ -425,6 +436,8 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _activate(RegtestChain.zside);
         case RegtestScript.activateBitNames:
           await _activate(RegtestChain.bitnames);
+        case RegtestScript.activateBitNames2:
+          await _activate(RegtestChain.bitnames2);
         case RegtestScript.registerTwoBitNames:
           await _registerTwoBitNames();
         case RegtestScript.activateTruthcoin:

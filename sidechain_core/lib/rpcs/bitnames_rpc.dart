@@ -160,9 +160,10 @@ class BitnamesLive extends BitnamesRPC {
 
   late BitnamesServiceClient _client;
 
-  BitnamesLive() : super(binaryType: BinaryType.BINARY_TYPE_BITNAMES) {
+  /// [pathPrefix] picks another node of the BitNames service, such as BitNames II's `/bitnames2`.
+  BitnamesLive({super.binaryType = BinaryType.BINARY_TYPE_BITNAMES, String pathPrefix = ''}) {
     final transport = connect.Transport(
-      baseUrl: OrchestratorEndpoint.url,
+      baseUrl: OrchestratorEndpoint.url + pathPrefix,
       codec: const ProtoCodec(),
       httpClient: unaryHttpClient(),
       interceptors: [LocalAuth.interceptor()],
@@ -726,6 +727,7 @@ final bitnamesRPCMethods = [
 // Models for Bitnames RPC responses
 class BitNameData {
   final String? commitment;
+
   /// The one key of the name, which encrypts and signs ("BNsXPub…").
   final String? xpubkey;
   final int? paymailFeeSats;
@@ -842,6 +844,7 @@ class BitnameDetails {
   final String? commitment;
   final String? socketAddrV4;
   final String? socketAddrV6;
+
   /// The one key of the name, which encrypts and signs ("BNsXPub…").
   final String? xpubkey;
   final int? paymailFeeSats;
@@ -865,4 +868,9 @@ class BitnameDetails {
     xpubkey: json['xpubkey'] as String?,
     paymailFeeSats: json['paymail_fee_sats'] as int?,
   );
+}
+
+/// BitNames II's node: the BitNames service under the orchestrator's `/bitnames2` prefix.
+class Bitnames2Live extends BitnamesLive {
+  Bitnames2Live() : super(binaryType: BinaryType.BINARY_TYPE_BITNAMES2, pathPrefix: '/bitnames2');
 }

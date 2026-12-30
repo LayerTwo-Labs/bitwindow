@@ -1,5 +1,5 @@
 {
-  "version": 39,
+  "version": 40,
   "binaries": {
     "bitcoincore": {
       "type": "core",
@@ -472,6 +472,44 @@
             "windows": ""
           }
         }
+      },
+      "hashes": {}
+    },
+    "bitnames2": {
+      "type": "sidechain",
+      "slot": 3,
+      "name": "BitNames II",
+      "version": "local",
+      "description": "The redesigned BitNames: names as rows, vaults, friends, multisig and name coins",
+      "repo_url": "https://github.com/LayerTwo-Labs/plain-bitnames",
+      "port": 6003,
+      "chain_layer": 2,
+      "color": "green",
+      "health_check": {
+        "type": "tcp"
+      },
+      "dependencies": [
+        "bitcoind",
+        "enforcer"
+      ],
+      "startup_log_patterns": [],
+      "directories": {
+        "binary": {
+          "default": {
+            "linux": "bitnames_ii",
+            "macos": "bitnames_ii",
+            "windows": "bitnames_ii"
+          }
+        },
+        "flutter_frontend": {
+          "linux": "",
+          "macos": "",
+          "windows": ""
+        }
+      },
+      "download": {
+        "binary": "bitnames2",
+        "files": {}
       },
       "hashes": {}
     },

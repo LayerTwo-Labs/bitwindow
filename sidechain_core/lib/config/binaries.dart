@@ -28,6 +28,7 @@ Binary defaultBinaryFor(BinaryType type) => switch (type) {
   BinaryType.BINARY_TYPE_ZSIDE => ZSide(),
   BinaryType.BINARY_TYPE_THUNDER => Thunder(),
   BinaryType.BINARY_TYPE_BITNAMES => BitNames(),
+  BinaryType.BINARY_TYPE_BITNAMES2 => BitNamesII(),
   BinaryType.BINARY_TYPE_BITASSETS => BitAssets(),
   BinaryType.BINARY_TYPE_TRUTHCOIN => Truthcoin(),
   BinaryType.BINARY_TYPE_PHOTON => Photon(),
@@ -870,6 +871,11 @@ String? flutterFrontendDirFor(BinaryType type, OS os, String home) {
       OS.windows => path.join(home, 'AppData', 'Roaming', '10520LayertwoLabs', 'BitNames'),
       OS.linux || OS.android || OS.ios => path.join(home, '.local', 'share', 'com.layertwolabs.bitnames'),
     },
+    BinaryType.BINARY_TYPE_BITNAMES2 => switch (os) {
+      OS.macos => path.join(home, 'Library', 'Application Support', 'com.layertwolabs.bitnames2'),
+      OS.windows => path.join(home, 'AppData', 'Roaming', '10520LayertwoLabs', 'BitNamesII'),
+      OS.linux || OS.android || OS.ios => path.join(home, '.local', 'share', 'com.layertwolabs.bitnames2'),
+    },
     BinaryType.BINARY_TYPE_BITASSETS => switch (os) {
       OS.macos => path.join(home, 'Library', 'Application Support', 'com.layertwolabs.bitassets'),
       OS.windows => path.join(home, 'AppData', 'Roaming', '10520LayertwoLabs', 'BitAssets'),
@@ -935,6 +941,7 @@ extension BinaryPaths on Binary {
       BinaryType.BINARY_TYPE_BITWINDOWD => filePath([datadir(), sharedLogFileName]),
       BinaryType.BINARY_TYPE_THUNDER ||
       BinaryType.BINARY_TYPE_BITNAMES ||
+      BinaryType.BINARY_TYPE_BITNAMES2 ||
       BinaryType.BINARY_TYPE_BITASSETS ||
       BinaryType.BINARY_TYPE_ZSIDE ||
       BinaryType.BINARY_TYPE_TRUTHCOIN ||
@@ -1084,6 +1091,7 @@ extension BinaryPaths on Binary {
 
       case BinaryType.BINARY_TYPE_THUNDER:
       case BinaryType.BINARY_TYPE_BITNAMES:
+      case BinaryType.BINARY_TYPE_BITNAMES2:
       case BinaryType.BINARY_TYPE_BITASSETS:
       case BinaryType.BINARY_TYPE_ZSIDE:
       case BinaryType.BINARY_TYPE_TRUTHCOIN:
@@ -1135,6 +1143,7 @@ extension BinaryPaths on Binary {
       case BinaryType.BINARY_TYPE_ENFORCER:
       case BinaryType.BINARY_TYPE_THUNDER:
       case BinaryType.BINARY_TYPE_BITNAMES:
+      case BinaryType.BINARY_TYPE_BITNAMES2:
       case BinaryType.BINARY_TYPE_BITASSETS:
       case BinaryType.BINARY_TYPE_ZSIDE:
       case BinaryType.BINARY_TYPE_TRUTHCOIN:
@@ -1770,6 +1779,7 @@ BinaryType _binaryTypeFromJsonKey(String key) {
     'zsided' => BinaryType.BINARY_TYPE_ZSIDED,
     'thunder' => BinaryType.BINARY_TYPE_THUNDER,
     'bitnames' => BinaryType.BINARY_TYPE_BITNAMES,
+    'bitnames2' => BinaryType.BINARY_TYPE_BITNAMES2,
     'bitassets' => BinaryType.BINARY_TYPE_BITASSETS,
     'truthcoin' => BinaryType.BINARY_TYPE_TRUTHCOIN,
     'photon' => BinaryType.BINARY_TYPE_PHOTON,
@@ -1791,6 +1801,7 @@ String binaryTypeToJsonKey(BinaryType type) {
     BinaryType.BINARY_TYPE_ZSIDED => 'zsided',
     BinaryType.BINARY_TYPE_THUNDER => 'thunder',
     BinaryType.BINARY_TYPE_BITNAMES => 'bitnames',
+    BinaryType.BINARY_TYPE_BITNAMES2 => 'bitnames2',
     BinaryType.BINARY_TYPE_BITASSETS => 'bitassets',
     BinaryType.BINARY_TYPE_TRUTHCOIN => 'truthcoin',
     BinaryType.BINARY_TYPE_PHOTON => 'photon',
@@ -1910,6 +1921,16 @@ Binary binaryFromJson(String key, Map<String, dynamic> json) {
       chainLayer: chainLayer,
     ),
     BinaryType.BINARY_TYPE_BITNAMES => BitNames(
+      name: name,
+      version: version,
+      description: description,
+      repoUrl: repoUrl,
+      directories: directories,
+      metadata: metadata,
+      port: port,
+      chainLayer: chainLayer,
+    ),
+    BinaryType.BINARY_TYPE_BITNAMES2 => BitNamesII(
       name: name,
       version: version,
       description: description,

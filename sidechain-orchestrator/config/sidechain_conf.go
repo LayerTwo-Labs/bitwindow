@@ -686,6 +686,17 @@ var KnownSidechainSpecs = map[string]SidechainConfSpec{
 		PrivateRPCKey:  "private-rpc-addr",
 		DirKey:         "bitnames",
 	},
+	"bitnames2": {
+		EnforcerArg:    "mainchain-grpc-url",
+		Name:           "BitNames II",
+		ConfigFilename: "bitnames2.conf",
+		BasePort:       6003,
+		CliArgKeys:     []string{"net-addr", "zmq-addr"},
+		PortStyle:      "zmq",
+		RPCKey:         "rpc-addr",
+		PrivateRPCKey:  "private-rpc-addr",
+		DirKey:         "bitnames2",
+	},
 	"zside": {
 		EnforcerArg:    "mainchain-grpc-url",
 		Name:           "ZSide",

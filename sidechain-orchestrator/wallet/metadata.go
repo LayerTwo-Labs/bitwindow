@@ -630,6 +630,8 @@ func binaryDisplayName(binary orchestratorpb.BinaryType) string {
 		return "ZSide"
 	case orchestratorpb.BinaryType_BINARY_TYPE_BITNAMES:
 		return "BitNames"
+	case orchestratorpb.BinaryType_BINARY_TYPE_BITNAMES2:
+		return "BitNames II"
 	case orchestratorpb.BinaryType_BINARY_TYPE_BITASSETS:
 		return "BitAssets"
 	case orchestratorpb.BinaryType_BINARY_TYPE_TRUTHCOIN:

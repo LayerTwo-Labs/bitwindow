@@ -468,6 +468,7 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
   // now register all sidedchains
   put<BitAssetsRPC>(() => BitAssetsLive());
   put<BitnamesRPC>(() => BitnamesLive());
+  put<Bitnames2Live>(() => Bitnames2Live());
   put<ThunderRPC>(() => ThunderLive());
   put<ZSideRPC>(() => ZSideLive());
   put<CoinShiftRPC>(() => CoinShiftLive());
@@ -510,6 +511,7 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
         connections: [
           bitwindow,
           GetIt.I.get<BitnamesRPC>(),
+          GetIt.I.get<Bitnames2Live>(),
           GetIt.I.get<BitAssetsRPC>(),
           GetIt.I.get<ThunderRPC>(),
           GetIt.I.get<ZSideRPC>(),
