@@ -171,13 +171,13 @@ test('a passkey wallet receives, sends, deposits, transfers, withdraws, reopens 
     }
     const before = await signCount(passkey);
     await page.goto('/chain?name=thunder');
-    await page.getByRole('main').getByRole('button', { name: 'Move', exact: true }).click();
-    const move = page.getByRole('region', { name: 'Move' });
+    await page.getByRole('main').getByRole('button', { name: 'Peg', exact: true }).click();
+    const move = page.getByRole('region', { name: 'Peg' });
     await move.getByRole('button', { name: 'Change Direction' }).click();
     await move.getByLabel('Amount').fill('0.004');
     await move.getByRole('button', { name: /^To Address/ }).click();
     await expect(move.getByLabel('To Address')).toHaveValue(/^s9_\w+_[0-9a-f]{6}$/);
-    await move.getByRole('button', { name: 'Move', exact: true }).click();
+    await move.getByRole('button', { name: 'Peg', exact: true }).click();
     await expect(page.getByText(/is on the way to/)).toBeVisible({ timeout: 30_000 });
     expect(await signCount(passkey)).toBe(before + 1);
     await mineL1();
@@ -224,12 +224,12 @@ test('a passkey wallet receives, sends, deposits, transfers, withdraws, reopens 
   await test.step('withdraw from Thunder with a passkey prompt', async () => {
     const before = await signCount(passkey);
     await page.goto('/chain?name=thunder');
-    await page.getByRole('main').getByRole('button', { name: 'Move', exact: true }).click();
-    const move = page.getByRole('region', { name: 'Move' });
+    await page.getByRole('main').getByRole('button', { name: 'Peg', exact: true }).click();
+    const move = page.getByRole('region', { name: 'Peg' });
     await move.getByLabel('Amount').fill('0.001');
     await move.getByRole('button', { name: /^To Address/ }).click();
     await expect(move.getByLabel('To Address')).toHaveValue(/^(bcrt1|tb1)/);
-    await move.getByRole('button', { name: 'Move', exact: true }).click();
+    await move.getByRole('button', { name: 'Peg', exact: true }).click();
     await expect(page.getByText('TXID')).toBeVisible({ timeout: 30_000 });
     expect(await signCount(passkey)).toBe(before + 1);
   });

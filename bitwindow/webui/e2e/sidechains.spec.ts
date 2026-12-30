@@ -87,12 +87,12 @@ for (const chain of chains) {
     await openSidechains(page);
     const sidechain = await openSidechain(page, chain.slot, chain.title);
     await sidechain.getByRole('button', { name: 'Deposit', exact: true }).click();
-    const move = page.getByRole('region', { name: 'Move' });
+    const move = page.getByRole('region', { name: 'Peg' });
     await move.getByLabel('Amount').fill('0.01');
     await expect(move.getByRole('button', { name: 'Edit Mainchain Fee' })).toBeVisible();
     await move.getByRole('button', { name: /^To Address/ }).click();
     await expect(move.getByLabel('To Address')).toHaveValue(new RegExp(`^s${chain.slot}_\\w+_[0-9a-f]{6}$`));
-    await move.getByRole('button', { name: 'Move', exact: true }).click();
+    await move.getByRole('button', { name: 'Peg', exact: true }).click();
     await expect(page.getByText(/is on the way to/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('TXID')).toBeVisible();
     await noOverflow(page);
@@ -113,14 +113,14 @@ for (const chain of chains) {
       expect(balance, 'the deposit of the test before is in the balance').toBeGreaterThan(before);
     }
 
-    await page.getByRole('button', { name: 'Move', exact: true }).click();
-    const move = page.getByRole('region', { name: 'Move' });
+    await page.getByRole('button', { name: 'Peg', exact: true }).click();
+    const move = page.getByRole('region', { name: 'Peg' });
     await expect(move.getByText('You cannot cancel a slow withdrawal.')).toBeVisible();
     await expect(move.getByRole('button', { name: /^To Address/ })).toBeVisible();
     for (let i = 0; ; i++) {
       balance = await chainBalance(page);
       await move.getByLabel('Amount').fill('0.002');
-      await move.getByRole('button', { name: 'Move', exact: true }).click();
+      await move.getByRole('button', { name: 'Peg', exact: true }).click();
       const sent = page.getByText(/is on the way to/);
       const immature = move.getByRole('alert').filter({ hasText: /not enough funds/i });
       await expect(sent.or(immature)).toBeVisible({ timeout: 30_000 });
