@@ -72,7 +72,7 @@ if [[ "$home" != "$HOME" ]]; then
         Darwin*) sidechain_dirs=(Thunder "Big Block Covenant") ;;
         *)       sidechain_dirs=(thunder ../../.bbc) ;;
     esac
-    sidechain_dirs+=(plain_bitnames plain_bitassets truthcoin_dc photon coinshift thunder-orchard sidepot)
+    sidechain_dirs+=(plain_bitnames bitnames_ii plain_bitassets truthcoin_dc photon coinshift thunder-orchard sidepot)
     for dir in "${sidechain_dirs[@]}"; do external_state+=("$app_support/$dir"); done
 fi
 

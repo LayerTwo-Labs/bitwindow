@@ -33,8 +33,8 @@ class ChatPage extends StatelessWidget {
             return Center(
               child: SailCard(
                 width: 520,
-                title: 'BitNames Required',
-                subtitle: 'Chat requires BitNames sidechain to be running',
+                title: 'BitNames II Required',
+                subtitle: 'Chat requires the BitNames II sidechain to be running',
                 child: Padding(
                   padding: const EdgeInsets.all(SailStyleValues.padding20),
                   child: SizedBox(
@@ -51,14 +51,14 @@ class ChatPage extends StatelessWidget {
                         ),
                         const SizedBox(height: SailStyleValues.padding16),
                         SailText.primary15(
-                          'BitNames sidechain is not connected',
+                          'BitNames II sidechain is not connected',
                           bold: true,
                         ),
                         const SizedBox(height: SailStyleValues.padding08),
                         SailText.secondary13(
                           'To use the Chat feature, you need to:\n'
                           '1. Go to the Sidechains tab\n'
-                          '2. Download and start BitNames\n'
+                          '2. Download and start BitNames II\n'
                           '3. Register at least one BitName identity',
                           textAlign: phone ? TextAlign.start : TextAlign.center,
                         ),
@@ -113,7 +113,7 @@ class ChatPage extends StatelessWidget {
                       SizedBox(width: phone ? SailStyleValues.padding08 : SailStyleValues.padding12),
                       if (model.hasSufficientBalance)
                         SailTooltip(
-                          message: 'Registering a BitName costs sats on the BitNames sidechain',
+                          message: 'Registering a BitName costs sats on the BitNames II sidechain',
                           child: SailButton(
                             label: 'Register BitName',
                             variant: ButtonVariant.secondary,
@@ -124,11 +124,11 @@ class ChatPage extends StatelessWidget {
                         )
                       else if (GetIt.I.get<BitcoinConfProvider>().networkSupportsSidechains)
                         SailTooltip(
-                          message: 'You need BitNames sidechain balance to register a BitName',
+                          message: 'You need BitNames II sidechain balance to register a BitName',
                           child: SailButton(
-                            label: 'Deposit to BitNames',
+                            label: 'Deposit to BitNames II',
                             variant: ButtonVariant.primary,
-                            onPressed: () async => showDepositModal(context, BitNames().slot, 'BitNames'),
+                            onPressed: () async => showDepositModal(context, BitNamesII().slot, 'BitNames II'),
                           ),
                         ),
                       if (!phone) ...[
@@ -749,7 +749,7 @@ class _RegisterBitNameDialogState extends State<_RegisterBitNameDialog> {
             ),
             const SizedBox(height: SailStyleValues.padding08),
             SailText.secondary12(
-              'This will reserve and register the name on the BitNames sidechain.',
+              'This will reserve and register the name on the BitNames II sidechain.',
               color: theme.colors.textTertiary,
             ),
             const SizedBox(height: SailStyleValues.padding16),

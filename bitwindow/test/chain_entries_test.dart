@@ -44,13 +44,13 @@ void main() {
     binaries.failed[BinaryType.BINARY_TYPE_TRUTHCOIN] = 'port 6000 in use';
 
     final model = ChainEntriesViewModel();
-    final entries = {for (final entry in model.entries(open: module('BitNames'))) entry.module.appName: entry};
+    final entries = {for (final entry in model.entries(open: module('BitNames II'))) entry.module.appName: entry};
 
-    expect(entries.keys, unorderedEquals(['Thunder', 'Truthcoin', 'BitNames']));
+    expect(entries.keys, unorderedEquals(['Thunder', 'Truthcoin', 'BitNames II']));
     expect(entries['Thunder']!.state, ChainEntryState.running);
     expect(entries['Truthcoin']!.state, ChainEntryState.problem);
     expect(entries['Truthcoin']!.problem, 'port 6000 in use');
-    expect(entries['BitNames']!.state, ChainEntryState.stopped);
+    expect(entries['BitNames II']!.state, ChainEntryState.stopped);
     model.dispose();
   });
 

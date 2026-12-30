@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
-import 'package:bitnames/bitnames_module.dart';
+import 'package:bitnames/bitnames2_module.dart';
 import 'package:bitwindow/pages/chain_pages.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
@@ -482,12 +482,12 @@ void main() {
       final state = tester.state(find.byType(SidechainWindowApp));
 
       await tester.pumpWidget(
-        SidechainWindowApp(arguments: const {'chain': 'bitnames'}, log: GetIt.I.get<Logger>(), router: router),
+        SidechainWindowApp(arguments: const {'chain': 'bitnames2'}, log: GetIt.I.get<Logger>(), router: router),
       );
       await settle(tester);
 
       expect(tester.state(find.byType(SidechainWindowApp)), same(state));
-      expect(GetIt.I.get<SidechainModule>(), isA<BitnamesModule>());
+      expect(GetIt.I.get<SidechainModule>(), isA<Bitnames2Module>());
     });
 
     testWidgets('a chain window opens at the tab that its arguments name', (tester) async {

@@ -305,7 +305,7 @@ class DrivechainTools extends StatelessWidget {
           tool(
             'Fast Withdrawal',
             SailSVGAsset.zap,
-            subtitle: 'From Thunder or BitNames',
+            subtitle: 'From Thunder or BitNames II',
             servesFast
                 ? () => showMove(
                     context,

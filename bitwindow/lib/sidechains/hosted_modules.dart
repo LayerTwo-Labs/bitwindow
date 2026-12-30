@@ -1,7 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
 import 'package:bitnames/bitnames2_module.dart';
-import 'package:bitnames/bitnames_module.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_module.dart';
 import 'package:coinshift/coinshift_module.dart';
@@ -12,10 +11,9 @@ import 'package:thunder/thunder_module.dart';
 import 'package:truthcoin/truthcoin_module.dart';
 import 'package:zside/zside_module.dart';
 
-/// The sidechains that BitWindow shows, each in a window of its own.
+/// The sidechains that BitWindow shows, each in a window of its own. BitNames II stands in for BitNames.
 final List<SidechainModule> hostedModules = [
   ThunderModule(),
-  BitnamesModule(),
   Bitnames2Module(),
   BitAssetsModule(),
   TruthcoinModule(),
