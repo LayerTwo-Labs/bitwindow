@@ -35,7 +35,14 @@ final ValueNotifier<int?> selectedSidechainSlot = ValueNotifier<int?>(null);
 final ValueNotifier<int> sidechainSubtab = ValueNotifier<int>(0);
 
 /// The subtabs of the Sidechains tab, in order.
-const List<String> sidechainSubtabs = ['Make Deposits', 'See Withdrawals', 'Activity', 'Fast Withdrawal', 'Starters'];
+const List<String> sidechainSubtabs = [
+  'Make Deposits',
+  'See Withdrawals',
+  'Activity',
+  'Fast Withdrawal',
+  'Wallet Starters',
+  'Settings',
+];
 
 /// Shows the Sidechains tab of the main window, at the chain and the bundle of [request].
 Future<void> showSidechainsTab([DrivechainRequest? request]) async {
@@ -276,7 +283,7 @@ class SidechainsBody extends ViewModelWidget<SidechainsViewModel> {
   }
 }
 
-/// The subtabs; the two about one slot start with its header.
+/// The chain's band and the subtabs under it.
 class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
   const _SelectedSidechainPane();
 
@@ -294,17 +301,10 @@ class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
           ),
         );
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SidechainHeader(slot: slot),
-          const SailSpacing(SailStyleValues.padding08),
-          Expanded(child: body(slot, title)),
-        ],
-      );
+      return body(slot, title);
     }
 
-    return ValueListenableBuilder<int>(
+    final tabs = ValueListenableBuilder<int>(
       valueListenable: sidechainSubtab,
       builder: (context, index, _) => InlineTabBar(
         key: const ValueKey('sidechain_subtabs'),
@@ -339,11 +339,116 @@ class _SelectedSidechainPane extends ViewModelWidget<SidechainsViewModel> {
           TabItem(label: sidechainSubtabs[2], child: const SidechainActivityTab()),
           TabItem(label: sidechainSubtabs[3], child: const FastWithdrawalTab()),
           TabItem(label: sidechainSubtabs[4], child: const StartersTab()),
+          TabItem(
+            label: sidechainSubtabs[5],
+            child: ofSlot(
+              (slot, title) => SidechainSettingsTab(
+                key: ValueKey('settings_$slot'),
+                info: viewModel.sidechains[slot]!.info,
+                binary: viewModel.sidechainForSlot(slot),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SidechainTitleBar(slot: slot),
+        Expanded(child: tabs),
+      ],
+    );
+  }
+}
+
+/// A band in the selected chain's colour over the subtabs, at least as tall as the tab row, with its header.
+class _SidechainTitleBar extends StatelessWidget {
+  final int? slot;
+
+  const _SidechainTitleBar({required this.slot});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.sailTheme;
+    final shade = slot == null ? null : slotShade(theme, slot!);
+    final style = DefaultTextStyle.of(context).style.merge(SailStyleValues.thirteen);
+    final height = (style.fontSize ?? 13) * MediaQuery.textScalerOf(context).scale(1) * 1.3 + 9;
+    return Container(
+      key: const ValueKey('sidechain_title_bar'),
+      constraints: BoxConstraints(minHeight: height.ceilToDouble()),
+      margin: const EdgeInsets.only(bottom: SailStyleValues.padding04),
+      padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: shade ?? theme.colors.backgroundSecondary,
+        border: Border.all(color: theme.colors.border),
+      ),
+      child: slot == null ? null : SidechainHeader(slot: slot!),
+    );
+  }
+}
+
+/// The settings of one sidechain: its declared details, where its binary sits and where it downloads from.
+class SidechainSettingsTab extends StatelessWidget {
+  final ListSidechainsResponse_Sidechain info;
+  final Sidechain? binary;
+
+  const SidechainSettingsTab({super.key, required this.info, required this.binary});
+
+  @override
+  Widget build(BuildContext context) {
+    final path = binary?.metadata.binaryPath?.path;
+    final url = binary == null ? null : sidechainDownloadUrl(binary!);
+    return SingleChildScrollView(
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: SailDetailGroup(
+            children: [
+              ...sidechainDetailLines(info),
+              _copyLine('Binary', path ?? 'Not downloaded', copy: path != null, wrap: true),
+              _copyLine('Download URL', url ?? 'None for this platform', copy: url != null, wrap: true),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
+
+/// Where [binary] downloads from on this network and platform. Null when it has no download here.
+String? sidechainDownloadUrl(Sidechain binary) {
+  final network = GetIt.I.isRegistered<BitcoinConfProvider>() ? GetIt.I.get<BitcoinConfProvider>().network : null;
+  final config = binary.metadata.downloadConfig;
+  final base = config.baseUrl(network);
+  final files = network == null ? config.files.values.firstOrNull : config.files[network];
+  final file = files?[OS.current] ?? '';
+  if (base.isEmpty || file.isEmpty) {
+    return null;
+  }
+  return base.endsWith('/') ? '$base$file' : base;
+}
+
+/// A detail line whose monospace value has a copy button. A long [wrap] value takes more lines.
+Widget _copyLine(String label, String value, {bool copy = true, bool wrap = false}) => SailDetailLine.child(
+  label: label,
+  trailing: copy ? CopyButton(text: value) : null,
+  child: SelectionArea(
+    child: SailText.primary13(value, monospace: true, textAlign: TextAlign.end, maxLines: wrap ? 4 : 1),
+  ),
+);
+
+/// The fields of a sidechain as its proposal declared them.
+List<Widget> sidechainDetailLines(ListSidechainsResponse_Sidechain info) => [
+  SailDetailLine(label: 'Number', value: '${info.slot}'),
+  SailDetailLine(label: 'Title', value: info.title),
+  SailDetailLine(label: 'Description', value: info.description, wrap: true),
+  SailDetailLine(label: 'Version', value: '${info.nversion}'),
+  _copyLine('Hash ID 1', info.hashid1),
+  _copyLine('Hash ID 2', info.hashid2),
+];
 
 /// One line about the selected slot: its name, node state and balance.
 class SidechainHeader extends ViewModelWidget<SidechainsViewModel> {
@@ -751,30 +856,13 @@ class SidechainDetailsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget hash(String label, String value) => SailDetailLine.child(
-      label: label,
-      trailing: CopyButton(text: value),
-      child: SelectionArea(
-        child: SailText.primary13(value, monospace: true, textAlign: TextAlign.end, maxLines: 1),
-      ),
-    );
-
     return SailDialogFrame(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: SailCard(
           title: 'Sidechain Details',
           withCloseButton: true,
-          child: SailDetailGroup(
-            children: [
-              SailDetailLine(label: 'Number', value: '${info.slot}'),
-              SailDetailLine(label: 'Title', value: info.title),
-              SailDetailLine(label: 'Description', value: info.description, wrap: true),
-              SailDetailLine(label: 'Version', value: '${info.nversion}'),
-              hash('Hash ID 1', info.hashid1),
-              hash('Hash ID 2', info.hashid2),
-            ],
-          ),
+          child: SailDetailGroup(children: sidechainDetailLines(info)),
         ),
       ),
     );

@@ -607,15 +607,22 @@ void main() {
     });
   });
 
-  test('the tab has five subtabs, and no Overview, Withdrawal explorer or BMM', () {
-    expect(sidechainSubtabs, ['Make Deposits', 'See Withdrawals', 'Activity', 'Fast Withdrawal', 'Starters']);
+  test('the tab has six subtabs, and no Overview, Withdrawal explorer or BMM', () {
+    expect(sidechainSubtabs, [
+      'Make Deposits',
+      'See Withdrawals',
+      'Activity',
+      'Fast Withdrawal',
+      'Wallet Starters',
+      'Settings',
+    ]);
   });
 
   testWidgets('the subtabs show in order over the selected slot', (tester) async {
     setUpChain(_thunder());
     await pumpPage(tester);
 
-    final labels = ['Make Deposits', 'See Withdrawals', 'Activity', 'Fast Withdrawal', 'Starters'];
+    final labels = ['Make Deposits', 'See Withdrawals', 'Activity', 'Fast Withdrawal', 'Wallet Starters', 'Settings'];
     final tabs = [for (final label in labels) tester.getTopLeft(find.text(label).first).dx];
     expect([...tabs]..sort(), tabs);
     for (final gone in ['Overview', 'Withdrawal explorer', 'BMM']) {
@@ -623,19 +630,76 @@ void main() {
     }
   });
 
-  testWidgets('the header starts at the left of the pane, and only the subtabs of one slot show it', (tester) async {
+  testWidgets('the header sits at the left of the band on every subtab', (tester) async {
     setUpChain(_thunder());
     GetIt.I.registerSingleton<AccountsProvider>(AccountsProvider.fixed(accounts: const []));
     await pumpPage(tester);
 
-    final pane = tester.getRect(find.byKey(const ValueKey('sidechain_subtabs')));
-    expect(tester.getTopLeft(header('9: Thunder')).dx, lessThan(pane.left + 12));
-    for (final label in ['Activity', 'Fast Withdrawal', 'Starters']) {
+    final band = find.byKey(const ValueKey('sidechain_title_bar'));
+    for (final label in sidechainSubtabs) {
       await openSubtab(tester, label);
-      expect(find.byType(SidechainHeader), findsNothing, reason: label);
+      expect(
+        find.descendant(of: band, matching: find.byType(SidechainHeader)),
+        findsOneWidget,
+        reason: label,
+      );
+      expect(find.byType(SidechainHeader), findsOneWidget, reason: label);
+      expect(tester.getTopLeft(header('9: Thunder')).dx, lessThan(tester.getRect(band).left + 12), reason: label);
       expect(tester.takeException(), isNull, reason: label);
     }
-    expect(find.text('Starters'), findsWidgets);
+    expect(find.text('Wallet Starters'), findsWidgets);
+  });
+
+  testWidgets('a band in the chain colour, as tall as the tab row, sits over the subtabs', (tester) async {
+    setUpChain(_thunder());
+    await pumpPage(tester);
+
+    final bar = find.byKey(const ValueKey('sidechain_title_bar'));
+    final rect = tester.getRect(bar);
+    final pane = tester.getRect(find.byKey(const ValueKey('sidechain_subtabs')));
+    final tab = tester.getRect(
+      find.ancestor(of: find.text('Make Deposits'), matching: find.byType(GestureDetector)).first,
+    );
+    expect(rect.bottom, lessThanOrEqualTo(pane.top));
+    expect(rect.left, pane.left);
+    expect(rect.right, pane.right);
+    expect((rect.height - tab.height).abs(), lessThanOrEqualTo(3), reason: 'bar ${rect.height}, tab ${tab.height}');
+    final color = (tester.widget<Container>(bar).decoration! as BoxDecoration).color;
+    expect(color, classicMenuBar(Thunder().windowColor!));
+  });
+
+  Finder inSettings(Finder finder) => find.descendant(of: find.byType(SidechainSettingsTab), matching: finder);
+
+  testWidgets('Settings lists the chain details, its binary on disk and its download URL', (tester) async {
+    setUpChain(_thunder());
+    await pumpPage(tester);
+    await openSubtab(tester, 'Settings');
+
+    final url = sidechainDownloadUrl(_thunder());
+    expect(url, startsWith('https://'));
+    for (final (label, value) in [
+      ('Number', '9'),
+      ('Title', 'Thunder'),
+      ('Description', 'Fast payments'),
+      ('Version', '1'),
+      ('Hash ID 1', 'aa11'),
+      ('Hash ID 2', 'bb22'),
+      ('Binary', '/tmp/thunder'),
+      ('Download URL', url!),
+    ]) {
+      expect(inSettings(find.text(label)), findsOneWidget, reason: label);
+      expect(inSettings(find.text(value)), findsOneWidget, reason: label);
+    }
+    expect(inSettings(find.byType(CopyButton)), findsNWidgets(4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Settings says when the binary is not downloaded', (tester) async {
+    setUpChain(_thunder(downloaded: false));
+    await pumpPage(tester);
+    await openSubtab(tester, 'Settings');
+
+    expect(inSettings(find.text('Not downloaded')), findsOneWidget);
   });
 
   testWidgets('before the slots are read the pane says so', (tester) async {
