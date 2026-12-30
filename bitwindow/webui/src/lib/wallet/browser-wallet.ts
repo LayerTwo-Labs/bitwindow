@@ -35,6 +35,8 @@ import {
   type ClaimStore,
   type CoinOrigin,
   type CoinshiftWallet,
+  type DepositChain,
+  type DepositOutput,
   InsufficientFunds,
   type L1Data,
   type L1Fee,
@@ -353,7 +355,7 @@ export class BrowserWallet implements BrowserWalletApi {
   private used = new Set<string>();
   /** Raw L1 transactions by display txid. A txid names one transaction, so entries never go stale. */
   private readonly rawTxs = new Map<string, Uint8Array>();
-  /** The L1 height of each Thunder deposit by display txid, null for one older than the activity window. */
+  /** The L1 height of each Truthcoin deposit by display txid, null for one older than the activity window. */
   private readonly depositHeights = new Map<string, number | null>();
   private pending: LocalSend[] = [];
   /** The least change of each Truthcoin spend of the wallet by txid hex, null for a spend that is no trade. */
@@ -1319,22 +1321,24 @@ export class BrowserWallet implements BrowserWalletApi {
     return { coins, keys };
   }
 
-  /** Whether Thunder lets the next block spend a Thunder output. Reads the heights of new deposits from the drivechain activity. */
+  /** Whether Thunder lets the next block spend a Thunder output. */
   private async thunderMature(): Promise<(u: Utxo) => boolean> {
-    await this.loadDepositHeights((this.chains.get(Chain.THUNDER)?.utxos ?? []).map(depositTxid));
-    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder'), depositHeights: this.depositHeights };
+    const heights = { l1Tip: this.tipHeight('l1'), thunderTip: this.tipHeight('thunder') };
     return (u) => thunderOutputMature(u, heights);
   }
 
   /** Whether BitNames lets the next block spend a BitNames output. */
   private async bitnamesMature(): Promise<(u: Utxo) => boolean> {
-    await this.loadDepositHeights((this.chains.get(Chain.BITNAMES)?.utxos ?? []).map(bitnamesDepositTxid));
-    const heights = {
-      l1Tip: this.tipHeight('l1'),
-      bitnamesTip: this.chains.get(Chain.BITNAMES)?.tip?.height ?? 0,
-      depositHeights: this.depositHeights,
-    };
+    const heights = { l1Tip: this.tipHeight('l1'), bitnamesTip: this.chains.get(Chain.BITNAMES)?.tip?.height ?? 0 };
     return (u) => bitnamesOutputMature(u, heights);
+  }
+
+  depositOutputs(chain: DepositChain): DepositOutput[] {
+    const c = chain === 'thunder' ? Chain.THUNDER : Chain.BITNAMES;
+    return this.spendable(c).flatMap((u) => {
+      const txid = c === Chain.THUNDER ? depositTxid(u) : bitnamesDepositTxid(u);
+      return txid === undefined ? [] : [{ txid, valueSats: u.valueSats, spendableL1Height: u.spendableL1Height }];
+    });
   }
 
   /** Reads the L1 heights of new deposits from the drivechain activity. */

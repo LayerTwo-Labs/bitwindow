@@ -9,8 +9,6 @@ export const coinbaseMaturity = 50;
 export interface MaturityHeights {
   l1Tip: number;
   thunderTip: number;
-  /** The L1 block height of each deposit, by display txid. Null for a deposit older than the read window. */
-  depositHeights: ReadonlyMap<string, number | null>;
 }
 
 /** The display txid of the L1 deposit of utxo, or undefined for an output that is not a deposit. */
@@ -30,36 +28,31 @@ function outpointDepositTxid(outpoint: ThunderOutPoint | undefined): string | un
 
 /** True when Thunder lets the next block spend utxo. */
 export function thunderOutputMature(utxo: Utxo, h: MaturityHeights): boolean {
-  return outpointMature(utxo.thunderOutpoint, utxo.height, h.thunderTip, h);
+  return outpointMature(utxo.thunderOutpoint, utxo, h.thunderTip, h.l1Tip);
 }
 
 /** True when BitNames lets the next block spend utxo. */
 export function bitnamesOutputMature(utxo: Utxo, h: BitNamesMaturityHeights): boolean {
-  return outpointMature(utxo.bitnamesOutpoint, utxo.height, h.bitnamesTip, h);
+  return outpointMature(utxo.bitnamesOutpoint, utxo, h.bitnamesTip, h.l1Tip);
 }
 
 export interface BitNamesMaturityHeights {
   l1Tip: number;
   bitnamesTip: number;
-  /** The L1 block height of each deposit, by display txid. Null for a deposit older than the read window. */
-  depositHeights: ReadonlyMap<string, number | null>;
 }
 
-function outpointMature(
-  outpoint: ThunderOutPoint | undefined,
-  height: number | undefined,
-  sideTip: number,
-  h: { l1Tip: number; depositHeights: ReadonlyMap<string, number | null> },
-): boolean {
-  const kind = outpoint?.kind;
-  switch (kind?.case) {
+function outpointMature(outpoint: ThunderOutPoint | undefined, utxo: Utxo, sideTip: number, l1Tip: number): boolean {
+  switch (outpoint?.kind.case) {
     case 'coinbase':
-      return height !== undefined && sideTip + 1 - height >= coinbaseMaturity;
-    case 'deposit': {
-      const depositHeight = h.depositHeights.get(toHex(kind.value.txid.slice().reverse()));
-      return depositHeight === null || (depositHeight !== undefined && h.l1Tip - depositHeight >= depositMaturity);
-    }
+      return utxo.height !== undefined && sideTip + 1 - utxo.height >= coinbaseMaturity;
+    case 'deposit':
+      return depositSpendable(utxo.spendableL1Height, l1Tip);
     default:
       return true;
   }
+}
+
+/** True when the sidechain lets the next block spend a deposit. A deposit with no known L1 block is older than the server index. */
+export function depositSpendable(spendableL1Height: number | undefined, l1Tip: number): boolean {
+  return spendableL1Height === undefined || l1Tip >= spendableL1Height;
 }
