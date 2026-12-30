@@ -10,13 +10,15 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/app-router', () => ({ useAppRouter: () => ({ push }) }));
 vi.mock('@/lib/queries', () => ({ useWallets: () => ({ data: { wallets: [{ id: 'w' }] } }) }));
 vi.mock('@/lib/unit', () => ({ useMoney: () => ({ coin: (sats: bigint) => `${sats} sats` }) }));
-vi.mock('@/lib/wallet-hooks', () => ({
-  useWalletBalance: (chain: string) => ({ data: balances.get(chain), error: null }),
-}));
+vi.mock('@/lib/chain-balances', async () => {
+  const { addBalances } = await import('@/lib/balance');
+  return { useChainBalances: () => ({ all: balances.size > 0 ? addBalances([...balances.values()]) : null }) };
+});
 
 describe('AllChainsCard', () => {
   afterEach(() => {
     cleanup();
+    balances.clear();
     push.mockClear();
   });
 

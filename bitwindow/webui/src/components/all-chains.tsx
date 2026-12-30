@@ -2,25 +2,23 @@
 
 import { Icon } from '@/components/modern/icon';
 import { useAppRouter } from '@/lib/app-router';
-import { addBalances, balanceNotes, totalSats } from '@/lib/balance';
+import { balanceNotes, totalSats } from '@/lib/balance';
+import { useChainBalances } from '@/lib/chain-balances';
 import { useOpenChainPicker } from '@/lib/chain-picker';
 import { drivechainPath } from '@/lib/nav';
 import { useWallets } from '@/lib/queries';
 import { useMoney } from '@/lib/unit';
-import { useWalletBalance } from '@/lib/wallet-hooks';
 
-/** The total of the wallet on L1 and Thunder. A tap opens the chain picker on a phone, else Drivechain. Nothing while the node has no wallet. */
+/** The total of the wallet on every chain, the same sum as the chain picker. A tap opens the chain picker on a phone, else Drivechain. Nothing while the node has no wallet. */
 export function AllChainsCard() {
   const router = useAppRouter();
   const openPicker = useOpenChainPicker();
   const { coin } = useMoney();
   const wallets = useWallets();
-  const l1 = useWalletBalance('l1');
-  const thunder = useWalletBalance('thunder');
+  const { all } = useChainBalances();
   if (wallets.data !== undefined && wallets.data.wallets.length === 0) {
     return null;
   }
-  const all = l1.data && (thunder.data || thunder.error) ? addBalances([l1.data, ...(thunder.data ? [thunder.data] : [])]) : null;
   const notes = all ? balanceNotes(all, coin, 'unconfirmed') : [];
   return (
     <button
