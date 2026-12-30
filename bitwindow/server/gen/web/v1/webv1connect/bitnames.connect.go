@@ -123,8 +123,8 @@ type BitNamesServiceClient interface {
 	SubmitBitNameRegistration(context.Context, *v1.SubmitBitNameRegistrationRequest) (*v1.SubmitBitNameRegistrationResponse, error)
 	// The state of registrations, by reservation txid.
 	GetBitNameRegistrations(context.Context, *v1.GetBitNameRegistrationsRequest) (*v1.GetBitNameRegistrationsResponse, error)
-	// Outputs with a memo to the addresses, spent and mempool outputs too,
-	// newest first.
+	// Outputs with a memo and L1 deposit outputs to the addresses, spent and
+	// mempool outputs too, newest first.
 	ListBitNamesPaymail(context.Context, *v1.ListBitNamesPaymailRequest) (*v1.ListBitNamesPaymailResponse, error)
 	// Reads bitname_commit from an address, before a BitName holds it.
 	ReadBitNameCommitment(context.Context, *v1.ReadBitNameCommitmentRequest) (*v1.ReadBitNameCommitmentResponse, error)
@@ -151,8 +151,8 @@ type BitNamesServiceHandler interface {
 	SubmitBitNameRegistration(context.Context, *v1.SubmitBitNameRegistrationRequest) (*v1.SubmitBitNameRegistrationResponse, error)
 	// The state of registrations, by reservation txid.
 	GetBitNameRegistrations(context.Context, *v1.GetBitNameRegistrationsRequest) (*v1.GetBitNameRegistrationsResponse, error)
-	// Outputs with a memo to the addresses, spent and mempool outputs too,
-	// newest first.
+	// Outputs with a memo and L1 deposit outputs to the addresses, spent and
+	// mempool outputs too, newest first.
 	ListBitNamesPaymail(context.Context, *v1.ListBitNamesPaymailRequest) (*v1.ListBitNamesPaymailResponse, error)
 	// Reads bitname_commit from an address, before a BitName holds it.
 	ReadBitNameCommitment(context.Context, *v1.ReadBitNameCommitmentRequest) (*v1.ReadBitNameCommitmentResponse, error)
