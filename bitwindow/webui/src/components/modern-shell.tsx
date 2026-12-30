@@ -31,7 +31,9 @@ import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
+import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
+import { pricePillText } from '@/lib/price';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -95,6 +97,15 @@ export function RoundButton({
       {children}
     </button>
   );
+}
+
+/** The coin price in the top bar, such as "ECX $15.62". Nothing while no price is known. */
+export function PricePill() {
+  const { price, symbol } = usePrice();
+  const text = pricePillText(symbol, price);
+  return text ? (
+    <span className="flex h-11 shrink-0 items-center rounded-full bg-surface px-4 text-[16px] whitespace-nowrap text-ink">{text}</span>
+  ) : null;
 }
 
 /** A chain icon on a 40 px tile, with the state dot on its corner. */
@@ -423,6 +434,7 @@ export function TopBar({
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-2">
         <NodePill state={state} open={nodeOpen} onClick={onNode} />
+        <PricePill />
         {!publicMode && <NotificationBell />}
         <RoundButton label="Settings" onClick={() => router.push('/settings')}>
           <GearIcon size={18} />

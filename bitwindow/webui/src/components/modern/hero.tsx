@@ -12,7 +12,6 @@ export function Hero({
   loadingText = 'Syncing wallet..',
   error,
   other,
-  price,
   notes = [],
   actions,
   footer,
@@ -25,8 +24,6 @@ export function Hero({
   error?: string | null;
   /** The balance in the other unit, such as a UnitSwitch with "150 000 000 sats". */
   other?: ReactNode;
-  /** Shows after the other unit, such as "ECX $18.21". */
-  price?: string | null;
   /** The parts of the line under the balance, such as "0.0600,0000 ECX unconfirmed". */
   notes?: string[];
   actions: ReactNode;
@@ -45,12 +42,6 @@ export function Hero({
       </div>
       <div className="mt-1.5 flex flex-wrap items-center justify-center text-[16px] leading-[1.25] text-ink-2">
         {balance !== null && other}
-        {price && balance !== null && other && (
-          <span aria-hidden className="px-1.5">
-            ·
-          </span>
-        )}
-        {price && <span>{price}</span>}
       </div>
       {notes.length > 0 && (
         <div className={cx('mt-1 line-clamp-3 text-[14px] leading-[1.25] text-ink-2')}>{notes.join('  ·  ')}</div>
