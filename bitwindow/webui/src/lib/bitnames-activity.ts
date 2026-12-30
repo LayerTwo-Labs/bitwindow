@@ -4,7 +4,7 @@ import type { ChatMessage, DepositPayment } from '@/lib/bitnames-chat';
 import { nicknamesOf, useInbox } from '@/lib/bitnames-chat-queries';
 import { depositMature, depositWaitText } from '@/lib/bitnames-pay';
 import { useYourNames, type YourName } from '@/lib/bitnames-queries';
-import { publicMode } from '@/lib/mode';
+import { publicMode, sidechainShown } from '@/lib/mode';
 import { useNetwork } from '@/lib/queries';
 import type { ActivityEntry } from '@/lib/wallet-activity';
 
@@ -98,5 +98,6 @@ function usePublicBitNamesActivity(): ActivityEntry[] {
   return useMemo(() => bitnamesEntries(yours.data?.names ?? [], inbox.data ?? [], l1Name), [yours.data, inbox.data, l1Name]);
 }
 
-/** The BitNames rows of the Activity of the wallet. Empty in node mode. */
-export const useBitNamesActivity: () => ActivityEntry[] = publicMode ? usePublicBitNamesActivity : () => noEntries;
+/** The BitNames rows of the Activity of the wallet. Empty in node mode and in a build with no BitNames. */
+export const useBitNamesActivity: () => ActivityEntry[] =
+  publicMode && sidechainShown('bitnames') ? usePublicBitNamesActivity : () => noEntries;
