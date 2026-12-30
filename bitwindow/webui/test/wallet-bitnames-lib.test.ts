@@ -4,12 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { create, toBinary } from '@bufbuild/protobuf';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DrivechainEventKind, DrivechainEventSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import { decodeEnvelope, signedText } from '@/lib/bitnames-chat';
 import { indexedDbChatKeys, indexedDbDeviceKeys, reopen, type VaultDeps } from '@/lib/wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { aad, open } from '@/lib/wallet/crypto';
+import { InsufficientFunds } from '@/lib/wallet/types';
 import { chatKeyLifetimeMs } from '@/lib/wallet/vault';
 import {
   bitnamesAddresses,
@@ -117,6 +119,33 @@ describe('browser BitNames wallet', () => {
     await wallet.bitnames.sendRegistration(wallet.bitnames.claims()[0]);
     expect(server.broadcasts.at(-1)?.raw).toEqual(claim.registrationTx);
     expect((await wallet.bitnames.balance()).confirmedSats).toBe(6_000n);
+    wallet.close();
+  });
+
+  it('holds a deposit younger than 50 L1 blocks as maturing and claims no name with it', async () => {
+    const { server, vault, view } = await setup();
+    const l1Txid = new Uint8Array(32).fill(6);
+    server.utxos.push(
+      create(UtxoSchema, {
+        address: { chain: Chain.BITNAMES, value: view.view.bitnamesAddresses[0] },
+        txid: new Uint8Array(32).fill(5),
+        vout: 0,
+        valueSats: 5_000n,
+        height: 40,
+        bitnamesOutpoint: { kind: { case: 'deposit', value: { txid: l1Txid, vout: 1 } } },
+      }),
+    );
+    server.activity = [create(DrivechainEventSchema, { kind: DrivechainEventKind.DEPOSIT, blockHeight: 5342, txid: toHex(l1Txid.slice().reverse()) })];
+    server.tips.set(Chain.L1, 5391);
+    let wallet = await vault.openWallet(view.id);
+    expect(await wallet.bitnames.balance()).toEqual({ confirmedSats: 0n, pendingSats: 0n, maturingSats: 5_000n });
+    await expect(wallet.bitnames.claim('dave', 1_000n)).rejects.toThrow(InsufficientFunds);
+    expect(server.broadcasts).toHaveLength(0);
+    wallet.close();
+
+    server.tips.set(Chain.L1, 5392);
+    wallet = await vault.openWallet(view.id);
+    expect(await wallet.bitnames.balance()).toEqual({ confirmedSats: 5_000n, pendingSats: 0n, maturingSats: 0n });
     wallet.close();
   });
 
