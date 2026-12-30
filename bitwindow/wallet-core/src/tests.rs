@@ -12,7 +12,7 @@ use thunder_types::{
 };
 
 use crate::{
-    Error, coinnews, coinshift,
+    Error, bitnames, coinnews, coinshift,
     deposit::{self, Ctip, MAX_DESTINATION_LEN, Treasury, TreasuryOpcode},
     keys::{self, Account},
     l1, message,
@@ -1926,5 +1926,396 @@ fn coinshift_swap_cancel_refunds_the_creator() -> anyhow::Result<()> {
         coinshift::swap_cancel(&seed(), &[], &cancel(1, 100)),
         Err(Error::NoInputs)
     ));
+    Ok(())
+}
+
+fn bitnames_utxo(key_index: u32, vout: u32, value_sats: u64) -> bitnames::Utxo {
+    bitnames::Utxo {
+        outpoint: thunder::ThunderOutPoint::Regular(thunder::OutPointRef {
+            txid: vec![9; 32],
+            vout,
+        }),
+        address: bitnames::address(&seed(), key_index).unwrap().0.to_vec(),
+        value_sats,
+        key_index,
+    }
+}
+
+fn verify_bitnames(
+    tx: &plain_bitnames_types::AuthorizedTransaction,
+) -> anyhow::Result<plain_bitnames_types::AuthorizedTransaction> {
+    let json = serde_json::to_vec(tx)?;
+    let parsed: plain_bitnames_types::AuthorizedTransaction = serde_json::from_slice(&json)?;
+    let ctxt = plain_bitnames_types::authorization::BatchVerificationContext::new(&mut rand::rng());
+    plain_bitnames_types::authorization::verify_authorized_transaction(&ctxt, &parsed)?;
+    anyhow::ensure!(parsed.transaction.txid() == tx.transaction.txid());
+    Ok(parsed)
+}
+
+fn bitnames_value(output: &plain_bitnames_types::Output) -> Option<u64> {
+    match output.content {
+        plain_bitnames_types::OutputContent::Bitcoin(v) => Some(v.0.to_sat()),
+        _ => None,
+    }
+}
+
+#[test]
+fn bitnames_addresses_are_stable() -> anyhow::Result<()> {
+    let address = bitnames::address(&seed(), 0)?;
+    anyhow::ensure!(
+        address
+            == plain_bitnames_types::authorization::get_address(
+                (&plain_bitnames_types::bip32::derive_signing_key(seed().as_slice(), 0)?).into()
+            )
+    );
+    anyhow::ensure!(address.to_string() == BITNAMES_ADDRESS_0, "{address}");
+    let deposit = bitnames::deposit_address(&address.0)?;
+    anyhow::ensure!(deposit.starts_with("s2_"));
+    anyhow::ensure!(bitnames::parse_address(&deposit)? == address);
+    anyhow::ensure!(bitnames::parse_address(&address.to_string())? == address);
+    anyhow::ensure!(bitnames::parse_address(&format!("{deposit}0")).is_err());
+    Ok(())
+}
+
+const BITNAMES_ADDRESS_0: &str = "SSnQgXNf4FW9TCH1S3Q72xDhoAH";
+
+#[test]
+fn bitnames_claim_presigns_the_registration() -> anyhow::Result<()> {
+    use plain_bitnames_types::{OutPoint, OutputContent, TxData, reservation};
+
+    let claim = bitnames::Claim {
+        name: "dave".to_owned(),
+        key_index: 3,
+        fee_sats: 1_000,
+    };
+    let utxos = [bitnames_utxo(0, 0, 6_000), bitnames_utxo(1, 1, 4_000)];
+    let claimed = bitnames::claim(&seed(), &utxos, &claim)?;
+    let owner = bitnames::address(&seed(), 3)?;
+    anyhow::ensure!(claimed.name_hash == *blake3::hash(b"dave").as_bytes());
+
+    let reservation = verify_bitnames(&claimed.reservation)?;
+    let registration = verify_bitnames(&claimed.registration)?;
+    let reservation_txid = reservation.transaction.txid();
+    anyhow::ensure!(reservation.transaction.inputs.len() == 2);
+    let outputs = reservation.transaction.outputs.as_slice();
+    anyhow::ensure!(outputs.len() == 2);
+    anyhow::ensure!(outputs[0].address == owner && bitnames_value(&outputs[0]) == Some(9_000));
+    anyhow::ensure!(
+        outputs[1].address == owner
+            && matches!(outputs[1].content, OutputContent::BitNameReservation)
+    );
+
+    let inputs: Vec<OutPoint> = registration.transaction.inputs.iter().copied().collect();
+    anyhow::ensure!(
+        inputs
+            == [
+                OutPoint::Regular {
+                    txid: reservation_txid,
+                    vout: 0
+                },
+                OutPoint::Regular {
+                    txid: reservation_txid,
+                    vout: 1
+                },
+            ]
+    );
+    anyhow::ensure!(
+        registration
+            .authorizations
+            .iter()
+            .all(|a| plain_bitnames_types::authorization::get_address(a.verifying_key) == owner)
+    );
+    let outputs = registration.transaction.outputs.as_slice();
+    anyhow::ensure!(bitnames_value(&outputs[0]) == Some(8_000));
+    anyhow::ensure!(
+        outputs[1].address == owner && matches!(outputs[1].content, OutputContent::BitName)
+    );
+    anyhow::ensure!(
+        registration.transaction.implied_reservation_commitment()
+            == reservation.transaction.reservation_commitment()
+    );
+    let Some(TxData::BitNameRegistration {
+        bitname_data,
+        revealed_nonce,
+        ..
+    }) = &registration.transaction.data
+    else {
+        anyhow::bail!("not a registration");
+    };
+    let key = plain_bitnames_types::bip32::derive_signing_key(seed().as_slice(), 3)?;
+    anyhow::ensure!(*revealed_nonce == reservation::nonce(key, &claimed.name_hash));
+    let xpubkey = bitname_data
+        .xpubkey
+        .as_ref()
+        .ok_or_else(|| anyhow::anyhow!("no xpubkey"))?;
+    anyhow::ensure!(
+        bitnames::encryption_xpubkey(&seed(), 3)?[..32] == *xpubkey.pubkey.compress().0.as_bytes()
+    );
+
+    let again = bitnames::claim(&seed(), &utxos, &claim)?;
+    anyhow::ensure!(again.reservation.transaction.txid() == reservation_txid);
+    Ok(())
+}
+
+#[test]
+fn bitnames_registration_json_form() -> anyhow::Result<()> {
+    let claim = bitnames::Claim {
+        name: "dave".to_owned(),
+        key_index: 0,
+        fee_sats: 500,
+    };
+    let claimed = bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 1_000)], &claim)?;
+    let json: serde_json::Value = serde_json::to_value(&claimed.registration)?;
+    let keys: Vec<&str> = json
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    anyhow::ensure!(keys == ["authorizations", "transaction"], "{keys:?}");
+    let auths = json["authorizations"].as_array().unwrap();
+    anyhow::ensure!(auths.len() == 2);
+    anyhow::ensure!(auths[0]["verifying_key"].is_string() && auths[0]["signature"].is_string());
+    let tx = &json["transaction"];
+    let reservation_txid = hex(&claimed.reservation.transaction.txid().0);
+    anyhow::ensure!(
+        tx["inputs"][0]["Regular"]["txid"] == reservation_txid.as_str(),
+        "{tx}"
+    );
+    anyhow::ensure!(tx["inputs"][1]["Regular"]["vout"] == 1);
+    anyhow::ensure!(
+        tx["outputs"].as_array().unwrap().len() == 1,
+        "no change at zero"
+    );
+    anyhow::ensure!(tx["outputs"][0]["content"] == "BitName");
+    let data = &tx["data"]["BitNameRegistration"];
+    anyhow::ensure!(
+        data["name_hash"] == hex(blake3::hash(b"dave").as_bytes()).as_str(),
+        "{data}"
+    );
+    anyhow::ensure!(data["revealed_nonce"].as_str().map(str::len) == Some(64));
+    Ok(())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[test]
+fn bitnames_claim_rejects_bad_input() -> anyhow::Result<()> {
+    let claim = bitnames::Claim {
+        name: "dave".to_owned(),
+        key_index: 0,
+        fee_sats: 1_000,
+    };
+    let err = bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 1_500)], &claim).unwrap_err();
+    anyhow::ensure!(
+        matches!(
+            err,
+            Error::InsufficientFunds {
+                needed_sats: 2_000,
+                ..
+            }
+        ),
+        "{err}"
+    );
+    let mut stolen = bitnames_utxo(0, 0, 9_000);
+    stolen.key_index = 1;
+    let err = bitnames::claim(&seed(), &[stolen], &claim).unwrap_err();
+    anyhow::ensure!(
+        matches!(err, Error::BitNamesAddressMismatch { input: 0 }),
+        "{err}"
+    );
+    let empty = bitnames::Claim {
+        name: String::new(),
+        ..claim
+    };
+    anyhow::ensure!(bitnames::claim(&seed(), &[bitnames_utxo(0, 0, 9_000)], &empty).is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_transfer_keeps_the_memo() -> anyhow::Result<()> {
+    let to = bitnames::address(&seed(), 7)?;
+    let change = bitnames::address(&seed(), 8)?;
+    let tx = bitnames::transfer(
+        &seed(),
+        &[bitnames_utxo(0, 0, 5_000)],
+        &[bitnames::Recipient {
+            address: to.0.to_vec(),
+            value_sats: 1_500,
+            memo: Some(b"hi".to_vec()),
+        }],
+        100,
+        &change.0,
+    )?;
+    let tx = verify_bitnames(&tx)?;
+    let outputs = tx.transaction.outputs.as_slice();
+    anyhow::ensure!(outputs[0].address == to && outputs[0].memo == b"hi");
+    anyhow::ensure!(outputs[1].address == change && bitnames_value(&outputs[1]) == Some(3_400));
+    Ok(())
+}
+
+#[test]
+fn bitnames_update_spends_the_name() -> anyhow::Result<()> {
+    use plain_bitnames_types::{OutputContent, TxData, Update};
+
+    let owner = bitnames::address(&seed(), 2)?;
+    let name_utxo = bitnames::NameUtxo {
+        outpoint: thunder::ThunderOutPoint::Regular(thunder::OutPointRef {
+            txid: vec![4; 32],
+            vout: 1,
+        }),
+        address: owner.0.to_vec(),
+        key_index: 2,
+    };
+    let data = bitnames::DataUpdate {
+        socket_addr_v6: bitnames::FieldUpdate::Set("[2001:db8::1]:6002".to_owned()),
+        paymail_fee_sats: bitnames::FieldUpdate::Set(1_500),
+        commitment: bitnames::FieldUpdate::Delete,
+        ..Default::default()
+    };
+    let tx = bitnames::update(
+        &seed(),
+        &name_utxo,
+        &[bitnames_utxo(0, 0, 1_000)],
+        data,
+        310,
+        &owner.0,
+    )?;
+    let tx = verify_bitnames(&tx)?;
+    anyhow::ensure!(tx.transaction.inputs.len() == 2);
+    let outputs = tx.transaction.outputs.as_slice();
+    anyhow::ensure!(
+        outputs[0].address == owner && matches!(outputs[0].content, OutputContent::BitName)
+    );
+    anyhow::ensure!(bitnames_value(&outputs[1]) == Some(690));
+    let Some(TxData::BitNameUpdate(updates)) = &tx.transaction.data else {
+        anyhow::bail!("not an update");
+    };
+    anyhow::ensure!(matches!(updates.paymail_fee_sats, Update::Set(1_500)));
+    anyhow::ensure!(matches!(updates.commitment, Update::Delete));
+    anyhow::ensure!(matches!(updates.socket_addr_v4, Update::Retain));
+    let bad = bitnames::DataUpdate {
+        socket_addr_v4: bitnames::FieldUpdate::Set("nope".to_owned()),
+        ..Default::default()
+    };
+    anyhow::ensure!(
+        bitnames::update(
+            &seed(),
+            &name_utxo,
+            &[bitnames_utxo(0, 0, 1_000)],
+            bad,
+            310,
+            &owner.0
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn bitnames_messages_round_trip() -> anyhow::Result<()> {
+    let xpubkey = bitnames::encryption_xpubkey(&seed(), 5)?;
+    let ciphertext = bitnames::encrypt(&xpubkey, b"hello dave")?;
+    anyhow::ensure!(bitnames::decrypt(&seed(), 5, &ciphertext)? == b"hello dave");
+    anyhow::ensure!(bitnames::decrypt(&seed(), 6, &ciphertext).is_err());
+    anyhow::ensure!(bitnames::encrypt(&xpubkey[..32], b"x").is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_withdrawal_signs() -> anyhow::Result<()> {
+    use plain_bitnames_types::OutputContent;
+
+    let change = bitnames::address(&seed(), 1)?;
+    let mainchain_address = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
+    let tx = bitnames::withdrawal(
+        &seed(),
+        Network::Regtest,
+        &[bitnames_utxo(0, 0, 10_000)],
+        &bitnames::Withdrawal {
+            mainchain_address: mainchain_address.to_owned(),
+            amount_sats: 5_000,
+            fee_sats: 100,
+            mainchain_fee_sats: 1_000,
+            change_address: change.0.to_vec(),
+        },
+    )?;
+    let tx = verify_bitnames(&tx)?;
+    let outputs = tx.transaction.outputs.as_slice();
+    anyhow::ensure!(outputs.len() == 2);
+    let OutputContent::Withdrawal(w) = &outputs[0].content else {
+        anyhow::bail!("expected a withdrawal");
+    };
+    anyhow::ensure!(w.value.to_sat() == 5_000 && w.main_fee.to_sat() == 1_000);
+    anyhow::ensure!(w.main_address.assume_checked_ref().to_string() == mainchain_address);
+    anyhow::ensure!(bitnames_value(&outputs[1]) == Some(3_900));
+    anyhow::ensure!(
+        bitnames::withdrawal(
+            &seed(),
+            Network::Signet,
+            &[bitnames_utxo(0, 0, 10_000)],
+            &bitnames::Withdrawal {
+                mainchain_address: mainchain_address.to_owned(),
+                amount_sats: 5_000,
+                fee_sats: 100,
+                mainchain_fee_sats: 1_000,
+                change_address: change.0.to_vec(),
+            },
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn bitnames_message_signature_round_trip() -> anyhow::Result<()> {
+    let auth = bitnames::sign_message(&seed(), 3, "bitnames-message:{}")?;
+    let json: serde_json::Value = serde_json::from_slice(&auth)?;
+    anyhow::ensure!(json["verifying_key"].is_string() && json["signature"].is_string());
+    anyhow::ensure!(
+        bitnames::verify_message(&auth, "bitnames-message:{}")? == bitnames::address(&seed(), 3)?
+    );
+    anyhow::ensure!(bitnames::verify_message(&auth, "bitnames-message:{ }").is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_secret_decrypts() -> anyhow::Result<()> {
+    let ciphertext = bitnames::encrypt(&bitnames::encryption_xpubkey(&seed(), 5)?, b"hi")?;
+    let secret = bitnames::encryption_secret(&seed(), 5)?;
+    anyhow::ensure!(bitnames::decrypt_with(&secret, &ciphertext)? == b"hi");
+    let other = bitnames::encryption_secret(&seed(), 6)?;
+    anyhow::ensure!(bitnames::decrypt_with(&other, &ciphertext).is_err());
+    anyhow::ensure!(bitnames::decrypt_with(&secret[..31], &ciphertext).is_err());
+    Ok(())
+}
+
+#[test]
+fn bitnames_signs_with_keys_and_no_seed() -> anyhow::Result<()> {
+    let keys = bitnames::SigningKeys(
+        bitnames::signing_keys(&seed(), &[0, 3])?
+            .into_iter()
+            .map(|(key_index, key)| bitnames::IndexedKey { key_index, key })
+            .collect(),
+    );
+    anyhow::ensure!(keys.0.iter().all(|k| k.key.len() == 32));
+    let to = bitnames::address(&seed(), 7)?;
+    let tx = bitnames::transfer(
+        &keys,
+        &[bitnames_utxo(0, 0, 5_000)],
+        &[bitnames::Recipient {
+            address: to.0.to_vec(),
+            value_sats: 500,
+            memo: Some(b"m".to_vec()),
+        }],
+        100,
+        &to.0,
+    )?;
+    verify_bitnames(&tx)?;
+    let auth = bitnames::sign_message(&keys, 3, "hi")?;
+    anyhow::ensure!(bitnames::verify_message(&auth, "hi")? == bitnames::address(&seed(), 3)?);
+    anyhow::ensure!(bitnames::sign_message(&keys, 4, "hi").is_err());
     Ok(())
 }

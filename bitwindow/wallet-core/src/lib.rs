@@ -1,3 +1,4 @@
+mod bitnames;
 mod coinnews;
 mod coinshift;
 mod deposit;
@@ -610,6 +611,253 @@ pub fn coinshift_swap_cancel(
     let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
     let tx = coinshift::swap_cancel(&seed, &escrow, &cancel).map_err(js_error)?;
     coinshift_json(&tx)
+}
+
+fn bitnames_json(tx: &impl Serialize) -> Result<Vec<u8>, JsError> {
+    serde_json::to_vec(tx).map_err(|err| js_error(err.into()))
+}
+
+/// 20-byte BitNames addresses of transaction keys `start..start + count`.
+#[wasm_bindgen(js_name = bitnamesAddresses)]
+pub fn bitnames_addresses(seed: &[u8], start: u32, count: u32) -> Result<JsValue, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let end = start
+        .checked_add(count)
+        .ok_or_else(|| js_error(Error::AddressRange))?;
+    let addresses = (start..end)
+        .map(|index| {
+            let address = bitnames::address(&seed, index)?;
+            Ok(serde_bytes::ByteBuf::from(address.0.to_vec()))
+        })
+        .collect::<Result<Vec<_>, Error>>()
+        .map_err(js_error)?;
+    to_js(&addresses)
+}
+
+/// Deposit form `s2_<base58>_<checksum>` of 20 BitNames address bytes.
+#[wasm_bindgen(js_name = bitnamesDepositAddress)]
+pub fn bitnames_deposit_address(address: &[u8]) -> Result<String, JsError> {
+    bitnames::deposit_address(address).map_err(js_error)
+}
+
+/// 20 address bytes of a base58 or deposit-form BitNames address.
+#[wasm_bindgen(js_name = parseBitnamesAddress)]
+pub fn parse_bitnames_address(address: &str) -> Result<Vec<u8>, JsError> {
+    Ok(bitnames::parse_address(address)
+        .map_err(js_error)?
+        .0
+        .to_vec())
+}
+
+/// 32-byte hash of a plaintext name.
+#[wasm_bindgen(js_name = bitnamesNameHash)]
+pub fn bitnames_name_hash(name: &str) -> Result<Vec<u8>, JsError> {
+    Ok(bitnames::name_hash(name).map_err(js_error)?.to_vec())
+}
+
+/// 64-byte encryption xpubkey of transaction key `key_index`.
+#[wasm_bindgen(js_name = bitnamesEncryptionXpubkey)]
+pub fn bitnames_encryption_xpubkey(seed: &[u8], key_index: u32) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    Ok(bitnames::encryption_xpubkey(&seed, key_index)
+        .map_err(js_error)?
+        .to_vec())
+}
+
+/// Signed BitNames transfer. `utxos` is `{ outpoint, address, valueSats, keyIndex }[]`,
+/// `recipients` is `{ address, valueSats, memo? }[]`. Returns the `submit_transaction` argument as JSON bytes.
+#[wasm_bindgen(js_name = bitnamesTransfer)]
+pub fn bitnames_transfer(
+    seed: &[u8],
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_sats: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let utxos: Vec<bitnames::Utxo> = from_js(utxos)?;
+    let recipients: Vec<bitnames::Recipient> = from_js(recipients)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = bitnames::transfer(&seed, &utxos, &recipients, fee_sats, change_address)
+        .map_err(js_error)?;
+    bitnames_json(&tx)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClaimedJs {
+    #[serde(with = "serde_bytes")]
+    name_hash: Vec<u8>,
+    #[serde(with = "serde_bytes")]
+    reservation_txid: Vec<u8>,
+    #[serde(with = "serde_bytes")]
+    reservation: Vec<u8>,
+    #[serde(with = "serde_bytes")]
+    registration_txid: Vec<u8>,
+    #[serde(with = "serde_bytes")]
+    registration: Vec<u8>,
+}
+
+/// A signed reservation and the signed registration that spends it. `claim` is
+/// `{ name, keyIndex, feeSats }`. Returns `{ nameHash, reservationTxid, reservation,
+/// registrationTxid, registration }`, each transaction as JSON bytes.
+#[wasm_bindgen(js_name = bitnamesClaim)]
+pub fn bitnames_claim(seed: &[u8], utxos: JsValue, claim: JsValue) -> Result<JsValue, JsError> {
+    let utxos: Vec<bitnames::Utxo> = from_js(utxos)?;
+    let claim: bitnames::Claim = from_js(claim)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let claimed = bitnames::claim(&seed, &utxos, &claim).map_err(js_error)?;
+    to_js(&ClaimedJs {
+        name_hash: claimed.name_hash.to_vec(),
+        reservation_txid: claimed.reservation.transaction.txid().0.to_vec(),
+        reservation: bitnames_json(&claimed.reservation)?,
+        registration_txid: claimed.registration.transaction.txid().0.to_vec(),
+        registration: bitnames_json(&claimed.registration)?,
+    })
+}
+
+/// Signed update of the data of a name. `nameUtxo` is `{ outpoint, address, keyIndex }`,
+/// `data` holds `"retain"`, `"delete"` or `{ set: value }` for each field.
+#[wasm_bindgen(js_name = bitnamesUpdate)]
+pub fn bitnames_update(
+    seed: &[u8],
+    name_utxo: JsValue,
+    utxos: JsValue,
+    data: JsValue,
+    fee_sats: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let name_utxo: bitnames::NameUtxo = from_js(name_utxo)?;
+    let utxos: Vec<bitnames::Utxo> = from_js(utxos)?;
+    let data: bitnames::DataUpdate = from_js(data)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = bitnames::update(&seed, &name_utxo, &utxos, data, fee_sats, change_address)
+        .map_err(js_error)?;
+    bitnames_json(&tx)
+}
+
+/// ECIES ciphertext of `plaintext` for a 64-byte encryption xpubkey.
+#[wasm_bindgen(js_name = bitnamesEncrypt)]
+pub fn bitnames_encrypt(recipient_xpubkey: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, JsError> {
+    bitnames::encrypt(recipient_xpubkey, plaintext).map_err(js_error)
+}
+
+/// Plaintext of an ECIES ciphertext for the encryption key of `key_index`.
+#[wasm_bindgen(js_name = bitnamesDecrypt)]
+pub fn bitnames_decrypt(
+    seed: &[u8],
+    key_index: u32,
+    ciphertext: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    bitnames::decrypt(&seed, key_index, ciphertext).map_err(js_error)
+}
+
+/// 32-byte encryption secrets of transaction keys `start..start + count`. They decrypt messages and cannot spend.
+#[wasm_bindgen(js_name = bitnamesEncryptionSecrets)]
+pub fn bitnames_encryption_secrets(
+    seed: &[u8],
+    start: u32,
+    count: u32,
+) -> Result<JsValue, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let end = start
+        .checked_add(count)
+        .ok_or_else(|| js_error(Error::AddressRange))?;
+    let secrets = (start..end)
+        .map(|index| {
+            let secret = bitnames::encryption_secret(&seed, index)?;
+            Ok(serde_bytes::ByteBuf::from(secret.to_vec()))
+        })
+        .collect::<Result<Vec<_>, Error>>()
+        .map_err(js_error)?;
+    to_js(&secrets)
+}
+
+/// Plaintext of an ECIES ciphertext for a secret from `bitnamesEncryptionSecrets`.
+#[wasm_bindgen(js_name = bitnamesDecryptWith)]
+pub fn bitnames_decrypt_with(secret: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, JsError> {
+    bitnames::decrypt_with(secret, ciphertext).map_err(js_error)
+}
+
+/// `{ keyIndex, key }[]`: the 32-byte BitNames signing keys of `key_indexes`.
+#[wasm_bindgen(js_name = bitnamesSigningKeys)]
+pub fn bitnames_signing_keys(seed: &[u8], key_indexes: Vec<u32>) -> Result<JsValue, JsError> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct IndexedKeyJs {
+        key_index: u32,
+        #[serde(with = "serde_bytes")]
+        key: Vec<u8>,
+    }
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let keys = bitnames::signing_keys(&seed, &key_indexes).map_err(js_error)?;
+    to_js(
+        &keys
+            .into_iter()
+            .map(|(key_index, key)| IndexedKeyJs { key_index, key })
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// Signed BitNames transfer from the signing keys of `bitnamesSigningKeys`, with no seed.
+#[wasm_bindgen(js_name = bitnamesTransferWithKeys)]
+pub fn bitnames_transfer_with_keys(
+    signing_keys: JsValue,
+    utxos: JsValue,
+    recipients: JsValue,
+    fee_sats: u64,
+    change_address: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    let signing_keys = bitnames::SigningKeys(from_js(signing_keys)?);
+    let utxos: Vec<bitnames::Utxo> = from_js(utxos)?;
+    let recipients: Vec<bitnames::Recipient> = from_js(recipients)?;
+    let tx = bitnames::transfer(&signing_keys, &utxos, &recipients, fee_sats, change_address)
+        .map_err(js_error)?;
+    bitnames_json(&tx)
+}
+
+/// JSON `{ verifying_key, signature }` of `msg`, signed with a key of `bitnamesSigningKeys`.
+#[wasm_bindgen(js_name = bitnamesSignMessageWithKeys)]
+pub fn bitnames_sign_message_with_keys(
+    signing_keys: JsValue,
+    key_index: u32,
+    msg: &str,
+) -> Result<Vec<u8>, JsError> {
+    let signing_keys = bitnames::SigningKeys(from_js(signing_keys)?);
+    bitnames::sign_message(&signing_keys, key_index, msg).map_err(js_error)
+}
+
+/// JSON `{ verifying_key, signature }` of `msg`, signed with transaction key `key_index`.
+#[wasm_bindgen(js_name = bitnamesSignMessage)]
+pub fn bitnames_sign_message(seed: &[u8], key_index: u32, msg: &str) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    bitnames::sign_message(&seed, key_index, msg).map_err(js_error)
+}
+
+/// 20 address bytes of the key that signed `msg`, for the JSON `{ verifying_key, signature }`.
+#[wasm_bindgen(js_name = bitnamesVerifyMessage)]
+pub fn bitnames_verify_message(auth: &[u8], msg: &str) -> Result<Vec<u8>, JsError> {
+    Ok(bitnames::verify_message(auth, msg)
+        .map_err(js_error)?
+        .0
+        .to_vec())
+}
+
+/// Signed BitNames withdrawal to an L1 address on `network`. `withdrawal` is
+/// `{ mainchainAddress, amountSats, feeSats, mainchainFeeSats, changeAddress }`.
+#[wasm_bindgen(js_name = bitnamesWithdrawal)]
+pub fn bitnames_withdrawal(
+    seed: &[u8],
+    network: &str,
+    utxos: JsValue,
+    withdrawal: JsValue,
+) -> Result<Vec<u8>, JsError> {
+    let network = Network::parse(network).map_err(js_error)?;
+    let utxos: Vec<bitnames::Utxo> = from_js(utxos)?;
+    let withdrawal: bitnames::Withdrawal = from_js(withdrawal)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let tx = bitnames::withdrawal(&seed, network, &utxos, &withdrawal).map_err(js_error)?;
+    bitnames_json(&tx)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
