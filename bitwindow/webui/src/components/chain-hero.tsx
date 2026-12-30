@@ -8,10 +8,11 @@ import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { errorText } from '@/components/l1-overview';
 import { Hero } from '@/components/modern/hero';
 import { Action, ActionRow } from '@/components/modern/parts';
-import { OtherUnit } from '@/components/modern/unit';
 import { MovePanel } from '@/components/sidechain-move';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useChainApi } from '@/lib/chain-api';
+import { usePrice } from '@/lib/overview-queries';
+import { usdValue } from '@/lib/price';
 import { keys, useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle } from '@/lib/sidechains';
@@ -52,6 +53,7 @@ export function useChainHero(
     enabled: type !== null && !thunder && own === undefined,
   });
   const history = useChainHistory(name);
+  const price = usePrice();
   const walletBalance = useWalletBalance('thunder');
   const queryClient = useQueryClient();
   const walletSend = useWalletSend('thunder');
@@ -107,7 +109,7 @@ export function useChainHero(
       loading={balance.isPending && !balance.error}
       loadingText={`Waiting for ${title}`}
       error={balance.error ? errorText(balance.error) : null}
-      other={confirmed === null ? undefined : <OtherUnit sats={confirmed} ticker={ticker} />}
+      usd={confirmed === null ? null : usdValue(confirmed, price.price)}
       notes={[
         ...(pending > 0n ? [`${coin(pending)} pending`] : []),
         ...(maturing > 0n ? [`${coin(maturing)} maturing`] : []),

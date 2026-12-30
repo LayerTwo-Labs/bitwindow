@@ -20,7 +20,6 @@ import { Hero } from '@/components/modern/hero';
 import { Icon } from '@/components/modern/icon';
 import { Columns, Panel } from '@/components/modern/page';
 import { Action, ActionRow, Button, Card, GroupTitle, Row as ModernRow, PillTabs } from '@/components/modern/parts';
-import { OtherUnit } from '@/components/modern/unit';
 import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
 import { MoveReceipt, useActivity } from '@/components/sidechain-activity';
@@ -52,7 +51,9 @@ import { walletPath } from '@/lib/l1';
 import { publicMode } from '@/lib/mode';
 import { drivechainPath } from '@/lib/nav';
 import { notifications } from '@/lib/notifications';
+import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
+import { usdValue } from '@/lib/price';
 import { useNetwork, useWallets } from '@/lib/queries';
 import quotes from '@/lib/quotes.json';
 import { useLockShell } from '@/lib/shell-lock';
@@ -516,9 +517,10 @@ function HomeHero() {
   const router = useAppRouter();
   const panels = useHomePanels();
   const network = useNetwork();
-  const { coin, ticker } = useMoney();
+  const { coin } = useMoney();
   const balance = useWalletBalance('l1');
   const wallets = useWallets();
+  const price = usePrice();
   const moves = useActivity();
   const coins = useGetCoins();
   const miner = useMiningStore();
@@ -533,7 +535,7 @@ function HomeHero() {
       placeholder={noWallet ? 'No wallet' : '-'}
       loading={!noWallet && !error && !balance.data}
       error={error}
-      other={b ? <OtherUnit sats={b.confirmedSats} ticker={ticker} /> : undefined}
+      usd={b ? usdValue(b.confirmedSats, price.price) : null}
       notes={[
         ...(b && b.pendingSats > 0n ? [`${coin(b.pendingSats)} unconfirmed`] : []),
         ...(b && b.maturingSats > 0n ? [`${coin(b.maturingSats)} maturing`] : []),
