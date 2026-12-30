@@ -1,4 +1,4 @@
-/// One header of a CoinShift guest header chain (BTC or LTC; both have the 80-byte Bitcoin layout).
+/// One header of a CoinShift guest header chain (BTC, LTC or BCH; all have the 80-byte Bitcoin layout).
 class BtcHeaderInfo {
   final int height;
   final String hash;
@@ -62,22 +62,23 @@ class BtcHeaderInfo {
   String get arrivedDisplay => arrivedL2Height < 0 ? '—' : '$arrivedL2Height';
 }
 
-/// Which BTC or LTC header chain CoinShift tracks (btc_chain_info, ltc_chain_info): fabricated test headers (from a
-/// local regtest BTC guest, or forged by CoinShift for LTC), or real mainnet headers from a checkpoint.
+/// Which BTC, LTC or BCH header chain CoinShift tracks (btc_chain_info, ltc_chain_info, bch_chain_info): fabricated
+/// test headers (from a local regtest BTC guest, or forged by CoinShift for LTC and BCH), or real mainnet headers from
+/// a checkpoint.
 class BtcChainInfo {
-  /// `btc` or `ltc`.
+  /// `btc`, `ltc`, `bch` or `xmr`.
   final String chain;
 
   /// `test` or `real`.
   final String mode;
 
-  /// `regtest`, `bitcoin` or `litecoin`.
+  /// `regtest`, `bitcoin`, `litecoin` or `bitcoincash`.
   final String guestNetwork;
   final int anchorHeight;
   final String anchorHash;
   final int tipHeight;
 
-  /// `core`, `esplora` or `forge` (test LTC); null with no source.
+  /// `core`, `esplora`, `electrum` or `forge` (test LTC and BCH); null with no source.
   final String? sourceKind;
   final String? sourceHost;
   final int? sourceTip;
@@ -115,10 +116,12 @@ class BtcChainInfo {
 
   bool get isXmr => chain == 'xmr';
 
-  /// Test LTC headers have no source: CoinShift forges them when asked.
+  bool get isBch => chain == 'bch';
+
+  /// Test LTC and BCH headers have no source: CoinShift forges them when asked.
   bool get isForged => sourceKind == 'forge';
 
-  /// `BTC`, `LTC` or `XMR`.
+  /// `BTC`, `LTC`, `BCH` or `XMR`.
   String get symbol => chain.toUpperCase();
 
   /// The tag after a BTC height: `mainnet` or `test`.
@@ -130,14 +133,21 @@ class BtcChainInfo {
   /// One line naming the mode and where the headers come from.
   String get modeLine {
     if (!isReal) {
-      return isLtc
-          ? 'Test headers: forged by CoinShift under Litecoin regtest rules (not real Litecoin)'
-          : 'Test headers: local regtest BTC guest (not real Bitcoin)';
+      if (isLtc) return 'Test headers: forged by CoinShift under Litecoin regtest rules (not real Litecoin)';
+      if (isBch) return 'Test headers: forged by CoinShift under Bitcoin Cash regtest rules (not real Bitcoin Cash)';
+      return 'Test headers: local regtest BTC guest (not real Bitcoin)';
     }
-    final coin = isXmr ? 'Monero' : (isLtc ? 'Litecoin' : 'Bitcoin');
+    final coin = switch (chain) {
+      'xmr' => 'Monero',
+      'ltc' => 'Litecoin',
+      'bch' => 'Bitcoin Cash',
+      _ => 'Bitcoin',
+    };
+    final node = isBch ? 'Bitcoin Cash Node' : '$coin Core node';
     final source = switch (sourceKind) {
       'esplora' => 'the Esplora API at ${sourceHost ?? '?'}',
-      'core' => 'the $coin Core node at ${sourceHost ?? '?'}',
+      'electrum' => 'the Electrum server at ${sourceHost ?? '?'}',
+      'core' => 'the $node at ${sourceHost ?? '?'}',
       'monerod' => 'the monerod at ${sourceHost ?? '?'}',
       _ => 'no source',
     };
@@ -218,7 +228,7 @@ class XmrHeaderInfo {
 /// [digits] with a comma every three digits.
 String groupDigitText(String digits) => digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
-/// What relay_btc_headers, relay_ltc_headers or relay_xmr_headers did.
+/// What relay_btc_headers, relay_ltc_headers, relay_bch_headers or relay_xmr_headers did.
 class RelayBtcHeadersResult {
   final String? txid;
   final String? pendingTxid;
