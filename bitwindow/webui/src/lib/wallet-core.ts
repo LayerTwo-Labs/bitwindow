@@ -431,6 +431,17 @@ export function truthcoinBuy(
   return withFunds(() => wasm.truthcoinBuy(walletSeed, utxos, trade, traderKeyIndex, feeRate, changeAddress));
 }
 
+/** Miner fees of the buy that `truthcoinBuy` signs with the same `utxos`, `trade` and `feeRate`. `splitFeeSats` is zero with no split. */
+export interface TruthcoinBuyFees {
+  tradeFeeSats: bigint;
+  splitFeeSats: bigint;
+}
+
+/** The miner fees of `truthcoinBuy`, with no seed. */
+export function truthcoinBuyFees(utxos: TruthcoinUtxo[], trade: TruthcoinTrade, feeRate: bigint): TruthcoinBuyFees {
+  return withFunds(() => wasm.truthcoinBuyFees(utxos, trade, feeRate));
+}
+
 /**
  * The least change that the node pays at the block that settles a trade, or undefined for a transaction that is no
  * trade. `getTransactionJson` is the node `get_transaction` result of a transaction that spends `coins`.

@@ -432,6 +432,19 @@ pub fn truthcoin_buy(
     })
 }
 
+/// Miner fees `{ tradeFeeSats, splitFeeSats }` of the buy that `truthcoinBuy` signs with the
+/// same `utxos`, `trade` and `feeRate`. It needs no seed.
+#[wasm_bindgen(js_name = truthcoinBuyFees)]
+pub fn truthcoin_buy_fees(
+    utxos: JsValue,
+    trade: JsValue,
+    fee_rate: u64,
+) -> Result<JsValue, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let trade: truthcoin::Trade = from_js(trade)?;
+    to_js(&truthcoin::buy_fees(&utxos, &trade, fee_rate).map_err(js_error)?)
+}
+
 /// The least change that the node pays at the block that settles a trade, or undefined for a
 /// transaction that is no trade. `get_transaction_json` is the `get_transaction` result of the
 /// node, `{ tx, block_hash }`. `coins` are the `{ address, valueSats }` outputs that it spends.

@@ -1354,6 +1354,35 @@ fn truthcoin_buy_spends_a_held_coin_last() -> anyhow::Result<()> {
 }
 
 #[test]
+fn truthcoin_buy_fees_match_the_signed_buy() -> anyhow::Result<()> {
+    let seed = seed();
+    let trade = buy_trade(&truthcoin::address(&seed, 1)?, 9_000);
+    let change = truthcoin::address(&seed, 2)?;
+    let coins: Vec<_> = (0..3).map(|vout| truthcoin_utxo(1, vout, 4_000)).collect();
+    let fees = truthcoin::buy_fees(&coins, &trade, 1)?;
+    let truthcoin::Buy::Split {
+        split,
+        trade: signed,
+    } = truthcoin::buy(&seed, &coins, &trade, 1, 1, &change.0)?
+    else {
+        anyhow::bail!("no split");
+    };
+    let out: u64 = (0..split.transaction.outputs.len())
+        .map(|vout| value_of(&split, vout))
+        .sum();
+    anyhow::ensure!(fees.split_fee_sats == 12_000 - out);
+    anyhow::ensure!(
+        fees.trade_fee_sats
+            == truthcoin_dc_types::fee::trade_miner_fee(&signed.transaction, false)?.to_sat()
+    );
+
+    let exact = [truthcoin_utxo(1, 0, exact_input(&trade)?)];
+    let fees = truthcoin::buy_fees(&exact, &trade, 1)?;
+    anyhow::ensure!(fees.split_fee_sats == 0);
+    Ok(())
+}
+
+#[test]
 fn truthcoin_trade_change_takes_the_fee_of_its_size() -> anyhow::Result<()> {
     let seed = seed();
     let trader = truthcoin::address(&seed, 1)?;

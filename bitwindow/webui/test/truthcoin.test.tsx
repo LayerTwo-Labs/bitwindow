@@ -26,6 +26,7 @@ afterEach(() => {
   cleanup();
   push.mockReset();
   window.localStorage.removeItem(unitKey);
+  previewMinerFee = undefined;
 });
 
 const market = {
@@ -45,6 +46,7 @@ const market = {
 };
 
 let failNext = false;
+let previewMinerFee: number | undefined;
 
 type Calls = { buys: unknown[]; sells: unknown[]; votecoin: unknown[]; previews: number };
 
@@ -88,7 +90,14 @@ function renderWith(node: React.ReactNode) {
       }),
       marketBuyPreview: (req) => {
         calls.previews++;
-        return { resultJson: JSON.stringify({ cost_sats: Number(req.sharesAmount) * 0.66, trading_fee_sats: 10, new_price: 0.7 }) };
+        return {
+          resultJson: JSON.stringify({
+            cost_sats: Number(req.sharesAmount) * 0.66,
+            trading_fee_sats: 10,
+            new_price: 0.7,
+            miner_fee_sats: previewMinerFee,
+          }),
+        };
       },
       marketSellPreview: () => {
         return { resultJson: JSON.stringify({ proceeds_sats: 300, trading_fee_sats: 2, net_proceeds_sats: 298, new_price: 0.6 }) };
@@ -212,6 +221,18 @@ describe('MarketDetail', () => {
     renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
     fireEvent.change(await screen.findByLabelText('Shares to buy'), { target: { value: '10000' } });
     expect(await screen.findByText(/^\+2\D?400 szats$/)).toBeTruthy();
+  });
+
+  it('takes the miner fees of the quote out of the profit and the balance of a buy', async () => {
+    storeUnit('subunit');
+    previewMinerFee = 20_000;
+    renderWith(<MarketDetail marketId="m1" initialOutcome={1} />);
+    const field = await screen.findByLabelText('Shares to buy');
+    fireEvent.change(field, { target: { value: '100000' } });
+    expect(await screen.findByText(/^\+14\D?000 szats$/)).toBeTruthy();
+    expect(screen.queryByText('The total cost is above the wallet balance.')).toBeNull();
+    fireEvent.change(field, { target: { value: '1470000' } });
+    expect(await screen.findByText('The total cost is above the wallet balance.')).toBeTruthy();
   });
 
   it('sells the shares the address holds with a floor under the quote', async () => {

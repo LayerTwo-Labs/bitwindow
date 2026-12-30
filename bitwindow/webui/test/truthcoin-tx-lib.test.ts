@@ -43,11 +43,12 @@ describe('Truthcoin trade quotes', () => {
   it('quotes a buy and a sell as the node preview JSON', () => {
     const beta = 1_000_000;
     const shares = marketShares([0.5, 0.5], beta, 0n);
-    const buy = JSON.parse(buyQuoteJson(truthcoinTradeQuote(shares, beta, 0.005, [{ outcomeIndex: 0, shares: 1000n }]), beta, 0));
+    const buy = JSON.parse(buyQuoteJson(truthcoinTradeQuote(shares, beta, 0.005, [{ outcomeIndex: 0, shares: 1000n }]), beta, 0, 1500n));
     expect(buy.trading_fee_sats).toBeGreaterThan(0);
     expect(buy.cost_sats - buy.trading_fee_sats).toBeGreaterThan(500);
     expect(buy.cost_sats - buy.trading_fee_sats).toBeLessThan(510);
     expect(buy.new_price).toBeGreaterThan(0.5);
+    expect(buy.miner_fee_sats).toBe(1500);
 
     const held = marketShares([0.5, 0.5], beta, 1000n);
     const sell = JSON.parse(sellQuoteJson(truthcoinTradeQuote(held, beta, 0.005, [{ outcomeIndex: 0, shares: -1000n }]), beta, 0));

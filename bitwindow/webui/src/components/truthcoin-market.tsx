@@ -55,7 +55,6 @@ import {
   sellFloorSats,
   sortedOutcomes,
   stateNames,
-  tradeMinerFeeSats,
   tradingFeePercent,
   yesFirst,
 } from '@/lib/truthcoin';
@@ -510,8 +509,8 @@ function BuyPanel({
   const quote = useBuyQuote(market.marketId, outcome?.index ?? null, shares);
   const preview = shares > 0 && outcome ? (quote.data ?? null) : null;
   const balanceSats = Number(balance.data?.confirmedSats ?? 0n);
-  const costsTooMuch = preview !== null && balance.data !== undefined && preview.totalCostSats + tradeMinerFeeSats > balanceSats;
-  const profit = preview ? preview.shares - preview.totalCostSats - tradeMinerFeeSats : 0;
+  const costsTooMuch = preview !== null && balance.data !== undefined && buyLimitSats(preview.totalCostSats) + preview.minerFeeSats > balanceSats;
+  const profit = preview ? preview.shares - preview.totalCostSats - preview.minerFeeSats : 0;
   const value = (sats_: number | undefined) => (sats_ === undefined ? noValue : sats(sats_));
   const average = !preview || preview.shares === 0 ? noValue : marketScale(market) ? priceText(market, outcome, averagePrice(preview)) : sharePrice(averagePrice(preview));
   const label = outcome ? `Buy ${outcome.label}` : 'Buy';

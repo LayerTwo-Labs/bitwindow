@@ -202,6 +202,8 @@ export interface TruthcoinWallet {
   truthcoinSend(to: string, amountSats: bigint, feeRate?: bigint): Promise<string>;
   truthcoinWithdraw(l1Address: string, amountSats: bigint, mainchainFeeSats: bigint, feeRate?: bigint): Promise<string>;
   truthcoinTrade(request: TruthcoinTradeRequest): Promise<string>;
+  /** The miner fees that `truthcoinTrade` pays for the buy `request` with the coins of now. */
+  truthcoinBuyMinerFeeSats(request: TruthcoinTradeRequest): Promise<bigint>;
   /** Calls `keep` with the salt before the broadcast. */
   truthcoinSealBallot(request: TruthcoinBallotRequest, keep: (salt: Uint8Array) => Promise<void>): Promise<TruthcoinSealed>;
   truthcoinRevealBallot(ballot: TruthcoinBallot, salt: Uint8Array): Promise<string>;

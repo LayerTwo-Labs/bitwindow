@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
+import { buyLimitSats } from '@/lib/truthcoin';
 import { indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { autoReveal } from '@/lib/wallet/browser-truthcoin';
@@ -198,6 +199,21 @@ describe('browser Truthcoin wallet', () => {
     }
     await rescan(session);
     expect(await balance()).toMatchObject({ confirmedSats: change, pendingSats: 0n });
+  });
+
+  it('quotes the miner fees of the split and the trade that a buy signs', async () => {
+    const { server, session, truthcoin, addresses } = await setup();
+    fundTruthcoin(server, addresses[1], 100_000n, 1);
+    await rescan(session);
+    server.truthcoin.markets.set(marketId, binaryMarket);
+    const preview = JSON.parse((await truthcoin.marketBuyPreview({ marketId, outcomeIndex: 1, sharesAmount: 1000n })).resultJson);
+    const maxCost = BigInt(buyLimitSats(preview.cost_sats));
+    await truthcoin.marketBuy({ marketId, outcomeIndex: 1, sharesAmount: 1000, maxCost });
+    const [split] = server.broadcasts.slice(-2).map((b) => signed(b.raw).transaction);
+    const [paid, change] = split.outputs.map((o: { content: { Value: number } }) => BigInt(o.content.Value));
+    const tradeFee = paid - maxCost;
+    expect(BigInt(preview.miner_fee_sats)).toBe(tradeFee + 100_000n - paid - change);
+    expect(BigInt(preview.miner_fee_sats)).toBeGreaterThan(tradeFee);
   });
 
   it('counts the change of a sell that spends the change of a local buy as pending', async () => {
