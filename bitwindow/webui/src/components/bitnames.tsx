@@ -2,13 +2,13 @@
 
 import { type ReactNode, useEffect, useState } from 'react';
 import { MessagesPage } from '@/components/bitnames-chat';
+import { type HeroOpen, useChainHero } from '@/components/chain-hero';
 import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';
 import { Icon } from '@/components/modern/icon';
 import { Columns, Panel } from '@/components/modern/page';
 import {
   Action,
-  ActionRow,
   Amount,
   Button,
   Card,
@@ -82,6 +82,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 }
 
 type Open =
+  | HeroOpen
   | { kind: 'find'; name: string }
   | { kind: 'claim'; nameHash: string }
   | { kind: 'why'; nameHash: string };
@@ -116,8 +117,9 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
   const openName = (nameHash: string) => router.push(bitnamesPath({ kind: 'name', nameHash }));
   const blocks = () => router.push(bitnamesPath({ kind: 'blocks' }));
   const openMessages = (peer: string | null) => router.push(bitnamesPath({ kind: 'messages', peer }));
+  const { panel: heroPanel, hero } = useChainHero('bitnames', open, setOpen, close);
 
-  let panel: ReactNode = null;
+  let panel: ReactNode = heroPanel;
   if (open?.kind === 'find') {
     panel = (
       <FindPanel
@@ -162,13 +164,13 @@ function BitNamesHome({ initial }: { initial: Open | null }) {
   ));
 
   return (
-    <Columns panel={panel}>
+    <Columns panel={panel} phonePage={open?.kind === 'move'}>
       <div className="flex flex-col gap-4">
         <PageHead title="BitNames" actions={<RoundButton icon="search" label="Search" onClick={() => setOpen({ kind: 'find', name: '' })} />} />
-        <ActionRow>
-          <Action icon="atSign" label="Get nickname" onClick={() => setOpen({ kind: 'find', name: '' })} />
-          <Action icon="messageCircle" label="Messaging" onClick={() => openMessages(null)} />
-        </ActionRow>
+        {hero([
+          <Action key="find" icon="atSign" label="Get nickname" onClick={() => setOpen({ kind: 'find', name: '' })} />,
+          <Action key="messages" icon="messageCircle" label="Messaging" onClick={() => openMessages(null)} />,
+        ])}
         <CardError error={yours.error ? errorText(yours.error) : keeperError} />
         {names.length > 0 &&
           (phone ? (
