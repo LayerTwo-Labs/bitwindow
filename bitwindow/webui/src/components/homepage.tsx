@@ -8,6 +8,7 @@ import { CoinNewsSection } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
 import { useGetCoins } from '@/components/faucet';
+import { GettingStarted } from '@/components/getting-started';
 import { GraffitiCard } from '@/components/graffiti';
 import { HomePanelsProvider, topicsPanel, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { HomeStatCards, LatestBlocksPanel, MempoolPanel } from '@/components/home-stats';
@@ -48,6 +49,7 @@ import {
   widgetGroups,
 } from '@/lib/homepage';
 import { walletPath } from '@/lib/l1';
+import { publicMode } from '@/lib/mode';
 import { drivechainPath } from '@/lib/nav';
 import { notifications } from '@/lib/notifications';
 import { usePrice } from '@/lib/overview-queries';
@@ -566,7 +568,14 @@ function HomeHero() {
           )}
         </ActionRow>
       }
-      footer={sidechains ? <AllChainsCard /> : undefined}
+      footer={
+        sidechains ? (
+          <div className="flex flex-col gap-4">
+            <AllChainsCard />
+            {publicMode && <GettingStarted />}
+          </div>
+        ) : undefined
+      }
     />
   );
 }
