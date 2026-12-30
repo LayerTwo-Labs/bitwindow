@@ -5,15 +5,14 @@ import {
   bitnamesPath,
   type CardFlagStore,
   claimState,
-  closeGettingStarted,
+  closeGettingStartedCard,
   daysText,
   fallbackDue,
   findResult,
-  gettingStartedClosed,
   hostWithPort,
   maxReservationAge,
   parseBitNamesView,
-  showGettingStarted,
+  shownGettingStartedCards,
 } from '@/lib/bitnames';
 
 const owners = new Set(['aa']);
@@ -95,14 +94,16 @@ function memoryStore(): CardFlagStore {
   return { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => void items.set(k, v) };
 }
 
-describe('Getting started card', () => {
-  it('shows until the user closes it or has a nickname', () => {
+describe('Getting started cards', () => {
+  it('shows each card until the user closes it, and none with a nickname', () => {
     const store = memoryStore();
-    expect(showGettingStarted(store, false)).toBe(true);
-    expect(showGettingStarted(store, true)).toBe(false);
-    closeGettingStarted(store);
-    expect(gettingStartedClosed(store)).toBe(true);
-    expect(showGettingStarted(store, false)).toBe(false);
+    expect(shownGettingStartedCards(store, false)).toEqual(['nickname', 'deposit', 'recovery']);
+    expect(shownGettingStartedCards(store, true)).toEqual([]);
+    closeGettingStartedCard(store, 'deposit');
+    expect(shownGettingStartedCards(store, false)).toEqual(['nickname', 'recovery']);
+    closeGettingStartedCard(store, 'nickname');
+    closeGettingStartedCard(store, 'recovery');
+    expect(shownGettingStartedCards(store, false)).toEqual([]);
   });
 });
 

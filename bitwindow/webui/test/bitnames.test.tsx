@@ -383,13 +383,27 @@ describe('Getting started', () => {
       ),
     );
 
-  it('shows four tiles until the user closes it', async () => {
+  it('shows three cards, and hides each one that the user closes', async () => {
+    panels.show.mockReset();
     home();
     expect(await screen.findByText('Claim your nickname')).toBeTruthy();
-    expect(screen.getByText('Save recovery words')).toBeTruthy();
+    expect(screen.queryByText('Get test coins')).toBeNull();
     fireEvent.click(screen.getByText('Claim your nickname'));
-    expect(panels.show).toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('Close'));
+    expect(panels.show).toHaveBeenCalledTimes(1);
+    const closes = screen.getAllByLabelText('Close');
+    expect(closes).toHaveLength(3);
+    fireEvent.click(closes[0]);
+    expect(panels.show).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Claim your nickname')).toBeNull();
+    expect(screen.getByText('Getting started')).toBeTruthy();
+    cleanup();
+    home();
+    expect(await screen.findByText('Save recovery words')).toBeTruthy();
+    expect(screen.queryByText('Claim your nickname')).toBeNull();
+    for (const close of screen.getAllByLabelText('Close')) {
+      fireEvent.click(close);
+    }
+    expect(panels.show).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Getting started')).toBeNull();
     cleanup();
     home();

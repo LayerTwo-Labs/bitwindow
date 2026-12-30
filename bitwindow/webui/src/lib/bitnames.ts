@@ -115,26 +115,26 @@ export function findResult(record: NameRecord | undefined, claim: ClaimState | u
   return owners.has(record.owner) ? { kind: 'yours' } : { kind: 'taken' };
 }
 
-const closedKey = 'bitwindow.gettingStarted.closed';
+/** A card of the Getting started section on Home. */
+export type GettingStartedCard = 'nickname' | 'deposit' | 'recovery';
 
-/** The local flag of the Getting started card. */
+export const gettingStartedCards: readonly GettingStartedCard[] = ['nickname', 'deposit', 'recovery'];
+
+const closedKey = (card: GettingStartedCard) => `bitwindow.gettingStarted.closed.${card}`;
+
+/** The local flags of the Getting started cards. */
 export interface CardFlagStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-/** True when the user closed the Getting started card. */
-export function gettingStartedClosed(store: CardFlagStore): boolean {
-  return store.getItem(closedKey) === '1';
+export function closeGettingStartedCard(store: CardFlagStore, card: GettingStartedCard): void {
+  store.setItem(closedKey(card), '1');
 }
 
-export function closeGettingStarted(store: CardFlagStore): void {
-  store.setItem(closedKey, '1');
-}
-
-/** True when Home shows the Getting started card: the user did not close it and has no nickname. */
-export function showGettingStarted(store: CardFlagStore, hasNickname: boolean): boolean {
-  return !hasNickname && !gettingStartedClosed(store);
+/** The Getting started cards that Home shows: none when the user has a nickname, else the cards the user did not close. */
+export function shownGettingStartedCards(store: CardFlagStore, hasNickname: boolean): GettingStartedCard[] {
+  return hasNickname ? [] : gettingStartedCards.filter((card) => store.getItem(closedKey(card)) !== '1');
 }
 
 /** A page of the BitNames chain. */
