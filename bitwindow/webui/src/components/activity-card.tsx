@@ -61,8 +61,13 @@ export function useL1Activity() {
 
 /** One row of an Activity list. */
 function entryIcon(entry: ActivityEntry): ModernIconName {
-  if (entry.bitnames) {
-    return entry.bitnames.kind === 'claim' ? 'atSign' : 'messageCircle';
+  switch (entry.bitnames?.kind) {
+    case 'claim':
+      return 'atSign';
+    case 'message':
+      return 'messageCircle';
+    case 'payment':
+      return 'arrowDown';
   }
   return entry.timestamp ? 'clock' : entry.crossChain ? 'arrowRightLeft' : entry.sats > 0n ? 'arrowDown' : 'arrowUp';
 }

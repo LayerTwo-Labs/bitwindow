@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BitNameSchema } from '@/gen/web/v1/bitnames_pb';
 import { bitnamesActivityPath, type ClaimState } from '@/lib/bitnames';
 import { bitnamesEntries } from '@/lib/bitnames-activity';
-import type { ChatMessage } from '@/lib/bitnames-chat';
+import { type ChatMessage, paymentsPeer } from '@/lib/bitnames-chat';
 import type { YourName } from '@/lib/bitnames-queries';
 
 const hash = 'ab'.repeat(32);
@@ -49,6 +49,7 @@ describe('BitNames Activity rows', () => {
         claimed('frank', { kind: 'final', block: 5 }),
       ],
       [],
+      'eCash',
     );
     expect(rows.map((r) => [r.title, r.state, r.pending, r.sats])).toEqual([
       ['Registering dave', '1 of 2 confirmations', true, -840n],
@@ -60,15 +61,31 @@ describe('BitNames Activity rows', () => {
   });
 
   it('skips a name with no claim in this vault', () => {
-    expect(bitnamesEntries([{ ...claimed('dave', { kind: 'final', block: 5 }), claim: null }], [])).toEqual([]);
+    expect(bitnamesEntries([{ ...claimed('dave', { kind: 'final', block: 5 }), claim: null }], [], 'eCash')).toEqual([]);
   });
 
   it('shows sent and received messages', () => {
-    const rows = bitnamesEntries([], [message(true, 'waiting'), message(true, 'sent'), message(false, 'received')]);
+    const rows = bitnamesEntries([], [message(true, 'waiting'), message(true, 'sent'), message(false, 'received')], 'eCash');
     expect(rows.map((r) => [r.title, r.state, r.pending, r.sats, r.type])).toEqual([
       ['Message to bob', 'Sending', true, -500n, 'sent'],
       ['Message to bob', null, false, -500n, 'sent'],
       ['Message from bob', null, false, 500n, 'received'],
+    ]);
+  });
+
+  it('shows an L1 payment as waiting until 50 L1 blocks, then as received', () => {
+    const payment = (blocks: number): ChatMessage => ({
+      ...message(false, 'received'),
+      key: `pay${blocks}`,
+      peer: paymentsPeer,
+      text: '',
+      sats: 15_000n,
+      payment: { to: 'alice', blocks },
+    });
+    const rows = bitnamesEntries([], [payment(12), payment(50)], 'eCash');
+    expect(rows.map((r) => [r.title, r.state, r.pending, r.sats, r.type, r.bitnames])).toEqual([
+      ['eCash payment to alice', 'Waiting (12 of 50 blocks)', true, 15_000n, 'received', { kind: 'payment' }],
+      ['eCash payment to alice', null, false, 15_000n, 'received', { kind: 'payment' }],
     ]);
   });
 
@@ -77,5 +94,6 @@ describe('BitNames Activity rows', () => {
     expect(bitnamesActivityPath({ kind: 'claim', nameHash: hash, state: 'lost' })).toBe(`/chain?name=bitnames&tab=claim&hash=${hash}`);
     expect(bitnamesActivityPath({ kind: 'claim', nameHash: hash, state: 'final' })).toBe(`/chain?name=bitnames&tab=name&hash=${hash}`);
     expect(bitnamesActivityPath({ kind: 'message', peer: 'bob' })).toBe('/chain?name=bitnames&tab=messages&peer=bob');
+    expect(bitnamesActivityPath({ kind: 'payment' })).toBe('/chain?name=bitnames&tab=messages&peer=l1%3Apayments');
   });
 });

@@ -12,11 +12,13 @@ import {
   coversPostage,
   decodeEnvelope,
   decodeInbox,
+  depositsToChat,
   encodeEnvelope,
   type InboxDeps,
   markRead,
   messagePayload,
   type PaymailOutput,
+  paymentsPeer,
   readTimes,
   recipientCheck,
   sentToChat,
@@ -93,7 +95,7 @@ describe('inbox decode', () => {
       const plain = encodeEnvelope({ ...p, key: auth.verifying_key, signature: auth.signature });
       return bitnamesEncrypt(bitnamesEncryptionXpubkey(seed(), 1), new TextEncoder().encode(plain));
     };
-    const out = (txid: string, m: Uint8Array, address = toHex(bobAddr)): PaymailOutput => ({ txid, vout: 0, address, valueSats: 15_000n, memo: m, time: 100 });
+    const out = (txid: string, m: Uint8Array, address = toHex(bobAddr)): PaymailOutput => ({ txid, vout: 0, address, valueSats: 15_000n, memo: m, time: 100, deposit: false });
     return { deps, memo, out, bobAddr };
   }
 
@@ -118,6 +120,52 @@ describe('inbox decode', () => {
       deps,
     );
     expect(res).toEqual([]);
+  });
+});
+
+describe('deposit payments', () => {
+  const owner = '11'.repeat(20);
+  const deposit = (txid: string, depositL1Height: number | undefined, address = owner): PaymailOutput => ({
+    txid,
+    vout: 0,
+    address,
+    valueSats: 15_000n,
+    memo: new Uint8Array(),
+    time: 100,
+    deposit: true,
+    depositL1Height,
+  });
+
+  it('shows a deposit to a name of the wallet as a payment with no text and no sender', () => {
+    expect(depositsToChat([deposit('aa', 1_000)], new Map([[owner, 'alice']]), 1_012)).toEqual([
+      {
+        key: 'aa:0',
+        peer: paymentsPeer,
+        mine: false,
+        text: '',
+        sats: 15_000n,
+        time: 100,
+        state: 'received',
+        payment: { to: 'alice', blocks: 12 },
+      },
+    ]);
+  });
+
+  it('drops a deposit to another address and every memo output', () => {
+    const memo: PaymailOutput = { ...deposit('bb', 1), deposit: false };
+    expect(depositsToChat([deposit('aa', 1, '22'.repeat(20)), memo], new Map([[owner, 'alice']]), 100)).toEqual([]);
+  });
+
+  it('leaves deposits out of the message decode', async () => {
+    const deps: InboxDeps = {
+      owners: new Map(),
+      decrypt: () => {
+        throw new Error('a deposit has no memo');
+      },
+      signer: () => '',
+      record: async () => undefined,
+    };
+    expect(await decodeInbox([deposit('aa', 1)], deps)).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { type BitNameRegistration, BitNameRegistrationState } from '@/gen/web/v1/bitnames_pb';
+import { paymentsPeer } from '@/lib/bitnames-chat';
 import type { BitNamesActivity } from '@/lib/wallet-activity';
 
 /** BitNames sidechain blocks before a reservation can register. */
@@ -185,6 +186,9 @@ export function parseBitNamesView(params: { get(key: string): string | null }): 
 export function bitnamesActivityPath(a: BitNamesActivity): string {
   if (a.kind === 'message') {
     return bitnamesPath({ kind: 'messages', peer: a.peer });
+  }
+  if (a.kind === 'payment') {
+    return bitnamesPath({ kind: 'messages', peer: paymentsPeer });
   }
   return bitnamesPath(a.state === 'confirming' || a.state === 'lost' ? { kind: 'claim', nameHash: a.nameHash } : { kind: 'name', nameHash: a.nameHash });
 }

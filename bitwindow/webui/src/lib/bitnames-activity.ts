@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { daysText } from '@/lib/bitnames';
-import type { ChatMessage } from '@/lib/bitnames-chat';
+import type { ChatMessage, DepositPayment } from '@/lib/bitnames-chat';
 import { nicknamesOf, useInbox } from '@/lib/bitnames-chat-queries';
+import { depositMature, depositWaitText } from '@/lib/bitnames-pay';
 import { useYourNames, type YourName } from '@/lib/bitnames-queries';
 import { publicMode } from '@/lib/mode';
+import { useNetwork } from '@/lib/queries';
 import type { ActivityEntry } from '@/lib/wallet-activity';
 
 const fromSeconds = (s: number) => new Date(s * 1000);
@@ -40,7 +42,30 @@ function claimEntry(n: YourName): ActivityEntry | null {
   }
 }
 
-function messageEntry(m: ChatMessage): ActivityEntry {
+function paymentEntry(m: ChatMessage, payment: DepositPayment, l1Name: string): ActivityEntry {
+  const mature = depositMature(payment.blocks);
+  return {
+    id: `bitnames:payment:${m.key}`,
+    type: 'received',
+    title: `${l1Name} payment to ${payment.to}`,
+    state: mature ? null : depositWaitText(payment.blocks),
+    sats: m.sats,
+    time: fromSeconds(m.time),
+    pending: !mature,
+    muted: false,
+    crossChain: false,
+    slot: null,
+    timestamp: false,
+    tx: null,
+    move: null,
+    bitnames: { kind: 'payment' },
+  };
+}
+
+function messageEntry(m: ChatMessage, l1Name: string): ActivityEntry {
+  if (m.payment) {
+    return paymentEntry(m, m.payment, l1Name);
+  }
   return {
     id: `bitnames:message:${m.key}`,
     type: m.mine ? 'sent' : 'received',
@@ -59,9 +84,9 @@ function messageEntry(m: ChatMessage): ActivityEntry {
   };
 }
 
-/** The Activity rows of the BitNames claims and chat messages of the wallet. */
-export function bitnamesEntries(names: YourName[], messages: ChatMessage[]): ActivityEntry[] {
-  return [...names.flatMap((n) => claimEntry(n) ?? []), ...messages.map(messageEntry)];
+/** The Activity rows of the BitNames claims, chat messages and L1 payments of the wallet. `l1Name` names the L1 coin. */
+export function bitnamesEntries(names: YourName[], messages: ChatMessage[], l1Name: string): ActivityEntry[] {
+  return [...names.flatMap((n) => claimEntry(n) ?? []), ...messages.map((m) => messageEntry(m, l1Name))];
 }
 
 const noEntries: ActivityEntry[] = [];
@@ -69,7 +94,8 @@ const noEntries: ActivityEntry[] = [];
 function usePublicBitNamesActivity(): ActivityEntry[] {
   const yours = useYourNames();
   const inbox = useInbox(nicknamesOf(yours.data));
-  return useMemo(() => bitnamesEntries(yours.data?.names ?? [], inbox.data ?? []), [yours.data, inbox.data]);
+  const l1Name = useNetwork().ticker.name;
+  return useMemo(() => bitnamesEntries(yours.data?.names ?? [], inbox.data ?? [], l1Name), [yours.data, inbox.data, l1Name]);
 }
 
 /** The BitNames rows of the Activity of the wallet. Empty in node mode. */
