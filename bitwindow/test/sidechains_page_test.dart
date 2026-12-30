@@ -328,9 +328,9 @@ void main() {
     await GetIt.I.reset();
   });
 
-  // Modern unless a test asks for Classic.
-  Future<void> pumpPage(WidgetTester tester) async {
-    SailApp.activeStyle = SailThemeStyle.classic;
+  // Classic unless a test asks for another style.
+  Future<void> pumpPage(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.classic}) async {
+    SailApp.activeStyle = style;
     addTearDown(() => SailApp.activeStyle = null);
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     await tester.binding.setSurfaceSize(const Size(1440, 900));
@@ -340,7 +340,7 @@ void main() {
         viewModelBuilder: () => SidechainsViewModel(openWithdrawals: (slot) async => openedWithdrawals.add(slot)),
         builder: (context, model, child) => const Padding(padding: EdgeInsets.all(12), child: SidechainsBody()),
       ),
-      style: SailThemeStyle.classic,
+      style: style,
     );
     await tester.pumpAndSettle();
   }
@@ -660,6 +660,30 @@ void main() {
 
   group('node button', () {
     Finder inRow(Finder finder) => find.descendant(of: row(9), matching: finder);
+    Color? rowColor(WidgetTester tester, int slot) => tester.widget<Container>(row(slot)).color;
+
+    testWidgets('each unselected slot row wears the menu bar colour of its chain window', (tester) async {
+      setUpChain(_thunder());
+      sidechains.addChain(13, 'Truthcoin');
+      sidechains.addChain(2, 'BitNames');
+      await pumpPage(tester);
+
+      // BitNames, the first active slot, is selected; the others wear their chain colour.
+      expect(rowColor(tester, 9), classicMenuBar(Thunder().windowColor!));
+      expect(rowColor(tester, 13), classicMenuBar(Truthcoin().windowColor!));
+      expect(rowColor(tester, 13), isNot(rowColor(tester, 9)));
+
+      await click(tester, row(9));
+      expect(rowColor(tester, 2), const Color(0xffE3E0C0), reason: 'the BitNames sage cream');
+    });
+
+    testWidgets('Modern shades no slot row', (tester) async {
+      setUpChain(_thunder());
+      sidechains.addChain(13, 'Truthcoin');
+      await pumpPage(tester, style: SailThemeStyle.bitwindowV2);
+
+      expect(rowColor(tester, 13), isNull);
+    });
 
     testWidgets('the button sits in the slot row between the name and the balance, not in the header', (tester) async {
       setUpChain(_thunder());
@@ -1092,7 +1116,11 @@ void main() {
       expect(row(9), findsOneWidget);
       expect(find.text('Inactive'), findsNothing);
       expect(_button('Add / Remove'), findsNothing);
-      expect(tester.widget<Container>(row(2)).color, isNull);
+      expect(
+        tester.widget<Container>(row(2)).color,
+        classicMenuBar(BitNames().windowColor!),
+        reason: 'its chain colour, not a selection',
+      );
       await click(tester, row(9));
       expect(selectedSidechainSlot.value, isNull);
     });

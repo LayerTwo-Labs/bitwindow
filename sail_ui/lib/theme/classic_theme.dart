@@ -15,6 +15,7 @@ const Color _highlight = classicHighlight;
 
 /// The L1 window's highlight blue.
 const Color classicHighlight = Color(0xff308CC6);
+
 const Color _highlightLight = Color(0xffCBE3EF);
 const Color _negative = Color(0xffCC0000);
 
@@ -124,9 +125,9 @@ SailChrome classicChromeFor(Color window, {bool dark = false}) {
     tooltipBackground: tone(classicChrome.tooltipBackground!),
     borderedButtons: true,
     folderTabs: true,
-    navIndicator: tone(window),
+    navIndicator: tone(_isPale(window) ? Color.lerp(window, _text, 0.45)! : window),
     navTabOutline: tone(classicChrome.navTabOutline!),
-    tableSelection: tone(Color.alphaBlend(window.withValues(alpha: 0.2), _base)),
+    tableSelection: tone(_isPale(window) ? window : Color.alphaBlend(window.withValues(alpha: 0.2), _base)),
     density: classicChrome.density,
   );
 }
@@ -134,14 +135,20 @@ SailChrome classicChromeFor(Color window, {bool dark = false}) {
 /// Dark Classic chrome of the L1 window.
 final SailChrome classicDarkChrome = classicChromeFor(classicHighlight, dark: true);
 
-/// The menu bar of a window: [window] as a faint tint over the window grey.
+/// True for a pale window colour, such as the BitNames sage cream. A faint tint of it would read as plain grey,
+/// so its bars wear it as it is, and its nav tab a darker shade of it.
+bool _isPale(Color window) => window.computeLuminance() > 0.5;
+
+/// The menu bar of a window: [window] as a faint tint over the window grey, or a pale [window] itself.
 Color classicMenuBar(Color window, {bool dark = false}) {
-  final bar = Color.alphaBlend(window.withValues(alpha: 0.1), _window);
+  final bar = _isPale(window) ? window : Color.alphaBlend(window.withValues(alpha: 0.1), _window);
   return dark ? classicDark(bar) : bar;
 }
 
 /// The title bar of a window: a touch stronger than [classicMenuBar].
 Color classicTitleBar(Color window, {bool dark = false}) {
-  final bar = Color.alphaBlend(window.withValues(alpha: 0.2), _window);
+  final bar = _isPale(window)
+      ? Color.lerp(window, _text, 0.08)!
+      : Color.alphaBlend(window.withValues(alpha: 0.2), _window);
   return dark ? classicDark(bar) : bar;
 }

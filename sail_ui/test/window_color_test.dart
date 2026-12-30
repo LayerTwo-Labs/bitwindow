@@ -75,4 +75,18 @@ void main() {
 
     expect(sent, [classicTitleBar(_red).toARGB32(), classicTitleBar(classicHighlight).toARGB32(), null]);
   });
+
+  test('a pale window, the BitNames sage cream, wears its colour as the menu bar, and a darker nav tab', () {
+    const cream = Color(0xffE3E0C0);
+    expect(BitNames().windowColor, cream);
+    expect(classicMenuBar(cream), cream);
+    expect(classicTitleBar(cream).computeLuminance(), lessThan(cream.computeLuminance()));
+    final chrome = classicChromeFor(cream);
+    expect(chrome.navIndicator!.computeLuminance(), lessThan(0.3), reason: 'the selected tab outline must show');
+    expect(chrome.tableSelection, cream);
+    expect(
+      classicMenuBar(classicHighlight),
+      Color.alphaBlend(classicHighlight.withValues(alpha: 0.1), const Color(0xffEFEFEF)),
+    );
+  });
 }
