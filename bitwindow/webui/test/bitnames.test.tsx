@@ -11,12 +11,15 @@ import { BitNamesPage } from '@/components/bitnames';
 import { GettingStarted } from '@/components/getting-started';
 import { HomePanelsProvider } from '@/components/home-panels';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { type TransactionEntry, TransactionEntrySchema, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { BitNameRegistrationState, BitNameSchema, type Paymail, PaymailSchema } from '@/gen/web/v1/bitnames_pb';
 import { WalletSeedSchema } from '@/gen/web/v1/wallet_data_pb';
 import type { Claim } from '@/lib/bitnames';
 import { encodeEnvelope, messagePayload, paymentsPeer, signedText } from '@/lib/bitnames-chat';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
+import { formatDepositAddress } from '@/lib/sidechains';
+import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { toHex } from '@/lib/wallet/bytes';
 import type { BitNamesWallet, SentMessage } from '@/lib/wallet/types';
 import { bitnamesAddresses, bitnamesNameHash, bitnamesSignMessage, loadWalletCore } from '@/lib/wallet-core';
@@ -55,6 +58,7 @@ const world = vi.hoisted(() => ({
   update: vi.fn(),
   commitmentReads: [] as string[],
   balance: { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n },
+  l1: [] as TransactionEntry[],
 }));
 
 function wallet(): BitNamesWallet {
@@ -140,12 +144,16 @@ afterEach(() => {
   world.update.mockReset();
   world.commitmentReads = [];
   world.balance = { confirmedSats: 5_000_000n, pendingSats: 0n, maturingSats: 0n };
+  world.l1 = [];
   window.localStorage.clear();
 });
 
 const node = createRouterTransport(({ service }) => {
   service(OrchestratorService, {
     getDatadirNetwork: () => ({ selectedId: 'regtest' }),
+  });
+  service(WalletManagerService, {
+    listTransactions: () => ({ transactions: world.l1 }),
   });
 });
 
@@ -263,6 +271,23 @@ describe('BitNames Home', () => {
     fireEvent.click(screen.getByText('Peg ECX', { selector: 'button' }));
     expect((await screen.findByRole('region', { name: 'Peg' })).textContent).toBe('slot 2');
     expect(world.claim).not.toHaveBeenCalled();
+  });
+
+  it('waits for a peg in the L1 mempool to an own BitNames address', async () => {
+    world.balance = { confirmedSats: 0n, pendingSats: 0n, maturingSats: 0n };
+    world.l1 = [
+      create(TransactionEntrySchema, {
+        txid: 'p'.repeat(64),
+        category: 'send',
+        amountSats: -1_000_000n,
+        confirmations: 0,
+        sidechainDeposit: { slot: 2, destination: formatDepositAddress(bitnamesAddressText(own), 2) },
+      }),
+    ];
+    render(withQueries(<BitNamesPage view={{ kind: 'home', find: true }} />));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'dave' } });
+    expect(await screen.findByText('Waiting for your peg')).toBeTruthy();
+    expect(screen.queryByText('BitNames wallet is empty')).toBeNull();
   });
 
   it('waits for a maturing peg with a dim Get nickname', async () => {

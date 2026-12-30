@@ -1,5 +1,6 @@
 import type { BitName } from '@/gen/web/v1/bitnames_pb';
-import { formatDepositAddress } from '@/lib/sidechains';
+import type { L1Tx } from '@/lib/l1';
+import { depositDestinationAddress, formatDepositAddress } from '@/lib/sidechains';
 import { depositMaturity } from '@/lib/wallet/thunder-maturity';
 
 /** The BitNames sidechain slot. */
@@ -41,4 +42,18 @@ export function depositMature(blocks: number): boolean {
 /** "Waiting (12 of 50 blocks)". */
 export function depositWaitText(blocks: number): string {
   return `Waiting (${blocks} of ${depositMaturity} blocks)`;
+}
+
+/**
+ * True for an L1 deposit to an own BitNames address that BitNames does not let spend yet: from its broadcast until it
+ * is `depositMaturity` blocks deep. `own` holds the base58 BitNames addresses of the wallet.
+ */
+export function pegWaits(tx: L1Tx, own: ReadonlySet<string>): boolean {
+  return (
+    tx.depositSlot === bitnamesSlot &&
+    !tx.abandoned &&
+    !tx.notInMempool &&
+    tx.confirmations <= depositMaturity &&
+    own.has(depositDestinationAddress(tx.depositAddress))
+  );
 }
