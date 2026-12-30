@@ -555,6 +555,9 @@ class _SidechainBinaryLineState extends State<SidechainBinaryLine> {
   }
 }
 
+/// A proposal hash, or '' when it is all zeros: the proposal declared none.
+String _declared(String hash) => RegExp(r'^0*$').hasMatch(hash) ? '' : hash;
+
 /// What the proposal and the chains config expect, beside what the binary on disk is.
 class SidechainHashTable extends StatelessWidget {
   final ListSidechainsResponse_Sidechain info;
@@ -616,14 +619,14 @@ class SidechainHashTable extends StatelessWidget {
           TableRow(children: [heading(''), heading('Expected'), heading('This Binary'), heading('')]),
           row(
             'Tarball SHA-256 (Hash ID 1)',
-            info.hashid1,
+            _declared(info.hashid1),
             status?.archiveSha256 ?? '',
             noExpected: 'Not declared',
             noActual: 'Not recorded: no download',
           ),
           row(
             'Git Commit (Hash ID 2)',
-            info.hashid2,
+            _declared(info.hashid2),
             status?.gitCommit ?? '',
             noExpected: 'Not declared',
             noActual: 'Unknown: not a local build',
