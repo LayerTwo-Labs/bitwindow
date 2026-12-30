@@ -98,7 +98,8 @@ describe('hold text', () => {
   it('writes the time range of a candle', () => {
     expect(candleTimeText(candle)).toBe('29 Dec 2026, 12:00 – 16:00');
     expect(candleTimeText({ ...candle, end: start + 24 * hour })).toBe('29 Dec 2026');
-    expect(candleTimeText({ ...candle, end: start + 7 * 24 * hour })).toBe('29 Dec 2026 – 4 Jan 2027');
+    expect(candleTimeText({ ...candle, end: start + 7 * 24 * hour })).toBe('29 Dec 2026 – 5 Jan 2027');
+    expect(candleTimeText({ ...candle, end: start + 28 * hour })).toBe('29 Dec 2026 – 30 Dec 2026');
   });
 
   it('writes the time of a point', () => {
