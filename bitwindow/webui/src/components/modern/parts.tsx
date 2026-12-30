@@ -679,6 +679,7 @@ export function StatCard({
   value,
   detail,
   onClick,
+  corner,
 }: {
   title: string;
   icon: ModernIconName;
@@ -686,8 +687,10 @@ export function StatCard({
   value?: string;
   detail: ReactNode;
   onClick: Tap;
+  /** A control at the top right in place of the chevron, such as a close button. */
+  corner?: ReactNode;
 }) {
-  return (
+  const card = (
     <button
       type="button"
       disabled={!onClick}
@@ -696,7 +699,7 @@ export function StatCard({
     >
       <span className={cx('flex w-full items-center', value === undefined && 'min-h-10')}>
         <span className={cx('min-w-0 flex-1 text-[16px]', value === undefined ? 'line-clamp-2 leading-[1.25]' : 'truncate')}>{title}</span>
-        <Chevron />
+        {corner === undefined ? <Chevron /> : <span className="size-6 shrink-0" />}
       </span>
       <span className="mt-4 text-accent">
         <Icon name={icon} size={24} />
@@ -704,6 +707,15 @@ export function StatCard({
       {value !== undefined && <span className="mt-5 max-w-full truncate text-[22px] leading-[1.25]">{value}</span>}
       <span className="mt-1 text-[14px] text-ink-2">{detail}</span>
     </button>
+  );
+  if (corner === undefined) {
+    return card;
+  }
+  return (
+    <div className="relative h-full">
+      {card}
+      <span className={cx('absolute top-4 right-4 flex items-center', value === undefined ? 'h-10' : 'h-6')}>{corner}</span>
+    </div>
   );
 }
 
