@@ -259,6 +259,7 @@ func resetSpecs(cctx *cli.Context) []*pb.SingleDeletion {
 			pb.BinaryType_BINARY_TYPE_THUNDER,
 			pb.BinaryType_BINARY_TYPE_ZSIDE,
 			pb.BinaryType_BINARY_TYPE_BITNAMES,
+			pb.BinaryType_BINARY_TYPE_BITNAMES2,
 			pb.BinaryType_BINARY_TYPE_BITASSETS,
 			pb.BinaryType_BINARY_TYPE_TRUTHCOIN,
 			pb.BinaryType_BINARY_TYPE_PHOTON,

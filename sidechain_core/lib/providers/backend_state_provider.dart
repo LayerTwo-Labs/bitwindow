@@ -285,6 +285,8 @@ class BackendStateProvider extends ChangeNotifier {
         return BinaryType.BINARY_TYPE_BITWINDOWD;
       case 'bitnames':
         return BinaryType.BINARY_TYPE_BITNAMES;
+      case 'bitnames2':
+        return BinaryType.BINARY_TYPE_BITNAMES2;
       case 'bitassets':
         return BinaryType.BINARY_TYPE_BITASSETS;
       case 'truthcoin':

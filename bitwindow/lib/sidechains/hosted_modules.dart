@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
+import 'package:bitnames/bitnames2_module.dart';
 import 'package:bitnames/bitnames_module.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_module.dart';
@@ -15,6 +16,7 @@ import 'package:zside/zside_module.dart';
 final List<SidechainModule> hostedModules = [
   ThunderModule(),
   BitnamesModule(),
+  Bitnames2Module(),
   BitAssetsModule(),
   TruthcoinModule(),
   ZSideModule(),

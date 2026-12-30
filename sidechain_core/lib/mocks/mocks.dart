@@ -2610,6 +2610,8 @@ String _binaryTypeName(BinaryType type) {
       return 'Thunder';
     case BinaryType.BINARY_TYPE_BITNAMES:
       return 'Bitnames';
+    case BinaryType.BINARY_TYPE_BITNAMES2:
+      return 'BitNames II';
     case BinaryType.BINARY_TYPE_BITASSETS:
       return 'BitAssets';
     case BinaryType.BINARY_TYPE_ZSIDE:

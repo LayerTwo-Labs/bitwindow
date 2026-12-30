@@ -53,6 +53,7 @@ int ownFeeSats(CoreTransaction tx) => tx.amount < 0 ? btcToSatoshi(tx.fee).abs()
 Color? chainColor(BinaryType type) => switch (type) {
   BinaryType.BINARY_TYPE_THUNDER => const Color(0xFF5C25AB),
   BinaryType.BINARY_TYPE_BITNAMES => const Color(0xFFBA9131),
+  BinaryType.BINARY_TYPE_BITNAMES2 => const Color(0xFFBA9131),
   BinaryType.BINARY_TYPE_BITASSETS => const Color(0xFFA52201),
   BinaryType.BINARY_TYPE_TRUTHCOIN => const Color(0xFF6D7D8C),
   BinaryType.BINARY_TYPE_ZSIDE => const Color(0xFF3DBCAF),

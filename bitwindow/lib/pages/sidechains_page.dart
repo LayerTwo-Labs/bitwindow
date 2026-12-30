@@ -651,6 +651,7 @@ class SidechainIconTile extends StatelessWidget {
   static SailSVGAsset iconFor(Binary? chain) => switch (chain) {
     Thunder() => SailSVGAsset.zap,
     BitNames() => SailSVGAsset.atSign,
+    BitNamesII() => SailSVGAsset.atSign,
     BitAssets() => SailSVGAsset.gem,
     Truthcoin() => SailSVGAsset.scale,
     ZSide() => SailSVGAsset.shield,
@@ -887,6 +888,7 @@ RPCConnection? sidechainConnection(Sidechain sidechain) {
     var b when b is BitWindow => GetIt.I.isRegistered<BitwindowRPC>() ? GetIt.I.get<BitwindowRPC>() : null,
     var b when b is Thunder => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
     var b when b is BitNames => GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null,
+    var b when b is BitNamesII => GetIt.I.isRegistered<Bitnames2Live>() ? GetIt.I.get<Bitnames2Live>() : null,
     var b when b is BitAssets => GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null,
     var b when b is ZSide => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
     var b when b is Truthcoin => GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null,
@@ -1029,6 +1031,7 @@ SyncInfo? _sidechainSyncInfo(Binary b) {
     Thunder() => SidechainType.SIDECHAIN_TYPE_THUNDER,
     ZSide() => SidechainType.SIDECHAIN_TYPE_ZSIDE,
     BitNames() => SidechainType.SIDECHAIN_TYPE_BITNAMES,
+    BitNamesII() => SidechainType.SIDECHAIN_TYPE_BITNAMES2,
     BitAssets() => SidechainType.SIDECHAIN_TYPE_BITASSETS,
     Truthcoin() => SidechainType.SIDECHAIN_TYPE_TRUTHCOIN,
     Photon() => SidechainType.SIDECHAIN_TYPE_PHOTON,

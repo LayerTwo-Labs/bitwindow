@@ -1410,6 +1410,8 @@ func sidechainBinaryType(sidechainName string) (pb.BinaryType, error) {
 	switch sidechainName {
 	case "bitnames":
 		return pb.BinaryType_BINARY_TYPE_BITNAMES, nil
+	case "bitnames2":
+		return pb.BinaryType_BINARY_TYPE_BITNAMES2, nil
 	case "thunder":
 		return pb.BinaryType_BINARY_TYPE_THUNDER, nil
 	case "bitassets":
