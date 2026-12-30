@@ -591,7 +591,7 @@ describe('browser node', () => {
     expect(tx.fee).toBeCloseTo(-0.00000141);
   });
 
-  it('refreshes the Thunder reads at each wallet change', async () => {
+  it('refreshes the Thunder reads and the Truthcoin buy quotes at each wallet change', async () => {
     const { server, session } = setup();
     const s = session();
     await s.createPasskey();
@@ -600,10 +600,13 @@ describe('browser node', () => {
     await vi.waitFor(() => expect(server.watchOpens.length).toBeGreaterThan(0));
     const queryClient = new QueryClient();
     const thunder = [...keys.chain('thunder'), 'walletBalance', 'thunder'];
+    const quote = [...keys.chain('truthcoin'), 'buyQuote', 'm1', 1, 1000];
     queryClient.setQueryData(thunder, 0n);
+    queryClient.setQueryData(quote, {});
     const stop = refreshOnSession(s, queryClient);
     server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(server.watchOpens.at(-1) ?? []) } }));
     await vi.waitFor(() => expect(queryClient.getQueryState(thunder)?.isInvalidated).toBe(true));
+    expect(queryClient.getQueryState(quote)?.isInvalidated).toBe(true);
     stop();
     s.open().wallet.close();
   });
