@@ -62,12 +62,14 @@ for f in linux/icons/bitwindow-*.png; do
 done
 entry "$app_id" BitWindow true
 
-# Each hosted chain, as <registry key>:<app name>.
-for chain in thunder:Thunder bitnames:BitNames bitassets:BitAssets truthcoin:Truthcoin zside:ZSide photon:Photon \
+# Each hosted chain, as <registry key>:<app name>, an underscore for each space of the name.
+for chain in thunder:Thunder bitnames2:BitNames_II bitassets:BitAssets truthcoin:Truthcoin zside:ZSide photon:Photon \
   coinshift:CoinShift sidepot:Sidepot; do
-  key=${chain%%:*} name=${chain#*:}
+  key=${chain%%:*} name=${chain#*:} name=${name//_/ }
   src=linux/icons/$key.png
   [[ -f "$src" ]] || src=../$key/assets/$key.png
+  # BitNames II wears the BitNames icon.
+  [[ -f "$src" ]] || src=../${key%%[0-9]*}/assets/${key%%[0-9]*}.png
   [[ -f "$src" ]] || src=$name
   python3 scripts/chain-icon.py "$src" "$share/icons/hicolor" "$app_id.$key"
   cmd=()

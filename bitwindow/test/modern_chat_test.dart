@@ -283,7 +283,7 @@ void main() {
   testWidgets('without BitNames the page tells what to do', (tester) async {
     rpc.setConnected(false);
     await show(tester);
-    expect(find.text('BitNames sidechain is not connected'), findsOneWidget);
+    expect(find.text('BitNames II sidechain is not connected'), findsOneWidget);
     expect(find.bySemanticsLabel('Add Contact'), findsNothing);
     await modernShot('chat-off');
     rpc.setConnected(true);

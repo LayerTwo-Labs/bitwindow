@@ -16,14 +16,13 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/block_producer.pb.dart';
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
-import 'package:thirds/blake3.dart';
 
 /// A tab of the Regtest Scripts page.
 enum RegtestTab {
   basic('Basic'),
   thunder('Thunder'),
   zside('ZSide'),
-  bitnames('BitNames'),
+  bitnames('BitNames II'),
   truthcoin('Truthcoin'),
   coinshift('CoinShift');
 
@@ -76,11 +75,6 @@ enum RegtestScript {
         'then withdraw 0.05 ECX back.',
     RegtestTab.zside,
   ),
-  activateBitNames(
-    'Activate BitNames',
-    'Propose and activate BitNames (slot 2), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
-    RegtestTab.bitnames,
-  ),
   activateBitNames2(
     'Activate BitNames II',
     'Propose and activate BitNames II (slot 3), deposit 0.21 ECX, then withdraw 0.18 ECX back.',
@@ -88,7 +82,7 @@ enum RegtestScript {
   ),
   registerTwoBitNames(
     'Register Two Names',
-    'Reserve two free names, let each reservation mature, then register them with a key and a paymail fee.',
+    'Reserve two free BitNames II names, let each reservation mature, then register them with a paymail fee.',
     RegtestTab.bitnames,
   ),
   activateTruthcoin(
@@ -175,12 +169,6 @@ class RegtestChain {
     title: 'ZSide',
     slot: 98,
     binary: BinaryType.BINARY_TYPE_ZSIDE,
-  );
-  static const bitnames = RegtestChain(
-    name: 'bitnames',
-    title: 'BitNames',
-    slot: 2,
-    binary: BinaryType.BINARY_TYPE_BITNAMES,
   );
   static const bitnames2 = RegtestChain(
     name: 'bitnames2',
@@ -276,7 +264,7 @@ abstract class RegtestScriptsBackend {
   /// Calls one RPC method of the Truthcoin node.
   Future<dynamic> truthcoin(String method, [List<dynamic>? params]);
 
-  /// Calls one RPC method of the BitNames node.
+  /// Calls one RPC method of the BitNames II node.
   Future<dynamic> bitnames(String method, [List<dynamic>? params]);
 
   /// Saves the plaintext of a BitName, so every app shows it in place of its hash.
@@ -434,8 +422,6 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _activate(RegtestChain.thunder);
         case RegtestScript.activateZSide:
           await _activate(RegtestChain.zside);
-        case RegtestScript.activateBitNames:
-          await _activate(RegtestChain.bitnames);
         case RegtestScript.activateBitNames2:
           await _activate(RegtestChain.bitnames2);
         case RegtestScript.registerTwoBitNames:
@@ -820,7 +806,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   /// Reserves two free names, BMMs until each reservation matures, then registers them.
   Future<void> _registerTwoBitNames() async {
-    const chain = RegtestChain.bitnames;
+    const chain = RegtestChain.bitnames2;
     await _startChain(chain);
 
     _check();
@@ -832,8 +818,12 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
       await _bmmUntil(chain, (b) => b.availableSats >= bitnamesMinSats, 'make the deposit spendable');
     }
 
-    final taken = await _bitNameHashes();
-    final names = bitnamesCandidates.where((n) => !taken.contains(_bitNameHash(n))).take(2).toList();
+    final names = <String>[];
+    for (final name in bitnamesCandidates) {
+      if (names.length < 2 && !await _bitNameTaken(name)) {
+        names.add(name);
+      }
+    }
     if (names.length < 2) {
       throw Exception('every test name is already registered');
     }
@@ -853,9 +843,8 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     await _register(second, bitnamesFees[1]);
     await _bmm(chain);
 
-    final registered = await _bitNameHashes();
     for (final name in names) {
-      if (!registered.contains(_bitNameHash(name))) {
+      if (!await _bitNameTaken(name)) {
         throw Exception('$name is not registered');
       }
     }
@@ -868,22 +857,17 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     _log('Reserved $name ($txid)');
   }
 
+  // With no control, the node gives the name a new key of its wallet.
   Future<void> _register(String name, int feeSats) async {
-    final xpubkey = await _api.bitnames('get_new_xpubkey');
     final txid = await _api.bitnames('register_bitname', [
       name,
-      {'xpubkey': xpubkey, 'paymail_fee_sats': feeSats},
+      {'paymail_fee_sats': feeSats},
     ]);
     _log('Registered $name with a paymail fee of $feeSats sats ($txid)');
   }
 
-  /// The hashes of every registered BitName.
-  Future<Set<String>> _bitNameHashes() async {
-    final list = await _api.bitnames('bitnames') as List<dynamic>;
-    return {for (final entry in list) ((entry as List<dynamic>)[0] as String).toLowerCase()};
-  }
-
-  String _bitNameHash(String name) => blake3Hex(utf8.encode(name)).toLowerCase();
+  /// True when someone registered [name]: the node gives its ID.
+  Future<bool> _bitNameTaken(String name) async => await _api.bitnames('bitname_id', [name]) != null;
 
   /// Starts the node, activates its slot and mines its first block.
   Future<void> _startChain(RegtestChain chain) async {
@@ -1294,7 +1278,6 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
     BinaryType.BINARY_TYPE_THUNDER => GetIt.I.get<ThunderRPC>(),
     BinaryType.BINARY_TYPE_TRUTHCOIN => GetIt.I.get<TruthcoinRPC>(),
     BinaryType.BINARY_TYPE_ZSIDE => GetIt.I.get<ZSideRPC>(),
-    BinaryType.BINARY_TYPE_BITNAMES => GetIt.I.get<BitnamesRPC>(),
     BinaryType.BINARY_TYPE_BITNAMES2 => GetIt.I.get<Bitnames2Live>(),
     _ => GetIt.I.get<CoinShiftRPC>(),
   };
@@ -1655,7 +1638,7 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<dynamic> bitnames(String method, [List<dynamic>? params]) =>
-      GetIt.I.get<BitnamesRPC>().callRAW(method, params);
+      GetIt.I.get<Bitnames2Live>().callRAW(method, params);
 
   @override
   Future<void> rememberBitName(String name) => HashNameMappingSetting().saveMapping(name);

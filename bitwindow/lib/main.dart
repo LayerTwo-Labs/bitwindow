@@ -467,8 +467,9 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
 
   // now register all sidedchains
   put<BitAssetsRPC>(() => BitAssetsLive());
-  put<BitnamesRPC>(() => BitnamesLive());
+  // BitWindow runs BitNames II only: every BitNames lookup reaches its node.
   put<Bitnames2Live>(() => Bitnames2Live());
+  put<BitnamesRPC>(() => GetIt.I.get<Bitnames2Live>());
   put<ThunderRPC>(() => ThunderLive());
   put<ZSideRPC>(() => ZSideLive());
   put<CoinShiftRPC>(() => CoinShiftLive());
@@ -510,7 +511,6 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
         mainConnection: bitwindow,
         connections: [
           bitwindow,
-          GetIt.I.get<BitnamesRPC>(),
           GetIt.I.get<Bitnames2Live>(),
           GetIt.I.get<BitAssetsRPC>(),
           GetIt.I.get<ThunderRPC>(),
@@ -1663,7 +1663,8 @@ class SubWindowTypes {
 List<Binary> initalBinaries() {
   return [
     ...coreBinaries,
-    ...sidechainBinaries,
+    // BitNames II replaces BitNames.
+    ...sidechainBinaries.where((b) => b is! BitNames),
     resolveFromConfig(BinaryType.BINARY_TYPE_GRPCURL, () => GRPCurl()),
   ];
 }

@@ -99,7 +99,7 @@ void main() {
     expect(button.small, isTrue);
 
     final identityBar = tester.getRect(find.text('Chatting as:'));
-    expect(tester.getRect(find.text('Deposit to BitNames')).center.dy, closeTo(identityBar.center.dy, 4));
+    expect(tester.getRect(find.text('Deposit to BitNames II')).center.dy, closeTo(identityBar.center.dy, 4));
     expect(tester.getRect(_chatsCard().first).top, greaterThan(identityBar.bottom));
     expect(tester.getRect(_chatsCard().first).width, greaterThan(300));
     expect(find.text('alice'), findsOneWidget);
@@ -200,7 +200,7 @@ void main() {
     await _pumpChat(tester, phone: true, connected: false);
 
     expect(tester.takeException(), isNull);
-    final heading = tester.getRect(find.text('BitNames sidechain is not connected'));
+    final heading = tester.getRect(find.text('BitNames II sidechain is not connected'));
     final steps = tester.getRect(find.textContaining('To use the Chat feature'));
     expect(steps.left, closeTo(heading.left, 1));
     final icon = find.descendant(

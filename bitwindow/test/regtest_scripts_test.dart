@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:bitwindow/pages/regtest_scripts_page.dart';
@@ -12,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:thirds/blake3.dart';
 
 import 'test_utils.dart';
 
@@ -528,41 +526,38 @@ class _Chain implements RegtestScriptsBackend {
   @override
   Future<dynamic> truthcoin(String method, [List<dynamic>? params]) => node.call(method, params);
 
-  /// Reservations by name hash, with the BMM count they were made at.
+  /// Reservations by name, with the BMM count they were made at.
   final Map<String, int> reserved = {};
   final Set<String> registered = {};
   final List<String> remembered = [];
-  int _keys = 0;
 
   @override
   Future<dynamic> bitnames(String method, [List<dynamic>? params]) async {
     calls.add('bitnames $method');
     switch (method) {
-      case 'bitnames':
-        return [
-          for (final hash in registered) [hash, <String, dynamic>{}],
-        ];
+      case 'bitname_id':
+        final name = params![0] as String;
+        return registered.contains(name) ? registered.toList().indexOf(name) : null;
       case 'reserve_bitname':
-        reserved[_hash(params![0] as String)] = _bmms;
+        reserved[params![0] as String] = _bmms;
         return 'reserve-${params[0]}';
-      case 'get_new_xpubkey':
-        return 'BNsXPub${_keys++}';
       case 'register_bitname':
-        final hash = _hash(params![0] as String);
-        final at = reserved[hash];
+        final name = params![0] as String;
+        final at = reserved[name];
         if (at == null || _bmms <= at) {
-          throw Exception('no mature reservation for ${params[0]}');
+          throw Exception('no mature reservation for $name');
         }
-        registered.add(hash);
-        return 'register-${params[0]}';
+        if ((params[1] as Map).containsKey('xpubkey')) {
+          throw Exception('BitNames II takes the owner key in control, not the payload');
+        }
+        registered.add(name);
+        return 'register-$name';
     }
     throw Exception('unknown BitNames method $method');
   }
 
   @override
   Future<void> rememberBitName(String name) async => remembered.add(name);
-
-  String _hash(String name) => blake3Hex(utf8.encode(name)).toLowerCase();
 
   int _shielded = 0;
   int? _noteAt;
@@ -784,7 +779,7 @@ void main() {
       {
         RegtestTab.thunder: 'Activate Thunder',
         RegtestTab.zside: 'Activate ZSide',
-        RegtestTab.bitnames: 'Activate BitNames',
+        RegtestTab.bitnames: 'Activate BitNames II',
         RegtestTab.truthcoin: 'Activate Truthcoin',
         RegtestTab.coinshift: 'Activate CoinShift',
       },
@@ -882,10 +877,9 @@ void main() {
     );
   });
 
-  test('Activate ZSide, BitNames and Truthcoin each deposit and withdraw on their slot', () async {
+  test('Activate ZSide, BitNames II and Truthcoin each deposit and withdraw on their slot', () async {
     for (final (script, slot) in [
       (RegtestScript.activateZSide, 98),
-      (RegtestScript.activateBitNames, 2),
       (RegtestScript.activateBitNames2, 3),
       (RegtestScript.activateTruthcoin, 13),
     ]) {
@@ -1391,14 +1385,14 @@ void main() {
   });
 
   test('Register Two Names reserves, matures and registers the first two free names', () async {
-    final chain = _Chain()..registered.add(blake3Hex(utf8.encode('alice')).toLowerCase());
+    final chain = _Chain()..registered.add('alice');
     final (scripts, miner) = _setup(chain);
 
     await scripts.run(RegtestScript.registerTwoBitNames);
 
     expect(scripts.status[RegtestScript.registerTwoBitNames], ScriptStatus.done, reason: _log(scripts).join('\n'));
-    expect(chain.calls, containsAllInOrder(['start bitnames', 'policies', 'propose 2']));
-    expect(chain.calls, contains('deposit 2 side 21000000 1000000'));
+    expect(chain.calls, containsAllInOrder(['start bitnames2', 'policies', 'propose 3']));
+    expect(chain.calls, contains('deposit 3 side 21000000 1000000'));
     expect(chain.remembered, ['bob', 'carol']);
     expect(chain.registered, hasLength(3));
     expect(_log(scripts), contains('bob and carol are registered'));

@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:bitnames/bitnames_module.dart';
 import 'package:bitnames/providers/address_book.dart';
 import 'package:bitnames/providers/bitnames_chain.dart';
@@ -37,13 +36,6 @@ class Bitnames2Module extends BitnamesModule {
     getIt.registerLazySingleton<AddressBook>(AddressBook.new, dispose: (book) => book.dispose());
     getIt.registerLazySingleton<BitNamesChain>(BitNamesChain.new, dispose: (chain) => chain.dispose());
   }
-
-  // The BitNames module registers the same pages once for both.
-  @override
-  List<AutoRoute> get tabRoutes => const [];
-
-  @override
-  List<AutoRoute> get pageRoutes => const [];
 
   @override
   Map<String, String> confPorts(String network) => switch (network) {
