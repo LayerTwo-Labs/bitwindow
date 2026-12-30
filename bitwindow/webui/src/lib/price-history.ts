@@ -79,17 +79,6 @@ export function priceSeries(res: GetPriceHistoryResponse): PriceSeries | null {
   return { bucketMs, candles, points, open: res.first?.usd ?? candles[0].open };
 }
 
-const hourMs = 3_600_000;
-
-/** The points of the line in the hour up to the last point. */
-export function lastHourPoints(series: PriceSeries | null): LinePoint[] {
-  if (!series || series.points.length === 0) {
-    return [];
-  }
-  const from = series.points[series.points.length - 1].at - hourMs;
-  return series.points.filter((p) => p.at >= from);
-}
-
 /** An SVG path of the prices of points in a width by height box, with pad px free at the top and the bottom. */
 export function sparkPath(points: readonly LinePoint[], width: number, height: number, pad: number): string {
   const prices = points.map((p) => p.usd);
