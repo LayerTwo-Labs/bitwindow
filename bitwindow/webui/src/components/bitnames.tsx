@@ -29,12 +29,14 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Receipt, type ReceiptStep, receiptTime } from '@/components/modern/receipt';
+import { MovePanel } from '@/components/sidechain-move';
 import { TransactionNoteDialog } from '@/components/transaction-note';
 import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { type BitName, BitNameEventKind } from '@/gen/web/v1/bitnames_pb';
 import { useAppRouter } from '@/lib/app-router';
 import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult, hostWithPort } from '@/lib/bitnames';
+import { payTargetOf } from '@/lib/bitnames-pay';
 import {
   bitnamesFeeSats,
   nameHashHex,
@@ -53,6 +55,7 @@ import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import { useTransactionNotes } from '@/lib/labels';
 import { usePhone } from '@/lib/phone';
+import { useNetwork } from '@/lib/queries';
 import { usePublicSession } from '@/lib/rpc';
 import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { toHex } from '@/lib/wallet/bytes';
@@ -540,17 +543,29 @@ function NamePage({ nameHash }: { nameHash: string }) {
   const record = useBitName(nameHash);
   const yours = useYourNames();
   const [advanced, setAdvanced] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const l1Name = useNetwork().ticker.name;
   const own = yours.data?.names.find((n) => n.nameHash === nameHash);
   const bitname = record.data?.bitname;
   const mine = bitname !== undefined && yours.data?.owners.has(toHex(bitname.owner)) === true;
   const title = nameText(nameHash, own?.name ?? null, bitname);
   const s = own?.state;
+  const pay = bitname?.plaintextName && !mine ? payTargetOf(bitname.plaintextName, bitname) : null;
+  let panel: ReactNode = null;
+  if (advanced && bitname && mine) {
+    panel = <AdvancedPanel bitname={bitname} onClose={() => setAdvanced(false)} />;
+  } else if (paying && pay) {
+    panel = <MovePanel slot={null} withdraw={false} nickname={pay} onClose={() => setPaying(false)} />;
+  }
   return (
-    <Columns panel={advanced && bitname && mine ? <AdvancedPanel bitname={bitname} onClose={() => setAdvanced(false)} /> : null}>
+    <Columns panel={panel}>
       <div className="flex flex-col gap-4">
         <PageHead title={title} onBack={() => router.push(bitnamesPath({ kind: 'home', find: false }))} />
-        {bitname?.plaintextName && !mine && (
-          <Button label="Send message" onClick={() => router.push(bitnamesPath({ kind: 'messages', peer: bitname.plaintextName ?? '' }))} />
+        {pay && (
+          <div className="flex gap-2">
+            <Button label="Send message" onClick={() => router.push(bitnamesPath({ kind: 'messages', peer: pay.name }))} />
+            <Button label={`Pay with ${l1Name}`} secondary onCanvas onClick={() => setPaying(true)} />
+          </div>
         )}
         <CardError error={record.error ? errorText(record.error) : null} />
         {record.isPending ? (

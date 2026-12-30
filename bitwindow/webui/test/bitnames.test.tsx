@@ -349,6 +349,14 @@ describe('BitNames messages', () => {
     render(withQueries(<BitNamesPage view={{ kind: 'name', nameHash: toHex(bitnamesNameHash('bob')) }} />));
     fireEvent.click(await screen.findByText('Send message'));
     expect(push).toHaveBeenCalledWith('/chain?name=bitnames&tab=messages&peer=bob');
+    expect(await screen.findByRole('button', { name: 'Pay with eCash' })).toBeTruthy();
+  });
+
+  it('offers no L1 pay on the page of a nickname of the wallet', async () => {
+    chatWorld();
+    render(withQueries(<BitNamesPage view={{ kind: 'name', nameHash: toHex(bitnamesNameHash('alice')) }} />));
+    expect(await screen.findByText('Owner')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay with/ })).toBeNull();
   });
 
   it('shows an L1 payment in its own chat with no text, waiting until 50 L1 blocks', async () => {

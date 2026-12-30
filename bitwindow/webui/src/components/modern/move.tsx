@@ -42,19 +42,21 @@ export function MoveEnd({
 }
 
 /** Two ends of a move, under each other, with a round button between them that turns the direction. */
-export function MoveEnds({ first, second, onTurn }: { first: ReactNode; second: ReactNode; onTurn: () => void }) {
+export function MoveEnds({ first, second, onTurn }: { first: ReactNode; second: ReactNode; onTurn: (() => void) | null }) {
   return (
     <div className="relative flex flex-col gap-2">
       {first}
       {second}
-      <button
-        type="button"
-        aria-label="Change Direction"
-        onClick={onTurn}
-        className="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-surface hover:brightness-95"
-      >
-        <Icon name="arrowRightLeft" size={16} className="rotate-90" />
-      </button>
+      {onTurn && (
+        <button
+          type="button"
+          aria-label="Change Direction"
+          onClick={onTurn}
+          className="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-surface hover:brightness-95"
+        >
+          <Icon name="arrowRightLeft" size={16} className="rotate-90" />
+        </button>
+      )}
     </div>
   );
 }

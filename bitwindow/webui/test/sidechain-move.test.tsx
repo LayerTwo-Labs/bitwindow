@@ -1,20 +1,29 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { create } from '@bufbuild/protobuf';
 import { createRouterTransport } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MovePanel } from '@/components/sidechain-move';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import type { PayTarget } from '@/lib/bitnames-pay';
 import { depositFeeSats } from '@/lib/deposit';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 import { formatDepositAddress } from '@/lib/sidechains';
 import { storeUnit, unitKey } from '@/lib/unit';
+import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
+import { loadWalletCore } from '@/lib/wallet-core';
+
+beforeAll(async () => {
+  await loadWalletCore(await readFile(join(__dirname, '../src/gen/wallet-core/wallet_core_bg.wasm')));
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -29,7 +38,7 @@ afterEach(() => {
 
 type Calls = { deposits: unknown[]; withdrawals: unknown[] };
 
-function renderMove({ withdraw, running = true }: { withdraw: boolean; running?: boolean }) {
+function renderMove({ withdraw, running = true, nickname }: { withdraw: boolean; running?: boolean; nickname?: PayTarget }) {
   const calls: Calls = { deposits: [], withdrawals: [] };
   const drivechaind = createRouterTransport(({ service }) => {
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
@@ -71,7 +80,7 @@ function renderMove({ withdraw, running = true }: { withdraw: boolean; running?:
   render(
     <RpcProvider transport={drivechaind} bitwindowdTransport={bitwindowd}>
       <Seed>
-        <MovePanel slot={9} withdraw={withdraw} onClose={() => {}} />
+        <MovePanel slot={9} withdraw={withdraw} nickname={nickname} onClose={() => {}} />
       </Seed>
     </RpcProvider>,
   );
@@ -129,6 +138,28 @@ describe('MovePanel', () => {
     renderMove({ withdraw: true, running: false });
     expect(await screen.findByText('Thunder must run before you can move coins out of it.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('pays the owner address of a nickname from L1, and ends with Done only', async () => {
+    const owner = new Uint8Array(20).fill(7);
+    const ownerText = bitnamesAddressText(owner);
+    const calls = renderMove({ withdraw: false, nickname: { name: 'bob', owner } });
+    expect(await screen.findByText('@bob')).toBeTruthy();
+    expect(screen.getByText('Owner Address')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change Direction' })).toBeNull();
+    expect(screen.queryByText(/credited to/)).toBeNull();
+    await screen.findByRole('button', { name: 'Edit Mainchain Fee' });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.01' } });
+    const send = screen.getByRole('button', { name: 'Send eCash' }) as HTMLButtonElement;
+    await waitFor(() => expect(send.disabled).toBe(false));
+    fireEvent.click(send);
+    expect(await screen.findByText('Sent 0.0100,0000 ECX to bob')).toBeTruthy();
+    expect(screen.getByText('After 50 eCash blocks (about 8 hours)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(calls.deposits).toEqual([
+      { slot: 2, destination: formatDepositAddress(ownerText, 2), amountSats: 1_000_000n, feeSats: depositFeeSats(2) },
+    ]);
   });
 
   it('turns the direction', async () => {
