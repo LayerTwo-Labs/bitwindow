@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { AllChainsCard } from '@/components/all-chains';
+import { BitNamesPage } from '@/components/bitnames';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
 import { ChainActivityPage, EntryGroups, EntryReceipt, useChainHistory } from '@/components/chain-history';
 import { ChainMorePage } from '@/components/chain-more';
@@ -43,7 +44,8 @@ import {
   firstChainEntries,
   groupChainEntries,
 } from '@/lib/chain-home';
-import { truthcoinFeatureInMode } from '@/lib/mode';
+import { parseBitNamesView } from '@/lib/bitnames';
+import { publicMode, truthcoinFeatureInMode } from '@/lib/mode';
 import { chainActivityPath, coinshiftSwapsPath } from '@/lib/nav';
 import { usePhone } from '@/lib/phone';
 import { keys, useBinaries, } from '@/lib/queries';
@@ -79,6 +81,9 @@ export function ChainPage() {
   }
   if (name === 'coinshift' && params.get('tab') === 'swaps') {
     return <SwapsPage />;
+  }
+  if (name === 'bitnames' && publicMode) {
+    return <BitNamesPage view={parseBitNamesView(params)} />;
   }
   if (name !== 'truthcoin') {
     return <ChainOverview key={name} name={name} />;

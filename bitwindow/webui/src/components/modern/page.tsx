@@ -111,11 +111,14 @@ export function Columns({
   side,
   panel,
   phonePage = false,
+  fillPanel = false,
   children,
 }: {
   side?: ReactNode;
   panel?: ReactNode;
   phonePage?: boolean;
+  /** The panel takes the full height of the window, not the height of its content. */
+  fillPanel?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -130,6 +133,7 @@ export function Columns({
                 phonePage
                   ? 'max-sm:top-0 max-sm:bg-surface max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]'
                   : 'max-h-[calc(100dvh-32px)]',
+                fillPanel && 'sm:h-[calc(100dvh-32px)] @min-[820px]:h-[calc(100dvh-100px)]',
               )}
           >
             {panel}

@@ -14,6 +14,7 @@ import { copyText } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ActivityItem } from '@/lib/activity';
 import { useAppRouter } from '@/lib/app-router';
+import { bitnamesActivityPath } from '@/lib/bitnames';
 import { chainIconName, slotIconName } from '@/lib/chain-icons';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
 import { chainHexColor } from '@/lib/drivechain-events';
@@ -326,7 +327,13 @@ export function useWalletPanels(entries: ActivityEntry[], walletId: string | und
 
   return {
     panel,
-    open: (entry: ActivityEntry) => setSteps([{ kind: 'receipt', id: entry.id }]),
+    open: (entry: ActivityEntry) => {
+      if (entry.bitnames) {
+        router.push(bitnamesActivityPath(entry.bitnames));
+        return;
+      }
+      setSteps([{ kind: 'receipt', id: entry.id }]);
+    },
     close,
     dialog:
       noteTx && (

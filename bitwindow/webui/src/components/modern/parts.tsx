@@ -54,6 +54,7 @@ export function RoundButton({
   size = 44,
   iconSize = 18,
   onCard = false,
+  tone,
 }: {
   icon: ModernIconName;
   label: string;
@@ -62,6 +63,8 @@ export function RoundButton({
   iconSize?: number;
   /** Fills the circle with the page colour, for a button on a card. */
   onCard?: boolean;
+  /** Fills the circle with the accent colour for a button that is on, or with the ink colour for the main action. */
+  tone?: 'accent' | 'ink';
 }) {
   return (
     <button
@@ -72,8 +75,8 @@ export function RoundButton({
       onClick={onClick ?? undefined}
       style={{ width: size, height: size }}
       className={cx(
-        'flex shrink-0 items-center justify-center rounded-full text-ink enabled:hover:brightness-95 disabled:opacity-45 dark:enabled:hover:brightness-125',
-        onCard ? 'bg-canvas' : 'bg-surface',
+        'flex shrink-0 items-center justify-center rounded-full enabled:hover:brightness-95 disabled:opacity-45 dark:enabled:hover:brightness-125',
+        tone === 'accent' ? 'bg-accent text-white' : tone === 'ink' ? 'bg-ink text-surface' : cx('text-ink', onCard ? 'bg-canvas' : 'bg-surface'),
       )}
     >
       <Icon name={icon} size={iconSize} />
@@ -85,6 +88,7 @@ export function RoundButton({
 export function IconCircle({
   icon,
   accent = false,
+  negative = false,
   size = 44,
   marked = false,
   className,
@@ -92,6 +96,8 @@ export function IconCircle({
   icon: ModernIconName;
   /** Fills the circle with the accent colour, for a row that waits. */
   accent?: boolean;
+  /** Fills the circle with the negative colour, for a row that failed. */
+  negative?: boolean;
   size?: number;
   /** Puts a check badge on the bottom right, for a row of the wallet. */
   marked?: boolean;
@@ -102,7 +108,7 @@ export function IconCircle({
       style={{ width: size, height: size }}
       className={cx(
         'relative flex shrink-0 items-center justify-center rounded-full',
-        accent ? 'bg-accent text-white' : 'bg-canvas text-ink',
+        accent ? 'bg-accent text-white' : negative ? 'bg-negative text-white' : 'bg-canvas text-ink',
         className,
       )}
     >
@@ -668,7 +674,8 @@ export function StatCard({
 }: {
   title: string;
   icon: ModernIconName;
-  value: string;
+  /** Unset leaves out the large value. */
+  value?: string;
   detail: ReactNode;
   onClick: Tap;
 }) {
@@ -679,14 +686,14 @@ export function StatCard({
       onClick={onClick ?? undefined}
       className="flex h-full w-full flex-col items-start rounded-[20px] bg-surface p-4 text-left enabled:hover:brightness-[0.98]"
     >
-      <span className="flex w-full items-center">
-        <span className="min-w-0 flex-1 truncate text-[16px]">{title}</span>
+      <span className={cx('flex w-full items-center', value === undefined && 'min-h-10')}>
+        <span className={cx('min-w-0 flex-1 text-[16px]', value === undefined ? 'line-clamp-2 leading-[1.25]' : 'truncate')}>{title}</span>
         <Chevron />
       </span>
       <span className="mt-4 text-accent">
         <Icon name={icon} size={24} />
       </span>
-      <span className="mt-5 max-w-full truncate text-[22px] leading-[1.25]">{value}</span>
+      {value !== undefined && <span className="mt-5 max-w-full truncate text-[22px] leading-[1.25]">{value}</span>}
       <span className="mt-1 text-[14px] text-ink-2">{detail}</span>
     </button>
   );

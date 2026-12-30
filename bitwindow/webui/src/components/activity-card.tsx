@@ -1,12 +1,14 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { errorText } from '@/components/l1-overview';
+import type { ModernIconName } from '@/components/modern/icon';
 import { CardError, Empty, GroupTitle, IconCircle, Link, Row, SectionHead, SkeletonRows } from '@/components/modern/parts';
 import { CoinAmount } from '@/components/modern/unit';
 import { useActivity } from '@/components/sidechain-activity';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { useBitNamesActivity } from '@/lib/bitnames-activity';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { useL1History } from '@/lib/labels';
 import { pageInMode } from '@/lib/mode';
@@ -31,15 +33,18 @@ export function useL1Activity() {
   const history = useL1History();
   const moves = useActivity();
   const timestamps = useTimestampTxids();
+  const bitnames = useBitNamesActivity();
   const entries = useMemo(
-    () =>
-      l1Entries(
+    () => [
+      ...l1Entries(
         txs.data ?? [],
         new Map((history.data ?? []).map((tx) => [tx.txid, tx])),
         moves.items,
         timestamps.data ?? new Set(),
       ),
-    [txs.data, history.data, moves.items, timestamps.data],
+      ...bitnames,
+    ],
+    [txs.data, history.data, moves.items, timestamps.data, bitnames],
   );
   const failed = txs.error ?? history.error;
   return {
@@ -55,12 +60,26 @@ export function useL1Activity() {
 }
 
 /** One row of an Activity list. */
+function entryIcon(entry: ActivityEntry): ModernIconName {
+  if (entry.bitnames) {
+    return entry.bitnames.kind === 'claim' ? 'atSign' : 'messageCircle';
+  }
+  return entry.timestamp ? 'clock' : entry.crossChain ? 'arrowRightLeft' : entry.sats > 0n ? 'arrowDown' : 'arrowUp';
+}
+
+function entryLeading(entry: ActivityEntry): ReactNode {
+  if (entry.bitnames?.kind === 'claim' && entry.bitnames.state === 'lost') {
+    return <IconCircle icon="x" negative />;
+  }
+  return entry.slot === null ? undefined : <IconCircle icon={slotIconName(entry.slot)} className={slotTint(entry.slot)} />;
+}
+
 export function ActivityRow({ entry, now, onClick }: { entry: ActivityEntry; now: Date; onClick: () => void }) {
   const muted = entry.muted ? 'text-ink-2' : undefined;
   return (
     <Row
-      icon={entry.timestamp ? 'clock' : entry.crossChain ? 'arrowRightLeft' : entry.sats > 0n ? 'arrowDown' : 'arrowUp'}
-      leading={entry.slot === null ? undefined : <IconCircle icon={slotIconName(entry.slot)} className={slotTint(entry.slot)} />}
+      icon={entryIcon(entry)}
+      leading={entryLeading(entry)}
       accent={entry.pending}
       title={entry.title}
       titleClassName={muted}
