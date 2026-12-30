@@ -50,7 +50,9 @@ export function chainPages(chain: string): NavLink[] {
 /** Where a page stands in the nav. */
 export type NavPlace = { chain: string; drivechain: boolean; page: ShellPage | null };
 
-const homePaths = ['/send', '/receive'];
+export const pricePath = '/price';
+
+const homePaths = ['/send', '/receive', pricePath];
 
 /** view is the tab parameter of a sidechain page, else the view parameter. Every page of a sidechain but Home and Activity is under More. */
 export function navPlace(path: string, chainName: string, view: string | null): NavPlace {
@@ -97,7 +99,7 @@ const windowPaths = [
   `${walletPath}/paste-seed`,
 ];
 
-const phonePaths = ['/censorship', `${drivechainPath}/withdrawal-admin`];
+const phonePaths = ['/censorship', `${drivechainPath}/withdrawal-admin`, pricePath];
 
 /** How the page opens, or null for a page that shows in the shell. */
 export function pushedPage(path: string, view: string | null): PushedPage | null {

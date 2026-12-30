@@ -52,6 +52,7 @@ export const publicPaths: ReadonlySet<string> = new Set([
   '/converter',
   '/learn',
   '/merchants',
+  '/price',
 ]);
 
 /** True when the page exists in mode. */
