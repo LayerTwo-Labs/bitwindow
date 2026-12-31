@@ -27,8 +27,8 @@ import { useFeeRate } from '@/components/send';
 import { cx } from '@/components/ui';
 import type { Swap } from '@/gen/coinshift/v1/coinshift_pb';
 import {
-  blocksLeft,
   type BuyPhase,
+  blocksLeft,
   buyPhase,
   defaultConfirmations,
   longCoin,
@@ -57,8 +57,8 @@ import {
   useClaimSwap,
   useCoinshiftBalance,
   useCreateSwap,
-  usePaySwap,
   usePaymentPreview,
+  usePaySwap,
   useSwapBook,
 } from '@/lib/coinshift-queries';
 import { groupThousands, parseCoin } from '@/lib/format';

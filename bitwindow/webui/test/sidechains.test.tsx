@@ -10,7 +10,7 @@ import { BinaryStatusMsgSchema, GetSyncStatusResponseSchema, OrchestratorService
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/sidechains/withdrawal-admin',
   useSearchParams: () => new URLSearchParams('slot=9'),

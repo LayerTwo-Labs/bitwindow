@@ -10,9 +10,9 @@ import { SmallButton } from '@/components/settings-ui';
 import { Card, cx, InlineError } from '@/components/ui';
 import type { Peer } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import type { GetNetworkStatsResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { groupThousands } from '@/lib/format';
 import { formatDifficulty, networkHashrateText } from '@/lib/mining';
+import { useRouter } from '@/lib/navigation';
 import {
   type BandwidthSample,
   compactDuration,
@@ -292,7 +292,7 @@ function totalText(bytes: bigint): string {
 
 /** The Network Stats widget: peers, height, rates and the node processes. */
 export function NetworkStatsCard({ className }: { className?: string }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const { stats, rxRate, txRate, error } = useNetworkStats();
   const rows: [string, string, string?][][] = stats
     ? [

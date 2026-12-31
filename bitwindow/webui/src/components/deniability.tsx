@@ -27,7 +27,6 @@ import {
 import { unitInput } from '@/components/modern/unit';
 import { copyText } from '@/components/ui';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
-import { useAppRouter } from '@/lib/app-router';
 import {
   coinsWithoutDenial,
   type DenialAction,
@@ -64,6 +63,7 @@ import {
 import { useDenialCoins } from '@/lib/deniability-queries';
 import { formatDay, formatTime, shortId } from '@/lib/format';
 import { walletPath } from '@/lib/l1';
+import { useRouter } from '@/lib/navigation';
 import { keys, } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { useMoney } from '@/lib/unit';
@@ -225,7 +225,7 @@ export function DeniabilityPage() {
 
 /** The coins that deniability moves next, for the Home page. */
 export function DeniabilityCard({ className }: { className?: string }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const now = useNow();
   const { coins, coinsRead, readError } = useDenialCoins();
   const shown = [...coins.filter(denialRuns), ...coins.filter((c) => !denialRuns(c))].slice(0, 4);
@@ -298,7 +298,7 @@ function DenialPanel({
   onClose: () => void;
 }) {
   const money = useMoney();
-  const router = useAppRouter();
+  const router = useRouter();
   const [denying, setDenying] = useState(false);
   if (!coin) {
     return (

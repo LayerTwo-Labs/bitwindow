@@ -11,7 +11,7 @@ import { UnspentOutputSchema, WalletManagerService } from '@/gen/walletmanager/v
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/deniability',
   useSearchParams: () => new URLSearchParams(),

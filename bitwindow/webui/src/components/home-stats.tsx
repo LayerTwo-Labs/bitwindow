@@ -10,7 +10,6 @@ import { TransactionPanel } from '@/components/transaction-panel';
 import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { eventTime } from '@/lib/activity';
-import { useAppRouter } from '@/lib/app-router';
 import type { ShownBid } from '@/lib/bmm';
 import { hasScheduledNext } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
@@ -18,6 +17,7 @@ import { blockPath, explorerPath } from '@/lib/explorer';
 import { groupThousands, timeAgo } from '@/lib/format';
 import { formatVsize } from '@/lib/mempool';
 import { pageInMode } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 import { feeText, shortHash, softForks } from '@/lib/overview';
 import { useChainActivity } from '@/lib/overview-queries';
 import { settingsPath } from '@/lib/settings';
@@ -34,7 +34,7 @@ function timeUntil(later: Date, now: Date): string {
 
 /** Latest Block, Mempool, Deniability and Soft Forks. */
 export function HomeStatCards({ onBlocks, onMempool }: { onBlocks: () => void; onMempool: () => void }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const chain = useChainActivity();
   const mempool = useMempool();
   const denials = useDenials();
@@ -95,7 +95,7 @@ export function HomeStatCards({ onBlocks, onMempool }: { onBlocks: () => void; o
 
 /** The latest blocks. A row opens its block. */
 export function LatestBlocksPanel({ onClose }: { onClose: () => void }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const { blocks, blocksError } = useChainActivity();
   const now = new Date();
   return (

@@ -30,7 +30,6 @@ import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { MiscService, type OPReturn } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { explorerTxUrl } from '@/lib/checks';
 import { formatClock, formatDay, formatTime, groupThousands, shortId } from '@/lib/format';
 import {
@@ -44,6 +43,7 @@ import {
   nextGraffitiSort,
   opReturnHex,
 } from '@/lib/graffiti';
+import { useRouter } from '@/lib/navigation';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import type { Sort } from '@/lib/sidechain-admin';
 import { useStream } from '@/lib/stream';
@@ -201,7 +201,7 @@ export function GraffitiPage() {
 
 /** The newest graffiti, for the home page. */
 export function GraffitiCard() {
-  const router = useAppRouter();
+  const router = useRouter();
   const list = useGraffiti('', '', '', defaultGraffitiSort);
   const entries = list.data ?? [];
   return (

@@ -5,7 +5,7 @@ import { ActivityRow } from '@/components/activity-card';
 import { RpcProvider } from '@/lib/rpc';
 import type { ActivityEntry } from '@/lib/wallet-activity';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
 
 afterEach(cleanup);
 

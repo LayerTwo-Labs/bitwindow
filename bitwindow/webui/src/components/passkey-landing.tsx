@@ -5,7 +5,7 @@ import { errorText } from '@/components/l1-overview';
 import { Button, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
 import { generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
-import { useAppRouter } from '@/lib/app-router';
+import { useRouter } from '@/lib/navigation';
 import { usePublicSession } from '@/lib/rpc';
 
 type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create';
@@ -132,7 +132,7 @@ export function SessionFailed({ error }: { error: string }) {
 
 /** Shown after the passkey while the account has no wallet. */
 export function SetUpPasskeyWallet() {
-  const router = useAppRouter();
+  const router = useRouter();
   return (
     <Step title="Set Up Your Wallet">
       <Row icon="plus" title="Create a Wallet" subtitle="New seed phrase, kept with your passkey" onClick={() => router.push(generateWalletPath)} />

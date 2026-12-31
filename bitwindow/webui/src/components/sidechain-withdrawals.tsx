@@ -9,12 +9,12 @@ import { Amount, Button, CardError, Empty, IconCircle, Row, SkeletonRows, Link a
 import { copyText, Menu } from '@/components/ui';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { buildChainApi } from '@/lib/chain-api';
 import { slotIconName, slotTint } from '@/lib/chain-icons';
 import { groupThousands, shortId } from '@/lib/format';
 import { publicMode } from '@/lib/mode';
 import { chainWithdrawalsPath } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { keys, useBinaries, useSlots } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
 import {
@@ -143,7 +143,7 @@ export function useRunningChain(slot: number): string | null {
 
 /** The vote page when ack, and the next bundle on the chain's own page while its node runs. */
 function BundleButtons({ slot, ack, onAck }: { slot: number; ack: boolean; onAck: () => void }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const chain = useRunningChain(slot);
   if (!ack && chain === null) {
     return null;

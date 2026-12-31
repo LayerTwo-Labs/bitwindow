@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { groupName, imageUrl, parseArticle, parseInline, parseMarkdown, readTimeMinutes, readTimeText, safeHref } from '@/lib/learn';
-import { articleImageFiles, loadArticleGroups, readArticleImage } from '@/lib/learn-files';
+import { articleImageFiles, readArticleImage } from '@/lib/learn-files';
+import { articleGroups } from '@/lib/learn-groups';
 
 describe('learn articles', () => {
   it('reads the front matter, and unquotes its values', () => {
@@ -112,7 +113,7 @@ describe('learn markdown', () => {
 
 describe('learn files', () => {
   it('reads every article BitWindow ships, with pictures that exist', () => {
-    const groups = loadArticleGroups();
+    const groups = articleGroups;
     expect(groups.map((g) => g.title)).toEqual(['Getting Started']);
     const articles = groups[0].articles;
     expect(articles.length).toBe(10);
@@ -139,7 +140,7 @@ describe('learn files', () => {
 
 describe('the shipped quiz', () => {
   it('keeps the sub questions of question 3 inside it', () => {
-    const quiz = loadArticleGroups()[0].articles.find((a) => a.filename.endsWith('drivechain-quiz.mdx'));
+    const quiz = articleGroups[0].articles.find((a) => a.filename.endsWith('drivechain-quiz.mdx'));
     const lists = parseMarkdown(quiz?.markdown ?? '').filter((b) => b.kind === 'list');
     expect(lists[0]).toMatchObject({ start: 0 });
     expect(lists[0].kind === 'list' && lists[0].items.length).toBe(4);

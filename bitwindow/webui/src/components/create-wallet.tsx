@@ -17,9 +17,9 @@ import { Button as ClassicButton, Menu } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
 import { type SeedEntryMode, WalletBackupPage } from '@/components/wallet-backup';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { downloadFile } from '@/lib/csv';
 import { holdsPrivateKey, parseDescriptor } from '@/lib/descriptor';
+import { useRouter } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 import { useNodeMode, useWalletStatus, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -77,7 +77,7 @@ function badgeLabel(k: Keystore): string {
 export function CreateWalletPage() {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useAppRouter();
+  const router = useRouter();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
 

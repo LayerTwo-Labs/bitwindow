@@ -1,7 +1,6 @@
 'use client';
 
 import { Code, ConnectError } from '@connectrpc/connect';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogRow } from '@/components/modern/log';
 import { ListCard, ToolPage } from '@/components/modern/page';
@@ -9,17 +8,18 @@ import { PillTabs } from '@/components/modern/parts';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   addFileLines,
-  maxLogLines,
   addProcessLines,
   bitwindowLog,
+  type LogTarget,
   logTargets,
   logTime,
-  type LogTarget,
-  parseLogLine,
+  maxLogLines,
   type ProcessLine,
+  parseLogLine,
   processTail,
   stripLogTimestamp,
 } from '@/lib/logs';
+import { useSearchParams } from '@/lib/navigation';
 import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 

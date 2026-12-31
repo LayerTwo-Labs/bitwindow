@@ -27,7 +27,7 @@ import { bitnamesAddresses, bitnamesNameHash, bitnamesSignMessage, loadWalletCor
 import type { DepositOutputs } from '@/lib/wallet-hooks';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/chain',
   useSearchParams: () => new URLSearchParams('name=bitnames'),

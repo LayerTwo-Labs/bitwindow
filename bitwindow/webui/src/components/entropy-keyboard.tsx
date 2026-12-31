@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { cx } from '@/components/ui';
 
 /** The keys of the board: printable ASCII from ! to z, 90 characters. */

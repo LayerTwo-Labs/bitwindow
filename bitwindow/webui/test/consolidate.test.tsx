@@ -15,7 +15,7 @@ import {
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/consolidate',
   useSearchParams: () => new URLSearchParams(),

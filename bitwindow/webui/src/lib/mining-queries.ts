@@ -1,14 +1,14 @@
 'use client';
 
+import type { Client } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { BitwindowdService, MiningPoolWindow } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { type HashrateRange, StratumService, TargetKind } from '@/gen/stratum/v1/stratum_pb';
+import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { type MiningKind, miningKind } from '@/lib/mining';
 import { keys, useNetwork } from '@/lib/queries';
-import type { Client } from '@connectrpc/connect';
-import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 
 export const miningKeys = {

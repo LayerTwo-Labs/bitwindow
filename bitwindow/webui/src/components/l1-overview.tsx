@@ -2,7 +2,6 @@
 
 import { ConnectError } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ActivityRow, useL1Activity } from '@/components/activity-card';
 import { SearchListCard } from '@/components/modern/list-card';
@@ -13,6 +12,7 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { timeAgo } from '@/lib/format';
 import { type Period, periods } from '@/lib/l1';
+import { useSearchParams } from '@/lib/navigation';
 import { keys, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { useMoney } from '@/lib/unit';

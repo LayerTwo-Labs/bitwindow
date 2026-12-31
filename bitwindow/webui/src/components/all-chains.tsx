@@ -1,17 +1,17 @@
 'use client';
 
 import { Icon } from '@/components/modern/icon';
-import { useAppRouter } from '@/lib/app-router';
 import { balanceNotes, totalSats } from '@/lib/balance';
 import { useChainBalances } from '@/lib/chain-balances';
 import { useOpenChainPicker } from '@/lib/chain-picker';
 import { drivechainPath } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { useWallets } from '@/lib/queries';
 import { useMoney } from '@/lib/unit';
 
 /** The total of the wallet on every chain, the same sum as the chain picker. A tap opens the chain picker on a phone, else Drivechain. Nothing while the node has no wallet. */
 export function AllChainsCard() {
-  const router = useAppRouter();
+  const router = useRouter();
   const openPicker = useOpenChainPicker();
   const { coin } = useMoney();
   const wallets = useWallets();

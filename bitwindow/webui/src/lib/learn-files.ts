@@ -1,27 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type ArticleGroup, defaultBackground, groupName, parseArticle } from '@/lib/learn';
+import { defaultBackground } from './learn-assets.ts';
 
-const articlesDir = path.join(process.cwd(), '..', 'assets', 'articles');
-const imagesDir = path.join(articlesDir, 'images');
+const imagesDir = path.join(process.cwd(), '..', 'assets', 'articles', 'images');
 const defaultBackgroundFile = path.join(process.cwd(), '..', '..', 'sail_ui', 'assets', 'pngs', defaultBackground);
-
-/** Reads the article groups that BitWindow ships, at build time. */
-export function loadArticleGroups(): ArticleGroup[] {
-  const folders = readdirSync(articlesDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name !== 'images')
-    .map((e) => e.name)
-    .sort();
-  return folders
-    .map((folder) => ({
-      ...groupName(folder),
-      articles: readdirSync(path.join(articlesDir, folder))
-        .filter((f) => f.endsWith('.mdx'))
-        .sort()
-        .flatMap((f) => parseArticle(readFileSync(path.join(articlesDir, folder, f), 'utf8'), `${folder}/${f}`) ?? []),
-    }))
-    .filter((g) => g.articles.length > 0);
-}
 
 /** The picture files the article pages show. */
 export function articleImageFiles(): string[] {

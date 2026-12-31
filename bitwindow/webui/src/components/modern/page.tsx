@@ -16,9 +16,9 @@ import {
 } from '@/components/modern/parts';
 import { useSheetMotion } from '@/components/sheet-motion';
 import { cx, Menu } from '@/components/ui';
-import { useAppRouter } from '@/lib/app-router';
 import { historyDepth } from '@/lib/history-depth';
 import { backPath } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 
 /** One item of a filter or "…" menu. */
@@ -32,7 +32,7 @@ export type Pill = { label: string; onClear: () => void };
 
 /** The way back of a page that is not a tab: the page before it, or its tab page. */
 export function useBack(): () => void {
-  const router = useAppRouter();
+  const router = useRouter();
   return () => {
     if (historyDepth() > 0) {
       router.back();

@@ -18,8 +18,8 @@ import { PlacePictureStep, useWalletPicture } from '@/components/wallet-picture'
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { walletActionInMode } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
@@ -345,7 +345,7 @@ function WalletRow({ wallet, active, onClick }: { wallet: WalletMetadata; active
 
 /** The wallets, the encryption and the backup. */
 export function SettingsWallet() {
-  const router = useAppRouter();
+  const router = useRouter();
   const page = useSettingsPage();
   const ask = useSettingsAsk();
   const lock = useLockWallet();

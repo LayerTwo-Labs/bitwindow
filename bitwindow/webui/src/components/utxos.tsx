@@ -24,12 +24,12 @@ import { copyText, cx, Menu } from '@/components/ui';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type UnspentOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { receiveLabels, useAddressBook } from '@/lib/address-book';
-import { useAppRouter } from '@/lib/app-router';
 import { denialCoin, denialStatus, denialStatusWithHops } from '@/lib/deniability';
 import { useDenials } from '@/lib/deniability-queries';
 import { confirmationsText, formatDateTime, formatDay, shortAddress } from '@/lib/format';
 import { inPeriod, type Period, periods, walletPath } from '@/lib/l1';
 import { coinLabel, labelKeys, lockingDraftName, useCoinLabels, useDrafts } from '@/lib/labels';
+import { useRouter } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 import { keys, useFrozenCoins, useUtxos } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
@@ -72,7 +72,7 @@ function titleOf(utxo: UnspentOutput, label: string): string {
 }
 
 export function UtxosPage() {
-  const router = useAppRouter();
+  const router = useRouter();
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
   const denials = useDenials();

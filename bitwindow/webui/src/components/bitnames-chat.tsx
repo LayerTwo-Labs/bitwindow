@@ -7,7 +7,6 @@ import { Icon } from '@/components/modern/icon';
 import { Columns, Panel } from '@/components/modern/page';
 import { Button, Card, CardError, FormError, IconCircle, PageHead, RoundButton, Row, SkeletonRows } from '@/components/modern/parts';
 import { cx } from '@/components/ui';
-import { useAppRouter } from '@/lib/app-router';
 import { bitnamesPath } from '@/lib/bitnames';
 import {
   byDay,
@@ -28,6 +27,7 @@ import { type Nickname, nicknamesOf, useInbox, useSendMessage } from '@/lib/bitn
 import { depositMature, depositWaitText } from '@/lib/bitnames-pay';
 import { bitnamesFeeSats, nameHashHex, useBitName, useYourNames } from '@/lib/bitnames-queries';
 import { groupThousands } from '@/lib/format';
+import { useRouter } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 import { useNetwork } from '@/lib/queries';
 
@@ -77,7 +77,7 @@ interface Failed {
 
 /** Messages: the chats of the wallet, and the open chat beside them, or over the page on a phone. */
 export function MessagesPage({ peer }: { peer: string | null }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const yours = useYourNames();
   const nicknames = nicknamesOf(yours.data);
   const inbox = useInbox(nicknames);

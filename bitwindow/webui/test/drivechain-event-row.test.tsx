@@ -8,7 +8,7 @@ import { DrivechainEventKind, DrivechainEventSchema } from '@/gen/drivechain/v1/
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
 
 afterEach(cleanup);
 

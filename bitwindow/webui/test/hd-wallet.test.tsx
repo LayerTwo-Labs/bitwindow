@@ -8,7 +8,7 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type ExploreSeedRequest, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/hd-wallet',
   useSearchParams: () => new URLSearchParams(),

@@ -1,7 +1,6 @@
 'use client';
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { MerkleTree } from '@/components/merkle-tree';
@@ -13,7 +12,6 @@ import { copyText, Menu } from '@/components/ui';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService, type Block, type ListBlocksResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import {
   ageText,
   blockDate,
@@ -29,6 +27,7 @@ import {
 import { groupThousands, shortId } from '@/lib/format';
 import { logTime } from '@/lib/logs';
 import { formatDifficulty } from '@/lib/mining';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 import { useNow } from '@/lib/network-queries';
 import { overviewKeys } from '@/lib/overview-queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
@@ -72,7 +71,7 @@ type Dialog = { kind: 'tx'; txid: string; blockHash: string } | { kind: 'load' }
 
 /** The blocks of the node, a search by height or hash, and the details of one block. */
 export function BlockExplorer({ embedded = false }: { embedded?: boolean }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const params = useSearchParams();
   const now = useNow(60_000);
   const bitcoin = useClient(BitcoinService);

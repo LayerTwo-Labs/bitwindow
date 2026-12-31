@@ -21,7 +21,7 @@ import {
   SwitchRow,
   ValueRow,
 } from '@/components/modern/parts';
-import { TradeConfirm, CountField, GreyText, plural } from '@/components/modern/trade';
+import { CountField, GreyText, plural, TradeConfirm } from '@/components/modern/trade';
 import { useNotifyTx } from '@/components/notifications';
 import { useTruthcoinOpen } from '@/components/truthcoin-parts';
 import { copyText, Menu } from '@/components/ui';

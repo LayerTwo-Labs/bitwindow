@@ -25,7 +25,7 @@ beforeAll(async () => {
   await loadWalletCore(await readFile(join(__dirname, '../src/gen/wallet-core/wallet_core_bg.wasm')));
 });
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/sidechains',
   useSearchParams: () => new URLSearchParams(),

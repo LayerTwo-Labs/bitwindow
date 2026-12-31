@@ -27,7 +27,6 @@ import { MovePanel } from '@/components/sidechain-move';
 import { SidechainsCompact } from '@/components/sidechains';
 import { cx } from '@/components/ui';
 import { useWalletPanels } from '@/components/wallet-receipt';
-import { useAppRouter } from '@/lib/app-router';
 import { useElementSize } from '@/lib/element-size';
 import {
   addWidget,
@@ -50,6 +49,7 @@ import {
 import { walletPath } from '@/lib/l1';
 import { publicMode } from '@/lib/mode';
 import { drivechainPath } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { notifications } from '@/lib/notifications';
 import { usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
@@ -70,7 +70,7 @@ const quoteId = 'quote_bar';
 
 /** The stories, the drivechain events and the state of the chain: the full Coin News widget of Home. */
 function HomeOverview() {
-  const router = useAppRouter();
+  const router = useRouter();
   const panels = useHomePanels();
   const network = useNetwork();
   const { ticker } = useMoney();
@@ -133,7 +133,7 @@ function HomepageWidget({ id, size }: { id: string; size: WidgetSize }) {
 }
 
 function DrivechainWidget() {
-  const router = useAppRouter();
+  const router = useRouter();
   const panels = useHomePanels();
   const network = useNetwork();
   const { ticker } = useMoney();
@@ -514,7 +514,7 @@ function WidgetSizePanel({
 
 /** The top of Home: the balance, the round actions and the total of every chain. */
 function HomeHero() {
-  const router = useAppRouter();
+  const router = useRouter();
   const panels = useHomePanels();
   const network = useNetwork();
   const { coin } = useMoney();
@@ -597,7 +597,7 @@ function HomeQuote() {
 
 /** The last card of Home, and the quote under it. */
 function HomeFooter({ quote, onEdit }: { quote: boolean; onEdit: () => void }) {
-  const router = useAppRouter();
+  const router = useRouter();
   return (
     <div className="flex flex-col">
       <Card title="Other Actions">
@@ -615,7 +615,7 @@ function HomeFooter({ quote, onEdit }: { quote: boolean; onEdit: () => void }) {
  * right column, and a phone shows it over the whole screen.
  */
 export function Home({ panel }: { panel?: ReactNode }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const state = useHomePanelState();
   const saved = useHomepage();
   const wallets = useWallets();

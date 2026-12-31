@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BitDrivePage } from '@/components/bitdrive';
 import { type BitDriveFile, BitDriveFileSchema, BitDriveService, type PendingFile } from '@/gen/bitdrive/v1/bitdrive_pb';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   canStore,
   fileDate,
@@ -22,9 +23,8 @@ import {
 } from '@/lib/bitdrive';
 import { formatDay } from '@/lib/format';
 import { RpcProvider } from '@/lib/rpc';
-import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/bitdrive',
   useSearchParams: () => new URLSearchParams(),

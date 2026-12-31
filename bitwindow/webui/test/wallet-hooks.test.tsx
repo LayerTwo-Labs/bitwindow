@@ -8,7 +8,7 @@ import { depositFeeSats } from '@/lib/deposit';
 import { RpcProvider } from '@/lib/rpc';
 import { useDepositToSidechain, useWallet, useWalletSend, useWithdrawFromSidechain } from '@/lib/wallet-hooks';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/sidechains',
   useSearchParams: () => new URLSearchParams(),

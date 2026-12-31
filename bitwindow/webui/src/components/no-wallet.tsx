@@ -4,15 +4,15 @@ import { useState } from 'react';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { StepLayer } from '@/components/modern/layer';
 import { Card, Row } from '@/components/modern/parts';
-import { useAppRouter } from '@/lib/app-router';
 import { walletActionInMode } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 
 export const generateWalletPath = '/wallet/generate';
 export const pasteSeedPath = '/wallet/paste-seed';
 
 /** The ways to make the first wallet. */
 export function NoWalletRows() {
-  const router = useAppRouter();
+  const router = useRouter();
   const [importing, setImporting] = useState(false);
   return (
     <>

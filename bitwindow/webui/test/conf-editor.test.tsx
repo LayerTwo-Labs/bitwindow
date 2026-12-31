@@ -10,7 +10,7 @@ import { RpcProvider } from '@/lib/rpc';
 
 let file = 'bitcoin';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/settings/conf',
   useSearchParams: () => new URLSearchParams({ file }),

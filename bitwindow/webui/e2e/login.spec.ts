@@ -43,7 +43,7 @@ test('the page sends a strict CSP', async ({ request }) => {
   const res = await request.get('/login');
   expect(res.status()).toBe(200);
   const csp = res.headers()['content-security-policy'];
-  expect(csp).toContain("script-src 'self' 'sha256-");
+  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval';");
   expect(csp).toContain(`connect-src 'self' ${await bitwindowdUrl(request)};`);
   expect(csp).not.toContain('unsafe-inline');
   expect(res.headers()['access-control-allow-origin']).toBeUndefined();

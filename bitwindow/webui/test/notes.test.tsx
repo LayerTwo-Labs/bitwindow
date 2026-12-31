@@ -17,7 +17,7 @@ import { coinLabel, draftName, labelsByAddress, lockingDraftName, withNotesAndLa
 import { RpcProvider } from '@/lib/rpc';
 import { notesAndBook } from './label-services';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),

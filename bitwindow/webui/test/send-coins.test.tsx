@@ -14,7 +14,7 @@ const replace = vi.fn();
 const onClose = vi.fn();
 let coinsParam = `coins=${'D'.repeat(64)}:3`;
 const txid = 'd'.repeat(64);
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace }),
   usePathname: () => '/send',
   useSearchParams: () => new URLSearchParams(coinsParam),

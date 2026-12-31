@@ -14,13 +14,13 @@ import { StatusDot } from '@/components/ui';
 import { useNextBundle } from '@/components/withdrawal-explorer';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { type BinaryStatusMsg, type ChainSync, MainchainSyncPhase } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { useChainApi } from '@/lib/chain-api';
 import { bundleBanner, chainNodeState, chainNodeStep, formatTimeDifference, niceTimeOffset } from '@/lib/chain-more';
 import { confPath, hasSidechainConf } from '@/lib/conf';
 import { logsPath } from '@/lib/logs';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainWithdrawalsPath } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { useNow } from '@/lib/network-queries';
 import { keys, useBinaries, useDownloadsStream, useSync } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -65,7 +65,7 @@ function ChainMoreView({
   downloads: Map<number, DownloadProgress>;
   progress: DownloadProgress | undefined;
 }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const openTruthcoin = useTruthcoinOpen();
   const sync = useSync().data?.sidechains.find((s) => sidechainName(s.type) === name)?.sync;
   const [open, setOpen] = useState<Open>(null);
@@ -178,7 +178,7 @@ function ChainStatusBar({ name, binary, blocksSynced }: { name: string; binary: 
 }
 
 function RunningSegments({ name, slot, blocksSynced }: { name: string; slot: number; blocksSynced: number }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const explorer = useClient(ExplorerService);
   const callRaw = useChainApi(name)?.callRaw;
   const now = useNow(1000);

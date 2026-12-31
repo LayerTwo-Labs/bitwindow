@@ -1,14 +1,11 @@
 'use client';
 
-import Image from 'next/image';
-import { useSearchParams } from 'next/navigation';
 import { Fragment, type ReactNode, useState } from 'react';
 import { MerkleTree } from '@/components/merkle-tree';
 import type { ModernIconName } from '@/components/modern/icon';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
 import { Card, Row } from '@/components/modern/parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
-import { useAppRouter } from '@/lib/app-router';
 import {
   type Article,
   type ArticleGroup,
@@ -22,6 +19,7 @@ import {
   safeHref,
 } from '@/lib/learn';
 import { pageInMode, publicMode } from '@/lib/mode';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 
 /** A crypto tool of the Learn page, with the route it opens. */
 const tools: { label: string; icon: ModernIconName; href: string }[] = [
@@ -32,7 +30,7 @@ const tools: { label: string; icon: ModernIconName; href: string }[] = [
 
 /** The article groups that BitWindow ships, then the crypto tools. */
 export function Learn({ groups }: { groups: ArticleGroup[] }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const [open, setOpen] = useState<{ article: Article; group: string } | null>(null);
   const tool = useSearchParams().get('tool');
   const [decode, setDecode] = useState(false);
@@ -66,8 +64,9 @@ export function Learn({ groups }: { groups: ArticleGroup[] }) {
               <Row
                 key={article.filename}
                 leading={
-                  <Image
+                  <img
                     src={imageUrl(article.background)}
+                    loading="lazy"
                     alt=""
                     width={44}
                     height={44}
@@ -100,7 +99,7 @@ function ArticleBody({ article }: { article: Article }) {
       {article.author && (
         <div className="mb-4 flex items-center gap-3">
           {article.authorImage && (
-            <Image src={imageUrl(article.authorImage)} alt="" width={40} height={40} className="h-10 w-10 rounded-full object-cover object-top" />
+            <img src={imageUrl(article.authorImage)} loading="lazy" alt="" width={40} height={40} className="h-10 w-10 rounded-full object-cover object-top" />
           )}
           <span className="text-[13px] text-ink-2">{article.author}</span>
         </div>

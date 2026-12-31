@@ -62,8 +62,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
       - name: Check the static export
         run: |
           for f in index.html 404.html login.html send.html receive.html chain.html sidechains.html mining.html pools.html address-book.html message-signer.html checks.html deniability.html timestamps.html network.html debug.html bitdrive.html hash-calculator.html converter.html graffiti.html merchants.html learn.html more.html learn-images/badges.png learn-images/article-beginner.png; do

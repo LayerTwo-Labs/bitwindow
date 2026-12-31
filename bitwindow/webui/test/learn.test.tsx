@@ -2,13 +2,13 @@ import { createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Learn } from '@/components/learn';
-import { RpcProvider } from '@/lib/rpc';
 import type { Article, ArticleGroup } from '@/lib/learn';
+import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
 const back = vi.fn();
 let search = '';
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ back, push, replace: vi.fn() }),
   usePathname: () => '/learn',
   useSearchParams: () => new URLSearchParams(search),

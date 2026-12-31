@@ -4,7 +4,7 @@ import { HomeStatCards } from '@/components/home-stats';
 
 const mode = vi.hoisted(() => ({ deniability: true }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/mode', async (original) => ({
   ...(await original<typeof import('@/lib/mode')>()),
   pageInMode: (path: string) => path !== '/deniability' || mode.deniability,
