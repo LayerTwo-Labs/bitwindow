@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { WalletCorePreload } from '@/components/wallet-core-preload';
 import { appearanceBootScript } from '@/lib/appearance';
 import { RpcProvider } from '@/lib/rpc';
 import './globals.css';
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: appearanceBootScript }} />
       </head>
       <body>
+        <WalletCorePreload />
         <RpcProvider>{children}</RpcProvider>
       </body>
     </html>
