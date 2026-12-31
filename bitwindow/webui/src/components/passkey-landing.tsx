@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Button, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
@@ -16,6 +16,7 @@ export function PasskeyLanding({ startError }: { startError?: string | null }) {
   const [busy, setBusy] = useState<LandingAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noPasskey, setNoPasskey] = useState(false);
+  useEffect(() => session.prepareAccount(noPasskey), [session, noPasskey]);
   const run = async (action: LandingAction) => {
     setBusy(action);
     setError(null);

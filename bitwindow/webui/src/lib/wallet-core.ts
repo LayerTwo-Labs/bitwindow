@@ -392,6 +392,21 @@ export function truthcoinTradeQuote(shares: bigint[], beta: number, tradingFee: 
   return wasm.truthcoinTradeQuote(shares, beta, tradingFee, legs);
 }
 
+/** An account challenge of the server, with its Argon2id parameters. */
+export interface AccountChallenge {
+  nonce: Uint8Array;
+  difficultyBits: number;
+  memoryKib: number;
+  iterations: number;
+  parallelism: number;
+  hashBytes: number;
+}
+
+/** The first counter in `start..start + count` that solves `challenge`, or undefined. */
+export function accountPowCounter(challenge: AccountChallenge, start: bigint, count: bigint): bigint | undefined {
+  return wasm.accountPowCounter(challenge, start, count);
+}
+
 /** The first TX-PoW nonce in `start..start + count` for `trade`, or undefined. */
 export function truthcoinTradePowNonce(
   trade: TruthcoinTrade,

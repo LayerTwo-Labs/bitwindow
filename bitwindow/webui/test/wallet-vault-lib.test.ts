@@ -10,10 +10,10 @@ import { VaultService } from '@/gen/web/v1/vault_pb';
 import { WalletKind } from '@/gen/web/v1/wallet_data_pb';
 import { toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { DecryptError, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
-import { createAccount, reopen, type SeedSource, signIn, stepUpHeader, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
+import { reopen, type SeedSource, signIn, stepUpHeader, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
 import { PasskeyCancelled, PrfUnsupported } from '@/lib/wallet/webauthn';
 import { loadWalletCore } from '@/lib/wallet-core';
-import { accountWithWallet, containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
+import { accountWithWallet, containsBytes, newAccount, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const firstWallet = { name: 'Main', network: 'signet' as const };
@@ -56,7 +56,7 @@ describe('vault', () => {
   it('makes an account with no wallet, then the first wallet with no second prompt', async () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
-    const vault = await createAccount(device(server, auth), 'Laptop');
+    const vault = await newAccount(device(server, auth), 'Laptop');
     expect(vault.wallets()).toHaveLength(0);
     expect(server.accounts.get(vault.accountId)?.wallets.size).toBe(0);
     await vault.createWallet(firstWallet);
@@ -68,7 +68,7 @@ describe('vault', () => {
   it('signs in to an account with no wallet and makes the first wallet with no second prompt', async () => {
     const server = new WebApiDouble();
     const auth = new FakeAuthenticator();
-    await createAccount(device(server, auth), 'Laptop');
+    await newAccount(device(server, auth), 'Laptop');
     const phone = await signIn(device(server, auth));
     expect(phone.wallets()).toHaveLength(0);
     const prompts = auth.prompts;

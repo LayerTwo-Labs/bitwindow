@@ -8,7 +8,8 @@ import { PriceService } from '@/gen/web/v1/price_pb';
 import { equalBytes, fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
-import { createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
+import { type AccountPow, workerAccountPow } from '@/lib/wallet/account-pow';
+import { type AccountProof, accountProof, createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
 import { ImmediateUnsupported, immediateSignInSupported, NoPasskeyHere, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import type { WalletNetwork } from '@/lib/wallet-core';
 
@@ -48,6 +49,8 @@ export interface PublicSessionDeps {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   /** Default: the browser capability. */
   immediateSignIn?: () => Promise<boolean>;
+  /** Default: a Web Worker. */
+  accountPow?: AccountPow;
 }
 
 /** What Continue with Passkey does. */
@@ -95,6 +98,7 @@ export class PublicSession {
   private readonly walletListeners = new Set<(err?: Error) => void>();
   private unwatch: (() => void) | undefined;
   private network: Promise<WalletNetwork> | undefined;
+  private proof: Promise<AccountProof> | undefined;
   private markSettled!: () => void;
   private readonly settledOnce = new Promise<void>((resolve) => {
     this.markSettled = resolve;
@@ -255,9 +259,36 @@ export class PublicSession {
     return 'signedIn';
   }
 
+  /** Solves the account challenge ahead of a new account. Unless `always`, only on a device with no passkey of this app. */
+  prepareAccount(always = false): void {
+    if (this.proof !== undefined || (!always && this.deps.storage?.getItem(passkeyUsedKey) === '1')) {
+      return;
+    }
+    const proof = this.solveProof();
+    this.proof = proof;
+    proof.catch(() => {
+      if (this.proof === proof) {
+        this.proof = undefined;
+      }
+    });
+  }
+
   /** Makes an account with a new passkey. */
   async createPasskey(): Promise<void> {
-    await this.enter(await createAccount(this.deps.vault, passkeyName));
+    const proof = await this.takeProof();
+    await this.enter(await createAccount(this.deps.vault, passkeyName, proof));
+  }
+
+  private solveProof(): Promise<AccountProof> {
+    return accountProof(this.deps.vault, this.deps.accountPow ?? workerAccountPow);
+  }
+
+  /** The prepared proof, or a new one when none is ready or it expired. A proof works one time. */
+  private async takeProof(): Promise<string> {
+    const prepared = this.proof ?? this.solveProof();
+    this.proof = undefined;
+    const got = await prepared;
+    return got.expiresAt > Date.now() ? got.proof : (await this.solveProof()).proof;
   }
 
   /** Signs in with a passkey of another device or of a passkey provider. */
