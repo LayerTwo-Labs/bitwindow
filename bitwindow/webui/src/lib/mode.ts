@@ -13,7 +13,7 @@ export function parseMode(text: string | undefined): AppMode {
   throw new Error(`NEXT_PUBLIC_BITWINDOW_MODE must be "node" or "public", not "${text}"`);
 }
 
-/** The gateway origin of public mode, with no slash at the end. */
+/** The gateway URL of public mode, such as "https://host" or "https://host/api", with no slash at the end. */
 export function parseGatewayUrl(mode: AppMode, text: string | undefined): string {
   if (mode === 'node') {
     return '';
@@ -25,7 +25,7 @@ export function parseGatewayUrl(mode: AppMode, text: string | undefined): string
   if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
     throw new Error(`NEXT_PUBLIC_GATEWAY_URL must use https, not ${url.protocol}`);
   }
-  return url.origin;
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
 }
 
 export const appMode: AppMode = parseMode(process.env.NEXT_PUBLIC_BITWINDOW_MODE);
