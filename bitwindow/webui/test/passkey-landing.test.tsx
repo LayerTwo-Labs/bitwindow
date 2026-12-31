@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PasskeyLanding } from '@/components/passkey-landing';
+import { PasskeyLanding, SessionFailed } from '@/components/passkey-landing';
 
 const session = vi.hoisted(() => ({
   usedPasskeyBefore: false,
+  start: vi.fn(async () => {}),
   prepareAccount: vi.fn(),
   getStarted: vi.fn(async () => {}),
   signInWithExistingPasskey: vi.fn(async () => 'noPasskeyFound'),
@@ -58,5 +59,21 @@ describe('PasskeyLanding', () => {
     render(<PasskeyLanding />);
     click('Get Started');
     expect(await screen.findByText(/the server is down/i)).toBeTruthy();
+  });
+});
+
+describe('SessionFailed', () => {
+  afterEach(cleanup);
+
+  it('offers a new try and a sign-in, and no new account', async () => {
+    vi.clearAllMocks();
+    render(<SessionFailed error="The server got too many requests." />);
+    expect(screen.getByText('The server got too many requests.')).toBeTruthy();
+    expect(labels()).toEqual(['Try Again', 'Sign In']);
+    click('Try Again');
+    await waitFor(() => expect(session.start).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign In' }).disabled).toBe(false));
+    click('Sign In');
+    await waitFor(() => expect(session.signInWithExistingPasskey).toHaveBeenCalledOnce());
   });
 });

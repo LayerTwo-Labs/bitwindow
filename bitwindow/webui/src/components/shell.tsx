@@ -24,7 +24,7 @@ import {
 } from '@/components/modern-shell';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
-import { PasskeyLanding, SetUpPasskeyWallet } from '@/components/passkey-landing';
+import { PasskeyLanding, SessionFailed, SetUpPasskeyWallet } from '@/components/passkey-landing';
 import { PriceColumn } from '@/components/price-page';
 import { WalletAvatar } from '@/components/settings-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
@@ -139,8 +139,11 @@ function PublicShell({ children }: { children: ReactNode }) {
   if (state.status === 'loading' || !shown) {
     return <div className="h-dvh bg-canvas" />;
   }
-  if (state.status === 'signedOut' || state.status === 'failed') {
-    return <PasskeyLanding startError={state.status === 'failed' ? errorText(state.error) : null} />;
+  if (state.status === 'failed') {
+    return <SessionFailed error={errorText(state.error)} />;
+  }
+  if (state.status === 'signedOut') {
+    return <PasskeyLanding />;
   }
   return <PublicFrame>{children}</PublicFrame>;
 }
