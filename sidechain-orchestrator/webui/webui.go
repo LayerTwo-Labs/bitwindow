@@ -22,7 +22,7 @@ import (
 const (
 	indexFile    = "index.html"
 	notFoundFile = "404.html"
-	assetPrefix  = "/_next/static/"
+	assetPrefix  = "/assets/"
 	// ConfigPath is the path of the page config: the bitwindowd URL.
 	ConfigPath = "/webui-config.json"
 )
