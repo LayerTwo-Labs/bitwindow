@@ -64,7 +64,7 @@ void main() {
     GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
     GetIt.I.registerSingleton<WalletWriterProvider>(_WalletWriter());
     GetIt.I.registerSingleton<BinaryProvider>(
-      BinaryProvider.test(appDir: Directory.systemTemp, binaries: [BitcoinCore(), Thunder(), BitNames()]),
+      BinaryProvider.test(appDir: Directory.systemTemp, binaries: [BitcoinCore(), Thunder(), BitNamesII()]),
     );
   });
 
@@ -89,7 +89,7 @@ void main() {
     expect(top(tester, 'Layer 1'), lessThan(top(tester, 'Bitcoin Core')));
     expect(top(tester, 'Bitcoin Core'), lessThan(top(tester, 'Layer 2')));
     expect(top(tester, 'Layer 2'), lessThan(top(tester, 'Thunder')));
-    expect(find.text('No starter generated'), findsNWidgets(2), reason: 'Bitcoin Core and Bitnames');
+    expect(find.text('No starter generated'), findsNWidgets(2), reason: 'Bitcoin Core and BitNames II');
     expect(find.byType(SailRowMenuButton), findsNWidgets(2), reason: 'Master and Thunder');
     expect(find.byType(SailSidePanel), findsNothing);
   });
@@ -116,7 +116,7 @@ void main() {
   testWidgets('a click on a starter with no mnemonic opens no panel', (tester) async {
     await pumpStarters(tester);
 
-    await tester.tap(find.text('BitNames'));
+    await tester.tap(find.text('BitNames II'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(StarterPanel), findsNothing);
   });
