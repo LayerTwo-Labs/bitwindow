@@ -728,6 +728,9 @@ class PasskeyVault implements Vault, SeedSource {
       wipe(got.prfSecret);
     }
     const finish = await this.ctx.clients.passkey.finishStepUp({ credentialJson: got.credentialJson });
+    if (!this.vaultKeys.some((k) => equalBytes(k.credentialId, got.credentialId))) {
+      await this.refresh();
+    }
     return { token: finish.stepUpToken, credentialId: got.credentialId, kek };
   }
 
