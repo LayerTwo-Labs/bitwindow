@@ -29,8 +29,8 @@ export function AllChainsCard() {
       <span className="flex h-5 shrink-0 items-center">
         <Icon name="layers" size={20} />
       </span>
-      <span className="shrink-0 text-[16px]">All Chains</span>
-      <span className="flex min-w-0 flex-1 flex-col items-end text-right">
+      <span className="text-[16px]">All Chains</span>
+      <span className="flex flex-1 flex-col items-end text-right">
         <span className="text-[16px]">{all === null ? '-' : coin(totalSats(all))}</span>
         {notes.length > 0 && <span className="text-[13px] text-ink-2">{notes.join('  ·  ')}</span>}
       </span>
