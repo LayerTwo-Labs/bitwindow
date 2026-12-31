@@ -87,6 +87,8 @@ const finalCodes: ReadonlySet<Code> = new Set([
   Code.PermissionDenied,
   Code.Unauthenticated,
   Code.FailedPrecondition,
+  // A second try adds to the calls over the limit.
+  Code.ResourceExhausted,
 ]);
 
 /** Whether a query tries a failed read again: one time, and never when the answer cannot change. */
