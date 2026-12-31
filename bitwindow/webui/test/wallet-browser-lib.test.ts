@@ -170,6 +170,36 @@ describe('browser wallet', () => {
     }
   });
 
+  it('shows a payment to a new address before it reopens the Watch stream', async () => {
+    const { server, vault, view } = await setup();
+    const wallet = await vault.openWallet(view.id);
+    try {
+      const seen: { opens: number; pending: Promise<{ pendingSats: bigint }> }[] = [];
+      await until(() => server.watchOpens.length === 1);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      wallet.subscribe(() => seen.push({ opens: server.watchOpens.length, pending: wallet.balance('l1') }));
+      const watched = server.watchOpens[0];
+      server.utxos.push(
+        create(UtxoSchema, {
+          address: { chain: Chain.L1, value: l1Addresses(view.viewBytes, false, 0, 1)[0].scriptPubkey },
+          txid: new Uint8Array(32).fill(7),
+          vout: 0,
+          valueSats: 5_000n,
+        }),
+      );
+      server.push(
+        create(WatchEventSchema, {
+          event: { case: 'tx', value: { transaction: { chain: Chain.L1 }, chainState: server.state(watched).chains[0] } },
+        }),
+      );
+      await until(() => server.watchOpens.length === 2);
+      expect(seen[0].opens).toBe(1);
+      expect((await seen[0].pending).pendingSats).toBe(5_000n);
+    } finally {
+      wallet.close();
+    }
+  });
+
   it('sends on L1 and Thunder, deposits and withdraws, with one prompt each', async () => {
     const { server, auth, vault, view } = await setup();
     await fundL1(server, view.viewBytes, 0, 100_000n);
@@ -285,7 +315,8 @@ describe('browser wallet', () => {
         }),
       );
       server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(watched) } }));
-      await until(() => changes === 3);
+      // The change address is new, so the wallet notifies, reopens the stream, and notifies again.
+      await until(() => changes === 4);
       expect(await wallet.balance('l1')).toEqual(left);
       expect(wallet.utxos('l1')).toHaveLength(2);
     } finally {
@@ -429,7 +460,8 @@ describe('browser wallet', () => {
         create(WalletTransactionSchema, { chain: Chain.L1, txid: internal, netSats: -(100_000_000n + fee), feeSats: fee }),
       ];
       push(Chain.L1);
-      await until(() => changes === 2);
+      // The change address is new, so the wallet notifies, reopens the stream, and notifies again.
+      await until(() => changes === 3);
       expect((await rows())[0]).toMatchObject({ arriving: { slot: 9 }, confirmations: 0 });
 
       server.utxos = server.utxos.filter((u) => u !== funded);
@@ -438,7 +470,7 @@ describe('browser wallet', () => {
       }
       server.transactions[0].height = 5342;
       push(Chain.L1);
-      await until(() => changes === 3);
+      await until(() => changes === 4);
       expect(await wallet.deposits()).toMatchObject([{ txid, blockHeight: 5342 }]);
       const confirmed = await rows();
       expect(confirmed).toHaveLength(1);
@@ -459,7 +491,7 @@ describe('browser wallet', () => {
         create(WalletTransactionSchema, { chain: Chain.THUNDER, txid: internal, height: 51, netSats: 100_000_000n }),
       );
       push(Chain.THUNDER);
-      await until(() => changes === 4);
+      await until(() => changes === 6);
       expect(await wallet.balance('thunder')).toEqual({ confirmedSats: 100_000_000n, pendingSats: 0n, maturingSats: 0n });
       const credited = await rows();
       expect(credited).toHaveLength(1);
