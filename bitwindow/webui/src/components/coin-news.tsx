@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useEffect, useState } from 'react';
 import { HomePanelsProvider, useHomePanelState, useHomePanels } from '@/components/home-panels';
 import { ListCard, type MenuItem, ToolPage } from '@/components/modern/page';

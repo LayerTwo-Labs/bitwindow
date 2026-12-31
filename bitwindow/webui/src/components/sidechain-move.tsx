@@ -1,5 +1,3 @@
-'use client';
-
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ChainIcon } from '@/components/chain-icon';

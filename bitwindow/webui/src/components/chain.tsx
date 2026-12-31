@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import { BitNamesPage } from '@/components/bitnames';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';

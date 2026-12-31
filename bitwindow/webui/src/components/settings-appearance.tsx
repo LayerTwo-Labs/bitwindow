@@ -1,5 +1,3 @@
-'use client';
-
 import { useSyncExternalStore } from 'react';
 import { Select } from '@/components/modern/field';
 import { SettingsGroup } from '@/components/settings-ui';

@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { CopyRow } from '@/components/modern/copy';

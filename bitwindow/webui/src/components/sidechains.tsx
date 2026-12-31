@@ -1,5 +1,3 @@
-'use client';
-
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
 import { DrivechainEventReceipt, DrivechainEventRow, MempoolDepositRow, useOwnDrivechain } from '@/components/drivechain-events';

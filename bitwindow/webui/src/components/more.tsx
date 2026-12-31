@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useState } from 'react';
 import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';

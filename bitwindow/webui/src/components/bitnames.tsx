@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { MessagesPage } from '@/components/bitnames-chat';
 import { type HeroOpen, useChainHero } from '@/components/chain-hero';

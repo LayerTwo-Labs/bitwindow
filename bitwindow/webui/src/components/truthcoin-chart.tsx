@@ -1,5 +1,3 @@
-'use client';
-
 import type { PointerEvent } from 'react';
 import { Empty } from '@/components/modern/parts';
 import { chartBounds, type PricePoint } from '@/lib/truthcoin';

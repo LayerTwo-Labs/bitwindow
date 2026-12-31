@@ -1,5 +1,3 @@
-'use client';
-
 import { useSyncExternalStore } from 'react';
 import { ListCard } from '@/components/modern/page';
 import { Amount, Button, IconCircle, Link, Row, SectionHead, ValueRow } from '@/components/modern/parts';

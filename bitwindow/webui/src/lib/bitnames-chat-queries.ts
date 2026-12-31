@@ -1,5 +1,3 @@
-'use client';
-
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ChatMessage, decodeInbox, depositsToChat, sentToChat } from '@/lib/bitnames-chat';

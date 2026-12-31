@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from 'react';
 import type { ModernIconName } from '@/components/modern/icon';
 import { StepLayer } from '@/components/modern/layer';

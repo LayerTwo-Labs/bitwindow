@@ -1,5 +1,3 @@
-'use client';
-
 import { Children, createContext, isValidElement, type ReactNode, useContext } from 'react';
 import { FitText } from '@/components/modern/fit-text';
 import { Icon, type ModernIconName } from '@/components/modern/icon';

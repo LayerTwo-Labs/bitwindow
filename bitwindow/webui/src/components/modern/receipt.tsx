@@ -1,5 +1,3 @@
-'use client';
-
 import type { ReactNode } from 'react';
 import { CopyAddress } from '@/components/modern/copy';
 import { Icon, type ModernIconName } from '@/components/modern/icon';

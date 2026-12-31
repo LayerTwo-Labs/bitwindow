@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/ui';
 import { bytesToBase64 } from '@/lib/psbt';

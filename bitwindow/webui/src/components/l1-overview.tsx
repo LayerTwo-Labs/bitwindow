@@ -1,5 +1,3 @@
-'use client';
-
 import { ConnectError } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

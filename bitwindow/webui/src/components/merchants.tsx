@@ -1,5 +1,3 @@
-'use client';
-
 import { Panel, useBack } from '@/components/modern/page';
 import { Row } from '@/components/modern/parts';
 import { MorePage } from '@/components/more';

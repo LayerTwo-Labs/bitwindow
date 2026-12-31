@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useState } from 'react';
 import { cx, RowMenu } from '@/components/ui';
 import { nextSort, type Sort, sortRows } from '@/lib/sidechain-admin';

@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { TopicsPanel } from '@/components/news-topics';
 

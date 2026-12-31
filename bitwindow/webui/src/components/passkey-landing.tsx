@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Button, Row } from '@/components/modern/parts';

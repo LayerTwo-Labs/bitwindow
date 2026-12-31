@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { createWalletPath } from '@/components/create-wallet';

@@ -1,5 +1,3 @@
-'use client';
-
 import { ValueRow } from '@/components/modern/parts';
 import { SettingsGroup } from '@/components/settings-ui';
 import { useAppBuild } from '@/lib/app-build';

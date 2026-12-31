@@ -1,5 +1,3 @@
-'use client';
-
 import { useQuery } from '@tanstack/react-query';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { CoinOrder, type UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';

@@ -1,5 +1,3 @@
-'use client';
-
 import { type PointerEvent, type ReactNode, useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { SignalIcon } from '@/components/icons';

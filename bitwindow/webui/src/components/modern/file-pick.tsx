@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useRef } from 'react';
 
 /** The browser file picker: a hidden input to render, and open to show it. onFile gets the picked file. */

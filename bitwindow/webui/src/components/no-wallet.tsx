@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
 import { StepLayer } from '@/components/modern/layer';

@@ -1,5 +1,3 @@
-'use client';
-
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { errorFromJson } from '@connectrpc/connect/protocol-connect';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';

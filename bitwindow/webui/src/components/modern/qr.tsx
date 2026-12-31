@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useMemo, useState } from 'react';
 import { CopyAddress } from '@/components/modern/copy';
 import { plainError, Spinner } from '@/components/modern/parts';

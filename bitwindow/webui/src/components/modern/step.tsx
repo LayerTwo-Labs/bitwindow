@@ -1,5 +1,3 @@
-'use client';
-
 import type { ReactNode } from 'react';
 import { PanelAside } from '@/components/modern/page';
 import { DoneMark, FormError, RoundButton } from '@/components/modern/parts';

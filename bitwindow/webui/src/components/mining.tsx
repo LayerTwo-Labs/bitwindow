@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect } from 'react';
 import { RegtestMiningTab } from '@/components/mining-regtest';
 import { SignetMiningTab } from '@/components/mining-signet';

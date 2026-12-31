@@ -1,5 +1,3 @@
-'use client';
-
 import { useMemo, useState } from 'react';
 import { useConsolidationRuns, useTransactionEntries } from '@/components/consolidation-store';
 import { errorText } from '@/components/l1-overview';

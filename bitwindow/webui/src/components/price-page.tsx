@@ -1,5 +1,3 @@
-'use client';
-
 import { useQuery } from '@tanstack/react-query';
 import { type PointerEvent, useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/components/modern/icon';

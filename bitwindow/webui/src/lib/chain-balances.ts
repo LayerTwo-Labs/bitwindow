@@ -1,5 +1,3 @@
-'use client';
-
 import { useQueries } from '@tanstack/react-query';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { addBalances } from '@/lib/balance';

@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import { BidPanel, BidRow, useBids } from '@/components/bmm-bid';
 import { useMempool } from '@/components/mempool-card';
