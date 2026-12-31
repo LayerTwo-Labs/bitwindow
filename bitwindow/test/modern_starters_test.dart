@@ -93,7 +93,7 @@ void main() {
       ..registerSingleton<WalletReaderProvider>(reader)
       ..registerSingleton<WalletWriterProvider>(wallet)
       ..registerSingleton<BinaryProvider>(
-        BinaryProvider.test(appDir: Directory.systemTemp, binaries: [BitcoinCore(), Thunder(), BitNames()]),
+        BinaryProvider.test(appDir: Directory.systemTemp, binaries: [BitcoinCore(), Thunder(), BitNamesII()]),
       );
   });
 
@@ -123,7 +123,7 @@ void main() {
     expect(find.text('Reveal'), findsNWidgets(3));
     expect(find.text('No starter generated'), findsOneWidget);
     expect(find.textContaining('zoo'), findsNothing);
-    await tapModern(tester, find.text('BitNames'));
+    await tapModern(tester, find.text('BitNames II'));
     expect(find.byType(ModernPanel), findsNothing);
   });
 

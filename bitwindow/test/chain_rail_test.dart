@@ -100,9 +100,9 @@ void main() {
 
   setUp(() async {
     await GetIt.I.reset();
-    binaries = _Binaries()..binaries = [_installed(Thunder()), _installed(BitNames())];
+    binaries = _Binaries()..binaries = [_installed(Thunder()), _installed(BitNamesII())];
     binaries.up.add(BinaryType.BINARY_TYPE_THUNDER);
-    binaries.failed[BinaryType.BINARY_TYPE_BITNAMES] = 'port in use';
+    binaries.failed[BinaryType.BINARY_TYPE_BITNAMES2] = 'port in use';
     GetIt.I.registerSingleton<BinaryProvider>(binaries);
     conf = _Conf();
     GetIt.I.registerSingleton<BitcoinConfProvider>(conf);
@@ -224,7 +224,7 @@ void main() {
     await pumpRail(tester);
 
     double top(String key) => tester.getTopLeft(item(key)).dy;
-    final installed = [Thunder().registryKey, BitNames().registryKey];
+    final installed = [Thunder().registryKey, BitNamesII().registryKey];
     final others = [BitAssets().registryKey, Truthcoin().registryKey, ZSide().registryKey];
     for (final key in installed) {
       expect(top(key), greaterThan(top('l1')));
@@ -236,7 +236,16 @@ void main() {
 
   test('each sidechain has its own colour', () {
     final types = [
-      for (final chain in [Thunder(), BitNames(), BitAssets(), Truthcoin(), ZSide(), Photon(), CoinShift(), Sidepot()])
+      for (final chain in [
+        Thunder(),
+        BitNamesII(),
+        BitAssets(),
+        Truthcoin(),
+        ZSide(),
+        Photon(),
+        CoinShift(),
+        Sidepot(),
+      ])
         chain.type,
     ];
     final colours = types.map(chainColor).toList();
@@ -264,7 +273,7 @@ void main() {
       }
 
       final context = tester.element(item(Thunder().registryKey));
-      for (final chain in [Thunder(), BitNames()]) {
+      for (final chain in [Thunder(), BitNamesII()]) {
         expect(iconFilter(chain), ColorFilter.mode(iconTint(context, chainColor(chain.type))!, BlendMode.srcIn));
       }
       expect(iconFilter(BitAssets()), ColorFilter.mode(colors.textSecondary, BlendMode.srcIn));
@@ -288,7 +297,7 @@ void main() {
     await pumpRail(tester);
 
     expect(tones(tester, Thunder().registryKey), [SailStatusTone.success]);
-    expect(tones(tester, BitNames().registryKey), [SailStatusTone.error]);
+    expect(tones(tester, BitNamesII().registryKey), [SailStatusTone.error]);
     expect(tones(tester, BitAssets().registryKey), isEmpty);
   });
 
@@ -305,31 +314,34 @@ void main() {
   testWidgets('a chain with no build for the network shows a neutral dot', (tester) async {
     binaries.failed.clear();
     final backend = _Backend()
-      ..binaries['bitnames'] = BinaryStatusMsg(name: 'bitnames', unavailable: 'BitNames has no build for eCash yet.');
+      ..binaries['bitnames2'] = BinaryStatusMsg(
+        name: 'bitnames2',
+        unavailable: 'BitNames II has no build for eCash yet.',
+      );
     GetIt.I.registerSingleton<BackendStateProvider>(backend);
     await pumpRail(tester);
 
-    expect(tones(tester, BitNames().registryKey), [SailStatusTone.neutral]);
+    expect(tones(tester, BitNamesII().registryKey), [SailStatusTone.neutral]);
   });
 
   testWidgets('a chain that starts shows a warning dot', (tester) async {
     binaries.failed.clear();
-    binaries.starting.add(BinaryType.BINARY_TYPE_BITNAMES);
+    binaries.starting.add(BinaryType.BINARY_TYPE_BITNAMES2);
     await pumpRail(tester);
 
-    expect(tones(tester, BitNames().registryKey), [SailStatusTone.warning]);
+    expect(tones(tester, BitNamesII().registryKey), [SailStatusTone.warning]);
   });
 
   testWidgets('a chain that crashed shows an error dot, and the error in the tooltip of the chain', (tester) async {
     const error = "error: invalid value 'mainnet' for '--network'";
     binaries.failed.clear();
-    binaries.crashed[BinaryType.BINARY_TYPE_BITNAMES] = error;
+    binaries.crashed[BinaryType.BINARY_TYPE_BITNAMES2] = error;
     await pumpRail(tester);
 
-    expect(tones(tester, BitNames().registryKey), [SailStatusTone.error]);
+    expect(tones(tester, BitNamesII().registryKey), [SailStatusTone.error]);
     expect(
       find.descendant(
-        of: item(BitNames().registryKey),
+        of: item(BitNamesII().registryKey),
         matching: find.byWidgetPredicate((w) => w is SailTooltip && w.message == 'Not running · $error'),
       ),
       findsOneWidget,
@@ -371,7 +383,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ChainPageItem), findsNWidgets(ShellPage.values.length));
     expect(tester.getTopLeft(page(ShellPage.home)).dy, greaterThan(rowTop(tester, Thunder())));
-    expect(tester.getTopLeft(page(ShellPage.more)).dy, lessThan(rowTop(tester, BitNames())));
+    expect(tester.getTopLeft(page(ShellPage.more)).dy, lessThan(rowTop(tester, BitNamesII())));
   });
 
   testWidgets('a change of chain keeps the page', (tester) async {
@@ -414,7 +426,7 @@ void main() {
     activation.loaded = true;
     await pumpRail(tester);
 
-    expect(rowTop(tester, BitNames()), lessThan(rowTop(tester, BitAssets())));
+    expect(rowTop(tester, BitNamesII()), lessThan(rowTop(tester, BitAssets())));
     for (final chain in [Truthcoin(), ZSide()]) {
       expect(item(chain.registryKey), findsOneWidget);
     }
@@ -428,7 +440,7 @@ void main() {
     await pumpRail(tester);
 
     expect(rowTop(tester, Thunder()), lessThan(rowTop(tester, BitAssets())));
-    for (final chain in [BitNames(), Truthcoin(), ZSide()]) {
+    for (final chain in [BitNamesII(), Truthcoin(), ZSide()]) {
       expect(item(chain.registryKey), findsNothing);
     }
   });

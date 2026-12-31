@@ -1107,7 +1107,7 @@ void main() {
 
     testWidgets('an open payment comes back when the user opens Move again', (tester) async {
       fast
-        ..layer2Chain = 'BitNames'
+        ..layer2Chain = 'Thunder'
         ..withdrawalHash = 'hash'
         ..l2Address = '3xServerAddress'
         ..l2Amount = '0.15200000'
@@ -1117,7 +1117,7 @@ void main() {
       expect(find.text('Send 0.1520,0000 ECX'), findsOneWidget);
       await press(tester, 'Cancel Withdrawal');
       expect(key('move_chain'), findsOneWidget);
-      expect(find.text('BitNames'), findsOneWidget);
+      expect(find.descendant(of: key('move_chain'), matching: find.text('Thunder')), findsOneWidget);
       await tester.tap(key('move_fast'));
       await tester.pumpAndSettle();
       expect(key('move_server'), findsOneWidget);
