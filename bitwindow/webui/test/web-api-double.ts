@@ -460,6 +460,7 @@ export class WebApiDouble {
             create(PasskeySchema, {
               credentialId: k.credentialId,
               credentialName: account.passkeys.get(toHex(k.credentialId)) ?? '',
+              createdAt: k.createdAt,
               current: toHex(k.credentialId) === current,
             }),
           ),

@@ -313,6 +313,20 @@ describe('Continue with Passkey', () => {
     await reopened.signOut();
     expect(reopened.snapshot().status).toBe('signedOut');
   });
+
+  it('stays open after it removes another passkey, and signs out after it removes its own', async () => {
+    const { session } = setup();
+    const s = session();
+    await s.createPasskey();
+    await s.addWallet({ name: 'Main', mnemonic });
+    await s.vault().addPasskey('Phone');
+    const [own, phone] = await s.vault().listPasskeys();
+    await s.deletePasskey(phone.credentialId);
+    expect(s.snapshot().status).toBe('open');
+    await s.vault().addPasskey('Tablet');
+    await s.deletePasskey(own.credentialId);
+    expect(s.snapshot().status).toBe('signedOut');
+  });
 });
 
 describe('faucet', () => {

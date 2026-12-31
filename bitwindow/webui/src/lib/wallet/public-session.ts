@@ -5,7 +5,7 @@ import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { PriceService } from '@/gen/web/v1/price_pb';
-import { fromHex, toHex } from '@/lib/wallet/bytes';
+import { equalBytes, fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { createAccount, type NewWallet, reopen, signIn, type Vault, type VaultDeps, type VaultWallet } from '@/lib/wallet/vault';
@@ -283,6 +283,16 @@ export class PublicSession {
     await this.vault().signOut();
     this.closeWallet();
     this.set({ status: 'signedOut' });
+  }
+
+  /** Removes a passkey of the account. The server ends the sessions of that passkey, so this one signs out with it. */
+  async deletePasskey(credentialId: Uint8Array): Promise<void> {
+    const vault = this.vault();
+    await vault.deletePasskey(credentialId);
+    if (equalBytes(credentialId, vault.credentialId)) {
+      this.closeWallet();
+      this.set({ status: 'signedOut' });
+    }
   }
 
   private async enter(vault: Vault): Promise<void> {
