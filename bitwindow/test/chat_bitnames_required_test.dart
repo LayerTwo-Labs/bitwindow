@@ -23,7 +23,10 @@ void main() {
 
     await tester.pumpClassicPage(const ChatPage());
 
-    final card = find.ancestor(of: find.text('BitNames II sidechain is not connected'), matching: find.byType(SailCard));
+    final card = find.ancestor(
+      of: find.text('BitNames II sidechain is not connected'),
+      matching: find.byType(SailCard),
+    );
     final pageCenter = tester.getCenter(find.byType(ChatPage)).dx;
     expect(tester.getSize(card).width, 520);
     expect(tester.getCenter(card).dx, moreOrLessEquals(pageCenter, epsilon: 1));
