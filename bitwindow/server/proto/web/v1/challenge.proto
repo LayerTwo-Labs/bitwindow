@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Proof of work for a new account. AuthService.BeginRegistration with no
+// session needs the Bw-Proof header: "<token>.<counter>", where counter is a
+// decimal uint64 that solves the challenge of token. A solution works one time.
+service ChallengeService {
+  rpc GetChallenge(GetChallengeRequest) returns (GetChallengeResponse);
+}
+
+message GetChallengeRequest {}
+
+message GetChallengeResponse {
+  Challenge challenge = 1;
+}
+
+// A counter solves the challenge when the first difficulty_bits bits of
+// Argon2id(password = nonce || counter as 8 bytes big-endian, salt = nonce,
+// argon2) are zero.
+message Challenge {
+  // Signed by the server. The first part of the Bw-Proof header.
+  string token = 1;
+  // 16 bytes.
+  bytes nonce = 2;
+  uint32 difficulty_bits = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  Argon2Params argon2 = 5;
+}
+
+message Argon2Params {
+  uint32 memory_kib = 1;
+  uint32 iterations = 2;
+  uint32 parallelism = 3;
+  uint32 hash_bytes = 4;
+}
