@@ -1,27 +1,54 @@
 'use client';
 
-import { useMemo } from 'react';
-import { encode } from 'uqr';
+import { useEffect, useMemo, useState } from 'react';
 import { CopyAddress } from '@/components/modern/copy';
 import { plainError, Spinner } from '@/components/modern/parts';
+import { loadWalletCore, type QrMatrix, qrEncode, walletCoreLoaded } from '@/lib/wallet-core';
+
+/** The QR code of text, or null while the wallet core loads. */
+export function useQrMatrix(text: string): QrMatrix | null {
+  const [ready, setReady] = useState(walletCoreLoaded);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    if (ready) {
+      return;
+    }
+    let live = true;
+    loadWalletCore().then(
+      () => live && setReady(true),
+      (err: unknown) => live && setError(err),
+    );
+    return () => {
+      live = false;
+    };
+  }, [ready]);
+  const code = useMemo(() => (ready ? qrEncode(text) : null), [ready, text]);
+  if (error) {
+    throw error;
+  }
+  return code;
+}
+
+/** An SVG path with one unit square for each dark module. */
+export function qrPath(code: QrMatrix): string {
+  let d = '';
+  for (let y = 0; y < code.size; y++) {
+    for (let x = 0; x < code.size; x++) {
+      if (code.modules[y * code.size + x]) {
+        d += `M${x} ${y}h1v1h-1z`;
+      }
+    }
+  }
+  return d;
+}
 
 /** text as a QR code in the colour of the text. */
 export function QrCode({ text, size }: { text: string; size: number }) {
-  const path = useMemo(() => {
-    const qr = encode(text, { border: 0 });
-    let d = '';
-    qr.data.forEach((row, y) => {
-      row.forEach((on, x) => {
-        if (on) {
-          d += `M${x} ${y}h1v1h-1z`;
-        }
-      });
-    });
-    return { d, size: qr.size };
-  }, [text]);
+  const code = useQrMatrix(text);
+  const d = useMemo(() => (code ? qrPath(code) : ''), [code]);
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${path.size} ${path.size}`} shapeRendering="crispEdges" aria-label="QR code" role="img">
-      <path d={path.d} fill="currentColor" />
+    <svg width={size} height={size} viewBox={`0 0 ${code?.size ?? 1} ${code?.size ?? 1}`} shapeRendering="crispEdges" aria-label="QR code" role="img">
+      <path d={d} fill="currentColor" />
     </svg>
   );
 }

@@ -11,6 +11,9 @@ import { type Cheque, ChequeSchema, WalletService } from '@/gen/wallet/v1/wallet
 import { UnspentOutputSchema, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { notifications } from '@/lib/notifications';
 import { RpcProvider } from '@/lib/rpc';
+import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
+
+loadWalletCoreBeforeAll();
 
 const replace = vi.fn();
 let search = new URLSearchParams();

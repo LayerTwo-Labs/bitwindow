@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReceivePanel, SendPanel, sendLimits } from '@/components/chain-transfer';
 import type { WithdrawFee } from '@/lib/chain-api';
 import { bitcoin } from '@/lib/ticker';
+import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
+
+loadWalletCoreBeforeAll();
 
 afterEach(cleanup);
 

@@ -1,10 +1,10 @@
 'use client';
 
-import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/ui';
 import { bytesToBase64 } from '@/lib/psbt';
 import { UrDecoder } from '@/lib/ur';
+import { loadWalletCore, qrDecode } from '@/lib/wallet-core';
 
 /** True when the browser can open a camera: a secure page with the media API. */
 export function cameraScanSupported(): boolean {
@@ -83,9 +83,9 @@ export function UrScanner<T = string>({
         canvas.height = el.videoHeight;
         context.drawImage(el, 0, 0);
         const image = context.getImageData(0, 0, canvas.width, canvas.height);
-        const code = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
-        if (code?.data) {
-          const step = read.current(decoder.current, code.data);
+        const text = qrDecode(image.data, image.width, image.height);
+        if (text) {
+          const step = read.current(decoder.current, text);
           decoder.current = step.decoder;
           setProgress({ received: step.decoder.received, expected: step.decoder.expected });
           setNote(step.note);
@@ -113,7 +113,12 @@ export function UrScanner<T = string>({
             .play()
             .catch((err: unknown) => setCameraError(err instanceof Error ? err.name : String(err)));
         }
-        frame = requestAnimationFrame(tick);
+        loadWalletCore().then(
+          () => {
+            frame = requestAnimationFrame(tick);
+          },
+          (err: unknown) => setCameraError(err instanceof Error ? err.message : String(err)),
+        );
       },
       (err: unknown) => setCameraError(err instanceof Error ? err.name : String(err)),
     );

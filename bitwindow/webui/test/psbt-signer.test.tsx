@@ -6,6 +6,9 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { bytesToBase64 } from '@/lib/psbt';
 import { RpcProvider } from '@/lib/rpc';
+import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
+
+loadWalletCoreBeforeAll();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -98,6 +101,9 @@ describe('PsbtSigner', () => {
     const exported = await screen.findByRole('region', { name: 'External Signer (Airgap)' });
     expect(within(exported).getByText('Show this unsigned PSBT to your signer')).toBeTruthy();
     expect(within(exported).getByText('Single frame')).toBeTruthy();
+    const qr = within(exported).getByRole('img', { name: 'qr code' });
+    expect(qr.getAttribute('viewBox')).toMatch(/^0 0 (\d+) \1$/);
+    expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M0 0h1v1h-1z/);
     fireEvent.click(within(exported).getByRole('button', { name: 'Next: Import Signed' }));
 
     const panel = screen.getByRole('region', { name: 'Import the Signed PSBT' });
