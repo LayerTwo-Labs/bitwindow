@@ -56,6 +56,28 @@ Future<String?> readBtcTag(CoinShiftRPC rpc) async {
   }
 }
 
+/// The tag of the BTC header mode, read beside the swap refresh: the tag only labels the tip, so a slow or
+/// unreachable BTC source must not hold up the swap state. One read runs at a time, until a tag arrives.
+class BtcTagReader {
+  BtcTagReader(this._rpc, this._changed);
+
+  final CoinShiftRPC _rpc;
+  final void Function() _changed;
+  String? tag;
+  bool _reading = false;
+
+  void read() {
+    if (tag != null || _reading) return;
+    _reading = true;
+    readBtcTag(_rpc).then((value) {
+      _reading = false;
+      if (value == null) return;
+      tag = value;
+      _changed();
+    });
+  }
+}
+
 /// A BTC height and the blocks left until it.
 String swapHeightLeft(int height, int? tip) => tip == null ? '$height' : '$height (${max(0, height - tip)} left)';
 
