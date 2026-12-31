@@ -29,12 +29,12 @@ func testDir(t *testing.T) string {
 	base := t.TempDir()
 	dir := filepath.Join(base, "out")
 	writeFile(t, filepath.Join(dir, "index.html"),
-		`<html><script src="/_next/static/a.js"></script><script>`+inline+`</script></html>`)
+		`<html><script src="/assets/a.js"></script><script>`+inline+`</script></html>`)
 	writeFile(t, filepath.Join(dir, "404.html"), "not found page")
 	writeFile(t, filepath.Join(dir, "login.html"), "login page")
 	writeFile(t, filepath.Join(dir, "send", "index.html"), "send page")
 	writeFile(t, filepath.Join(dir, "index.txt"), "rsc payload")
-	writeFile(t, filepath.Join(dir, "_next", "static", "a.js"), "console.log(1)")
+	writeFile(t, filepath.Join(dir, "assets", "a.js"), "console.log(1)")
 	writeFile(t, filepath.Join(dir, "fonts", "f.woff2"), "font")
 	writeFile(t, filepath.Join(base, "secret.txt"), "secret")
 	require.NoError(t, os.Symlink(filepath.Join(base, "secret.txt"), filepath.Join(dir, "link.txt")))
@@ -60,13 +60,13 @@ func newHandler(t *testing.T) *Handler {
 func TestServesPagesByPath(t *testing.T) {
 	h := newHandler(t)
 	for target, want := range map[string]string{
-		"/":                  "<html>",
-		"/login":             "login page",
-		"/login/":            "not found page",
-		"/send":              "send page",
-		"/send/":             "send page",
-		"/index.txt":         "rsc payload",
-		"/_next/static/a.js": "console.log(1)",
+		"/":            "<html>",
+		"/login":       "login page",
+		"/login/":      "not found page",
+		"/send":        "send page",
+		"/send/":       "send page",
+		"/index.txt":   "rsc payload",
+		"/assets/a.js": "console.log(1)",
 	} {
 		rec := serve(t, h, http.MethodGet, target)
 		require.Contains(t, rec.Body.String(), want, target)
@@ -138,7 +138,7 @@ func TestPageHeaders(t *testing.T) {
 
 func TestAssetHeaders(t *testing.T) {
 	h := newHandler(t)
-	rec := serve(t, h, http.MethodGet, "/_next/static/a.js")
+	rec := serve(t, h, http.MethodGet, "/assets/a.js")
 	require.Equal(t, "text/javascript; charset=utf-8", rec.Header().Get("Content-Type"))
 	require.Equal(t, "public, max-age=31536000, immutable", rec.Header().Get("Cache-Control"))
 	require.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
