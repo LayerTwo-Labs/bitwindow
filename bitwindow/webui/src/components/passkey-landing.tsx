@@ -8,9 +8,9 @@ import { generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
 import { useAppRouter } from '@/lib/app-router';
 import { usePublicSession } from '@/lib/rpc';
 
-type LandingAction = 'continue' | 'otherDevice' | 'create' | 'retry';
+type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create';
 
-/** The first page of public mode while signed out. Signs in, or offers a new passkey when the user has none. */
+/** The first page of public mode while signed out. Starts a new account, or signs in with a passkey the user has. */
 export function PasskeyLanding({ startError }: { startError?: string | null }) {
   const session = usePublicSession();
   const [busy, setBusy] = useState<LandingAction | null>(null);
@@ -22,10 +22,10 @@ export function PasskeyLanding({ startError }: { startError?: string | null }) {
     setError(null);
     try {
       switch (action) {
-        case 'continue':
-          setNoPasskey((await session.continueWithPasskey()) === 'noPasskeyFound');
+        case 'getStarted':
+          await session.getStarted();
           break;
-        case 'retry':
+        case 'signIn':
           setNoPasskey((await session.signInWithExistingPasskey()) === 'noPasskeyFound');
           break;
         case 'otherDevice':
@@ -41,42 +41,50 @@ export function PasskeyLanding({ startError }: { startError?: string | null }) {
       setBusy(null);
     }
   };
-  const link = (label: string, action: LandingAction) => (
-    <button
-      type="button"
-      disabled={busy !== null}
-      onClick={() => void run(action)}
-      className="self-center pt-2 text-[14px] leading-[1.25] text-ink-2 underline hover:text-ink disabled:opacity-50"
-    >
-      {label}
-    </button>
+  const button = (label: string, action: LandingAction, secondary = false) => (
+    <Button
+      key={action}
+      label={label}
+      secondary={secondary}
+      loading={busy === action}
+      onClick={busy === null ? () => void run(action) : null}
+    />
   );
+  const returning = session.usedPasskeyBefore;
   return (
     <main className="flex h-dvh bg-canvas sm:px-6">
       {noPasskey ? (
         <Step
-          title="No Passkey Found"
-          text="This device has no BitWindow passkey. Make a new one to start a new wallet."
+          title="No Passkey Used"
+          text="The sign-in did not finish. If you are new to BitWindow, create a passkey to start a new wallet."
           busy={busy !== null}
           error={error}
           buttons={
             <>
-              <Button label="Create a Passkey" loading={busy === 'create'} onClick={busy === null ? () => void run('create') : null} />
-              {link('Try again with an existing passkey', 'retry')}
+              {button('Create a Passkey', 'create')}
+              {button('Try Again', 'signIn', true)}
+              {button('Use a Passkey from Another Device', 'otherDevice', true)}
             </>
           }
         />
       ) : (
         <Step
           title="Welcome to BitWindow"
-          text="Your passkey opens your wallet on this device. BitWindow never sees your seed phrase."
+          text="A passkey opens your wallet. Get started to create one, or sign in with the passkey you have. BitWindow never sees your seed phrase."
           busy={busy !== null}
           error={error ?? startError}
           buttons={
-            <>
-              <Button label="Continue with Passkey" loading={busy === 'continue'} onClick={busy === null ? () => void run('continue') : null} />
-              {link('Use a passkey from another device', 'otherDevice')}
-            </>
+            returning ? (
+              <>
+                {button('Sign In', 'signIn')}
+                {button('Get Started', 'getStarted', true)}
+              </>
+            ) : (
+              <>
+                {button('Get Started', 'getStarted')}
+                {button('Sign In', 'signIn', true)}
+              </>
+            )
           }
         />
       )}
