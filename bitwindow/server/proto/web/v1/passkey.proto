@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package web.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Passkey management and the step-up check. A step-up is a fresh passkey
+// assertion with user verification. Send its token in the Bw-Step-Up header
+// of a strong call: AuthService.BeginRegistration with a session,
+// VaultService.PutWallet on a wallet that exists, VaultService.DeleteWallet
+// and PasskeyService.DeletePasskey. A token is valid for 5 minutes, for one
+// call, and only with the session that made it.
+service PasskeyService {
+  // Starts a passkey assertion for a passkey of the account of the session.
+  // The options ask for the PRF output, so that the same prompt can open the
+  // seed key.
+  rpc BeginStepUp(BeginStepUpRequest) returns (BeginStepUpResponse);
+  // Checks the assertion and returns a step-up token.
+  rpc FinishStepUp(FinishStepUpRequest) returns (FinishStepUpResponse);
+  // Returns the passkeys of the account.
+  rpc ListPasskeys(ListPasskeysRequest) returns (ListPasskeysResponse);
+  // Removes a passkey, its vault keys and its sessions. Needs a step-up. The
+  // last passkey of an account cannot be removed.
+  rpc DeletePasskey(DeletePasskeyRequest) returns (DeletePasskeyResponse);
+}
+
+message BeginStepUpRequest {}
+
+message BeginStepUpResponse {
+  // PublicKeyCredentialRequestOptions as JSON, for navigator.credentials.get().
+  string options_json = 1;
+}
+
+message FinishStepUpRequest {
+  // The PublicKeyCredential from navigator.credentials.get(), as JSON, with
+  // no PRF results.
+  string credential_json = 1;
+}
+
+message FinishStepUpResponse {
+  // The value of the Bw-Step-Up header.
+  string step_up_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message Passkey {
+  bytes credential_id = 1;
+  string credential_name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // True for the passkey of the session of this request.
+  bool current = 4;
+}
+
+message ListPasskeysRequest {}
+
+message ListPasskeysResponse {
+  repeated Passkey passkeys = 1;
+}
+
+message DeletePasskeyRequest {
+  bytes credential_id = 1;
+}
+
+message DeletePasskeyResponse {}
