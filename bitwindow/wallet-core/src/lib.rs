@@ -9,6 +9,7 @@ mod l1;
 mod message;
 mod network;
 pub mod proto;
+mod qr;
 mod thunder;
 mod truthcoin;
 
@@ -177,6 +178,18 @@ pub fn parse_deposit(raw: &[u8]) -> Result<JsValue, JsError> {
         Some(parsed) => to_js(&parsed),
         None => Ok(JsValue::UNDEFINED),
     }
+}
+
+/// `{ size, modules }` of `text` as a QR code with no quiet zone. `modules` holds `size * size` bytes, row by row, 1 for dark.
+#[wasm_bindgen(js_name = qrEncode)]
+pub fn qr_encode(text: &str) -> Result<JsValue, JsError> {
+    to_js(&qr::encode(text).map_err(js_error)?)
+}
+
+/// The text of the first QR code in a `width` x `height` RGBA frame, or undefined if no code in it decodes.
+#[wasm_bindgen(js_name = qrDecode)]
+pub fn qr_decode(rgba: &[u8], width: u32, height: u32) -> Result<Option<String>, JsError> {
+    qr::decode(rgba, width, height).map_err(js_error)
 }
 
 /// Sign every input of `psbt` with the `WalletSeed` message bytes `seed`.

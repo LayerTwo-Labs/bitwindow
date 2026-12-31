@@ -90,6 +90,10 @@ pub enum Error {
     Bip32(#[from] bitcoin::bip32::Error),
     #[error("invalid mnemonic")]
     Bip39(#[from] bip39::Error),
+    #[error("text does not fit in a QR code")]
+    QrEncode(#[source] qrcodegen::DataTooLong),
+    #[error("QR frame of {width}x{height} pixels needs {} RGBA bytes, got {len}", *width as u64 * *height as u64 * 4)]
+    QrFrameSize { width: u32, height: u32, len: usize },
     #[error("CTIP is for slot {got}, the deposit is for slot {want}")]
     CtipSlot { want: u8, got: u8 },
     #[error("CTIP output {vout} is out of range, the transaction has {outputs} outputs")]
