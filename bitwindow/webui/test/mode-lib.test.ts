@@ -4,6 +4,7 @@ import {
   pageInMode,
   parseChains,
   parseMode,
+  parseGatewayUrl,
   paymentInMode,
   routeInMode,
   sidechainsOf,
@@ -11,6 +12,9 @@ import {
   truthcoinFeatureInMode,
   walletActionInMode,
 } from '@/lib/mode';
+import { createClient } from '@connectrpc/connect';
+import { AuthService } from '@/gen/web/v1/auth_pb';
+import { webTransport } from '@/lib/wallet/web-transport';
 
 describe('pageInMode', () => {
   it('keeps every page in node mode', () => {
@@ -137,5 +141,31 @@ describe('NEXT_PUBLIC_BITWINDOW_CHAINS', () => {
     expect(mode.slotInMode(2)).toBe(false);
     const { useBitNamesActivity } = await import('@/lib/bitnames-activity');
     expect(useBitNamesActivity()).toEqual([]);
+  });
+});
+
+describe('parseGatewayUrl', () => {
+  it('keeps a path prefix and drops the slash at the end', () => {
+    expect(parseGatewayUrl('public', 'https://wallet.example/api')).toBe('https://wallet.example/api');
+    expect(parseGatewayUrl('public', 'https://wallet.example/api/')).toBe('https://wallet.example/api');
+    expect(parseGatewayUrl('public', 'https://api.example')).toBe('https://api.example');
+    expect(parseGatewayUrl('public', 'http://localhost:3931')).toBe('http://localhost:3931');
+    expect(parseGatewayUrl('node', undefined)).toBe('');
+    expect(() => parseGatewayUrl('public', 'http://wallet.example/api')).toThrow('https');
+    expect(() => parseGatewayUrl('public', '')).toThrow('NEXT_PUBLIC_GATEWAY_URL');
+  });
+
+  it('sends each call under the path prefix', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response(new Uint8Array(), { status: 200, headers: { 'content-type': 'application/proto' } });
+    });
+    try {
+      await createClient(AuthService, webTransport(parseGatewayUrl('public', 'https://wallet.example/api/'))).getSession({});
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(urls).toEqual(['https://wallet.example/api/web.v1.AuthService/GetSession']);
   });
 });
