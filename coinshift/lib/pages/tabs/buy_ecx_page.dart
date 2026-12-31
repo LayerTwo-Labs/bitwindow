@@ -186,7 +186,8 @@ class BuyEcxViewModel extends BaseViewModel {
   int? guestTip;
 
   /// `test` or `mainnet`: the BTC header mode, read once.
-  String? btcTag;
+  late final BtcTagReader _btcTag = BtcTagReader(_rpc, notifyListeners);
+  String? get btcTag => _btcTag.tag;
   CoinShiftWalletBalance? balance;
   List<SwapOffer> allOffers = [];
 
@@ -249,7 +250,7 @@ class BuyEcxViewModel extends BaseViewModel {
         errors.add('Could not read the BTC tip: ${swapErrorText(e)}');
       }
       guestTip = await _readGuestTip(errors);
-      btcTag ??= await readBtcTag(_rpc);
+      _btcTag.read();
       balance = await _rpc.getWalletBalance();
       allOffers = await _rpc.listSwapOffers();
       final res = await _rpc.listSwapReservations();

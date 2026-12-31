@@ -509,7 +509,8 @@ class SellEcxViewModel extends BaseViewModel {
   int? btcTip;
 
   /// `test` or `mainnet`: the BTC header mode, read once.
-  String? btcTag;
+  late final BtcTagReader _btcTag = BtcTagReader(_rpc, notifyListeners);
+  String? get btcTag => _btcTag.tag;
   CoinShiftWalletBalance? balance;
 
   /// Our offers.
@@ -580,7 +581,7 @@ class SellEcxViewModel extends BaseViewModel {
       } catch (_) {
         btcTip = null;
       }
-      btcTag ??= await readBtcTag(_rpc);
+      _btcTag.read();
       balance = await _rpc.getWalletBalance();
       offers = (await _rpc.listSwapOffers()).where((o) => o.mine).toList();
       final res = await _rpc.listSwapReservations();
