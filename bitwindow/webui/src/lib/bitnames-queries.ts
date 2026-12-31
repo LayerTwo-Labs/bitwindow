@@ -1,5 +1,3 @@
-'use client';
-
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { BitName, BitNameRegistration } from '@/gen/web/v1/bitnames_pb';

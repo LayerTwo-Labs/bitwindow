@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { BellIcon, CheckCircleIcon, CloseIcon, InfoIcon, WarningCircleIcon } from '@/components/icons';
 import { cx, Popover } from '@/components/ui';

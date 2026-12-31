@@ -1,5 +1,3 @@
-'use client';
-
 import { Icon } from '@/components/modern/icon';
 import { balanceNotes, totalSats } from '@/lib/balance';
 import { useChainBalances } from '@/lib/chain-balances';

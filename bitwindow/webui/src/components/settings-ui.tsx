@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, type ReactNode, useContext } from 'react';
 import { CaretLeftIcon, CheckCircleIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
 import { GroupTitle, Toggle as ModernToggle, Row } from '@/components/modern/parts';

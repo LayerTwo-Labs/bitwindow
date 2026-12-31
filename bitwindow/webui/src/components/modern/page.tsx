@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, isValidElement, type ReactNode, type Ref, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/modern/field';
 import {

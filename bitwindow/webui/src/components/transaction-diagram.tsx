@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useId, useState } from 'react';
 import type { DecodeTransactionResponse } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useElementSize } from '@/lib/element-size';

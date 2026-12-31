@@ -1,5 +1,3 @@
-'use client';
-
 import { Icon } from '@/components/modern/icon';
 import type { MenuItem } from '@/components/modern/page';
 import { Menu } from '@/components/ui';

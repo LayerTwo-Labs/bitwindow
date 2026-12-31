@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field } from '@/components/modern/field';

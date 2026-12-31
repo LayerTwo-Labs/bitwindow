@@ -1,5 +1,3 @@
-'use client';
-
 import { useSyncExternalStore } from 'react';
 import { coinInputText, groupThousands, parseCoin } from '@/lib/format';
 import { useNetwork } from '@/lib/queries';

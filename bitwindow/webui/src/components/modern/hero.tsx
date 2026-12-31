@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useState } from 'react';
 import { FitText } from '@/components/modern/fit-text';
 import { Icon } from '@/components/modern/icon';

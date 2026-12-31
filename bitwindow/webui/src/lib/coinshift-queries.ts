@@ -1,5 +1,3 @@
-'use client';
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { CoinShiftService, type Swap } from '@/gen/coinshift/v1/coinshift_pb';

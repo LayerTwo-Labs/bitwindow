@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef, useState } from 'react';
 import { FieldButton } from '@/components/modern/field';
 import { Icon, type ModernIconName } from '@/components/modern/icon';

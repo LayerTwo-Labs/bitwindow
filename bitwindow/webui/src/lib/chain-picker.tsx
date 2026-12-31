@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, useContext } from 'react';
 
 /** Opens the phone chain picker. Null outside the phone shell. */

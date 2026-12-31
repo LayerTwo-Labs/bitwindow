@@ -1,5 +1,3 @@
-'use client';
-
 import { Field, FieldButton } from '@/components/modern/field';
 import { Link } from '@/components/modern/parts';
 

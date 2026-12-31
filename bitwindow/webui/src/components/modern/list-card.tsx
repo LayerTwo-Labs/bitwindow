@@ -1,5 +1,3 @@
-'use client';
-
 import { isValidElement, type ReactNode, useState } from 'react';
 import { Field } from '@/components/modern/field';
 import { MenuButton, type MenuItem, type Pill } from '@/components/modern/page';

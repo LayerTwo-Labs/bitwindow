@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef, useState } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Dialog } from '@/components/dialog';

@@ -1,5 +1,3 @@
-'use client';
-
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckIcon, CloseIcon, DotsIcon, EyeIcon, EyeSlashIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';

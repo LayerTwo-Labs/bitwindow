@@ -1,5 +1,3 @@
-'use client';
-
 import { create } from '@bufbuild/protobuf';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

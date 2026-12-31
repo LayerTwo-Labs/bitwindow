@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef, useState } from 'react';
 import { useMiningStore } from '@/components/mining-store';
 import { Field } from '@/components/modern/field';

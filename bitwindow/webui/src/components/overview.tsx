@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ArrowsLeftRightIcon, StackIcon } from '@/components/icons';
 import { Icon } from '@/components/modern/icon';

@@ -1,5 +1,3 @@
-'use client';
-
 import { type PointerEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { SHEET_CLOSE_MS, SHEET_EASE, SHEET_OPEN_MS, SheetDrag, shouldClose } from '@/lib/sheet-drag';
 

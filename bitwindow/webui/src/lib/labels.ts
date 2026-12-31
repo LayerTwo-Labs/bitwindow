@@ -1,5 +1,3 @@
-'use client';
-
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { type AddressBookEntry, BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';

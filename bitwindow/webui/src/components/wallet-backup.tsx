@@ -1,5 +1,3 @@
-'use client';
-
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type UIEvent, useEffect, useRef, useState } from 'react';
 import { EntropyKeyboard, shuffledKeys } from '@/components/entropy-keyboard';

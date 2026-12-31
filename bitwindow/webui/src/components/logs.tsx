@@ -1,5 +1,3 @@
-'use client';
-
 import { Code, ConnectError } from '@connectrpc/connect';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogRow } from '@/components/modern/log';

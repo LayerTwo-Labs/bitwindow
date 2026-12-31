@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useEffect, useState } from 'react';
 import { WarningIcon } from '@/components/icons';
 import { copyText, cx } from '@/components/ui';

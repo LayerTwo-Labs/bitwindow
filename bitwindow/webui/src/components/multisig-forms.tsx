@@ -1,5 +1,3 @@
-'use client';
-
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { useEffect, useRef, useState } from 'react';

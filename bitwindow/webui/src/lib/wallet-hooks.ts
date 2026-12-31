@@ -1,5 +1,3 @@
-'use client';
-
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 import { publicMode } from '@/lib/mode';

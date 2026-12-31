@@ -1,5 +1,3 @@
-'use client';
-
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';

@@ -1,5 +1,3 @@
-'use client';
-
 import { Fragment, type ReactNode, useState } from 'react';
 import { NicknameGuide, useNicknameDeposit } from '@/components/bitnames';
 import { useHomePanels } from '@/components/home-panels';

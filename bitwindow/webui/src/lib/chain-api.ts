@@ -1,5 +1,3 @@
-'use client';
-
 import type { Transport } from '@connectrpc/connect';
 import { createClient } from '@connectrpc/connect';
 import { useMemo } from 'react';

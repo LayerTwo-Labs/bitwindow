@@ -1,5 +1,3 @@
-'use client';
-
 import { type FormEvent, useState } from 'react';
 import { Button, Card, InlineError, TextInput } from '@/components/ui';
 import { useRouter } from '@/lib/navigation';

@@ -1,5 +1,3 @@
-'use client';
-
 import { AmountField } from '@/components/modern/field';
 import { Icon } from '@/components/modern/icon';
 import { Amount } from '@/components/modern/parts';

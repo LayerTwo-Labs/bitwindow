@@ -1,5 +1,3 @@
-'use client';
-
 import { Icon } from '@/components/modern/icon';
 import { IconCircle } from '@/components/modern/parts';
 import { maturingText } from '@/lib/deposit-maturity';

@@ -1,5 +1,3 @@
-'use client';
-
 import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { Card, FactRow, Row, type Tap } from '@/components/modern/parts';
 import { StatusDot } from '@/components/ui';

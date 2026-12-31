@@ -1,5 +1,3 @@
-'use client';
-
 import { type ChangeEvent, useRef } from 'react';
 import { Button } from '@/components/ui';
 

@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect } from 'react';
 import { loadWalletCore } from '@/lib/wallet-core';
 

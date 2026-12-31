@@ -1,5 +1,3 @@
-'use client';
-
 import { ConnectError } from '@connectrpc/connect';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Panel } from '@/components/modern/page';

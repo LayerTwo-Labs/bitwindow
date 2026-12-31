@@ -1,5 +1,3 @@
-'use client';
-
 import { cx } from '@/components/ui';
 import { type AnsiSpan, parseAnsi } from '@/lib/logs';
 

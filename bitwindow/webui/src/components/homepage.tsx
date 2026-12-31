@@ -1,5 +1,3 @@
-'use client';
-
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityCard, PendingCard, useL1Activity } from '@/components/activity-card';
 import { AllChainsCard } from '@/components/all-chains';

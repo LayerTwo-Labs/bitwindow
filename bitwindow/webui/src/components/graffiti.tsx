@@ -1,5 +1,3 @@
-'use client';
-
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';

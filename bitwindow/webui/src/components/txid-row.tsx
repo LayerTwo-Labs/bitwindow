@@ -1,5 +1,3 @@
-'use client';
-
 import { ValueRow } from '@/components/modern/parts';
 import { copyText } from '@/components/ui';
 import { useExplorer } from '@/lib/core-network';

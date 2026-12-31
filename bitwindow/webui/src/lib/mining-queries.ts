@@ -1,5 +1,3 @@
-'use client';
-
 import type { Client } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';

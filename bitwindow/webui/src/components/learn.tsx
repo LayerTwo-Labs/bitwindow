@@ -1,5 +1,3 @@
-'use client';
-
 import { Fragment, type ReactNode, useState } from 'react';
 import { MerkleTree } from '@/components/merkle-tree';
 import type { ModernIconName } from '@/components/modern/icon';

@@ -1,5 +1,3 @@
-'use client';
-
 import { Code, ConnectError } from '@connectrpc/connect';
 import { useEffect, useRef, useState } from 'react';
 

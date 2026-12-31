@@ -1,5 +1,3 @@
-'use client';
-
 import { ConnectError } from '@connectrpc/connect';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { parseSlotStatus, parseVoterAddresses, type VotecoinHolder } from '@/lib/truthcoin';

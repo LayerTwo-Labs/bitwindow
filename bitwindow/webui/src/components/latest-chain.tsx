@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { TransactionDialog } from '@/components/transaction-dialog';

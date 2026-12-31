@@ -1,5 +1,3 @@
-'use client';
-
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { cx } from '@/components/ui';
 

@@ -1,5 +1,3 @@
-'use client';
-
 /** A slider over steps 0 to max, like SailSlider: an accent track up to a round thumb, a grey track after it. */
 export function Slider({
   label,

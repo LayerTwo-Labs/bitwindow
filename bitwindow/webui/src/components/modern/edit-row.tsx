@@ -1,5 +1,3 @@
-'use client';
-
 import { useId, useRef, useState } from 'react';
 
 /** A grey label with a value at the right that a tap opens as a field, such as a fee. */

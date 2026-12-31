@@ -1,5 +1,3 @@
-'use client';
-
 import { errorText } from '@/components/l1-overview';
 import { Card, CardError, Empty, Row, SectionHead, SkeletonRows, Link as TextLink } from '@/components/modern/parts';
 import { Profit } from '@/components/truthcoin-market';

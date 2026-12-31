@@ -1,5 +1,3 @@
-'use client';
-
 import { type ReactNode, useRef } from 'react';
 
 /** The browser date picker for a menu item: a hidden date input to render, and open to show its picker. */

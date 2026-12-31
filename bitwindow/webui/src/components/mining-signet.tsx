@@ -1,5 +1,3 @@
-'use client';
-
 import { errorText } from '@/components/l1-overview';
 import { ToolPage } from '@/components/modern/page';
 import { Card, CardError } from '@/components/modern/parts';

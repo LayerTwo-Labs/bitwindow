@@ -1,5 +1,3 @@
-'use client';
-
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { BumpFeePanel, CpfpPanel } from '@/components/bump-fee';

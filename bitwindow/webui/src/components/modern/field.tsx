@@ -1,5 +1,3 @@
-'use client';
-
 import { type InputHTMLAttributes, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { IconCircle, Link, plainError } from '@/components/modern/parts';
