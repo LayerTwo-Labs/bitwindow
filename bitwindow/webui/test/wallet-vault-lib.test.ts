@@ -294,6 +294,16 @@ describe('vault', () => {
       expect((await vault.revealSeed(made.id)).mnemonic).toBe(mnemonic);
     });
 
+    it('opens the seed with a passkey that another device added after this vault opened', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const laptop = await accountWithWallet(device(server, auth), 'Laptop', { ...firstWallet, mnemonic });
+      const phone = await signIn(device(server, auth));
+      await phone.addPasskey('Phone');
+      const made = await (laptop as unknown as SeedSource).addCoinshiftAddresses(laptop.wallets()[0].id);
+      expect(made.view.coinshiftAddresses).toHaveLength(1000);
+    });
+
     it('lists passkeys and deletes one after a prompt, but never the last one', async () => {
       const server = new WebApiDouble();
       const auth = new FakeAuthenticator();
