@@ -35,7 +35,6 @@ import { TransactionNoteDialog } from '@/components/transaction-note';
 import { TxidRow } from '@/components/txid-row';
 import { copyText, cx } from '@/components/ui';
 import { type BitName, BitNameEventKind } from '@/gen/web/v1/bitnames_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult, hostWithPort } from '@/lib/bitnames';
 import { bitnamesSlot, type NicknameDeposit, nicknameDeposit, payTargetOf, pegWaits } from '@/lib/bitnames-pay';
 import {
@@ -59,6 +58,7 @@ import { maturingDeposits, maturingText } from '@/lib/deposit-maturity';
 import { chainHexColor } from '@/lib/drivechain-events';
 import { groupThousands, shortId } from '@/lib/format';
 import { useTransactionNotes } from '@/lib/labels';
+import { useRouter } from '@/lib/navigation';
 import { useL1BlockSeconds } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { useL1Transactions, useNetwork } from '@/lib/queries';
@@ -115,7 +115,7 @@ export function BitNamesPage({ view }: { view: BitNamesView }) {
 }
 
 function BitNamesHome({ initial }: { initial: Open | null }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const phone = usePhone();
   const yours = useYourNames();
   const keeperError = useClaimKeeper(yours.data);
@@ -641,7 +641,7 @@ const parseSats = (text: string): bigint | null => {
 
 /** The mempool and the last blocks of BitNames. */
 function BlocksPage() {
-  const router = useAppRouter();
+  const router = useRouter();
   const blocks = useBitNamesBlocks();
   return (
     <Columns>
@@ -684,7 +684,7 @@ function BlocksPage() {
 
 /** The page of one name: its owner, its state, its history, and Advanced for a name of the wallet. */
 function NamePage({ nameHash }: { nameHash: string }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const record = useBitName(nameHash);
   const yours = useYourNames();
   const [advanced, setAdvanced] = useState(false);

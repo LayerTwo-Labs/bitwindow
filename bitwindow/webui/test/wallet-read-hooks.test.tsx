@@ -10,7 +10,7 @@ import { RpcProvider } from '@/lib/rpc';
 import type { ChainId } from '@/lib/wallet';
 import { useWalletBalance, useWalletTransactions } from '@/lib/wallet-hooks';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),

@@ -13,7 +13,7 @@ import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 import { bundleVerdict, judgedBundles } from '@/lib/sidechain-admin';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/sidechains',
   useSearchParams: () => new URLSearchParams(),

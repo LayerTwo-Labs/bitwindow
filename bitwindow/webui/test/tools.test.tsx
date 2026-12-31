@@ -13,11 +13,11 @@ import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { ConvertFormat, type ConvertRequest, UtilsService } from '@/gen/utils/v1/utils_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { dayStart, defaultGraffitiSort, graffitiRequest, nextGraffitiSort, opReturnHex } from '@/lib/graffiti';
 import { shortId } from '@/lib/format';
+import { dayStart, defaultGraffitiSort, graffitiRequest, nextGraffitiSort, opReturnHex } from '@/lib/graffiti';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/graffiti',
   useSearchParams: () => new URLSearchParams(),

@@ -2,10 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Button, InlineError } from '@/components/ui';
+import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useClient } from '@/lib/rpc';
 
 /** Confirms the switch to another wallet. */

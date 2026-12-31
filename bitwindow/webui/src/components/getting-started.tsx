@@ -6,11 +6,11 @@ import { useHomePanels } from '@/components/home-panels';
 import { FieldButton } from '@/components/modern/field';
 import { SectionHead, StatCard } from '@/components/modern/parts';
 import { MovePanel } from '@/components/sidechain-move';
-import { useAppRouter } from '@/lib/app-router';
 import { bitnamesPath, closeGettingStartedCard, type GettingStartedCard, shownGettingStartedCards } from '@/lib/bitnames';
 import { bitnamesSlot, type NicknameDeposit, nicknameCardDetail } from '@/lib/bitnames-pay';
-import { sidechainShown } from '@/lib/mode';
 import { useYourNames } from '@/lib/bitnames-queries';
+import { sidechainShown } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 
 const thunderSlot = 9;
 const startersPath = '/sidechains?view=starters';
@@ -28,7 +28,7 @@ function GettingStartedWithNickname() {
 }
 
 function GettingStartedCards({ hasNickname, deposit }: { hasNickname: boolean; deposit: NicknameDeposit | null }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const panels = useHomePanels();
   const [, setClosed] = useState(0);
   const shown = shownGettingStartedCards(localStorage, hasNickname);

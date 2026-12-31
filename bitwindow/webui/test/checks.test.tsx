@@ -18,7 +18,7 @@ loadWalletCoreBeforeAll();
 const replace = vi.fn();
 let search = new URLSearchParams();
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace }),
   usePathname: () => '/checks',
   useSearchParams: () => search,

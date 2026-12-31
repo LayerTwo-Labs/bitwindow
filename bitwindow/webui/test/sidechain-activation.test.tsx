@@ -7,7 +7,7 @@ import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { notifications } from '@/lib/notifications';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/sidechains',
   useSearchParams: () => new URLSearchParams('view=activation'),

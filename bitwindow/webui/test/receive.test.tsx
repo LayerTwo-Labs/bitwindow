@@ -1,12 +1,11 @@
 import { create } from '@bufbuild/protobuf';
-import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddressesPage, ReceivePage } from '@/components/receive';
-import { addressTypeText, sortReceiveAddresses } from '@/lib/receive';
 import {
   type AddressBookEntry,
   AddressBookEntrySchema,
@@ -21,6 +20,7 @@ import {
   WalletManagerService,
   WalletState,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { addressTypeText, sortReceiveAddresses } from '@/lib/receive';
 import { RpcProvider } from '@/lib/rpc';
 import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
 
@@ -28,7 +28,7 @@ loadWalletCoreBeforeAll();
 
 const nav = vi.hoisted(() => ({ addresses: false, push: vi.fn() }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/receive',
 }));

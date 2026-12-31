@@ -1,6 +1,6 @@
 # BitWindow web UI
 
-A Next.js static export. drivechaind serves it with `--web-dir`. The page calls two daemons with Connect:
+A static site that Vite builds. drivechaind serves it with `--web-dir`. The page calls two daemons with Connect:
 
 - drivechaind, on its listen address (default `localhost:30400`). It serves the page too.
 - bitwindowd, on its listen address (default `localhost:30301`). It serves Coin News and the overview data.

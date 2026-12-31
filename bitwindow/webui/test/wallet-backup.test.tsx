@@ -1,12 +1,12 @@
 import { createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MnemonicKind, NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletBackupPage } from '@/components/wallet-backup';
+import { MnemonicKind, NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
 
 const osHex = 'ab'.repeat(16);
 const words = 'abandon ability able about above absent absorb abstract absurd abuse access accident'.split(' ');

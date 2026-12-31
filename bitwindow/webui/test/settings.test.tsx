@@ -17,7 +17,7 @@ const nav = vi.hoisted(() => ({ section: 'node-mode', extra: '', replace: (_: st
 
 vi.mock('@/lib/history-depth', () => ({ historyDepth: () => nav.depth }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ replace: (path: string) => nav.replace(path), push: vi.fn(), back: () => nav.back() }),
   usePathname: () => '/settings',
   useSearchParams: () => new URLSearchParams(`${nav.section ? `section=${nav.section}` : ''}${nav.extra}`),

@@ -16,7 +16,7 @@ import { txidOrder } from '@/lib/sidechain-admin';
 const replace = vi.fn();
 let search = 'slot=9';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace, back: vi.fn() }),
   usePathname: () => '/sidechains/withdrawal-admin',
   useSearchParams: () => new URLSearchParams(search),

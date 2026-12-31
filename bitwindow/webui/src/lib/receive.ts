@@ -1,6 +1,6 @@
 'use client';
 
-import { Code, ConnectError, type Client } from '@connectrpc/connect';
+import { type Client, Code, ConnectError } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
 import { type AddressBookEntry, type BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { AddressType, type ReceiveAddress, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';

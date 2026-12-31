@@ -1,7 +1,6 @@
-import type { Metadata } from 'next';
 import { DebugWindowPage } from '@/components/debug-window';
 
-export const metadata: Metadata = { title: 'Debug Window · BitWindow' };
+export const title = 'Debug Window · BitWindow';
 
 export default function Page() {
   return <DebugWindowPage />;

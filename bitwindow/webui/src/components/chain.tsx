@@ -1,6 +1,5 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { BitNamesPage } from '@/components/bitnames';
 import { UtxoPanel, UtxosPanel, useChainCoins, YourUtxosCard } from '@/components/chain-coins';
@@ -29,7 +28,6 @@ import { Portfolio } from '@/components/truthcoin-portfolio';
 import { VoteSimulator } from '@/components/truthcoin-simulator';
 import { Voting } from '@/components/truthcoin-voting';
 import { WithdrawalExplorerPage } from '@/components/withdrawal-explorer';
-import { useAppRouter } from '@/lib/app-router';
 import { parseBitNamesView } from '@/lib/bitnames';
 import {
   type ChainEntry,
@@ -38,6 +36,7 @@ import {
 } from '@/lib/chain-home';
 import { publicMode, truthcoinFeatureInMode } from '@/lib/mode';
 import { chainActivityPath, coinshiftSwapsPath } from '@/lib/nav';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
 import type { ChainCoin } from '@/lib/wallet';
@@ -156,7 +155,7 @@ export function ChainOverview({ name }: { name: string }) {
   const { title, ticker, missing, history, panel: heroPanel, hero } = useChainHero(name, open, setOpen, close, undefined, (entry) =>
     setOpen({ kind: 'entry', txid: entry.txid, entry }),
   );
-  const router = useAppRouter();
+  const router = useRouter();
   const phone = usePhone();
   const truthcoinPhone = phone && name === 'truthcoin';
   const thunder = name === 'thunder';

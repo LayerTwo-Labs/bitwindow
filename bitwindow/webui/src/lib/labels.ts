@@ -6,8 +6,8 @@ import { type AddressBookEntry, BitwindowdService } from '@/gen/bitwindowd/v1/bi
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { type PsbtDraft, WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
-import type { L1Tx } from '@/lib/l1';
 import { useAddressBook } from '@/lib/address-book';
+import type { L1Tx } from '@/lib/l1';
 import { keys, useL1Transactions, useWallets } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { utxoKey } from '@/lib/utxos';

@@ -9,8 +9,8 @@ import { MessageCard, plural } from '@/components/modern/trade';
 import { CoinAmount } from '@/components/modern/unit';
 import { marketScale } from '@/components/truthcoin-parts';
 import { Menu } from '@/components/ui';
-import { useAppRouter } from '@/lib/app-router';
 import { truthcoinFeatureInMode } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 import { useNow } from '@/lib/network-queries';
 import {
   availableTags,
@@ -59,7 +59,7 @@ const sortLabels: { value: MarketSort; label: string }[] = [
 
 /** The Markets page: the open markets, the closed ones, and the other pages of the chain. */
 export function MarketExplorer() {
-  const router = useAppRouter();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { coin } = useMoney();
   const markets = useMarkets();
@@ -231,7 +231,7 @@ export function MarketLead({ detail }: { detail: Market | undefined }) {
 
 /** The rows to Create Market, Portfolio or Votecoin, Voting and Channels, with what waits in each. */
 export function OtherActions({ onCreate, votecoin = false }: { onCreate: () => void; votecoin?: boolean }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const addresses = useWalletAddresses();
   const positions = usePositions(addresses.data);
   const channels = useChannelList();

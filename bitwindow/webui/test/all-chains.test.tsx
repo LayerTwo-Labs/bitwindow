@@ -7,7 +7,7 @@ import type { WalletBalance } from '@/lib/wallet/types';
 const balances = vi.hoisted(() => new Map<string, WalletBalance>());
 const push = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/app-router', () => ({ useAppRouter: () => ({ push }) }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/lib/queries', () => ({ useWallets: () => ({ data: { wallets: [{ id: 'w' }] } }) }));
 vi.mock('@/lib/unit', () => ({ useMoney: () => ({ coin: (sats: bigint) => `${sats} sats` }) }));
 vi.mock('@/lib/chain-balances', async () => {

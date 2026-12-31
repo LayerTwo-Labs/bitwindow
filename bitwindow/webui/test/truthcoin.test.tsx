@@ -16,7 +16,7 @@ import { RpcProvider } from '@/lib/rpc';
 import { storeUnit, unitKey } from '@/lib/unit';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/chain',
   useSearchParams: () => new URLSearchParams('name=truthcoin'),

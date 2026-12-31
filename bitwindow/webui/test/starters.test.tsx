@@ -10,7 +10,7 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/sidechains',
   useSearchParams: () => new URLSearchParams('view=starters'),

@@ -2,11 +2,11 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { errorText } from '@/components/l1-overview';
 import { Fields, PasswordField } from '@/components/modern/field';
 import { Panel } from '@/components/modern/page';
 import { Button, CardError } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
-import { errorText } from '@/components/l1-overview';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { notifications } from '@/lib/notifications';
 import { keys } from '@/lib/queries';

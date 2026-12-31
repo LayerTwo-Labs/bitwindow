@@ -28,7 +28,7 @@ import {
 } from '@/lib/notifications';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),

@@ -1,14 +1,13 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { Field, FieldButton, FieldPair, Fields, Select } from '@/components/modern/field';
 import { ListCard, MenuButton, Panel, ToolPage } from '@/components/modern/page';
 import { Button, Card, CardError, Empty, FormError, PillTabs, SkeletonRows, Toggle, ValueRow } from '@/components/modern/parts';
 import { StepPage } from '@/components/settings-ui';
-import { Button as UiButton, cx } from '@/components/ui';
+import { cx, Button as UiButton } from '@/components/ui';
 import { BitcoinConfService, type GetBitcoinConfigResponse } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { EnforcerConfService, type GetEnforcerConfigResponse } from '@/gen/orchestrator/v1/enforcer_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -44,6 +43,7 @@ import {
   sidechainEndpointLabels,
 } from '@/lib/conf';
 import { type BitcoinConfOption, bitcoinConfOptions, type EnforcerConfOption, enforcerConfOptions } from '@/lib/conf-options';
+import { useSearchParams } from '@/lib/navigation';
 import { usePhone } from '@/lib/phone';
 import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';

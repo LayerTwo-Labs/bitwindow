@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Choices, TradeConfirm, CountField, countText, MessageCard, plural } from '@/components/modern/trade';
+import { Choices, CountField, countText, MessageCard, plural, TradeConfirm } from '@/components/modern/trade';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
 

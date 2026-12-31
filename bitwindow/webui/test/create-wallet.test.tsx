@@ -1,15 +1,15 @@
 import { createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MnemonicKind, NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { CreateWalletPage } from '@/components/create-wallet';
 import { ImportDescriptorStep } from '@/components/import-descriptor';
+import { MnemonicKind, NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { withChecksum } from '@/lib/descriptor';
 import { RpcProvider } from '@/lib/rpc';
 import { tpubA, tpubB, tpubC } from './descriptor-keys';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
 
 beforeEach(() => push.mockReset());
 afterEach(cleanup);

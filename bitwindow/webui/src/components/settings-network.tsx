@@ -15,8 +15,8 @@ import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService, type NetworkOption } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { confPath } from '@/lib/conf';
+import { useRouter } from '@/lib/navigation';
 import { useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
@@ -665,7 +665,7 @@ function TorRow() {
 }
 
 function ConfRow({ label, description, file }: { label: string; description: string; file: string }) {
-  const router = useAppRouter();
+  const router = useRouter();
   return <Row title={label} subtitle={description} label={`Edit ${label}`} onClick={() => router.push(confPath(file))} />;
 }
 

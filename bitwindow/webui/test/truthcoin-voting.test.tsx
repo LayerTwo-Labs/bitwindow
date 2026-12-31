@@ -8,7 +8,7 @@ import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/chain',
   useSearchParams: () => new URLSearchParams('name=truthcoin&tab=voting'),

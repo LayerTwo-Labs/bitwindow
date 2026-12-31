@@ -13,7 +13,7 @@ import type { PublicSession } from '@/lib/wallet/public-session';
 import { publicNodeTransport } from '@/lib/wallet/public-transport';
 
 let search = '';
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/learn',
   useSearchParams: () => new URLSearchParams(search),

@@ -48,7 +48,7 @@ vi.mock('@/components/settings-soft-forks', async (original) => ({
   useSoftForkStatuses: () => ({ status: () => ({ label: 'Enforcing' }) }),
 }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
   usePathname: () => '/settings',
   useSearchParams: () => new URLSearchParams(`section=${fake.section}`),

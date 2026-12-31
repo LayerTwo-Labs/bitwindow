@@ -1,6 +1,5 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
 import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from 'react';
 import type { ModernIconName } from '@/components/modern/icon';
 import { StepLayer } from '@/components/modern/layer';
@@ -18,10 +17,10 @@ import { SettingsPanelTitle } from '@/components/settings-ui';
 import { SettingsWallet } from '@/components/settings-wallet';
 import { RestorePage } from '@/components/wallet-restore';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import type { ThemeMode } from '@/lib/appearance';
 import { historyDepth } from '@/lib/history-depth';
 import { publicMode } from '@/lib/mode';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 import { softForks } from '@/lib/overview';
 import { usePhone } from '@/lib/phone';
 import { useNetwork, useNodeMode } from '@/lib/queries';
@@ -140,7 +139,7 @@ function useSummaries(): Record<SettingsSectionId, string> {
 /** The settings: a row for each section, which opens the section in the right column. */
 export function Settings() {
   const phone = usePhone();
-  const router = useAppRouter();
+  const router = useRouter();
   const params = useSearchParams();
   const fromQuery = sectionFromQuery(params.get('section'));
   const swapTo = params.get('page') === 'network' ? params.get('to') : null;

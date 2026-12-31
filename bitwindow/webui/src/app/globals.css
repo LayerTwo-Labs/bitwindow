@@ -1,5 +1,71 @@
 @import 'tailwindcss';
 
+@font-face {
+  font-family: specialGothic;
+  src: url('../fonts/SpecialGothic-Regular.ttf') format('truetype');
+  font-display: block;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: specialGothic;
+  src: url('../fonts/SpecialGothic-Medium.ttf') format('truetype');
+  font-display: block;
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: specialGothic;
+  src: url('../fonts/SpecialGothic-SemiBold.ttf') format('truetype');
+  font-display: block;
+  font-weight: 600;
+}
+
+/* Arial with the metrics of Special Gothic, so text keeps its size before the font loads. */
+@font-face {
+  font-family: 'specialGothic Fallback';
+  src: local(Arial);
+  ascent-override: 105.94%;
+  descent-override: 31.1%;
+  line-gap-override: 0%;
+  size-adjust: 94.86%;
+}
+
+@font-face {
+  font-family: ibmPlexMono;
+  src: url('../fonts/IBMPlexMono-Regular.ttf') format('truetype');
+  font-display: block;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: ibmPlexMono;
+  src: url('../fonts/IBMPlexMono-Medium.ttf') format('truetype');
+  font-display: block;
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: ibmPlexMono;
+  src: url('../fonts/IBMPlexMono-Bold.ttf') format('truetype');
+  font-display: block;
+  font-weight: 600;
+}
+
+@font-face {
+  font-family: 'ibmPlexMono Fallback';
+  src: local(Arial);
+  ascent-override: 77.95%;
+  descent-override: 20.91%;
+  line-gap-override: 0%;
+  size-adjust: 131.49%;
+}
+
+:root {
+  --font-special-gothic: 'specialGothic', 'specialGothic Fallback';
+  --font-ibm-plex-mono: 'ibmPlexMono', 'ibmPlexMono Fallback';
+}
+
 /* Tokens of the Modern look: the BitWindow v2 light theme in sail_ui/lib/theme/bitwindow_v2_theme.dart. */
 @theme {
   --color-canvas: #f7f7f7;
@@ -78,6 +144,10 @@
 html,
 body {
   height: 100%;
+}
+
+#root {
+  display: contents;
 }
 
 body {

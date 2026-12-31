@@ -9,10 +9,10 @@ import { Amount, BigValue, Card, CardError, Empty, IconCircle, PillTabs, Row, Va
 import { useBundleRows } from '@/components/sidechain-withdrawals';
 import { copyText, Menu } from '@/components/ui';
 import { ExplorerService, type Withdrawal } from '@/gen/explorer/v1/explorer_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { useChainApi } from '@/lib/chain-api';
 import { groupThousands, shortId } from '@/lib/format';
 import { chainWithdrawalsPath } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { keys, useBinaries, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -113,7 +113,7 @@ export function WithdrawalExplorerPage({ chain, view }: { chain: string; view: W
 }
 
 function ExplorerBody({ chain, slot, view }: { chain: string; slot: number; view: WithdrawalView }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const wallets = useWallets().data;
   const seedless = wallets?.wallets.find((w) => w.id === wallets.activeWalletId)?.seedless ?? false;
   const { coin } = useMoney();

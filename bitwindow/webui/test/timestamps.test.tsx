@@ -12,7 +12,7 @@ import { awaitsBlock, confirmedAtText, fileSizeText, readPickedFile, statusLabel
 
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: nav.replace }),
   usePathname: () => '/timestamps',
   useSearchParams: () => nav.params,

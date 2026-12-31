@@ -9,7 +9,7 @@ import { login, logout } from '@/lib/session';
 import { readSession, storeSession, subscribeSession } from '@/lib/token';
 
 const replace = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ replace }) }));
 
 const bitwindowdUrl = 'http://localhost:30301';
 

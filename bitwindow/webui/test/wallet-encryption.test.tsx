@@ -2,7 +2,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletGate } from '@/components/shell';
 import {
   ChangePasswordPanel,
@@ -11,11 +10,12 @@ import {
   UnlockWallet,
   useLockWallet,
 } from '@/components/wallet-encryption';
+import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useBalanceStream } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }), usePathname: () => '/' }));
 
 afterEach(cleanup);
 

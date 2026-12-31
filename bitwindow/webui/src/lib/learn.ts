@@ -1,3 +1,4 @@
+import { defaultBackground, learnImagesPath } from '@/lib/learn-assets';
 import { compactDuration } from '@/lib/network';
 
 export const learnPath = '/learn';
@@ -5,11 +6,7 @@ export const learnPath = '/learn';
 /** The Merkle Tree tool of the Learn page. */
 export const merkleTreePath = `${learnPath}?tool=merkle-tree`;
 
-/** The URL path of the article pictures. */
-export const learnImagesPath = '/learn-images';
-
-/** The picture of an article with no background of its own. */
-export const defaultBackground = 'article-beginner.png';
+export { defaultBackground, learnImagesPath };
 
 export type Article = {
   title: string;

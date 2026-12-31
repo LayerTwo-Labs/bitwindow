@@ -10,8 +10,8 @@ import { CoinAmount } from '@/components/modern/unit';
 import { ImportKeyPanel } from '@/components/truthcoin-import-key';
 import { type TradeMode, TradePanel } from '@/components/truthcoin-market';
 import { copyText } from '@/components/ui';
-import { useAppRouter } from '@/lib/app-router';
 import { truthcoinFeatureInMode } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 import {
   type AddressPosition,
   formatCount,
@@ -34,7 +34,7 @@ type PortfolioPanel = { kind: 'position'; id: string } | { kind: 'import' } | nu
 
 /** The Portfolio page: what the shares are worth, the open positions, and the markets that the wallet created. */
 export function Portfolio() {
-  const router = useAppRouter();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const money = useMoney();
   const sats = money.coin;

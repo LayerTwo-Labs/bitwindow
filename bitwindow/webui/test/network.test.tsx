@@ -12,7 +12,7 @@ import { NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletman
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/network',
   useSearchParams: () => new URLSearchParams(),

@@ -15,7 +15,7 @@ import { RpcProvider } from '@/lib/rpc';
 import { bitcoin } from '@/lib/ticker';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/' }));
 const moves = vi.hoisted(() => ({ items: [] as ActivityItem[] }));
 vi.mock('@/components/sidechain-activity', async (original) => ({
   ...(await original<typeof import('@/components/sidechain-activity')>()),

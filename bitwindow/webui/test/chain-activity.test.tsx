@@ -6,7 +6,7 @@ import { MiscService } from '@/gen/misc/v1/misc_pb';
 import { newsRefreshMs, useChainActivity, useNews } from '@/lib/overview-queries';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 function Card() {
   return <p>{useChainActivity().txs.map((tx) => tx.txid).join(' ')}</p>;

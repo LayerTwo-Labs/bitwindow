@@ -1,11 +1,11 @@
 'use client';
 
-import { useAppRouter } from '@/lib/app-router';
+import { useRouter } from '@/lib/navigation';
 import { type Dimension, type Market, type TruthcoinTab, truthcoinPath } from '@/lib/truthcoin';
 
 /** Opens a Truthcoin page. */
 export function useTruthcoinOpen(): (tab: TruthcoinTab) => void {
-  const router = useAppRouter();
+  const router = useRouter();
   return (tab) => router.push(truthcoinPath(tab));
 }
 

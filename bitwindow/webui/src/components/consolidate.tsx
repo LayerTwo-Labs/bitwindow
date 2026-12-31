@@ -24,7 +24,6 @@ import {
 import { Slider } from '@/components/modern/slider';
 import { copyText, Menu } from '@/components/ui';
 import { RunStatus } from '@/gen/consolidation/v1/consolidation_pb';
-import { useAppRouter } from '@/lib/app-router';
 import {
   aboutPlanNotes,
   type ConsolidationPlan,
@@ -42,6 +41,7 @@ import {
 import type { ConsolidationRun, ConsolidationRuns } from '@/lib/consolidation-runs';
 import { formatDay, shortId } from '@/lib/format';
 import { walletPath } from '@/lib/l1';
+import { useRouter } from '@/lib/navigation';
 import { useFrozenCoins, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import type { Ticker } from '@/lib/ticker';
 import { useMoney, useMoneyOf } from '@/lib/unit';
@@ -81,7 +81,7 @@ export function ConsolidatePage() {
   const network = useNetwork();
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
-  const router = useAppRouter();
+  const router = useRouter();
   useTransactionEntries(true);
   const ticker = network.ticker;
   const coin = (sats: number) => money.coin(sats);

@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { ListCard, Panel, ToolPage } from '@/components/modern/page';
@@ -24,10 +23,10 @@ import { useBundles, useBundleVotes, votesOf } from '@/components/sidechain-with
 import { copyText } from '@/components/ui';
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
 import { type M4HistoryEntry, M4Service, type M4Vote, type VotePolicy } from '@/gen/m4/v1/m4_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { slotIconName } from '@/lib/chain-icons';
 import { groupThousands, shortId } from '@/lib/format';
 import { withdrawalAdminPath } from '@/lib/nav';
+import { useRouter, useSearchParams } from '@/lib/navigation';
 import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { txidOrder } from '@/lib/sidechain-admin';
@@ -137,7 +136,7 @@ function NotAvailable() {
 
 function WithdrawalAdmin() {
   const params = useSearchParams();
-  const router = useAppRouter();
+  const router = useRouter();
   const slots = useSlots();
   const votes = useVotes();
   const history = useM4History();

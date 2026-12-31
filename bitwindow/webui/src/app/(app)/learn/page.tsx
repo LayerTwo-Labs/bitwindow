@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
 import { Learn } from '@/components/learn';
-import { loadArticleGroups } from '@/lib/learn-files';
+import { articleGroups } from '@/lib/learn-groups';
 
-export const metadata: Metadata = { title: 'Learn · BitWindow' };
+export const title = 'Learn · BitWindow';
 
 export default function Page() {
-  return <Learn groups={loadArticleGroups()} />;
+  return <Learn groups={articleGroups} />;
 }

@@ -12,7 +12,7 @@ import { Button, RoundButton, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
 import { cx } from '@/components/ui';
 import { MnemonicKind, NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
+import { useRouter } from '@/lib/navigation';
 import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
@@ -138,7 +138,7 @@ export function WalletBackupPage({
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useAppRouter();
+  const router = useRouter();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
 

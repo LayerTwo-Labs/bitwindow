@@ -3,11 +3,11 @@
 import type { DescService } from '@bufbuild/protobuf';
 import { type Client, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { gatewayUrl, publicMode, sidechainShown } from '@/lib/mode';
+import { useRouter } from '@/lib/navigation';
 import { notifications } from '@/lib/notifications';
 import { keys } from '@/lib/queries';
 import { logout } from '@/lib/session';

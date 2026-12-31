@@ -10,7 +10,7 @@ const refusal = /public mode has no[^\n]*/gi;
 
 const exportedPaths = () =>
   readdirSync(path.join(process.cwd(), 'out'))
-    .filter((f) => f.endsWith('.html') && !['404.html', '_not-found.html'].includes(f))
+    .filter((f) => f.endsWith('.html') && f !== '404.html')
     .map((f) => (f === 'index.html' ? '/' : `/${f.slice(0, -'.html'.length)}`));
 
 const deepLinks = [
@@ -30,7 +30,7 @@ const menus = ['/more', '/chain?name=thunder&tab=more', '/settings'];
 
 /** Logs each procedure that the public transport refuses, as "REFUSED <procedure>". */
 async function logRefusals(page: Page) {
-  await page.route(/\/_next\/static\/chunks\/.*\.js$/, async (route) => {
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
     const res = await route.fetch();
     const body = (await res.text()).replace(
       /throw new ([\w$.]+)\(`public mode has no \$\{(\w+)\}`/g,

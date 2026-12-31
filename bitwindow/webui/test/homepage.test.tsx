@@ -42,7 +42,7 @@ vi.mock('@/components/home-panels', () => ({
   useHomePanels: () => ({ show: () => {}, manageTopics: () => {} }),
   useHomePanelState: () => ({}),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
 vi.mock('@/lib/queries', async (original) => ({
   ...(await original<typeof import('@/lib/queries')>()),
   useNetwork: () => ({ id: 'regtest', ticker: ecash }),

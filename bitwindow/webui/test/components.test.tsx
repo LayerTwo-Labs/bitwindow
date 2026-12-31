@@ -4,7 +4,7 @@ import { LoginForm } from '@/components/login-form';
 import { readSession } from '@/lib/token';
 
 const replace = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/' }));
+vi.mock('@/lib/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/' }));
 
 afterEach(() => {
   cleanup();

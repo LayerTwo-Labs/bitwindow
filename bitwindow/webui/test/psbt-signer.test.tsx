@@ -10,7 +10,7 @@ import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
 
 loadWalletCoreBeforeAll();
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/psbt-signer',
   useSearchParams: () => new URLSearchParams(),

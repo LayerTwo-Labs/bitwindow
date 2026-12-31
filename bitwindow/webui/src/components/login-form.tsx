@@ -2,12 +2,12 @@
 
 import { type FormEvent, useState } from 'react';
 import { Button, Card, InlineError, TextInput } from '@/components/ui';
-import { useAppRouter } from '@/lib/app-router';
+import { useRouter } from '@/lib/navigation';
 import { type LoginResult, login } from '@/lib/session';
 import { storeSession } from '@/lib/token';
 
 export function LoginForm({ logIn = login }: { logIn?: (cookieToken: string) => Promise<LoginResult> }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

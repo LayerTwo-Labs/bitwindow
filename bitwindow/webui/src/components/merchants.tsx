@@ -1,8 +1,8 @@
 'use client';
 
-import { MorePage } from '@/components/more';
 import { Panel, useBack } from '@/components/modern/page';
 import { Row } from '@/components/modern/parts';
+import { MorePage } from '@/components/more';
 import { chainMerchants } from '@/lib/merchants';
 
 /** The panel of merchants and services that accept Bitcoin. Each one opens in a new tab. */

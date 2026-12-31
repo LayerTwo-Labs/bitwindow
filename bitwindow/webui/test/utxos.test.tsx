@@ -24,7 +24,7 @@ import { coinHolds, parseOutpoints, payFromLabel, sortUtxos, utxoBuckets, utxoSt
 import { notesAndBook } from './label-services';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => '/utxos',
   useSearchParams: () => new URLSearchParams(),

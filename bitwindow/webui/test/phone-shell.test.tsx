@@ -26,7 +26,7 @@ import { storeSession } from '@/lib/token';
 
 const nav = vi.hoisted(() => ({ path: '/', params: '', push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: nav.replace, back: nav.back }),
   usePathname: () => nav.path,
   useSearchParams: () => new URLSearchParams(nav.params),

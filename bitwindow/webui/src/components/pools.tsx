@@ -9,7 +9,6 @@ import { copyText } from '@/components/ui';
 import type { MiningPool, MiningPoolShare } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { StratumService, TargetKind } from '@/gen/stratum/v1/stratum_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { groupThousands } from '@/lib/format';
 import {
   formatHashrate,
@@ -30,6 +29,7 @@ import {
   useStratumStatus,
   useStratumTargets,
 } from '@/lib/mining-queries';
+import { useRouter } from '@/lib/navigation';
 import { useNodeMode } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 
@@ -37,7 +37,7 @@ const windowTabs = poolWindows.map((w) => ({ id: poolWindowLabel(w), label: pool
 
 /** The pools on the network and the share of recent blocks each one mined. */
 export function PoolsPage() {
-  const router = useAppRouter();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const stratum = useClient(StratumService);
   const nodeMode = useNodeMode();

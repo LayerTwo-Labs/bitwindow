@@ -5,7 +5,7 @@ import { useTrackHistory } from '@/lib/history-depth';
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: nav.push, back: nav.back, replace: vi.fn() }),
 }));
 

@@ -13,7 +13,6 @@ import { TxidRow } from '@/components/txid-row';
 import { copyText } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { ActivityItem } from '@/lib/activity';
-import { useAppRouter } from '@/lib/app-router';
 import { bitnamesActivityPath } from '@/lib/bitnames';
 import { chainIconName, slotIconName } from '@/lib/chain-icons';
 import { canAccelerate, signsAlone } from '@/lib/cpfp';
@@ -22,6 +21,7 @@ import { groupThousands, shortId } from '@/lib/format';
 import type { L1Tx } from '@/lib/l1';
 import { paymentInMode } from '@/lib/mode';
 import { moveReceiptNote, moveReceiptSteps } from '@/lib/moves';
+import { useRouter } from '@/lib/navigation';
 import { keys, useNetwork, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { chainOfSlot } from '@/lib/sidechains';
@@ -253,7 +253,7 @@ type Step =
 export function useWalletPanels(entries: ActivityEntry[], walletId: string | undefined, initial: string | null = null) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const router = useAppRouter();
+  const router = useRouter();
   const { ticker } = useNetwork();
   const wallets = useWallets();
   const walletSigns = paymentInMode('feeBump') && signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));

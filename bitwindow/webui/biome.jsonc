@@ -3,7 +3,7 @@
   "root": false,
   "extends": "//",
   "files": {
-    "includes": ["**", "!src/gen", "!out", "!.next", "!next-env.d.ts"]
+    "includes": ["**", "!src/gen", "!out"]
   },
   "linter": {
     "rules": {

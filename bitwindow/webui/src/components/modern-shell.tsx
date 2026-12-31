@@ -1,7 +1,6 @@
 'use client';
 
 import { useQueries } from '@tanstack/react-query';
-import Link from 'next/link';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { ChainIcon, L1Icon } from '@/components/chain-icon';
@@ -26,13 +25,14 @@ import { WalletAvatar } from '@/components/settings-wallet';
 import { cx, StatusDot } from '@/components/ui';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, type WalletMetadata } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useAppRouter } from '@/lib/app-router';
 import { balanceNotes, type PendingWord, totalSats } from '@/lib/balance';
 import { useChainBalances } from '@/lib/chain-balances';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
+import Link from '@/lib/link';
 import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPages, drivechainPath, type NavPlace, type SearchEntry, type ShellPage, searchPages } from '@/lib/nav';
+import { useRouter } from '@/lib/navigation';
 import { pricePollMs, usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
 import { pricePillText } from '@/lib/price';
@@ -348,7 +348,7 @@ export function useSearchEntries(binaries: BinaryStatusMsg[] | null, sidechains:
 
 /** The search of pages and chains. Enter opens the first hit. A phone shows it in a bottom sheet. */
 export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onClose: () => void }) {
-  const router = useAppRouter();
+  const router = useRouter();
   const phone = usePhone();
   const [text, setText] = useState('');
   const hits = searchPages(entries, text);
@@ -479,7 +479,7 @@ export function TopBar({
   onPrice?: () => void;
   onSearch: () => void;
 }) {
-  const router = useAppRouter();
+  const router = useRouter();
   return (
     <header inert={locked} className={cx('flex h-[76px] shrink-0 items-center gap-4 px-6', locked && 'opacity-40')}>
       <div className="flex min-w-0 flex-1">

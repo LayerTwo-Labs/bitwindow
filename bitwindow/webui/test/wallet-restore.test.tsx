@@ -12,7 +12,7 @@ import { authInterceptor, wrongPasswordMessage } from '@/lib/transport';
 
 const backupTime = formatTime(new Date(2026, 11, 17, 9, 30));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => '/settings',
   useSearchParams: () => new URLSearchParams('section=wallet'),

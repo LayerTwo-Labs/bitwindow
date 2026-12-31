@@ -11,7 +11,7 @@ import {
 } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { RpcProvider } from '@/lib/rpc';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/lib/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/address-book',
   useSearchParams: () => new URLSearchParams(),
