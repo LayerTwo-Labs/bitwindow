@@ -89,9 +89,9 @@ void main() {
     final rail = ChainRail()..inUse = true;
     main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail)..serve();
 
-    await windows.handlers[openSidechainWindowMethod]!(jsonEncode({'chain': BitNames().registryKey}));
+    await windows.handlers[openSidechainWindowMethod]!(jsonEncode({'chain': BitNamesII().registryKey}));
 
-    expect(rail.chain, BitNames().registryKey);
+    expect(rail.chain, BitNamesII().registryKey);
     expect(windows.opened, isEmpty);
   });
 
