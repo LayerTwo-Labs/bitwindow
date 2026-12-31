@@ -55,13 +55,8 @@ async function createAccount(page: Page) {
     },
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Continue with Passkey' }).click();
-  const createPasskey = page.getByRole('button', { name: 'Create a Passkey' });
+  await page.getByRole('button', { name: 'Get Started' }).click();
   const createWallet = page.getByRole('button', { name: /Create a Wallet/ });
-  await expect(createPasskey.or(createWallet)).toBeVisible();
-  if (await createPasskey.isVisible()) {
-    await createPasskey.click();
-  }
   await createWallet.click();
   await page.getByRole('button', { name: 'Generate Random New words from this device' }).click();
   await expect(page.getByRole('button', { name: 'Re-enter Words' })).toBeEnabled();

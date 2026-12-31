@@ -23,7 +23,7 @@ import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/l
 import { orderCoins, watchedBranches } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
-import { PublicSession, passkeyStep, walletNetwork } from '@/lib/wallet/public-session';
+import { PublicSession, walletNetwork } from '@/lib/wallet/public-session';
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
 import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
 import { type AccountChallenge, accountPowCounter, type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
@@ -151,40 +151,31 @@ describe('walletNetwork', () => {
   });
 });
 
-describe('passkeyStep', () => {
-  it('signs in after an earlier passkey, asks the device when it can, else tries a sign-in first', () => {
-    expect(passkeyStep(true, true)).toBe('signIn');
-    expect(passkeyStep(true, false)).toBe('signIn');
-    expect(passkeyStep(false, true)).toBe('signInOrCreate');
-    expect(passkeyStep(false, false)).toBe('signInFirst');
-  });
-});
-
-describe('Continue with Passkey', () => {
-  it('tries a sign-in first on a new browser with no immediate sign-in, and makes no passkey', async () => {
+describe('Get Started and Sign In', () => {
+  it('makes a passkey with no sign-in prompt when the browser has no immediate sign-in', async () => {
     const { server, auth, session } = setup();
     const s = session();
     await s.start();
-    expect(await s.continueWithPasskey()).toBe('noPasskeyFound');
-    expect(auth.gets).toHaveLength(1);
-    expect(auth.gets[0]?.mediation).toBeUndefined();
-    expect(auth.credentials).toHaveLength(0);
-    expect(server.accounts.size).toBe(0);
-    expect(s.snapshot().status).toBe('signedOut');
-  });
-
-  it('makes a passkey only from Create a Passkey after no passkey was found, then shows no wallet', async () => {
-    const { server, auth, session } = setup();
-    const s = session();
-    await s.start();
-    expect(await s.continueWithPasskey()).toBe('noPasskeyFound');
-    await s.createPasskey();
+    expect(s.usedPasskeyBefore).toBe(false);
+    await s.getStarted();
+    expect(auth.gets).toHaveLength(0);
+    expect(auth.prompts).toBe(1);
     expect(auth.credentials).toHaveLength(1);
     expect(server.accounts.size).toBe(1);
+    expect(s.usedPasskeyBefore).toBe(true);
     expect(s.snapshot().status).toBe('noWallet');
     await s.addWallet({ name: 'Main', mnemonic });
     expect(s.snapshot().status).toBe('open');
-    expect(auth.prompts).toBe(2);
+  });
+
+  it('makes no passkey when a sign-in finds none', async () => {
+    const { server, auth, session } = setup();
+    const s = session();
+    await s.start();
+    expect(await s.signInWithExistingPasskey()).toBe('noPasskeyFound');
+    expect(auth.credentials).toHaveLength(0);
+    expect(server.accounts.size).toBe(0);
+    expect(s.snapshot().status).toBe('signedOut');
   });
 
   it('signs in with an existing passkey on a new browser with no immediate sign-in', async () => {
@@ -193,7 +184,7 @@ describe('Continue with Passkey', () => {
     await first.createPasskey();
     await first.addWallet({ name: 'Main', mnemonic });
     const other = newDevice(server.browser().transport, storage());
-    expect(await other.continueWithPasskey()).toBe('signedIn');
+    expect(await other.signInWithExistingPasskey()).toBe('signedIn');
     expect(auth.credentials).toHaveLength(1);
     expect(server.accounts.size).toBe(1);
     expect(other.open().vault.accountId).toBe(first.open().vault.accountId);
@@ -206,7 +197,7 @@ describe('Continue with Passkey', () => {
     await first.addWallet({ name: 'Main', mnemonic });
     const other = newDevice(server.browser().transport, storage());
     auth.cancelNext = true;
-    expect(await other.continueWithPasskey()).toBe('noPasskeyFound');
+    expect(await other.signInWithExistingPasskey()).toBe('noPasskeyFound');
     expect(await other.signInWithExistingPasskey()).toBe('signedIn');
     expect(auth.credentials).toHaveLength(1);
     expect(other.open().vault.accountId).toBe(first.open().vault.accountId);
@@ -216,32 +207,18 @@ describe('Continue with Passkey', () => {
     const { server, auth, session } = setup();
     const s = session();
     auth.failNext = new DOMException('broken', 'UnknownError');
-    await expect(s.continueWithPasskey()).rejects.toThrow('broken');
+    await expect(s.signInWithExistingPasskey()).rejects.toThrow('broken');
     expect(auth.credentials).toHaveLength(0);
     expect(server.accounts.size).toBe(0);
-  });
-
-  it('signs in when this browser used a passkey before', async () => {
-    const { server, auth, session, newDevice, storage } = setup();
-    const first = session();
-    await first.createPasskey();
-    await first.addWallet({ name: 'Main', mnemonic });
-    const store = storage();
-    store.setItem('bitwindow.passkeyUsed', '1');
-    const again = newDevice(server.browser().transport, store);
-    await again.continueWithPasskey();
-    expect(auth.credentials).toHaveLength(1);
-    expect(auth.gets.at(-1)?.mediation).toBeUndefined();
-    expect(again.open().vault.wallets()).toHaveLength(1);
   });
 
   it('signs in with immediate mediation when the device holds a passkey', async () => {
     const { server, auth, newDevice } = setup(true);
     const first = newDevice();
-    await first.continueWithPasskey();
+    await first.getStarted();
     await first.addWallet({ name: 'Main', mnemonic });
     const other = newDevice(server.browser().transport, storage());
-    await other.continueWithPasskey();
+    await other.getStarted();
     expect(auth.credentials).toHaveLength(1);
     expect(auth.gets.at(-1)?.mediation).toBe('immediate');
     expect(other.open().vault.accountId).toBe(first.open().vault.accountId);
@@ -254,7 +231,7 @@ describe('Continue with Passkey', () => {
     const other = newDevice(server.browser().transport, storage());
     auth.cancelNext = true;
     auth.answerMs = immediateNoPromptMs + 100;
-    await expect(other.continueWithPasskey()).rejects.toThrow(PasskeyCancelled);
+    await expect(other.getStarted()).rejects.toThrow(PasskeyCancelled);
     expect(auth.credentials).toHaveLength(1);
     expect(server.accounts.size).toBe(1);
   });
@@ -272,20 +249,21 @@ describe('Continue with Passkey', () => {
     expect(auth.credentials).toHaveLength(1);
   });
 
-  it('tries a sign-in first when the browser refuses immediate mediation, and makes no passkey', async () => {
+  it('makes a passkey when the browser refuses immediate mediation', async () => {
     const { server, auth, session } = setup(true);
     auth.immediateOff = true;
     const s = session();
-    expect(await s.continueWithPasskey()).toBe('noPasskeyFound');
-    expect(auth.gets.map((g) => g.mediation)).toEqual(['immediate', undefined]);
-    expect(auth.credentials).toHaveLength(0);
-    expect(server.accounts.size).toBe(0);
+    await s.getStarted();
+    expect(auth.gets.map((g) => g.mediation)).toEqual(['immediate']);
+    expect(auth.prompts).toBe(1);
+    expect(auth.credentials).toHaveLength(1);
+    expect(server.accounts.size).toBe(1);
   });
 
   it('makes a passkey when immediate mediation finds none', async () => {
     const { server, auth, session } = setup(true);
     const s = session();
-    expect(await s.continueWithPasskey()).toBe('signedIn');
+    await s.getStarted();
     expect(auth.gets.map((g) => g.mediation)).toEqual(['immediate']);
     expect(auth.credentials).toHaveLength(1);
     expect(auth.prompts).toBe(1);
@@ -456,7 +434,7 @@ describe('PublicSession', () => {
     expect(reopened.snapshot().status).toBe('signedOut');
 
     const other = session(server.browser().transport);
-    expect(await other.continueWithPasskey()).toBe('signedIn');
+    expect(await other.signInWithExistingPasskey()).toBe('signedIn');
     expect(other.open().walletId).toBe(secondId);
     expect(auth.prompts).toBe(prompts + 1);
   });

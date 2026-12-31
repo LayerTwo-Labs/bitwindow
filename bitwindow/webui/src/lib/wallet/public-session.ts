@@ -53,25 +53,8 @@ export interface PublicSessionDeps {
   accountPow?: AccountPow;
 }
 
-/** What Continue with Passkey does. */
-export type PasskeyStep =
-  /** The browser used a passkey of this app before: sign in. */
-  | 'signIn'
-  /** Sign in if the device holds a passkey of this app, else make a new one. */
-  | 'signInOrCreate'
-  /** The browser cannot tell if a passkey exists: try a sign-in, and offer a new passkey if the user has none. */
-  | 'signInFirst';
-
 /** The result of a sign-in that can find no passkey. */
 export type PasskeyOutcome = 'signedIn' | 'noPasskeyFound';
-
-/** The step of Continue with Passkey, from what the browser knows. */
-export function passkeyStep(usedBefore: boolean, immediateSignIn: boolean): PasskeyStep {
-  if (usedBefore) {
-    return 'signIn';
-  }
-  return immediateSignIn ? 'signInOrCreate' : 'signInFirst';
-}
 
 const passkeyUsedKey = 'bitwindow.passkeyUsed';
 
@@ -214,34 +197,28 @@ export class PublicSession {
     }
   }
 
-  /** Signs in, or makes an account with a new passkey only where the device tells that it has none. See passkeyStep. */
-  async continueWithPasskey(): Promise<PasskeyOutcome> {
-    const usedBefore = this.deps.storage?.getItem(passkeyUsedKey) === '1';
-    const immediate = usedBefore ? false : await (this.deps.immediateSignIn ?? immediateSignInSupported)();
-    switch (passkeyStep(usedBefore, immediate)) {
-      case 'signIn':
-        await this.enter(await signIn(this.deps.vault));
-        return 'signedIn';
-      case 'signInOrCreate': {
-        let vault: Vault;
-        try {
-          vault = await signIn(this.deps.vault, 'immediate');
-        } catch (err) {
-          if (err instanceof NoPasskeyHere) {
-            await this.createPasskey();
-            return 'signedIn';
-          }
-          if (err instanceof ImmediateUnsupported) {
-            return this.signInWithExistingPasskey();
-          }
-          throw err;
-        }
-        await this.enter(vault);
-        return 'signedIn';
-      }
-      case 'signInFirst':
-        return this.signInWithExistingPasskey();
+  /** True when this browser used a passkey of this app before. */
+  get usedPasskeyBefore(): boolean {
+    return this.deps.storage?.getItem(passkeyUsedKey) === '1';
+  }
+
+  /** Makes an account with a new passkey. Signs in instead when the browser finds a passkey of this app on the device. */
+  async getStarted(): Promise<void> {
+    if (!(await (this.deps.immediateSignIn ?? immediateSignInSupported)())) {
+      await this.createPasskey();
+      return;
     }
+    let vault: Vault;
+    try {
+      vault = await signIn(this.deps.vault, 'immediate');
+    } catch (err) {
+      if (err instanceof NoPasskeyHere || err instanceof ImmediateUnsupported) {
+        await this.createPasskey();
+        return;
+      }
+      throw err;
+    }
+    await this.enter(vault);
   }
 
   /** Signs in with a passkey the user picks. noPasskeyFound when the user has none or closes the prompt. */
@@ -261,7 +238,7 @@ export class PublicSession {
 
   /** Solves the account challenge ahead of a new account. Unless `always`, only on a device with no passkey of this app. */
   prepareAccount(always = false): void {
-    if (this.proof !== undefined || (!always && this.deps.storage?.getItem(passkeyUsedKey) === '1')) {
+    if (this.proof !== undefined || (!always && this.usedPasskeyBefore)) {
       return;
     }
     const proof = this.solveProof();
