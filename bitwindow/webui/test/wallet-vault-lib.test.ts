@@ -2,15 +2,18 @@
 
 import { readFile } from 'node:fs/promises';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
+import { VaultService } from '@/gen/web/v1/vault_pb';
 import { WalletKind } from '@/gen/web/v1/wallet_data_pb';
+import { toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { DecryptError, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
-import { createAccount, reopen, signIn, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
+import { createAccount, reopen, type SeedSource, signIn, stepUpHeader, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
 import { PasskeyCancelled, PrfUnsupported } from '@/lib/wallet/webauthn';
 import { loadWalletCore } from '@/lib/wallet-core';
-import { accountWithWallet, FakeAuthenticator, WebApiDouble } from './web-api-double';
+import { accountWithWallet, containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const firstWallet = { name: 'Main', network: 'signet' as const };
@@ -26,6 +29,23 @@ function device(server: WebApiDouble, passkeys: FakeAuthenticator): VaultDeps {
     deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
     chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
   };
+}
+
+/** Fails when a request body or header holds a PRF output in any common form. */
+function expectNoPrf(server: WebApiDouble, auth: FakeAuthenticator) {
+  expect(auth.prfOutputs.length).toBeGreaterThan(0);
+  const forms = auth.prfOutputs.flatMap((prf) => [
+    prf,
+    new TextEncoder().encode(toHex(prf)),
+    new TextEncoder().encode(toBase64Url(prf)),
+    new TextEncoder().encode(btoa(String.fromCharCode(...prf))),
+  ]);
+  const headers = server.requestHeaders.map((h) => new TextEncoder().encode([...h.entries()].flat().join('\n')));
+  for (const sent of [...server.requests, ...headers]) {
+    for (const form of forms) {
+      expect(containsBytes(sent, form)).toBe(false);
+    }
+  }
 }
 
 function note(text: string) {
@@ -188,5 +208,90 @@ describe('vault', () => {
     await vault.signOut();
     expect(await reopen(deps)).toBeNull();
     expect(await deps.deviceKeys?.get(vault.accountId)).toBeUndefined();
+  });
+
+  describe('passkey step-up', () => {
+    it('asks one passkey prompt before a wallet delete and sends its token', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const vault = await accountWithWallet(device(server, auth), 'Laptop', firstWallet);
+      const second = await vault.createWallet({ name: 'Second', network: 'signet' });
+      const before = auth.prompts;
+      await vault.deleteWallet(second.id);
+      expect(auth.prompts).toBe(before + 1);
+      expect(auth.gets.at(-1)?.publicKey?.userVerification).toBe('required');
+      expect(server.steppedUp).toEqual(['DeleteWallet']);
+      expect(vault.wallets()).toHaveLength(1);
+      expectNoPrf(server, auth);
+    });
+
+    it('keeps the wallet when the prompt closes, and the server refuses a delete with no token', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const browser = server.browser();
+      const vault = await accountWithWallet({ ...device(server, auth), transport: browser.transport }, 'Laptop', firstWallet);
+      const walletId = vault.wallets()[0].id;
+      auth.cancelNext = true;
+      await expect(vault.deleteWallet(walletId)).rejects.toThrow(PasskeyCancelled);
+      expect(server.accounts.get(vault.accountId)?.wallets.has(walletId)).toBe(true);
+
+      const raw = createClient(VaultService, browser.transport);
+      const refused = await raw.deleteWallet({ id: walletId }).catch((err: unknown) => ConnectError.from(err));
+      expect(refused).toMatchObject({ code: Code.PermissionDenied });
+      const forged = await raw
+        .deleteWallet({ id: walletId }, { headers: { [stepUpHeader]: 'not-a-token' } })
+        .catch((err: unknown) => ConnectError.from(err));
+      expect(forged).toMatchObject({ code: Code.PermissionDenied });
+      expect(server.accounts.get(vault.accountId)?.wallets.has(walletId)).toBe(true);
+    });
+
+    it('uses one prompt for the seed and the token of a view change', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const vault = await accountWithWallet(device(server, auth), 'Laptop', firstWallet);
+      const walletId = vault.wallets()[0].id;
+      const seeds = vault as unknown as SeedSource;
+      let before = auth.prompts;
+      expect((await seeds.addCoinshiftAddresses(walletId)).view.coinshiftAddresses).toHaveLength(1000);
+      expect(auth.prompts).toBe(before + 1);
+      before = auth.prompts;
+      expect((await seeds.addBitnamesAddresses(walletId)).view.bitnamesAddresses).toHaveLength(1000);
+      expect(auth.prompts).toBe(before + 1);
+      expect(server.steppedUp).toEqual(['PutWallet', 'PutWallet']);
+      expect(vault.wallet(walletId).view.coinshiftAddresses).toHaveLength(1000);
+      expectNoPrf(server, auth);
+    });
+
+    it('makes a new wallet with no step-up', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const vault = await accountWithWallet(device(server, auth), 'Laptop', firstWallet);
+      await vault.createWallet({ name: 'Second', network: 'signet' });
+      expect(server.steppedUp).toEqual([]);
+    });
+
+    it('adds a passkey with one step-up prompt and one create prompt', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const vault = await accountWithWallet(device(server, auth), 'Laptop', firstWallet);
+      const before = auth.prompts;
+      await vault.addPasskey('Phone');
+      expect(auth.prompts).toBe(before + 2);
+      expect(server.steppedUp).toEqual(['BeginRegistration']);
+      expect(server.accounts.get(vault.accountId)?.vaultKeys.size).toBe(2);
+      expectNoPrf(server, auth);
+    });
+
+    it('opens the seed with the keys of the passkey that answered the step-up', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const vault = await accountWithWallet(device(server, auth), 'Laptop', { ...firstWallet, mnemonic });
+      await vault.addPasskey('Phone');
+      const answered = auth.credentials[1].id;
+      expect(answered).not.toEqual(vault.credentialId);
+      const made = await (vault as unknown as SeedSource).addCoinshiftAddresses(vault.wallets()[0].id);
+      expect(made.view.coinshiftAddresses).toHaveLength(1000);
+      expect((await vault.revealSeed(made.id)).mnemonic).toBe(mnemonic);
+    });
   });
 });

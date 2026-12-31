@@ -1,6 +1,13 @@
 import { create, type MessageInitShape, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
-import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from '@connectrpc/connect';
+import {
+  Code,
+  ConnectError,
+  createRouterTransport,
+  type HandlerContext,
+  type Interceptor,
+  type Transport,
+} from '@connectrpc/connect';
 import { type DrivechainEvent, DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
@@ -24,6 +31,7 @@ import {
 } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService, type Swap } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
+import { PasskeyService } from '@/gen/web/v1/passkey_pb';
 import {
   type UserData,
   UserDataSchema,
@@ -35,7 +43,7 @@ import {
 } from '@/gen/web/v1/vault_pb';
 import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/watch_pb';
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
-import { createAccount, type NewWallet, type Vault, type VaultDeps } from '@/lib/wallet/vault';
+import { createAccount, type NewWallet, stepUpHeader, type Vault, type VaultDeps } from '@/lib/wallet/vault';
 import type { Passkeys } from '@/lib/wallet/webauthn';
 
 /** Makes an account with a new passkey and one wallet. */
@@ -178,6 +186,8 @@ export class FakeAuthenticator implements Passkeys {
 
 interface Account {
   id: string;
+  /** Credential names, by credential id hex. */
+  passkeys: Map<string, string>;
   vaultKeys: Map<string, VaultKey>;
   wallets: Map<string, Wallet>;
   userData: Map<string, UserData>;
@@ -203,6 +213,14 @@ export class WebApiDouble {
   readonly sessions: ServerSession[] = [];
   /** The protobuf bytes of every request message, from every browser. */
   readonly requests: Uint8Array[] = [];
+  /** The request headers of every call, from every browser. */
+  readonly requestHeaders: Headers[] = [];
+  /** The methods that took a step-up token, oldest first. */
+  readonly steppedUp: string[] = [];
+  /** Open step-up challenges, by base64url challenge. */
+  private readonly stepUpChallenges = new Map<string, ServerSession>();
+  /** Step-up tokens that are not used yet. */
+  private readonly stepUpTokens = new Map<string, ServerSession>();
   readonly broadcasts: { chain: Chain; raw: Uint8Array }[] = [];
   /** The node refusal text of the next broadcast, if set. */
   refuseBroadcast: string | undefined;
@@ -284,11 +302,13 @@ export class WebApiDouble {
       if (!req.stream) {
         this.requests.push(toBinary(req.method.input, req.message));
       }
+      this.requestHeaders.push(new Headers(req.header));
       return next(req);
     };
     browser.transport = createRouterTransport(
       ({ service }) => {
         service(AuthService, this.auth(browser));
+        service(PasskeyService, this.passkey(browser));
         service(VaultService, this.vault(browser));
         service(ChainService, this.chain(browser));
         service(WatchService, this.watch(browser));
@@ -389,6 +409,52 @@ export class WebApiDouble {
     browser.session = session;
   }
 
+  /** Takes the step-up token of the call, as the server does: one use, only for its session. */
+  private takeStepUp(browser: Browser, ctx: HandlerContext): void {
+    const token = ctx.requestHeader.get(stepUpHeader) ?? '';
+    const session = this.stepUpTokens.get(token);
+    this.stepUpTokens.delete(token);
+    if (session === undefined || session !== browser.session) {
+      throw new ConnectError('confirm with a passkey first', Code.PermissionDenied);
+    }
+    this.steppedUp.push(ctx.method.name);
+  }
+
+  private passkey(browser: Browser) {
+    return {
+      beginStepUp: () => {
+        const account = this.account(browser);
+        const challenge = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+        this.stepUpChallenges.set(challenge, browser.session as ServerSession);
+        return {
+          optionsJson: JSON.stringify({
+            publicKey: {
+              challenge,
+              rpId: 'localhost',
+              userVerification: 'required',
+              allowCredentials: [...account.vaultKeys.values()].map((k) => ({ type: 'public-key', id: toBase64Url(k.credentialId) })),
+            },
+          }),
+        };
+      },
+      finishStepUp: (req: { credentialJson: string }) => {
+        const account = this.account(browser);
+        const credentialId = this.credentialFromJson(req.credentialJson);
+        const clientData = JSON.parse(
+          new TextDecoder().decode(fromBase64Url(JSON.parse(req.credentialJson).response.clientDataJSON)),
+        ) as { challenge: string };
+        const session = this.stepUpChallenges.get(clientData.challenge);
+        this.stepUpChallenges.delete(clientData.challenge);
+        if (session === undefined || session !== browser.session || !account.vaultKeys.has(toHex(credentialId))) {
+          throw new ConnectError('the passkey did not pass the checks', Code.Unauthenticated);
+        }
+        const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+        this.stepUpTokens.set(token, session);
+        return { stepUpToken: token };
+      },
+    };
+  }
+
   private credentialFromJson(json: string): Uint8Array {
     const parsed = JSON.parse(json) as { rawId: string; clientExtensionResults: Record<string, unknown> };
     if ('prf' in parsed.clientExtensionResults) {
@@ -399,31 +465,44 @@ export class WebApiDouble {
 
   private auth(browser: Browser) {
     return {
-      beginRegistration: () => ({
-        optionsJson: JSON.stringify({
-          publicKey: {
-            rp: { id: 'localhost', name: 'BitWindow' },
-            user: { id: toBase64Url(crypto.getRandomValues(new Uint8Array(16))), name: 'wallet', displayName: 'wallet' },
-            challenge: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
-            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-            authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-          },
-        }),
-      }),
+      beginRegistration: (_req: unknown, ctx: HandlerContext) => {
+        if (browser.session && this.sessions.includes(browser.session)) {
+          this.takeStepUp(browser, ctx);
+        }
+        return {
+          optionsJson: JSON.stringify({
+            publicKey: {
+              rp: { id: 'localhost', name: 'BitWindow' },
+              user: { id: toBase64Url(crypto.getRandomValues(new Uint8Array(16))), name: 'wallet', displayName: 'wallet' },
+              challenge: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+              authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+            },
+          }),
+        };
+      },
       finishRegistration: async (req: {
         credentialJson: string;
         wrappedViewKey: Uint8Array;
         wrappedSeedKey: Uint8Array;
+        credentialName: string;
       }) => {
         const credentialId = this.credentialFromJson(req.credentialJson);
         let account: Account;
         if (browser.session && this.sessions.includes(browser.session)) {
           account = this.account(browser);
         } else {
-          account = { id: crypto.randomUUID(), vaultKeys: new Map(), wallets: new Map(), userData: new Map() };
+          account = {
+            id: crypto.randomUUID(),
+            passkeys: new Map(),
+            vaultKeys: new Map(),
+            wallets: new Map(),
+            userData: new Map(),
+          };
           this.accounts.set(account.id, account);
           await this.startSession(browser, account.id, credentialId);
         }
+        account.passkeys.set(toHex(credentialId), req.credentialName);
         account.vaultKeys.set(
           toHex(credentialId),
           create(VaultKeySchema, {
@@ -507,13 +586,25 @@ export class WebApiDouble {
           userData: [...account.userData.values()],
         };
       },
-      putWallet: (req: { id: string; position: number; viewCiphertext: Uint8Array; seedCiphertext: Uint8Array }) => {
+      putWallet: (
+        req: { id: string; position: number; viewCiphertext: Uint8Array; seedCiphertext: Uint8Array },
+        ctx: HandlerContext,
+      ) => {
+        const old = this.account(browser).wallets.get(req.id);
+        if (
+          old !== undefined &&
+          (toHex(old.viewCiphertext) !== toHex(req.viewCiphertext) || toHex(old.seedCiphertext) !== toHex(req.seedCiphertext))
+        ) {
+          this.takeStepUp(browser, ctx);
+        }
         const wallet = create(WalletSchema, { ...req, createdAt: timestampNow(), updatedAt: timestampNow() });
         this.account(browser).wallets.set(req.id, wallet);
         return { wallet };
       },
-      deleteWallet: (req: { id: string }) => {
-        this.account(browser).wallets.delete(req.id);
+      deleteWallet: (req: { id: string }, ctx: HandlerContext) => {
+        const account = this.account(browser);
+        this.takeStepUp(browser, ctx);
+        account.wallets.delete(req.id);
         return {};
       },
       putUserData: (req: { id: string; walletId: string; kind: number; ciphertext: Uint8Array }) => {
