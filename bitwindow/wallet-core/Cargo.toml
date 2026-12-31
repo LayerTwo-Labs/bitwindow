@@ -20,6 +20,8 @@ miniscript = { version = "12.3", default-features = false, features = ["std"] }
 ndarray = "0.15.6"
 prost = "0.14"
 prost-types = "0.14"
+qrcodegen = "=1.8.0"
+rqrr = { version = "=0.12.0", default-features = false }
 rand = { version = "0.10", default-features = false, features = ["thread_rng"] }
 secp256k1 = { version = "0.29", default-features = false, features = ["lowmemory"] }
 serde = { version = "1.0.179", features = ["derive"] }
