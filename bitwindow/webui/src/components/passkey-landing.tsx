@@ -11,7 +11,7 @@ import { usePublicSession } from '@/lib/rpc';
 type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create';
 
 /** The first page of public mode while signed out. Starts a new account, or signs in with a passkey the user has. */
-export function PasskeyLanding({ startError }: { startError?: string | null }) {
+export function PasskeyLanding() {
   const session = usePublicSession();
   const [busy, setBusy] = useState<LandingAction | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function PasskeyLanding({ startError }: { startError?: string | null }) {
           title="Welcome to BitWindow"
           text="A passkey opens your wallet. Get started to create one, or sign in with the passkey you have. BitWindow never sees your seed phrase."
           busy={busy !== null}
-          error={error ?? startError}
+          error={error}
           buttons={
             returning ? (
               <>
@@ -88,6 +88,44 @@ export function PasskeyLanding({ startError }: { startError?: string | null }) {
           }
         />
       )}
+    </main>
+  );
+}
+
+/** Shown when the session of this browser did not open. It offers no new account, because the user can have one. */
+export function SessionFailed({ error }: { error: string }) {
+  const session = usePublicSession();
+  const [busy, setBusy] = useState<'retry' | 'signIn' | null>(null);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const run = async (action: 'retry' | 'signIn') => {
+    setBusy(action);
+    setSignInError(null);
+    try {
+      if (action === 'retry') {
+        await session.start();
+      } else {
+        await session.signInWithExistingPasskey();
+      }
+    } catch (err) {
+      setSignInError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <main className="flex h-dvh bg-canvas sm:px-6">
+      <Step
+        title="Could Not Open Your Wallet"
+        text="Your wallet and your coins are not changed."
+        busy={busy !== null}
+        error={signInError ?? error}
+        buttons={
+          <>
+            <Button label="Try Again" loading={busy === 'retry'} onClick={busy === null ? () => void run('retry') : null} />
+            <Button label="Sign In" secondary loading={busy === 'signIn'} onClick={busy === null ? () => void run('signIn') : null} />
+          </>
+        }
+      />
     </main>
   );
 }
