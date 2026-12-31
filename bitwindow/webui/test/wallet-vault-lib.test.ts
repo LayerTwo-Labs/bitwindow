@@ -293,5 +293,24 @@ describe('vault', () => {
       expect(made.view.coinshiftAddresses).toHaveLength(1000);
       expect((await vault.revealSeed(made.id)).mnemonic).toBe(mnemonic);
     });
+
+    it('lists passkeys and deletes one after a prompt, but never the last one', async () => {
+      const server = new WebApiDouble();
+      const auth = new FakeAuthenticator();
+      const vault = await accountWithWallet(device(server, auth), 'Laptop', firstWallet);
+      await vault.addPasskey('Phone');
+      const passkeys = await vault.listPasskeys();
+      expect(passkeys.map((p) => [p.credentialName, p.current])).toEqual([
+        ['Laptop', true],
+        ['Phone', false],
+      ]);
+      const before = auth.prompts;
+      await vault.deletePasskey(passkeys[1].credentialId);
+      expect(auth.prompts).toBe(before + 1);
+      expect(server.steppedUp).toEqual(['BeginRegistration', 'DeletePasskey']);
+      expect((await vault.listPasskeys()).map((p) => p.credentialName)).toEqual(['Laptop']);
+      await expect(vault.deletePasskey(passkeys[0].credentialId)).rejects.toThrow('last passkey');
+      expectNoPrf(server, auth);
+    });
   });
 });

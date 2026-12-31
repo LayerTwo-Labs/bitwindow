@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { AuthService, type Session } from '@/gen/web/v1/auth_pb';
-import { PasskeyService } from '@/gen/web/v1/passkey_pb';
+import { type Passkey, PasskeyService } from '@/gen/web/v1/passkey_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { type VaultKey, VaultService, type Wallet as WalletRow } from '@/gen/web/v1/vault_pb';
 import { WalletKind, WalletSeedSchema, type WalletView, WalletViewSchema } from '@/gen/web/v1/wallet_data_pb';
@@ -269,6 +269,9 @@ export interface Vault {
   addTruthcoinAddresses(walletId: string): Promise<VaultWallet>;
   /** Adds a new passkey to the account. It asks the current passkey, then makes the new one. */
   addPasskey(credentialName: string): Promise<void>;
+  listPasskeys(): Promise<Passkey[]>;
+  /** Removes a passkey, its keys and its sessions. It asks the passkey. The server refuses the last passkey. */
+  deletePasskey(credentialId: Uint8Array): Promise<void>;
   sessions(): Promise<Session[]>;
   /** Ends a session. The current session also loses its device key. */
   revokeSession(session: Session): Promise<void>;
@@ -643,6 +646,21 @@ class PasskeyVault implements Vault, SeedSource {
       }
     } finally {
       wipe(viewRaw);
+    }
+    await this.refresh();
+  }
+
+  async listPasskeys(): Promise<Passkey[]> {
+    return (await this.ctx.clients.passkey.listPasskeys({})).passkeys;
+  }
+
+  async deletePasskey(credentialId: Uint8Array): Promise<void> {
+    const { token } = await this.stepUp();
+    await this.ctx.clients.passkey.deletePasskey({ credentialId }, stepUpOptions(token));
+    if (equalBytes(credentialId, this.credentialId)) {
+      await this.ctx.chatKeys.deleteAccount(this.accountId);
+      await this.ctx.deviceKeys.delete(this.accountId);
+      return;
     }
     await this.refresh();
   }

@@ -31,7 +31,7 @@ import {
 } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService, type Swap } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
-import { PasskeyService } from '@/gen/web/v1/passkey_pb';
+import { PasskeyService, PasskeySchema } from '@/gen/web/v1/passkey_pb';
 import {
   type UserData,
   UserDataSchema,
@@ -451,6 +451,38 @@ export class WebApiDouble {
         const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
         this.stepUpTokens.set(token, session);
         return { stepUpToken: token };
+      },
+      listPasskeys: () => {
+        const account = this.account(browser);
+        const current = toHex((browser.session as ServerSession).credentialId);
+        return {
+          passkeys: [...account.vaultKeys.values()].map((k) =>
+            create(PasskeySchema, {
+              credentialId: k.credentialId,
+              credentialName: account.passkeys.get(toHex(k.credentialId)) ?? '',
+              current: toHex(k.credentialId) === current,
+            }),
+          ),
+        };
+      },
+      deletePasskey: (req: { credentialId: Uint8Array }, ctx: HandlerContext) => {
+        const account = this.account(browser);
+        this.takeStepUp(browser, ctx);
+        const id = toHex(req.credentialId);
+        if (!account.vaultKeys.has(id)) {
+          throw new ConnectError('the passkey is not known', Code.NotFound);
+        }
+        if (account.vaultKeys.size === 1) {
+          throw new ConnectError('the last passkey of an account cannot be removed', Code.FailedPrecondition);
+        }
+        account.vaultKeys.delete(id);
+        account.passkeys.delete(id);
+        for (let at = this.sessions.length - 1; at >= 0; at--) {
+          if (toHex(this.sessions[at].credentialId) === id) {
+            this.sessions.splice(at, 1);
+          }
+        }
+        return {};
       },
     };
   }
