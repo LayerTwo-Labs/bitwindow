@@ -19,6 +19,9 @@ import {
   ValueRow,
 } from '@/components/modern/parts';
 import { Qr } from '@/components/modern/qr';
+import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
+
+loadWalletCoreBeforeAll();
 
 const back = vi.fn();
 const push = vi.fn();
@@ -266,7 +269,9 @@ describe('modern page', () => {
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const { rerender } = render(<Qr data="bitcoin:bc1q" address="bc1qxy2k" />);
-    expect(screen.getByRole('img', { name: 'QR code' })).toBeTruthy();
+    const svg = screen.getByRole('img', { name: 'QR code' });
+    expect(svg.getAttribute('viewBox')).toBe('0 0 21 21');
+    expect(svg.querySelector('path')?.getAttribute('d')).toMatch(/^M0 0h1v1h-1zM1 0h1v1h-1z/);
     fireEvent.click(screen.getByRole('button', { name: 'Copy address' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('bc1qxy2k'));
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();

@@ -22,6 +22,9 @@ import {
   WalletState,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
+import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
+
+loadWalletCoreBeforeAll();
 
 const nav = vi.hoisted(() => ({ addresses: false, push: vi.fn() }));
 

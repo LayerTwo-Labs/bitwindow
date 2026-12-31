@@ -14,6 +14,9 @@ import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
+import { loadWalletCoreBeforeAll } from './wallet-core-wasm';
+
+loadWalletCoreBeforeAll();
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({

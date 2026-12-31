@@ -2,12 +2,12 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { encode } from 'uqr';
 import { errorText } from '@/components/l1-overview';
 import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field } from '@/components/modern/field';
 import { Panel, useBack } from '@/components/modern/page';
 import { BigValue, Button, CardError, FactRow, FormError, Note, Row, ValueRow } from '@/components/modern/parts';
+import { qrPath, useQrMatrix } from '@/components/modern/qr';
 import { MorePage } from '@/components/more';
 import { useNotifyTx } from '@/components/notifications';
 import { TxidRow } from '@/components/txid-row';
@@ -194,18 +194,8 @@ export function AnimatedUrQr({ psbt }: { psbt: Uint8Array }) {
     const timer = setInterval(() => setIndex((i) => (i + 1) % frames.length), Math.round(1000 / 6));
     return () => clearInterval(timer);
   }, [frames]);
-  const qr = useMemo(() => {
-    const code = encode(frames[index % frames.length].toUpperCase(), { border: 0 });
-    let d = '';
-    code.data.forEach((row, y) => {
-      row.forEach((on, x) => {
-        if (on) {
-          d += `M${x} ${y}h1v1h-1z`;
-        }
-      });
-    });
-    return { d, size: code.size };
-  }, [frames, index]);
+  const code = useQrMatrix(frames[index % frames.length].toUpperCase());
+  const qr = useMemo(() => ({ d: code ? qrPath(code) : '', size: code?.size ?? 1 }), [code]);
   return (
     <div className="flex flex-col items-center gap-2">
       <div className="rounded-[12px] bg-white p-3">

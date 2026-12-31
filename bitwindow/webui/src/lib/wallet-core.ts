@@ -109,17 +109,42 @@ export function parseDeposit(raw: Uint8Array): ParsedDeposit | undefined {
 }
 
 let loaded: Promise<void> | undefined;
+let ready = false;
 
 /** Load the wasm module. Call it before the other functions. */
 export function loadWalletCore(module?: BufferSource | WebAssembly.Module): Promise<void> {
   loaded ??= init(module === undefined ? undefined : { module_or_path: module }).then(
-    () => undefined,
+    () => {
+      ready = true;
+    },
     (err: unknown) => {
       loaded = undefined;
       throw err;
     },
   );
   return loaded;
+}
+
+/** True once loadWalletCore resolved. */
+export function walletCoreLoaded(): boolean {
+  return ready;
+}
+
+/** A QR code with no quiet zone. */
+export interface QrMatrix {
+  size: number;
+  /** `size * size` modules, row by row, 1 for dark. */
+  modules: Uint8Array;
+}
+
+/** `text` as a QR code at error correction level L, at the smallest version that holds it. */
+export function qrEncode(text: string): QrMatrix {
+  return wasm.qrEncode(text);
+}
+
+/** The text of the first QR code in an RGBA frame, or undefined if no code in it decodes. */
+export function qrDecode(rgba: Uint8ClampedArray, width: number, height: number): string | undefined {
+  return wasm.qrDecode(new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), width, height);
 }
 
 /** A new BIP39 mnemonic. */
