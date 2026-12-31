@@ -2,6 +2,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("the account challenge has invalid Argon2id parameters")]
+    AccountPowParams,
     #[error("account key must be an xpub with no derivation steps")]
     AccountKey,
     #[error("account xpub is for another network")]
