@@ -2,6 +2,7 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { AuthService, type Session } from '@/gen/web/v1/auth_pb';
+import { PasskeyService } from '@/gen/web/v1/passkey_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { type VaultKey, VaultService, type Wallet as WalletRow } from '@/gen/web/v1/vault_pb';
 import { WalletKind, WalletSeedSchema, type WalletView, WalletViewSchema } from '@/gen/web/v1/wallet_data_pb';
@@ -158,7 +159,25 @@ function isUnauthenticated(err: unknown): boolean {
 }
 
 function clients(transport: Transport) {
-  return { auth: createClient(AuthService, transport), vault: createClient(VaultService, transport) };
+  return {
+    auth: createClient(AuthService, transport),
+    passkey: createClient(PasskeyService, transport),
+    vault: createClient(VaultService, transport),
+  };
+}
+
+/** The header that carries the token of FinishStepUp on a call that changes keys or wallets. */
+export const stepUpHeader = 'Bw-Step-Up';
+
+function stepUpOptions(token: string) {
+  return { headers: { [stepUpHeader]: token } };
+}
+
+/** One user-verified passkey prompt: a token for one call, and the KEK of the passkey that answered. */
+interface StepUp {
+  token: string;
+  credentialId: Uint8Array;
+  kek: CryptoKey;
 }
 
 type Clients = ReturnType<typeof clients>;
@@ -183,14 +202,18 @@ function context(deps: VaultDeps): Context {
   };
 }
 
-/** Registers a new passkey with both raw keys wrapped by its KEK. Returns the credential id. */
+/** Registers a new passkey with both raw keys wrapped by its KEK. Returns the credential id. A session needs `stepUpToken`. */
 async function register(
   ctx: Context,
   credentialName: string,
   viewRaw: Uint8Array,
   seedRaw: Uint8Array,
+  stepUpToken?: string,
 ): Promise<{ accountId: string; credentialId: Uint8Array }> {
-  const begin = await ctx.clients.auth.beginRegistration({});
+  const begin = await ctx.clients.auth.beginRegistration(
+    {},
+    stepUpToken === undefined ? undefined : stepUpOptions(stepUpToken),
+  );
   const passkeys = ctx.passkeys();
   const made = await createPasskey(passkeys, begin.optionsJson);
   const prf = made.prfSecret ?? (await passkeyPrf(passkeys, made.credentialId, ctx.deps.rpId));
@@ -232,6 +255,7 @@ export interface Vault {
   wallet(walletId: string): VaultWallet;
   /** Makes or restores a wallet. It asks the passkey, except for the first wallet right after the passkey prompt of the session. */
   createWallet(wallet: NewWallet): Promise<VaultWallet>;
+  /** Deletes a wallet. It asks the passkey. */
   deleteWallet(walletId: string): Promise<void>;
   /** Scans and watches a wallet. Close it when done. */
   openWallet(walletId: string): Promise<BrowserWalletApi>;
@@ -398,7 +422,7 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   async createWallet(wallet: NewWallet): Promise<VaultWallet> {
-    const id = await this.putWallet(wallet, this.firstWalletKey ?? (await this.seedKey()));
+    const id = await this.putWallet(wallet, this.firstWalletKey ?? (await this.seedKey(await this.kek(), this.credentialId)));
     this.firstWalletKey = undefined;
     await this.refresh();
     return this.wallet(id);
@@ -421,8 +445,9 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   async deleteWallet(walletId: string): Promise<void> {
+    const { token } = await this.stepUp();
     await this.ctx.chatKeys.delete(this.accountId, walletId);
-    await this.ctx.clients.vault.deleteWallet({ id: walletId });
+    await this.ctx.clients.vault.deleteWallet({ id: walletId }, stepUpOptions(token));
     await this.refresh();
   }
 
@@ -453,6 +478,21 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   async withSeed<T>(walletId: string, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T> {
+    this.seedRow(walletId);
+    return this.openSeed(walletId, await this.seedKey(await this.kek(), this.credentialId), use);
+  }
+
+  /** Like `withSeed`, and the same prompt gives a step-up token for one call. */
+  private async withSeedStepUp<T>(
+    walletId: string,
+    use: (walletSeed: Uint8Array) => T | Promise<T>,
+  ): Promise<{ value: T; token: string }> {
+    this.seedRow(walletId);
+    const { token, credentialId, kek } = await this.stepUp();
+    return { value: await this.openSeed(walletId, await this.seedKey(kek, credentialId), use), token };
+  }
+
+  private seedRow(walletId: string): WalletRow {
     const row = this.walletRows.find((w) => w.id === walletId);
     if (row === undefined) {
       throw new Error(`no wallet ${walletId} in the vault`);
@@ -460,7 +500,11 @@ class PasskeyVault implements Vault, SeedSource {
     if (row.seedCiphertext.length === 0) {
       throw new Error('a watch-only wallet has no seed');
     }
-    const seedKey = await this.seedKey();
+    return row;
+  }
+
+  private async openSeed<T>(walletId: string, seedKey: CryptoKey, use: (walletSeed: Uint8Array) => T | Promise<T>): Promise<T> {
+    const row = this.seedRow(walletId);
     const seed = await open(seedKey, row.seedCiphertext, walletAad(walletId, 'seed'), 'wallets');
     try {
       return await use(seed);
@@ -483,13 +527,13 @@ class PasskeyVault implements Vault, SeedSource {
       return this.wallet(walletId);
     }
     await loadWalletCore();
-    const derived = await this.withSeed(walletId, (seed) => ({
+    const { value, token } = await this.withSeedStepUp(walletId, (seed) => ({
       addresses: bitnamesAddresses(seed, 0, bitnamesAddressCount),
       messageKeys: bitnamesEncryptionSecrets(seed, 0, bitnamesAddressCount),
     }));
-    view.bitnamesAddresses = derived.addresses;
-    view.bitnamesMessageKeys = derived.messageKeys;
-    return this.putView(walletId, view);
+    view.bitnamesAddresses = value.addresses;
+    view.bitnamesMessageKeys = value.messageKeys;
+    return this.putView(walletId, view, token);
   }
 
   async withChatKeys<T>(
@@ -560,36 +604,40 @@ class PasskeyVault implements Vault, SeedSource {
     const view = this.wallet(walletId).view;
     if (view[field].length === 0) {
       await loadWalletCore();
-      view[field] = await this.withSeed(walletId, derive);
-      return this.putView(walletId, view);
+      const { value, token } = await this.withSeedStepUp(walletId, derive);
+      view[field] = value;
+      return this.putView(walletId, view, token);
     }
     return this.wallet(walletId);
   }
 
   /** Seals and stores the view of a wallet. */
-  private async putView(walletId: string, view: WalletView): Promise<VaultWallet> {
+  private async putView(walletId: string, view: WalletView, stepUpToken: string): Promise<VaultWallet> {
     const row = this.walletRows.find((w) => w.id === walletId);
     if (row === undefined) {
       throw new Error(`no wallet ${walletId} in the vault`);
     }
-    await this.ctx.clients.vault.putWallet({
-      id: walletId,
-      position: row.position,
-      viewCiphertext: await seal(this.viewKey, toBinary(WalletViewSchema, view), walletAad(walletId, 'view')),
-      seedCiphertext: row.seedCiphertext,
-    });
+    await this.ctx.clients.vault.putWallet(
+      {
+        id: walletId,
+        position: row.position,
+        viewCiphertext: await seal(this.viewKey, toBinary(WalletViewSchema, view), walletAad(walletId, 'view')),
+        seedCiphertext: row.seedCiphertext,
+      },
+      stepUpOptions(stepUpToken),
+    );
     await this.refresh();
     return this.wallet(walletId);
   }
 
   async addPasskey(credentialName: string): Promise<void> {
-    const kek = await this.kek();
-    const row = this.ownVaultKey();
-    const viewRaw = await open(kek, row.wrappedViewKey, vaultKeyAad(this.credentialId, viewKeyKind), 'vault_keys');
+    const { token, credentialId, kek } = await this.stepUp();
+    const row = this.vaultKey(credentialId);
+    const viewRaw = await open(kek, row.wrappedViewKey, vaultKeyAad(credentialId, viewKeyKind), 'vault_keys');
     try {
-      const seedRaw = await open(kek, row.wrappedSeedKey, vaultKeyAad(this.credentialId, seedKeyKind), 'vault_keys');
+      const seedRaw = await open(kek, row.wrappedSeedKey, vaultKeyAad(credentialId, seedKeyKind), 'vault_keys');
       try {
-        await register(this.ctx, credentialName, viewRaw, seedRaw);
+        await register(this.ctx, credentialName, viewRaw, seedRaw, token);
       } finally {
         wipe(seedRaw);
       }
@@ -618,11 +666,29 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   private ownVaultKey(): VaultKey {
-    const row = this.vaultKeys.find((k) => equalBytes(k.credentialId, this.credentialId));
+    return this.vaultKey(this.credentialId);
+  }
+
+  private vaultKey(credentialId: Uint8Array): VaultKey {
+    const row = this.vaultKeys.find((k) => equalBytes(k.credentialId, credentialId));
     if (row === undefined) {
-      throw new Error('the vault has no keys for the passkey of this session');
+      throw new Error('the vault has no keys for this passkey');
     }
     return row;
+  }
+
+  /** One prompt with user verification. Any passkey of the account can answer. */
+  private async stepUp(): Promise<StepUp> {
+    const begin = await this.ctx.clients.passkey.beginStepUp({});
+    const got = await getPasskey(this.ctx.passkeys(), begin.optionsJson);
+    let kek: CryptoKey;
+    try {
+      kek = await deriveKek(got.prfSecret);
+    } finally {
+      wipe(got.prfSecret);
+    }
+    const finish = await this.ctx.clients.passkey.finishStepUp({ credentialJson: got.credentialJson });
+    return { token: finish.stepUpToken, credentialId: got.credentialId, kek };
   }
 
   private async kek(): Promise<CryptoKey> {
@@ -634,9 +700,8 @@ class PasskeyVault implements Vault, SeedSource {
     }
   }
 
-  private async seedKey(): Promise<CryptoKey> {
-    const kek = await this.kek();
-    const raw = await open(kek, this.ownVaultKey().wrappedSeedKey, vaultKeyAad(this.credentialId, seedKeyKind), 'vault_keys');
+  private async seedKey(kek: CryptoKey, credentialId: Uint8Array): Promise<CryptoKey> {
+    const raw = await open(kek, this.vaultKey(credentialId).wrappedSeedKey, vaultKeyAad(credentialId, seedKeyKind), 'vault_keys');
     return importKey(raw);
   }
 
