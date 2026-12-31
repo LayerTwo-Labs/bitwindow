@@ -1,3 +1,4 @@
+mod account_pow;
 mod bitnames;
 mod coinnews;
 mod coinshift;
@@ -346,6 +347,19 @@ pub fn truthcoin_trade_quote(
 ) -> Result<JsValue, JsError> {
     let legs: Vec<truthcoin::Leg> = from_js(legs)?;
     to_js(&truthcoin::trade_quote(&shares, beta, trading_fee, &legs).map_err(js_error)?)
+}
+
+/// First counter in `start..start + count` that solves the account challenge, or undefined.
+/// `challenge` is `{ nonce, difficultyBits, memoryKib, iterations, parallelism, hashBytes }`.
+/// Run it in a Web Worker.
+#[wasm_bindgen(js_name = accountPowCounter)]
+pub fn account_pow_counter(
+    challenge: JsValue,
+    start: u64,
+    count: u64,
+) -> Result<Option<u64>, JsError> {
+    let challenge: account_pow::AccountChallenge = from_js(challenge)?;
+    account_pow::account_pow_counter(&challenge, start, count).map_err(js_error)
 }
 
 /// First TX-PoW nonce in `start..start + count` for `trade`, or undefined. `pow` is
