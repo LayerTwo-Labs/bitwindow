@@ -32,6 +32,11 @@ describe('PricePillView', () => {
     expect(stroke()).toBe('var(--color-negative)');
   });
 
+  it('draws the line 1 px wide', () => {
+    render(<PricePillView text="ECX $15.62" points={points(15.5, 15.62)} />);
+    expect(screen.getByTestId('price-spark').querySelector('path')?.getAttribute('stroke-width')).toBe('1');
+  });
+
   it('draws no line under 2 points', () => {
     render(<PricePillView text="ECX $15.62" points={points(15.62)} />);
     expect(screen.queryByTestId('price-spark')).toBeNull();

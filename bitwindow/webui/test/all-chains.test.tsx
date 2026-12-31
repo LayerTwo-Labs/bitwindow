@@ -39,6 +39,17 @@ describe('AllChainsCard', () => {
     expect(card.className).not.toContain('items-center');
   });
 
+  it('keeps the label whole and lets the value column give way to a long grey line', () => {
+    balances.set('l1', { confirmedSats: 0n, pendingSats: 4_899_999_838n, maturingSats: 0n });
+    render(<AllChainsCard />);
+    const label = screen.getByText('All Chains');
+    expect(label.className).toContain('shrink-0');
+    expect(label.className).not.toContain('truncate');
+    const note = screen.getByText('4899999838 sats unconfirmed');
+    expect(note.className).toContain('text-[13px]');
+    expect(note.parentElement?.className).toContain('min-w-0');
+  });
+
   it('shows no grey line when every coin can be spent', () => {
     balances.set('l1', { confirmedSats: 5n, pendingSats: 0n, maturingSats: 0n });
     balances.set('thunder', { confirmedSats: 7n, pendingSats: 0n, maturingSats: 0n });
