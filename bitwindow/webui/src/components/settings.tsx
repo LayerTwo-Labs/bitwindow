@@ -11,6 +11,7 @@ import { SettingsAdvanced } from '@/components/settings-advanced';
 import { SettingsAppearance, useAppearance } from '@/components/settings-appearance';
 import { NetworkSwapFromQuery, SettingsNetwork } from '@/components/settings-network';
 import { SettingsNodeMode } from '@/components/settings-node-mode';
+import { SettingsPasskeys, usePasskeys } from '@/components/settings-passkeys';
 import { SettingsReset } from '@/components/settings-reset';
 import { SettingsSoftForks, useSoftForkStatuses } from '@/components/settings-soft-forks';
 import { SettingsPanelTitle } from '@/components/settings-ui';
@@ -20,10 +21,11 @@ import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useAppRouter } from '@/lib/app-router';
 import type { ThemeMode } from '@/lib/appearance';
 import { historyDepth } from '@/lib/history-depth';
+import { publicMode } from '@/lib/mode';
 import { softForks } from '@/lib/overview';
 import { usePhone } from '@/lib/phone';
 import { useNetwork, useNodeMode } from '@/lib/queries';
-import { type SettingsSectionId, sectionFromQuery, sectionsInMode, settingsPath } from '@/lib/settings';
+import { passkeyCountText, type SettingsSectionId, sectionFromQuery, sectionsInMode, settingsPath } from '@/lib/settings';
 
 type PageControl = { open: (page: ReactNode) => void; close: () => void };
 
@@ -56,6 +58,7 @@ const icons: Record<SettingsSectionId, ModernIconName> = {
   network: 'iconDeposit',
   'soft-forks': 'badgeCheck',
   wallet: 'wallet',
+  passkeys: 'key',
   appearance: 'darkMode',
   advanced: 'settings',
   reset: 'refreshCw',
@@ -72,6 +75,8 @@ function SectionBody({ id }: { id: SettingsSectionId }) {
       return <SettingsSoftForks />;
     case 'wallet':
       return <SettingsWallet />;
+    case 'passkeys':
+      return <SettingsPasskeys />;
     case 'appearance':
       return <SettingsAppearance />;
     case 'advanced':
@@ -102,6 +107,14 @@ function useShownMode(theme: ThemeMode): 'Light' | 'Dark' {
   return dark ? 'Dark' : 'Light';
 }
 
+function usePublicPasskeyCount(): string {
+  const passkeys = usePasskeys();
+  return passkeys.data ? passkeyCountText(passkeys.data.length) : '';
+}
+
+/** "2 passkeys" in public mode. Node mode has no passkeys. */
+const usePasskeyCount: () => string = publicMode ? usePublicPasskeyCount : () => '';
+
 /** The grey line under each section row. */
 function useSummaries(): Record<SettingsSectionId, string> {
   const nodeMode = useNodeMode();
@@ -109,12 +122,14 @@ function useSummaries(): Record<SettingsSectionId, string> {
   const { status } = useSoftForkStatuses();
   const appearance = useAppearance();
   const mode = useShownMode(appearance.theme);
+  const passkeys = usePasskeyCount();
   const enforced = softForks.filter((fork) => status(fork).label === 'Enforcing').length;
   return {
     'node-mode': nodeMode.data ? (nodeMode.data.mode === NodeMode.FULL ? 'Full node' : 'Light') : '',
     network: network.name,
     'soft-forks': `${enforced} enforced`,
     wallet: 'Wallets, encryption and backup',
+    passkeys,
     appearance: `Modern · ${mode}`,
     advanced: 'Developer options',
     reset: 'Choose what to delete',

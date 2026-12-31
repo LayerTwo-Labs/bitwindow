@@ -7,6 +7,7 @@ import {
   type SingleDeletionSchema,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, type WalletMetadata, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { formatDate } from '@/lib/format';
 import { type AppMode, appMode } from '@/lib/mode';
 
 export const settingsSections = [
@@ -14,6 +15,7 @@ export const settingsSections = [
   { id: 'network', label: 'Network' },
   { id: 'soft-forks', label: 'Soft Forks' },
   { id: 'wallet', label: 'Wallet' },
+  { id: 'passkeys', label: 'Passkeys' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'advanced', label: 'Advanced' },
   { id: 'reset', label: 'Reset' },
@@ -23,11 +25,14 @@ export const settingsSections = [
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
 
 /** The node runs on the server in public mode, so the user cannot change it. */
-const publicSections: ReadonlySet<SettingsSectionId> = new Set(['soft-forks', 'wallet', 'appearance', 'about']);
+const publicSections: ReadonlySet<SettingsSectionId> = new Set(['soft-forks', 'wallet', 'passkeys', 'appearance', 'about']);
+
+/** Only a public mode account has passkeys. */
+const publicOnlySections: ReadonlySet<SettingsSectionId> = new Set(['passkeys']);
 
 /** The settings sections that exist in mode. */
 export function sectionsInMode(mode: AppMode = appMode): readonly (typeof settingsSections)[number][] {
-  return mode === 'node' ? settingsSections : settingsSections.filter((s) => publicSections.has(s.id));
+  return settingsSections.filter((s) => (mode === 'node' ? !publicOnlySections.has(s.id) : publicSections.has(s.id)));
 }
 
 export function sectionFromQuery(value: string | null, mode: AppMode = appMode): SettingsSectionId | null {
@@ -310,3 +315,15 @@ export function deleteWalletSubtitle(name: string, amount: string | null): strin
   const leaves = 'The wallet leaves this computer. Its backup is the only way back.';
   return amount === null ? leaves : `${name} holds ${amount}. ${leaves}`;
 }
+
+/** "1 passkey" or "2 passkeys". */
+export function passkeyCountText(count: number): string {
+  return count === 1 ? '1 passkey' : `${count} passkeys`;
+}
+
+/** "Added 3 Dec 2026", with " · This session" for the passkey of this session. */
+export function passkeySubtitle(added: Date, current: boolean): string {
+  return `Added ${formatDate(added)}${current ? ' · This session' : ''}`;
+}
+
+export const lastPasskeyReason = 'Your account needs at least one passkey.';

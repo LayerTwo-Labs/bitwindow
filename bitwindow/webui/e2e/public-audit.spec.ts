@@ -16,6 +16,7 @@ const exportedPaths = () =>
 const deepLinks = [
   '/settings?section=soft-forks',
   '/settings?section=wallet',
+  '/settings?section=passkeys',
   '/settings?section=appearance',
   '/settings?section=about',
   '/sidechains?view=starters',

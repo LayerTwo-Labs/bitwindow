@@ -22,6 +22,8 @@ import {
   restartSubtitle,
   restartTitle,
   sectionFromQuery,
+  passkeyCountText,
+  passkeySubtitle,
   sectionsInMode,
   settingsPath,
   settingsSections,
@@ -220,9 +222,18 @@ describe('wallet picture window', () => {
 
 describe('sections in mode', () => {
   it('keeps every section in node mode and hides the node sections in public mode', () => {
-    expect(sectionsInMode('node').map((s) => s.id)).toEqual(settingsSections.map((s) => s.id));
-    expect(sectionsInMode('public').map((s) => s.id)).toEqual(['soft-forks', 'wallet', 'appearance', 'about']);
+    expect(sectionsInMode('node').map((s) => s.id)).toEqual(settingsSections.map((s) => s.id).filter((id) => id !== 'passkeys'));
+    expect(sectionsInMode('public').map((s) => s.id)).toEqual(['soft-forks', 'wallet', 'passkeys', 'appearance', 'about']);
+    expect(sectionFromQuery('passkeys', 'node')).toBeNull();
+    expect(sectionFromQuery('passkeys', 'public')).toBe('passkeys');
     expect(sectionFromQuery('network', 'public')).toBeNull();
     expect(sectionFromQuery('wallet', 'public')).toBe('wallet');
+  });
+
+  it('counts passkeys and marks the passkey of this session', () => {
+    expect(passkeyCountText(1)).toBe('1 passkey');
+    expect(passkeyCountText(2)).toBe('2 passkeys');
+    expect(passkeySubtitle(new Date(2026, 11, 3), true)).toBe('Added 3 Dec 2026 · This session');
+    expect(passkeySubtitle(new Date(2026, 11, 12), false)).toBe('Added 12 Dec 2026');
   });
 });
