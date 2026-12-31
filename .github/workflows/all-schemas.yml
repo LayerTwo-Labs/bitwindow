@@ -43,18 +43,24 @@ jobs:
           sidechains=(bitassets bitnames coinshift photon thunder truthcoin zside)
           
           for sidechain in "${sidechains[@]}"; do
-            repo=$(jq -r ".binaries.${sidechain}.download.files.default.base_url" config/chains_config.json | sed -E 's#^https://api.github.com/repos/([^/]+/[^/]+)/releases/latest$#\1#')
-            # CoinShift downloads from releases.drivechain.info, because its node
-            # repository is private. Its snapshot is of the public coinshift-rs.
-            if [ "$sidechain" = coinshift ]; then
-              repo=LayerTwo-Labs/coinshift-rs
-            fi
+            base_url=$(jq -r ".binaries.${sidechain}.download.files.default.base_url" config/chains_config.json)
             cli_name="${sidechain}-cli"
             if [ "$sidechain" = zside ]; then
               cli_name="thunder-orchard-cli"
             fi
             cli_binary="/tmp/${sidechain}-cli"
-            gh release download -R "$repo" --clobber --pattern "${cli_name}-*-x86_64-unknown-linux-gnu" -O "$cli_binary"
+            if [ "$sidechain" = coinshift ]; then
+              # coinshift-2 is private: take the CLI from the release zip BitWindow downloads.
+              zip_name=$(jq -r ".binaries.${sidechain}.download.files.default[\"linux-x86_64\"]" config/chains_config.json)
+              rm -rf "/tmp/${sidechain}-zip"
+              mkdir -p "/tmp/${sidechain}-zip"
+              curl -fsSL --retry 3 -o "/tmp/${sidechain}-zip/release.zip" "${base_url}${zip_name}"
+              unzip -o -j "/tmp/${sidechain}-zip/release.zip" "${cli_name}-*-x86_64-unknown-linux-gnu" -d "/tmp/${sidechain}-zip"
+              mv /tmp/${sidechain}-zip/${cli_name}-*-x86_64-unknown-linux-gnu "$cli_binary"
+            else
+              repo=$(echo "$base_url" | sed -E 's#^https://api.github.com/repos/([^/]+/[^/]+)/releases/latest$#\1#')
+              gh release download -R "$repo" --clobber --pattern "${cli_name}-*-x86_64-unknown-linux-gnu" -O "$cli_binary"
+            fi
             chmod +x "$cli_binary"
 
             echo "Generating schema for $sidechain..."

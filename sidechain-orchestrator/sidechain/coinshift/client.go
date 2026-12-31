@@ -154,11 +154,6 @@ func (c *Client) ListUTXOs(ctx context.Context) (json.RawMessage, error) {
 	return c.call(ctx, "list_utxos", nil)
 }
 
-// MyUTXOs returns the caller's owned UTXOs as raw JSON.
-func (c *Client) MyUTXOs(ctx context.Context) (json.RawMessage, error) {
-	return c.call(ctx, "my_utxos", nil)
-}
-
 // Transfer sends funds.
 func (c *Client) Transfer(ctx context.Context, dest string, valueSats, feeSats int64) (string, error) {
 	params := []interface{}{dest, valueSats, feeSats}
