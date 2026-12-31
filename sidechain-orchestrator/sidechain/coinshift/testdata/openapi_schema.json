@@ -108,19 +108,36 @@
     },
     "cancel_swap": {
       "post": {
-        "description": "Cancel a Pending swap, and unlock its outputs",
+        "description": "Cancel an open swap that nobody reserved, on chain. The escrow,\nless the fee, goes back to this wallet.",
         "operationId": "cancel_swap",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "u-int8",
-                  "minimum": 0
-                },
-                "description": "32-byte swap identifier"
+                "type": "object",
+                "properties": {
+                  "fee_sats": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "swap_id": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "u-int8",
+                      "minimum": 0
+                    },
+                    "description": "32-byte swap identifier"
+                  }
+                }
               }
             }
           }
@@ -131,7 +148,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "default": null
+                  "type": "string"
                 }
               }
             }
@@ -141,7 +158,7 @@
     },
     "claim_swap": {
       "post": {
-        "description": "Claim a swap after its L1 transaction has the required\nconfirmations. Open swaps need `l2_claimer_address`.",
+        "description": "Claim a swap after its L1 transaction has the required\nconfirmations. The escrow goes to the L2 address that the L1\ntransaction commits to; `l2_claimer_address` must be that address.\n`l1_proof` is a hex-encoded borsh `L1PaymentProof`. By default, the\nconfigured L1 node gives the proof.",
         "operationId": "claim_swap",
         "requestBody": {
           "content": {
@@ -149,6 +166,16 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "l1_proof": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
                   "l2_claimer_address": {
                     "oneOf": [
                       {
@@ -343,7 +370,7 @@
                   },
                   "parent_chain": {
                     "type": "string",
-                    "description": "Parent chain type for swaps\nNote: This can be different from the sidechain's mainchain network.\nFor example, sidechain may be on Regtest, but swaps can target Signet, Mainnet, etc.",
+                    "description": "Parent chain type for swaps.\nSwaps must target the mainchain of the sidechain, see\n[`ParentChainType::for_network`].",
                     "enum": [
                       "BTC",
                       "BCH",
@@ -940,6 +967,63 @@
         }
       }
     },
+    "get_swap_reservation": {
+      "post": {
+        "description": "Get the on-chain reservation of a swap, if any. A reservation\nlapses `accept_expiration_blocks` after `accepted_at_height`.",
+        "operationId": "get_swap_reservation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "u-int8",
+                  "minimum": 0
+                },
+                "description": "32-byte swap identifier"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "description": "An on-chain reservation of an open swap, recorded by `TxData::SwapAccept`.\n\nKept in its own database rather than as fields on [`Swap`] for two reasons.\nIt leaves the `Swap` record format byte-identical, so swaps written by\nearlier versions keep deserializing — and `State::get_swap` turns a\ndeserialization failure into `Ok(None)`, which for a consensus-critical\nfield would mean nodes silently disagreeing about who may claim. It also\nkeeps consensus-derived state physically separate from the node-local\nfields on `Swap` (`state`, `l1_txid`, `l2_claimer_address`), which is the\ndistinction that was blurred when open-swap claims were first written.\n\nWritten only by block connect/disconnect. Never by RPC.",
+                      "required": [
+                        "claimer",
+                        "accepted_at_height"
+                      ],
+                      "properties": {
+                        "accepted_at_height": {
+                          "type": "integer",
+                          "format": "u-int32",
+                          "description": "Height of the block containing the `SwapAccept`.",
+                          "minimum": 0
+                        },
+                        "claimer": {
+                          "$ref": "#/components/schemas/Address",
+                          "description": "The L2 address entitled to claim the escrow."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "get_swap_status": {
       "post": {
         "description": "Get swap status",
@@ -1373,6 +1457,47 @@
               "application/json": {
                 "schema": {
                   "default": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "l1_payment_commitment": {
+      "post": {
+        "description": "Get the hex-encoded data of the `OP_RETURN` output that the L1\npayment must have. It commits the payment to the swap and to\nthe L2 address that gets the escrow.",
+        "operationId": "l1_payment_commitment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "l2_claimer_address": {
+                    "type": "string"
+                  },
+                  "swap_id": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "u-int8",
+                      "minimum": 0
+                    },
+                    "description": "32-byte swap identifier"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -2121,13 +2246,28 @@
     },
     "set_seed_from_mnemonic": {
       "post": {
-        "description": "Set the wallet seed from a mnemonic seed phrase",
+        "description": "Set the wallet seed from a mnemonic seed phrase and an optional\nBIP39 passphrase",
         "operationId": "set_seed_from_mnemonic",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "type": "string"
+                "type": "object",
+                "properties": {
+                  "mnemonic": {
+                    "type": "string"
+                  },
+                  "passphrase": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
@@ -2408,7 +2548,7 @@
     },
     "update_swap_l1_txid": {
       "post": {
-        "description": "Set the L1 txid of a swap. For open swaps, the claim is only valid\nfor `l2_claimer_address`.",
+        "description": "Set the L1 txid of a swap. `claim_swap` gets the L1 payment proof\nfor this txid.",
         "operationId": "update_swap_l1_txid",
         "requestBody": {
           "content": {
@@ -2943,7 +3083,7 @@
       },
       "ParentChainType": {
         "type": "string",
-        "description": "Parent chain type for swaps\nNote: This can be different from the sidechain's mainchain network.\nFor example, sidechain may be on Regtest, but swaps can target Signet, Mainnet, etc.",
+        "description": "Parent chain type for swaps.\nSwaps must target the mainchain of the sidechain, see\n[`ParentChainType::for_network`].",
         "enum": [
           "BTC",
           "BCH",
@@ -3085,7 +3225,7 @@
             }
           }
         ],
-        "description": "Swap transaction ID representation"
+        "description": "Swap transaction ID representation.\nThe bytes are in the order that Bitcoin Core and block explorers print."
       },
       "Transaction": {
         "type": "object",
