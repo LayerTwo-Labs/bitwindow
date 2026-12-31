@@ -30,6 +30,7 @@ import {
   type WalletTransaction,
 } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService, type Swap } from '@/gen/web/v1/coinshift_pb';
+import { ChallengeService } from '@/gen/web/v1/challenge_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { PasskeyService, PasskeySchema } from '@/gen/web/v1/passkey_pb';
 import {
@@ -43,12 +44,20 @@ import {
 } from '@/gen/web/v1/vault_pb';
 import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/watch_pb';
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
-import { createAccount, type NewWallet, stepUpHeader, type Vault, type VaultDeps } from '@/lib/wallet/vault';
+import { proofHeader } from '@/lib/wallet/account-pow';
+import { solveAccountChallenge } from '@/lib/wallet/account-pow-search';
+import { accountProof, createAccount, type NewWallet, stepUpHeader, type Vault, type VaultDeps } from '@/lib/wallet/vault';
+import { accountPowCounter } from '@/lib/wallet-core';
 import type { Passkeys } from '@/lib/wallet/webauthn';
+
+/** Makes an account with a new passkey and a solved account challenge. */
+export async function newAccount(deps: VaultDeps, credentialName: string): Promise<Vault> {
+  return createAccount(deps, credentialName, (await accountProof(deps, solveAccountChallenge)).proof);
+}
 
 /** Makes an account with a new passkey and one wallet. */
 export async function accountWithWallet(deps: VaultDeps, credentialName: string, wallet: NewWallet): Promise<Vault> {
-  const vault = await createAccount(deps, credentialName);
+  const vault = await newAccount(deps, credentialName);
   await vault.createWallet(wallet);
   return vault;
 }
@@ -221,6 +230,12 @@ export class WebApiDouble {
   private readonly stepUpChallenges = new Map<string, ServerSession>();
   /** Step-up tokens that are not used yet. */
   private readonly stepUpTokens = new Map<string, ServerSession>();
+  /** The leading zero bits that an account challenge asks. */
+  challengeBits = 0;
+  /** The proof header of each BeginRegistration with no session. */
+  readonly proofs: string[] = [];
+  /** Account challenges that are not used yet, by token. */
+  private readonly challenges = new Map<string, Uint8Array>();
   readonly broadcasts: { chain: Chain; raw: Uint8Array }[] = [];
   /** The node refusal text of the next broadcast, if set. */
   refuseBroadcast: string | undefined;
@@ -309,6 +324,22 @@ export class WebApiDouble {
       ({ service }) => {
         service(AuthService, this.auth(browser));
         service(PasskeyService, this.passkey(browser));
+        service(ChallengeService, {
+          getChallenge: () => {
+            const token = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+            const nonce = crypto.getRandomValues(new Uint8Array(16));
+            this.challenges.set(token, nonce);
+            return {
+              challenge: {
+                token,
+                nonce,
+                difficultyBits: this.challengeBits,
+                expiresAt: { seconds: BigInt(Math.floor(Date.now() / 1000) + 600) },
+                argon2: this.argon2,
+              },
+            };
+          },
+        });
         service(VaultService, this.vault(browser));
         service(ChainService, this.chain(browser));
         service(WatchService, this.watch(browser));
@@ -409,6 +440,24 @@ export class WebApiDouble {
     browser.session = session;
   }
 
+  private readonly argon2 = { memoryKib: 64, iterations: 1, parallelism: 1, hashBytes: 32 };
+
+  /** Takes the solved account challenge of the call: one use, and the counter must solve it. */
+  private takeProof(ctx: HandlerContext): void {
+    const header = ctx.requestHeader.get(proofHeader) ?? '';
+    this.proofs.push(header);
+    const [token, counter] = header.split('.');
+    const nonce = this.challenges.get(token);
+    this.challenges.delete(token);
+    const solved =
+      nonce !== undefined &&
+      /^\d+$/.test(counter ?? '') &&
+      accountPowCounter({ nonce, difficultyBits: this.challengeBits, ...this.argon2 }, BigInt(counter), 1n) === BigInt(counter);
+    if (!solved) {
+      throw new ConnectError('solve the account challenge first', Code.PermissionDenied);
+    }
+  }
+
   /** Takes the step-up token of the call, as the server does: one use, only for its session. */
   private takeStepUp(browser: Browser, ctx: HandlerContext): void {
     const token = ctx.requestHeader.get(stepUpHeader) ?? '';
@@ -501,6 +550,8 @@ export class WebApiDouble {
       beginRegistration: (_req: unknown, ctx: HandlerContext) => {
         if (browser.session && this.sessions.includes(browser.session)) {
           this.takeStepUp(browser, ctx);
+        } else {
+          this.takeProof(ctx);
         }
         return {
           optionsJson: JSON.stringify({

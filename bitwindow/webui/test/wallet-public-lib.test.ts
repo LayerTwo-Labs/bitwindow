@@ -18,6 +18,7 @@ import type { WebSidechain } from '@/lib/mode';
 import { keys } from '@/lib/queries';
 import { refreshOnSession } from '@/lib/rpc';
 import { InsufficientFunds, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet';
+import { solveAccountChallenge } from '@/lib/wallet/account-pow-search';
 import { browserNodeProcedures, browserNodeTransport, serverBinaries } from '@/lib/wallet/browser-node';
 import { orderCoins, watchedBranches } from '@/lib/wallet/browser-wallet';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
@@ -25,7 +26,7 @@ import { publicReadClient } from '@/lib/wallet/public-read';
 import { PublicSession, passkeyStep, walletNetwork } from '@/lib/wallet/public-session';
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
 import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
-import { type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
+import { type AccountChallenge, accountPowCounter, type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
 import { walletGradientFromId } from '@/lib/wallet-gradient';
 import { containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
 
@@ -62,6 +63,7 @@ function setup(immediate = false) {
   const active = storage();
   const session = (transport = browser.transport, store = active) =>
     new PublicSession({
+      accountPow: solveAccountChallenge,
       vault: { transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()), chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()) },
       read: publicReadClient(nodeReads('signet')),
       storage: store,
@@ -69,6 +71,7 @@ function setup(immediate = false) {
     });
   const sameDevice = (transport = browser.transport, store = active) =>
     new PublicSession({
+      accountPow: solveAccountChallenge,
       vault: { transport, passkeys: auth, deviceKeys, chatKeys },
       read: publicReadClient(nodeReads('signet')),
       storage: store,
@@ -329,6 +332,90 @@ describe('Continue with Passkey', () => {
   });
 });
 
+describe('account challenge', () => {
+  function powSession(server: WebApiDouble, accountPow: (c: AccountChallenge) => Promise<bigint>) {
+    return new PublicSession({
+      accountPow,
+      vault: {
+        transport: server.browser().transport,
+        passkeys: new FakeAuthenticator(),
+        deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()),
+        chatKeys: indexedDbChatKeys('bitwindow-web-chat-keys', new IDBFactory()),
+      },
+      read: publicReadClient(nodeReads('signet')),
+      storage: storage(),
+    });
+  }
+
+  it('sends the solved challenge with the new account, and solves it before the tap', async () => {
+    const server = new WebApiDouble();
+    server.challengeBits = 4;
+    let solves = 0;
+    const session = powSession(server, (c) => {
+      solves++;
+      return solveAccountChallenge(c);
+    });
+    session.prepareAccount();
+    session.prepareAccount();
+    await session.createPasskey();
+    expect(solves).toBe(1);
+    expect(session.snapshot().status).toBe('noWallet');
+    expect(server.proofs).toHaveLength(1);
+    expect(server.proofs[0]).toMatch(/^[\w-]+\.\d+$/);
+  });
+
+  it('shows a solve error, then solves again on the next tap', async () => {
+    const server = new WebApiDouble();
+    let fail = true;
+    const session = powSession(server, async (c) => {
+      if (fail) {
+        fail = false;
+        throw new Error('the account challenge search stopped');
+      }
+      return solveAccountChallenge(c);
+    });
+    session.prepareAccount();
+    await expect(session.createPasskey()).rejects.toThrow('the account challenge search stopped');
+    expect(server.proofs).toEqual([]);
+    await session.createPasskey();
+    expect(session.snapshot().status).toBe('noWallet');
+  });
+
+  it('refuses a new account with no solved challenge', async () => {
+    const server = new WebApiDouble();
+    server.challengeBits = 8;
+    const session = powSession(server, async (c) => {
+      let wrong = 0n;
+      while (accountPowCounter(c, wrong, 1n) !== undefined) {
+        wrong++;
+      }
+      return wrong;
+    });
+    const err = await session.createPasskey().catch((e: unknown) => ConnectError.from(e));
+    expect(err).toMatchObject({ code: Code.PermissionDenied });
+  });
+
+  it('solves ahead only on a device with no passkey of this app', async () => {
+    const server = new WebApiDouble();
+    let solves = 0;
+    const store = storage();
+    store.setItem('bitwindow.passkeyUsed', '1');
+    const session = new PublicSession({
+      accountPow: async (c) => {
+        solves++;
+        return solveAccountChallenge(c);
+      },
+      vault: { transport: server.browser().transport, passkeys: new FakeAuthenticator() },
+      read: publicReadClient(nodeReads('signet')),
+      storage: store,
+    });
+    session.prepareAccount();
+    expect(solves).toBe(0);
+    session.prepareAccount(true);
+    await vi.waitFor(() => expect(solves).toBe(1));
+  });
+});
+
 describe('faucet', () => {
   it('claims faucet coins to the receive address of the open wallet', async () => {
     const { server, session } = setup();
@@ -377,6 +464,7 @@ describe('PublicSession', () => {
   it('fails the start when the server node runs a chain that the wallet does not support', async () => {
     const server = new WebApiDouble();
     const session = new PublicSession({
+      accountPow: solveAccountChallenge,
       vault: {
         transport: server.browser().transport,
         passkeys: new FakeAuthenticator(),

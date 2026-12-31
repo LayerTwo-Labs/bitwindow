@@ -1,11 +1,13 @@
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
-import { Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
+import { type CallOptions, Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { AuthService, type Session } from '@/gen/web/v1/auth_pb';
+import { ChallengeService } from '@/gen/web/v1/challenge_pb';
 import { type Passkey, PasskeyService } from '@/gen/web/v1/passkey_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { type VaultKey, VaultService, type Wallet as WalletRow } from '@/gen/web/v1/vault_pb';
 import { WalletKind, WalletSeedSchema, type WalletView, WalletViewSchema } from '@/gen/web/v1/wallet_data_pb';
+import { type AccountPow, accountChallenge, proofHeader } from '@/lib/wallet/account-pow';
 import { vaultClaims, vaultSent } from '@/lib/wallet/browser-bitnames';
 import { BrowserWallet } from '@/lib/wallet/browser-wallet';
 import { equalBytes, own, toBase64Url, wipe } from '@/lib/wallet/bytes';
@@ -161,6 +163,7 @@ function isUnauthenticated(err: unknown): boolean {
 function clients(transport: Transport) {
   return {
     auth: createClient(AuthService, transport),
+    challenge: createClient(ChallengeService, transport),
     passkey: createClient(PasskeyService, transport),
     vault: createClient(VaultService, transport),
   };
@@ -202,20 +205,17 @@ function context(deps: VaultDeps): Context {
   };
 }
 
-/** Registers a new passkey with both raw keys wrapped by its KEK. Returns the credential id. A session needs `stepUpToken`. */
+/** Registers a new passkey with both raw keys wrapped by its KEK. Returns the credential id. `begin` carries the step-up or the proof header. */
 async function register(
   ctx: Context,
   credentialName: string,
   viewRaw: Uint8Array,
   seedRaw: Uint8Array,
-  stepUpToken?: string,
+  begin: CallOptions,
 ): Promise<{ accountId: string; credentialId: Uint8Array }> {
-  const begin = await ctx.clients.auth.beginRegistration(
-    {},
-    stepUpToken === undefined ? undefined : stepUpOptions(stepUpToken),
-  );
+  const options = (await ctx.clients.auth.beginRegistration({}, begin)).optionsJson;
   const passkeys = ctx.passkeys();
-  const made = await createPasskey(passkeys, begin.optionsJson);
+  const made = await createPasskey(passkeys, options);
   const prf = made.prfSecret ?? (await passkeyPrf(passkeys, made.credentialId, ctx.deps.rpId));
   let kek: CryptoKey;
   try {
@@ -279,9 +279,29 @@ export interface Vault {
   signOut(): Promise<void>;
 }
 
-/** Makes an account with a new passkey. The account has no wallet until `createWallet`. */
-export function createAccount(deps: VaultDeps, credentialName: string): Promise<Vault> {
-  return PasskeyVault.createAccount(deps, credentialName);
+/** A solved account challenge: the value of the proof header, for one new account. */
+export interface AccountProof {
+  proof: string;
+  /** Unix milliseconds. */
+  expiresAt: number;
+}
+
+/** Gets an account challenge from the server and solves it with `pow`. */
+export async function accountProof(deps: VaultDeps, pow: AccountPow): Promise<AccountProof> {
+  const { challenge } = await clients(deps.transport).challenge.getChallenge({});
+  if (challenge === undefined) {
+    throw new Error('the server sent no account challenge');
+  }
+  const counter = await pow(accountChallenge(challenge));
+  return {
+    proof: `${challenge.token}.${counter}`,
+    expiresAt: challenge.expiresAt ? Number(challenge.expiresAt.seconds) * 1000 : 0,
+  };
+}
+
+/** Makes an account with a new passkey and a solved account challenge. The account has no wallet until `createWallet`. */
+export function createAccount(deps: VaultDeps, credentialName: string, proof: string): Promise<Vault> {
+  return PasskeyVault.createAccount(deps, credentialName, proof);
 }
 
 /** Signs in with a discoverable passkey, on a new device or after a sign-out. */
@@ -313,12 +333,14 @@ class PasskeyVault implements Vault, SeedSource {
     private readonly viewKey: CryptoKey,
   ) {}
 
-  static async createAccount(deps: VaultDeps, credentialName: string): Promise<PasskeyVault> {
+  static async createAccount(deps: VaultDeps, credentialName: string, proof: string): Promise<PasskeyVault> {
     const ctx = context(deps);
     const viewRaw = randomKeyBytes();
     const seedRaw = randomKeyBytes();
     try {
-      const { accountId, credentialId } = await register(ctx, credentialName, viewRaw, seedRaw);
+      const { accountId, credentialId } = await register(ctx, credentialName, viewRaw, seedRaw, {
+        headers: { [proofHeader]: proof },
+      });
       await storeDeviceKey(ctx, accountId, viewRaw);
       const vault = new PasskeyVault(ctx, accountId, credentialId, await importKey(own(viewRaw)));
       vault.firstWalletKey = await importKey(own(seedRaw));
@@ -640,7 +662,7 @@ class PasskeyVault implements Vault, SeedSource {
     try {
       const seedRaw = await open(kek, row.wrappedSeedKey, vaultKeyAad(credentialId, seedKeyKind), 'vault_keys');
       try {
-        await register(this.ctx, credentialName, viewRaw, seedRaw, token);
+        await register(this.ctx, credentialName, viewRaw, seedRaw, stepUpOptions(token));
       } finally {
         wipe(seedRaw);
       }

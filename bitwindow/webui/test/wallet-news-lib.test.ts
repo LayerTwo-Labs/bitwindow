@@ -11,6 +11,7 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Chain, UtxoSchema } from '@/gen/web/v1/chain_pb';
 import { indexedDbDeviceKeys } from '@/lib/wallet';
+import { solveAccountChallenge } from '@/lib/wallet/account-pow-search';
 import { browserNodeProcedures, browserNodeTransport } from '@/lib/wallet/browser-node';
 import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
@@ -61,6 +62,7 @@ async function setup() {
   const browser = server.browser();
   const store = new Map<string, string>();
   const session = new PublicSession({
+      accountPow: solveAccountChallenge,
     vault: { transport: browser.transport, passkeys: auth, deviceKeys: indexedDbDeviceKeys('bitwindow-web', new IDBFactory()) },
     read: publicReadClient(nodeReads()),
     storage: {
