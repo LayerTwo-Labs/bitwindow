@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CopyButton, CopyLink, CopyRow, copiedMs } from '@/components/modern/copy';
+import { CopyAddress, CopyButton, CopyLink, CopyRow, copiedMs } from '@/components/modern/copy';
 
 const writeText = vi.fn((_: string) => Promise.resolve());
 
@@ -50,5 +50,17 @@ describe('copy feedback', () => {
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
     act(() => vi.advanceTimersByTime(copiedMs));
     expect(screen.getByRole('button', { name: 'Copy Hex' })).toBeTruthy();
+  });
+
+  it('shows Copied in place of an address, then the address again', async () => {
+    render(<CopyAddress address="bc1qxy" center />);
+    expect(screen.queryByText('Copied')).toBeNull();
+    await tap('Copy address');
+    expect(writeText).toHaveBeenCalledWith('bc1qxy');
+    expect(screen.getByText('Copied')).toBeTruthy();
+    expect(screen.getByText('bc1qxy').closest('.invisible')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(copiedMs));
+    expect(screen.queryByText('Copied')).toBeNull();
+    expect(screen.getByText('bc1qxy').closest('.invisible')).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { FieldButton } from '@/components/modern/field';
-import type { ModernIconName } from '@/components/modern/icon';
+import { Icon, type ModernIconName } from '@/components/modern/icon';
 import { Address, Button, plainError, RoundButton } from '@/components/modern/parts';
 import { copyText, cx } from '@/components/ui';
 import { haptic } from '@/lib/haptic';
@@ -110,12 +110,21 @@ export function CopyRoundButton({ text, label, onCard }: { text: string | null; 
   return <RoundButton icon={copyIcon(done)} label={copyLabel(done, label)} onCard={onCard} onClick={text ? () => copy(text) : null} />;
 }
 
-/** An address that copies itself on a tap. */
+/** An address that copies itself on a tap, and shows "Copied" with a check in its place for a moment. */
 export function CopyAddress({ address, center, className }: { address: string; center?: boolean; className?: string }) {
   const { copy, copied } = useCopy(copyErrorToast);
+  const done = copied === address;
   return (
-    <button type="button" aria-label={copyLabel(copied === address, 'Copy address')} onClick={() => copy(address)} className={className}>
-      <Address address={address} center={center} />
+    <button type="button" aria-label={copyLabel(done, 'Copy address')} onClick={() => copy(address)} className={cx('grid', className)}>
+      <span className={cx('col-start-1 row-start-1', done && 'invisible')}>
+        <Address address={address} center={center} />
+      </span>
+      {done && (
+        <span className={cx('col-start-1 row-start-1 flex items-center gap-1.5 text-[16px] font-medium text-positive', center && 'justify-center')}>
+          <Icon name="check" size={20} />
+          Copied
+        </span>
+      )}
     </button>
   );
 }
