@@ -479,9 +479,9 @@
       "type": "sidechain",
       "slot": 3,
       "name": "BitNames II",
-      "version": "local",
+      "version": "latest",
       "description": "The redesigned BitNames: names as rows, vaults, friends, multisig and name coins",
-      "repo_url": "https://github.com/LayerTwo-Labs/plain-bitnames",
+      "repo_url": "https://github.com/LayerTwo-Labs/BitNames-2",
       "port": 6003,
       "chain_layer": 2,
       "color": "green",
@@ -509,7 +509,24 @@
       },
       "download": {
         "binary": "bitnames2",
-        "files": {}
+        "files": {
+          "default": {
+            "base_url": "https://api.github.com/repos/LayerTwo-Labs/BitNames-2/releases/latest",
+            "linux-x86_64": "bitnames-2-\\d+\\.\\d+\\.\\d+-x86_64-unknown-linux-gnu$",
+            "macos-x86_64": "bitnames-2-\\d+\\.\\d+\\.\\d+-x86_64-apple-darwin$",
+            "macos-arm64": "bitnames-2-\\d+\\.\\d+\\.\\d+-aarch64-apple-darwin$",
+            "windows-x86_64": "bitnames-2-\\d+\\.\\d+\\.\\d+-x86_64-pc-windows-gnu\\.exe$"
+          }
+        },
+        "cli": {
+          "binary": "bitnames2-cli",
+          "files": {
+            "linux-x86_64": "bitnames-2-cli-\\d+\\.\\d+\\.\\d+-x86_64-unknown-linux-gnu$",
+            "macos-x86_64": "bitnames-2-cli-\\d+\\.\\d+\\.\\d+-x86_64-apple-darwin$",
+            "macos-arm64": "bitnames-2-cli-\\d+\\.\\d+\\.\\d+-aarch64-apple-darwin$",
+            "windows-x86_64": "bitnames-2-cli-\\d+\\.\\d+\\.\\d+-x86_64-pc-windows-gnu\\.exe$"
+          }
+        }
       },
       "hashes": {}
     },
@@ -732,7 +749,7 @@
       "name": "CoinShift",
       "version": "latest",
       "description": "CoinShift sidechain",
-      "repo_url": "https://github.com/LayerTwo-Labs/coinshift-rs",
+      "repo_url": "https://github.com/LayerTwo-Labs/coinshift-2",
       "port": 6015,
       "chain_layer": 2,
       "color": "orange",
@@ -759,11 +776,11 @@
         "binary": "coinshift",
         "files": {
           "default": {
-            "base_url": "https://api.github.com/repos/LayerTwo-Labs/coinshift-rs/releases/latest",
-            "linux-x86_64": "coinshift-\\d+\\.\\d+\\.\\d+-x86_64-unknown-linux-gnu\\.zip",
-            "macos-x86_64": "coinshift-\\d+\\.\\d+\\.\\d+-x86_64-apple-darwin\\.zip",
-            "macos-arm64": "coinshift-\\d+\\.\\d+\\.\\d+-aarch64-apple-darwin\\.zip",
-            "windows-x86_64": "coinshift-\\d+\\.\\d+\\.\\d+-x86_64-pc-windows-gnu\\.zip"
+            "base_url": "https://releases.drivechain.info/",
+            "linux-x86_64": "L2-S15-CoinShift-latest-x86_64-unknown-linux-gnu.zip",
+            "macos-x86_64": "L2-S15-CoinShift-latest-x86_64-apple-darwin.zip",
+            "macos-arm64": "L2-S15-CoinShift-latest-aarch64-apple-darwin.zip",
+            "windows-x86_64": "L2-S15-CoinShift-latest-x86_64-pc-windows-gnu.zip"
           }
         }
       },
