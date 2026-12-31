@@ -220,13 +220,13 @@ class XmrHeaderInfo {
   String get shortId => id.length <= 12 ? id : '${id.substring(0, 6)}...${id.substring(id.length - 6)}';
 
   /// The difficulty with thousands separators, or a dash.
-  String get difficultyDisplay => difficulty == null ? '—' : groupDigits(difficulty!);
+  String get difficultyDisplay => difficulty == null ? '—' : groupDigitText(difficulty!);
 
   String get arrivedDisplay => arrivedL2Height < 0 ? '—' : '$arrivedL2Height';
 }
 
 /// [digits] with a comma every three digits.
-String groupDigits(String digits) => digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+String groupDigitText(String digits) => digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 /// What relay_btc_headers, relay_ltc_headers, relay_bch_headers or relay_xmr_headers did.
 class RelayBtcHeadersResult {

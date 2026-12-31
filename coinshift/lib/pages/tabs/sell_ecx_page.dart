@@ -100,7 +100,7 @@ class _SellHeader extends StatelessWidget {
             SailText.primary13('Available ${b == null ? '—' : swapAmount(b.availableSats)} ECX'),
             SailText.primary13('Locked in swaps ${b == null ? '—' : swapAmount(b.lockedInSwapsSats)} ECX'),
             SailText.primary13('BTC received ${btc == null ? '—' : swapAmount(btc.receivedSats)} BTC'),
-            if (btc != null) SailText.secondary13('pending ${swapAmount(btc.pendingSats)} BTC'),
+            if (btc != null) SailText.secondary13('Pending ${swapAmount(btc.pendingSats)} BTC'),
             SailText.secondary13(swapBtcTipLine(model.btcTip, tag: model.btcTag)),
           ],
         ),

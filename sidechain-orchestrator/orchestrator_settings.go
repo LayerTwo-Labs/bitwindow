@@ -37,6 +37,8 @@ type OrchestratorSettings struct {
 	// BallotAutoReveal reveals each sealed truthcoin ballot of the wallet once
 	// its period reveals. Default true.
 	BallotAutoReveal bool `json:"ballot_auto_reveal"`
+	// RemoteEnforcerURLs holds the user remote enforcer URL of each network.
+	RemoteEnforcerURLs map[string]string `json:"remote_enforcer_urls,omitempty"`
 	// CoinShiftBTC is how CoinShift follows BTC, by network name ("regtest").
 	CoinShiftBTC map[string]CoinShiftBTCSettings `json:"coinshift_btc,omitempty"`
 	// CoinShiftLTC is how CoinShift follows LTC, by network name ("regtest").

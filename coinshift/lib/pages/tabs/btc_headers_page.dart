@@ -18,7 +18,12 @@ class BtcHeadersPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!SailTheme.of(context).isClassic) {
-      return const QtPage(child: GuestHeadersView(chain: GuestChain.btc));
+      return QtPage(
+        child: ViewModelBuilder<GuestHeadersViewModel>.reactive(
+          viewModelBuilder: () => GuestHeadersViewModel(),
+          builder: (context, model, _) => BtcHeadersView(model: model),
+        ),
+      );
     }
     return QtPage(
       child: InlineTabBar(
@@ -94,10 +99,7 @@ class GuestHeadersView extends StatelessWidget {
                 SailColumn(
                   key: ValueKey('${chain.name}_chain_mode'),
                   spacing: SailStyleValues.padding04,
-                  children: [
-                    SailText.primary13(info.modeLine, bold: true),
-                    SailText.secondary13(info.syncLine),
-                  ],
+                  children: [SailText.primary13(info.modeLine, bold: true), SailText.secondary13(info.syncLine)],
                 ),
               if (model.relayNote != null) SailText.secondary13(model.relayNote!),
               // a failed refresh shows even over cached headers, which may be stale
@@ -420,7 +422,7 @@ class XmrHeadersView extends StatelessWidget {
         return SailCard(
           title: 'XMR',
           subtitle: tip != null
-              ? 'Tip ${tip.height}  ${tip.id}  cumulative difficulty ${groupDigits(tip.cumulativeDifficulty)}  (${rows.length} headers shown)'
+              ? 'Tip ${tip.height}  ${tip.id}  cumulative difficulty ${groupDigitText(tip.cumulativeDifficulty)}  (${rows.length} headers shown)'
               : model.failure == null
               ? 'Loading the XMR headers'
               : null,
@@ -440,10 +442,7 @@ class XmrHeadersView extends StatelessWidget {
                 SailColumn(
                   key: const ValueKey('xmr_chain_mode'),
                   spacing: SailStyleValues.padding04,
-                  children: [
-                    SailText.primary13(info.modeLine, bold: true),
-                    SailText.secondary13(info.syncLine),
-                  ],
+                  children: [SailText.primary13(info.modeLine, bold: true), SailText.secondary13(info.syncLine)],
                 ),
               if (model.relayNote != null) SailText.secondary13(model.relayNote!),
               if (model.failure != null) SailText.secondary13(model.failure!),

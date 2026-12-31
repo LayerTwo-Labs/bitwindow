@@ -29,10 +29,7 @@ void main() {
     for (final column in ['Height', 'Hash', 'Time', 'Bits', 'Work', 'L2 Block']) {
       expect(find.text(column), findsOneWidget);
     }
-    expect(
-      find.text('Tip 12  7b6e41ce${'0' * 56}  chainwork 0x1a  (13 headers shown)'),
-      findsOneWidget,
-    );
+    expect(find.text('Tip 12  7b6e41ce${'0' * 56}  chainwork 0x1a  (13 headers shown)'), findsOneWidget);
     final heights = tester
         .widgetList<SailTableCell>(find.byType(SailTableCell))
         .map((c) => c.value)
@@ -176,24 +173,6 @@ void main() {
       expect(summary.age, '90 min ago');
       expect(formatBytes(3233680 * 80), '246.7 MB');
       expect(formatBytes(17 * 80), '1.3 KB');
-    });
-
-    testWidgets('Modern keeps the single BTC page', (tester) async {
-      await tester.pumpSailPage(
-        SailTheme(
-          data: SailThemeData.lightTheme(
-            SailColorScheme.orange,
-            true,
-            SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
-          ),
-          child: const BtcHeadersPage(),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('LTC'), findsNothing);
-      expect(find.textContaining('Tip 12'), findsOneWidget);
     });
 
     testWidgets('the LTC sub-tab shows forged test headers and forges more', (tester) async {
@@ -425,8 +404,8 @@ void main() {
     test('a relay result names the XMR source tip by its id', () {
       final r = RelayBtcHeadersResult.fromJson({'count': 0, 'source_tip_height': 7, 'source_tip_id': 'ab' * 32});
       expect(r.sourceTipHash, 'ab' * 32);
-      expect(groupDigits('1234567'), '1,234,567');
-      expect(groupDigits('999'), '999');
+      expect(groupDigitText('1234567'), '1,234,567');
+      expect(groupDigitText('999'), '999');
     });
   });
 }

@@ -5,10 +5,10 @@ import 'package:sail_ui/sail_ui.dart';
 /// The default fee of a swap tx.
 const swapFeeSats = 1000;
 
-const swapZeroBondWarning = 'with no bond, anyone can lock this offer until timeout for free';
+const swapZeroBondWarning = 'With no bond, anyone can lock this offer until timeout for free';
 const swapDustText =
-    'standard BTC nodes do not relay a payment this small; you may be unable to pay and then lose the bond';
-const swapAddressInUseText = 'next address already reserved by someone else: Modify to move on';
+    'Standard BTC nodes do not relay a payment this small; you may be unable to pay and then lose the bond';
+const swapAddressInUseText = 'Next address already reserved by someone else: modify to move on';
 const swapOneOutputText =
     'one BTC output per reservation; never subtract the fee from the amount; pay from a normal wallet, not a large '
     'exchange batch';

@@ -126,11 +126,7 @@ class _ReserveDialogBodyState extends State<ReserveDialogBody> {
             SailText.secondary13(
               'The maker may reclaim as soon as CoinShift sees BTC block ${c.timeoutAt} without your proof',
             ),
-            SailCheckbox(
-              label: 'Rush',
-              value: _rush,
-              onChanged: (v) => setState(() => _rush = v),
-            ),
+            SailCheckbox(label: 'Rush', value: _rush, onChanged: (v) => setState(() => _rush = v)),
             if (_rush) SailText.secondary13(swapRushWarning, color: theme.colors.error),
             if (o.dustWarning) ...[
               SailText.secondary13(swapDustText, color: theme.colors.orange),
