@@ -40,6 +40,7 @@ inputs:
       - ../server/proto/web/v1/bitnames.proto
       - ../server/proto/web/v1/bmm.proto
       - ../server/proto/web/v1/chain.proto
+      - ../server/proto/web/v1/challenge.proto
       - ../server/proto/web/v1/coinshift.proto
       - ../server/proto/web/v1/faucet.proto
       - ../server/proto/web/v1/passkey.proto
