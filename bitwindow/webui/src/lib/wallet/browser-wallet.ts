@@ -114,6 +114,9 @@ import {
   type WalletNetwork,
 } from '@/lib/wallet-core';
 
+/** The longest wait before the wallet opens the Watch stream again. */
+const maxReconnectMs = 30_000;
+
 /** Unused addresses the wallet watches after the last used one, on each branch. */
 export const gapLimit = 20;
 
@@ -295,7 +298,7 @@ export interface BrowserWalletOptions {
   wallet: VaultWallet;
   /** Transport to the web API, from `webTransport`. */
   transport: Transport;
-  /** The wait before the wallet opens the Watch stream again after an error. */
+  /** The first wait before the wallet opens the Watch stream again after an error. Each more error doubles it. */
   reconnectMs?: number;
   /** Default: a search in a Web Worker. */
   powNonce?: PowNonce;
@@ -1275,18 +1278,21 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private async watch(): Promise<void> {
+    const firstWait = this.options.reconnectMs ?? 2000;
+    let wait = firstWait;
     while (!this.closed) {
       const controller = new AbortController();
       this.abort = controller;
       let grew = false;
       try {
         for await (const event of this.watcher.watch({ addresses: this.request() }, { signal: controller.signal })) {
+          wait = firstWait;
           this.apply(event);
           grew = this.grow();
+          this.notify();
           if (grew) {
             break;
           }
-          this.notify();
         }
         controller.abort();
       } catch (err) {
@@ -1300,7 +1306,8 @@ export class BrowserWallet implements BrowserWalletApi {
         this.notify(err instanceof Error ? err : new Error(String(err)));
       }
       if (!grew && !this.closed) {
-        await new Promise((resolve) => setTimeout(resolve, this.options.reconnectMs ?? 2000));
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        wait = Math.min(wait * 2, maxReconnectMs);
       }
     }
   }
