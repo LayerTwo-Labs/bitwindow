@@ -1033,7 +1033,7 @@ void main() {
       await pumpPage(tester);
 
       expect(header('Running'), findsOneWidget);
-      expect(header('block 294'), findsOneWidget);
+      expect(header('294 blocks'), findsOneWidget);
     });
 
     testWidgets('a running CoinShift shows the balance of your wallet', (tester) async {
@@ -1063,6 +1063,15 @@ void main() {
       await pumpPage(tester);
 
       expect(header('Your balance ${GetIt.I<FormatterProvider>().formatBTC(0.25)}'), findsOneWidget);
+      // Two spaces each side of a bar, between every item: title, status, block, balance.
+      final texts = tester
+          .widgetList<Text>(find.descendant(of: find.byType(SidechainHeader), matching: find.byType(Text)))
+          .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+          .toList();
+      for (var i = 1; i < texts.length; i++) {
+        expect(texts[i].trim() == '|' || texts[i - 1].trim() == '|', isTrue, reason: texts.join(','));
+      }
+      expect(texts.where((t) => t == '  |  ').length, greaterThanOrEqualTo(2), reason: texts.join(','));
     });
   });
 

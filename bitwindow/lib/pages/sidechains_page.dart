@@ -772,45 +772,55 @@ class SidechainHeader extends ViewModelWidget<SidechainsViewModel> {
     final status = viewModel.statusFor(slot);
     final balance = viewModel.yourBalance(slot);
 
-    return SailRow(
-      spacing: SailStyleValues.padding12,
-      mainAxisAlignment: MainAxisAlignment.start,
+    final items = <Widget>[
+      SailText.primary13('$slot: ${overview.info.title}', bold: true),
+      if (binary != null && sidechainVersionLabel(binary) != null) SailText.secondary12(sidechainVersionLabel(binary)!),
+      if (binary != null && progress != null)
+        _ActionProgress(
+          key: ValueKey('${binary.isDownloaded ? 'updating' : 'downloading'}_slot_${binary.slot}_${binary.name}'),
+          label: binary.isDownloaded ? 'Updating' : 'Downloading',
+          current: progress.mbDownloaded.toDouble(),
+          goal: progress.mbTotal > 0 ? progress.mbTotal.toDouble() : 0,
+          color: context.sailTheme.colors.orange,
+          tooltip: progress.mbTotal > 0
+              ? '${formatDataSizeFromMB(progress.mbDownloaded.toDouble())} of '
+                    '${formatDataSizeFromMB(progress.mbTotal.toDouble())}'
+              : '${formatDataSizeFromMB(progress.mbDownloaded.toDouble())} so far (size unknown)',
+        )
+      else if (status != null)
+        Flexible(
+          child: SidechainStatusCell(status: status, separator: const _HeaderSeparator()),
+        ),
+      if (binary != null && binary.updateAvailable && progress == null)
+        SailButton(
+          key: ValueKey('update_slot_${binary.slot}_${binary.name}'),
+          label: 'Update Available',
+          variant: ButtonVariant.link,
+          textColor: context.sailTheme.colors.textSecondary,
+          padding: EdgeInsets.zero,
+          onPressed: () => viewModel.update(context, binary),
+        ),
+      if (balance != null)
+        ListenableBuilder(
+          listenable: formatter,
+          builder: (context, _) =>
+              SailText.secondary12('Your balance ${formatter.formatBTC(balance.confirmed)}', maxLines: 1),
+        ),
+    ];
+    return Row(
       children: [
-        SailText.primary13('$slot: ${overview.info.title}', bold: true),
-        if (binary != null && sidechainVersionLabel(binary) != null)
-          SailText.secondary12(sidechainVersionLabel(binary)!),
-        if (binary != null && progress != null)
-          _ActionProgress(
-            key: ValueKey('${binary.isDownloaded ? 'updating' : 'downloading'}_slot_${binary.slot}_${binary.name}'),
-            label: binary.isDownloaded ? 'Updating' : 'Downloading',
-            current: progress.mbDownloaded.toDouble(),
-            goal: progress.mbTotal > 0 ? progress.mbTotal.toDouble() : 0,
-            color: context.sailTheme.colors.orange,
-            tooltip: progress.mbTotal > 0
-                ? '${formatDataSizeFromMB(progress.mbDownloaded.toDouble())} of '
-                      '${formatDataSizeFromMB(progress.mbTotal.toDouble())}'
-                : '${formatDataSizeFromMB(progress.mbDownloaded.toDouble())} so far (size unknown)',
-          )
-        else if (status != null)
-          Flexible(child: SidechainStatusCell(status: status)),
-        if (binary != null && binary.updateAvailable && progress == null)
-          SailButton(
-            key: ValueKey('update_slot_${binary.slot}_${binary.name}'),
-            label: 'Update Available',
-            variant: ButtonVariant.link,
-            textColor: context.sailTheme.colors.textSecondary,
-            padding: EdgeInsets.zero,
-            onPressed: () => viewModel.update(context, binary),
-          ),
-        if (balance != null)
-          ListenableBuilder(
-            listenable: formatter,
-            builder: (context, _) =>
-                SailText.secondary12('Your balance ${formatter.formatBTC(balance.confirmed)}', maxLines: 1),
-          ),
+        for (final (i, item) in items.indexed) ...[if (i > 0) const _HeaderSeparator(), item],
       ],
     );
   }
+}
+
+/// Two spaces, a bar and two spaces, between the items of the sidechain header.
+class _HeaderSeparator extends StatelessWidget {
+  const _HeaderSeparator();
+
+  @override
+  Widget build(BuildContext context) => SailText.secondary12('  |  ', monospace: true);
 }
 
 /// Why the sidechains tab can't do anything yet.
@@ -1107,7 +1117,10 @@ class SidechainStatusCell extends StatelessWidget {
   /// Non-null shows the detail as a link that runs this.
   final VoidCallback? onDetail;
 
-  const SidechainStatusCell({super.key, required this.status, this.onDetail});
+  /// Stands between the label and the detail. Null leaves a small gap.
+  final Widget? separator;
+
+  const SidechainStatusCell({super.key, required this.status, this.onDetail, this.separator});
 
   @override
   Widget build(BuildContext context) {
@@ -1120,7 +1133,7 @@ class SidechainStatusCell extends StatelessWidget {
         const SizedBox(width: 6),
         SailText.primary12(status.label, maxLines: 1),
         if (detail != null) ...[
-          const SizedBox(width: 6),
+          separator ?? const SizedBox(width: 6),
           Flexible(
             child: onDetail == null
                 ? SailText.secondary12(detail, maxLines: 1)
@@ -1394,7 +1407,7 @@ SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
     return SidechainStatus(
       'Running',
       detail: sync != null && sync.progressCurrent > 0
-          ? 'block ${formatWithThousandSpacers(sync.progressCurrent.toInt())}'
+          ? '${formatWithThousandSpacers(sync.progressCurrent.toInt())} block${sync.progressCurrent == 1 ? '' : 's'}'
           : null,
       tone: SailStatusTone.success,
     );
