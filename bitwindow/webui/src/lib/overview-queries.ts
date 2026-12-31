@@ -1,7 +1,7 @@
 'use client';
 
 import { type Client, ConnectError } from '@connectrpc/connect';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   BitwindowdService,
@@ -14,13 +14,14 @@ import { MiscService } from '@/gen/misc/v1/misc_pb';
 import { averageBlockSeconds } from '@/lib/deposit-maturity';
 import { useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
-import { useStream } from '@/lib/stream';
+import { useSharedStream, useStream } from '@/lib/stream';
 
 export const overviewKeys = {
   news: ['l1', 'news'],
   topics: ['l1', 'topics'],
   comments: ['l1', 'comments'],
   blocks: ['l1', 'blocks'],
+  recentTxs: ['l1', 'recentTxs'],
   drivechain: ['l1', 'drivechain'],
 };
 
@@ -114,6 +115,33 @@ export function useL1BlockSeconds(): number | null {
   return blocks.data ?? null;
 }
 
+/** The shortest time between two reads of the news that new transactions start. */
+export const newsRefreshMs = 10_000;
+
+type NewsRefresh = { frame: object; again: object | null };
+
+const newsRefreshes = new WeakMap<QueryClient, NewsRefresh>();
+
+/** Reads the news again for a frame of the transaction stream: at once, then at most one time in newsRefreshMs. */
+function refreshNews(queryClient: QueryClient, frame: object) {
+  const active = newsRefreshes.get(queryClient);
+  if (active) {
+    if (active.frame !== frame) {
+      active.again = frame;
+    }
+    return;
+  }
+  const refresh: NewsRefresh = { frame, again: null };
+  newsRefreshes.set(queryClient, refresh);
+  void queryClient.invalidateQueries({ queryKey: overviewKeys.news });
+  setTimeout(() => {
+    newsRefreshes.delete(queryClient);
+    if (refresh.again) {
+      refreshNews(queryClient, refresh.again);
+    }
+  }, newsRefreshMs);
+}
+
 /** The latest blocks and the recent transactions. A changed transaction list reads the news again. */
 export function useChainActivity() {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
@@ -123,15 +151,16 @@ export function useChainActivity() {
     queryFn: () => bitwindowd.listBlocks({}),
     select: (res: ListBlocksResponse) => res.recentBlocks,
   });
-  const [txs, setTxs] = useState<RecentTransaction[] | null>(null);
-  const txError = useStream(
+  const { data: txs } = useQuery<RecentTransaction[]>({ queryKey: overviewKeys.recentTxs, enabled: false });
+  const txError = useSharedStream(
+    'recentTransactions',
     (signal) => bitwindowd.watchRecentTransactions({}, { signal }),
     (frame) => {
       if (frame.heartbeat) {
         return;
       }
-      setTxs(frame.transactions);
-      void queryClient.invalidateQueries({ queryKey: overviewKeys.news });
+      queryClient.setQueryData(overviewKeys.recentTxs, frame.transactions);
+      refreshNews(queryClient, frame);
     },
   );
   const blocksError = blocks.error ? `Could not read the latest blocks: ${rawError(blocks.error)}` : null;
