@@ -28,6 +28,18 @@ Future<void> _next(WidgetTester tester) async {
 SwapReservation _res(SwapReservationState state, {int confirmations = 0, bool proven = true}) =>
     mockSwapReservation(_id, state: state, confirmations: confirmations, proven: proven);
 
+/// A BTC source that answers only when the test lets it, and counts the reads.
+class _SlowSourceRPC extends MockCoinShiftRPC {
+  final source = Completer<BtcChainInfo>();
+  var asks = 0;
+
+  @override
+  Future<BtcChainInfo> getBtcChainInfo() {
+    asks++;
+    return source.future;
+  }
+}
+
 /// Holds each payment-instructions read until the test completes it.
 class _HeldRPC extends MockCoinShiftRPC {
   final reads = <Completer<SwapPaymentInstructions>>[];
@@ -41,6 +53,29 @@ class _HeldRPC extends MockCoinShiftRPC {
 }
 
 void main() {
+  test('a slow BTC source holds up neither the swaps nor the next refresh, and is asked once', () async {
+    await GetIt.I.reset();
+    final rpc = _SlowSourceRPC()
+      ..swapReservations = [mockSwapReservation(_id)]
+      ..swapHistory = [mockSwapHistoryEntry(_id)];
+    GetIt.I.registerSingleton<CoinShiftRPC>(rpc);
+    final model = BuyEcxViewModel();
+    addTearDown(model.dispose);
+
+    await model.refresh();
+    await model.refresh();
+    expect(model.balance, isNotNull);
+    expect(model.reservations, hasLength(1));
+    expect(model.btcTag, isNull);
+    expect(rpc.asks, 1);
+
+    rpc.source.complete(
+      const BtcChainInfo(mode: 'real', guestNetwork: 'mainnet', anchorHeight: 0, anchorHash: '', tipHeight: 0),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(model.btcTag, 'mainnet');
+  });
+
   test('an older instructions read that ends last never brings the address back', () async {
     await GetIt.I.reset();
     final rpc = _HeldRPC()
