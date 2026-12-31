@@ -119,7 +119,7 @@ function PublicPricePill({ text, onClick }: { text: string; onClick?: () => void
 
 const sparkWidth = 40;
 const sparkHeight = 16;
-const sparkStroke = 1.5;
+const sparkStroke = 1;
 
 /** The pill with the text and, from 2 points, a line of the points in the trend colour. */
 export function PricePillView({ text, points, onClick }: { text: string; points: readonly LinePoint[]; onClick?: () => void }) {
