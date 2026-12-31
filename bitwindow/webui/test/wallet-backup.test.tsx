@@ -116,6 +116,11 @@ describe('WalletBackupPage generate', () => {
     press('Create Without Backup');
     let panel = screen.getByRole('region', { name: 'Create Wallet Without a Backup?' });
     expect(panel.textContent).toContain('If you lose the 12 words, you lose the coins in this wallet.');
+    expect(screen.queryByRole('heading', { name: 'Write Down Your Seed Phrase' })).toBeNull();
+    press('Back');
+    expect(shownWords()).toEqual(words);
+    press('Create Without Backup');
+    panel = screen.getByRole('region', { name: 'Create Wallet Without a Backup?' });
     fireEvent.click(within(panel).getByRole('button', { name: 'Re-enter Words' }));
     expect(screen.getByRole('heading', { name: 'Re-enter Your Words' })).toBeTruthy();
     expect(created).toEqual([]);

@@ -7,7 +7,7 @@ import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
 import { copyIcon, copyLabel, useCopy } from '@/components/modern/copy';
 import { Field, Select } from '@/components/modern/field';
-import { Panel, useBack } from '@/components/modern/page';
+import { useBack } from '@/components/modern/page';
 import { Button, RoundButton, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
 import { cx } from '@/components/ui';
@@ -32,7 +32,7 @@ export type SeedEntryMode = 'generate' | 'import';
 
 type Stage = 'entropy' | 'reenter' | 'import';
 
-type SubStep = 'ownEntropy' | 'passphrase';
+type SubStep = 'ownEntropy' | 'passphrase' | 'skipBackup';
 
 const sampleTarget = 256;
 
@@ -160,7 +160,6 @@ export function WalletBackupPage({
   const [wantPassphrase, setWantPassphrase] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const [sub, setSub] = useState<SubStep | null>(null);
-  const [askSkip, setAskSkip] = useState(false);
   const goBack = useBack();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -316,12 +315,13 @@ export function WalletBackupPage({
   };
 
   const startReenter = () => {
-    setAskSkip(false);
+    setSub(null);
     setReentered(Array(words.length).fill(''));
     setStage('reenter');
   };
 
   const finishLabel = onSeed ? 'Continue' : 'Create Wallet';
+  const skipLabel = onSeed ? 'Continue Without Backup' : 'Create Without Backup';
 
   const paste = async () => {
     let text: string;
@@ -397,6 +397,24 @@ export function WalletBackupPage({
         </div>
         <div className="mt-2 min-h-[18px]">{words.length > 0 && <Status tone="good">Valid checksum</Status>}</div>
       </Step>
+    );
+  }
+
+  if (sub === 'skipBackup') {
+    return (
+      <Step
+        title={onSeed ? 'Continue Without a Backup?' : 'Create Wallet Without a Backup?'}
+        text={`If you lose the ${words.length} words, you lose the coins in this wallet.`}
+        onBack={back}
+        busy={busy}
+        error={error}
+        buttons={
+          <>
+            <Button label="Re-enter Words" onClick={busy ? null : startReenter} />
+            <Button label={skipLabel} destructive loading={busy} onClick={() => void finish()} />
+          </>
+        }
+      />
     );
   }
 
@@ -512,35 +530,12 @@ export function WalletBackupPage({
         <>
           <Button label="Re-enter Words" onClick={wordsCurrent && !busy ? startReenter : null} />
           <Button
-            label={onSeed ? 'Continue Without Backup' : 'Create Without Backup'}
+            label={skipLabel}
             secondary
             loading={busy}
-            onClick={wordsCurrent ? () => setAskSkip(true) : null}
+            onClick={wordsCurrent ? () => setSub('skipBackup') : null}
           />
         </>
-      }
-      panel={
-        askSkip && (
-          <Panel
-            title="Create Wallet Without a Backup?"
-            onClose={() => setAskSkip(false)}
-            footer={
-              <div className="flex flex-col gap-2">
-                <Button label="Re-enter Words" onClick={startReenter} />
-                <Button
-                  label="Create Without Backup"
-                  destructive
-                  onClick={() => {
-                    setAskSkip(false);
-                    void finish();
-                  }}
-                />
-              </div>
-            }
-          >
-            <p className="text-[16px] leading-[1.25]">If you lose the {words.length} words, you lose the coins in this wallet.</p>
-          </Panel>
-        )
       }
     >
       <MnemonicGrid words={words.length > 0 ? words : Array(wordCount).fill('')} />
