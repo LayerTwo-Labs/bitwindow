@@ -232,7 +232,6 @@ class _ReservePanelState extends State<ReservePanel> {
               onChanged: (v) => setState(() => _acceptDust = v),
             ),
           ],
-          if (c.lowAfterReserve) const ModernNote(swapRelayReserveWarning),
         ],
       );
     },

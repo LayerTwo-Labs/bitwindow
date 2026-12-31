@@ -14,11 +14,7 @@ import 'test_utils.dart';
 
 Future<MockCoinShiftRPC> _setUp({int? guest, int availableSats = 77000}) async {
   final rpc = await setUpSwaps(guest: guest, availableSats: availableSats);
-  rpc.swapOffers = [
-    swapOffer(swapId(1)),
-    swapOffer(swapId(2), mine: true),
-    swapOffer(swapId(3), l2Burials: 1),
-  ];
+  rpc.swapOffers = [swapOffer(swapId(1)), swapOffer(swapId(2), mine: true), swapOffer(swapId(3), l2Burials: 1)];
   return rpc;
 }
 
@@ -186,7 +182,7 @@ void main() {
     await _pump(tester);
     await _openReserve(tester, swapId(1));
     expect(_button(tester, 'Confirm Reserve').disabled, isTrue);
-    expect(find.textContaining('not enough free ECX'), findsOneWidget);
+    expect(find.textContaining('Not enough free ECX'), findsOneWidget);
     // header relays are free: no ECX needs to stay back for them
     expect(find.textContaining('header relay'), findsNothing);
   });

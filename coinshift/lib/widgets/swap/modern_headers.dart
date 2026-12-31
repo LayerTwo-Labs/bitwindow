@@ -11,7 +11,7 @@ String _l2Block(BtcHeaderInfo header) =>
 
 /// The BTC headers that CoinShift holds.
 class BtcHeadersView extends StatelessWidget {
-  final BtcHeadersViewModel model;
+  final GuestHeadersViewModel model;
 
   const BtcHeadersView({super.key, required this.model});
 
@@ -77,12 +77,7 @@ class BtcHeaderPanel extends StatelessWidget {
         ModernSumRow('Hash', shortId(header.hash)),
         ModernSumRow('Time', formatTime(_time(header))),
         ModernSumRow('Bits', header.bitsDisplay),
-        ModernSumRow(
-          'Work',
-          shortId(work.substring(2)),
-          chevron: false,
-          onTap: () => copyValue(context, 'Work', work),
-        ),
+        ModernSumRow('Work', shortId(work.substring(2)), chevron: false, onTap: () => copyValue(context, 'Work', work)),
         ModernSumRow('L2 Block', _l2Block(header)),
       ],
     );

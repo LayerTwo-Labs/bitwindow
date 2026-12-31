@@ -339,7 +339,6 @@ void main() {
     for (final text in [
       swapZeroBondWarning,
       swapDustText,
-      swapRelayReserveWarning,
       swapAddressInUseText,
       swapLatePayText,
       swapPayEarlyText,
