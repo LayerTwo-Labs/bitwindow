@@ -8,7 +8,7 @@ import { useRouter } from '@/lib/navigation';
 import { usePublicSession } from '@/lib/rpc';
 import { PasskeyNoAccount, PasskeyUnavailable } from '@/lib/wallet';
 
-type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create';
+type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create' | 'remove';
 
 /** The first page of public mode while signed out. Starts a new account, or signs in with a passkey the user has. */
 export function PasskeyLanding() {
@@ -16,9 +16,10 @@ export function PasskeyLanding() {
   const [busy, setBusy] = useState<LandingAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noPasskey, setNoPasskey] = useState(false);
-  const [noAccount, setNoAccount] = useState(false);
+  const [noAccount, setNoAccount] = useState<PasskeyNoAccount | null>(null);
+  const [removed, setRemoved] = useState(false);
   const [unavailable, setUnavailable] = useState<LandingAction | null>(null);
-  useEffect(() => session.prepareAccount(noPasskey || noAccount), [session, noPasskey, noAccount]);
+  useEffect(() => session.prepareAccount(noPasskey || noAccount !== null), [session, noPasskey, noAccount]);
   const run = async (action: LandingAction) => {
     setBusy(action);
     setError(null);
@@ -36,15 +37,20 @@ export function PasskeyLanding() {
         case 'create':
           await session.createPasskey();
           break;
+        case 'remove':
+          await noAccount?.remove?.();
+          setRemoved(true);
+          return;
       }
       setUnavailable(null);
-      setNoAccount(false);
+      setNoAccount(null);
     } catch (err) {
       if (err instanceof PasskeyUnavailable) {
         setUnavailable(action);
       } else if (err instanceof PasskeyNoAccount) {
         setUnavailable(null);
-        setNoAccount(true);
+        setNoAccount(err);
+        setRemoved(false);
       } else {
         setUnavailable(null);
         setError(errorText(err));
@@ -67,7 +73,7 @@ export function PasskeyLanding() {
     <main className="flex h-dvh bg-canvas sm:px-6">
       {unavailable !== null ? (
         <OpenInBrowser busy={busy !== null} retrying={busy === unavailable} onRetry={busy === null ? () => void run(unavailable) : null} />
-      ) : noAccount ? (
+      ) : noAccount !== null ? (
         <Step
           title="No Account for This Passkey"
           text="This passkey has no BitWindow account, which happens if setup did not finish. Sign in with another passkey or create a new one."
@@ -78,6 +84,13 @@ export function PasskeyLanding() {
               {button('Create a New Passkey', 'create')}
               {button('Sign In with Another Passkey', 'signIn', true)}
               {button('Use a Passkey from Another Device', 'otherDevice', true)}
+              {removed ? (
+                <p className="pt-1 text-center text-[14px] leading-[1.25] text-ink-2">
+                  Asked your password manager to remove this passkey. It may take a moment to disappear.
+                </p>
+              ) : (
+                noAccount.remove !== undefined && button('Remove This Passkey', 'remove', true)
+              )}
             </>
           }
         />
