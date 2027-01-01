@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { copiedMs } from '@/components/modern/copy';
 import { PasskeyLanding, SessionFailed } from '@/components/passkey-landing';
+import { PasskeyUnavailable } from '@/lib/wallet';
 
 const session = vi.hoisted(() => ({
   usedPasskeyBefore: false,
@@ -19,6 +21,14 @@ vi.mock('@/lib/rpc', async (original) => ({
 
 const labels = () => screen.getAllByRole('button').map((b) => b.textContent);
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const enabled = (name: string) =>
+  waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false));
+const inAppBrowser = async () => {
+  await screen.findByRole('heading', { name: 'Open in Your Browser' });
+  expect(screen.getByText('This in-app browser does not support passkeys. Copy this link and open it in your default browser.')).toBeTruthy();
+  expect(labels()).toEqual(['Copy Link', 'Try Again']);
+  await enabled('Try Again');
+};
 
 describe('PasskeyLanding', () => {
   beforeEach(() => {
@@ -54,6 +64,45 @@ describe('PasskeyLanding', () => {
     await waitFor(() => expect(session.createPasskey).toHaveBeenCalledOnce());
   });
 
+  it.each([
+    ['Get Started', 'getStarted'],
+    ['Sign In', 'signInWithExistingPasskey'],
+  ] as const)('shows Open in Your Browser when %s gets no prompt, and Try Again runs it again', async (label, method) => {
+    session[method].mockRejectedValueOnce(new PasskeyUnavailable());
+    render(<PasskeyLanding />);
+    click(label);
+    await inAppBrowser();
+    click('Try Again');
+    await waitFor(() => expect(session[method]).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    ['Create a Passkey', 'createPasskey'],
+    ['Try Again', 'signInWithExistingPasskey'],
+    ['Use a Passkey from Another Device', 'signInFromOtherDevice'],
+  ] as const)('shows Open in Your Browser when %s after no passkey gets no prompt', async (label, method) => {
+    render(<PasskeyLanding />);
+    click('Sign In');
+    await screen.findByRole('heading', { name: 'No Passkey Used' });
+    await enabled(label);
+    session[method].mockRejectedValueOnce(new PasskeyUnavailable());
+    click(label);
+    await inAppBrowser();
+    const before = session[method].mock.calls.length;
+    click('Try Again');
+    await waitFor(() => expect(session[method]).toHaveBeenCalledTimes(before + 1));
+  });
+
+  it('leaves Open in Your Browser for the error of a new try', async () => {
+    session.getStarted.mockRejectedValueOnce(new PasskeyUnavailable()).mockRejectedValueOnce(new Error('the server is down'));
+    render(<PasskeyLanding />);
+    click('Get Started');
+    await inAppBrowser();
+    click('Try Again');
+    expect(await screen.findByText(/the server is down/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Welcome to BitWindow' })).toBeTruthy();
+  });
+
   it('shows the error of a failed start', async () => {
     session.getStarted.mockRejectedValueOnce(new Error('the server is down'));
     render(<PasskeyLanding />);
@@ -65,6 +114,17 @@ describe('PasskeyLanding', () => {
 describe('SessionFailed', () => {
   afterEach(cleanup);
 
+  it('shows Open in Your Browser when the sign-in gets no prompt', async () => {
+    vi.clearAllMocks();
+    session.signInWithExistingPasskey.mockRejectedValueOnce(new PasskeyUnavailable());
+    render(<SessionFailed error="The server got too many requests." />);
+    click('Sign In');
+    await inAppBrowser();
+    expect(screen.queryByText('The server got too many requests.')).toBeNull();
+    click('Try Again');
+    await waitFor(() => expect(session.signInWithExistingPasskey).toHaveBeenCalledTimes(2));
+  });
+
   it('offers a new try and a sign-in, and no new account', async () => {
     vi.clearAllMocks();
     render(<SessionFailed error="The server got too many requests." />);
@@ -75,5 +135,46 @@ describe('SessionFailed', () => {
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign In' }).disabled).toBe(false));
     click('Sign In');
     await waitFor(() => expect(session.signInWithExistingPasskey).toHaveBeenCalledOnce());
+  });
+});
+
+describe('Open in Your Browser', () => {
+  const writeText = vi.fn((_: string) => Promise.resolve());
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session.usedPasskeyBefore = false;
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('copies the page link and shows Link Copied for copiedMs', async () => {
+    session.getStarted.mockRejectedValueOnce(new PasskeyUnavailable());
+    render(<PasskeyLanding />);
+    click('Get Started');
+    await inAppBrowser();
+    vi.useFakeTimers();
+    await act(async () => click('Copy Link'));
+    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    expect(labels()).toEqual(['Link Copied', 'Try Again']);
+    act(() => vi.advanceTimersByTime(copiedMs - 1));
+    expect(labels()).toEqual(['Link Copied', 'Try Again']);
+    act(() => vi.advanceTimersByTime(1));
+    expect(labels()).toEqual(['Copy Link', 'Try Again']);
+  });
+
+  it('shows the error of a refused copy', async () => {
+    writeText.mockRejectedValueOnce(new Error('Write permission denied.'));
+    session.getStarted.mockRejectedValueOnce(new PasskeyUnavailable());
+    render(<PasskeyLanding />);
+    click('Get Started');
+    await inAppBrowser();
+    click('Copy Link');
+    expect(await screen.findByText(/Write permission denied/)).toBeTruthy();
+    expect(labels()).toEqual(['Copy Link', 'Try Again']);
   });
 });

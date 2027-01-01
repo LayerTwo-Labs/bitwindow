@@ -25,7 +25,7 @@ import { fromHex, toHex } from '@/lib/wallet/bytes';
 import { publicReadClient } from '@/lib/wallet/public-read';
 import { PublicSession, walletNetwork } from '@/lib/wallet/public-session';
 import { isPublicRead, publicNodeTransport } from '@/lib/wallet/public-transport';
-import { immediateNoPromptMs, PasskeyCancelled } from '@/lib/wallet/webauthn';
+import { PasskeyCancelled, PasskeyUnavailable } from '@/lib/wallet/webauthn';
 import { type AccountChallenge, accountPowCounter, type L1Utxo, l1Addresses, loadWalletCore } from '@/lib/wallet-core';
 import { walletGradientFromId } from '@/lib/wallet-gradient';
 import { containsBytes, FakeAuthenticator, WebApiDouble } from './web-api-double';
@@ -230,10 +230,21 @@ describe('Get Started and Sign In', () => {
     await first.createPasskey();
     const other = newDevice(server.browser().transport, storage());
     auth.cancelNext = true;
-    auth.answerMs = immediateNoPromptMs + 100;
     await expect(other.getStarted()).rejects.toThrow(PasskeyCancelled);
     expect(auth.credentials).toHaveLength(1);
     expect(server.accounts.size).toBe(1);
+  });
+
+  it.each([true, false])('gives PasskeyUnavailable when the browser shows no prompt, immediate sign-in %s', async (immediate) => {
+    const { server, auth, session } = setup(immediate);
+    auth.refuseAll = true;
+    const s = session();
+    await expect(s.getStarted()).rejects.toThrow(PasskeyUnavailable);
+    await expect(s.signInWithExistingPasskey()).rejects.toThrow(PasskeyUnavailable);
+    await expect(s.signInFromOtherDevice()).rejects.toThrow(PasskeyUnavailable);
+    await expect(s.createPasskey()).rejects.toThrow(PasskeyUnavailable);
+    expect(auth.gets.map((g) => g.mediation)).toEqual(immediate ? ['immediate', undefined, undefined] : [undefined, undefined]);
+    expect(server.accounts.size).toBe(0);
   });
 
   it('remembers the passkey of a session that reopens with the device key', async () => {

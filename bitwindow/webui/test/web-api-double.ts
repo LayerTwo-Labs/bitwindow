@@ -48,7 +48,7 @@ import { proofHeader } from '@/lib/wallet/account-pow';
 import { solveAccountChallenge } from '@/lib/wallet/account-pow-search';
 import { accountProof, createAccount, type NewWallet, stepUpHeader, type Vault, type VaultDeps } from '@/lib/wallet/vault';
 import { accountPowCounter } from '@/lib/wallet-core';
-import type { Passkeys } from '@/lib/wallet/webauthn';
+import { noPromptMs, type Passkeys } from '@/lib/wallet/webauthn';
 
 /** Makes an account with a new passkey and a solved account challenge. */
 export async function newAccount(deps: VaultDeps, credentialName: string): Promise<Vault> {
@@ -70,6 +70,9 @@ interface FakeCredential {
   userHandle: Uint8Array<ArrayBuffer>;
 }
 
+/** The user closes a prompt, slower than noPromptMs. */
+const closePrompt = () => new Promise((resolve) => setTimeout(resolve, noPromptMs + 50));
+
 /** A WebAuthn authenticator with PRF, for tests only. PRF = HMAC-SHA256(credential secret, eval input). */
 export class FakeAuthenticator implements Passkeys {
   readonly credentials: FakeCredential[] = [];
@@ -78,7 +81,10 @@ export class FakeAuthenticator implements Passkeys {
   prompts = 0;
   prfAtCreate = true;
   prfSupported = true;
+  /** The user closes the next prompt, slower than noPromptMs. */
   cancelNext = false;
+  /** Refuses every call at once with no prompt, as an in-app browser does. */
+  refuseAll = false;
   /** The next get throws this. */
   failNext: Error | null = null;
   /** How long the user takes to answer a prompt, in ms. */
@@ -95,8 +101,9 @@ export class FakeAuthenticator implements Passkeys {
     if (!publicKey) {
       throw new Error('no publicKey options');
     }
+    this.refuseIfAsked();
     this.prompts++;
-    this.cancelIfAsked();
+    await this.cancelIfAsked();
     const credential: FakeCredential = {
       id: crypto.getRandomValues(new Uint8Array(16)),
       secret: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
@@ -131,6 +138,7 @@ export class FakeAuthenticator implements Passkeys {
       this.failNext = null;
       throw err;
     }
+    this.refuseIfAsked();
     if (this.immediateOff && options.mediation === ('immediate' as CredentialMediationRequirement)) {
       throw new TypeError("The provided value 'immediate' is not a valid enum value of type CredentialMediationRequirement.");
     }
@@ -139,13 +147,14 @@ export class FakeAuthenticator implements Passkeys {
     }
     this.prompts++;
     await new Promise((resolve) => setTimeout(resolve, this.answerMs));
-    this.cancelIfAsked();
+    await this.cancelIfAsked();
     const allowed = publicKey.allowCredentials?.map((d) => toHex(new Uint8Array(d.id as ArrayBuffer)));
     const want = this.pick ? toHex(this.pick) : undefined;
     const credential = [...this.credentials]
       .reverse()
       .find((c) => (allowed?.length ? allowed.includes(toHex(c.id)) : want === undefined || want === toHex(c.id)));
     if (!credential) {
+      await closePrompt();
       throw new DOMException('no credential', 'NotAllowedError');
     }
     const evalFirst = publicKey.extensions?.prf?.eval?.first;
@@ -159,9 +168,16 @@ export class FakeAuthenticator implements Passkeys {
     }, extensions);
   }
 
-  private cancelIfAsked(): void {
+  private refuseIfAsked(): void {
+    if (this.refuseAll) {
+      throw new DOMException('refused', 'NotAllowedError');
+    }
+  }
+
+  private async cancelIfAsked(): Promise<void> {
     if (this.cancelNext) {
       this.cancelNext = false;
+      await closePrompt();
       throw new DOMException('closed', 'NotAllowedError');
     }
   }
