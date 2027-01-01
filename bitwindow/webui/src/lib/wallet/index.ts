@@ -6,6 +6,7 @@ export * from '@/lib/wallet/types';
 export {
   createAccount,
   type NewWallet,
+  PasskeyNoAccount,
   reopen,
   signIn,
   type Vault,

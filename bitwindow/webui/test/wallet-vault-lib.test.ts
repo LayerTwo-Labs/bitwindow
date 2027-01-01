@@ -10,7 +10,7 @@ import { VaultService } from '@/gen/web/v1/vault_pb';
 import { WalletKind } from '@/gen/web/v1/wallet_data_pb';
 import { toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { DecryptError, indexedDbChatKeys, indexedDbDeviceKeys } from '@/lib/wallet/crypto';
-import { reopen, type SeedSource, signIn, stepUpHeader, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
+import { PasskeyNoAccount, reopen, type SeedSource, signIn, stepUpHeader, userDataKind, type VaultDeps } from '@/lib/wallet/vault';
 import { PasskeyCancelled, PrfUnsupported } from '@/lib/wallet/webauthn';
 import { loadWalletCore } from '@/lib/wallet-core';
 import { accountWithWallet, containsBytes, newAccount, FakeAuthenticator, WebApiDouble } from './web-api-double';
@@ -115,6 +115,16 @@ describe('vault', () => {
     await expect(accountWithWallet(device(new WebApiDouble(), other), 'x', firstWallet)).rejects.toThrow(
       PasskeyCancelled,
     );
+  });
+
+  it('refuses a passkey that no account holds with PasskeyNoAccount', async () => {
+    const auth = new FakeAuthenticator();
+    auth.credentials.push({
+      id: crypto.getRandomValues(new Uint8Array(16)),
+      secret: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      userHandle: crypto.getRandomValues(new Uint8Array(16)),
+    });
+    await expect(signIn(device(new WebApiDouble(), auth))).rejects.toThrow(PasskeyNoAccount);
   });
 
   it('restores a wallet and shows its words after a prompt', async () => {

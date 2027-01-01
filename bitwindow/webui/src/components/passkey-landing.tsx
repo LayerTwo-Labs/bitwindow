@@ -6,7 +6,7 @@ import { Step } from '@/components/modern/step';
 import { generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
 import { useRouter } from '@/lib/navigation';
 import { usePublicSession } from '@/lib/rpc';
-import { PasskeyUnavailable } from '@/lib/wallet';
+import { PasskeyNoAccount, PasskeyUnavailable } from '@/lib/wallet';
 
 type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create';
 
@@ -16,8 +16,9 @@ export function PasskeyLanding() {
   const [busy, setBusy] = useState<LandingAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noPasskey, setNoPasskey] = useState(false);
+  const [noAccount, setNoAccount] = useState(false);
   const [unavailable, setUnavailable] = useState<LandingAction | null>(null);
-  useEffect(() => session.prepareAccount(noPasskey), [session, noPasskey]);
+  useEffect(() => session.prepareAccount(noPasskey || noAccount), [session, noPasskey, noAccount]);
   const run = async (action: LandingAction) => {
     setBusy(action);
     setError(null);
@@ -37,9 +38,13 @@ export function PasskeyLanding() {
           break;
       }
       setUnavailable(null);
+      setNoAccount(false);
     } catch (err) {
       if (err instanceof PasskeyUnavailable) {
         setUnavailable(action);
+      } else if (err instanceof PasskeyNoAccount) {
+        setUnavailable(null);
+        setNoAccount(true);
       } else {
         setUnavailable(null);
         setError(errorText(err));
@@ -62,6 +67,20 @@ export function PasskeyLanding() {
     <main className="flex h-dvh bg-canvas sm:px-6">
       {unavailable !== null ? (
         <OpenInBrowser busy={busy !== null} retrying={busy === unavailable} onRetry={busy === null ? () => void run(unavailable) : null} />
+      ) : noAccount ? (
+        <Step
+          title="No Account for This Passkey"
+          text="This passkey has no BitWindow account, which happens if setup did not finish. Sign in with another passkey or create a new one."
+          busy={busy !== null}
+          error={error}
+          buttons={
+            <>
+              {button('Create a New Passkey', 'create')}
+              {button('Sign In with Another Passkey', 'signIn', true)}
+              {button('Use a Passkey from Another Device', 'otherDevice', true)}
+            </>
+          }
+        />
       ) : noPasskey ? (
         <Step
           title="No Passkey Used"

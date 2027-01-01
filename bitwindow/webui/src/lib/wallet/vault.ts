@@ -156,6 +156,17 @@ export function userDataKind(item: UserDataItem): number {
   return field.number;
 }
 
+/** The message of FinishLogin for a passkey that no account holds. */
+export const noAccountMessage = 'no account uses this passkey';
+
+/** The picked passkey opens no account, because its setup did not finish or the account removed it. */
+export class PasskeyNoAccount extends Error {
+  constructor() {
+    super(noAccountMessage);
+    this.name = 'PasskeyNoAccount';
+  }
+}
+
 function isUnauthenticated(err: unknown): boolean {
   return ConnectError.from(err).code === Code.Unauthenticated;
 }
@@ -362,7 +373,10 @@ class PasskeyVault implements Vault, SeedSource {
     } finally {
       wipe(got.prfSecret);
     }
-    const finish = await ctx.clients.auth.finishLogin({ credentialJson: got.credentialJson });
+    const finish = await ctx.clients.auth.finishLogin({ credentialJson: got.credentialJson }).catch((err: unknown) => {
+      const e = ConnectError.from(err);
+      throw e.code === Code.NotFound && e.rawMessage === noAccountMessage ? new PasskeyNoAccount() : err;
+    });
     const viewRaw = await open(
       kek,
       finish.wrappedViewKey,

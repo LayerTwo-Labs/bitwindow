@@ -46,7 +46,15 @@ import { type WatchEvent, WatchEventSchema, WatchService } from '@/gen/web/v1/wa
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
 import { proofHeader } from '@/lib/wallet/account-pow';
 import { solveAccountChallenge } from '@/lib/wallet/account-pow-search';
-import { accountProof, createAccount, type NewWallet, stepUpHeader, type Vault, type VaultDeps } from '@/lib/wallet/vault';
+import {
+  accountProof,
+  createAccount,
+  type NewWallet,
+  noAccountMessage,
+  stepUpHeader,
+  type Vault,
+  type VaultDeps,
+} from '@/lib/wallet/vault';
 import { accountPowCounter } from '@/lib/wallet-core';
 import { noPromptMs, type Passkeys } from '@/lib/wallet/webauthn';
 
@@ -632,7 +640,7 @@ export class WebApiDouble {
             return { credentialId, wrappedViewKey: key.wrappedViewKey, wrappedSeedKey: key.wrappedSeedKey };
           }
         }
-        throw new ConnectError('unknown passkey', Code.Unauthenticated);
+        throw new ConnectError(noAccountMessage, Code.NotFound);
       },
       getSession: () => {
         const account = this.account(browser);
