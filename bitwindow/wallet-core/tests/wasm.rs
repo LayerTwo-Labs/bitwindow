@@ -5,10 +5,12 @@ use bitcoin::{
     consensus::serialize, hashes::Hash as _, transaction::Version,
 };
 use bitwindow_wallet_core::{
-    bitnames_addresses, bitnames_claim, bitnames_update, build_deposit, build_l1_send,
+    bitnames_addresses, bitnames_claim, bitnames_transfer, bitnames_update, build_deposit,
+    build_l1_send, connect_l1_addresses, connect_sidechain_addresses, connect_site_account,
     l1_addresses, mnemonic_generate, mnemonic_validate, parse_thunder_address, proto::WalletSeed,
-    sign_l1, sign_message, thunder_deposit_address, thunder_transfer, truthcoin_addresses,
-    truthcoin_trade_quote, truthcoin_transfer, wallet_view_from_seed,
+    sign_l1, sign_message, sign_site_message_bip322, thunder_deposit_address, thunder_transfer,
+    truthcoin_addresses, truthcoin_trade_quote, truthcoin_transfer, truthcoin_transfer_fee,
+    wallet_view_from_seed,
 };
 use js_sys::{Array, BigInt, Object, Reflect, Uint8Array};
 use prost::Message as _;
@@ -272,4 +274,152 @@ fn bitnames_claim_and_update_sign() {
     let updates = &json["transaction"]["data"]["BitNameUpdate"];
     assert_eq!(updates["paymail_fee_sats"]["Set"], 1_500);
     assert_eq!(updates["socket_addr_v4"], "Retain");
+}
+
+#[wasm_bindgen_test]
+fn site_coins_sign() {
+    let origin = "urn:bitwindow:payment:0";
+    let view = wallet_view_from_seed(MNEMONIC, "", "signet").unwrap();
+    let account = connect_site_account(&view, &seed(), origin).unwrap();
+    let addresses: Array = connect_l1_addresses(&view, origin, &account, 2, 1)
+        .unwrap()
+        .unchecked_into();
+    let address = addresses.get(0);
+    assert_eq!(get(&address, "index").as_f64(), Some(2.0));
+    assert!(connect_l1_addresses(&view, "urn:bitwindow:payment:1", &account, 2, 1).is_err());
+    sign_site_message_bip322(&view, &seed(), origin, 2, "hello").unwrap();
+
+    let funding = Transaction {
+        version: Version::TWO,
+        lock_time: LockTime::ZERO,
+        input: vec![],
+        output: vec![TxOut {
+            value: Amount::from_sat(100_000),
+            script_pubkey: ScriptBuf::from_bytes(
+                Uint8Array::new(&get(&address, "scriptPubkey")).to_vec(),
+            ),
+        }],
+    };
+    let utxos: JsValue = Array::of1(&object(&[
+        ("txid", bytes(funding.compute_txid().as_byte_array())),
+        ("vout", JsValue::from(0)),
+        ("valueSats", sats(100_000)),
+        ("change", JsValue::FALSE),
+        ("index", JsValue::from(2)),
+        (
+            "site",
+            object(&[
+                ("origin", JsValue::from_str(origin)),
+                ("account", JsValue::from_str(&account)),
+            ]),
+        ),
+    ]))
+    .into();
+    let recipients: JsValue = Array::of1(&object(&[
+        ("address", get(&address, "address")),
+        ("valueSats", sats(25_000)),
+    ]))
+    .into();
+    let built = build_l1_send(&view, utxos, recipients, 1.5, 0, None).unwrap();
+    let psbt = Uint8Array::new(&get(&built, "psbt")).to_vec();
+    let prev_txs: JsValue = Array::of1(&bytes(&serialize(&funding))).into();
+    sign_l1(&psbt, &seed(), prev_txs).unwrap();
+
+    let addresses: Array = connect_sidechain_addresses(&seed(), origin, 0, 4, 255, "thunder")
+        .unwrap()
+        .unchecked_into();
+    assert_eq!(addresses.length(), 4);
+    assert!(
+        addresses
+            .iter()
+            .all(|address| address.unchecked_into::<Uint8Array>().length() == 20)
+    );
+    let address = Uint8Array::new(&addresses.get(2)).to_vec();
+    let offset: Array = connect_sidechain_addresses(&seed(), origin, 2, 1, 255, "thunder")
+        .unwrap()
+        .unchecked_into();
+    assert_eq!(offset.length(), 1);
+    assert_eq!(Uint8Array::new(&offset.get(0)).to_vec(), address);
+    for slot in [256, 265, u32::MAX] {
+        assert!(connect_sidechain_addresses(&seed(), origin, 2, 1, slot, "thunder").is_err());
+    }
+    let utxo = object(&[
+        (
+            "outpoint",
+            object(&[(
+                "regular",
+                object(&[("txid", bytes(&[1; 32])), ("vout", JsValue::from(0))]),
+            )]),
+        ),
+        ("address", bytes(&address)),
+        ("valueSats", sats(6_000)),
+        ("addressIndex", JsValue::from(2)),
+        ("siteOrigin", JsValue::from_str(origin)),
+    ]);
+    let set_slot = |slot: f64| {
+        js_sys::Reflect::set(&utxo, &"siteSlot".into(), &slot.into()).unwrap();
+    };
+    let recipients: JsValue = Array::of1(&object(&[
+        ("address", bytes(&[9; 20])),
+        ("valueSats", sats(5_000)),
+    ]))
+    .into();
+    let transfer = || {
+        let utxos = Array::of1(&utxo).into();
+        thunder_transfer(&seed(), utxos, recipients.clone(), 100, &address)
+    };
+    assert!(transfer().is_err());
+    set_slot(255.0);
+    transfer().unwrap();
+    for slot in [9.0, 256.0, 511.0, -1.0, 4_294_967_551.0] {
+        set_slot(slot);
+        assert!(transfer().is_err(), "slot {slot}");
+    }
+}
+
+#[wasm_bindgen_test]
+fn bitnames_and_truthcoin_site_coins_sign() {
+    let origin = "urn:bitwindow:payment:0";
+    for (chain, slot) in [("bitnames", 2), ("truthcoin", 13)] {
+        let addresses: Array = connect_sidechain_addresses(&seed(), origin, 4, 1, slot, chain)
+            .unwrap()
+            .unchecked_into();
+        let address = Uint8Array::new(&addresses.get(0)).to_vec();
+        let coin = |slot: JsValue| {
+            Array::of1(&object(&[
+                (
+                    "outpoint",
+                    object(&[(
+                        "regular",
+                        object(&[("txid", bytes(&[1; 32])), ("vout", JsValue::from(0))]),
+                    )]),
+                ),
+                ("address", bytes(&address)),
+                ("valueSats", sats(6_000)),
+                ("keyIndex", JsValue::from(4)),
+                ("siteOrigin", JsValue::from_str(origin)),
+                ("siteSlot", slot),
+            ]))
+            .into()
+        };
+        let transfer = |slot: JsValue| {
+            let recipients = Array::of1(&object(&[
+                ("address", bytes(&[9; 20])),
+                ("valueSats", sats(5_000)),
+            ]))
+            .into();
+            match chain {
+                "bitnames" => bitnames_transfer(&seed(), coin(slot), recipients, 100, &address),
+                _ => truthcoin_transfer(&seed(), coin(slot), recipients, 1, &address),
+            }
+        };
+        transfer(slot.into()).unwrap();
+        for slot in [JsValue::UNDEFINED, 9.into(), (slot + 256).into()] {
+            assert!(transfer(slot.clone()).is_err(), "{chain} {slot:?}");
+        }
+        if chain == "truthcoin" {
+            let fee = truthcoin_transfer_fee(coin(slot.into()), &[9; 20], 5_000, 1, &address);
+            assert!(fee.unwrap() > 0);
+        }
+    }
 }

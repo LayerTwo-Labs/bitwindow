@@ -2,6 +2,7 @@ mod account_pow;
 mod bitnames;
 mod coinnews;
 mod coinshift;
+mod connect;
 mod deposit;
 mod error;
 mod keys;
@@ -96,7 +97,8 @@ pub fn l1_output_script(script_pubkey: &[u8], network: &str) -> Result<JsValue, 
     to_js(&l1::output_script(network, script_pubkey))
 }
 
-/// Unsigned L1 send. `utxos` is `{ txid, vout, valueSats, change, index }[]`,
+/// Unsigned L1 send. `utxos` is `{ txid, vout, valueSats, change, index, site? }[]`,
+/// where `site` is the `{ origin, account }` of a site coin.
 /// `recipients` is `{ address, valueSats }[]`. `op_return` adds a 0-value OP_RETURN
 /// output after the recipients. Returns `{ psbt, preview }`.
 #[wasm_bindgen(js_name = buildL1Send)]
@@ -225,7 +227,100 @@ pub fn sign_message(
     message::sign(&account, &seed, change, index, message).map_err(js_error)
 }
 
-/// Signed Thunder transfer. `utxos` is `{ outpoint, address, valueSats, addressIndex }[]`,
+/// BIP322 "simple" signature of `message` by the L1 address at `change`/`index`, with the `smp` prefix.
+#[wasm_bindgen(js_name = signMessageBip322)]
+pub fn sign_message_bip322(
+    view: &[u8],
+    seed: &[u8],
+    change: bool,
+    index: u32,
+    message: &str,
+) -> Result<String, JsError> {
+    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    connect::bip322_sign(&account, &seed, change, index, message).map_err(js_error)
+}
+
+/// The x-only SLIP-13 site key of `origin`, by the `WalletSeed` message bytes `seed`.
+#[wasm_bindgen(js_name = connectSiteKey)]
+pub fn connect_site_key(seed: &[u8], origin: &str) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    Ok(connect::site_identity_key(&seed, origin)
+        .map_err(js_error)?
+        .to_vec())
+}
+
+/// The L1 account `[fingerprint/path]xpub` of the site at `origin`. Throws if `seed` is not the seed of `view`.
+#[wasm_bindgen(js_name = connectSiteAccount)]
+pub fn connect_site_account(view: &[u8], seed: &[u8], origin: &str) -> Result<String, JsError> {
+    let wallet = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    Ok(connect::site_account_from_seed(&wallet, &seed, origin)
+        .map_err(js_error)?
+        .xpub_with_origin())
+}
+
+/// L1 payment addresses `start..start + count` of the site at `origin`, from its
+/// `connectSiteAccount` string. Returns `{ index, address, scriptPubkey }[]`.
+#[wasm_bindgen(js_name = connectL1Addresses)]
+pub fn connect_l1_addresses(
+    view: &[u8],
+    origin: &str,
+    account: &str,
+    start: u32,
+    count: u32,
+) -> Result<JsValue, JsError> {
+    let wallet = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let site = connect::site_account(&wallet, origin, account).map_err(js_error)?;
+    to_js(&l1::addresses(&site, false, start, count).map_err(js_error)?)
+}
+
+/// 20-byte addresses `start..start + count` of the site at `origin` on `chain`: "thunder",
+/// "bitnames" or "truthcoin". Throws if the sidechain `slot` is not from 0 to 255.
+#[wasm_bindgen(js_name = connectSidechainAddresses)]
+pub fn connect_sidechain_addresses(
+    seed: &[u8],
+    origin: &str,
+    start: u32,
+    count: u32,
+    slot: u32,
+    chain: &str,
+) -> Result<JsValue, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    let addresses: Vec<_> = connect::sidechain_addresses(&seed, origin, start, count, slot, chain)
+        .map_err(js_error)?
+        .into_iter()
+        .map(|address| serde_bytes::ByteBuf::from(address.to_vec()))
+        .collect();
+    to_js(&addresses)
+}
+
+/// BIP322 "simple" signature of `message` by L1 payment address `index` of the site at `origin`,
+/// with the `smp` prefix.
+#[wasm_bindgen(js_name = signSiteMessageBip322)]
+pub fn sign_site_message_bip322(
+    view: &[u8],
+    seed: &[u8],
+    origin: &str,
+    index: u32,
+    message: &str,
+) -> Result<String, JsError> {
+    let wallet = keys::Account::from_view_bytes(view).map_err(js_error)?;
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    connect::bip322_sign_site(&wallet, &seed, origin, index, message).map_err(js_error)
+}
+
+/// The BIP340 signature of sign-in `text` by the site key of `origin`.
+#[wasm_bindgen(js_name = connectSignIn)]
+pub fn connect_sign_in(seed: &[u8], origin: &str, text: &str) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    Ok(connect::sign_in(&seed, origin, text)
+        .map_err(js_error)?
+        .to_vec())
+}
+
+/// Signed Thunder transfer. `utxos` is
+/// `{ outpoint, address, valueSats, addressIndex, siteOrigin?, siteSlot? }[]`,
 /// `recipients` is `{ address, valueSats }[]`. Returns the `submit_transaction` argument as JSON bytes.
 #[wasm_bindgen(js_name = thunderTransfer)]
 pub fn thunder_transfer(
@@ -330,6 +425,23 @@ pub fn truthcoin_transfer(
     let tx = truthcoin::transfer(&seed, &utxos, &recipients, fee_rate, change_address)
         .map_err(js_error)?;
     truthcoin_json(&tx)
+}
+
+/// Miner fee in sats of a Truthcoin transfer of `amount_sats` to `address`, with no seed.
+#[wasm_bindgen(js_name = truthcoinTransferFee)]
+pub fn truthcoin_transfer_fee(
+    utxos: JsValue,
+    address: &[u8],
+    amount_sats: u64,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<u64, JsError> {
+    let utxos: Vec<truthcoin::Utxo> = from_js(utxos)?;
+    let recipient = truthcoin::Recipient {
+        address: address.to_vec(),
+        value_sats: amount_sats,
+    };
+    truthcoin::transfer_fee(&utxos, recipient, fee_rate, change_address).map_err(js_error)
 }
 
 /// Signed Truthcoin withdrawal to an L1 address on `network`. `withdrawal` is
@@ -782,7 +894,8 @@ pub fn bitnames_encryption_xpubkey(seed: &[u8], key_index: u32) -> Result<Vec<u8
         .to_vec())
 }
 
-/// Signed BitNames transfer. `utxos` is `{ outpoint, address, valueSats, keyIndex }[]`,
+/// Signed BitNames transfer. `utxos` is
+/// `{ outpoint, address, valueSats, keyIndex, siteOrigin?, siteSlot? }[]`,
 /// `recipients` is `{ address, valueSats, memo? }[]`. Returns the `submit_transaction` argument as JSON bytes.
 #[wasm_bindgen(js_name = bitnamesTransfer)]
 pub fn bitnames_transfer(

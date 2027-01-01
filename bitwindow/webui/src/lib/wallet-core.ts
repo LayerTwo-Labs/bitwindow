@@ -28,7 +28,7 @@ export interface L1Address {
   scriptPubkey: Uint8Array;
 }
 
-/** An L1 output of the wallet, at receive or change address `index`. */
+/** An L1 output of the wallet, at receive or change address `index`, or at payment address `index` of `site`. */
 export interface L1Utxo {
   /** Internal byte order. */
   txid: Uint8Array;
@@ -36,6 +36,8 @@ export interface L1Utxo {
   valueSats: bigint;
   change: boolean;
   index: number;
+  /** `account` is the `connectSiteAccount` string of `origin`. */
+  site?: { origin: string; account: string };
 }
 
 export interface L1Recipient {
@@ -75,8 +77,11 @@ export interface ThunderUtxo {
   address: Uint8Array;
   /** With `withdrawal`, the payout and the mainchain fee. */
   valueSats: bigint;
-  /** Position of `address` in `WalletView.thunderAddresses`. */
+  /** Position of `address` in `WalletView.thunderAddresses`, or in the Thunder addresses of `siteOrigin`. */
   addressIndex: number;
+  siteOrigin?: string;
+  /** Sidechain slot of the site key. Supply it with `siteOrigin`. */
+  siteSlot?: number;
   withdrawal?: UtxoWithdrawal;
 }
 
@@ -245,6 +250,82 @@ export function signMessage(
   return wasm.signMessage(view, walletSeed, change, index, message);
 }
 
+/** BIP322 "simple" signature, with the "smp" prefix, by the L1 address at `change`/`index`. */
+export function signMessageBip322(
+  view: Uint8Array,
+  walletSeed: Uint8Array,
+  change: boolean,
+  index: number,
+  message: string,
+): string {
+  return wasm.signMessageBip322(view, walletSeed, change, index, message);
+}
+
+/** The 32-byte x-only SLIP-13 site key of `origin`. */
+export function connectSiteKey(walletSeed: Uint8Array, origin: string): Uint8Array {
+  return wasm.connectSiteKey(walletSeed, origin);
+}
+
+/** The L1 account xpub, with its key origin, of the site at `origin`. Throws if `walletSeed` is not the seed of `view`. */
+export function connectSiteAccount(view: Uint8Array, walletSeed: Uint8Array, origin: string): string {
+  return wasm.connectSiteAccount(view, walletSeed, origin);
+}
+
+/** L1 payment addresses of the site at `origin`. `account` is its `connectSiteAccount` string. */
+export function connectL1Addresses(
+  view: Uint8Array,
+  origin: string,
+  account: string,
+  start: number,
+  count: number,
+): L1Address[] {
+  return wasm.connectL1Addresses(view, origin, account, start, count);
+}
+
+/**
+ * 20-byte addresses `start` to `start + count - 1` of the site at `origin` on `chain`, a sidechain at `slot`. Each
+ * position is the `addressIndex` or the `keyIndex` of its coins.
+ */
+export function connectSidechainAddresses(
+  walletSeed: Uint8Array,
+  origin: string,
+  start: number,
+  count: number,
+  slot: number,
+  chain: 'thunder' | 'bitnames' | 'truthcoin',
+): Uint8Array[] {
+  // WASM converts a missing or fractional number to a valid u32.
+  if (!Number.isInteger(slot) || slot < 0 || slot > 255) throw new RangeError(`sidechain slot ${slot} is not from 0 to 255`);
+  return wasm.connectSidechainAddresses(walletSeed, origin, start, count, slot, chain);
+}
+
+/** `connectSidechainAddresses` on Thunder. */
+export function connectThunderAddresses(
+  walletSeed: Uint8Array,
+  origin: string,
+  start: number,
+  count: number,
+  slot: number,
+): Uint8Array[] {
+  return connectSidechainAddresses(walletSeed, origin, start, count, slot, 'thunder');
+}
+
+/** BIP322 "simple" signature, with the "smp" prefix, by L1 payment address `index` of the site at `origin`. */
+export function signSiteMessageBip322(
+  view: Uint8Array,
+  walletSeed: Uint8Array,
+  origin: string,
+  index: number,
+  message: string,
+): string {
+  return wasm.signSiteMessageBip322(view, walletSeed, origin, index, message);
+}
+
+/** The 64-byte BIP340 signature of sign-in `text` by the site key of `origin`. */
+export function connectSignIn(walletSeed: Uint8Array, origin: string, text: string): Uint8Array {
+  return wasm.connectSignIn(walletSeed, origin, text);
+}
+
 /** Signed transfer, as the JSON bytes of the `submit_transaction` argument. */
 export function thunderTransfer(
   walletSeed: Uint8Array,
@@ -292,6 +373,10 @@ export interface TruthcoinUtxo {
   valueSats: bigint;
   /** Truthcoin key index of `address`. */
   keyIndex: number;
+  /** Set for a coin at address `keyIndex` of `connectSidechainAddresses`. */
+  siteOrigin?: string;
+  /** Sidechain slot of the site key. A coin with `siteOrigin` must have it. */
+  siteSlot?: number;
   withdrawal?: UtxoWithdrawal;
   /** The input of a signed reveal. A buy spends it only when no other coin can pay. */
   held?: boolean;
@@ -400,6 +485,17 @@ export function truthcoinTransfer(
   changeAddress: Uint8Array,
 ): Uint8Array {
   return withFunds(() => wasm.truthcoinTransfer(walletSeed, utxos, recipients, feeRate, changeAddress));
+}
+
+/** Miner fee of the `truthcoinTransfer` of `amountSats` to `address` with the same `coins`, `feeRate` and `change`. */
+export function truthcoinTransferFee(
+  coins: TruthcoinUtxo[],
+  address: Uint8Array,
+  amountSats: bigint,
+  feeRate: bigint,
+  change: Uint8Array,
+): bigint {
+  return withFunds(() => wasm.truthcoinTransferFee(coins, address, amountSats, feeRate, change));
 }
 
 /** Signed withdrawal to an L1 address on `network`. */
@@ -690,6 +786,10 @@ export interface BitNamesUtxo {
   valueSats: bigint;
   /** Transaction key index of `address`. */
   keyIndex: number;
+  /** Set for a coin at address `keyIndex` of `connectSidechainAddresses`. */
+  siteOrigin?: string;
+  /** Sidechain slot of the site key. A coin with `siteOrigin` must have it. */
+  siteSlot?: number;
 }
 
 /** A BitNames output of the wallet that holds a name. */
@@ -847,7 +947,7 @@ export function bitnamesSigningKeys(walletSeed: Uint8Array, keyIndexes: number[]
   return wasm.bitnamesSigningKeys(walletSeed, keyIndexes);
 }
 
-/** `bitnamesTransfer` signed with `signingKeys`, with no seed. */
+/** `bitnamesTransfer` signed with `signingKeys`, with no seed. Throws for a coin with `siteOrigin`. */
 export function bitnamesTransferWithKeys(
   signingKeys: BitNamesSigningKey[],
   utxos: BitNamesUtxo[],

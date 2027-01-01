@@ -10,22 +10,27 @@ use thunder_types::{
     transaction::OutPoint,
 };
 
-use crate::{Error, keys::Seed, network::Network};
+use crate::{Error, connect, keys::Seed, network::Network};
 
 /// Key index of position 0 in `WalletView.thunder_addresses`. The node wallet starts at 1.
 const FIRST_KEY_INDEX: u32 = 1;
 
-fn signing_key(seed: &Seed, position: u32) -> Result<SigningKey, Error> {
+fn signing_key(root: &[u8], position: u32) -> Result<SigningKey, Error> {
     let index = position
         .checked_add(FIRST_KEY_INDEX)
         .ok_or(Error::ThunderAddressIndex(position))?;
-    Ok(bip32::derive_signing_key(seed.as_slice(), index)?)
+    Ok(bip32::derive_signing_key(root, index)?)
+}
+
+/// Thunder address at `position` of the keys of `root`.
+pub fn root_address(root: &[u8], position: u32) -> Result<Address, Error> {
+    let verifying_key = VerifyingKey::from(&signing_key(root, position)?);
+    Ok(authorization::get_address(verifying_key))
 }
 
 /// Thunder address at `position` of `WalletView.thunder_addresses`.
 pub fn address(seed: &Seed, position: u32) -> Result<Address, Error> {
-    let verifying_key = VerifyingKey::from(&signing_key(seed, position)?);
-    Ok(authorization::get_address(verifying_key))
+    root_address(seed.as_slice(), position)
 }
 
 pub fn parse_address_bytes(bytes: &[u8]) -> Result<Address, Error> {
@@ -108,8 +113,13 @@ pub struct Utxo {
     pub address: Vec<u8>,
     /// With `withdrawal`, the payout and the mainchain fee, as `web.v1.Utxo.value_sats`
     pub value_sats: u64,
-    /// Position of `address` in `WalletView.thunder_addresses`
+    /// Position of `address` in `WalletView.thunder_addresses`, or in the site addresses of `site_origin`
     pub address_index: u32,
+    #[serde(default)]
+    pub site_origin: Option<String>,
+    /// Sidechain slot of the site key
+    #[serde(default)]
+    pub site_slot: Option<u32>,
     #[serde(default)]
     pub withdrawal: Option<UtxoWithdrawal>,
 }
@@ -163,7 +173,13 @@ fn sign(
     let mut signing_keys = Vec::with_capacity(utxos.len());
     for (input, utxo) in utxos.iter().enumerate() {
         let address = parse_address_bytes(&utxo.address)?;
-        let key = signing_key(seed, utxo.address_index)?;
+        let key = match &utxo.site_origin {
+            None => signing_key(seed.as_slice(), utxo.address_index)?,
+            Some(origin) => {
+                let root = connect::site_coin_root(seed, origin, utxo.site_slot, input)?;
+                signing_key(root.as_slice(), utxo.address_index)?
+            }
+        };
         if authorization::get_address(VerifyingKey::from(&key)) != address {
             return Err(Error::ThunderAddressMismatch { input });
         }

@@ -27,14 +27,23 @@ use truthcoin_dc_types::{
     tx_pow::{TxPowConfig, serialize_trade_for_pow},
 };
 
-use crate::{Error, keys::Seed, network::Network};
+use crate::{Error, connect, keys::Seed, network::Network};
+
+fn root_key(root: &[u8], key_index: u32) -> Result<SigningKey, Error> {
+    Ok(bip32::derive_signing_key(root, key_index)?)
+}
 
 fn signing_key(seed: &Seed, key_index: u32) -> Result<SigningKey, Error> {
-    Ok(bip32::derive_signing_key(seed.as_slice(), key_index)?)
+    root_key(seed.as_slice(), key_index)
 }
 
 fn key_address(key: &SigningKey) -> Address {
     authorization::get_address(&VerifyingKey::from(key))
+}
+
+/// Truthcoin address of key `key_index` of `root`.
+pub fn root_address(root: &[u8], key_index: u32) -> Result<Address, Error> {
+    Ok(key_address(&root_key(root, key_index)?))
 }
 
 /// Truthcoin address of the node wallet key at `key_index`. Index 0 is the voter address.
@@ -141,6 +150,12 @@ pub struct Utxo {
     pub value_sats: u64,
     /// Node wallet key index of `address`
     pub key_index: u32,
+    /// Set for a coin at key `key_index` of a site
+    #[serde(default)]
+    pub site_origin: Option<String>,
+    /// Sidechain slot of the site key
+    #[serde(default)]
+    pub site_slot: Option<u32>,
     #[serde(default)]
     pub withdrawal: Option<UtxoWithdrawal>,
     /// The input of a signed reveal. A buy spends it only when no other coin can pay.
@@ -149,6 +164,16 @@ pub struct Utxo {
 }
 
 impl Utxo {
+    fn pointed(&self) -> Result<PointedOutput, Error> {
+        Ok(PointedOutput {
+            outpoint: self.outpoint.to_outpoint()?,
+            output: Output {
+                address: parse_address_bytes(&self.address)?,
+                content: self.content()?,
+            },
+        })
+    }
+
     fn content(&self) -> Result<OutputContent, Error> {
         Ok(match &self.withdrawal {
             None => OutputContent::Value(bitcoin::Amount::from_sat(self.value_sats)),
@@ -247,18 +272,17 @@ fn inputs(seed: &Seed, utxos: &[Utxo]) -> Result<Vec<Input>, Error> {
         .iter()
         .enumerate()
         .map(|(input, utxo)| {
-            let address = parse_address_bytes(&utxo.address)?;
-            let key = signing_key(seed, utxo.key_index)?;
-            if key_address(&key) != address {
+            let pointed = utxo.pointed()?;
+            let key = match &utxo.site_origin {
+                None => signing_key(seed, utxo.key_index)?,
+                Some(origin) => {
+                    let root = connect::site_coin_root(seed, origin, utxo.site_slot, input)?;
+                    root_key(root.as_slice(), utxo.key_index)?
+                }
+            };
+            if key_address(&key) != pointed.output.address {
                 return Err(Error::TruthcoinAddressMismatch { input });
             }
-            let pointed = PointedOutput {
-                outpoint: utxo.outpoint.to_outpoint()?,
-                output: Output {
-                    address,
-                    content: utxo.content()?,
-                },
-            };
             Ok(Input { pointed, key })
         })
         .collect()
@@ -284,17 +308,15 @@ fn unfunded_tx(inputs: &[Input], outputs: Vec<Output>, data: Option<TxData>) -> 
     }
 }
 
-/// A transaction that `build` makes from the first inputs of `utxos` that pay `cost` and the
+/// A transaction that `build` makes from the first of `inputs` that pay `cost` and the
 /// miner fee, as the node wallet funds one
 fn fund<T>(
-    seed: &Seed,
-    utxos: &[Utxo],
+    inputs: Vec<Input>,
     cost: u64,
     change: Change,
     fee: Fee,
     build: impl Fn(&[Input]) -> Result<(Transaction, T), Error>,
 ) -> Result<(Transaction, Vec<Input>, T), Error> {
-    let inputs = inputs(seed, utxos)?;
     let dust = fee.dust()?;
     let mut needed_sats = cost;
     for count in 1..=inputs.len() {
@@ -392,7 +414,7 @@ fn funded(
     actor: Option<Actor>,
     build: impl Fn(&[Input]) -> Result<Transaction, Error>,
 ) -> Result<AuthorizedTransaction, Error> {
-    let (tx, inputs, ()) = fund(seed, utxos, cost, change, fee, |inputs| {
+    let (tx, inputs, ()) = fund(inputs(seed, utxos)?, cost, change, fee, |inputs| {
         Ok((build(inputs)?, ()))
     })?;
     sign(seed, tx, &inputs, actor)
@@ -431,6 +453,42 @@ pub fn transfer(
         None,
         |inputs| Ok(unfunded_tx(inputs, outputs.clone(), None)),
     )
+}
+
+/// The miner fee of [`transfer`] to one recipient, with no seed.
+pub fn transfer_fee(
+    utxos: &[Utxo],
+    recipient: Recipient,
+    fee_rate: u64,
+    change_address: &[u8],
+) -> Result<u64, Error> {
+    // The fee depends on sizes, so this key signs nothing.
+    let key = root_key(&[7; 32], 0)?;
+    let inputs = utxos
+        .iter()
+        .map(|utxo| {
+            Ok(Input {
+                pointed: utxo.pointed()?,
+                key: key.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let cost = recipient.value_sats;
+    let outputs = value_outputs(&[recipient])?;
+    let (tx, inputs, ()) = fund(
+        inputs,
+        cost,
+        Change::To(parse_address_bytes(change_address)?),
+        Fee::rate(fee_rate)?,
+        |inputs| Ok((unfunded_tx(inputs, outputs.clone(), None), ())),
+    )?;
+    let in_sats = sum_sats(
+        inputs
+            .iter()
+            .map(|input| input.pointed.output.get_value().to_sat()),
+    )?;
+    let out_sats = sum_sats(tx.outputs.iter().map(|output| output.get_value().to_sat()))?;
+    in_sats.checked_sub(out_sats).ok_or(Error::AmountOverflow)
 }
 
 #[derive(Debug, Deserialize)]
@@ -732,6 +790,8 @@ pub fn buy(
             address: trader.0.to_vec(),
             value_sats: input_sats,
             key_index: trader_key_index,
+            site_origin: None,
+            site_slot: None,
             withdrawal: None,
             held: false,
         };
@@ -773,6 +833,8 @@ pub fn buy_fees(utxos: &[Utxo], trade: &Trade, fee_rate: u64) -> Result<BuyFees,
         .map(|utxo| {
             Ok(Utxo {
                 address: address(&seed, utxo.key_index)?.0.to_vec(),
+                site_origin: None,
+                site_slot: None,
                 ..utxo.clone()
             })
         })
@@ -1187,8 +1249,7 @@ pub fn create_market(
         None => (None, None, None),
     };
     let (tx, inputs, market_id) = fund(
-        seed,
-        utxos,
+        inputs(seed, utxos)?,
         cost,
         Change::To(parse_address_bytes(&create.change_address)?),
         Fee::rate(create.fee_rate)?,

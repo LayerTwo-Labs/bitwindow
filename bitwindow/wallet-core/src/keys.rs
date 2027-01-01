@@ -136,6 +136,35 @@ impl Account {
         Ok(Self { network, key })
     }
 
+    /// The site account of this wallet at `path`, from its `[fingerprint/path]xpub`.
+    pub fn site(&self, site_xpub: &str, path: &DerivationPath) -> Result<Self, Error> {
+        let key = DescriptorPublicKey::from_str(site_xpub).map_err(Error::AccountXpub)?;
+        let DescriptorPublicKey::XPub(key) = key else {
+            return Err(Error::AccountKey);
+        };
+        if !key.derivation_path.is_empty() || key.wildcard != Wildcard::None {
+            return Err(Error::AccountKey);
+        }
+        if key.xkey.network != self.key.xkey.network {
+            return Err(Error::AccountKeyNetwork);
+        }
+        let Some((fingerprint, key_path)) = &key.origin else {
+            return Err(Error::SiteAccountPath);
+        };
+        if key_path != path {
+            return Err(Error::SiteAccountPath);
+        }
+        if let Some((wallet_fingerprint, _)) = &self.key.origin
+            && fingerprint != wallet_fingerprint
+        {
+            return Err(Error::SiteAccountWallet);
+        }
+        Ok(Self {
+            network: self.network,
+            key,
+        })
+    }
+
     pub fn from_view_bytes(view: &[u8]) -> Result<Self, Error> {
         Self::from_view(&WalletView::decode(view)?)
     }
@@ -145,7 +174,15 @@ impl Account {
         master: &Master,
         network: Network,
     ) -> Result<Self, Error> {
-        let path = account_path(network);
+        Self::from_master_path(secp, master, network, account_path(network))
+    }
+
+    pub fn from_master_path(
+        secp: &Secp256k1<All>,
+        master: &Master,
+        network: Network,
+        path: DerivationPath,
+    ) -> Result<Self, Error> {
         let account = master.derive(secp, &path)?;
         Ok(Self {
             network,
@@ -161,7 +198,14 @@ impl Account {
         })
     }
 
-    /// `[fingerprint/84'/coin'/0']xpub`, the form `WalletView.l1_account_xpub` holds.
+    /// True if `master` holds the keys of this account.
+    pub fn matches_master(&self, secp: &Secp256k1<All>, master: &Master) -> Result<bool, Error> {
+        let own = Self::from_master(secp, master, self.network)?;
+        Ok(own.key.xkey.public_key == self.key.xkey.public_key
+            && own.key.xkey.chain_code == self.key.xkey.chain_code)
+    }
+
+    /// `[fingerprint/path]xpub`, the form `WalletView.l1_account_xpub` holds.
     pub fn xpub_with_origin(&self) -> String {
         DescriptorPublicKey::XPub(self.key.clone()).to_string()
     }
