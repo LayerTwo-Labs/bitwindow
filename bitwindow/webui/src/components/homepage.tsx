@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEv
 import { ActivityCard, PendingCard, useL1Activity } from '@/components/activity-card';
 import { AllChainsCard } from '@/components/all-chains';
 import { BlockExplorer } from '@/components/block-explorer';
+import { BuyAction } from '@/components/buy';
 import { CoinNewsSection } from '@/components/coin-news';
 import { DeniabilityCard } from '@/components/deniability';
 import { DrivechainActivitySection, DrivechainEventReceipt } from '@/components/drivechain-events';
@@ -511,7 +512,7 @@ function WidgetSizePanel({
 }
 
 /** The top of Home: the balance, the round actions and the total of every chain. */
-function HomeHero() {
+export function HomeHero() {
   const router = useRouter();
   const panels = useHomePanels();
   const network = useNetwork();
@@ -543,6 +544,7 @@ function HomeHero() {
         <ActionRow>
           <Action icon="arrowUp" label="Send" onClick={() => router.push('/send')} />
           <Action icon="arrowDown" label="Receive" onClick={() => router.push('/receive')} />
+          {network.id === 'ecash' && <BuyAction />}
           {sidechains && <Action
               icon="arrowRightLeft"
               label="Peg"
