@@ -1,7 +1,7 @@
 import { createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render as renderUi, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MoveReceipt, MoveRow, MovesPanel } from '@/components/sidechain-activity';
 import type { ActivityItem } from '@/lib/activity';
 import { RpcProvider } from '@/lib/rpc';
@@ -16,8 +16,13 @@ vi.mock('@/components/transaction-dialog', () => ({
   TransactionDialog: ({ txid }: { txid: string }) => <div role="dialog">{`Transaction ${txid}`}</div>,
 }));
 
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 28));
+});
+
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
