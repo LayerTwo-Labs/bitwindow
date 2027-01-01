@@ -3,6 +3,7 @@ syntax = "proto3";
 package web.v1;
 
 import "google/protobuf/timestamp.proto";
+import "web/v1/user_data.proto";
 
 // The plaintexts of a wallet row. Only the browser sees them.
 
@@ -35,6 +36,9 @@ message WalletView {
   // BitNames message decrypt keys, 32 bytes each. Position i is the key of
   // transaction key i. They cannot spend.
   repeated bytes bitnames_message_keys = 11;
+  // Payment accounts that the seed restore found on chain. The origin of each
+  // one is its account URN. No site can get them.
+  repeated ConnectSite recovered_sites = 12;
 }
 
 // Encrypted with the seed key into Wallet.seed_ciphertext.

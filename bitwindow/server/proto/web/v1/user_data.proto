@@ -27,6 +27,7 @@ message UserDataItem {
     TruthcoinBallot truthcoin_ballot = 13;
     BitNameClaim bitname_claim = 14;
     BitNamesMessage bitnames_message = 15;
+    ConnectSite connect_site = 16;
   }
 }
 
@@ -255,4 +256,27 @@ message BitNamesMessage {
   string text = 3;
   uint64 amount_sats = 4;
   google.protobuf.Timestamp sent_at = 5;
+}
+
+// Public data of one payment account of a BitWindow Connect site. The rows of
+// an account add up: the l1_account of any row, the highest counts and the
+// longest address list of each sidechain and slot hold.
+message ConnectSite {
+  // The site origin, such as "https://example.com".
+  string origin = 1;
+  // The payment account of the site, 0 to 255.
+  uint32 account_number = 2;
+  // Account xpub of the payment account, with its key origin. Empty in a claim
+  // that does not hold yet.
+  string l1_account = 3;
+  // The site holds the L1 addresses of l1_account below this index.
+  uint32 l1_count = 4;
+  // "thunder", "bitnames" or "truthcoin". Empty when the row is for L1 only.
+  string sidechain = 5;
+  // Slot of sidechain, 0 to 255. Unset when the row is for L1 only.
+  optional uint32 sidechain_slot = 6;
+  // 20-byte addresses of the payment account on sidechain, from position 0.
+  repeated bytes sidechain_addresses = 7;
+  // The site holds the sidechain_addresses below this position.
+  uint32 sidechain_count = 8;
 }
