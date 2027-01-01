@@ -88,6 +88,8 @@ pub enum Error {
     AmountOverflow,
     #[error("failed to derive a key")]
     Bip32(#[from] bitcoin::bip32::Error),
+    #[error("failed to compute the BIP322 sighash")]
+    Bip322Sighash,
     #[error("invalid mnemonic")]
     Bip39(#[from] bip39::Error),
     #[error("text does not fit in a QR code")]
@@ -124,6 +126,8 @@ pub enum Error {
     },
     #[error("input {input} has a key path that is not m/84'/coin'/0'/change/index")]
     InputKeyPath { input: usize },
+    #[error("input {input} has a key path that is not a payment address of its site")]
+    InputSitePath { input: usize },
     #[error("input {input} is not signed by this wallet")]
     InputKeyMismatch { input: usize },
     #[error("input {input} has no witness UTXO")]
@@ -152,6 +156,20 @@ pub enum Error {
     RawTx(#[from] bitcoin::consensus::encode::Error),
     #[error("invalid script")]
     Script(#[from] bitcoin::script::PushBytesError),
+    #[error("sidechain slot {0} is not from 0 to 255")]
+    SidechainSlot(u32),
+    #[error("site account key path does not match the site")]
+    SiteAccountPath,
+    #[error("site account is for another wallet")]
+    SiteAccountWallet,
+    #[error("BitNames input {input} pays a site, and only the seed can sign for it")]
+    BitNamesSiteKey { input: usize },
+    #[error("site payments do not support the chain {0:?}")]
+    SiteChain(String),
+    #[error("input {input} pays a site but has no sidechain slot")]
+    SiteSlotMissing { input: usize },
+    #[error("site input at index {index} is a change coin")]
+    SiteChange { index: u32 },
     #[error("seed does not match the wallet view")]
     SeedMismatch,
     #[error("invalid JavaScript value")]

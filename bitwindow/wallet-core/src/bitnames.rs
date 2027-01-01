@@ -19,24 +19,36 @@ use plain_bitnames_types::{
 use serde::Deserialize;
 
 use crate::{
-    Error,
+    Error, connect,
     keys::Seed,
     network::Network,
     thunder::{OutPointRef, ThunderOutPoint, hash32},
 };
 
+fn root_key(root: &[u8], key_index: u32) -> Result<SigningKey, Error> {
+    Ok(bip32::derive_signing_key(root, key_index)?)
+}
+
 fn signing_key(seed: &Seed, key_index: u32) -> Result<SigningKey, Error> {
-    Ok(bip32::derive_signing_key(seed.as_slice(), key_index)?)
+    root_key(seed.as_slice(), key_index)
 }
 
 /// Gives the BitNames transaction signing key of a key index.
 pub trait KeySource {
     fn signing_key(&self, key_index: u32) -> Result<SigningKey, Error>;
+
+    /// The key of site coin `input`, which pays the site at `origin`.
+    fn site_key(&self, origin: &str, utxo: &Utxo, input: usize) -> Result<SigningKey, Error>;
 }
 
 impl KeySource for Seed {
     fn signing_key(&self, key_index: u32) -> Result<SigningKey, Error> {
         signing_key(self, key_index)
+    }
+
+    fn site_key(&self, origin: &str, utxo: &Utxo, input: usize) -> Result<SigningKey, Error> {
+        let root = connect::site_coin_root(self, origin, utxo.site_slot, input)?;
+        root_key(root.as_slice(), utxo.key_index)
     }
 }
 
@@ -62,6 +74,10 @@ impl KeySource for SigningKeys {
             .ok_or(Error::BitNamesMissingKey(key_index))?;
         SigningKey::deserialize(&k.key).map_err(|_| Error::BitNamesMissingKey(key_index))
     }
+
+    fn site_key(&self, _: &str, _: &Utxo, input: usize) -> Result<SigningKey, Error> {
+        Err(Error::BitNamesSiteKey { input })
+    }
 }
 
 /// The 32-byte signing keys of `key_indexes`.
@@ -74,6 +90,11 @@ pub fn signing_keys(seed: &Seed, key_indexes: &[u32]) -> Result<Vec<(u32, Vec<u8
 
 fn key_address(key: &SigningKey) -> Address {
     authorization::get_address(VerifyingKey::from(key))
+}
+
+/// BitNames address of key `key_index` of `root`.
+pub fn root_address(root: &[u8], key_index: u32) -> Result<Address, Error> {
+    Ok(key_address(&root_key(root, key_index)?))
 }
 
 /// BitNames address of transaction key `key_index`.
@@ -172,6 +193,12 @@ pub struct Utxo {
     pub address: Vec<u8>,
     pub value_sats: u64,
     pub key_index: u32,
+    /// Set for a coin at key `key_index` of a site
+    #[serde(default)]
+    pub site_origin: Option<String>,
+    /// Sidechain slot of the site key
+    #[serde(default)]
+    pub site_slot: Option<u32>,
 }
 
 /// An output of the wallet that holds a name.
@@ -214,14 +241,12 @@ struct Input {
 }
 
 fn input(
-    keys: &impl KeySource,
+    key: SigningKey,
     index: usize,
     outpoint: &ThunderOutPoint,
     address: &[u8],
-    key_index: u32,
 ) -> Result<Input, Error> {
     let address = parse_address_bytes(address)?;
-    let key = keys.signing_key(key_index)?;
     if key_address(&key) != address {
         return Err(Error::BitNamesAddressMismatch { input: index });
     }
@@ -239,7 +264,13 @@ fn value_inputs(keys: &impl KeySource, utxos: &[Utxo]) -> Result<(Vec<Input>, u6
     let inputs = utxos
         .iter()
         .enumerate()
-        .map(|(i, u)| input(keys, i, &u.outpoint, &u.address, u.key_index))
+        .map(|(i, u)| {
+            let key = match &u.site_origin {
+                None => keys.signing_key(u.key_index)?,
+                Some(origin) => keys.site_key(origin, u, i)?,
+            };
+            input(key, i, &u.outpoint, &u.address)
+        })
         .collect::<Result<Vec<_>, Error>>()?;
     let total = sum_sats(utxos.iter().map(|u| u.value_sats))?;
     Ok((inputs, total))
@@ -492,11 +523,10 @@ pub fn update(
     change_address: &[u8],
 ) -> Result<AuthorizedTransaction, Error> {
     let name = input(
-        seed,
+        signing_key(seed, name_utxo.key_index)?,
         0,
         &name_utxo.outpoint,
         &name_utxo.address,
-        name_utxo.key_index,
     )?;
     let owner = name.address;
     let (values, available) = value_inputs(seed, utxos)?;

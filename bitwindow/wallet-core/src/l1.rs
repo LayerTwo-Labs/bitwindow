@@ -11,16 +11,17 @@ use bitcoin::{
     bip32::{ChildNumber, DerivationPath},
     consensus::{deserialize, serialize},
     ecdsa,
+    psbt::raw::ProprietaryKey,
     script::PushBytesBuf,
     secp256k1::{Message, Secp256k1},
     sighash::SighashCache,
     transaction::Version,
 };
-use miniscript::psbt::PsbtExt as _;
+use miniscript::{DefiniteDescriptorKey, Descriptor, psbt::PsbtExt as _};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Error,
+    Error, connect,
     keys::{Account, Master, Seed, account_path},
     network::Network,
 };
@@ -32,6 +33,17 @@ const P2WPKH_DUST_SATS: u64 = 294;
 const WITNESS_COUNT_WEIGHT: u64 = 1;
 /// Largest OP_RETURN data that Bitcoin Core 30 relays by default (`-datacarriersize`).
 const MAX_OP_RETURN_LEN: usize = 100_000;
+const SITE_KEY_PREFIX: &[u8] = b"BitWindow";
+const SITE_ORIGIN_SUBTYPE: u8 = 0;
+
+/// The PSBT input field that holds the origin of a site coin.
+pub fn site_origin_key() -> ProprietaryKey {
+    ProprietaryKey {
+        prefix: SITE_KEY_PREFIX.to_vec(),
+        subtype: SITE_ORIGIN_SUBTYPE,
+        key: Vec::new(),
+    }
+}
 
 /// The miner fee of an L1 send.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -40,6 +52,14 @@ pub enum Fee {
     RateSatVb(f64),
     /// The exact fee. Change below dust adds to it.
     Sats(u64),
+}
+
+/// The site that a coin pays.
+#[derive(Debug, Deserialize)]
+pub struct Site {
+    pub origin: String,
+    /// `[fingerprint/path]xpub` of the site account
+    pub account: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -52,6 +72,21 @@ pub struct Utxo {
     pub value_sats: u64,
     pub change: bool,
     pub index: u32,
+    /// Set for a coin at payment address `index` of a site
+    #[serde(default)]
+    pub site: Option<Site>,
+}
+
+impl Utxo {
+    fn descriptor(&self, account: &Account) -> Result<Descriptor<DefiniteDescriptorKey>, Error> {
+        let Some(site) = &self.site else {
+            return account.descriptor(self.change, self.index);
+        };
+        if self.change {
+            return Err(Error::SiteChange { index: self.index });
+        }
+        connect::site_account(account, &site.origin, &site.account)?.descriptor(false, self.index)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -213,7 +248,7 @@ pub fn build(
     };
     let input_descriptors = utxos
         .iter()
-        .map(|utxo| account.descriptor(utxo.change, utxo.index))
+        .map(|utxo| utxo.descriptor(account))
         .collect::<Result<Vec<_>, _>>()?;
     let candidates = utxos
         .iter()
@@ -313,6 +348,11 @@ pub fn build(
         });
         psbt.update_input_with_descriptor(psbt_index, &input_descriptors[i])
             .map_err(|_| Error::PsbtUpdate)?;
+        if let Some(site) = &utxos[i].site {
+            psbt.inputs[psbt_index]
+                .proprietary
+                .insert(site_origin_key(), site.origin.clone().into_bytes());
+        }
     }
     if let Some(vout) = change_vout {
         psbt.update_output_with_descriptor(vout, &change_descriptor)
@@ -450,6 +490,22 @@ fn check_input_path(path: &DerivationPath, input: usize) -> Result<(), Error> {
     }
 }
 
+/// Check that `path` is a payment address path of the site at `origin`.
+fn check_site_path(path: &DerivationPath, origin: &[u8], input: usize) -> Result<(), Error> {
+    let origin = std::str::from_utf8(origin).map_err(|_| Error::InputSitePath { input })?;
+    let ok = match path[..] {
+        [.., ChildNumber::Normal { index }] => {
+            *path == connect::site_l1_address_path(origin, index)?
+        }
+        _ => false,
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::InputSitePath { input })
+    }
+}
+
 /// Sign every input of `psbt` with keys from `seed`. Each input must match an
 /// output of its raw previous transaction in `prev_txs`.
 pub fn sign(psbt: &[u8], seed: &Seed, prev_txs: &[Vec<u8>]) -> Result<Vec<u8>, Error> {
@@ -502,7 +558,10 @@ pub fn sign(psbt: &[u8], seed: &Seed, prev_txs: &[Vec<u8>]) -> Result<Vec<u8>, E
         if *key_fingerprint != fingerprint {
             return Err(Error::InputKeyMismatch { input });
         }
-        check_input_path(path, input)?;
+        match psbt_input.proprietary.get(&site_origin_key()) {
+            None => check_input_path(path, input)?,
+            Some(origin) => check_site_path(path, origin, input)?,
+        }
         let key = master.derive(&secp, path)?;
         let public_key = bitcoin::PublicKey::new(key.0.private_key.public_key(&secp));
         if public_key.inner != *pubkey {

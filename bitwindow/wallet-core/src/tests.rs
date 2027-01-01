@@ -12,7 +12,7 @@ use thunder_types::{
 };
 
 use crate::{
-    Error, bitnames, coinnews, coinshift,
+    Error, bitnames, coinnews, coinshift, connect,
     deposit::{self, Ctip, MAX_DESTINATION_LEN, Treasury, TreasuryOpcode},
     keys::{self, Account},
     l1, message,
@@ -373,6 +373,7 @@ fn utxos(funding: &Transaction) -> Vec<l1::Utxo> {
             value_sats: out.value.to_sat(),
             change: false,
             index,
+            site: None,
         })
         .collect()
 }
@@ -829,6 +830,8 @@ fn thunder_utxo(address_index: u32, vout: u32, value_sats: u64) -> thunder::Utxo
         address: thunder::address(&seed(), address_index).unwrap().0.to_vec(),
         value_sats,
         address_index,
+        site_origin: None,
+        site_slot: None,
         withdrawal: None,
     }
 }
@@ -1007,6 +1010,8 @@ fn truthcoin_utxo(key_index: u32, vout: u32, value_sats: u64) -> truthcoin::Utxo
         address: truthcoin::address(&seed(), key_index).unwrap().0.to_vec(),
         value_sats,
         key_index,
+        site_origin: None,
+        site_slot: None,
         withdrawal: None,
         held: false,
     }
@@ -2193,6 +2198,8 @@ fn bitnames_utxo(key_index: u32, vout: u32, value_sats: u64) -> bitnames::Utxo {
         address: bitnames::address(&seed(), key_index).unwrap().0.to_vec(),
         value_sats,
         key_index,
+        site_origin: None,
+        site_slot: None,
     }
 }
 
@@ -2577,5 +2584,881 @@ fn bitnames_signs_with_keys_and_no_seed() -> anyhow::Result<()> {
     let auth = bitnames::sign_message(&keys, 3, "hi")?;
     anyhow::ensure!(bitnames::verify_message(&auth, "hi")? == bitnames::address(&seed(), 3)?);
     anyhow::ensure!(bitnames::sign_message(&keys, 4, "hi").is_err());
+    Ok(())
+}
+
+const SLIP13_MNEMONIC: &str =
+    "alcohol woman abuse must during monitor noble actual mixed trade anger aisle";
+
+/// Vectors from SLIP-13 and the Trezor `sign_identity` test.
+#[test]
+fn site_key_matches_slip13() -> anyhow::Result<()> {
+    let cases = [
+        (
+            "https://satoshi@bitcoin.org/login",
+            0,
+            [2147483661, 2637750992, 2845082444, 3761103859, 4005495825],
+            "023a472219ad3327b07c18273717bb3a40b39b743756bf287fbd5fa9d263237f45",
+        ),
+        (
+            "ftp://satoshi@bitcoin.org:2323/pub",
+            3,
+            [2147483661, 3098912377, 2734671409, 3632509519, 3125730426],
+            "0266cf12d2ba381c5fd797da0d64f59c07a6f1b034ad276cca6bf2729e92b20d9c",
+        ),
+    ];
+    let seed = keys::seed_from_mnemonic(SLIP13_MNEMONIC, "")?;
+    let secp = bitcoin::secp256k1::Secp256k1::new();
+    for (uri, index, path, public_key) in cases {
+        let got = connect::site_key_path(uri, index);
+        let numbers: Vec<u32> = got.into_iter().map(|c| u32::from(*c)).collect();
+        anyhow::ensure!(numbers == path, "{uri}: {got}");
+        let key = keys::Master::new(&seed)?.derive(&secp, &got)?;
+        let public = key.0.private_key.public_key(&secp).to_string();
+        anyhow::ensure!(public == public_key, "{uri}: {public}");
+    }
+    let key = connect::site_identity_key(&seed, "https://satoshi@bitcoin.org/login")?;
+    anyhow::ensure!(
+        hex_bytes("3a472219ad3327b07c18273717bb3a40b39b743756bf287fbd5fa9d263237f45") == key
+    );
+    Ok(())
+}
+
+#[test]
+fn site_key_is_fixed_per_origin() -> anyhow::Result<()> {
+    let restored = keys::seed_from_mnemonic(MNEMONIC, "")?;
+    let a = connect::site_identity_key(&seed(), "https://sidepot.cash")?;
+    anyhow::ensure!(a == connect::site_identity_key(&restored, "https://sidepot.cash")?);
+    anyhow::ensure!(a != connect::site_identity_key(&seed(), "https://example.com")?);
+    let other = keys::seed_from_mnemonic(MNEMONIC, "passphrase")?;
+    anyhow::ensure!(a != connect::site_identity_key(&other, "https://sidepot.cash")?);
+    Ok(())
+}
+
+#[test]
+fn sign_in_verifies_with_the_site_key() -> anyhow::Result<()> {
+    use bitcoin::secp256k1::{Message, Secp256k1, XOnlyPublicKey, schnorr::Signature};
+    let text = "sidepot.cash wants you to sign in with your BitWindow key:\nabc";
+    let sig = connect::sign_in(&seed(), "https://sidepot.cash", text)?;
+    let key = XOnlyPublicKey::from_slice(&connect::site_identity_key(
+        &seed(),
+        "https://sidepot.cash",
+    )?)?;
+    let secp = Secp256k1::verification_only();
+    let sig = Signature::from_slice(&sig)?;
+    secp.verify_schnorr(
+        &sig,
+        &Message::from_digest(connect::sign_in_hash(text)),
+        &key,
+    )?;
+    anyhow::ensure!(
+        secp.verify_schnorr(
+            &sig,
+            &Message::from_digest(connect::sign_in_hash("other")),
+            &key
+        )
+        .is_err()
+    );
+    let tag = bitcoin::hashes::sha256::Hash::hash(b"BitWindow/connect/sign-in");
+    let mut data = tag.to_byte_array().to_vec();
+    data.extend_from_slice(tag.as_byte_array());
+    data.extend_from_slice(text.as_bytes());
+    anyhow::ensure!(
+        connect::sign_in_hash(text) == bitcoin::hashes::sha256::Hash::hash(&data).to_byte_array()
+    );
+    Ok(())
+}
+
+fn bip322_vector_key() -> anyhow::Result<bitcoin::PrivateKey> {
+    Ok(bitcoin::PrivateKey::from_wif(
+        "L3VFeEujGtevx9w18HD1fhRbCH67Az2dpCymeRE1SoPK6XQtaN2k",
+    )?)
+}
+
+/// `tx_hashes` of the BIP322 basic test vectors.
+#[test]
+fn bip322_hashes_match_vectors() -> anyhow::Result<()> {
+    let address: bitcoin::Address = "bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l"
+        .parse::<bitcoin::Address<_>>()?
+        .assume_checked();
+    let cases = [
+        (
+            "",
+            "c90c269c4f8fcbe6880f72a721ddfbf1914268a794cbb21cfafee13770ae19f1",
+            "c5680aa69bb8d860bf82d4e9cd3504b55dde018de765a91bb566283c545a99a7",
+            "1e9654e951a5ba44c8604c4de6c67fd78a27e81dcadcfe1edf638ba3aaebaed6",
+        ),
+        (
+            "Hello World",
+            "f0eb03b1a75ac6d9847f55c624a99169b5dccba2a31f5b23bea77ba270de0a7a",
+            "b79d196740ad5217771c1098fc4a4b51e0535c32236c71f1ea4d61a2d603352b",
+            "88737ae86f2077145f93cc4b153ae9a1cb8d56afa511988c149c5c8c9d93bddf",
+        ),
+    ];
+    for (message, message_hash, to_spend, to_sign) in cases {
+        anyhow::ensure!(
+            connect::bip322_message_hash(message.as_bytes()) == hex_bytes(message_hash)[..]
+        );
+        let spend = connect::bip322_to_spend(&address.script_pubkey(), message.as_bytes());
+        anyhow::ensure!(spend.compute_txid().to_string() == to_spend);
+        let sign = connect::bip322_to_sign(&spend, Witness::new());
+        anyhow::ensure!(sign.compute_txid().to_string() == to_sign);
+    }
+    Ok(())
+}
+
+/// `simple` P2WPKH cases of the BIP322 basic test vectors: the second signature, with no low-R grinding.
+#[test]
+fn bip322_simple_matches_vectors() -> anyhow::Result<()> {
+    let key = bip322_vector_key()?;
+    let cases = [
+        (
+            "",
+            "smpAkgwRQIhAPkJ1Q4oYS0htvyuSFHLxRQpFAY56b70UvE7Dxazen0ZAiAtZfFz1S6T6I23MWI2lK/pcNTWncuyL8UL+oMdydVgzAEhAsfxIAMZZEKUPYWI4BruhAQjzFT8FSFSajuFwrDL1Yhy",
+        ),
+        (
+            "Hello World",
+            "smpAkgwRQIhAOzyynlqt93lOKJr+wmmxIens//zPzl9tqIOua93wO6MAiBi5n5EyAcPScOjf1lAqIUIQtr3zKNeavYabHyR8eGhowEhAsfxIAMZZEKUPYWI4BruhAQjzFT8FSFSajuFwrDL1Yhy",
+        ),
+    ];
+    for (message, want) in cases {
+        let got = connect::bip322_sign_p2wpkh(&key.inner, message.as_bytes())?;
+        anyhow::ensure!(got == want, "{message:?}: {got}");
+    }
+    Ok(())
+}
+
+fn verify_bip322(signed: &str, address: &bitcoin::Address, message: &str) -> anyhow::Result<()> {
+    use base64::Engine as _;
+    use bitcoin::secp256k1::{PublicKey, Secp256k1, ecdsa::Signature};
+    let raw = base64::engine::general_purpose::STANDARD.decode(
+        signed
+            .strip_prefix("smp")
+            .ok_or_else(|| anyhow::anyhow!("no smp prefix"))?,
+    )?;
+    let witness: Witness = deserialize(&raw)?;
+    anyhow::ensure!(witness.len() == 2);
+    let public = PublicKey::from_slice(&witness[1])?;
+    let compressed = bitcoin::CompressedPublicKey(public);
+    anyhow::ensure!(ScriptBuf::new_p2wpkh(&compressed.wpubkey_hash()) == address.script_pubkey());
+    let sig_bytes = &witness[0];
+    let sig = Signature::from_der(&sig_bytes[..sig_bytes.len() - 1])?;
+    let sighash = connect::bip322_p2wpkh_sighash(&public, message.as_bytes())?;
+    Secp256k1::verification_only().verify_ecdsa(&sighash, &sig, &public)?;
+    Ok(())
+}
+
+#[test]
+fn bip322_sign_uses_the_wallet_address() -> anyhow::Result<()> {
+    let account = account(Network::Signet);
+    let signed = connect::bip322_sign(&account, &seed(), false, 3, "prove it")?;
+    verify_bip322(&signed, &account.address(false, 3)?, "prove it")?;
+    let other_seed = keys::seed_from_mnemonic(MNEMONIC, "passphrase")?;
+    anyhow::ensure!(matches!(
+        connect::bip322_sign(&account, &other_seed, false, 3, "x"),
+        Err(Error::SeedMismatch)
+    ));
+    Ok(())
+}
+
+const PAYMENT: &str = "urn:bitwindow:payment:0";
+const OTHER_PAYMENT: &str = "urn:bitwindow:payment:1";
+const SLOT: u8 = 9;
+
+fn site_account(wallet: &Account, origin: &str) -> Account {
+    connect::site_account_from_seed(wallet, &seed(), origin).unwrap()
+}
+
+fn site_address(chain: &str, origin: &str, index: u32, slot: u8) -> [u8; 20] {
+    connect::sidechain_addresses(&seed(), origin, index, 1, slot.into(), chain).unwrap()[0]
+}
+
+fn site_thunder_address(origin: &str, index: u32) -> thunder_types::Address {
+    thunder_types::Address(site_address("thunder", origin, index, SLOT))
+}
+
+/// One wallet coin, then one coin at payment address 4 of `PAYMENT`.
+fn mixed_coins(wallet: &Account) -> (Transaction, Vec<l1::Utxo>) {
+    mixed_coins_of(wallet, PAYMENT)
+}
+
+fn mixed_coins_of(wallet: &Account, origin: &str) -> (Transaction, Vec<l1::Utxo>) {
+    let site = site_account(wallet, origin);
+    let mut funding = funding_tx(wallet, &[30_000, 50_000]);
+    funding.output[1].script_pubkey = site.address(false, 4).unwrap().script_pubkey();
+    let mut coins = utxos(&funding);
+    coins[1].index = 4;
+    coins[1].site = Some(l1::Site {
+        origin: origin.to_owned(),
+        account: site.xpub_with_origin(),
+    });
+    (funding, coins)
+}
+
+fn send_60k(wallet: &Account, coins: &[l1::Utxo]) -> Result<l1::Built, Error> {
+    l1::build_send(
+        wallet,
+        coins,
+        &[l1::Recipient {
+            address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
+            value_sats: 60_000,
+        }],
+        2.0,
+        5,
+        None,
+    )
+}
+
+#[test]
+fn site_account_round_trips() -> anyhow::Result<()> {
+    for network in [Network::Signet, Network::Regtest, Network::ECash] {
+        let wallet = account(network);
+        let site = site_account(&wallet, PAYMENT);
+        let xpub = site.xpub_with_origin();
+        anyhow::ensure!(
+            xpub.starts_with(&format!(
+                "[73c5da0a/{}]",
+                connect::site_key_path(PAYMENT, 256)
+            )),
+            "{xpub}"
+        );
+        let read = connect::site_account(&wallet, PAYMENT, &xpub)?;
+        anyhow::ensure!(read.address(false, 7)? == site.address(false, 7)?);
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        let path = connect::site_l1_address_path(PAYMENT, 7)?;
+        let key = keys::Master::new(&seed())?.derive(&secp, &path)?;
+        let public = bitcoin::CompressedPublicKey(key.0.private_key.public_key(&secp));
+        anyhow::ensure!(
+            site.address(false, 7)? == bitcoin::Address::p2wpkh(&public, network.bitcoin())
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn site_account_rejects_another_site_or_wallet() -> anyhow::Result<()> {
+    let wallet = account(Network::Signet);
+    let xpub = site_account(&wallet, PAYMENT).xpub_with_origin();
+    anyhow::ensure!(matches!(
+        connect::site_account(&wallet, OTHER_PAYMENT, &xpub),
+        Err(Error::SiteAccountPath)
+    ));
+    anyhow::ensure!(matches!(
+        connect::site_account(&wallet, PAYMENT, &wallet.xpub_with_origin()),
+        Err(Error::SiteAccountPath)
+    ));
+    let (_, bare) = xpub.split_once(']').unwrap();
+    anyhow::ensure!(matches!(
+        connect::site_account(&wallet, PAYMENT, bare),
+        Err(Error::SiteAccountPath)
+    ));
+    anyhow::ensure!(matches!(
+        connect::site_account(&wallet, PAYMENT, &xpub.replace("73c5da0a", "00000000")),
+        Err(Error::SiteAccountWallet)
+    ));
+    anyhow::ensure!(matches!(
+        connect::site_account(&account(Network::ECash), PAYMENT, &xpub),
+        Err(Error::AccountKeyNetwork)
+    ));
+    let other_seed = keys::seed_from_mnemonic(MNEMONIC, "passphrase")?;
+    anyhow::ensure!(matches!(
+        connect::site_account_from_seed(&wallet, &other_seed, PAYMENT),
+        Err(Error::SeedMismatch)
+    ));
+    Ok(())
+}
+
+#[test]
+fn site_addresses_are_separate() -> anyhow::Result<()> {
+    let wallet = account(Network::Signet);
+    let mut l1_addresses = std::collections::HashSet::new();
+    let mut thunder_addresses = std::collections::HashSet::new();
+    for index in 0..3 {
+        l1_addresses.insert(wallet.address(false, index)?.to_string());
+        thunder_addresses.insert(thunder::address(&seed(), index)?.0);
+        for origin in [PAYMENT, OTHER_PAYMENT] {
+            l1_addresses.insert(
+                site_account(&wallet, origin)
+                    .address(false, index)?
+                    .to_string(),
+            );
+            thunder_addresses.insert(site_thunder_address(origin, index).0);
+        }
+    }
+    anyhow::ensure!(l1_addresses.len() == 9);
+    anyhow::ensure!(thunder_addresses.len() == 9);
+    Ok(())
+}
+
+/// Changed derivation makes the coins of a site unreachable.
+#[test]
+fn site_addresses_are_fixed() -> anyhow::Result<()> {
+    let site = site_account(&account(Network::ECash), PAYMENT);
+    let l1 = site.address(false, 0)?.to_string();
+    anyhow::ensure!(l1 == "bc1qgpqg7ve5wvdq8lnec2t84htfczh5hscngw0sxz", "{l1}");
+    let thunder = site_thunder_address(PAYMENT, 0).as_base58();
+    anyhow::ensure!(thunder == "3tShoaaEr6BcmvjamDW9qkPpktKo", "{thunder}");
+    Ok(())
+}
+
+#[test]
+fn l1_send_spends_wallet_and_site_coins() -> anyhow::Result<()> {
+    let wallet = account(Network::Signet);
+    let (funding, coins) = mixed_coins(&wallet);
+    let built = send_60k(&wallet, &coins)?;
+    anyhow::ensure!(built.preview.inputs.len() == 2);
+    anyhow::ensure!(built.preview.outputs[1].address == Some(wallet.address(true, 5)?.to_string()));
+    let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+    verify_consensus(&raw, &funding)?;
+    anyhow::ensure!(
+        !raw.windows(PAYMENT.len())
+            .any(|window| window == PAYMENT.as_bytes())
+    );
+    Ok(())
+}
+
+#[test]
+fn l1_send_rejects_bad_site_coins() -> anyhow::Result<()> {
+    let wallet = account(Network::Signet);
+    let (_, mut coins) = mixed_coins(&wallet);
+    coins[1].change = true;
+    anyhow::ensure!(matches!(
+        send_60k(&wallet, &coins),
+        Err(Error::SiteChange { index: 4 })
+    ));
+    let (_, mut coins) = mixed_coins(&wallet);
+    coins[1].site.as_mut().unwrap().origin = OTHER_PAYMENT.to_owned();
+    anyhow::ensure!(matches!(
+        send_60k(&wallet, &coins),
+        Err(Error::SiteAccountPath)
+    ));
+    Ok(())
+}
+
+#[test]
+fn sign_l1_checks_site_paths() -> anyhow::Result<()> {
+    use bitcoin::{Psbt, bip32::ChildNumber};
+    let wallet = account(Network::Signet);
+    let (funding, coins) = mixed_coins(&wallet);
+    let built = send_60k(&wallet, &coins)?;
+    let prev = [serialize(&funding)];
+    let psbt = Psbt::deserialize(&built.psbt)?;
+    let site_input = psbt
+        .inputs
+        .iter()
+        .position(|input| !input.proprietary.is_empty())
+        .unwrap();
+    let wallet_input = 1 - site_input;
+    let is_site_path_error = |psbt: &Psbt, want: usize| {
+        matches!(
+            l1::sign(&psbt.serialize(), &seed(), &prev),
+            Err(Error::InputSitePath { input }) if input == want
+        )
+    };
+
+    let mut no_origin = psbt.clone();
+    no_origin.inputs[site_input].proprietary.clear();
+    anyhow::ensure!(matches!(
+        l1::sign(&no_origin.serialize(), &seed(), &prev),
+        Err(Error::InputKeyPath { input }) if input == site_input
+    ));
+
+    for origin in [OTHER_PAYMENT.as_bytes(), &[0xff]] {
+        let mut wrong_origin = psbt.clone();
+        wrong_origin.inputs[site_input]
+            .proprietary
+            .insert(l1::site_origin_key(), origin.to_vec());
+        anyhow::ensure!(is_site_path_error(&wrong_origin, site_input));
+    }
+
+    let mut wallet_as_site = psbt.clone();
+    wallet_as_site.inputs[wallet_input]
+        .proprietary
+        .insert(l1::site_origin_key(), PAYMENT.as_bytes().to_vec());
+    anyhow::ensure!(is_site_path_error(&wallet_as_site, wallet_input));
+
+    let account_path = connect::site_l1_path(PAYMENT);
+    let normal = |index| ChildNumber::Normal { index };
+    let hardened = |index| ChildNumber::Hardened { index };
+    let bad_paths = [
+        connect::site_key_path(PAYMENT, 0).extend([normal(0), normal(4)]),
+        connect::site_key_path(PAYMENT, 1).extend([normal(0), normal(4)]),
+        connect::site_key_path(PAYMENT, 9).extend([normal(0), normal(4)]),
+        account_path.clone(),
+        account_path.extend([normal(4)]),
+        account_path.extend([normal(1), normal(4)]),
+        account_path.extend([hardened(0), normal(4)]),
+        account_path.extend([normal(0), hardened(4)]),
+        account_path.extend([normal(0), normal(4), normal(0)]),
+    ];
+    for path in bad_paths {
+        let mut bad = psbt.clone();
+        for (_, key_path) in bad.inputs[site_input].bip32_derivation.values_mut() {
+            *key_path = path.clone();
+        }
+        anyhow::ensure!(is_site_path_error(&bad, site_input), "{path}");
+    }
+
+    let mut wrong_index = psbt.clone();
+    for (_, key_path) in wrong_index.inputs[site_input].bip32_derivation.values_mut() {
+        *key_path = connect::site_l1_address_path(PAYMENT, 5)?;
+    }
+    anyhow::ensure!(matches!(
+        l1::sign(&wrong_index.serialize(), &seed(), &prev),
+        Err(Error::InputKeyMismatch { input }) if input == site_input
+    ));
+    Ok(())
+}
+
+#[test]
+fn bip322_sign_uses_the_site_address() -> anyhow::Result<()> {
+    let wallet = account(Network::Signet);
+    let signed = connect::bip322_sign_site(&wallet, &seed(), PAYMENT, 3, "prove it")?;
+    let address = site_account(&wallet, PAYMENT).address(false, 3)?;
+    verify_bip322(&signed, &address, "prove it")?;
+    anyhow::ensure!(verify_bip322(&signed, &address, "other").is_err());
+    anyhow::ensure!(verify_bip322(&signed, &wallet.address(false, 3)?, "prove it").is_err());
+    let other_seed = keys::seed_from_mnemonic(MNEMONIC, "passphrase")?;
+    anyhow::ensure!(matches!(
+        connect::bip322_sign_site(&wallet, &other_seed, PAYMENT, 3, "x"),
+        Err(Error::SeedMismatch)
+    ));
+    Ok(())
+}
+
+fn site_thunder_utxo(address_index: u32, vout: u32, value_sats: u64) -> thunder::Utxo {
+    thunder::Utxo {
+        address: site_thunder_address(PAYMENT, address_index).0.to_vec(),
+        site_origin: Some(PAYMENT.to_owned()),
+        site_slot: Some(SLOT.into()),
+        ..thunder_utxo(address_index, vout, value_sats)
+    }
+}
+
+#[test]
+fn thunder_spends_wallet_and_site_coins() -> anyhow::Result<()> {
+    let change = thunder::address(&seed(), 2)?;
+    let recipient = thunder::Recipient {
+        address: vec![9; 20],
+        value_sats: 10_000,
+    };
+    let coins = [thunder_utxo(0, 0, 6_000), site_thunder_utxo(4, 1, 5_000)];
+    let tx = thunder::transfer(
+        &seed(),
+        &coins,
+        std::slice::from_ref(&recipient),
+        300,
+        &change.0,
+    )?;
+    verify_thunder(&tx)?;
+    anyhow::ensure!(tx.transaction.inputs.0.len() == 2);
+    let tx = thunder::withdrawal(
+        &seed(),
+        Network::Signet,
+        &coins,
+        &thunder::Withdrawal {
+            mainchain_address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
+            amount_sats: 9_000,
+            fee_sats: 300,
+            mainchain_fee_sats: 500,
+            change_address: change.0.to_vec(),
+        },
+    )?;
+    verify_thunder(&tx)?;
+
+    for origin in [None, Some(OTHER_PAYMENT.to_owned())] {
+        let mut wrong = site_thunder_utxo(4, 1, 50_000);
+        wrong.site_origin = origin;
+        anyhow::ensure!(matches!(
+            thunder::transfer(
+                &seed(),
+                &[wrong],
+                std::slice::from_ref(&recipient),
+                300,
+                &change.0
+            ),
+            Err(Error::ThunderAddressMismatch { input: 0 })
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn site_thunder_root_uses_the_sidechain_slot() -> anyhow::Result<()> {
+    let secp = bitcoin::secp256k1::Secp256k1::new();
+    let master = bitcoin::bip32::Xpriv::new_master(bitcoin::NetworkKind::Main, seed().as_slice())?;
+    for origin in [PAYMENT, OTHER_PAYMENT] {
+        let mut roots = std::collections::HashSet::new();
+        for slot in [0, 1, 9, 255] {
+            let key = master.derive_priv(&secp, &connect::site_key_path(origin, slot))?;
+            let root =
+                connect::site_sidechain_root(&seed(), origin, connect::sidechain_slot(slot)?)?;
+            anyhow::ensure!(*root == key.private_key.secret_bytes());
+            roots.insert(*root);
+        }
+        anyhow::ensure!(roots.len() == 4);
+    }
+    for slot in [256, 265, u32::MAX] {
+        anyhow::ensure!(matches!(
+            connect::sidechain_slot(slot),
+            Err(Error::SidechainSlot(got)) if got == slot
+        ));
+    }
+    Ok(())
+}
+
+fn slot_utxo(origin: &str, slot: u8, site_slot: Option<u32>) -> thunder::Utxo {
+    thunder::Utxo {
+        address: site_address("thunder", origin, 4, slot).to_vec(),
+        site_origin: Some(origin.to_owned()),
+        site_slot,
+        ..thunder_utxo(4, slot.into(), 5_000)
+    }
+}
+
+fn spend_thunder(coins: &[thunder::Utxo]) -> Result<thunder_types::AuthorizedTransaction, Error> {
+    let recipient = thunder::Recipient {
+        address: vec![9; 20],
+        value_sats: 1_000,
+    };
+    thunder::transfer(&seed(), coins, &[recipient], 300, &[8; 20])
+}
+
+#[test]
+fn thunder_spends_site_coins_of_each_slot() -> anyhow::Result<()> {
+    for origin in [PAYMENT, OTHER_PAYMENT] {
+        let coins = [0, 1, 9, 255].map(|slot| slot_utxo(origin, slot, Some(slot.into())));
+        verify_thunder(&spend_thunder(&coins)?)?;
+        for (slot, wrong) in [(0, 1), (9, 0), (255, 9)] {
+            anyhow::ensure!(matches!(
+                spend_thunder(&[slot_utxo(origin, slot, Some(wrong))]),
+                Err(Error::ThunderAddressMismatch { input: 0 })
+            ));
+        }
+        for slot in [256, 265, u32::MAX] {
+            anyhow::ensure!(matches!(
+                spend_thunder(&[slot_utxo(origin, 9, Some(slot))]),
+                Err(Error::SidechainSlot(got)) if got == slot
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn thunder_rejects_a_site_coin_with_no_slot() -> anyhow::Result<()> {
+    let coins = [slot_utxo(PAYMENT, 9, Some(9)), slot_utxo(PAYMENT, 9, None)];
+    anyhow::ensure!(matches!(
+        spend_thunder(&coins),
+        Err(Error::SiteSlotMissing { input: 1 })
+    ));
+    Ok(())
+}
+
+#[test]
+fn payment_accounts_use_the_l1_index() -> anyhow::Result<()> {
+    for origin in [PAYMENT, OTHER_PAYMENT, "urn:bitwindow:payment:255"] {
+        anyhow::ensure!(connect::site_l1_path(origin) == connect::site_key_path(origin, 256));
+        let wallet = account(Network::Signet);
+        let (funding, coins) = mixed_coins_of(&wallet, origin);
+        let built = send_60k(&wallet, &coins)?;
+        let prev = [serialize(&funding)];
+        verify_consensus(&l1::sign(&built.psbt, &seed(), &prev)?, &funding)?;
+
+        let mut wrong = coins;
+        let site = wrong[1].site.as_mut().unwrap();
+        site.account = site.account.replace(
+            &connect::site_key_path(origin, 256).to_string(),
+            &connect::site_key_path(origin, 1).to_string(),
+        );
+        anyhow::ensure!(matches!(
+            send_60k(&wallet, &wrong),
+            Err(Error::SiteAccountPath)
+        ));
+
+        let signed = connect::bip322_sign_site(&wallet, &seed(), origin, 3, "prove it")?;
+        let address = site_account(&wallet, origin).address(false, 3)?;
+        verify_bip322(&signed, &address, "prove it")?;
+    }
+    Ok(())
+}
+
+#[test]
+fn site_batch_matches_each_address() -> anyhow::Result<()> {
+    let root = connect::site_sidechain_root(&seed(), PAYMENT, SLOT)?;
+    let root = root.as_slice();
+    let addresses = |chain, start, count, slot| {
+        connect::sidechain_addresses(&seed(), PAYMENT, start, count, slot, chain)
+    };
+    let mut all = std::collections::HashSet::new();
+    for chain in ["thunder", "bitnames", "truthcoin"] {
+        let batch = addresses(chain, 0, 100, 9)?;
+        anyhow::ensure!(batch.len() == 100);
+        for (got, index) in batch.iter().zip(0..) {
+            let want = match chain {
+                "thunder" => {
+                    let key = thunder_types::bip32::derive_signing_key(root, index + 1)?;
+                    thunder_types::authorization::get_address((&key).into()).0
+                }
+                "bitnames" => {
+                    let key = plain_bitnames_types::bip32::derive_signing_key(root, index)?;
+                    plain_bitnames_types::authorization::get_address((&key).into()).0
+                }
+                _ => {
+                    let key = truthcoin_dc_types::bip32::derive_signing_key(root, index)?;
+                    truthcoin_dc_types::authorization::get_address(&(&key).into()).0
+                }
+            };
+            anyhow::ensure!(*got == want, "{chain} {index}");
+        }
+        all.extend(batch.iter().copied());
+        anyhow::ensure!(addresses(chain, 40, 5, 9)? == batch[40..45]);
+        anyhow::ensure!(addresses(chain, 7, 0, 9)?.is_empty());
+        anyhow::ensure!(matches!(
+            addresses(chain, u32::MAX, 1, 9),
+            Err(Error::AddressRange)
+        ));
+        for slot in [0, 1, 255] {
+            all.extend(addresses(chain, 0, 1, slot)?);
+        }
+        for slot in [256, 265, u32::MAX] {
+            anyhow::ensure!(matches!(
+                addresses(chain, 0, 1, slot),
+                Err(Error::SidechainSlot(got)) if got == slot
+            ));
+        }
+    }
+    anyhow::ensure!(all.len() == 3 * 103);
+    anyhow::ensure!(matches!(
+        addresses("coinshift", 0, 1, 9),
+        Err(Error::SiteChain(_))
+    ));
+    Ok(())
+}
+
+/// Changed derivation makes the coins of a payment account unreachable.
+#[test]
+fn payment_sidechain_addresses_are_fixed() -> anyhow::Result<()> {
+    let bitnames = plain_bitnames_types::Address(site_address("bitnames", PAYMENT, 0, 2));
+    let truthcoin = truthcoin_dc_types::Address(site_address("truthcoin", PAYMENT, 0, 13));
+    let got = [bitnames.as_base58(), truthcoin.as_base58()];
+    anyhow::ensure!(
+        got == [
+            "3aJhpMvPyZcnN5eRp8dF9PdMBq6n",
+            "3m9AhcnddHd4krtUhZPisvwt9tHF"
+        ],
+        "{got:?}"
+    );
+    Ok(())
+}
+
+fn site_bitnames_utxo(slot: u8, site_slot: Option<u32>) -> bitnames::Utxo {
+    bitnames::Utxo {
+        address: site_address("bitnames", PAYMENT, 4, slot).to_vec(),
+        site_origin: Some(PAYMENT.to_owned()),
+        site_slot,
+        ..bitnames_utxo(4, slot.into(), 5_000)
+    }
+}
+
+#[test]
+fn bitnames_spends_wallet_and_site_coins() -> anyhow::Result<()> {
+    let to = [bitnames::Recipient {
+        address: vec![9; 20],
+        value_sats: 7_000,
+        memo: None,
+    }];
+    let transfer =
+        |coins: &[bitnames::Utxo]| bitnames::transfer(&seed(), coins, &to, 100, &[8; 20]);
+    for slot in [0, 2, 255] {
+        let coins = [
+            bitnames_utxo(0, 500, 6_000),
+            site_bitnames_utxo(slot, Some(slot.into())),
+        ];
+        let tx = verify_bitnames(&transfer(&coins)?)?;
+        anyhow::ensure!(tx.transaction.inputs.len() == 2);
+        anyhow::ensure!(bitnames_value(&tx.transaction.outputs.as_slice()[1]) == Some(3_900));
+        let tx = bitnames::withdrawal(
+            &seed(),
+            Network::Signet,
+            &coins,
+            &bitnames::Withdrawal {
+                mainchain_address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
+                amount_sats: 8_000,
+                fee_sats: 100,
+                mainchain_fee_sats: 500,
+                change_address: vec![8; 20],
+            },
+        )?;
+        verify_bitnames(&tx)?;
+    }
+
+    let with = |site| [bitnames_utxo(0, 500, 6_000), site];
+    anyhow::ensure!(matches!(
+        transfer(&with(site_bitnames_utxo(2, Some(3)))),
+        Err(Error::BitNamesAddressMismatch { input: 1 })
+    ));
+    anyhow::ensure!(matches!(
+        transfer(&with(site_bitnames_utxo(2, Some(258)))),
+        Err(Error::SidechainSlot(258))
+    ));
+    anyhow::ensure!(matches!(
+        transfer(&with(site_bitnames_utxo(2, None))),
+        Err(Error::SiteSlotMissing { input: 1 })
+    ));
+    let mut no_site = site_bitnames_utxo(2, Some(2));
+    no_site.site_origin = None;
+    anyhow::ensure!(matches!(
+        transfer(&with(no_site)),
+        Err(Error::BitNamesAddressMismatch { input: 1 })
+    ));
+
+    let keys = bitnames::SigningKeys(
+        bitnames::signing_keys(&seed(), &[0, 4])?
+            .into_iter()
+            .map(|(key_index, key)| bitnames::IndexedKey { key_index, key })
+            .collect(),
+    );
+    anyhow::ensure!(matches!(
+        bitnames::transfer(
+            &keys,
+            &with(site_bitnames_utxo(2, Some(2))),
+            &to,
+            100,
+            &[8; 20]
+        ),
+        Err(Error::BitNamesSiteKey { input: 1 })
+    ));
+    Ok(())
+}
+
+fn site_truthcoin_utxo(slot: u8, site_slot: Option<u32>) -> truthcoin::Utxo {
+    truthcoin::Utxo {
+        address: site_address("truthcoin", PAYMENT, 4, slot).to_vec(),
+        site_origin: Some(PAYMENT.to_owned()),
+        site_slot,
+        ..truthcoin_utxo(4, slot.into(), 5_000)
+    }
+}
+
+fn spend_truthcoin(
+    coins: &[truthcoin::Utxo],
+    value_sats: u64,
+    fee_rate: u64,
+) -> Result<truthcoin_dc_types::AuthorizedTransaction, Error> {
+    let recipient = truthcoin::Recipient {
+        address: vec![9; 20],
+        value_sats,
+    };
+    truthcoin::transfer(&seed(), coins, &[recipient], fee_rate, &[8; 20])
+}
+
+#[test]
+fn truthcoin_spends_wallet_and_site_coins() -> anyhow::Result<()> {
+    for slot in [0, 13, 255] {
+        let coins = [
+            truthcoin_utxo(0, 500, 6_000),
+            site_truthcoin_utxo(slot, Some(slot.into())),
+        ];
+        let tx = spend_truthcoin(&coins, 8_000, 1)?;
+        verify_truthcoin(&tx)?;
+        anyhow::ensure!(tx.transaction.inputs.len() == 2);
+        let tx = truthcoin::withdrawal(
+            &seed(),
+            Network::Signet,
+            &coins,
+            &truthcoin::Withdrawal {
+                mainchain_address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
+                amount_sats: 8_000,
+                mainchain_fee_sats: 500,
+                fee_rate: 1,
+                change_address: vec![8; 20],
+            },
+        )?;
+        verify_truthcoin(&tx)?;
+    }
+    let with = |site| [truthcoin_utxo(0, 500, 6_000), site];
+    anyhow::ensure!(matches!(
+        spend_truthcoin(&with(site_truthcoin_utxo(13, Some(9))), 8_000, 1),
+        Err(Error::TruthcoinAddressMismatch { input: 1 })
+    ));
+    anyhow::ensure!(matches!(
+        spend_truthcoin(&with(site_truthcoin_utxo(13, Some(269))), 8_000, 1),
+        Err(Error::SidechainSlot(269))
+    ));
+    anyhow::ensure!(matches!(
+        spend_truthcoin(&with(site_truthcoin_utxo(13, None)), 8_000, 1),
+        Err(Error::SiteSlotMissing { input: 1 })
+    ));
+    let mut no_site = site_truthcoin_utxo(13, Some(13));
+    no_site.site_origin = None;
+    anyhow::ensure!(matches!(
+        spend_truthcoin(&with(no_site), 8_000, 1),
+        Err(Error::TruthcoinAddressMismatch { input: 1 })
+    ));
+    Ok(())
+}
+
+#[test]
+fn truthcoin_transfer_fee_matches_the_signed_transfer() -> anyhow::Result<()> {
+    let mut deposit = truthcoin_utxo(1, 501, 6_000);
+    deposit.outpoint = truthcoin::TruthcoinOutPoint::Deposit(truthcoin::OutPointRef {
+        txid: vec![2; 32],
+        vout: 3,
+    });
+    let coins = [
+        truthcoin_utxo(0, 500, 6_000),
+        site_truthcoin_utxo(13, Some(13)),
+        deposit,
+    ];
+    let fee = |value_sats, fee_rate| {
+        let recipient = truthcoin::Recipient {
+            address: vec![9; 20],
+            value_sats,
+        };
+        truthcoin::transfer_fee(&coins, recipient, fee_rate, &[8; 20])
+    };
+    // 5_700 leaves no change. The others spend one, two and three coins.
+    for (value_sats, fee_rate, inputs) in [
+        (1_000, 1, 1),
+        (1_000, 3, 1),
+        (5_700, 1, 1),
+        (8_000, 1, 2),
+        (12_000, 2, 3),
+    ] {
+        let tx = spend_truthcoin(&coins, value_sats, fee_rate)?;
+        let count = tx.transaction.inputs.len();
+        anyhow::ensure!(count == inputs, "{value_sats}: {count} inputs");
+        let spent = coins[..count].iter().map(|coin| coin.value_sats).sum();
+        anyhow::ensure!(fee(value_sats, fee_rate)? == truthcoin_fee(&tx, spent));
+    }
+    anyhow::ensure!(matches!(
+        fee(17_000, 1),
+        Err(Error::InsufficientFunds {
+            available_sats: 17_000,
+            ..
+        })
+    ));
+    anyhow::ensure!(matches!(
+        fee(1_000, 0),
+        Err(Error::FeeRateBelowMinimum { .. })
+    ));
+    Ok(())
+}
+
+#[test]
+fn truthcoin_buy_fees_accept_site_coins() -> anyhow::Result<()> {
+    let trade = buy_trade(&truthcoin::address(&seed(), 1)?, 1_000);
+    let coins = [site_truthcoin_utxo(13, Some(13))];
+    let fees = truthcoin::buy_fees(&coins, &trade, 1)?;
+    let change = truthcoin::address(&seed(), 2)?;
+    let truthcoin::Buy::Split { split, trade } =
+        truthcoin::buy(&seed(), &coins, &trade, 1, 1, &change.0)?
+    else {
+        anyhow::bail!("expected a split");
+    };
+    verify_truthcoin(&split)?;
+    verify_truthcoin(&trade)?;
+    anyhow::ensure!(fees.split_fee_sats == truthcoin_fee(&split, 5_000));
     Ok(())
 }
