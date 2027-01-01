@@ -20,6 +20,14 @@ export class PasskeyCancelled extends Error {
   }
 }
 
+/** The browser refused the passkey call and showed no prompt, as an in-app browser does. */
+export class PasskeyUnavailable extends Error {
+  constructor() {
+    super('this browser showed no passkey prompt');
+    this.name = 'PasskeyUnavailable';
+  }
+}
+
 /** An immediate sign-in found no passkey of this site on the device. */
 export class NoPasskeyHere extends Error {
   constructor() {
@@ -154,8 +162,8 @@ function cancelled(err: unknown): boolean {
   return err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError');
 }
 
-/** An immediate sign-in that fails faster than this showed no prompt: the device has no passkey. A slower failure is a closed prompt. */
-export const immediateNoPromptMs = 1000;
+/** A NotAllowedError faster than this showed no prompt, because a person cannot see a prompt and close it this fast. A slower one is a closed prompt. */
+export const noPromptMs = 1000;
 
 async function call(run: () => Promise<Credential | null>, immediate = false): Promise<PublicKeyCredential> {
   let credential: Credential | null;
@@ -166,8 +174,8 @@ async function call(run: () => Promise<Credential | null>, immediate = false): P
     if (immediate && err instanceof TypeError) {
       throw new ImmediateUnsupported();
     }
-    if (immediate && err instanceof DOMException && err.name === 'NotAllowedError' && performance.now() - started < immediateNoPromptMs) {
-      throw new NoPasskeyHere();
+    if (err instanceof DOMException && err.name === 'NotAllowedError' && performance.now() - started < noPromptMs) {
+      throw immediate ? new NoPasskeyHere() : new PasskeyUnavailable();
     }
     if (cancelled(err)) {
       throw new PasskeyCancelled();

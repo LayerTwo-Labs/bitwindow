@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
+import { useCopy } from '@/components/modern/copy';
 import { Button, Row } from '@/components/modern/parts';
 import { Step } from '@/components/modern/step';
 import { generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
 import { useRouter } from '@/lib/navigation';
 import { usePublicSession } from '@/lib/rpc';
+import { PasskeyUnavailable } from '@/lib/wallet';
 
 type LandingAction = 'getStarted' | 'signIn' | 'otherDevice' | 'create';
 
@@ -14,6 +16,7 @@ export function PasskeyLanding() {
   const [busy, setBusy] = useState<LandingAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noPasskey, setNoPasskey] = useState(false);
+  const [unavailable, setUnavailable] = useState<LandingAction | null>(null);
   useEffect(() => session.prepareAccount(noPasskey), [session, noPasskey]);
   const run = async (action: LandingAction) => {
     setBusy(action);
@@ -33,8 +36,14 @@ export function PasskeyLanding() {
           await session.createPasskey();
           break;
       }
+      setUnavailable(null);
     } catch (err) {
-      setError(errorText(err));
+      if (err instanceof PasskeyUnavailable) {
+        setUnavailable(action);
+      } else {
+        setUnavailable(null);
+        setError(errorText(err));
+      }
     } finally {
       setBusy(null);
     }
@@ -51,7 +60,9 @@ export function PasskeyLanding() {
   const returning = session.usedPasskeyBefore;
   return (
     <main className="flex h-dvh bg-canvas sm:px-6">
-      {noPasskey ? (
+      {unavailable !== null ? (
+        <OpenInBrowser busy={busy !== null} retrying={busy === unavailable} onRetry={busy === null ? () => void run(unavailable) : null} />
+      ) : noPasskey ? (
         <Step
           title="No Passkey Used"
           text="The sign-in did not finish. If you are new to BitWindow, create a passkey to start a new wallet."
@@ -95,6 +106,7 @@ export function SessionFailed({ error }: { error: string }) {
   const session = usePublicSession();
   const [busy, setBusy] = useState<'retry' | 'signIn' | null>(null);
   const [signInError, setSignInError] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const run = async (action: 'retry' | 'signIn') => {
     setBusy(action);
     setSignInError(null);
@@ -104,12 +116,25 @@ export function SessionFailed({ error }: { error: string }) {
       } else {
         await session.signInWithExistingPasskey();
       }
+      setUnavailable(false);
     } catch (err) {
-      setSignInError(errorText(err));
+      if (err instanceof PasskeyUnavailable) {
+        setUnavailable(true);
+      } else {
+        setUnavailable(false);
+        setSignInError(errorText(err));
+      }
     } finally {
       setBusy(null);
     }
   };
+  if (unavailable) {
+    return (
+      <main className="flex h-dvh bg-canvas sm:px-6">
+        <OpenInBrowser busy={busy !== null} retrying={busy === 'signIn'} onRetry={busy === null ? () => void run('signIn') : null} />
+      </main>
+    );
+  }
   return (
     <main className="flex h-dvh bg-canvas sm:px-6">
       <Step
@@ -125,6 +150,25 @@ export function SessionFailed({ error }: { error: string }) {
         }
       />
     </main>
+  );
+}
+
+/** Shown when the browser refused a passkey step with no prompt, as an in-app browser does. onRetry runs that step again. */
+function OpenInBrowser({ busy, retrying, onRetry }: { busy: boolean; retrying: boolean; onRetry: (() => void) | null }) {
+  const { copy, copied, error } = useCopy();
+  return (
+    <Step
+      title="Open in Your Browser"
+      text="This in-app browser does not support passkeys. Copy this link and open it in your default browser."
+      busy={busy}
+      error={error}
+      buttons={
+        <>
+          <Button label={copied === null ? 'Copy Link' : 'Link Copied'} onClick={busy ? null : () => copy(window.location.href)} />
+          <Button label="Try Again" secondary loading={retrying} onClick={onRetry} />
+        </>
+      }
+    />
   );
 }
 

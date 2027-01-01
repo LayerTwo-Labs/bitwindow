@@ -14,4 +14,4 @@ export {
   type VaultWallet,
 } from '@/lib/wallet/vault';
 export { webTransport } from '@/lib/wallet/web-transport';
-export { PasskeyCancelled, type Passkeys, PrfUnsupported } from '@/lib/wallet/webauthn';
+export { PasskeyCancelled, PasskeyUnavailable, type Passkeys, PrfUnsupported } from '@/lib/wallet/webauthn';

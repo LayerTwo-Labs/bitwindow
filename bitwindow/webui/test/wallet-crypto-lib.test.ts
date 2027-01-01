@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fromBase64Url, toBase64Url, toHex } from '@/lib/wallet/bytes';
 import {
   aad,
@@ -14,7 +14,18 @@ import {
   randomKeyBytes,
   seal,
 } from '@/lib/wallet/crypto';
-import { credentialJson, PasskeyCancelled, PrfUnsupported, passkeyPrf } from '@/lib/wallet/webauthn';
+import {
+  createPasskey,
+  credentialJson,
+  getPasskey,
+  NoPasskeyHere,
+  noPromptMs,
+  PasskeyCancelled,
+  PasskeyUnavailable,
+  type Passkeys,
+  PrfUnsupported,
+  passkeyPrf,
+} from '@/lib/wallet/webauthn';
 import { FakeAuthenticator } from './web-api-double';
 
 const plain = new TextEncoder().encode('wallet view');
@@ -104,5 +115,45 @@ describe('webauthn', () => {
     await expect(passkeyPrf(auth, new Uint8Array(16), undefined)).rejects.toThrow(PasskeyCancelled);
     auth.prfSupported = false;
     await expect(passkeyPrf(auth, new Uint8Array(16), undefined)).rejects.toThrow(PrfUnsupported);
+  });
+
+  describe('a refused call', () => {
+    const refused: Passkeys = {
+      create: () => Promise.reject(new DOMException('refused', 'NotAllowedError')),
+      get: () => Promise.reject(new DOMException('refused', 'NotAllowedError')),
+    };
+    const challenge = toBase64Url(new Uint8Array(32));
+    const createOptions = JSON.stringify({
+      publicKey: { challenge, rp: { name: 'x' }, user: { id: toBase64Url(new Uint8Array(4)), name: 'u', displayName: 'u' } },
+    });
+    const getOptions = JSON.stringify({ publicKey: { challenge } });
+    const calls = {
+      create: () => createPasskey(refused, createOptions),
+      prompt: () => getPasskey(refused, getOptions),
+      otherDevice: () => getPasskey(refused, getOptions, 'otherDevice'),
+      prf: () => passkeyPrf(refused, new Uint8Array(16), undefined),
+      immediate: () => getPasskey(refused, getOptions, 'immediate'),
+    };
+    const slow = () => {
+      let t = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => {
+        t += noPromptMs;
+        return t;
+      });
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(['create', 'prompt', 'otherDevice', 'prf'] as const)('%s: gives PasskeyUnavailable when no prompt showed', async (name) => {
+      await expect(calls[name]()).rejects.toThrow(PasskeyUnavailable);
+    });
+
+    it.each(['create', 'prompt', 'otherDevice', 'prf', 'immediate'] as const)('%s: gives PasskeyCancelled for a closed prompt', async (name) => {
+      slow();
+      await expect(calls[name]()).rejects.toThrow(PasskeyCancelled);
+    });
+
+    it('gives NoPasskeyHere for an immediate sign-in with no prompt', async () => {
+      await expect(calls.immediate()).rejects.toThrow(NoPasskeyHere);
+    });
   });
 });
