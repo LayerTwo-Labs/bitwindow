@@ -284,6 +284,7 @@ export function WalletBackupPage({
       await createWalletFromSeed(wallet, seed, {
         mode: nodeMode.data?.mode ?? NodeMode.UNSPECIFIED,
         taken: (wallets.data?.wallets ?? []).map((w) => w.name),
+        imported: stage === 'import',
       });
     } catch (err) {
       setBusy(false);

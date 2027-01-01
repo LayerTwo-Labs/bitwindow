@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { addressBatches } from '@/lib/wallet/address-batches';
 import { createClient, type Transport } from '@connectrpc/connect';
 import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
 import { BitNamesService } from '@/gen/web/v1/bitnames_pb';
@@ -17,6 +18,8 @@ import { type WatchEvent, WatchService } from '@/gen/web/v1/watch_pb';
 import type { Claim } from '@/lib/bitnames';
 import { encodeEnvelope, messagePayload, signedText } from '@/lib/bitnames-chat';
 import { commentSignatureLen, encodeComment } from '@/lib/coin-news-codec';
+import { accountLimit, activePaymentSlots, addressGap, type PaymentSidechain, paymentAccount } from '@/lib/connect/accounts';
+import { type ConnectChain, errorCode, SiteError } from '@/lib/connect/protocol';
 import { publicChains, type WebSidechain } from '@/lib/mode';
 import { sideFeeSats } from '@/lib/sidechains';
 import { bitnamesAddressText, bitnamesOutPoint } from '@/lib/wallet/browser-bitnames';
@@ -36,6 +39,7 @@ import {
   type ClaimStore,
   type CoinOrigin,
   type CoinshiftWallet,
+  type ConnectWallet,
   type DepositChain,
   type DepositOutput,
   InsufficientFunds,
@@ -46,6 +50,9 @@ import {
   type SendPreview,
   type SentMessage,
   type SentStore,
+  type SiteRecord,
+  type SiteUpdate,
+  type SiteWriter,
   type TruthcoinBallotRequest,
   type TruthcoinSealed,
   type TruthcoinTradeRequest,
@@ -70,6 +77,8 @@ import {
   buildDeposit,
   buildL1Data,
   buildL1Send,
+  connectL1Addresses,
+  connectSiteAccount,
   type CoinshiftUtxo,
   coinNewsSignComment,
   coinshiftPaymentCommitment,
@@ -78,6 +87,9 @@ import {
   coinshiftSwapClaim,
   coinshiftSwapCreate,
   coinshiftWithdrawal,
+  connectSidechainAddresses,
+  connectSignIn,
+  connectSiteKey,
   type DepositCtip,
   type L1Built,
   type L1Utxo,
@@ -90,6 +102,7 @@ import {
   parseTruthcoinAddress,
   signL1,
   signMessage,
+  signSiteMessageBip322,
   type ThunderOutPoint,
   type ThunderUtxo,
   type TruthcoinBallot,
@@ -109,6 +122,7 @@ import {
   truthcoinTrade,
   truthcoinTradeChange,
   truthcoinTransfer,
+  truthcoinTransferFee,
   truthcoinTransferVotecoin,
   truthcoinWithdrawal,
   type WalletNetwork,
@@ -119,6 +133,9 @@ const maxReconnectMs = 30_000;
 
 /** Unused addresses the wallet watches after the last used one, on each branch. */
 export const gapLimit = 20;
+
+/** Lost claims of one address before the wallet takes the next one. A device that stopped can leave its claim. */
+const maxLostClaims = 8;
 
 type Branch = 'receive' | 'change' | WebSidechain;
 const allBranches: Branch[] = ['receive', 'change', 'thunder', 'truthcoin', 'coinshift', 'bitnames'];
@@ -145,6 +162,8 @@ interface WalletAddress {
   /** L1 scriptPubKey or the 20 sidechain address bytes. */
   value: Uint8Array;
   text: string;
+  /** Set for address `index` of the payment keys that `origin` names. `slot` is the slot of a sidechain address. */
+  site?: { origin: string; account: string; slot?: number };
 }
 
 const branchChains: Record<Branch, Chain> = {
@@ -157,7 +176,7 @@ const branchChains: Record<Branch, Chain> = {
 };
 const chainOf = (branch: Branch) => branchChains[branch];
 const chainId = (chain: Chain): ChainId => (chain === Chain.THUNDER ? 'thunder' : 'l1');
-const toChain = (chain: ChainId) => (chain === 'thunder' ? Chain.THUNDER : Chain.L1);
+const toChain = (chain: ConnectChain) => (chain === 'l1' ? Chain.L1 : branchChains[chain]);
 const addressKey = (chain: Chain, value: Uint8Array) => `${chain}:${toHex(value)}`;
 const outputKey = (chain: Chain, txid: Uint8Array, vout: number) => `${chain}:${toHex(txid)}:${vout}`;
 
@@ -177,6 +196,19 @@ export function truthcoinAddressText(address: Uint8Array): string {
   // The deposit form is s<slot>_<base58>_<checksum>.
   return truthcoinDepositAddress(address).split('_')[1];
 }
+
+const sideAddressText: Record<WebSidechain, (address: Uint8Array) => string> = {
+  thunder: thunderAddressText,
+  truthcoin: truthcoinAddressText,
+  coinshift: coinshiftAddressText,
+  bitnames: bitnamesAddressText,
+};
+
+const parseSideAddress: Record<PaymentSidechain, (address: string) => Uint8Array> = {
+  thunder: parseThunderAddress,
+  bitnames: parseBitnamesAddress,
+  truthcoin: parseTruthcoinAddress,
+};
 
 function truthcoinOutPoint(utxo: Utxo): TruthcoinOutPoint {
   const kind = utxo.truthcoinOutpoint?.kind;
@@ -293,6 +325,19 @@ function preview(built: L1Built): SendPreview {
   return { feeSats: built.preview.feeSats, totalSats: sentSats + built.preview.feeSats, changeSats };
 }
 
+/** The preview of a sidechain send that spends the first of `coins` that pay `amountSats` and `feeSats`. */
+function paidFrom(coins: { valueSats: bigint }[], amountSats: bigint, feeSats: bigint): SendPreview {
+  const totalSats = amountSats + feeSats;
+  let inSats = 0n;
+  for (const c of coins) {
+    if (inSats >= totalSats) {
+      break;
+    }
+    inSats += c.valueSats;
+  }
+  return { feeSats, totalSats, changeSats: inSats - totalSats };
+}
+
 export interface BrowserWalletOptions {
   seeds: SeedSource;
   wallet: VaultWallet;
@@ -308,12 +353,75 @@ export interface BrowserWalletOptions {
   claims?: ClaimStore;
   /** Default: sent messages in memory. */
   sent?: SentStore;
+  /** Default: no sites. */
+  sites?: () => SiteRecord[];
+  /** Calls `listener` after each read of the vault, until the returned function runs. */
+  onRefresh?: (listener: () => void) => () => void;
 }
 
 /** The change of seal `sealTxid` at the voter key, which a signed reveal spends. */
 export interface RevealHold {
   sealTxid: Uint8Array;
   voterKeyIndex: number;
+}
+
+const newSite = (origin: string, accountNumber: number): SiteRecord => ({
+  origin,
+  accountNumber,
+  l1Account: '',
+  l1Count: 0,
+  sidechainAddresses: [],
+  sidechainCount: 0,
+});
+
+/** The address sequence of `site` on `chain`. Each slot of a sidechain has its own. */
+const sequenceKey = (site: SiteRecord, chain: ConnectChain) =>
+  chain === 'l1' ? `l1 ${site.accountNumber}` : `${chain} ${site.sidechainSlot} ${site.accountNumber}`;
+
+const countOf = (site: SiteRecord, chain: ConnectChain) => (chain === 'l1' ? site.l1Count : site.sidechainCount);
+
+const withCount = (site: SiteRecord, chain: ConnectChain, count: number): SiteRecord =>
+  chain === 'l1' ? { ...site, l1Count: count } : { ...site, sidechainCount: count };
+
+/** One address sequence of a site. */
+interface SiteSequence {
+  chain: ConnectChain;
+  site: SiteRecord;
+}
+
+/** The one of `records` for `chain` at `slot`. They share their L1 data, and a new slot starts with no address. */
+function atSlot(records: SiteRecord[], chain: ConnectChain, slot: number | undefined): SiteRecord | undefined {
+  const [first] = records;
+  if (first === undefined || chain === 'l1') {
+    return first;
+  }
+  return (
+    records.find((s) => s.sidechain === chain && s.sidechainSlot === slot) ?? {
+      ...first,
+      sidechain: chain,
+      sidechainSlot: slot,
+      sidechainAddresses: [],
+      sidechainCount: 0,
+    }
+  );
+}
+
+/** The sequences of `site` on L1 and at each of `slots`, with no sidechain address. */
+function sequencesOf(site: SiteRecord, slots: ReadonlyMap<PaymentSidechain, number>): SiteSequence[] {
+  return [
+    { chain: 'l1', site },
+    ...[...slots].map(([sidechain, sidechainSlot]) => ({ chain: sidechain, site: { ...site, sidechain, sidechainSlot } })),
+  ];
+}
+
+/** The public data of `site` on `chain`. It has the sidechain addresses only when they are not those of `from`. */
+function siteUpdate(from: SiteRecord, site: SiteRecord, chain: ConnectChain): SiteUpdate {
+  const { accountNumber, l1Account, l1Count, sidechainSlot, sidechainAddresses, sidechainCount } = site;
+  if (chain === 'l1') {
+    return { accountNumber, l1Account, l1Count };
+  }
+  const added = sidechainAddresses.length !== from.sidechainAddresses.length;
+  return { accountNumber, l1Account, sidechain: chain, sidechainSlot, sidechainCount, ...(added && { sidechainAddresses }) };
 }
 
 /** Claims that live as long as the wallet object. */
@@ -360,7 +468,7 @@ export class BrowserWallet implements BrowserWalletApi {
   readonly kind = 'browser';
   private readonly chain;
   private readonly drivechain;
-  private readonly watcher;
+  private readonly batches;
   private readonly read;
   private readonly swaps;
   private readonly names;
@@ -372,6 +480,12 @@ export class BrowserWallet implements BrowserWalletApi {
   private readonly counts: Record<Branch, number> = { receive: 0, change: 0, thunder: 0, truthcoin: 0, coinshift: 0, bitnames: 0 };
   private readonly addresses: Record<Branch, WalletAddress[]> = { receive: [], change: [], thunder: [], truthcoin: [], coinshift: [], bitnames: [] };
   private readonly byKey = new Map<string, WalletAddress>();
+  /** By `sequenceKey`, in index order. */
+  private readonly siteAddresses = new Map<string, WalletAddress[]>();
+  /** True while the chain state misses a site address. */
+  private sitesStale = false;
+  private siteSync: Promise<void> = Promise.resolve();
+  private stopRefresh: (() => void) | undefined;
   private readonly listeners = new Set<WalletListener>();
   private chains = new Map<Chain, ChainState>();
   private used = new Set<string>();
@@ -391,12 +505,82 @@ export class BrowserWallet implements BrowserWalletApi {
     this.chain = createClient(ChainService, options.transport);
     this.read = publicReadClient(options.transport);
     this.drivechain = this.read.drivechain;
-    this.watcher = createClient(WatchService, options.transport);
+    this.batches = addressBatches(this.chain, createClient(WatchService, options.transport));
     this.swaps = createClient(CoinshiftService, options.transport);
     this.names = createClient(BitNamesService, options.transport);
     this.claimStore = options.claims ?? memoryClaims();
     this.sentStore = options.sent ?? memorySent();
     this.wallet = options.wallet;
+  }
+
+  readonly connect: ConnectWallet = {
+    siteKeys: (origin, sites) =>
+      this.withSeed(async (seed) => {
+        if (this.accountRecord(origin, 'l1') === undefined) {
+          await this.openAccount(origin, sites, seed, await activePaymentSlots(this.options.transport));
+        }
+        return connectSiteKey(seed, origin);
+      }),
+    watchSites: () => this.syncSites(),
+    signIn: (origin, text) => this.withSeed((seed) => connectSignIn(seed, origin, text)),
+    proveAddress: async (origin, address, message) => {
+      const given = this.givenL1(origin).find((a) => a.text === address);
+      if (given?.site === undefined) {
+        throw new Error('the wallet did not give this address to the site');
+      }
+      const { index, site } = given;
+      return this.withSeed((seed) => signSiteMessageBip322(this.wallet.viewBytes, seed, site.origin, index, message));
+    },
+    gave: (origin, address) => this.givenL1(origin).some((a) => a.text === address),
+    newAddress: (origin, chain, sites) => this.newAddress(origin, chain, sites),
+    owns: (chain, address) => {
+      const sites = this.allSiteAddresses(chain);
+      if (chain !== 'l1') {
+        let value: Uint8Array;
+        try {
+          value = parseSideAddress[chain](address.trim());
+        } catch {
+          return false;
+        }
+        return [...this.addresses[chain], ...sites].some((a) => toHex(a.value) === toHex(value));
+      }
+      const text = address.trim().toLowerCase();
+      return [...this.addresses.receive, ...this.addresses.change, ...sites].some((a) => a.text.toLowerCase() === text);
+    },
+    activeSidechains: async () => (await this.drivechain.listSidechains({})).sidechains.map(({ title, slot }) => ({ title, slot })),
+    previewSend: async (chain, to, amountSats, feeRateSatVb) => {
+      if (chain === 'l1' || chain === 'thunder') {
+        return this.previewSend(chain, to, amountSats, feeRateSatVb);
+      }
+      const recipient = parseSideAddress[chain](to);
+      if (chain === 'bitnames') {
+        const { coins } = await this.bitnamesCoins(amountSats + sideFeeSats);
+        return paidFrom(coins, amountSats, sideFeeSats);
+      }
+      const { coins } = await this.truthcoinCoins();
+      // The change address does not change the fee, and a wallet can have no Truthcoin address yet.
+      return paidFrom(coins, amountSats, truthcoinTransferFee(coins, recipient, amountSats, truthcoinFeeRate, new Uint8Array(20)));
+    },
+    send: (chain, to, amountSats, feeRateSatVb) => {
+      switch (chain) {
+        case 'bitnames':
+          return this.bitnames.send(to, amountSats, sideFeeSats);
+        case 'truthcoin':
+          return this.truthcoinSend(to, amountSats);
+        default:
+          return this.send(chain, to, amountSats, feeRateSatVb);
+      }
+    },
+  };
+
+  /** The L1 addresses that the wallet gave to `origin`. */
+  private givenL1(origin: string): WalletAddress[] {
+    return this.siteRecords()
+      .filter((s) => s.origin === origin)
+      .flatMap((s) => {
+        const given = new Set(s.l1Given);
+        return (this.siteAddresses.get(sequenceKey(s, 'l1')) ?? []).filter((a) => given.has(a.index));
+      });
   }
 
   readonly coinshift: CoinshiftWallet = {
@@ -541,6 +725,7 @@ export class BrowserWallet implements BrowserWalletApi {
     send: async (to, amountSats, feeSats, memo) => {
       const address = typeof to === 'string' ? parseBitnamesAddress(to.trim()) : to;
       const needed = amountSats + feeSats;
+      await this.ensureBitnames();
       const { coins, keys } = await this.bitnamesCoins(needed);
       const changeAddress = this.firstUnused('bitnames').value;
       const raw = await this.withSeed((seed) =>
@@ -573,6 +758,7 @@ export class BrowserWallet implements BrowserWalletApi {
     },
     withdraw: async (l1Address, amountSats, feeSats, mainchainFeeSats) => {
       const needed = amountSats + feeSats + mainchainFeeSats;
+      await this.ensureBitnames();
       const { coins, keys } = await this.bitnamesCoins(needed);
       const changeAddress = this.firstUnused('bitnames').value;
       const raw = await this.withSeed((seed) =>
@@ -583,7 +769,7 @@ export class BrowserWallet implements BrowserWalletApi {
     },
     decrypt: (ownerHex, memo) => {
       const owner = this.byKey.get(addressKey(Chain.BITNAMES, fromHex(ownerHex)));
-      const secret = owner && this.wallet.view.bitnamesMessageKeys[owner.index];
+      const secret = owner && owner.site === undefined ? this.wallet.view.bitnamesMessageKeys[owner.index] : undefined;
       if (secret === undefined) {
         return undefined;
       }
@@ -597,7 +783,7 @@ export class BrowserWallet implements BrowserWalletApi {
       const name = this.nameUtxo(m.from.nameHash);
       const signer = this.ownAddress(name);
       const needed = m.amountSats + m.feeSats;
-      const { coins, keys } = await this.bitnamesCoins(needed);
+      const { coins, keys } = await this.bitnamesCoins(needed, (a) => a.site === undefined);
       const changeAddress = this.firstUnused('bitnames').value;
       const payload = messagePayload(m.from.nameHash, m.to.nameHash, m.text);
       const need = [signer.index, ...coins.map((c) => c.keyIndex)];
@@ -636,7 +822,10 @@ export class BrowserWallet implements BrowserWalletApi {
 
   /** Key indexes of the BitNames coins of the wallet and of the next change addresses. Chat sends sign with them. */
   private chatKeyIndexes(): number[] {
-    const held = this.spendable(Chain.BITNAMES).map((u) => this.ownAddress(u).index);
+    const held = this.spendable(Chain.BITNAMES)
+      .map((u) => this.ownAddress(u))
+      .filter((a) => a.site === undefined)
+      .map((a) => a.index);
     const next = this.firstUnused('bitnames').index;
     const ahead = Array.from({ length: chatChangeLookahead }, (_, i) => next + i).filter((i) => i < this.counts.bitnames);
     return [...new Set([...held, ...ahead])];
@@ -647,6 +836,9 @@ export class BrowserWallet implements BrowserWalletApi {
     if (name === undefined) {
       throw new Error('the name is not in this wallet');
     }
+    if (this.ownAddress(name).site !== undefined) {
+      throw new Error('the name is at an address that the wallet gave to a site');
+    }
     return name;
   }
 
@@ -654,7 +846,14 @@ export class BrowserWallet implements BrowserWalletApi {
   static async open(options: BrowserWalletOptions): Promise<BrowserWallet> {
     await loadWalletCore();
     const wallet = new BrowserWallet(options);
+    wallet.addSiteAddresses();
     await wallet.scan();
+    wallet.sitesStale = false;
+    const sync = () => {
+      wallet.syncSites().catch((err: unknown) => wallet.notify(err instanceof Error ? err : new Error(String(err))));
+    };
+    wallet.stopRefresh = options.onRefresh?.(sync);
+    sync();
     void wallet.watch();
     return wallet;
   }
@@ -683,18 +882,18 @@ export class BrowserWallet implements BrowserWalletApi {
     });
   }
 
-  l1Addresses(): { address: string; change: boolean; index: number }[] {
-    return (['receive', 'change'] as const).flatMap((branch) =>
-      this.addresses[branch].slice(0, this.counts[branch]).map((a) => ({
-        address: a.text,
-        change: branch === 'change',
-        index: a.index,
-      })),
-    );
+  l1Addresses(): { address: string; change: boolean; index: number; site?: string }[] {
+    const own = (['receive', 'change'] as const).flatMap((branch) => this.addresses[branch].slice(0, this.counts[branch]));
+    return [...own, ...this.allSiteAddresses('l1')].map((a) => ({
+      address: a.text,
+      change: a.branch === 'change',
+      index: a.index,
+      site: a.site?.origin,
+    }));
   }
 
   thunderAddresses(): string[] {
-    return this.addresses.thunder.slice(0, this.counts.thunder).map((a) => a.text);
+    return [...this.addresses.thunder.slice(0, this.counts.thunder), ...this.allSiteAddresses('thunder')].map((a) => a.text);
   }
 
   truthcoinAddresses(): string[] {
@@ -767,7 +966,8 @@ export class BrowserWallet implements BrowserWalletApi {
       throw new InsufficientFunds(request.maxCostSats, 0n);
     }
     const { count } = await this.read.truthcoin.getBlockCount({});
-    const trader = seller ?? this.ownAddressOf(coins.coins[0].address);
+    const own = coins.coins.find((c) => c.siteOrigin === undefined);
+    const trader = seller ?? (own ? this.ownAddressOf(own.address) : this.firstUnused('truthcoin'));
     const trade = {
       marketId: fromHex(request.marketId),
       legs: [{ outcomeIndex: request.outcomeIndex, shares: request.shares }],
@@ -865,7 +1065,8 @@ export class BrowserWallet implements BrowserWalletApi {
     await this.ensureTruthcoin();
     const author = this.truthcoinAddress(marketAuthor);
     const { coins, keys } = await this.truthcoinCoins();
-    const order = coins.map((_, i) => i).sort((a, b) => Number(coins[a].keyIndex !== author.index) - Number(coins[b].keyIndex !== author.index));
+    const other = (i: number) => Number(toHex(coins[i].address) !== toHex(author.value));
+    const order = coins.map((_, i) => i).sort((a, b) => other(a) - other(b));
     return this.signTruthcoin(
       (seed, utxos) => truthcoinAmplifyBeta(seed, utxos, { marketId: fromHex(marketId), amountSats, marketAuthor: author.value }),
       { coins: order.map((i) => coins[i]), keys: order.map((i) => keys[i]) },
@@ -949,6 +1150,7 @@ export class BrowserWallet implements BrowserWalletApi {
   /** Stops the Watch stream. */
   close(): void {
     this.closed = true;
+    this.stopRefresh?.();
     this.abort?.abort();
   }
 
@@ -1008,22 +1210,17 @@ export class BrowserWallet implements BrowserWalletApi {
       return [];
     }
     const out: WalletTx[] = [];
-    let pageToken = '';
-    do {
-      const res = await this.chain.listTransactions({ addresses, pageToken, limit: 500 });
-      for (const tx of res.transactions) {
-        out.push({
-          txid: txidHex(tx.chain, tx.txid),
-          chain: chainId(tx.chain),
-          amountSats: tx.netSats,
-          feeSats: tx.feeSats,
-          blockHeight: tx.height,
-          time: tx.time ? Number(tx.time.seconds) : undefined,
-          confirmed: tx.height !== undefined,
-        });
-      }
-      pageToken = res.nextPageToken;
-    } while (pageToken !== '');
+    for (const tx of await this.batches.transactions(addresses)) {
+      out.push({
+        txid: txidHex(tx.chain, tx.txid),
+        chain: chainId(tx.chain),
+        amountSats: tx.netSats,
+        feeSats: tx.feeSats,
+        blockHeight: tx.height,
+        time: tx.time ? Number(tx.time.seconds) : undefined,
+        confirmed: tx.height !== undefined,
+      });
+    }
     const listed = new Set(out.map((tx) => tx.txid));
     const local = this.pending
       .filter((p) => p.chain === toChain(chain) && !listed.has(p.tx.txid))
@@ -1038,8 +1235,7 @@ export class BrowserWallet implements BrowserWalletApi {
   async previewSend(chain: ChainId, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview> {
     if (chain === 'thunder') {
       const { coins } = await this.thunderCoins(amountSats + sideFeeSats);
-      const inSats = sum(coins.map((c) => c.valueSats));
-      return { feeSats: sideFeeSats, totalSats: amountSats + sideFeeSats, changeSats: inSats - amountSats - sideFeeSats };
+      return paidFrom(coins, amountSats, sideFeeSats);
     }
     return preview(await this.buildSend(to, amountSats, feeRateSatVb));
   }
@@ -1104,8 +1300,9 @@ export class BrowserWallet implements BrowserWalletApi {
 
   /** The addresses of the watched window, as the web API takes them. */
   private request(): Address[] {
-    return branches.flatMap((b) =>
-      this.addresses[b].slice(0, this.counts[b]).map((a) => create(AddressSchema, { chain: chainOf(b), value: a.value })),
+    const own = branches.flatMap((b) => this.addresses[b].slice(0, this.counts[b]));
+    return [...own, ...this.allSiteAddresses()].map((a) =>
+      create(AddressSchema, { chain: chainOf(a.branch), value: a.value }),
     );
   }
 
@@ -1138,17 +1335,9 @@ export class BrowserWallet implements BrowserWalletApi {
       return;
     }
     const fixed = this.viewAddresses(branch);
-    const text =
-      branch === 'truthcoin'
-        ? truthcoinAddressText
-        : branch === 'coinshift'
-          ? coinshiftAddressText
-          : branch === 'bitnames'
-            ? bitnamesAddressText
-            : thunderAddressText;
     const made: WalletAddress[] =
-      fixed !== undefined
-        ? fixed.slice(start, count).map((value, i) => ({ branch, index: start + i, value, text: text(value) }))
+      fixed !== undefined && branch !== 'receive' && branch !== 'change'
+        ? fixed.slice(start, count).map((value, i) => ({ branch, index: start + i, value, text: sideAddressText[branch](value) }))
         : l1Addresses(this.wallet.viewBytes, branch === 'change', start, count - start).map((a) => ({
             branch,
             index: a.index,
@@ -1221,7 +1410,7 @@ export class BrowserWallet implements BrowserWalletApi {
   private async scan(): Promise<void> {
     this.grow();
     do {
-      this.setState((await this.chain.getWalletState({ addresses: this.request() })).state);
+      this.setState(await this.batches.getWalletState(this.request()));
     } while (this.grow());
   }
 
@@ -1285,7 +1474,7 @@ export class BrowserWallet implements BrowserWalletApi {
       this.abort = controller;
       let grew = false;
       try {
-        for await (const event of this.watcher.watch({ addresses: this.request() }, { signal: controller.signal })) {
+        for await (const event of this.batches.watch(this.request(), controller.signal)) {
           wait = firstWait;
           this.apply(event);
           grew = this.grow();
@@ -1312,14 +1501,266 @@ export class BrowserWallet implements BrowserWalletApi {
     }
   }
 
-  private firstUnused(branch: Branch): WalletAddress {
-    const chain = chainOf(branch);
+  /** True for an address on `chain` with no output and no local change. */
+  private unusedOn(chain: Chain): (a: WalletAddress) => boolean {
     const changed = new Set(
       this.pending.flatMap((p) => p.owned.flatMap((u) => (u.address ? [addressKey(u.address.chain, u.address.value)] : []))),
     );
+    return (a) => !this.used.has(addressKey(chain, a.value)) && !changed.has(addressKey(chain, a.value));
+  }
+
+  private siteRecords(): SiteRecord[] {
+    return this.options.sites?.() ?? [];
+  }
+
+  /** The payment account of `origin`, with its addresses on `chain` at `slot`. A claim with no stored keys gives no account. */
+  private accountRecord(origin: string, chain: ConnectChain, slot?: number): SiteRecord | undefined {
+    const held = this.siteRecords().filter((s) => s.origin === origin && s.l1Account !== '');
+    const accountNumber = Math.min(...held.map((s) => s.accountNumber));
+    return atSlot(held.filter((s) => s.accountNumber === accountNumber), chain, slot);
+  }
+
+  /** The site addresses, on `chain` if set. */
+  private allSiteAddresses(chain?: ConnectChain): WalletAddress[] {
+    return [...this.siteAddresses.values()].flat().filter((a) => chain === undefined || chainOf(a.branch) === toChain(chain));
+  }
+
+  /** Addresses `start..start + count` of a site. A sidechain gives only those that `site` holds. */
+  private deriveSite(site: SiteRecord, chain: ConnectChain, start: number, count: number): WalletAddress[] {
+    const tag = { origin: paymentAccount(site.accountNumber), account: site.l1Account };
+    if (chain !== 'l1') {
+      const slotTag = { ...tag, slot: site.sidechainSlot };
+      return site.sidechainAddresses
+        .slice(start, start + count)
+        .map((value, i) => ({ branch: chain, index: start + i, value, text: sideAddressText[chain](value), site: slotTag }));
+    }
+    return connectL1Addresses(this.wallet.viewBytes, tag.origin, site.l1Account, start, count).map((a) => ({
+      branch: 'receive',
+      index: a.index,
+      value: a.scriptPubkey,
+      text: a.address,
+      site: tag,
+    }));
+  }
+
+  /** Adds the site addresses that the vault has and the wallet does not. */
+  private addSiteAddresses(): void {
+    for (const site of this.siteRecords()) {
+      for (const chain of site.sidechain === undefined ? (['l1'] as const) : (['l1', site.sidechain] as const)) {
+        const count = countOf(site, chain);
+        const held = this.siteAddresses.get(sequenceKey(site, chain)) ?? [];
+        this.siteAddresses.set(sequenceKey(site, chain), held);
+        const start = held.length;
+        if (count <= start) {
+          continue;
+        }
+        for (const a of this.deriveSite(site, chain, start, count - start)) {
+          held.push(a);
+          this.byKey.set(addressKey(toChain(chain), a.value), a);
+        }
+        this.sitesStale = true;
+      }
+    }
+  }
+
+  /** Watches the site addresses that the vault has and the wallet does not. */
+  private syncSites(): Promise<void> {
+    const sync = async () => {
+      this.addSiteAddresses();
+      if (!this.sitesStale || this.closed) {
+        return;
+      }
+      await this.scan();
+      this.sitesStale = false;
+      this.reopening = true;
+      this.abort?.abort();
+      this.notify();
+    };
+    this.siteSync = this.siteSync.then(sync, sync);
+    return this.siteSync;
+  }
+
+  /** `site` with its L1 account and, for a sidechain, the next `addressGap` addresses of its slot. */
+  private withSiteKeys(site: SiteRecord, chain: ConnectChain, seed: Uint8Array): SiteRecord {
+    const origin = paymentAccount(site.accountNumber);
+    const keyed = { ...site, l1Account: connectSiteAccount(this.wallet.viewBytes, seed, origin) };
+    if (chain === 'l1') {
+      return keyed;
+    }
+    if (site.sidechainSlot === undefined) {
+      throw new Error(`the ${chain} addresses of a site have no slot`);
+    }
+    const held = site.sidechainAddresses;
+    const next = connectSidechainAddresses(seed, origin, held.length, addressGap, site.sidechainSlot, chain);
+    return { ...keyed, sidechainAddresses: [...held, ...next] };
+  }
+
+  /** `site` with its count on `chain` raised to the last address with a payment, over a full gap. */
+  private async scanSite(site: SiteRecord, chain: ConnectChain, seed: Uint8Array): Promise<SiteRecord> {
+    let found = site;
+    for (;;) {
+      while (found.l1Account === '' || (chain !== 'l1' && found.sidechainAddresses.length < found.sidechainCount + addressGap)) {
+        found = this.withSiteKeys(found, chain, seed);
+      }
+      const last = await this.lastUsed(chain, this.deriveSite(found, chain, countOf(found, chain), addressGap));
+      if (last === undefined) {
+        return found;
+      }
+      found = withCount(found, chain, last.index + 1);
+    }
+  }
+
+  /** The state of `addresses`, as the server knows it at this time. */
+  private async stateOf(chain: ConnectChain, addresses: WalletAddress[]): Promise<ChainState> {
+    const { state } = await this.chain.getWalletState({
+      addresses: addresses.map((a) => create(AddressSchema, { chain: toChain(chain), value: a.value })),
+    });
+    const known = state?.chains.find((c) => c.chain === toChain(chain));
+    if (known === undefined) {
+      throw new Error(`the server sent no ${chain} state`);
+    }
+    return known;
+  }
+
+  /** The last of `addresses` with a payment, in a block or not. */
+  private async lastUsed(chain: ConnectChain, addresses: WalletAddress[]): Promise<WalletAddress | undefined> {
+    const used = new Set((await this.stateOf(chain, addresses)).usedAddresses.map((a) => toHex(a.value)));
+    return addresses.filter((a) => used.has(toHex(a.value))).at(-1);
+  }
+
+  /** True when one of `addresses` has a payment in a block, spent or not. */
+  private async hasConfirmed(chain: ConnectChain, addresses: WalletAddress[]): Promise<boolean> {
+    const { utxos, usedAddresses } = await this.stateOf(chain, addresses);
+    if (utxos.some((u) => u.height !== undefined)) {
+      return true;
+    }
+    let pageToken = '';
+    while (usedAddresses.length > 0) {
+      const res = await this.chain.listTransactions({ addresses: usedAddresses, pageToken, limit: 500 });
+      if (res.transactions.some((tx) => tx.height !== undefined)) {
+        return true;
+      }
+      pageToken = res.nextPageToken;
+      if (pageToken === '') {
+        break;
+      }
+    }
+    return false;
+  }
+
+  /** The payment accounts that no record of another origin has. */
+  private freeAccounts(origin: string): number[] {
+    const held = new Set(this.siteRecords().flatMap((s) => (s.origin === origin ? [] : [s.accountNumber])));
+    return Array.from({ length: accountLimit }, (_, i) => i).filter((i) => !held.has(i));
+  }
+
+  /**
+   * Gives `origin` the first payment account that no site has and that has no payment. Accounts
+   * with a payment become records of no site, so that the wallet watches their coins. Gives false when no account is free.
+   */
+  private async openAccount(
+    origin: string,
+    sites: SiteWriter,
+    seed: Uint8Array,
+    slots: ReadonlyMap<PaymentSidechain, number>,
+  ): Promise<boolean> {
+    for (;;) {
+      const accountNumber = this.freeAccounts(origin).at(0);
+      if (accountNumber === undefined) {
+        return false;
+      }
+      const empty = newSite(paymentAccount(accountNumber), accountNumber);
+      const found = await Promise.all(
+        sequencesOf(empty, slots).map(async ({ chain, site }) => ({ chain, site: await this.scanSite(site, chain, seed) })),
+      );
+      const paid = found.filter(({ chain, site }) => countOf(site, chain) > 0);
+      if (paid.length > 0) {
+        for (const { chain, site } of paid) {
+          await sites.add(site.origin, siteUpdate(empty, site, chain));
+        }
+        continue;
+      }
+      const [l1, ...sidechains] = found.map(({ chain, site }) => siteUpdate(empty, site, chain));
+      if (await sites.claimAccount(origin, l1)) {
+        for (const update of sidechains) {
+          await sites.add(origin, update);
+        }
+        return true;
+      }
+    }
+  }
+
+  /** The slot for a new address on `chain`, from the enforcer. Undefined for L1. */
+  private async addressSlot(chain: ConnectChain): Promise<number | undefined> {
+    if (chain === 'l1') {
+      return undefined;
+    }
+    const slot = (await activePaymentSlots(this.options.transport)).get(chain);
+    if (slot === undefined) {
+      throw new SiteError(errorCode.chainUnsupported, `${chain} is not active`);
+    }
+    return slot;
+  }
+
+  private async newAddress(origin: string, chain: ConnectChain, sites: SiteWriter): Promise<string> {
+    let slot = await this.addressSlot(chain);
+    if (this.accountRecord(origin, 'l1') === undefined) {
+      const opened =
+        this.freeAccounts(origin).length > 0 &&
+        (await this.withSeed(async (seed) => this.openAccount(origin, sites, seed, await activePaymentSlots(this.options.transport))));
+      if (!opened) {
+        throw new SiteError(errorCode.limitExceeded, 'the wallet has no free payment account');
+      }
+    }
+    for (let lost = 0; ; lost++) {
+      const account = this.accountRecord(origin, chain, slot);
+      if (account === undefined) {
+        throw new Error('the vault lost the payment account of the site');
+      }
+      const { site, next } = await this.nextPosition(account, chain, Math.floor(lost / maxLostClaims));
+      const [address] = this.deriveSite(site, chain, next, 1);
+      const held = await sites.claimAddress(origin, siteUpdate(account, withCount(site, chain, next + 1), chain));
+      if (held) {
+        await this.syncSites();
+      }
+      const active = await this.addressSlot(chain);
+      if (held && active === slot) {
+        return address.text;
+      }
+      slot = active;
+    }
+  }
+
+  /**
+   * The position `skip` after the last given or paid address of `account`, and the account with the keys for it. Throws
+   * when the `addressGap` addresses before it have no payment in a block: a restore from the seed stops at such a gap.
+   */
+  private async nextPosition(account: SiteRecord, chain: ConnectChain, skip: number): Promise<{ site: SiteRecord; next: number }> {
+    let site = account;
+    let next = countOf(site, chain) + skip;
+    for (;;) {
+      const ahead = this.deriveSite(site, chain, next, addressGap);
+      const last = ahead.length > 0 ? await this.lastUsed(chain, ahead) : undefined;
+      if (last !== undefined) {
+        next = last.index + 1;
+        continue;
+      }
+      if (next >= addressGap && !(await this.hasConfirmed(chain, this.deriveSite(site, chain, next - addressGap, addressGap)))) {
+        throw new SiteError(errorCode.limitExceeded, `the last ${addressGap} addresses of this site have no confirmed payment`);
+      }
+      if (chain === 'l1' || next < site.sidechainAddresses.length) {
+        return { site, next };
+      }
+      const short = site;
+      site = await this.withSeed(async (seed) => this.withSiteKeys(short, chain, seed));
+    }
+  }
+
+  private firstUnused(branch: Branch): WalletAddress {
+    const isFree = this.unusedOn(chainOf(branch));
     const found = this.addresses[branch]
       .slice(0, this.counts[branch])
-      .find((a) => !(branch === 'truthcoin' && a.index === truthcoinVoterIndex) && !this.used.has(addressKey(chain, a.value)) && !changed.has(addressKey(chain, a.value)));
+      .find((a) => !(branch === 'truthcoin' && a.index === truthcoinVoterIndex) && isFree(a));
     if (found === undefined) {
       throw new Error(`the wallet has no unused ${branch} address`);
     }
@@ -1350,7 +1791,7 @@ export class BrowserWallet implements BrowserWalletApi {
   private l1Coins(): L1Utxo[] {
     return this.spendable(Chain.L1).map((u) => {
       const a = this.ownAddress(u);
-      return { txid: u.txid, vout: u.vout, valueSats: u.valueSats, change: a.branch === 'change', index: a.index };
+      return { txid: u.txid, vout: u.vout, valueSats: u.valueSats, change: a.branch === 'change', index: a.index, site: a.site };
     });
   }
 
@@ -1373,6 +1814,8 @@ export class BrowserWallet implements BrowserWalletApi {
         address: a.value,
         valueSats: u.valueSats,
         addressIndex: a.index,
+        siteOrigin: a.site?.origin,
+        siteSlot: a.site?.slot,
         withdrawal: u.withdrawal && {
           mainchainAddress: u.withdrawal.mainchainAddress,
           mainchainFeeSats: u.withdrawal.mainchainFeeSats,
@@ -1428,7 +1871,10 @@ export class BrowserWallet implements BrowserWalletApi {
   private async truthcoinCoins(): Promise<{ coins: TruthcoinUtxo[]; keys: string[] }> {
     const mature = await this.truthcoinMature();
     const holds = new Set((this.options.revealHolds?.() ?? []).map((h) => `${toHex(h.sealTxid)}:${h.voterKeyIndex}`));
-    const held = (u: Utxo) => holds.has(`${toHex(u.txid)}:${this.ownAddress(u).index}`);
+    const held = (u: Utxo) => {
+      const a = this.ownAddress(u);
+      return a.site === undefined && holds.has(`${toHex(u.txid)}:${a.index}`);
+    };
     const spent = this.locallySpent(Chain.TRUTHCOIN);
     const unspent = this.withLocalChange(Chain.TRUTHCOIN).filter(
       (u) => u.spentTxid.length === 0 && !spent.has(outputKey(Chain.TRUTHCOIN, u.txid, u.vout)),
@@ -1444,6 +1890,8 @@ export class BrowserWallet implements BrowserWalletApi {
           address: a.value,
           valueSats: u.valueSats,
           keyIndex: a.index,
+          siteOrigin: a.site?.origin,
+          siteSlot: a.site?.slot,
           held: held(u),
           withdrawal: u.withdrawal && {
             mainchainAddress: u.withdrawal.mainchainAddress,
@@ -1496,7 +1944,7 @@ export class BrowserWallet implements BrowserWalletApi {
     return swap;
   }
 
-  private withSeed<T>(use: (seed: Uint8Array) => T): Promise<T> {
+  private withSeed<T>(use: (seed: Uint8Array) => T | Promise<T>): Promise<T> {
     return this.options.seeds.withSeed(this.wallet.id, use);
   }
 
@@ -1532,10 +1980,10 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   /** The largest mature BitNames value coins in a block until they pay `neededSats`. The node refuses to spend a mempool output. */
-  private async bitnamesCoins(neededSats: bigint): Promise<{ coins: BitNamesUtxo[]; keys: string[] }> {
+  private async bitnamesCoins(neededSats: bigint, from: (a: WalletAddress) => boolean = () => true): Promise<{ coins: BitNamesUtxo[]; keys: string[] }> {
     const mature = await this.bitnamesMature();
     const utxos = this.spendable(Chain.BITNAMES)
-      .filter((u) => u.height !== undefined && !this.bitnamesHeld(u) && mature(u))
+      .filter((u) => u.height !== undefined && !this.bitnamesHeld(u) && mature(u) && from(this.ownAddress(u)))
       .sort((a, b) => (a.valueSats < b.valueSats ? 1 : a.valueSats > b.valueSats ? -1 : 0));
     const coins: BitNamesUtxo[] = [];
     const keys: string[] = [];
@@ -1545,7 +1993,14 @@ export class BrowserWallet implements BrowserWalletApi {
         break;
       }
       const a = this.ownAddress(u);
-      coins.push({ outpoint: bitnamesOutPoint(u), address: a.value, valueSats: u.valueSats, keyIndex: a.index });
+      coins.push({
+        outpoint: bitnamesOutPoint(u),
+        address: a.value,
+        valueSats: u.valueSats,
+        keyIndex: a.index,
+        siteOrigin: a.site?.origin,
+        siteSlot: a.site?.slot,
+      });
       keys.push(outputKey(Chain.BITNAMES, u.txid, u.vout));
       total += u.valueSats;
     }

@@ -7,6 +7,8 @@ import { type Passkey, PasskeyService } from '@/gen/web/v1/passkey_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { type VaultKey, VaultService, type Wallet as WalletRow } from '@/gen/web/v1/vault_pb';
 import { WalletKind, WalletSeedSchema, type WalletView, WalletViewSchema } from '@/gen/web/v1/wallet_data_pb';
+import { recoveredSiteRecords, recoverSites } from '@/lib/connect/recovery';
+import { siteAllocationKey, siteRecords } from '@/lib/connect/site-addresses';
 import { type AccountPow, accountChallenge, proofHeader } from '@/lib/wallet/account-pow';
 import { vaultClaims, vaultSent } from '@/lib/wallet/browser-bitnames';
 import { BrowserWallet } from '@/lib/wallet/browser-wallet';
@@ -62,6 +64,8 @@ export interface NewWallet {
   /** Restore from these words. Unset makes 12 new words. */
   mnemonic?: string;
   passphrase?: string;
+  /** The seed can have payments already. The wallet finds its payment accounts, except on regtest. */
+  imported?: boolean;
   /** Avatar gradient JSON. Unset or empty gives the gradient of the new wallet id. */
   gradientJson?: string;
 }
@@ -335,6 +339,8 @@ class PasskeyVault implements Vault, SeedSource {
   private openWallets: VaultWallet[] = [];
   private openUserData: VaultUserData[] = [];
   private vaultKeys: VaultKey[] = [];
+  private watchesSites = false;
+  private readonly refreshListeners = new Set<() => void>();
 
   private constructor(
     private readonly ctx: Context,
@@ -446,6 +452,9 @@ class PasskeyVault implements Vault, SeedSource {
     this.vaultKeys = res.vaultKeys;
     this.openWallets = wallets.sort((a, b) => a.position - b.position);
     this.openUserData = userData;
+    for (const listener of this.refreshListeners) {
+      listener();
+    }
   }
 
   wallets(): VaultWallet[] {
@@ -468,6 +477,14 @@ class PasskeyVault implements Vault, SeedSource {
   }
 
   openWallet(walletId: string): Promise<BrowserWalletApi> {
+    if (!this.watchesSites) {
+      this.watchesSites = true;
+      globalThis.addEventListener?.('storage', (e) => {
+        if (e.key === siteAllocationKey) {
+          void this.refresh();
+        }
+      });
+    }
     return BrowserWallet.open({
       seeds: this,
       wallet: this.wallet(walletId),
@@ -480,6 +497,11 @@ class PasskeyVault implements Vault, SeedSource {
         ),
       claims: vaultClaims(this, walletId),
       sent: vaultSent(this, walletId),
+      sites: () => [...siteRecords(this, walletId), ...recoveredSiteRecords(this.wallet(walletId).view)],
+      onRefresh: (listener) => {
+        this.refreshListeners.add(listener);
+        return () => this.refreshListeners.delete(listener);
+      },
     });
   }
 
@@ -767,7 +789,8 @@ class PasskeyVault implements Vault, SeedSource {
     const passphrase = wallet.passphrase ?? '';
     const mnemonic = wallet.mnemonic ?? mnemonicGenerate(12);
     mnemonicValidate(mnemonic);
-    const view = fromBinary(WalletViewSchema, walletViewFromSeed(mnemonic, passphrase, wallet.network));
+    const viewBytes = walletViewFromSeed(mnemonic, passphrase, wallet.network);
+    const view = fromBinary(WalletViewSchema, viewBytes);
     const id = crypto.randomUUID();
     view.name = wallet.name;
     view.kind = WalletKind.KEYS;
@@ -776,6 +799,9 @@ class PasskeyVault implements Vault, SeedSource {
     const seed = toBinary(WalletSeedSchema, create(WalletSeedSchema, { mnemonic, passphrase }));
     try {
       view.truthcoinAddresses = truthcoinAddresses(seed, 0, truthcoinAddressCount);
+      if (wallet.imported && wallet.network !== 'regtest') {
+        view.recoveredSites = await recoverSites(this.ctx.deps.transport, { view: viewBytes, walletSeed: seed });
+      }
       await this.ctx.clients.vault.putWallet({
         id,
         position: this.openWallets.reduce((max, w) => Math.max(max, w.position + 1), 0),

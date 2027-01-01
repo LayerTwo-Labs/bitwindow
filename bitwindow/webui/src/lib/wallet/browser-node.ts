@@ -5,6 +5,7 @@ import {
   ConnectError,
   type ConnectRouter,
   createRouterTransport,
+  type HandlerContext,
   type Interceptor,
   type ServiceImpl,
   type Transport,
@@ -47,6 +48,7 @@ import { decodeRawTransaction, type OutputOwner } from '@/lib/wallet/decode';
 import type { PublicSession } from '@/lib/wallet/public-session';
 import type { BrowserWalletApi, ChainId, L1SendRequest, WalletUtxo } from '@/lib/wallet/types';
 import { loadWalletCore, mnemonicFromEntropy, mnemonicValidate } from '@/lib/wallet-core';
+import { importedSeed } from '@/lib/wallet-setup';
 
 type Methods<S extends DescService> = Extract<keyof S['method'], string>;
 type Impl<S extends DescService, M> = Pick<ServiceImpl<S>, M & keyof ServiceImpl<S>>;
@@ -323,7 +325,10 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
   const wallet = () => open().wallet;
   const put = (init: ItemInit, id?: string) =>
     open().vault.putUserData(create(UserDataItemSchema, { item: init }), { id, walletId: open().walletId });
-  const addSeedWallet = async (req: { name: string; customMnemonic: string; passphrase: string; gradientJson?: string }) => {
+  const addSeedWallet = async (
+    req: { name: string; customMnemonic: string; passphrase: string; gradientJson?: string },
+    ctx: HandlerContext,
+  ) => {
     if (req.customMnemonic === '') {
       unsupported('a wallet with no seed phrase');
     }
@@ -331,6 +336,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       name: req.name,
       mnemonic: req.customMnemonic,
       passphrase: req.passphrase,
+      imported: ctx.requestHeader.has(importedSeedHeader),
       gradientJson: req.gradientJson,
     });
     return { walletId: open().walletId };
@@ -524,7 +530,7 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
         const w = wallet();
         const coin = w.network === 'ecash' ? 0 : 1;
         return {
-          addresses: w.l1Addresses().map((a) => ({
+          addresses: w.l1Addresses().filter((a) => a.site === undefined).map((a) => ({
             address: a.address,
             isChange: a.change,
             derivationPath: `m/84'/${coin}'/0'/${a.change ? 1 : 0}/${a.index}`,
@@ -887,11 +893,24 @@ const keepMessage: Interceptor = (next) => async (req) => {
   }
 };
 
+const importedSeedHeader = 'Bw-Imported-Seed';
+
+// A handler in this process gets the headers of a call, but not its context values.
+const markImportedSeed: Interceptor = (next) => (req) => {
+  if (req.contextValues.get(importedSeed)) {
+    req.header.set(importedSeedHeader, '1');
+  }
+  return next(req);
+};
+
 /** The node services that the browser wallet of `session` answers, as a transport. Calls wait for the session start. */
 export function browserNodeTransport(session: PublicSession): Transport {
   const afterStart: Interceptor = (next) => async (req) => {
     await session.settled();
     return next(req);
   };
-  return createRouterTransport(browserNodeRoutes(session), { router: { interceptors: [keepMessage, afterStart] } });
+  return createRouterTransport(browserNodeRoutes(session), {
+    router: { interceptors: [keepMessage, afterStart] },
+    transport: { interceptors: [markImportedSeed] },
+  });
 }
