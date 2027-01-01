@@ -73,6 +73,8 @@ export interface PasskeyResult {
   /** The PRF output. The caller wipes it. Unset when the authenticator gave none at create. */
   prfSecret?: Uint8Array<ArrayBuffer>;
   prfEnabled: boolean;
+  /** How the browser reaches the authenticator, as create gave it. */
+  transports?: AuthenticatorTransport[];
 }
 
 type JsonObject = Record<string, unknown>;
@@ -196,6 +198,7 @@ function result(credential: PublicKeyCredential): PasskeyResult {
     credentialJson: credentialJson(credential),
     prfSecret,
     prfEnabled: extensions.prf?.enabled === true || prfSecret !== undefined,
+    transports: (credential.response as AuthenticatorAttestationResponse).getTransports?.() as AuthenticatorTransport[] | undefined,
   };
 }
 
@@ -240,11 +243,12 @@ export async function passkeyPrf(
   passkeys: Passkeys,
   credentialId: Uint8Array,
   rpId: string | undefined,
+  transports?: AuthenticatorTransport[],
 ): Promise<Uint8Array<ArrayBuffer>> {
   const publicKey: PublicKeyCredentialRequestOptions = {
     rpId,
     challenge: crypto.getRandomValues(new Uint8Array(32)),
-    allowCredentials: [{ type: 'public-key', id: new Uint8Array(credentialId) }],
+    allowCredentials: [{ type: 'public-key', id: new Uint8Array(credentialId), transports }],
     userVerification: 'required',
     extensions: await prfExtension(undefined),
   };

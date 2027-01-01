@@ -106,6 +106,14 @@ describe('vault', () => {
     expect(vault.wallets()).toHaveLength(1);
   });
 
+  it('asks the second time over the transports of a passkey on a phone', async () => {
+    const auth = new FakeAuthenticator();
+    auth.prfAtCreate = false;
+    auth.transports = ['hybrid', 'internal'];
+    await accountWithWallet(device(new WebApiDouble(), auth), 'Laptop', firstWallet);
+    expect(auth.gets[0]?.publicKey?.allowCredentials?.[0]?.transports).toEqual(['hybrid', 'internal']);
+  });
+
   it('refuses a passkey with no PRF, and a closed prompt', async () => {
     const auth = new FakeAuthenticator();
     auth.prfSupported = false;

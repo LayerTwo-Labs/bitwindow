@@ -227,7 +227,7 @@ async function register(
   const options = (await ctx.clients.auth.beginRegistration({}, begin)).optionsJson;
   const passkeys = ctx.passkeys();
   const made = await createPasskey(passkeys, options);
-  const prf = made.prfSecret ?? (await passkeyPrf(passkeys, made.credentialId, ctx.deps.rpId));
+  const prf = made.prfSecret ?? (await passkeyPrf(passkeys, made.credentialId, ctx.deps.rpId, made.transports));
   let kek: CryptoKey;
   try {
     kek = await deriveKek(prf);

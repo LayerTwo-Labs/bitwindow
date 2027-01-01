@@ -88,6 +88,8 @@ export class FakeAuthenticator implements Passkeys {
   readonly prfOutputs: Uint8Array[] = [];
   prompts = 0;
   prfAtCreate = true;
+  /** The transports create gives. */
+  transports: AuthenticatorTransport[] = ['internal'];
   prfSupported = true;
   /** The user closes the next prompt, slower than noPromptMs. */
   cancelNext = false;
@@ -131,7 +133,7 @@ export class FakeAuthenticator implements Passkeys {
     return this.credential(credential, {
       clientDataJSON: this.clientData('webauthn.create', publicKey.challenge),
       attestationObject: encoder.encode('attestation').buffer,
-      getTransports: () => ['internal'],
+      getTransports: () => this.transports,
     }, extensions);
   }
 
