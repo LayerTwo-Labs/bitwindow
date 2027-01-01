@@ -266,3 +266,21 @@ export function browserPasskeys(): Passkeys {
   }
   return navigator.credentials;
 }
+
+/** Asks the password manager to remove the passkey `credentialId` of relying party `rpId`. */
+export type RemovePasskey = (credentialId: Uint8Array, rpId: string) => Promise<void>;
+
+/** The WebAuthn Signal API of this browser, or undefined when it has none. */
+export function browserRemovePasskey(): RemovePasskey | undefined {
+  if (typeof PublicKeyCredential === 'undefined') {
+    return undefined;
+  }
+  const api = PublicKeyCredential as unknown as {
+    signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
+  };
+  const signal = api.signalUnknownCredential;
+  if (signal === undefined) {
+    return undefined;
+  }
+  return (credentialId, rpId) => signal.call(PublicKeyCredential, { rpId, credentialId: toBase64Url(credentialId) });
+}

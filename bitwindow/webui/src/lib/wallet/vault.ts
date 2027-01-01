@@ -27,7 +27,16 @@ import {
   seal,
 } from '@/lib/wallet/crypto';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
-import { browserPasskeys, createPasskey, getPasskey, type Passkeys, passkeyPrf, type SignInMode } from '@/lib/wallet/webauthn';
+import {
+  browserPasskeys,
+  browserRemovePasskey,
+  createPasskey,
+  getPasskey,
+  type Passkeys,
+  passkeyPrf,
+  type RemovePasskey,
+  type SignInMode,
+} from '@/lib/wallet/webauthn';
 import {
   type BitNamesSigningKey,
   bitnamesAddresses,
@@ -56,6 +65,8 @@ export interface VaultDeps {
   now?: () => number;
   /** The WebAuthn relying party id of the server. Unset means the page domain. */
   rpId?: string;
+  /** Default: the Signal API of the browser, if it has one. */
+  removePasskey?: RemovePasskey;
 }
 
 export interface NewWallet {
@@ -165,9 +176,13 @@ export const noAccountMessage = 'no account uses this passkey';
 
 /** The picked passkey opens no account, because its setup did not finish or the account removed it. */
 export class PasskeyNoAccount extends Error {
-  constructor() {
+  /** Asks the password manager to remove this passkey. Unset when the browser cannot. */
+  readonly remove?: () => Promise<void>;
+
+  constructor(remove?: () => Promise<void>) {
     super(noAccountMessage);
     this.name = 'PasskeyNoAccount';
+    this.remove = remove;
   }
 }
 
@@ -381,7 +396,12 @@ class PasskeyVault implements Vault, SeedSource {
     }
     const finish = await ctx.clients.auth.finishLogin({ credentialJson: got.credentialJson }).catch((err: unknown) => {
       const e = ConnectError.from(err);
-      throw e.code === Code.NotFound && e.rawMessage === noAccountMessage ? new PasskeyNoAccount() : err;
+      if (e.code !== Code.NotFound || e.rawMessage !== noAccountMessage) {
+        throw err;
+      }
+      const remove = ctx.deps.removePasskey ?? browserRemovePasskey();
+      const rpId = ctx.deps.rpId ?? globalThis.location?.hostname;
+      throw new PasskeyNoAccount(remove && rpId ? () => remove(got.credentialId, rpId) : undefined);
     });
     const viewRaw = await open(
       kek,

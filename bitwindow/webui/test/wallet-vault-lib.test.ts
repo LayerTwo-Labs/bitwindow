@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
 import { VaultService } from '@/gen/web/v1/vault_pb';
 import { WalletKind } from '@/gen/web/v1/wallet_data_pb';
@@ -133,6 +133,33 @@ describe('vault', () => {
       userHandle: crypto.getRandomValues(new Uint8Array(16)),
     });
     await expect(signIn(device(new WebApiDouble(), auth))).rejects.toThrow(PasskeyNoAccount);
+  });
+
+  it('removes only the refused passkey, and only when the caller asks', async () => {
+    const auth = new FakeAuthenticator();
+    const id = crypto.getRandomValues(new Uint8Array(16));
+    auth.credentials.push({
+      id,
+      secret: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      userHandle: crypto.getRandomValues(new Uint8Array(16)),
+    });
+    const removePasskey = vi.fn(async (_credentialId: Uint8Array, _rpId: string) => {});
+    const err = await signIn({ ...device(new WebApiDouble(), auth), removePasskey, rpId: 'wallet.example' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PasskeyNoAccount);
+    expect(removePasskey).not.toHaveBeenCalled();
+    await (err as PasskeyNoAccount).remove?.();
+    expect(removePasskey).toHaveBeenCalledExactlyOnceWith(id, 'wallet.example');
+  });
+
+  it('offers no removal when the browser has no Signal API', async () => {
+    const auth = new FakeAuthenticator();
+    auth.credentials.push({
+      id: crypto.getRandomValues(new Uint8Array(16)),
+      secret: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      userHandle: crypto.getRandomValues(new Uint8Array(16)),
+    });
+    const err = await signIn(device(new WebApiDouble(), auth)).catch((e: unknown) => e);
+    expect((err as PasskeyNoAccount).remove).toBeUndefined();
   });
 
   it('restores a wallet and shows its words after a prompt', async () => {

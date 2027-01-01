@@ -84,6 +84,39 @@ describe('PasskeyLanding', () => {
     await waitFor(() => expect(session.createPasskey).toHaveBeenCalledOnce());
   });
 
+  it('asks the password manager to remove the passkey only when the user presses Remove This Passkey', async () => {
+    const remove = vi.fn(async () => {});
+    session.signInWithExistingPasskey.mockRejectedValueOnce(new PasskeyNoAccount(remove));
+    render(<PasskeyLanding />);
+    click('Sign In');
+    await screen.findByRole('heading', { name: 'No Account for This Passkey' });
+    expect(labels()).toEqual([
+      'Create a New Passkey',
+      'Sign In with Another Passkey',
+      'Use a Passkey from Another Device',
+      'Remove This Passkey',
+    ]);
+    expect(remove).not.toHaveBeenCalled();
+    await enabled('Remove This Passkey');
+    click('Remove This Passkey');
+    await screen.findByText('Asked your password manager to remove this passkey. It may take a moment to disappear.');
+    expect(remove).toHaveBeenCalledOnce();
+    expect(labels()).toEqual(['Create a New Passkey', 'Sign In with Another Passkey', 'Use a Passkey from Another Device']);
+  });
+
+  it('shows the error when the password manager refuses the removal', async () => {
+    const remove = vi.fn(async () => {
+      throw new Error('the password manager refused');
+    });
+    session.signInWithExistingPasskey.mockRejectedValueOnce(new PasskeyNoAccount(remove));
+    render(<PasskeyLanding />);
+    click('Sign In');
+    await enabled('Remove This Passkey');
+    click('Remove This Passkey');
+    await screen.findByText('The password manager refused');
+    expect(screen.getByRole('button', { name: 'Remove This Passkey' })).toBeTruthy();
+  });
+
   it('leaves No Account for This Passkey for a sign-in with another passkey', async () => {
     session.signInWithExistingPasskey.mockRejectedValueOnce(new PasskeyNoAccount());
     session.signInWithExistingPasskey.mockResolvedValueOnce('signedIn');
