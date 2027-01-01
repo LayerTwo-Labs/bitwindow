@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copiedMs } from '@/components/modern/copy';
 import { PasskeyLanding, SessionFailed } from '@/components/passkey-landing';
-import { PasskeyUnavailable } from '@/lib/wallet';
+import { PasskeyNoAccount, PasskeyUnavailable } from '@/lib/wallet';
 
 const session = vi.hoisted(() => ({
   usedPasskeyBefore: false,
@@ -62,6 +62,38 @@ describe('PasskeyLanding', () => {
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create a Passkey' }).disabled).toBe(false));
     click('Create a Passkey');
     await waitFor(() => expect(session.createPasskey).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    ['Get Started', 'getStarted'],
+    ['Sign In', 'signInWithExistingPasskey'],
+  ] as const)('shows No Account for This Passkey when %s picks a passkey with no account', async (label, method) => {
+    session[method].mockRejectedValueOnce(new PasskeyNoAccount());
+    render(<PasskeyLanding />);
+    click(label);
+    await screen.findByRole('heading', { name: 'No Account for This Passkey' });
+    expect(
+      screen.getByText(
+        'This passkey has no BitWindow account, which happens if setup did not finish. Sign in with another passkey or create a new one.',
+      ),
+    ).toBeTruthy();
+    expect(labels()).toEqual(['Create a New Passkey', 'Sign In with Another Passkey', 'Use a Passkey from Another Device']);
+    await waitFor(() => expect(session.prepareAccount).toHaveBeenLastCalledWith(true));
+    await enabled('Create a New Passkey');
+    click('Create a New Passkey');
+    await waitFor(() => expect(session.createPasskey).toHaveBeenCalledOnce());
+  });
+
+  it('leaves No Account for This Passkey for a sign-in with another passkey', async () => {
+    session.signInWithExistingPasskey.mockRejectedValueOnce(new PasskeyNoAccount());
+    session.signInWithExistingPasskey.mockResolvedValueOnce('signedIn');
+    render(<PasskeyLanding />);
+    click('Sign In');
+    await screen.findByRole('heading', { name: 'No Account for This Passkey' });
+    await enabled('Sign In with Another Passkey');
+    click('Sign In with Another Passkey');
+    await screen.findByRole('heading', { name: 'Welcome to BitWindow' });
+    expect(session.signInWithExistingPasskey).toHaveBeenCalledTimes(2);
   });
 
   it.each([
