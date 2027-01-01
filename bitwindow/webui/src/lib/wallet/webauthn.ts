@@ -167,7 +167,26 @@ function cancelled(err: unknown): boolean {
 /** A NotAllowedError faster than this showed no prompt, because a person cannot see a prompt and close it this fast. A slower one is a closed prompt. */
 export const noPromptMs = 1000;
 
+/** True for an iOS in-app browser. Safari reports the fixed build 15E148, and an in-app view reports the real build. */
+export function iosInAppBrowser(userAgent: string, standalone: boolean): boolean {
+  if (standalone || !/\b(iPhone|iPad|iPod)\b/.test(userAgent) || !/ Safari\//.test(userAgent)) {
+    return false;
+  }
+  const build = /\bMobile\/(\w+)/.exec(userAgent)?.[1];
+  return build !== undefined && build !== '15E148';
+}
+
+function inAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  return iosInAppBrowser(navigator.userAgent, (navigator as { standalone?: boolean }).standalone === true);
+}
+
 async function call(run: () => Promise<Credential | null>, immediate = false): Promise<PublicKeyCredential> {
+  if (inAppBrowser()) {
+    throw new PasskeyUnavailable();
+  }
   let credential: Credential | null;
   const started = performance.now();
   try {
