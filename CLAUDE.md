@@ -1,5 +1,13 @@
 # drivechain-frontends — engineering rules
 
+## CRITICAL — NEVER MIGRATE BETWEEN REVISIONS OF AN UNMERGED PR
+
+Each PR makes one proposal for master. Each revision replaces the previous proposal.
+Never add migration code, compatibility branches, or fallback reads for earlier revisions of the same unmerged PR.
+Replace the old format, code, and tests in place.
+Use the target branch as the baseline for user data.
+Protect data from versions that already reached the target branch.
+
 ## Always be concise
 
 Be as concise as possible in everything: responses, code, and comments.
@@ -18,7 +26,7 @@ Most code needs no comment at all.
 # Install Rosetta to cross-build the Intel daemon.
 ```
 
-## Write a migration when user data is at stake
+## Protect user data from versions on master
 
 This project holds real money. A change that leaves an existing user unable to
 see or spend their coins is a bug, not an acceptable cost.
