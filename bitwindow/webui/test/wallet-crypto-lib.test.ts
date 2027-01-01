@@ -18,11 +18,12 @@ import {
   createPasskey,
   credentialJson,
   getPasskey,
+  iosInAppBrowser,
   NoPasskeyHere,
   noPromptMs,
   PasskeyCancelled,
-  PasskeyUnavailable,
   type Passkeys,
+  PasskeyUnavailable,
   PrfUnsupported,
   passkeyPrf,
 } from '@/lib/wallet/webauthn';
@@ -154,6 +155,37 @@ describe('webauthn', () => {
 
     it('gives NoPasskeyHere for an immediate sign-in with no prompt', async () => {
       await expect(calls.immediate()).rejects.toThrow(NoPasskeyHere);
+    });
+  });
+
+  describe('an iOS in-app browser', () => {
+    const safari =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1';
+    const inApp = safari.replace('15E148', '24B156');
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is an iPhone or iPad page with Safari and a real build', () => {
+      expect(iosInAppBrowser(inApp, false)).toBe(true);
+      expect(iosInAppBrowser(inApp.replace('iPhone; CPU iPhone OS', 'iPad; CPU OS'), false)).toBe(true);
+    });
+
+    it('is not Safari, a home-screen app, Brave, Chrome or a desktop', () => {
+      expect(iosInAppBrowser(safari, false)).toBe(false);
+      expect(iosInAppBrowser(inApp, true)).toBe(false);
+      expect(iosInAppBrowser(`${safari} Brave`, false)).toBe(false);
+      expect(iosInAppBrowser(safari.replace('Version/27.2', 'CriOS/143.0'), false)).toBe(false);
+      expect(iosInAppBrowser(inApp.replace(' Safari/604.1', ''), false)).toBe(false);
+      expect(
+        iosInAppBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15', false),
+      ).toBe(false);
+    });
+
+    it('gives PasskeyUnavailable with no passkey prompt', async () => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(inApp);
+      const auth = new FakeAuthenticator();
+      const get = vi.spyOn(auth, 'get');
+      await expect(passkeyPrf(auth, new Uint8Array(16), undefined)).rejects.toThrow(PasskeyUnavailable);
+      expect(get).not.toHaveBeenCalled();
     });
   });
 });
