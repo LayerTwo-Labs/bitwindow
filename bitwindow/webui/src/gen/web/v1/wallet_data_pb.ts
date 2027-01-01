@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2"
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { ConnectSite } from "./user_data_pb";
+import { file_web_v1_user_data } from "./user_data_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file web/v1/wallet_data.proto.
  */
 export const file_web_v1_wallet_data: GenFile = /*@__PURE__*/
-  fileDesc("Chh3ZWIvdjEvd2FsbGV0X2RhdGEucHJvdG8SBndlYi52MSK9AgoKV2FsbGV0VmlldxIMCgRuYW1lGAEgASgJEiAKBGtpbmQYAiABKA4yEi53ZWIudjEuV2FsbGV0S2luZBIPCgduZXR3b3JrGAMgASgJEhcKD2wxX2FjY291bnRfeHB1YhgEIAEoCRIZChF0aHVuZGVyX2FkZHJlc3NlcxgFIAMoDBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChN0cnV0aGNvaW5fYWRkcmVzc2VzGAcgAygMEhUKDWdyYWRpZW50X2pzb24YCCABKAkSGwoTY29pbnNoaWZ0X2FkZHJlc3NlcxgJIAMoDBIaChJiaXRuYW1lc19hZGRyZXNzZXMYCiADKAwSHQoVYml0bmFtZXNfbWVzc2FnZV9rZXlzGAsgAygMIjIKCldhbGxldFNlZWQSEAoIbW5lbW9uaWMYASABKAkSEgoKcGFzc3BocmFzZRgCIAEoCSpbCgpXYWxsZXRLaW5kEhsKF1dBTExFVF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQV0FMTEVUX0tJTkRfS0VZUxABEhoKFldBTExFVF9LSU5EX1dBVENIX09OTFkQAmIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chh3ZWIvdjEvd2FsbGV0X2RhdGEucHJvdG8SBndlYi52MSLrAgoKV2FsbGV0VmlldxIMCgRuYW1lGAEgASgJEiAKBGtpbmQYAiABKA4yEi53ZWIudjEuV2FsbGV0S2luZBIPCgduZXR3b3JrGAMgASgJEhcKD2wxX2FjY291bnRfeHB1YhgEIAEoCRIZChF0aHVuZGVyX2FkZHJlc3NlcxgFIAMoDBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChN0cnV0aGNvaW5fYWRkcmVzc2VzGAcgAygMEhUKDWdyYWRpZW50X2pzb24YCCABKAkSGwoTY29pbnNoaWZ0X2FkZHJlc3NlcxgJIAMoDBIaChJiaXRuYW1lc19hZGRyZXNzZXMYCiADKAwSHQoVYml0bmFtZXNfbWVzc2FnZV9rZXlzGAsgAygMEiwKD3JlY292ZXJlZF9zaXRlcxgMIAMoCzITLndlYi52MS5Db25uZWN0U2l0ZSIyCgpXYWxsZXRTZWVkEhAKCG1uZW1vbmljGAEgASgJEhIKCnBhc3NwaHJhc2UYAiABKAkqWwoKV2FsbGV0S2luZBIbChdXQUxMRVRfS0lORF9VTlNQRUNJRklFRBAAEhQKEFdBTExFVF9LSU5EX0tFWVMQARIaChZXQUxMRVRfS0lORF9XQVRDSF9PTkxZEAJiBnByb3RvMw", [file_google_protobuf_timestamp, file_web_v1_user_data]);
 
 /**
  * Encrypted with the view key into Wallet.view_ciphertext.
@@ -92,6 +94,14 @@ export type WalletView = Message<"web.v1.WalletView"> & {
    * @generated from field: repeated bytes bitnames_message_keys = 11;
    */
   bitnamesMessageKeys: Uint8Array[];
+
+  /**
+   * Payment accounts that the seed restore found on chain. The origin of each
+   * one is its account URN. No site can get them.
+   *
+   * @generated from field: repeated web.v1.ConnectSite recovered_sites = 12;
+   */
+  recoveredSites: ConnectSite[];
 };
 
 /**

@@ -95,8 +95,11 @@ type WalletView struct {
 	// BitNames message decrypt keys, 32 bytes each. Position i is the key of
 	// transaction key i. They cannot spend.
 	BitnamesMessageKeys [][]byte `protobuf:"bytes,11,rep,name=bitnames_message_keys,json=bitnamesMessageKeys,proto3" json:"bitnames_message_keys,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Payment accounts that the seed restore found on chain. The origin of each
+	// one is its account URN. No site can get them.
+	RecoveredSites []*ConnectSite `protobuf:"bytes,12,rep,name=recovered_sites,json=recoveredSites,proto3" json:"recovered_sites,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WalletView) Reset() {
@@ -206,6 +209,13 @@ func (x *WalletView) GetBitnamesMessageKeys() [][]byte {
 	return nil
 }
 
+func (x *WalletView) GetRecoveredSites() []*ConnectSite {
+	if x != nil {
+		return x.RecoveredSites
+	}
+	return nil
+}
+
 // Encrypted with the seed key into Wallet.seed_ciphertext.
 type WalletSeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -265,7 +275,7 @@ var File_web_v1_wallet_data_proto protoreflect.FileDescriptor
 
 const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\n" +
-	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x03\n" +
+	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16web/v1/user_data.proto\"\x9a\x04\n" +
 	"\n" +
 	"WalletView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
@@ -280,7 +290,8 @@ const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\x13coinshift_addresses\x18\t \x03(\fR\x12coinshiftAddresses\x12-\n" +
 	"\x12bitnames_addresses\x18\n" +
 	" \x03(\fR\x11bitnamesAddresses\x122\n" +
-	"\x15bitnames_message_keys\x18\v \x03(\fR\x13bitnamesMessageKeys\"H\n" +
+	"\x15bitnames_message_keys\x18\v \x03(\fR\x13bitnamesMessageKeys\x12<\n" +
+	"\x0frecovered_sites\x18\f \x03(\v2\x13.web.v1.ConnectSiteR\x0erecoveredSites\"H\n" +
 	"\n" +
 	"WalletSeed\x12\x1a\n" +
 	"\bmnemonic\x18\x01 \x01(\tR\bmnemonic\x12\x1e\n" +
@@ -314,15 +325,17 @@ var file_web_v1_wallet_data_proto_goTypes = []any{
 	(*WalletView)(nil),            // 1: web.v1.WalletView
 	(*WalletSeed)(nil),            // 2: web.v1.WalletSeed
 	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*ConnectSite)(nil),           // 4: web.v1.ConnectSite
 }
 var file_web_v1_wallet_data_proto_depIdxs = []int32{
 	0, // 0: web.v1.WalletView.kind:type_name -> web.v1.WalletKind
 	3, // 1: web.v1.WalletView.created_at:type_name -> google.protobuf.Timestamp
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 2: web.v1.WalletView.recovered_sites:type_name -> web.v1.ConnectSite
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_web_v1_wallet_data_proto_init() }
@@ -330,6 +343,7 @@ func file_web_v1_wallet_data_proto_init() {
 	if File_web_v1_wallet_data_proto != nil {
 		return
 	}
+	file_web_v1_user_data_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
