@@ -98,7 +98,8 @@ export interface DeviceKeyStore {
   delete(accountId: string): Promise<void>;
 }
 
-function request<T>(req: IDBRequest<T>): Promise<T> {
+/** The result of an IndexedDB request. */
+export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -106,7 +107,7 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 /** One object store of an IndexedDB database. `factory` defaults to the global `indexedDB` at first use. */
-function idbStore(dbName: string, storeName: string, factory?: IDBFactory) {
+export function idbStore(dbName: string, storeName: string, factory?: IDBFactory) {
   let db: Promise<IDBDatabase> | undefined;
   const openDb = () => {
     db ??= new Promise((resolve, reject) => {

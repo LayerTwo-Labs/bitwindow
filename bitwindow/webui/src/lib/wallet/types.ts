@@ -1,4 +1,6 @@
 import type { Claim } from '@/lib/bitnames';
+import type { PaymentSidechain } from '@/lib/connect/accounts';
+import type { ConnectChain } from '@/lib/connect/protocol';
 import type { BitNamesDataUpdate, TruthcoinBallot, TruthcoinTxPow, TruthcoinVote } from '@/lib/wallet-core';
 
 export type ChainId = 'l1' | 'thunder';
@@ -220,9 +222,9 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   /** The L1 or Thunder tip height the server knows. 0 before the first state. */
   tipHeight(chain: ChainId): number;
   utxos(chain: ChainId): WalletUtxo[];
-  /** The L1 receive and change addresses the wallet watches, by branch and index. */
-  l1Addresses(): { address: string; change: boolean; index: number }[];
-  /** The Thunder addresses the wallet watches. */
+  /** The L1 addresses the wallet watches. `index` counts in the branch, or in the payment keys that `site` names. */
+  l1Addresses(): { address: string; change: boolean; index: number; site?: string }[];
+  /** The Thunder addresses the wallet watches, with those of sites. */
   thunderAddresses(): string[];
   /** The fee rate for a confirmation target, from the server estimates, in sat/vB. */
   feeRate(targetBlocks?: number): Promise<number>;
@@ -239,6 +241,72 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   depositOutputs(chain: DepositChain): DepositOutput[];
   readonly coinshift: CoinshiftWallet;
   readonly bitnames: BitNamesWallet;
+  readonly connect: ConnectWallet;
+}
+
+/** The public data of one BitWindow Connect site, with its addresses on L1 and on one slot of a sidechain. */
+export interface SiteRecord {
+  origin: string;
+  /** The numbered payment account. */
+  accountNumber: number;
+  /** The account xpub of the payment keys, or empty before the wallet derived it. */
+  l1Account: string;
+  /** The wallet watches the L1 addresses below this index. */
+  l1Count: number;
+  /** The indexes of the L1 addresses that the wallet gave to the site. */
+  l1Given?: number[];
+  /** The chain of the sidechain addresses. Unset for a record with L1 only. */
+  sidechain?: PaymentSidechain;
+  /** The slot that the sidechain addresses come from. Unset for a record with L1 only. */
+  sidechainSlot?: number;
+  /** The derived sidechain addresses, from position 0. */
+  sidechainAddresses: Uint8Array[];
+  /** The wallet watches the sidechain addresses below this position. */
+  sidechainCount: number;
+}
+
+/** New public data of a payment account. */
+export type SiteUpdate = Pick<SiteRecord, 'accountNumber'> &
+  Partial<Pick<SiteRecord, 'l1Account' | 'l1Count' | 'sidechain' | 'sidechainSlot' | 'sidechainAddresses' | 'sidechainCount'>>;
+
+/**
+ * Writes the public data of sites. A claim resolves to false when another device made the same claim. It then leaves no
+ * row, and the caller reads the sites again before it makes a new claim.
+ */
+export interface SiteWriter {
+  add(origin: string, update: SiteUpdate): Promise<void>;
+  /** Claims the payment account of `keys` for `origin`, and stores `keys` when the claim holds. */
+  claimAccount(origin: string, keys: SiteUpdate): Promise<boolean>;
+  /** Claims the last address below the new count of `update`, which has the `l1Account` of the site. */
+  claimAddress(origin: string, update: SiteUpdate): Promise<boolean>;
+}
+
+/** The keys and addresses of the wallet for BitWindow Connect sites. */
+export interface ConnectWallet {
+  /** Asks the passkey. The 32-byte x-only SLIP-13 key of `origin`. It also gives `origin` a payment account while one is free. */
+  siteKeys(origin: string, sites: SiteWriter): Promise<Uint8Array>;
+  /** Resolves when the balances include each site address of the vault. */
+  watchSites(): Promise<void>;
+  /** Asks the passkey. The 64-byte BIP340 signature of sign-in `text` by the site key of `origin`. */
+  signIn(origin: string, text: string): Promise<Uint8Array>;
+  /** Asks the passkey. The BIP322 "simple" signature of `message` by an L1 address that `gave` knows. */
+  proveAddress(origin: string, address: string, message: string): Promise<string>;
+  /** True for an L1 address that the wallet gave to `origin`. */
+  gave(origin: string, address: string): boolean;
+  /**
+   * A new address of the payment account of `origin`, which the wallet watches. It asks the passkey when the account has
+   * no derived address left. Throws a SiteError at the account limit, at the gap limit, and for a sidechain that is
+   * not active.
+   */
+  newAddress(origin: string, chain: ConnectChain, sites: SiteWriter): Promise<string>;
+  /** True for an address of this wallet on `chain`, also one of any site. */
+  owns(chain: ConnectChain, address: string): boolean;
+  /** The sidechains that the enforcer has active. */
+  activeSidechains(): Promise<{ title: string; slot: number }[]>;
+  /** The fee and the change of `send`. `feeRateSatVb` applies to L1 only. */
+  previewSend(chain: ConnectChain, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<SendPreview>;
+  /** Asks the passkey, signs and broadcasts. Returns the txid. */
+  send(chain: ConnectChain, to: string, amountSats: bigint, feeRateSatVb?: number): Promise<string>;
 }
 
 /** A new open swap of the wallet. */

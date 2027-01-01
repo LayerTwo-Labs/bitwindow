@@ -1,4 +1,4 @@
-import { Code, ConnectError, type Client } from '@connectrpc/connect';
+import { Code, ConnectError, type Client, createContextKey, createContextValues } from '@connectrpc/connect';
 import { NodeMode, type WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { wrongPasswordMessage } from '@/lib/transport';
 
@@ -6,6 +6,9 @@ export const bip39WordCounts = [12, 15, 18, 21, 24];
 
 /** A seed the user saw and typed back, with an optional BIP39 passphrase. */
 export type SeedBackup = { mnemonic: string; passphrase: string };
+
+/** True on a call that makes a wallet from a seed the user had before. It does not go to a server. */
+export const importedSeed = createContextKey(false, { description: 'imported seed' });
 
 /** The first free name of wallet1, wallet2 and so on. Names compare trimmed and case-folded. */
 export function nextWalletName(taken: string[]): string {
@@ -112,13 +115,14 @@ export function isWrongPassword(err: unknown): boolean {
 export async function createWalletFromSeed(
   wallet: Client<typeof WalletManagerService>,
   seed: SeedBackup,
-  opts: { mode: NodeMode; taken: string[] },
+  opts: { mode: NodeMode; taken: string[]; imported?: boolean },
 ): Promise<void> {
   const name = nextWalletName(opts.taken);
   const req = { name, customMnemonic: seed.mnemonic, passphrase: seed.passphrase, scriptType: 'native-segwit' };
+  const call = { contextValues: createContextValues().set(importedSeed, opts.imported ?? false) };
   if (opts.mode === NodeMode.LIGHT) {
-    await wallet.createElectrumWallet(req);
+    await wallet.createElectrumWallet(req, call);
     return;
   }
-  await wallet.generateWallet(req);
+  await wallet.generateWallet(req, call);
 }
