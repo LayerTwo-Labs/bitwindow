@@ -6,6 +6,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
 import 'package:bitnames/bitnames2_module.dart';
 import 'package:bitnames/widgets/key_tool.dart';
+import 'package:bitwindow/main.dart' show windowPage;
 import 'package:bitwindow/pages/chain_pages.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
@@ -15,8 +16,8 @@ import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/modern_chain_home.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -67,6 +68,15 @@ class _Window extends ChangeNotifier implements WindowProvider {
   final Directory appDir;
 
   _Window(this.appDir);
+
+  /// The identifier, title and arguments of each window that was opened.
+  final opened = <(String, String, Map<String, dynamic>)>[];
+
+  @override
+  Future<WindowInfo?> open(SailWindow windowType, {Map<String, dynamic> arguments = const {}}) async {
+    opened.add((windowType.identifier, windowType.name, arguments));
+    return null;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -756,24 +766,42 @@ void main() {
 
     Finder navPage(ShellPage page) => find.byKey(ValueKey('chain_page_${page.name}'));
 
-    testWidgets('BitNames II has its Key Tool in the Tools menu, and Thunder has not', (tester) async {
+    /// The one window that opened is the Key Tool, and its page builds.
+    Future<void> expectKeyToolWindow(WidgetTester tester, SailThemeStyle style) async {
+      expect(find.byType(KeyTool), findsNothing, reason: 'the chain window stays as it is');
+      final (type, title, arguments) = (GetIt.I.get<WindowProvider>() as _Window).opened.single;
+      expect(title, 'Key Tool');
+      await tester.pumpWidget(
+        SailApp(
+          dense: false,
+          look: SailAppLook(theme: SailThemeValues.light, font: SailFontValues.inter, fontScale: 1, style: style),
+          builder: (context) => MaterialApp(home: Scaffold(body: windowPage(type, arguments, File('log')))),
+          initMethod: (_) async => (),
+          accentColor: SailColorScheme.black,
+          log: GetIt.I.get<Logger>(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyTool), findsOneWidget);
+    }
+
+    testWidgets('the Tools menu of BitNames II opens the Key Tool in its own window', (tester) async {
       await pumpWindow(tester, chain: 'bitnames2', style: SailThemeStyle.classic);
       await tester.tap(find.text('Tools'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Key Tool'));
       await tester.pumpAndSettle();
-      expect(find.byType(KeyTool), findsOneWidget);
-      expect(find.byType(SailDialog), findsOneWidget);
+      await expectKeyToolWindow(tester, SailThemeStyle.classic);
       expect(ThunderModule().tools, isEmpty);
     });
 
-    testWidgets('a modern BitNames II window has the Key Tool on More', (tester) async {
+    testWidgets('the More page of a modern BitNames II window opens the Key Tool in its own window', (tester) async {
       await pumpWindow(tester, chain: 'bitnames2', style: SailThemeStyle.bitwindowV2);
       await tester.tap(navPage(ShellPage.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Key Tool'));
       await tester.pumpAndSettle();
-      expect(find.byType(KeyTool), findsOneWidget);
+      await expectKeyToolWindow(tester, SailThemeStyle.bitwindowV2);
     });
 
     testWidgets('a modern window has a side nav with the pages of the chain, and no big tabs', (tester) async {

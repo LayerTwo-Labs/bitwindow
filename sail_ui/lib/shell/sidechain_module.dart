@@ -71,7 +71,7 @@ class ChainTool {
   final String label;
   final SailSVGAsset icon;
 
-  /// Classic shows it in a dialog, Modern as a page.
+  /// The content of its window.
   final Widget page;
 
   const ChainTool({required this.label, required this.icon, required this.page});

@@ -49,6 +49,7 @@ import 'package:bitwindow/services/bitwindowd_start.dart';
 import 'package:bitwindow/services/boot_snapshot.dart';
 import 'package:bitwindow/services/daemon_warm_up.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
+import 'package:bitwindow/sidechains/chain_menu_bar.dart' show ChainToolPage;
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
@@ -1651,6 +1652,16 @@ class SubWindowTypes {
     defaultPosition: Offset(150, 150),
   );
 
+  static const String chainToolId = 'chain_tool';
+
+  /// The window of a tool that only one chain has.
+  static SailWindow chainTool(String label) => SailWindow(
+    identifier: chainToolId,
+    name: label,
+    defaultSize: const Size(900, 760),
+    defaultPosition: const Offset(150, 150),
+  );
+
   static const String coinNewsId = 'coin_news';
   static var coinNews = SailWindow(
     identifier: coinNewsId,
@@ -1744,6 +1755,8 @@ Widget windowPage(
       return const BitDriveTab();
     case SubWindowTypes.coinNewsId:
       return CoinNewsWindow(story: arguments['story'] as String?);
+    case SubWindowTypes.chainToolId:
+      return ChainToolPage(chain: arguments['chain'] as String, label: arguments['tool'] as String);
     case sidechainWindowId:
       return SidechainWindowApp(arguments: arguments, log: GetIt.I.get<Logger>());
   }

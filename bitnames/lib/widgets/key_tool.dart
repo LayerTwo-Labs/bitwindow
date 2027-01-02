@@ -201,6 +201,7 @@ class _KeyToolState extends State<KeyTool> {
             children: [
               SailRow(
                 spacing: SailStyleValues.padding08,
+                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   SailText.primary13(item.label, bold: true),
                   SailText.secondary13(item.note),
