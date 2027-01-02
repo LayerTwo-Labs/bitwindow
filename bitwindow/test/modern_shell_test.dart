@@ -513,6 +513,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final dark in [false, true]) {
+    testWidgets('the side nav shows Solana after the own chains, ${dark ? 'dark' : 'light'}', (tester) async {
+      GetIt.I.registerSingleton<SolanaProvider>(_Solana());
+      await pumpModern(tester, desktop(), size: const Size(1440, 900), dark: dark);
+      await modernShot('desktop-solana${dark ? '-dark' : ''}');
+      expect(key('chain_rail_solana'), findsOneWidget);
+      expect(
+        tester.getTopLeft(key('chain_rail_solana')).dy,
+        greaterThan(tester.getTopLeft(key('chain_rail_${Thunder().registryKey}')).dy),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the picker shows the Solana balance after the own chains, and a tap opens the site', (tester) async {
     final solana = _Solana();
     GetIt.I.registerSingleton<SolanaProvider>(solana);
