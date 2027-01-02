@@ -28,8 +28,8 @@ void main() {
       expect(canBumpFee(_tx(confirmations: 0, sent: 0, received: 0), walletSigns: true), isTrue);
     });
 
-    test('an incoming payment offers the bump, and the preview says it cannot replace it', () {
-      expect(canBumpFee(_tx(confirmations: 0, sent: 0, received: 100000), walletSigns: true), isTrue);
+    test('an incoming payment offers no bump', () {
+      expect(canBumpFee(_tx(confirmations: 0, sent: 0, received: 100000), walletSigns: true), isFalse);
     });
   });
 

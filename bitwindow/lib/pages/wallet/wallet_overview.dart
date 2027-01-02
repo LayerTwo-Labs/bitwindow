@@ -584,12 +584,10 @@ class OverviewLoadingSkeleton extends StatelessWidget {
   }
 }
 
-/// Only a transaction that waits for a block can carry a replacement, and only
-/// a wallet that signs alone can build one. Whether this wallet signs its
-/// inputs comes from the backend preview, because a self-send and a
-/// consolidation both read as amount zero here.
+/// True when the wallet can replace [tx] with a higher fee: it signs alone, it paid [tx], and [tx] waits for a block.
+/// A self-send and a consolidation read as amount zero, so they pass.
 bool canBumpFee(WalletTransaction tx, {required bool walletSigns}) =>
-    walletSigns && tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
+    walletSigns && walletNetSats(tx) <= 0 && tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
 
 /// A transaction the node dropped can go to the node again, with its dropped parents.
 bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
