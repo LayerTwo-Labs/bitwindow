@@ -226,6 +226,10 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   l1Addresses(): { address: string; change: boolean; index: number; site?: string }[];
   /** The Thunder addresses the wallet watches, with those of sites. */
   thunderAddresses(): string[];
+  /** The Solana address of the wallet, or undefined for a wallet made before it. */
+  solanaAddress(): string | undefined;
+  /** Asks the passkey and adds the Solana address to a wallet made before it. */
+  addSolanaAddress(): Promise<void>;
   /** The fee rate for a confirmation target, from the server estimates, in sat/vB. */
   feeRate(targetBlocks?: number): Promise<number>;
   previewL1(request: L1SendRequest): Promise<L1SendPreview>;

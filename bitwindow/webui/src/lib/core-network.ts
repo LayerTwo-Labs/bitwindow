@@ -22,17 +22,21 @@ export function useCoreNetworkInfo() {
 
 export type Explorer = { tx: (txid: string) => string; address: (address: string) => string };
 
-/** The block explorer of the running network. Undefined while it loads. */
-export function useExplorer(): Explorer | undefined {
+/** The network picker row of the running network. Null when no row is current. */
+export function useCurrentNetworkRow() {
   const network = useNetwork();
   const conf = useClient(BitcoinConfService);
-  const current = useQuery({
+  return useQuery({
     queryKey: coreNetworkKeys.explorer(network.id),
     queryFn: async () => (await conf.listNetworks({})).networks.find((n) => n.isCurrent) ?? null,
     enabled: network.id !== '',
     staleTime: Infinity,
   });
-  const row = current.data;
+}
+
+/** The block explorer of the running network. Undefined while it loads. */
+export function useExplorer(): Explorer | undefined {
+  const row = useCurrentNetworkRow().data;
   if (!row) {
     return undefined;
   }

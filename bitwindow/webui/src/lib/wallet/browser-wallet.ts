@@ -103,6 +103,7 @@ import {
   signL1,
   signMessage,
   signSiteMessageBip322,
+  solanaAddressText,
   type ThunderOutPoint,
   type ThunderUtxo,
   type TruthcoinBallot,
@@ -894,6 +895,15 @@ export class BrowserWallet implements BrowserWalletApi {
 
   thunderAddresses(): string[] {
     return [...this.addresses.thunder.slice(0, this.counts.thunder), ...this.allSiteAddresses('thunder')].map((a) => a.text);
+  }
+
+  solanaAddress(): string | undefined {
+    const address = this.wallet.view.solanaAddress;
+    return address.length > 0 ? solanaAddressText(address) : undefined;
+  }
+
+  async addSolanaAddress(): Promise<void> {
+    this.wallet = await this.options.seeds.addSolanaAddress(this.wallet.id);
   }
 
   truthcoinAddresses(): string[] {

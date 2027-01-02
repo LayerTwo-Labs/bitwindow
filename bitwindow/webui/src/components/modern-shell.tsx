@@ -4,6 +4,7 @@ import { BottomSheet } from '@/components/bottom-sheet';
 import { ChainIcon, L1Icon } from '@/components/chain-icon';
 import { Dialog } from '@/components/dialog';
 import {
+  ArrowSquareOutIcon,
   ArrowsLeftRightIcon,
   CaretDownIcon,
   CaretRightIcon,
@@ -13,6 +14,7 @@ import {
   GearIcon,
   HouseIcon,
   SearchIcon,
+  SunIcon,
 } from '@/components/icons';
 import { PanelLayer } from '@/components/modern/layer';
 import { useMenuEntries } from '@/components/more';
@@ -45,6 +47,7 @@ import {
   railChains,
   railFilter,
 } from '@/lib/sidechains';
+import { useSolanaRow } from '@/lib/solana-queries';
 import { useMoney } from '@/lib/unit';
 import type { WalletBalance } from '@/lib/wallet/types';
 
@@ -231,6 +234,20 @@ function NavChain({
   );
 }
 
+function SolanaTile() {
+  return <ChainTile framed={false} icon={<SunIcon size={18} className="text-tint-thunder" />} />;
+}
+
+function NavSolana({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className="flex h-12 items-center gap-3 rounded-control text-left text-[16px] text-ink-2 hover:text-ink" onClick={onOpen}>
+      <SolanaTile />
+      <span className="flex-1 truncate">Solana</span>
+      <ArrowSquareOutIcon size={16} className="shrink-0" />
+    </button>
+  );
+}
+
 function NavDivider() {
   return <div className="my-1.5 h-px bg-sunken" />;
 }
@@ -251,6 +268,7 @@ export function SideNav({
   const network = useNetwork();
   const slots = useSlots().data;
   const { yours, others } = railChains(binaries, place.chain, railFilter(network.id, slots));
+  const solana = useSolanaRow();
   const l1Open = place.chain === '' && !place.drivechain;
   const pages = (chain: string) =>
     chainPages(chain).map((p) => {
@@ -290,7 +308,7 @@ export function SideNav({
             selected={place.drivechain}
             tile={<ChainTile framed={place.drivechain} icon={<ArrowsLeftRightIcon size={18} />} />}
           />
-          {yours.length > 0 && <NavDivider />}
+          {(yours.length > 0 || solana) && <NavDivider />}
           {yours.map((b) => (
             <div key={b.name} className="flex flex-col">
               <NavChain
@@ -309,6 +327,7 @@ export function SideNav({
               {place.chain === b.name && <div className="flex flex-col pb-2">{pages(b.name)}</div>}
             </div>
           ))}
+          {solana && <NavSolana onOpen={solana.open} />}
           {others.length > 0 && <NavDivider />}
           {others.map((b) => (
             <NavChain
@@ -726,6 +745,7 @@ export function ChainPickerSheet({
   const showSidechains = sidechains && active?.watchOnly !== true;
   const { yours, others: inactive } = railChains(binaries, place.chain, railFilter(network.id, slots));
   const balances = useChainBalances();
+  const solana = useSolanaRow();
   const balanceText = (b: WalletBalance | undefined) => (b ? money.bare(totalSats(b)) : null);
   const notesText = (b: WalletBalance | undefined, pending: PendingWord) =>
     b ? balanceNotes(b, money.coin, pending).join('  ·  ') || undefined : undefined;
@@ -785,6 +805,18 @@ export function ChainPickerSheet({
                   onClick={close}
                 />
               ))}
+            {showSidechains && solana && (
+              <PickerRow
+                leading={<ChainTile framed icon={<SunIcon size={18} className="text-tint-thunder" />} />}
+                title="Solana"
+                value={solana.balanceSats === undefined ? null : money.bare(solana.balanceSats)}
+                trailing={<ArrowSquareOutIcon size={18} className="shrink-0 text-ink-2" />}
+                onClick={() => {
+                  solana.open();
+                  close();
+                }}
+              />
+            )}
             {showSidechains &&
               inactive.map((b) => (
                 <PickerRow

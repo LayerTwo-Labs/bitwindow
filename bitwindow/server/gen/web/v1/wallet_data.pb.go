@@ -98,8 +98,10 @@ type WalletView struct {
 	// Payment accounts that the seed restore found on chain. The origin of each
 	// one is its account URN. No site can get them.
 	RecoveredSites []*ConnectSite `protobuf:"bytes,12,rep,name=recovered_sites,json=recoveredSites,proto3" json:"recovered_sites,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Solana address at m/44'/501'/0'/0', 32 bytes, made while the seed was open.
+	SolanaAddress []byte `protobuf:"bytes,13,opt,name=solana_address,json=solanaAddress,proto3" json:"solana_address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WalletView) Reset() {
@@ -216,6 +218,13 @@ func (x *WalletView) GetRecoveredSites() []*ConnectSite {
 	return nil
 }
 
+func (x *WalletView) GetSolanaAddress() []byte {
+	if x != nil {
+		return x.SolanaAddress
+	}
+	return nil
+}
+
 // Encrypted with the seed key into Wallet.seed_ciphertext.
 type WalletSeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -275,7 +284,7 @@ var File_web_v1_wallet_data_proto protoreflect.FileDescriptor
 
 const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\n" +
-	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16web/v1/user_data.proto\"\x9a\x04\n" +
+	"\x18web/v1/wallet_data.proto\x12\x06web.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16web/v1/user_data.proto\"\xc1\x04\n" +
 	"\n" +
 	"WalletView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
@@ -291,7 +300,8 @@ const file_web_v1_wallet_data_proto_rawDesc = "" +
 	"\x12bitnames_addresses\x18\n" +
 	" \x03(\fR\x11bitnamesAddresses\x122\n" +
 	"\x15bitnames_message_keys\x18\v \x03(\fR\x13bitnamesMessageKeys\x12<\n" +
-	"\x0frecovered_sites\x18\f \x03(\v2\x13.web.v1.ConnectSiteR\x0erecoveredSites\"H\n" +
+	"\x0frecovered_sites\x18\f \x03(\v2\x13.web.v1.ConnectSiteR\x0erecoveredSites\x12%\n" +
+	"\x0esolana_address\x18\r \x01(\fR\rsolanaAddress\"H\n" +
 	"\n" +
 	"WalletSeed\x12\x1a\n" +
 	"\bmnemonic\x18\x01 \x01(\tR\bmnemonic\x12\x1e\n" +
