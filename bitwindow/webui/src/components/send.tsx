@@ -30,7 +30,7 @@ import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
 import { coinInputText, parseCoin, shortAddress, shortId } from '@/lib/format';
 import { coinLabel, useCoinLabels } from '@/lib/labels';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { keys, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
+import { keys, useFeeRate, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
   bip47NotificationDustSats,
@@ -44,18 +44,6 @@ import {
 import { useMoney } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
-
-/** The fee rate for a confirmation target. A backend with no estimate gives the 1 sat/vB minimum. */
-export function useFeeRate(target: number) {
-  const wallet = useClient(WalletManagerService);
-  const query = useQuery({
-    queryKey: [...keys.l1, 'feeRate', target],
-    queryFn: () => wallet.estimateFee({ confTarget: target }),
-    staleTime: 30_000,
-  });
-  const rate = query.data?.satPerVbyte ?? 0;
-  return { ...query, rate: rate > 0 ? rate : 1, estimated: rate > 0 };
-}
 
 type Recipient = { id: number; address: string; amount: string; requestError: string | null };
 

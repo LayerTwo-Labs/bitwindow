@@ -258,3 +258,15 @@ export function useSidechains() {
   const chainName = (slot: number) => query.data?.get(slot) ?? `Sidechain ${slot}`;
   return { ...query, chainName };
 }
+
+/** The fee rate for a confirmation target. A backend with no estimate gives the 1 sat/vB minimum. */
+export function useFeeRate(target: number) {
+  const wallet = useClient(WalletManagerService);
+  const query = useQuery({
+    queryKey: [...keys.l1, 'feeRate', target],
+    queryFn: () => wallet.estimateFee({ confTarget: target }),
+    staleTime: 30_000,
+  });
+  const rate = query.data?.satPerVbyte ?? 0;
+  return { ...query, rate: rate > 0 ? rate : 1, estimated: rate > 0 };
+}
