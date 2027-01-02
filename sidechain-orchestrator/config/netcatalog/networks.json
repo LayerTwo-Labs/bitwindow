@@ -293,7 +293,11 @@
           "url": null,
           "stratum": null
         },
-        "fast_withdrawal": []
+        "fast_withdrawal": [],
+        "solana": {
+          "rpc_url": "https://seed.ecash.eu.com/sol/",
+          "site_url": "https://seed.ecash.eu.com/dex/"
+        }
       },
       "p2p": {
         "address": "seed.ecash.ninja:8533"

@@ -103,6 +103,7 @@ type Network struct {
 			URL string `json:"url"`
 		} `json:"coinnews"`
 		MiningPool MiningPool `json:"mining_pool"`
+		Solana     Solana     `json:"solana"`
 	} `json:"services"`
 
 	// AssumeUTXO is the published UTXO snapshot for this network, or nil when it
@@ -164,6 +165,14 @@ type MiningPool struct {
 	Fee     string  `json:"fee,omitempty"`
 	// StatsURL serves the pool overview JSON, with the pool hashrate.
 	StatsURL string `json:"stats_url,omitempty"`
+}
+
+// Solana is the Solana sidechain of a network. Empty fields mean none.
+type Solana struct {
+	// RPCURL is the Solana JSON-RPC, POST only.
+	RPCURL string `json:"rpc_url"`
+	// SiteURL is the web site that trades on the chain.
+	SiteURL string `json:"site_url"`
 }
 
 // AssumeUTXO describes a network's published UTXO snapshot.
@@ -420,7 +429,8 @@ func Fetch(ctx context.Context, url string) (Catalog, error) {
 }
 
 // fillFromEmbedded gives an entry the replay locktime of the compiled-in entry
-// of the same id, and its fork parent hash where the document leaves it blank.
+// of the same id, and its fork parent hash and Solana sidechain where the
+// document leaves them blank.
 // It rejects a new entry whose replay locktime is not one the app knows.
 func fillFromEmbedded(c, from Catalog) (Catalog, error) {
 	filled := make([]Network, len(c.Networks))
@@ -435,6 +445,9 @@ func fillFromEmbedded(c, from Catalog) (Catalog, error) {
 		}
 		if n.ForkParentHash == "" {
 			filled[i].ForkParentHash = known.ForkParentHash
+		}
+		if n.Services.Solana == (Solana{}) {
+			filled[i].Services.Solana = known.Services.Solana
 		}
 		// A final locktime turns off replay protection, so the document never sets it.
 		filled[i].ReplayLockTime = known.ReplayLockTime

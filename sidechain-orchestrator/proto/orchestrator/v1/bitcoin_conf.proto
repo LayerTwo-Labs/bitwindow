@@ -106,6 +106,8 @@ message NetworkOption {
   bool is_current = 4;
   // Host of the block explorer of this network, empty when the catalog names none.
   string explorer_host = 5;
+  // Web site of the Solana sidechain of this network, empty when the catalog names none.
+  string solana_site_url = 6;
 }
 
 message ListNetworksResponse {
