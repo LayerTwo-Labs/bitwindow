@@ -201,11 +201,7 @@ class ModernReceipt extends StatelessWidget {
         SelectionArea(child: ModernText(title, size: 28, maxLines: 4)),
         if (address case final address? when address.isNotEmpty) ...[
           const SizedBox(height: 8),
-          SailTappable(
-            key: const ValueKey('receipt_address'),
-            onTap: () => copyValue(context, 'Address', address),
-            child: ModernAddress(address),
-          ),
+          ModernCopyAddress(address, key: const ValueKey('receipt_address')),
         ],
         if (rows.isNotEmpty) const SizedBox(height: 16),
         ...rows,

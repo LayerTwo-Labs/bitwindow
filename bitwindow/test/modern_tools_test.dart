@@ -118,7 +118,10 @@ void main() {
       }
       await tapTool(tester, find.byKey(const ValueKey('copy_SHA256D')));
       expect(copied, [_sha256d]);
+      ModernFieldButton button() => tester.widget<ModernFieldButton>(find.byKey(const ValueKey('copy_SHA256D')));
+      expect((button().icon, button().tooltip), (SailSVGAsset.check, 'Copied'));
       await tester.pump(const Duration(seconds: 10));
+      expect((button().icon, button().tooltip), (SailSVGAsset.copy, 'Copy'));
 
       await tapTool(tester, find.text('SHA256D'));
       expect(find.byKey(const ValueKey('hash_panel')), findsOneWidget);

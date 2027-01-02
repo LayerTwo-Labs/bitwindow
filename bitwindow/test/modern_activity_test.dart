@@ -1204,7 +1204,7 @@ void main() {
     expect(find.text('half typed'), findsOneWidget);
   });
 
-  testWidgets('a tap on the address of a receipt copies it with no spaces', (tester) async {
+  testWidgets('a tap on the address of a receipt copies it with no spaces, and shows Copied', (tester) async {
     final copied = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') {
@@ -1220,6 +1220,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('receipt_address')));
     await tester.pump();
     expect(copied, [ownAddress]);
+    expect(find.text('Copied'), findsOneWidget, reason: 'the address shows Copied in its place');
+    expect(find.text('Address copied to clipboard'), findsNothing);
+    await tester.pump(copiedTime);
+    expect(find.text('Copied'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });

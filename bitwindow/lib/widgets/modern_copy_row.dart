@@ -1,8 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// A name over its value, with a copy button at the end. A tap runs [onTap], or copies the value.
-class ModernCopyRow extends StatelessWidget {
+/// A name over its value, with a copy button at the end. A tap runs [onTap], or copies the value. The button shows a
+/// check for a moment after a copy.
+class ModernCopyRow extends StatefulWidget {
   final String label;
 
   /// The text that the button copies. Null or empty dims the row.
@@ -16,12 +17,17 @@ class ModernCopyRow extends StatelessWidget {
   const ModernCopyRow(this.label, this.value, {super.key, this.short, this.maxLines = 1, this.onTap});
 
   @override
+  State<ModernCopyRow> createState() => _ModernCopyRowState();
+}
+
+class _ModernCopyRowState extends State<ModernCopyRow> with CopiedState {
+  @override
   Widget build(BuildContext context) {
-    final value = this.value ?? '';
+    final value = widget.value ?? '';
     final empty = value.isEmpty;
-    Future<void> copy() => copyValue(context, label, value);
+    Future<void> copyRow() => copy(() => copyValue(context, widget.label, value, toast: false));
     return SailTappable(
-      onTap: empty ? null : onTap ?? copy,
+      onTap: empty ? null : widget.onTap ?? copyRow,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -33,11 +39,11 @@ class ModernCopyRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
-                  ModernText(label),
+                  ModernText(widget.label),
                   ModernText(
-                    empty ? '—' : short ?? value,
+                    empty ? '—' : widget.short ?? value,
                     size: 14,
-                    maxLines: maxLines,
+                    maxLines: widget.maxLines,
                     color: SailTheme.of(context).colors.textSecondary,
                   ),
                 ],
@@ -46,10 +52,10 @@ class ModernCopyRow extends StatelessWidget {
             Opacity(
               opacity: empty ? 0 : 1,
               child: ModernFieldButton(
-                key: ValueKey('copy_$label'),
-                icon: SailSVGAsset.copy,
-                tooltip: 'Copy',
-                onTap: empty ? null : copy,
+                key: ValueKey('copy_${widget.label}'),
+                icon: copied ? SailSVGAsset.check : SailSVGAsset.copy,
+                tooltip: copied ? 'Copied' : 'Copy',
+                onTap: empty ? null : copyRow,
               ),
             ),
           ],
