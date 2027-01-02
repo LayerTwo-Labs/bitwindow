@@ -28,46 +28,67 @@ Future<({int confirmations, DateTime? time})> _readL1Tx(String txid) async {
   );
 }
 
-/// The L1 deposits to the owner addresses of the BitNames of the wallet, newest first.
+/// The deposit outputs in a node's get_stxos JSON.
+List<SidechainUTXO> spentDeposits(Object? stxosJson) {
+  if (stxosJson is! List) {
+    throw const FormatException('the spent outputs are not a list');
+  }
+  return [
+    for (final item in stxosJson.cast<Map<String, dynamic>>())
+      if (BitnamesUTXO.fromJson({
+            'outpoint': item['outpoint'],
+            'output': (item['output'] as Map<String, dynamic>)['output'],
+          })
+          case final u when u.type == OutpointType.deposit)
+        u,
+  ];
+}
+
+/// The L1 deposits to the owner addresses of the BitNames of the wallet, spent or not, newest first.
 class NicknamePayments extends ChangeNotifier {
   final ChatProvider chat;
   final L1TxRead readL1Tx;
 
   List<NicknamePayment> payments = [];
   String? error;
-  bool _reading = false;
+  int _run = 0;
   bool _disposed = false;
   String _identities = '';
   late final SidechainTipWatch _tipWatch;
 
   NicknamePayments({ChatProvider? chat, this.readL1Tx = _readL1Tx}) : chat = chat ?? GetIt.I.get<ChatProvider>() {
     this.chat.addListener(_onChat);
-    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_BITNAMES, () => unawaited(read()));
+    _tipWatch = SidechainTipWatch(GetIt.I.get<BitnamesRPC>().syncType, () => unawaited(read()));
     _onChat();
   }
 
   void _onChat() {
-    final identities = chat.myIdentities.map((i) => i.hash).join(',');
+    final identities = '${chat.walletChange}:${chat.myIdentities.map((i) => i.hash).join(',')}';
     if (identities != _identities) {
       _identities = identities;
+      payments = [];
       unawaited(read());
     }
   }
 
   Future<void> read() async {
     final rpc = GetIt.I.get<BitnamesRPC>();
-    if (_reading || !rpc.connected) {
+    final run = ++_run;
+    if (!rpc.connected) {
       return;
     }
-    _reading = true;
     try {
       final names = <String, String>{
         for (final identity in chat.myIdentities)
           await rpc.getBitNameOwner(identity.hash): identity.plaintextName ?? shortId(identity.hash),
       };
-      final deposits = (await rpc.listUTXOs()).where(
-        (u) => u.type == OutpointType.deposit && names.containsKey(u.address),
-      );
+      final deposits = {
+        for (final u in [
+          ...await rpc.listUTXOs(),
+          if (names.isNotEmpty) ...spentDeposits(await rpc.callRAW('get_stxos', [names.keys.toList()])),
+        ])
+          if (u.type == OutpointType.deposit && names.containsKey(u.address)) u.outpoint: u,
+      }.values;
       final read = <NicknamePayment>[];
       for (final u in deposits) {
         final tx = await readL1Tx(u.outpoint.split(':').first);
@@ -79,16 +100,18 @@ class NicknamePayments extends ChangeNotifier {
           blocks: depositBlocks(tx.confirmations),
         ));
       }
+      if (_disposed || run != _run) {
+        return;
+      }
       payments = read..sort((a, b) => b.time.compareTo(a.time));
       error = null;
     } catch (e) {
+      if (_disposed || run != _run) {
+        return;
+      }
       error = 'Could not read the payments: $e';
-    } finally {
-      _reading = false;
     }
-    if (!_disposed) {
-      notifyListeners();
-    }
+    notifyListeners();
   }
 
   @override

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bitwindow/models/chat_models.dart';
 import 'package:bitwindow/pages/chat_page.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
+import 'package:bitwindow/providers/nickname_payments.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -135,6 +137,22 @@ class _Chat extends ChangeNotifier implements ChatProvider {
 
 class _PaidRpc extends MockBitnamesRPC {
   @override
+  Future<dynamic> callRAW(String method, [dynamic params]) async => [
+    {
+      'outpoint': {'Deposit': '${'b' * 64}:1'},
+      'output': {
+        'output': {
+          'address': 'mock_bitname_owner_address',
+          'content': {'BitcoinSats': 7000},
+        },
+        'inpoint': {
+          'Regular': {'txid': 'c' * 64, 'vin': 0},
+        },
+      },
+    },
+  ];
+
+  @override
   Future<List<SidechainUTXO>> listUTXOs() async => [
     SidechainUTXO(
       outpoint: '${'a' * 64}:0',
@@ -224,13 +242,32 @@ void main() {
     }
     GetIt.I.registerSingleton<OrchestratorRPC>(l1);
     await show(tester);
-    expect(l1.calls, ['getrawtransaction ["${'a' * 64}",true]']);
+    expect(l1.calls, ['getrawtransaction ["${'a' * 64}",true]', 'getrawtransaction ["${'b' * 64}",true]']);
     expect(find.text('${activeTicker.name} payments'), findsOneWidget);
     expect(find.text('Payment received'), findsOneWidget);
     await tapModern(tester, find.byKey(const ValueKey('chat_payments')));
     expect(find.text('5 000 ${activeTicker.subunit}'), findsOneWidget);
-    expect(find.text('Waiting (10 of 50 blocks)'), findsOneWidget);
+    expect(find.text('7 000 ${activeTicker.subunit}'), findsOneWidget, reason: 'a spent deposit stays in the chat');
+    expect(find.text('Waiting (10 of 50 blocks)'), findsNWidgets(2));
     expect(find.text('You cannot reply because the payer is unknown.'), findsOneWidget);
+  });
+
+  test('a wallet change drops the payments that the old wallet still reads', () async {
+    GetIt.I
+      ..unregister<BitnamesRPC>()
+      ..registerSingleton<BitnamesRPC>(_PaidRpc()..setConnected(true));
+    final held = Completer<({int confirmations, DateTime? time})>();
+    final payments = NicknamePayments(chat: chat, readL1Tx: (_) => held.future);
+    addTearDown(payments.dispose);
+    await pumpEventQueue();
+    chat.change(() {
+      chat.walletChange++;
+      chat.myIdentities = [];
+    });
+    await pumpEventQueue();
+    held.complete((confirmations: 60, time: null));
+    await pumpEventQueue();
+    expect(payments.payments, isEmpty);
   });
 
   testWidgets('a failed send keeps the text and shows why', (tester) async {
