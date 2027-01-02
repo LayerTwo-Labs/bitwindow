@@ -2,6 +2,7 @@ import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitnames/providers/nickname_claims.dart';
 import 'package:bitnames/routing/router.dart';
 import 'package:bitnames/utils/nickname.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
@@ -28,11 +29,25 @@ Future<void> pegToBitnames(BuildContext context, BitnamesProvider names) async {
   return GetIt.I.get<ChainNavigator>().openTab(const ParentChainRoute());
 }
 
-/// Opens Move from L1 to the owner of [name], or null in a sidechain app of its own.
-Future<void> Function()? payNickname(BuildContext context, String name, String ownerAddress) => switch (_moves) {
-  final moves? => () => moves.payNickname(context, name: name, ownerAddress: ownerAddress),
-  null => null,
-};
+/// Opens Move from L1 to the owner of [name] that [readOwner] gives at the tap, or null in a sidechain app of its own.
+Future<void> Function()? payNickname(BuildContext context, String name, Future<String> Function() readOwner) =>
+    switch (_moves) {
+      final moves? => () async {
+        final String owner;
+        try {
+          owner = await readOwner();
+        } catch (e) {
+          if (context.mounted) {
+            showSailToast(context, 'Could not read the owner of $name: $e');
+          }
+          return;
+        }
+        if (context.mounted) {
+          await moves.payNickname(context, name: name, ownerAddress: owner);
+        }
+      },
+      null => null,
+    };
 
 int? _parseSats(String text) {
   final digits = text.replaceAll(RegExp(r'\s'), '');
@@ -300,6 +315,8 @@ class NicknameClaimReceipt extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([claims, claims.names]),
       builder: (context, _) {
+        final claim =
+            claims.claims.firstWhereOrNull((c) => c.reservationTxid == this.claim.reservationTxid) ?? this.claim;
         final state = claims.stateOf(claim);
         final stack = ModernPanelStack.maybeOf(context);
         Future<void> openNickname() async {

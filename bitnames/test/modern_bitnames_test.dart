@@ -72,6 +72,11 @@ final _reservation = BitnamesUTXO.fromJson({
 class _RPC extends MockBitnamesRPC {
   String? listError;
   int availableSats = 0;
+  String owner = 'mock_bitname_owner_address';
+  List<BitnameEntry> others = [];
+
+  @override
+  Future<String> getBitNameOwner(String bitname) async => owner;
   bool reservationMined = false;
   final reserved = <String>[];
   final registered = <(String, BitNameData?)>[];
@@ -83,7 +88,7 @@ class _RPC extends MockBitnamesRPC {
     if (listError case final error?) {
       throw Exception(error);
     }
-    return [_alice, _shop, _name('satoshi'), _name('bo')];
+    return [_alice, _shop, _name('satoshi'), _name('bo'), ...others];
   }
 
   @override
@@ -396,6 +401,35 @@ void main() {
     });
   });
 
+  testWidgets('an older reservation still registers after another wallet takes the name', (tester) async {
+    rpc.availableSats = 5000;
+    await open(tester);
+    await openFind(tester, 'tickets');
+    await tap(tester, button('Get nickname'));
+    rpc.others = [_name('tickets')];
+    rpc.reservationMined = true;
+    await provider.fetch();
+    await tester.pumpAndSettle();
+    expect(rpc.registered.single.$1, 'tickets');
+    expect(find.text('tickets is taken'), findsOneWidget);
+  });
+
+  testWidgets('a refused registration of a taken name is a lost claim', (tester) async {
+    rpc.availableSats = 5000;
+    await open(tester);
+    await openFind(tester, 'tickets');
+    await tap(tester, button('Get nickname'));
+    rpc
+      ..others = [_name('tickets')]
+      ..reservationMined = true
+      ..registerError = 'newer reservation';
+    await provider.fetch();
+    await tester.pumpAndSettle();
+    expect(claims.claims.single.lost, isTrue);
+    expect(find.text('Claim lost'), findsWidgets);
+    expect(claims.error, isNull);
+  });
+
   testWidgets('a name of the chain is taken, and one of the wallet is yours', (tester) async {
     await open(tester);
     await openFind(tester, 'satoshi');
@@ -416,6 +450,9 @@ void main() {
     expect(find.widgetWithText(ModernButton, 'Send message'), findsOneWidget);
     await tap(tester, button('Pay with ${activeTicker.name}'));
     expect(moves.paid, [('satoshi', 'mock_bitname_owner_address')]);
+    rpc.owner = 'newOwner';
+    await tap(tester, button('Pay with ${activeTicker.name}'));
+    expect(moves.paid.last, ('satoshi', 'newOwner'), reason: 'each pay reads the owner again');
   });
 
   testWidgets('a name of the wallet has no pay button', (tester) async {

@@ -14,7 +14,13 @@ const int defaultPostageSats = 1000;
 /// L1 blocks before BitNames lets a deposit spend.
 const int depositMaturity = 50;
 
-/// The time after a reservation in which an older reservation can take the name: 432 L1 blocks.
+/// L1 blocks after a reservation in which an older reservation can take the name.
+const int maxReservationAge = 432;
+
+/// L1 blocks in a day.
+const int l1BlocksPerDay = 144;
+
+/// About [maxReservationAge] L1 blocks.
 const Duration finalDelay = Duration(days: 3);
 
 /// A claim of a nickname that this wallet sent: a reservation, then a registration after one block.
@@ -29,20 +35,30 @@ class NicknameClaim {
   /// Null until the wallet sends the registration.
   final String? registrationTxid;
 
+  /// The L1 tip when the wallet first saw the reservation in a block, or null before.
+  final int? reservationL1Height;
+
+  /// True when the node refused the registration because another wallet holds the name.
+  final bool lost;
+
   const NicknameClaim({
     required this.name,
     required this.reservationTxid,
     required this.reservedAt,
     required this.postageSats,
     this.registrationTxid,
+    this.reservationL1Height,
+    this.lost = false,
   });
 
-  NicknameClaim registered(String txid) => NicknameClaim(
+  NicknameClaim copyWith({String? registrationTxid, int? reservationL1Height, bool? lost}) => NicknameClaim(
     name: name,
     reservationTxid: reservationTxid,
     reservedAt: reservedAt,
     postageSats: postageSats,
-    registrationTxid: txid,
+    registrationTxid: registrationTxid ?? this.registrationTxid,
+    reservationL1Height: reservationL1Height ?? this.reservationL1Height,
+    lost: lost ?? this.lost,
   );
 
   Map<String, dynamic> toJson() => {
@@ -51,6 +67,8 @@ class NicknameClaim {
     'reserved_at': reservedAt.millisecondsSinceEpoch,
     'postage_sats': postageSats,
     'registration_txid': registrationTxid,
+    'reservation_l1_height': reservationL1Height,
+    'lost': lost,
   };
 
   factory NicknameClaim.fromJson(Map<String, dynamic> json) => NicknameClaim(
@@ -59,6 +77,8 @@ class NicknameClaim {
     reservedAt: DateTime.fromMillisecondsSinceEpoch(json['reserved_at'] as int),
     postageSats: json['postage_sats'] as int?,
     registrationTxid: json['registration_txid'] as String?,
+    reservationL1Height: json['reservation_l1_height'] as int?,
+    lost: json['lost'] as bool,
   );
 }
 
@@ -89,25 +109,30 @@ class ClaimLost extends ClaimState {
 }
 
 /// The state of [claim]. [taken] is true while the chain has the name, and [owned] while this wallet holds it.
-/// [reservationMined] is true while a block holds the reservation.
+/// [reservationMined] is true while a block holds the reservation. [l1Tip] is null while the L1 tip is not known.
 ClaimState claimState(
   NicknameClaim claim, {
   required bool taken,
   required bool owned,
   required bool reservationMined,
+  required int? l1Tip,
   required DateTime now,
 }) {
+  if (claim.lost) {
+    return const ClaimLost();
+  }
   if (taken && !owned) {
-    return claim.registrationTxid != null || reservationMined ? const ClaimLost() : const ClaimConfirming(0);
+    return claim.registrationTxid != null ? const ClaimLost() : ClaimConfirming(reservationMined ? 1 : 0);
   }
   if (!owned) {
     return ClaimConfirming(claim.registrationTxid != null || reservationMined ? 1 : 0);
   }
-  final finalAt = claim.reservedAt.add(finalDelay);
-  if (!now.isBefore(finalAt)) {
-    return const ClaimFinal();
+  if ((claim.reservationL1Height, l1Tip) case (final reserved?, final tip?)) {
+    final finalAt = reserved + maxReservationAge + 1;
+    return tip >= finalAt ? const ClaimFinal() : ClaimNotFinal(max(1, ((finalAt - tip) / l1BlocksPerDay).ceil()));
   }
-  return ClaimNotFinal(max(1, (finalAt.difference(now).inMinutes / Duration.minutesPerDay).ceil()));
+  final estimate = claim.reservedAt.add(finalDelay).difference(now);
+  return ClaimNotFinal(max(1, (estimate.inMinutes / Duration.minutesPerDay).ceil()));
 }
 
 /// "Final in ~3 days" counts days with this word.

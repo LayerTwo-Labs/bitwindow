@@ -200,12 +200,11 @@ class ModernBitnamePanel extends StatelessWidget {
     final claims = GetIt.I.get<NicknameClaims>();
     final mine = names.ownedHashes.contains(entry.hash);
     final name = entry.plaintextName;
-    final owner = names.owners[entry.hash];
     final state = switch (claims.claimOf(entry.hash)) {
       final claim? when mine => claims.stateOf(claim),
       _ => null,
     };
-    final pay = name == null || owner == null || mine ? null : payNickname(context, name, owner);
+    final pay = name == null || mine ? null : payNickname(context, name, () => names.rpc.getBitNameOwner(entry.hash));
     return ModernPanel(
       title: name ?? 'BitName Details',
       close: close,

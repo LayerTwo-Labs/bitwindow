@@ -32,8 +32,14 @@ void main() {
   });
 
   group('claimState', () {
-    ClaimState state(NicknameClaim c, {bool taken = false, bool owned = false, bool mined = false, DateTime? now}) =>
-        claimState(c, taken: taken, owned: owned, reservationMined: mined, now: now ?? reservedAt);
+    ClaimState state(
+      NicknameClaim c, {
+      bool taken = false,
+      bool owned = false,
+      bool mined = false,
+      int? tip,
+      DateTime? now,
+    }) => claimState(c, taken: taken, owned: owned, reservationMined: mined, l1Tip: tip, now: now ?? reservedAt);
 
     test('confirms the reservation, then the registration', () {
       expect((state(claim()) as ClaimConfirming).confirmations, 0);
@@ -41,13 +47,28 @@ void main() {
       expect((state(claim(registered: 'e')) as ClaimConfirming).confirmations, 1);
     });
 
-    test('is lost when another wallet gets the name', () {
-      expect(state(claim(), taken: true, mined: true), isA<ClaimLost>());
+    test('waits for the registration while another wallet holds the name', () {
+      expect((state(claim(), taken: true, mined: true) as ClaimConfirming).confirmations, 1);
       expect(state(claim(registered: 'e'), taken: true), isA<ClaimLost>());
+      expect(
+        state(
+          NicknameClaim(name: 'tickets', reservationTxid: 'f', reservedAt: reservedAt, postageSats: null, lost: true),
+        ),
+        isA<ClaimLost>(),
+      );
     });
 
-    test('is final 3 days after the reservation', () {
+    test('is final 432 L1 blocks after the reservation', () {
+      final owned = claim(registered: 'e').copyWith(reservationL1Height: 1000);
+      expect((state(owned, taken: true, owned: true, tip: 1001) as ClaimNotFinal).daysLeft, 3);
+      expect((state(owned, taken: true, owned: true, tip: 1432) as ClaimNotFinal).daysLeft, 1);
+      expect(state(owned, taken: true, owned: true, tip: 1433), isA<ClaimFinal>());
+    });
+
+    test('is never final by the clock alone', () {
       final owned = claim(registered: 'e');
+      final later = reservedAt.add(const Duration(days: 30));
+      expect((state(owned, taken: true, owned: true, now: later) as ClaimNotFinal).daysLeft, 1);
       expect(
         (state(
           owned,
@@ -57,7 +78,6 @@ void main() {
         ) as ClaimNotFinal).daysLeft,
         3,
       );
-      expect(state(owned, taken: true, owned: true, now: reservedAt.add(finalDelay)), isA<ClaimFinal>());
     });
   });
 
