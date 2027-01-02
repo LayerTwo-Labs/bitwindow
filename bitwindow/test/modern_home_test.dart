@@ -640,4 +640,116 @@ void main() {
     expect(storyAge(at(DateTime(2026, 12, 25, 11, 48)), now: now), '12 min ago');
     expect(storyAge(at(DateTime(2026, 12, 25, 6)), now: now), '6 h ago');
   });
+
+  group('Getting started', () {
+    Finder card(String name) => key('getting_started_$name');
+
+    testWidgets('shows a card for each chain of the wallet, and each card closes for good', (tester) async {
+      await pumpHome(tester, const Size(1208, 2000));
+      expect(find.text('Getting started'), findsOneWidget);
+      expect(card('nickname'), findsNothing);
+      expect(find.text('Deposit to Thunder'), findsOneWidget);
+      expect(find.text('Save recovery words'), findsOneWidget);
+      expect(find.text('Back up your seed phrase to never lose your coins.'), findsOneWidget);
+
+      await tester.tap(find.descendant(of: card('deposit'), matching: find.bySemanticsLabel('Close')));
+      await tester.pumpAndSettle();
+      expect(card('deposit'), findsNothing);
+      expect(card('recovery'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(tester, const Size(1208, 2000));
+      expect(card('deposit'), findsNothing);
+      await tester.tap(find.descendant(of: card('recovery'), matching: find.bySemanticsLabel('Close')));
+      await tester.pumpAndSettle();
+      expect(find.text('Getting started'), findsNothing);
+    });
+
+    testWidgets('a wallet with BitNames asks for a nickname', (tester) async {
+      GetIt.I
+        ..unregister<AccountsProvider>()
+        ..registerSingleton<AccountsProvider>(
+          AccountsProvider.fixed(
+            accounts: [
+              const AccountInfo(key: bitcoinAccountKey, name: 'eCash', balanceSats: 150000000),
+              AccountInfo(key: BitNames().registryKey, name: 'BitNames', slot: 2),
+            ],
+          ),
+        );
+      await pumpHome(tester, const Size(390, 2400), phone: true);
+      expect(find.text('Claim your nickname'), findsOneWidget);
+      expect(find.text('Deposit to BitNames first'), findsOneWidget);
+      expect(card('deposit'), findsNothing);
+      expect(tester.getTopLeft(card('recovery')).dy, tester.getTopLeft(card('nickname')).dy);
+
+      ActivityItem deposit(String to) => ActivityItem(
+        id: 'd$to',
+        kind: ActivityKind.deposit,
+        txid: 't$to',
+        account: bitcoinAccountKey,
+        accountName: 'eCash',
+        amountSats: 10000,
+        time: null,
+        pending: true,
+        status: 'Waits',
+        tone: SailStatusTone.warning,
+        slot: 2,
+        confirmations: to == 'friend' ? 30 : 10,
+        address: formatDepositAddress(to, 2),
+      );
+      GetIt.I.registerSingleton<BitnamesRPC>(FakeBitnames());
+      final accounts = GetIt.I.get<AccountsProvider>();
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(tester, const Size(390, 2400), phone: true);
+      accounts
+        ..activity = [deposit('friend')]
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(find.text('Deposit to BitNames first'), findsOneWidget);
+      accounts
+        ..activity = [deposit('friend'), deposit('3xUnusedOwnAddress')]
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(find.text('Coins ready in 41 blocks'), findsOneWidget);
+    });
+
+    testWidgets('a network with no sidechains has no Getting started', (tester) async {
+      GetIt.I
+        ..unregister<BitcoinConfProvider>()
+        ..registerSingleton<BitcoinConfProvider>(_MainnetConf());
+      await pumpHome(tester, const Size(1208, 2000));
+      expect(find.text('Getting started'), findsNothing);
+    });
+
+    test('the nickname card counts the L1 blocks of the first deposit to an own BitNames address', () {
+      ActivityItem deposit(int confirmations, {int slot = 2, bool dropped = false, String to = 'own'}) => ActivityItem(
+        id: 'd$confirmations$slot$to',
+        kind: ActivityKind.deposit,
+        txid: 't$confirmations',
+        account: bitcoinAccountKey,
+        accountName: 'eCash',
+        amountSats: 10000,
+        time: null,
+        pending: true,
+        status: 'Waits',
+        tone: SailStatusTone.warning,
+        slot: slot,
+        confirmations: confirmations,
+        dropped: dropped,
+        address: formatDepositAddress(to, slot),
+      );
+      const own = {'own'};
+      expect(nicknameCardDetail(0, const [], own), 'Deposit to BitNames first');
+      expect(nicknameCardDetail(0, [deposit(5), deposit(2)], own), 'Coins ready in 46 blocks');
+      expect(nicknameCardDetail(0, [deposit(50)], own), 'Coins ready in 1 block');
+      expect(
+        nicknameCardDetail(0, [deposit(51), deposit(9, slot: 9), deposit(3, dropped: true)], own),
+        'Deposit to BitNames first',
+      );
+      expect(nicknameCardDetail(0, [deposit(5, to: 'friend')], own), 'Deposit to BitNames first');
+      expect(nicknameCardDetail(0, [deposit(5, to: 'friend'), deposit(40)], own), 'Coins ready in 11 blocks');
+      expect(nicknameCardDetail(0, [deposit(5)], const {}), 'Deposit to BitNames first');
+      expect(nicknameCardDetail(2000, [deposit(5)], own), 'Your name on BitNames');
+    });
+  });
 }

@@ -5,6 +5,7 @@ import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/modern_home.dart';
 import 'package:bitwindow/widgets/modern_move.dart';
 import 'package:bitwindow/widgets/new_block_button.dart';
 import 'package:flutter/widgets.dart';
@@ -115,7 +116,12 @@ class ModernHomeHero extends StatelessWidget {
             if (shown && maturing > 0) '${formatter.formatBTC(maturing)} maturing',
             if (shown && arriving > 0) '${formatter.formatSats(arriving)} on the way in',
           ],
-          footer: const AllChainsCard(),
+          footer: conf.drivechainFeaturesAvailable
+              ? const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [AllChainsCard(), GettingStarted()],
+                )
+              : const AllChainsCard(),
           actions: _Actions(sidechains: conf.drivechainFeaturesAvailable),
         );
       },
