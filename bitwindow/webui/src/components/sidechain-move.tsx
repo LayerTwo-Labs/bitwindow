@@ -57,17 +57,21 @@ type Moved = { txid: string; sats: bigint; to: string; arrives: string };
 
 /**
  * Moves coins between L1 and a sidechain. A move goes out of the sidechain while withdraw is true. With nickname, the
- * move is a deposit to the BitNames owner address of the nickname.
+ * move is a deposit to the BitNames owner address of the nickname. To and amount fill the form of a deposit.
  */
 export function MovePanel({
   slot,
   withdraw,
   nickname,
+  to: givenTo,
+  amount: givenAmount = '',
   onClose,
 }: {
   slot: number | null;
   withdraw: boolean;
   nickname?: PayTarget;
+  to?: string;
+  amount?: string;
   onClose: () => void;
 }) {
   const network = useNetwork();
@@ -87,9 +91,9 @@ export function MovePanel({
   const active = [...(slots.data?.values() ?? [])].filter((c) => slotInMode(c.slot)).sort((a, b) => a.slot - b.slot);
   const [picked, setPicked] = useState<number | null>(nickname ? bitnamesSlot : slot);
   const [deposit, setDeposit] = useState(!withdraw);
-  const [amount, setAmount] = useState('');
-  const [address, setAddress] = useState('');
-  const [filled, setFilled] = useState<string | null>(null);
+  const [amount, setAmount] = useState(givenAmount);
+  const [address, setAddress] = useState(givenTo ?? '');
+  const [filled, setFilled] = useState<string | null>(givenTo ?? null);
   const [addressOpen, setAddressOpen] = useState(false);
   const [target, setTarget] = useState(1);
   const [depositFee, setDepositFee] = useState<string | null>(null);
@@ -99,7 +103,7 @@ export function MovePanel({
   const [error, setError] = useState<string | null>(null);
   const [moved, setMoved] = useState<Moved | null>(null);
 
-  const info = active.find((c) => c.slot === picked) ?? (picked === null ? active[0] : undefined);
+  const info = active.find((c) => c.slot === picked) ?? (picked === null ? active[0] : slots.data?.get(picked));
   const chainSlot = info?.slot ?? picked;
   const binary = sidechainBinaries(binaries.data ?? []).find((b) => b.slot === chainSlot);
   const known = chainSlot !== null && chainOfSlot(chainSlot) !== '';
@@ -186,7 +190,7 @@ export function MovePanel({
   useEffect(() => {
     if (nickname) {
       fill(payDepositAddress(bitnamesAddressText(nickname.owner)));
-    } else if (deposit) {
+    } else if (deposit && address !== givenTo) {
       void readAddress();
     }
   }, [chainSlot, deposit, running]);

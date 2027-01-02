@@ -38,7 +38,13 @@ afterEach(() => {
 
 type Calls = { deposits: unknown[]; withdrawals: unknown[] };
 
-function renderMove({ withdraw, running = true, nickname }: { withdraw: boolean; running?: boolean; nickname?: PayTarget }) {
+function renderMove({
+  withdraw,
+  running = true,
+  nickname,
+  to,
+  amount,
+}: { withdraw: boolean; running?: boolean; nickname?: PayTarget; to?: string; amount?: string }) {
   const calls: Calls = { deposits: [], withdrawals: [] };
   const drivechaind = createRouterTransport(({ service }) => {
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
@@ -80,7 +86,7 @@ function renderMove({ withdraw, running = true, nickname }: { withdraw: boolean;
   render(
     <RpcProvider transport={drivechaind} bitwindowdTransport={bitwindowd}>
       <Seed>
-        <MovePanel slot={9} withdraw={withdraw} nickname={nickname} onClose={() => {}} />
+        <MovePanel slot={9} withdraw={withdraw} nickname={nickname} to={to} amount={amount} onClose={() => {}} />
       </Seed>
     </RpcProvider>,
   );
@@ -105,6 +111,18 @@ describe('MovePanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /TXID/ }));
     expect(open).toHaveBeenCalledWith(`https://explorer.test/tx/${'a'.repeat(64)}`, '_blank', 'noopener,noreferrer');
     open.mockRestore();
+  });
+
+  it('deposits to the given address and amount, with no new address', async () => {
+    const to = formatDepositAddress('pastedaddr', 9);
+    const calls = renderMove({ withdraw: false, to, amount: '0.01' });
+    expect((screen.getByLabelText('Amount') as HTMLInputElement).value).toBe('0.01');
+    expect(await screen.findByRole('button', { name: /To Address/ })).toBeTruthy();
+    const move = screen.getByRole('button', { name: 'Peg' }) as HTMLButtonElement;
+    await waitFor(() => expect(move.disabled).toBe(false));
+    fireEvent.click(move);
+    expect(await screen.findByText('0.0100,0000 ECX is on the way to Thunder')).toBeTruthy();
+    expect(calls.deposits).toMatchObject([{ slot: 9, destination: to, amountSats: 1_000_000n }]);
   });
 
   it('lists the chains in large rows with a tile, and a check on the selected chain', async () => {
