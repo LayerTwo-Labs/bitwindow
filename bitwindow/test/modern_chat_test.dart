@@ -133,6 +133,31 @@ class _Chat extends ChangeNotifier implements ChatProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _PaidRpc extends MockBitnamesRPC {
+  @override
+  Future<List<SidechainUTXO>> listUTXOs() async => [
+    SidechainUTXO(
+      outpoint: '${'a' * 64}:0',
+      address: 'mock_bitname_owner_address',
+      valueSats: 5000,
+      type: OutpointType.deposit,
+    ),
+  ];
+}
+
+class _L1 implements OrchestratorRPC {
+  final calls = <String>[];
+
+  @override
+  Future<CoreRawCallResponse> coreRawCall(String method, {String? paramsJson, String? wallet}) async {
+    calls.add('$method $paramsJson');
+    return CoreRawCallResponse(resultJson: jsonEncode({'confirmations': 11, 'blocktime': 1798880000}));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late _Chat chat;
   late MockBitnamesRPC rpc;
@@ -187,6 +212,25 @@ void main() {
 
     await tapModern(tester, find.byKey(const ValueKey('modern_panel_close')));
     expect(chat.calls.last, 'close satoshi');
+  });
+
+  testWidgets('an L1 payment to a name of the wallet shows in its own chat, with its blocks', (tester) async {
+    final l1 = _L1();
+    GetIt.I
+      ..unregister<BitnamesRPC>()
+      ..registerSingleton<BitnamesRPC>(_PaidRpc()..setConnected(true));
+    if (GetIt.I.isRegistered<OrchestratorRPC>()) {
+      GetIt.I.unregister<OrchestratorRPC>();
+    }
+    GetIt.I.registerSingleton<OrchestratorRPC>(l1);
+    await show(tester);
+    expect(l1.calls, ['getrawtransaction ["${'a' * 64}",true]']);
+    expect(find.text('${activeTicker.name} payments'), findsOneWidget);
+    expect(find.text('Payment received'), findsOneWidget);
+    await tapModern(tester, find.byKey(const ValueKey('chat_payments')));
+    expect(find.text('5 000 ${activeTicker.subunit}'), findsOneWidget);
+    expect(find.text('Waiting (10 of 50 blocks)'), findsOneWidget);
+    expect(find.text('You cannot reply because the payer is unknown.'), findsOneWidget);
   });
 
   testWidgets('a failed send keeps the text and shows why', (tester) async {

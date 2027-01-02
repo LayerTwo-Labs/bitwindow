@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:bitwindow/models/chat_models.dart';
+import 'package:bitwindow/models/move_model.dart';
 import 'package:bitwindow/pages/chat_page.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
+import 'package:bitwindow/providers/nickname_payments.dart';
 import 'package:bitwindow/widgets/modern_receipt.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -12,8 +14,32 @@ import 'package:sail_ui/sail_ui.dart';
 String _sats(int sats) => '${formatWithThousandSpacers(sats)} ${activeTicker.subunit}';
 
 /// The chats with other BitNames, and the names of this wallet.
-class ModernChatPage extends StatelessWidget {
+class ModernChatPage extends StatefulWidget {
   const ModernChatPage({super.key});
+
+  @override
+  State<ModernChatPage> createState() => _ModernChatPageState();
+}
+
+class _ModernChatPageState extends State<ModernChatPage> {
+  final NicknamePayments _payments = NicknamePayments();
+
+  @override
+  void dispose() {
+    _payments.removeListener(_changed);
+    _payments.dispose();
+    super.dispose();
+  }
+
+  int get _paid => _payments.payments.isEmpty ? 0 : 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _payments.addListener(_changed);
+  }
+
+  void _changed() => setState(() {});
 
   @override
   Widget build(BuildContext context) => ViewModelBuilder<ChatViewModel>.reactive(
@@ -40,10 +66,11 @@ class ModernChatPage extends StatelessWidget {
         else ...[
           ModernListSliver(
             title: 'Chats',
-            error: model.chatError,
+            error: model.chatError ?? _payments.error,
             emptyText: 'No contacts yet. You pay a name to reach it. They keep the postage.',
-            itemCount: model.contacts.length,
-            itemBuilder: (_, i) => _ContactRow(model: model, contact: model.contacts[i]),
+            itemCount: _paid + model.contacts.length,
+            itemBuilder: (_, i) =>
+                i < _paid ? _PaymentsRow(_payments) : _ContactRow(model: model, contact: model.contacts[i - _paid]),
           ),
           _BitNamesCard(model: model),
         ],
@@ -473,4 +500,105 @@ class _RegisterPanelState extends State<_RegisterPanel> {
       const ModernNote('This will reserve and register the name on the BitNames II sidechain.'),
     ],
   );
+}
+
+String _paymentsTitle() => '${activeTicker.name} payments';
+
+/// The chat of the L1 deposits to the BitNames of the wallet.
+class _PaymentsRow extends StatelessWidget {
+  final NicknamePayments payments;
+
+  const _PaymentsRow(this.payments);
+
+  @override
+  Widget build(BuildContext context) => ModernRow(
+    key: const ValueKey('chat_payments'),
+    icon: SailSVGAsset.layers,
+    title: _paymentsTitle(),
+    subtitle: 'Payment received',
+    trailing: ModernAmount(shortTime(payments.payments.first.time), '', chevron: true),
+    onTap: () => ModernColumns.show(
+      context,
+      id: 'chat_payments',
+      phonePage: true,
+      (_, close) => _PaymentsPanel(payments: payments, close: close),
+    ),
+  );
+}
+
+/// The L1 deposits to the BitNames of the wallet: amounts only, with no reply.
+class _PaymentsPanel extends StatelessWidget {
+  final NicknamePayments payments;
+  final Future<void> Function() close;
+
+  const _PaymentsPanel({required this.payments, required this.close});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: payments,
+    builder: (context, _) => ModernPanel(
+      title: _paymentsTitle(),
+      close: close,
+      footer: ModernText(
+        'You cannot reply because the payer is unknown.',
+        size: 14,
+        maxLines: 3,
+        align: TextAlign.center,
+        color: SailTheme.of(context).colors.textSecondary,
+      ),
+      children: [
+        for (final payment in payments.payments.reversed) ...[_PaymentBubble(payment), const SizedBox(height: 12)],
+      ],
+    ),
+  );
+}
+
+class _PaymentBubble extends StatelessWidget {
+  final NicknamePayment payment;
+
+  const _PaymentBubble(this.payment);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final ready = payment.blocks >= nicknameDepositMaturity;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(color: colors.background, borderRadius: BorderRadius.circular(20)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Row(
+              spacing: 8,
+              children: [
+                SailSVG.fromAsset(SailSVGAsset.coins, width: 18, height: 18, color: colors.text),
+                ModernText(_sats(payment.sats), size: 18, bold: true),
+              ],
+            ),
+            Row(
+              spacing: 6,
+              children: [
+                SailSVG.fromAsset(
+                  ready ? SailSVGAsset.check : SailSVGAsset.clock,
+                  width: 14,
+                  height: 14,
+                  color: colors.textSecondary,
+                ),
+                ModernText(
+                  ready ? 'Ready to spend' : depositWaitText(payment.blocks),
+                  size: 14,
+                  color: colors.textSecondary,
+                ),
+              ],
+            ),
+            ModernText(formatTime(payment.time), size: 14, color: colors.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
 }
