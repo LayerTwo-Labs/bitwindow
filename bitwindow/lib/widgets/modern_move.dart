@@ -99,7 +99,7 @@ class _MoveForm extends StatelessWidget {
           ? '${chain.name} runs its own software, which BitWindow does not control. Your coins may show up there at '
                 'once, later, or never.'
           : model.deposit
-          ? '${chain?.name ?? 'The sidechain'} adds the coins after about 2 blocks.'
+          ? 'Your deposit is credited to ${chain?.name ?? 'the sidechain'} after 2 blocks.'
           : model.fast
           ? 'You send your coins to the server first. Then the server pays you on $l1.'
           : 'You cannot cancel a slow withdrawal.';

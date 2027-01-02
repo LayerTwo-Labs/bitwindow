@@ -569,6 +569,7 @@ void main() {
     testWidgets('goes from the wallet to the address of the sidechain', (tester) async {
       await open(tester, chain: thunderChain, deposit: true);
       expect(key('move_fast'), findsNothing);
+      expect(find.text('Your deposit is credited to Thunder after 2 blocks.'), findsOneWidget);
       expect(find.text('1.5000,0000 ECX'), findsOneWidget, reason: 'the balance of the paying wallet');
       await type(tester, '0.25');
       await press(tester, 'Peg');
@@ -769,7 +770,7 @@ void main() {
     testWidgets('to an unknown chain says that the coins can stay away', (tester) async {
       await open(tester, chain: moveChainOf(77, 'Mystery'), deposit: true);
       expect(find.textContaining('later, or never'), findsOneWidget);
-      expect(find.textContaining('after about 2 blocks'), findsNothing);
+      expect(find.textContaining('is credited to'), findsNothing);
       await modernShot('move-unknown-chain');
     });
 
