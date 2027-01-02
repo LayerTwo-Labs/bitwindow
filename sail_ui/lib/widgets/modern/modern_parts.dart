@@ -254,6 +254,9 @@ class ModernRow extends StatelessWidget {
   /// False keeps a row with no [onTap] at full strength.
   final bool dim;
 
+  /// Puts the leading and the chevron at the top, for a title of many lines.
+  final bool alignTop;
+
   const ModernRow({
     super.key,
     this.icon,
@@ -269,6 +272,7 @@ class ModernRow extends StatelessWidget {
     this.trailing,
     required this.onTap,
     this.dim = true,
+    this.alignTop = false,
   });
 
   @override
@@ -312,6 +316,7 @@ class ModernRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
+              crossAxisAlignment: alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 if (leading case final leading?) ...[leading, const SizedBox(width: 12)],
                 Expanded(
