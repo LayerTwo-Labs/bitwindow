@@ -558,6 +558,9 @@ void main() {
     });
 
     testWidgets('pays a BitNames nickname at the deposit address of its owner', (tester) async {
+      fast
+        ..layer2Chain = 'Thunder'
+        ..withdrawalHash = 'hash';
       await pumpModern(
         tester,
         ModernColumns(
@@ -580,6 +583,7 @@ void main() {
       final (_, slot, address, amount, _) = api.deposits.sent.single;
       expect((slot, amount), (BitNamesII().slot, 0.25));
       expect(address, formatDepositAddress('owner1', BitNamesII().slot));
+      expect(fast.withdrawalHash, 'hash', reason: 'a pending fast withdrawal does not take over the pay');
       expect(find.text('Sent 0.2500,0000 ECX to satoshi'), findsOneWidget);
       expect(find.text('After 50 ${activeTicker.name} blocks (about 8 hours)'), findsOneWidget);
     });

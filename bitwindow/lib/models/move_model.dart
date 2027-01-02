@@ -160,7 +160,7 @@ class MoveModel extends BaseViewModel {
   /// Selects the fast withdrawal that the server knows, also one that another page asked for. Returns true when the
   /// form changed.
   bool _takeFast() {
-    if (fastWithdrawal.withdrawalHash == null) {
+    if (nickname != null || fastWithdrawal.withdrawalHash == null) {
       return false;
     }
     final chain = moveChains().firstWhereOrNull((c) => _serverName(c) == fastWithdrawal.layer2Chain);
