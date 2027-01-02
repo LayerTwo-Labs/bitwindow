@@ -637,6 +637,24 @@ void main() {
     expect(inEvents(find.byType(MempoolDepositRow)), findsNothing);
   });
 
+  test('a dropped deposit does not wait', () {
+    final dropped = ActivityItem(
+      id: 'd:2',
+      kind: ActivityKind.deposit,
+      txid: 'e3' * 32,
+      account: bitcoinAccountKey,
+      accountName: 'eCash',
+      amountSats: 1000,
+      time: null,
+      pending: true,
+      status: 'Dropped',
+      tone: SailStatusTone.error,
+      slot: 2,
+      dropped: true,
+    );
+    expect(waitingDeposits([dropped, _deposit], null), [_deposit]);
+  });
+
   testWidgets('the Home section shows a waiting deposit first, in its three rows', (tester) async {
     await pumpModern(
       tester,

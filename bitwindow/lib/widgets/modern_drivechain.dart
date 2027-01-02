@@ -56,7 +56,7 @@ String drivechainEventName(DrivechainEvent e) => switch (e.kind) {
 };
 
 /// True for a deposit of the wallet in the mempool, or in a block that the sidechain did not credit yet.
-bool isWaitingDeposit(ActivityItem m) => m.kind == ActivityKind.deposit && m.pending;
+bool isWaitingDeposit(ActivityItem m) => m.kind == ActivityKind.deposit && m.pending && !m.dropped;
 
 /// The waiting deposits of [moves], for the chain in [slot] or every chain.
 List<ActivityItem> waitingDeposits(List<ActivityItem> moves, int? slot) => [
