@@ -1,11 +1,13 @@
 import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
+import 'package:bitnames/providers/nickname_claims.dart';
 import 'package:bitnames/widgets/modern_bitnames.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/chain_navigator.dart';
+import 'package:sail_ui/shell/parent_chain_moves.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 
 import '../../sail_ui/test/modern_harness.dart';
@@ -39,8 +41,43 @@ BitnamesUTXO _coin(BitnameEntry entry) => BitnamesUTXO.fromJson({
   },
 });
 
+class _Moves extends ChangeNotifier implements ParentChainMoves {
+  List<WaitingPeg> pegs = [];
+  final pegged = <int>[];
+  final paid = <(String, String)>[];
+
+  @override
+  List<WaitingPeg> waitingPegs(int slot, int maturity) => pegs;
+
+  @override
+  Future<void> peg(BuildContext context, int slot) async => pegged.add(slot);
+
+  @override
+  Future<void> payNickname(BuildContext context, {required String name, required String ownerAddress}) async =>
+      paid.add((name, ownerAddress));
+}
+
+const _own = 'ownAddress1';
+
+final _reservation = BitnamesUTXO.fromJson({
+  'outpoint': {
+    'Regular': {'txid': 'f' * 64, 'vout': 0},
+  },
+  'output': {
+    'address': _own,
+    'content': {'BitNameReservation': 'ab' * 32},
+  },
+});
+
 class _RPC extends MockBitnamesRPC {
   String? listError;
+  int availableSats = 0;
+  String owner = 'mock_bitname_owner_address';
+  List<BitnameEntry> others = [];
+
+  @override
+  Future<String> getBitNameOwner(String bitname) async => owner;
+  bool reservationMined = false;
   final reserved = <String>[];
   final registered = <(String, BitNameData?)>[];
   final read = <String>[];
@@ -51,11 +88,21 @@ class _RPC extends MockBitnamesRPC {
     if (listError case final error?) {
       throw Exception(error);
     }
-    return [_alice, _shop, _name('satoshi'), _name('bo')];
+    return [_alice, _shop, _name('satoshi'), _name('bo'), ...others];
   }
 
   @override
-  Future<List<SidechainUTXO>> listUTXOs() async => [_coin(_alice), _coin(_shop)];
+  Future<List<SidechainUTXO>> listUTXOs() async => [
+    _coin(_alice),
+    _coin(_shop),
+    if (reservationMined) _reservation,
+  ];
+
+  @override
+  Future<BalanceResponse> getBalance() async => BalanceResponse(totalSats: availableSats, availableSats: availableSats);
+
+  @override
+  Future<List<String>> getWalletAddresses() async => [_own];
 
   @override
   Future<String> getNewXpubkey() async => 'xpub${'w' * 58}';
@@ -93,6 +140,8 @@ void main() {
   late _RPC rpc;
   late BitnamesProvider provider;
   late FakeChainNavigator navigator;
+  late NicknameClaims claims;
+  late _Moves moves;
 
   setUpAll(loadModernFonts);
 
@@ -105,9 +154,12 @@ void main() {
     GetIt.I.registerSingleton<SidechainRPC>(MockSidechainRPC());
     GetIt.I.registerSingleton<NotificationProvider>(NotificationProvider());
     GetIt.I.registerSingleton<ChainNavigator>(navigator);
+    moves = _Moves();
+    GetIt.I.registerSingleton<ParentChainMoves>(moves);
   });
 
   tearDown(() async {
+    claims.dispose();
     provider.dispose();
     await GetIt.I.reset();
   });
@@ -120,6 +172,8 @@ void main() {
   }) async {
     provider = BitnamesProvider();
     GetIt.I.registerSingleton<BitnamesProvider>(provider);
+    claims = NicknameClaims();
+    GetIt.I.registerSingleton<NicknameClaims>(claims);
     await pumpModern(tester, const MyNamesTabPage(), size: size, phone: phone, dark: dark, shell: true);
     await tester.pumpAndSettle();
   }
@@ -268,6 +322,143 @@ void main() {
     await tap(tester, find.text(_alice.hash));
     expect(copied, [_alice.hash]);
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  Future<void> openFind(WidgetTester tester, String name) async {
+    await tap(
+      tester,
+      find.descendant(of: find.widgetWithText(ModernAction, 'Get nickname'), matching: find.byType(SailTappable)),
+    );
+    await tester.enterText(
+      find.descendant(of: find.byKey(const ValueKey('nickname_name')), matching: find.byType(EditableText)),
+      name,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('the deposit step of a new nickname', () {
+    testWidgets('none: an empty wallet asks for a peg', (tester) async {
+      await open(tester);
+      await openFind(tester, 'tickets');
+      expect(find.text('tickets is available'), findsOneWidget);
+      expect(tester.widget<ModernFactRow>(find.widgetWithText(ModernFactRow, 'tickets is available')).positive, isTrue);
+      expect(find.text('BitNames wallet is empty'), findsOneWidget);
+      expect(
+        find.text(
+          'A nickname costs 2 000 sats. Peg ${activeTicker.symbol} from ${activeTicker.name} to BitNames first.',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, button('Peg ${activeTicker.symbol}'));
+      expect(moves.pegged, [rpc.chain.slot]);
+    });
+
+    testWidgets('waiting: a peg to this wallet waits for its blocks', (tester) async {
+      moves.pegs = [(txid: 'a' * 64, address: formatDepositAddress(_own, 3), sats: 50000, confirmations: 3)];
+      await open(tester);
+      await openFind(tester, 'tickets');
+      expect(find.text('Waiting for your peg'), findsOneWidget);
+      expect(tester.widget<ModernButton>(button('Get nickname')).onPressed, isNull);
+    });
+
+    testWidgets('a peg to another wallet does not count', (tester) async {
+      moves.pegs = [(txid: 'a' * 64, address: formatDepositAddress('other', 3), sats: 50000, confirmations: 3)];
+      await open(tester);
+      await openFind(tester, 'tickets');
+      expect(find.text('BitNames wallet is empty'), findsOneWidget);
+    });
+
+    testWidgets('ready: claims the name, then registers it after a block', (tester) async {
+      rpc.availableSats = 5000;
+      await open(tester);
+      await openFind(tester, 'tickets');
+      expect(find.text('1 000 sats'), findsWidgets);
+      await tap(tester, find.byKey(const ValueKey('nickname_postage')));
+      expect(find.text('Postage is the amount other people must pay you for sending you a message.'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: find.byKey(const ValueKey('nickname_postage_field')), matching: find.byType(EditableText)),
+        '250',
+      );
+      await tap(tester, button('Done'));
+      await tap(tester, button('Get nickname'));
+      expect(rpc.reserved, ['tickets']);
+      expect(find.text('Registering tickets'), findsOneWidget);
+      expect(find.text('0 of 2 confirmations'), findsOneWidget);
+      await tap(tester, find.text('Why is this taking time?'));
+      expect(
+        find.text('Your wallet handles both steps automatically, so you do not need to do anything.'),
+        findsOneWidget,
+      );
+      await tap(tester, find.byKey(const ValueKey('modern_panel_back')));
+
+      rpc.reservationMined = true;
+      await provider.fetch();
+      await tester.pumpAndSettle();
+      expect(rpc.registered.single.$1, 'tickets');
+      expect(rpc.registered.single.$2?.paymailFeeSats, 250);
+      expect(find.text('1 of 2 confirmations'), findsOneWidget);
+      expect(find.byKey(const ValueKey('claim_tickets')), findsOneWidget);
+    });
+  });
+
+  testWidgets('an older reservation still registers after another wallet takes the name', (tester) async {
+    rpc.availableSats = 5000;
+    await open(tester);
+    await openFind(tester, 'tickets');
+    await tap(tester, button('Get nickname'));
+    rpc.others = [_name('tickets')];
+    rpc.reservationMined = true;
+    await provider.fetch();
+    await tester.pumpAndSettle();
+    expect(rpc.registered.single.$1, 'tickets');
+    expect(find.text('tickets is taken'), findsOneWidget);
+  });
+
+  testWidgets('a refused registration of a taken name is a lost claim', (tester) async {
+    rpc.availableSats = 5000;
+    await open(tester);
+    await openFind(tester, 'tickets');
+    await tap(tester, button('Get nickname'));
+    rpc
+      ..others = [_name('tickets')]
+      ..reservationMined = true
+      ..registerError = 'newer reservation';
+    await provider.fetch();
+    await tester.pumpAndSettle();
+    expect(claims.claims.single.lost, isTrue);
+    expect(find.text('Claim lost'), findsWidgets);
+    expect(claims.error, isNull);
+  });
+
+  testWidgets('a name of the chain is taken, and one of the wallet is yours', (tester) async {
+    await open(tester);
+    await openFind(tester, 'satoshi');
+    expect(find.text('satoshi is taken'), findsOneWidget);
+    await tap(tester, button('Send message'));
+    expect(navigator.tabs, ['PaymailTabRoute']);
+    await tester.enterText(
+      find.descendant(of: find.byKey(const ValueKey('nickname_name')), matching: find.byType(EditableText)),
+      'alice',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('alice is yours'), findsOneWidget);
+  });
+
+  testWidgets('pays the name of another wallet from L1', (tester) async {
+    await open(tester);
+    await tap(tester, find.text('satoshi').first);
+    expect(find.widgetWithText(ModernButton, 'Send message'), findsOneWidget);
+    await tap(tester, button('Pay with ${activeTicker.name}'));
+    expect(moves.paid, [('satoshi', 'mock_bitname_owner_address')]);
+    rpc.owner = 'newOwner';
+    await tap(tester, button('Pay with ${activeTicker.name}'));
+    expect(moves.paid.last, ('satoshi', 'newOwner'), reason: 'each pay reads the owner again');
+  });
+
+  testWidgets('a name of the wallet has no pay button', (tester) async {
+    await open(tester);
+    await tap(tester, find.text('alice').first);
+    expect(button('Pay with ${activeTicker.name}'), findsNothing);
   });
 
   for (final MapEntry(key: end, value: window) in modernWindows.entries) {

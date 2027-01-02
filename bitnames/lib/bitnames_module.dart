@@ -5,6 +5,7 @@ import 'package:bitnames/gen/version.dart';
 import 'package:bitnames/providers/address_book.dart';
 import 'package:bitnames/providers/bitnames_chain.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
+import 'package:bitnames/providers/nickname_claims.dart';
 import 'package:bitnames/routing/router.dart';
 import 'package:bitnames/widgets/homepage_widget_catalog.dart';
 import 'package:bitnames/widgets/your_bitnames.dart';
@@ -59,6 +60,9 @@ class BitnamesModule extends SidechainModule {
     }
     if (!getIt.isRegistered<BitNamesChain>()) {
       getIt.registerLazySingleton<BitNamesChain>(BitNamesChain.new, dispose: (chain) => chain.dispose());
+    }
+    if (!getIt.isRegistered<NicknameClaims>()) {
+      getIt.registerLazySingleton<NicknameClaims>(NicknameClaims.new, dispose: (claims) => claims.dispose());
     }
   }
 

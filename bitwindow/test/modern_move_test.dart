@@ -557,6 +557,37 @@ void main() {
       expect(find.text('0.2500,0000 ECX is on the way to Thunder'), findsOneWidget);
     });
 
+    testWidgets('pays a BitNames nickname at the deposit address of its owner', (tester) async {
+      fast
+        ..layer2Chain = 'Thunder'
+        ..withdrawalHash = 'hash';
+      await pumpModern(
+        tester,
+        ModernColumns(
+          child: Builder(
+            builder: (context) => ModernLink(
+              'open',
+              onTap: () => showNicknamePay(context, (name: 'satoshi', ownerAddress: 'owner1')),
+            ),
+          ),
+        ),
+        size: const Size(1208, 900),
+      );
+      await tester.tap(find.byType(ModernLink));
+      await tester.pumpAndSettle();
+      expect(find.text('@satoshi'), findsOneWidget);
+      expect(key('move_turn'), findsNothing);
+      expect(find.text('Owner Address'), findsOneWidget);
+      await type(tester, '0.25');
+      await press(tester, 'Send ${activeTicker.name}');
+      final (_, slot, address, amount, _) = api.deposits.sent.single;
+      expect((slot, amount), (BitNamesII().slot, 0.25));
+      expect(address, formatDepositAddress('owner1', BitNamesII().slot));
+      expect(fast.withdrawalHash, 'hash', reason: 'a pending fast withdrawal does not take over the pay');
+      expect(find.text('Sent 0.2500,0000 ECX to satoshi'), findsOneWidget);
+      expect(find.text('After 50 ${activeTicker.name} blocks (about 8 hours)'), findsOneWidget);
+    });
+
     testWidgets('another wallet pays, and the fee target changes the fee', (tester) async {
       wallets.paying = [testWalletData('w1', 'wallet1'), testWalletData('w2', 'Savings')];
       await open(tester, chain: thunderChain, deposit: true);

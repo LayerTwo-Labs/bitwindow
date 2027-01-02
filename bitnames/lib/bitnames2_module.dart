@@ -4,6 +4,7 @@ import 'package:bitnames/bitnames_module.dart';
 import 'package:bitnames/providers/address_book.dart';
 import 'package:bitnames/providers/bitnames_chain.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
+import 'package:bitnames/providers/nickname_claims.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -35,6 +36,7 @@ class Bitnames2Module extends BitnamesModule {
     getIt.registerLazySingleton<BitnamesProvider>(() => BitnamesProvider(), dispose: (p) => p.dispose());
     getIt.registerLazySingleton<AddressBook>(AddressBook.new, dispose: (book) => book.dispose());
     getIt.registerLazySingleton<BitNamesChain>(BitNamesChain.new, dispose: (chain) => chain.dispose());
+    getIt.registerLazySingleton<NicknameClaims>(NicknameClaims.new, dispose: (claims) => claims.dispose());
   }
 
   @override

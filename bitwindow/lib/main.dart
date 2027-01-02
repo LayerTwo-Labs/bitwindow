@@ -49,6 +49,7 @@ import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/services/bitwindowd_start.dart';
 import 'package:bitwindow/services/boot_snapshot.dart';
 import 'package:bitwindow/services/daemon_warm_up.dart';
+import 'package:bitwindow/sidechains/parent_chain_moves.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
@@ -78,6 +79,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl_standalone.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/config/fonts.dart';
+import 'package:sail_ui/shell/parent_chain_moves.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/chain_events.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
@@ -758,6 +760,7 @@ Future<void> runMainWindow(
   GetIt.I.get<SidechainWindows>().serve();
 
   GetIt.I.registerLazySingleton<AccountsProvider>(AccountsProvider.new);
+  GetIt.I.registerLazySingleton<ParentChainMoves>(BitwindowParentChainMoves.new);
   GetIt.I.registerLazySingleton<SolanaProvider>(SolanaProvider.new);
 
   if (truthcoinLinksServe(Platform.operatingSystem)) {

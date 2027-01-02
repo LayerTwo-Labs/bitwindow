@@ -9,7 +9,7 @@ import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 import 'package:sidechain_core/settings/client_settings.dart';
 import 'package:sidechain_core/settings/hash_plaintext_settings.dart';
-import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch, SidechainType;
+import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch;
 import 'package:sidechain_core/utils/lock.dart';
 import 'package:thirds/blake3.dart';
 
@@ -25,6 +25,15 @@ class BitnamesProvider extends ChangeNotifier {
 
   /// Spendable sats in this wallet.
   int balanceSats = 0;
+
+  /// The sats that the wallet can spend now.
+  int availableSats = 0;
+
+  /// The transactions of the reservations that a block holds.
+  Set<String> reservationTxids = {};
+
+  /// The addresses of this wallet.
+  Set<String> walletAddresses = {};
   bool initialized = false;
   bool _isFetching = false;
   final _nameSaveLock = Lock();
@@ -39,7 +48,7 @@ class BitnamesProvider extends ChangeNotifier {
 
   BitnamesProvider() {
     rpc.addListener(fetch);
-    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_BITNAMES, () => unawaited(fetch()));
+    _tipWatch = SidechainTipWatch(rpc.syncType, () => unawaited(fetch()));
     fetch();
   }
 
@@ -117,7 +126,15 @@ class BitnamesProvider extends ChangeNotifier {
       hashNameMapping = HashNameMappingSetting(newValue: saved.value);
       final listed = await rpc.listBitNames();
       final utxos = await rpc.listUTXOs();
+      final balance = await rpc.getBalance();
+      final addresses = await rpc.getWalletAddresses();
       entries = listed;
+      availableSats = balance.availableSats;
+      walletAddresses = addresses.toSet();
+      reservationTxids = {
+        for (final u in utxos)
+          if (u.type == OutpointType.bitnameReservation) u.outpoint.split(':').first,
+      };
       ownedHashes = ownedBitNames(utxos);
       reservations = utxos.where((u) => u.type == OutpointType.bitnameReservation).length;
       balanceSats = utxos.fold(0, (sum, u) => sum + u.valueSats);

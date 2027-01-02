@@ -6,6 +6,7 @@ import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/pages/sidechains_page.dart' show DrivechainRequest;
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/sidechains/parent_chain_moves.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
@@ -272,6 +273,7 @@ void prepareSidechainWindow() {
       ),
     );
     GetIt.I.registerLazySingleton<AccountsProvider>(AccountsProvider.new);
+    GetIt.I.registerLazySingleton<ParentChainMoves>(BitwindowParentChainMoves.new);
   }
   GetIt.I.get<BackendStateProvider>().startWatching();
 }
