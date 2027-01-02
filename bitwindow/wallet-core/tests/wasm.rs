@@ -5,10 +5,10 @@ use bitcoin::{
     consensus::serialize, hashes::Hash as _, transaction::Version,
 };
 use bitwindow_wallet_core::{
-    bitnames_addresses, bitnames_claim, bitnames_transfer, bitnames_update, build_deposit,
-    build_l1_send, connect_l1_addresses, connect_sidechain_addresses, connect_site_account,
-    l1_addresses, mnemonic_generate, mnemonic_validate, parse_thunder_address, proto::WalletSeed,
-    sign_l1, sign_message, sign_site_message_bip322, thunder_deposit_address, thunder_transfer,
+    bitnames_addresses, bitnames_claim, bitnames_transfer, bitnames_update, build_l1_send,
+    connect_l1_addresses, connect_sidechain_addresses, connect_site_account, l1_addresses,
+    mnemonic_generate, mnemonic_validate, parse_thunder_address, proto::WalletSeed, sign_l1,
+    sign_message, sign_site_message_bip322, thunder_deposit_address, thunder_transfer,
     truthcoin_addresses, truthcoin_trade_quote, truthcoin_transfer, truthcoin_transfer_fee,
     wallet_view_from_seed,
 };
@@ -98,7 +98,16 @@ fn l1_send_and_deposit_sign() {
         ("valueSats", JsValue::from(25_000)),
     ]))
     .into();
-    let built = build_l1_send(&view, utxos(), recipients, 1.5, 0, None).unwrap();
+    let built = build_l1_send(
+        &view,
+        utxos(),
+        Array::new().into(),
+        recipients,
+        1.5,
+        0,
+        None,
+    )
+    .unwrap();
     let preview = get(&built, "preview");
     let fee = get(&preview, "feeSats");
     assert!(fee.is_bigint());
@@ -125,17 +134,17 @@ fn l1_send_and_deposit_sign() {
         ("vout", JsValue::from(0)),
         ("raw", bytes(&serialize(&ctip_tx))),
     ]);
-    let built = build_deposit(
-        &view,
-        utxos(),
-        9,
-        ctip,
-        "2oc4iJyBmMLn9max1ceg3Qdjdm1g",
-        40_000,
-        1.0,
-        0,
-    )
-    .unwrap();
+    let deposits: JsValue = Array::of1(&object(&[
+        ("slot", JsValue::from(9)),
+        ("ctip", ctip),
+        (
+            "destination",
+            JsValue::from_str("2oc4iJyBmMLn9max1ceg3Qdjdm1g"),
+        ),
+        ("amountSats", JsValue::from(40_000)),
+    ]))
+    .into();
+    let built = build_l1_send(&view, utxos(), deposits, Array::new().into(), 1.0, 0, None).unwrap();
     let outputs: Array = get(&get(&built, "preview"), "outputs").unchecked_into();
     let treasury = Uint8Array::new(&get(&outputs.get(0), "scriptPubkey")).to_vec();
     assert_eq!(treasury, [0xb4, 0x01, 9, 0x51]);
@@ -320,7 +329,7 @@ fn site_coins_sign() {
         ("valueSats", sats(25_000)),
     ]))
     .into();
-    let built = build_l1_send(&view, utxos, recipients, 1.5, 0, None).unwrap();
+    let built = build_l1_send(&view, utxos, Array::new().into(), recipients, 1.5, 0, None).unwrap();
     let psbt = Uint8Array::new(&get(&built, "psbt")).to_vec();
     let prev_txs: JsValue = Array::of1(&bytes(&serialize(&funding))).into();
     sign_l1(&psbt, &seed(), prev_txs).unwrap();

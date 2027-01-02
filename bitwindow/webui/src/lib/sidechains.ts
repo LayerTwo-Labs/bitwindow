@@ -90,6 +90,14 @@ export function depositAddressError({ address, slot, name }: { address: string; 
   return null;
 }
 
+/** The error of a deposit amount, or null when the sidechain fee leaves more than dust. */
+export function depositSatsError(amountSats: bigint | null, symbol: string): string | null {
+  if (amountSats === null || amountSats - sidechainDepositFeeSats < dustSats) {
+    return `Deposit must be more than 0.00001 ${symbol}, and not dust after that sidechain fee`;
+  }
+  return null;
+}
+
 /** The error of a deposit amount and fee, or null when they are fine. */
 export function depositAmountError({
   amountSats,
@@ -100,8 +108,9 @@ export function depositAmountError({
   feeSats: bigint | null;
   symbol: string;
 }): string | null {
-  if (amountSats === null || amountSats - sidechainDepositFeeSats < dustSats) {
-    return `Deposit must be more than 0.00001 ${symbol}, and not dust after that sidechain fee`;
+  const amount = depositSatsError(amountSats, symbol);
+  if (amount !== null) {
+    return amount;
   }
   if (feeSats === null || feeSats <= 0n) {
     return 'Fee must be greater than 0';

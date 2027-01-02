@@ -30,6 +30,7 @@ import {
   DecodedForm,
   MnemonicKind,
   NodeMode,
+  type SendDeposit,
   type UnspentOutput,
   type UnspentOutputSchema,
   WalletManagerService,
@@ -199,13 +200,17 @@ function sendRequest(req: {
   requiredInputs: UnspentOutput[];
   opReturnHex: string;
   fixedFeeSats: bigint;
+  deposits: SendDeposit[];
 }): L1SendRequest {
   if (req.fixedFeeSats > 0n) {
     unsupported('a fixed fee');
   }
   const recipients = Object.entries(req.destinations).map(([address, valueSats]) => ({ address, valueSats }));
-  if (recipients.length === 0) {
+  if (recipients.length === 0 && req.deposits.length === 0) {
     throw new ConnectError('the send has no recipient', Code.InvalidArgument);
+  }
+  if (req.deposits.length > 1) {
+    throw new ConnectError('a transaction can hold one sidechain deposit', Code.InvalidArgument);
   }
   if (!(req.feeRateSatPerVbyte > 0)) {
     throw new ConnectError('the send has no fee rate', Code.InvalidArgument);
@@ -225,6 +230,7 @@ function sendRequest(req: {
     inputs: req.requiredInputs.map((i) => ({ txid: i.txid, vout: i.vout })),
     feeFrom,
     opReturn: req.opReturnHex === '' ? undefined : fromHex(req.opReturnHex),
+    deposits: req.deposits.map((d) => ({ slot: d.slot, destination: d.destination, amountSats: d.amountSats })),
   };
 }
 

@@ -252,7 +252,7 @@ export function accountLabel(item: ActivityItem): string {
 function deposit(tx: L1Tx, chain: SidechainHistory | undefined, slot: number, chainName: (slot: number) => string): ActivityItem {
   const name = chain?.name ?? chainName(slot);
   const credit = chain?.transactions.find((t) => sameWithdrawalHash(t.txid, tx.txid));
-  const amount = credit && credit.amountSats > 0n ? credit.amountSats : -tx.netSats - tx.feeSats;
+  const amount = credit && credit.amountSats > 0n ? credit.amountSats : tx.depositSats;
   let status: string;
   let detail: string;
   let tone: Tone;

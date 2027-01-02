@@ -1196,6 +1196,10 @@ func (h *WalletHandler) SendTransaction(ctx context.Context, req *pb.SendTransac
 	if err := h.refuseFrozenInputs(req.RequiredInputs); err != nil {
 		return nil, err
 	}
+	deposits, err := h.resolveDeposits(ctx, walletID, req.Deposits)
+	if err != nil {
+		return nil, err
+	}
 
 	// Resolve any BIP47 payment-code destinations into per-payment addresses
 	// before the dust check so we validate against the substituted address.
@@ -1243,6 +1247,7 @@ func (h *WalletHandler) SendTransaction(ctx context.Context, req *pb.SendTransac
 		SubtractFeeFrom:       feePayerAfter(req.SubtractFeeFromAddress, requested, req.Destinations),
 		AllowReplay:           req.AllowReplay,
 		Replaceable:           req.Replaceable,
+		RawOutputs:            append(mapRawOutputs(req.RawOutputs), deposits.outputs...),
 	}
 
 	// A BIP47 payment holds a reserved index, and its first send also publishes
@@ -1272,13 +1277,13 @@ func (h *WalletHandler) SendTransaction(ctx context.Context, req *pb.SendTransac
 		_ = notifTxID
 	}
 	sendReq.RequiredInputs = mapRequiredInputs(req.RequiredInputs)
-	sendReq.RawOutputs = mapRawOutputs(req.RawOutputs)
 	sendReq.ExternalInputs = mapExternalInputs(req.ExternalInputs)
 
 	txid, err := h.engine.Backend().Send(ctx, walletID, sendReq)
 	if err != nil {
 		return nil, rpcError(err)
 	}
+	h.recordDeposits(ctx, txid, req.FixedFeeSats, deposits)
 
 	return &pb.SendTransactionResponse{
 		Txid: txid,
@@ -1326,8 +1331,8 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 	if err := protovalidate.Validate(req); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	if len(req.Destinations) == 0 && req.OpReturnHex == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "must provide at least one destination or an OP_RETURN payload")
+	if len(req.Destinations) == 0 && req.OpReturnHex == "" && len(req.Deposits) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "must provide at least one destination, deposit or OP_RETURN payload")
 	}
 	if err := h.requireEngine(); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
@@ -1337,6 +1342,10 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 	if err := h.refuseFrozenInputs(req.RequiredInputs); err != nil {
+		return nil, err
+	}
+	deposits, err := h.resolveDeposits(ctx, walletID, req.Deposits)
+	if err != nil {
 		return nil, err
 	}
 	destinations, notifies, err := h.sizeBip47Destinations(walletID, req.Destinations)
@@ -1375,6 +1384,7 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 				DestinationsSats:      destinations,
 				FixedFeeSats:          req.FixedFeeSats,
 				SubtractFeeFromAmount: req.SubtractFeeFromAmount || req.SubtractFeeFromAddress != "",
+				RawOutputs:            deposits.outputs,
 			}, feeSats+bip47NotificationDustSats); err != nil {
 				return nil, err
 			}
@@ -1400,6 +1410,7 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 		RequiredInputs:        requiredInputs,
 		ExcludedInputs:        excluded,
 		CoinOrder:             wallet.CoinOrder(req.CoinOrder),
+		RawOutputs:            deposits.outputs,
 	})
 	if err != nil {
 		return nil, rpcError(err)
@@ -1410,7 +1421,7 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 	// notification fee and dust leave the coin first.
 	if resp.FeeIsEstimate && req.FixedFeeSats <= 0 {
 		changeSats := notificationCoinSats - resp.NotificationFeeSats - bip47NotificationDustSats
-		needSats := lo.Sum(lo.Values(destinations))
+		needSats := lo.Sum(lo.Values(destinations)) + rawOutputsSats(deposits.outputs)
 		if !subtractFee {
 			needSats += preview.FeeSats
 		}

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use bitcoin::{
     Amount, ScriptBuf, Transaction, TxOut,
     consensus::deserialize,
@@ -194,20 +196,49 @@ pub fn outputs(
     ])
 }
 
-pub fn build(
+/// A deposit that a send pays.
+#[derive(Clone, Copy, Debug)]
+pub struct Deposit<'a> {
+    pub treasury: Treasury,
+    pub destination: &'a str,
+    pub amount_sats: u64,
+}
+
+/// Pay each deposit, then `recipients`, then an OP_RETURN with `op_return` data if it is set. Change comes last.
+pub fn build_send(
     account: &Account,
     utxos: &[Utxo],
-    treasury: Treasury,
-    destination_text: &str,
-    amount_sats: u64,
+    deposits: &[Deposit],
+    recipients: &[l1::Recipient],
     fee_rate_sat_vb: f64,
     change_index: u32,
+    op_return: Option<&[u8]>,
 ) -> Result<Built, Error> {
-    let outputs = outputs(treasury, destination_text, amount_sats)?;
+    if deposits.is_empty() && recipients.is_empty() {
+        return Err(Error::NoRecipients);
+    }
+    let mut slots = HashSet::new();
+    let mut tx_outputs = Vec::new();
+    for deposit in deposits {
+        if !slots.insert(deposit.treasury.slot) {
+            return Err(Error::DepositSlotTwice {
+                slot: deposit.treasury.slot,
+            });
+        }
+        tx_outputs.extend(outputs(
+            deposit.treasury,
+            deposit.destination,
+            deposit.amount_sats,
+        )?);
+    }
+    tx_outputs.extend(l1::recipient_outputs(account.network, recipients)?);
+    if let Some(data) = op_return {
+        tx_outputs.push(l1::op_return_output(data)?);
+    }
     l1::build(
         account,
         utxos,
-        outputs,
+        tx_outputs,
         l1::Fee::RateSatVb(fee_rate_sat_vb),
         change_index,
     )

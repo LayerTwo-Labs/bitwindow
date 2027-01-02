@@ -27,6 +27,7 @@ function tx(txid: string, more: Partial<L1Tx> = {}): L1Tx {
     note: '',
     depositSlot: null,
     depositAddress: '',
+    depositSats: 0n,
     bmmSlot: null,
     mining: false,
     abandoned: false,

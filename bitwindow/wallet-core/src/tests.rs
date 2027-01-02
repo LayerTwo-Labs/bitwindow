@@ -400,9 +400,10 @@ fn l1_send_signs_and_verifies() -> anyhow::Result<()> {
     let account = account(Network::Signet);
     let funding = funding_tx(&account, &[30_000, 50_000]);
     let recipient = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-    let built = l1::build_send(
+    let built = deposit::build_send(
         &account,
         &utxos(&funding),
+        &[],
         &[l1::Recipient {
             address: recipient.to_owned(),
             value_sats: 60_000,
@@ -438,9 +439,10 @@ fn l1_send_rejects_other_network_and_low_funds() -> anyhow::Result<()> {
     let account = account(Network::Signet);
     let funding = funding_tx(&account, &[10_000]);
     let send = |address: &str, value_sats| {
-        l1::build_send(
+        deposit::build_send(
             &account,
             &utxos(&funding),
+            &[],
             &[l1::Recipient {
                 address: address.to_owned(),
                 value_sats,
@@ -474,9 +476,10 @@ fn l1_send_adds_op_return_before_change() -> anyhow::Result<()> {
     let funding = funding_tx(&account, &[30_000, 50_000]);
     let recipient = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
     let data = [0xab; 56];
-    let built = l1::build_send(
+    let built = deposit::build_send(
         &account,
         &utxos(&funding),
+        &[],
         &[l1::Recipient {
             address: recipient.to_owned(),
             value_sats: 60_000,
@@ -514,9 +517,10 @@ fn l1_send_rejects_bad_op_return() -> anyhow::Result<()> {
         value_sats: 10_000,
     }];
     anyhow::ensure!(matches!(
-        l1::build_send(
+        deposit::build_send(
             &account,
             &utxos(&funding),
+            &[],
             &recipients,
             1.0,
             0,
@@ -528,7 +532,7 @@ fn l1_send_rejects_bad_op_return() -> anyhow::Result<()> {
         })
     ));
     anyhow::ensure!(matches!(
-        l1::build_send(&account, &utxos(&funding), &[], 1.0, 0, Some(&[0; 56])),
+        deposit::build_send(&account, &utxos(&funding), &[], &[], 1.0, 0, Some(&[0; 56])),
         Err(Error::NoRecipients)
     ));
     Ok(())
@@ -645,9 +649,10 @@ fn sign_l1_checks_prev_txs() -> anyhow::Result<()> {
         address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
         value_sats: 10_000,
     };
-    let built = l1::build_send(
+    let built = deposit::build_send(
         &account,
         &lying,
+        &[],
         std::slice::from_ref(&recipient),
         1.0,
         0,
@@ -658,7 +663,7 @@ fn sign_l1_checks_prev_txs() -> anyhow::Result<()> {
         Err(Error::PrevoutMismatch { input: 0 })
     ));
 
-    let built = l1::build_send(&account, &utxos(&funding), &[recipient], 1.0, 0, None)?;
+    let built = deposit::build_send(&account, &utxos(&funding), &[], &[recipient], 1.0, 0, None)?;
     anyhow::ensure!(matches!(
         l1::sign(&built.psbt, &seed(), &[]),
         Err(Error::MissingPrevTx { input: 0 })
@@ -676,14 +681,18 @@ fn deposit_signs_with_orchestrator_layout() -> anyhow::Result<()> {
     let account = account(Network::Regtest);
     let funding = funding_tx(&account, &[100_000]);
     for script in [[0xb4, 0x01, 9, 0x51], [0xb7, 0x01, 9, 0x51]] {
-        let built = deposit::build(
+        let built = deposit::build_send(
             &account,
             &utxos(&funding),
-            Treasury::from_ctip(9, &ctip(&script))?,
-            "s9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf",
-            40_000,
+            &[deposit::Deposit {
+                treasury: Treasury::from_ctip(9, &ctip(&script))?,
+                destination: "s9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf",
+                amount_sats: 40_000,
+            }],
+            &[],
             1.0,
             2,
+            None,
         )?;
         let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
         let tx = verify_consensus(&raw, &funding)?;
@@ -706,6 +715,91 @@ fn deposit_signs_with_orchestrator_layout() -> anyhow::Result<()> {
         );
     }
     anyhow::ensure!(deposit::parse(&serialize(&funding))?.is_none());
+    Ok(())
+}
+
+#[test]
+fn deposit_and_payment_share_one_transaction() -> anyhow::Result<()> {
+    let account = account(Network::Regtest);
+    let funding = funding_tx(&account, &[100_000]);
+    let recipient = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
+    let slot_10 = Treasury {
+        opcode: SLOT_9_NOP5.opcode,
+        slot: 10,
+    };
+    let built = deposit::build_send(
+        &account,
+        &utxos(&funding),
+        &[
+            deposit::Deposit {
+                treasury: SLOT_9_NOP5,
+                destination: "s9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf",
+                amount_sats: 40_000,
+            },
+            deposit::Deposit {
+                treasury: slot_10,
+                destination: "otheraddress",
+                amount_sats: 7_000,
+            },
+        ],
+        &[l1::Recipient {
+            address: recipient.to_owned(),
+            value_sats: 20_000,
+        }],
+        2.0,
+        3,
+        None,
+    )?;
+    let raw = l1::sign(&built.psbt, &seed(), &[serialize(&funding)])?;
+    let tx = verify_consensus(&raw, &funding)?;
+    anyhow::ensure!(tx.input.len() == 1, "a deposit request spends no CTIP");
+    anyhow::ensure!(tx.output.len() == 6);
+    anyhow::ensure!(tx.output[0].script_pubkey == SLOT_9_NOP5.script());
+    anyhow::ensure!(tx.output[0].value.to_sat() == 40_000);
+    anyhow::ensure!(
+        tx.output[1].script_pubkey.to_hex_string()
+            == "6a1c326f6334694a79426d4d4c6e396d6178316365673351646a646d3167"
+    );
+    anyhow::ensure!(tx.output[2].script_pubkey == slot_10.script());
+    anyhow::ensure!(tx.output[2].value.to_sat() == 7_000);
+    anyhow::ensure!(tx.output[3].script_pubkey.to_hex_string() == "6a0c6f7468657261646472657373");
+    anyhow::ensure!(tx.output[4].value.to_sat() == 20_000);
+    anyhow::ensure!(tx.output[5].script_pubkey == account.address(true, 3)?.script_pubkey());
+    anyhow::ensure!(built.preview.outputs[5].change);
+    let outputs_sats: u64 = tx.output.iter().map(|o| o.value.to_sat()).sum();
+    anyhow::ensure!(built.preview.fee_sats == 100_000 - outputs_sats);
+    anyhow::ensure!(built.preview.fee_sats == (2 * built.preview.vsize));
+    anyhow::ensure!(tx.vsize() as u64 <= built.preview.vsize);
+    anyhow::ensure!(
+        deposit::parse(&raw)?
+            == Some(deposit::Parsed {
+                slot: 9,
+                destination: "2oc4iJyBmMLn9max1ceg3Qdjdm1g".to_owned(),
+                amount_sats: 40_000,
+            })
+    );
+
+    let twice = deposit::build_send(
+        &account,
+        &utxos(&funding),
+        &[
+            deposit::Deposit {
+                treasury: SLOT_9_NOP5,
+                destination: "one",
+                amount_sats: 1_000,
+            },
+            deposit::Deposit {
+                treasury: SLOT_9_NOP5,
+                destination: "two",
+                amount_sats: 1_000,
+            },
+        ],
+        &[],
+        1.0,
+        0,
+        None,
+    );
+    anyhow::ensure!(matches!(twice, Err(Error::DepositSlotTwice { slot: 9 })));
     Ok(())
 }
 
@@ -755,9 +849,10 @@ fn l1_lock_time_matches_node_wallet() -> anyhow::Result<()> {
     for (network, recipient, lock_time) in cases {
         let account = account(network);
         let funding = funding_tx(&account, &[30_000, 50_000]);
-        let send = l1::build_send(
+        let send = deposit::build_send(
             &account,
             &utxos(&funding),
+            &[],
             &[l1::Recipient {
                 address: recipient.to_owned(),
                 value_sats: 60_000,
@@ -766,14 +861,18 @@ fn l1_lock_time_matches_node_wallet() -> anyhow::Result<()> {
             5,
             None,
         )?;
-        let deposit = deposit::build(
+        let deposit = deposit::build_send(
             &account,
             &utxos(&funding),
-            SLOT_9_NOP5,
-            "2oc4iJyBmMLn9max1ceg3Qdjdm1g",
-            40_000,
+            &[deposit::Deposit {
+                treasury: SLOT_9_NOP5,
+                destination: "2oc4iJyBmMLn9max1ceg3Qdjdm1g",
+                amount_sats: 40_000,
+            }],
+            &[],
             1.0,
             2,
+            None,
         )?;
         for built in [send, deposit] {
             let (tx, want) = node_wallet_tx(network, &built)?;
@@ -1785,9 +1884,10 @@ fn escrow_of(created: &coinshift::CreatedSwap) -> Vec<coinshift::EscrowUtxo> {
 fn l1_payment(swap_id: &[u8], claimer: &[u8]) -> anyhow::Result<Vec<u8>> {
     let account = account(Network::Signet);
     let funding = funding_tx(&account, &[50_000]);
-    let built = l1::build_send(
+    let built = deposit::build_send(
         &account,
         &utxos(&funding),
+        &[],
         &[l1::Recipient {
             address: L1_RECIPIENT.to_owned(),
             value_sats: 20_000,
@@ -2796,9 +2896,10 @@ fn mixed_coins_of(wallet: &Account, origin: &str) -> (Transaction, Vec<l1::Utxo>
 }
 
 fn send_60k(wallet: &Account, coins: &[l1::Utxo]) -> Result<l1::Built, Error> {
-    l1::build_send(
+    deposit::build_send(
         wallet,
         coins,
+        &[],
         &[l1::Recipient {
             address: "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
             value_sats: 60_000,

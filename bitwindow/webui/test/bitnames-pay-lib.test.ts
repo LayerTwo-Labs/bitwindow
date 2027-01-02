@@ -69,7 +69,7 @@ describe('pegWaits', () => {
 
 describe('nicknameDeposit', () => {
   const output = (txid: string, valueSats: bigint) => ({ txid, valueSats, spendableL1Height: 0 });
-  const peg = (txid: string, confirmations: number) => ({ txid, confirmations, netSats: -10_100n, feeSats: 100n }) as L1Tx;
+  const peg = (txid: string, confirmations: number) => ({ txid, confirmations, netSats: -10_100n, feeSats: 100n, depositSats: 10_000n }) as L1Tx;
 
   it('has no deposit with no coins, no maturing output and no peg', () => {
     const deposit = nicknameDeposit(0n, 2000n, [], []);
