@@ -13,6 +13,7 @@ import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/config/binaries.dart';
 import 'package:sidechain_core/gen/bitnames/v1/bitnames.connect.client.dart';
 import 'package:sidechain_core/gen/bitnames/v1/bitnames.pb.dart' as pb;
+import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.pbenum.dart' as orch_pb;
 import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
@@ -22,6 +23,11 @@ import 'package:sidechain_core/models/core_transaction.dart';
 /// API to the bitnames server.
 abstract class BitnamesRPC extends SidechainRPC {
   BitnamesRPC({required super.binaryType});
+
+  /// The sync type of this node.
+  orch_pb.SidechainType get syncType => binaryType == orch_pb.BinaryType.BINARY_TYPE_BITNAMES2
+      ? orch_pb.SidechainType.SIDECHAIN_TYPE_BITNAMES2
+      : orch_pb.SidechainType.SIDECHAIN_TYPE_BITNAMES;
 
   @override
   bool get listsTransactions => false;

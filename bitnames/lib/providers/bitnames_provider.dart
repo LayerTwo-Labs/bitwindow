@@ -9,7 +9,7 @@ import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 import 'package:sidechain_core/settings/client_settings.dart';
 import 'package:sidechain_core/settings/hash_plaintext_settings.dart';
-import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch, SidechainType;
+import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch;
 import 'package:sidechain_core/utils/lock.dart';
 import 'package:thirds/blake3.dart';
 
@@ -48,7 +48,7 @@ class BitnamesProvider extends ChangeNotifier {
 
   BitnamesProvider() {
     rpc.addListener(fetch);
-    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_BITNAMES, () => unawaited(fetch()));
+    _tipWatch = SidechainTipWatch(rpc.syncType, () => unawaited(fetch()));
     fetch();
   }
 
