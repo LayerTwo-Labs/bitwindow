@@ -153,6 +153,41 @@ describe('SendPanel with a deposit among two recipients', () => {
     });
   });
 
+  it('refuses a deposit that the sidechain fee leaves as dust', async () => {
+    const calls: Calls = { previews: [], sends: [] };
+    renderSend(calls);
+    fireEvent.change(within(send()).getByLabelText('Amount'), { target: { value: '0.1' } });
+    paste('bcrt1qpay');
+    const recipient = addRecipient(solana, '0.00001');
+    fireEvent.click(within(recipient).getByRole('button', { name: 'Done' }));
+    expect(
+      within(send()).getByText('Deposit must be more than 0.00001 ECX, and not dust after that sidechain fee'),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.previews.some((p) => p.deposits.length > 0)).toBe(false);
+  });
+
+  it('sets Max on a deposit row with the fee on top', async () => {
+    const calls: Calls = { previews: [], sends: [] };
+    renderSend(calls);
+    fireEvent.change(within(send()).getByLabelText('Amount'), { target: { value: '0.1' } });
+    paste('bcrt1qpay');
+    const recipient = addRecipient(solana, '0.2');
+    await waitFor(() => {
+      fireEvent.click(within(recipient).getByRole('button', { name: 'Max' }));
+      expect((within(recipient).getByLabelText('Amount') as HTMLInputElement).value).toBe('0.799997');
+    });
+    fireEvent.click(within(recipient).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mainButton().disabled).toBe(false));
+    fireEvent.click(mainButton());
+    await waitFor(() => expect(calls.sends).toHaveLength(1));
+    expect(calls.sends[0]).toMatchObject({
+      destinations: { bcrt1qpay: 10_000_000n },
+      deposits: [{ slot: 8, amountSats: 79_999_700n }],
+      subtractFeeFromAddress: '',
+    });
+  });
+
   it('keeps the error for a bad checksum and sends nothing', async () => {
     const calls: Calls = { previews: [], sends: [] };
     renderSend(calls);

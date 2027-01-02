@@ -42,7 +42,7 @@ import {
   sendFeeTargets,
   sendTotals,
 } from '@/lib/send';
-import { type SendDeposit as SendDepositAddress, sendDeposit } from '@/lib/sidechains';
+import { depositSatsError, type SendDeposit as SendDepositAddress, sendDeposit } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
@@ -51,6 +51,9 @@ type Recipient = { id: number; address: string; amount: string; requestError: st
 
 let nextId = 1;
 const newRecipient = (): Recipient => ({ id: nextId++, address: '', amount: '', requestError: null });
+
+/** The vbytes of one more P2WPKH input. */
+const inputVBytes = 68;
 
 /** The payments and the sidechain deposits of the rows of a send. */
 function sendOutputs(rows: { address: string; sats: bigint | null; deposit: SendDepositAddress }[]) {
@@ -167,12 +170,25 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     }
     return null;
   };
-  const amountError = (r: (typeof parsed)[number]) =>
-    r.address && r.amount && (r.sats === null || r.sats <= 0n) ? 'Type an amount above 0.' : null;
+  const amountError = (r: (typeof parsed)[number]) => {
+    if (!r.address || !r.amount) {
+      return null;
+    }
+    if (r.sats === null || r.sats <= 0n) {
+      return 'Type an amount above 0.';
+    }
+    return r.deposit && 'slot' in r.deposit ? depositSatsError(r.sats, ticker.symbol) : null;
+  };
   const valid =
     filled.length > 0 &&
     filled.every(
-      (r) => r.address && addressError(r) === null && !(r.deposit && 'error' in r.deposit) && r.sats !== null && r.sats > 0n,
+      (r) =>
+        r.address &&
+        addressError(r) === null &&
+        amountError(r) === null &&
+        !(r.deposit && 'error' in r.deposit) &&
+        r.sats !== null &&
+        r.sats > 0n,
     ) &&
     rate !== null;
   const formError = (): string | null => {
@@ -286,6 +302,15 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     const others = parsed.filter((r) => r.id !== id);
     const othersSats = others.reduce((sum, r) => sum + (r.sats ?? 0n), 0n);
     setSendError(null);
+    if (row?.deposit && 'slot' in row.deposit) {
+      try {
+        const sats = await depositMax(row, others.filter((r) => r.address && r.sats), available - othersSats);
+        update(id, { amount: sats > 0n ? coinInputText(sats) : '0' });
+      } catch (err) {
+        setSendError(`Could not calculate the fee: ${errorText(err)}`);
+      }
+      return;
+    }
     let keepBack = 0n;
     if (row?.address) {
       try {
@@ -310,6 +335,34 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     }
     update(id, { amount: max > 0n ? coinInputText(max) : '0' });
     setMaxId(id);
+  };
+
+  /** The largest deposit that budgetSats pays with the fee on top. A deposit cannot pay the fee from its amount. */
+  const depositMax = async (row: (typeof parsed)[number], others: (typeof parsed)[number][], budgetSats: bigint) => {
+    const feeRate = rate ?? 1;
+    let feeSats = 0n;
+    let last: unknown;
+    for (let i = 0; i < 8 && budgetSats > feeSats; i++) {
+      const sats = budgetSats - feeSats;
+      try {
+        const probe = await wallet.previewSend({
+          ...sendOutputs([...others, { ...row, sats }]),
+          feeRateSatPerVbyte: feeRate,
+          requiredInputs,
+        });
+        if (probe.feeSats <= feeSats) {
+          return sats;
+        }
+        feeSats = probe.feeSats;
+      } catch (err) {
+        last = err;
+        feeSats += BigInt(Math.ceil(feeRate * inputVBytes));
+      }
+    }
+    if (last !== undefined) {
+      throw last;
+    }
+    return 0n;
   };
 
   const addRecipient = () => {
