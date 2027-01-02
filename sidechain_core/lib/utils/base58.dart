@@ -57,6 +57,9 @@ class Base58Check {
     }
   }
 
+  /// Encode data to Base58, with no version and no checksum
+  static String encodeRaw(List<int> data) => _base58Encode(Uint8List.fromList(data));
+
   /// Decode Base58 string to bytes
   static Uint8List _base58Decode(String input) {
     if (input.isEmpty) {

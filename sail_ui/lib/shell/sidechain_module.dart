@@ -66,6 +66,17 @@ class ChainAction {
   const ChainAction({required this.label, required this.icon, required this.chainTab});
 }
 
+/// A tool of a chain, in the Tools menu of its window.
+class ChainTool {
+  final String label;
+  final SailSVGAsset icon;
+
+  /// Classic shows it in a dialog, Modern as a page.
+  final Widget page;
+
+  const ChainTool({required this.label, required this.icon, required this.page});
+}
+
 /// Describes one sidechain app that runs on the shared shell.
 abstract class SidechainModule {
   Sidechain get chain;
@@ -146,6 +157,9 @@ abstract class SidechainModule {
   List<String> get homepageSourceFiles => const [];
 
   List<ShellTab> get tabs => const [];
+
+  /// The tools that only this chain has. They work while its node is stopped.
+  List<ChainTool> get tools => const [];
 
   /// The routes of [tabs], and of the other pages that open inside the chain shell.
   List<AutoRoute> get tabRoutes => const [];

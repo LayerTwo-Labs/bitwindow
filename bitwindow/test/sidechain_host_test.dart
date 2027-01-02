@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
 import 'package:bitnames/bitnames2_module.dart';
+import 'package:bitnames/widgets/key_tool.dart';
 import 'package:bitwindow/pages/chain_pages.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
@@ -754,6 +755,26 @@ void main() {
     });
 
     Finder navPage(ShellPage page) => find.byKey(ValueKey('chain_page_${page.name}'));
+
+    testWidgets('BitNames II has its Key Tool in the Tools menu, and Thunder has not', (tester) async {
+      await pumpWindow(tester, chain: 'bitnames2', style: SailThemeStyle.classic);
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Key Tool'));
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyTool), findsOneWidget);
+      expect(find.byType(SailDialog), findsOneWidget);
+      expect(ThunderModule().tools, isEmpty);
+    });
+
+    testWidgets('a modern BitNames II window has the Key Tool on More', (tester) async {
+      await pumpWindow(tester, chain: 'bitnames2', style: SailThemeStyle.bitwindowV2);
+      await tester.tap(navPage(ShellPage.more));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Key Tool'));
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyTool), findsOneWidget);
+    });
 
     testWidgets('a modern window has a side nav with the pages of the chain, and no big tabs', (tester) async {
       GetIt.I.get<BitAssetsRPC>().connected = true;

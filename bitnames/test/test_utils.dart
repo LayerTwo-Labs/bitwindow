@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -14,15 +17,20 @@ Future<void> _setDeviceSize() async {
 }
 
 extension TestExtension on WidgetTester {
+  /// [style] pins the theme style; null takes the default.
   Future<void> pumpSailPage(
-    Widget child,
-  ) async {
+    Widget child, {
+    SailThemeStyle? style,
+  }) async {
     await _setDeviceSize();
     await registerTestDependencies();
 
     await pumpWidget(
       SailApp(
         dense: false,
+        look: style == null
+            ? null
+            : SailAppLook(theme: SailThemeValues.light, font: SailFontValues.inter, fontScale: 1, style: style),
         builder: (context) {
           return MaterialApp(home: SailTestPage(child: child));
         },
@@ -72,4 +80,18 @@ Future<void> registerTestDependencies() async {
       () => MockBinaryProvider(),
     );
   }
+}
+
+/// The BIP39 seed of [mnemonic], with no passphrase.
+List<int> bip39Seed(String mnemonic) {
+  final hmac = Hmac(sha512, utf8.encode(mnemonic));
+  var block = hmac.convert([...utf8.encode('mnemonic'), 0, 0, 0, 1]).bytes;
+  final seed = [...block];
+  for (var i = 1; i < 2048; i++) {
+    block = hmac.convert(block).bytes;
+    for (var j = 0; j < seed.length; j++) {
+      seed[j] ^= block[j];
+    }
+  }
+  return seed;
 }

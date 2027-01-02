@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -20,6 +21,9 @@ final _FLAG_CHUNK_START = 1 << 0;
 final _FLAG_CHUNK_END = 1 << 1;
 final _FLAG_PARENT = 1 << 2;
 final _FLAG_ROOT = 1 << 3;
+final _FLAG_KEYED_HASH = 1 << 4;
+final _FLAG_DERIVE_KEY_CONTEXT = 1 << 5;
+final _FLAG_DERIVE_KEY_MATERIAL = 1 << 6;
 
 final _MAX_WORD_SIZE = 0xffffffff;
 
@@ -359,7 +363,7 @@ class _HashContext {
       final words = _compress(
         o.inputCv,
         o.blockWords,
-        outputBlockCounter,
+        outputBlockCounter++,
         o.blockLength,
         o.flags | _FLAG_ROOT
       );
@@ -381,7 +385,7 @@ class _HashContext {
 
         j += 4;
 
-        if (j >= output.length) {
+        if (i + j >= output.length) {
           break;
         }
       }
@@ -405,6 +409,30 @@ List<int> blake3(List<int> input, [outputLength = 32]) {
   _ctx.finalize(output);
 
   return output;
+}
+
+List<int> _blake3Keyed(List<int> key, int flags, List<int> input, int outputLength) {
+  final keyWords = Uint32List.fromList([
+    for (int i = 0; i < 32; i += 4) _load32(Uint8List.fromList(key.sublist(i, i + 4))),
+  ]);
+  final output = Uint8List(outputLength);
+  _HashContext._(keyWords, flags)
+    ..update(Uint8List.fromList(input))
+    ..finalize(output);
+  return output;
+}
+
+/// The keyed hash of [input], with a [key] of 32 bytes.
+List<int> blake3KeyedHash(List<int> key, List<int> input, [int outputLength = 32]) =>
+    _blake3Keyed(key, _FLAG_KEYED_HASH, input, outputLength);
+
+/// A key derived from [material], for the use that [context] names.
+List<int> blake3DeriveKey(String context, List<int> material, [int outputLength = 32]) {
+  final contextKey = Uint8List(32);
+  _HashContext._(_IV, _FLAG_DERIVE_KEY_CONTEXT)
+    ..update(Uint8List.fromList(utf8.encode(context)))
+    ..finalize(contextKey);
+  return _blake3Keyed(contextKey, _FLAG_DERIVE_KEY_MATERIAL, material, outputLength);
 }
 
 String blake3Hex(List<int> input, [outputLength = 32]) {

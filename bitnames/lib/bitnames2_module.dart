@@ -4,9 +4,11 @@ import 'package:bitnames/bitnames_module.dart';
 import 'package:bitnames/providers/address_book.dart';
 import 'package:bitnames/providers/bitnames_chain.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
+import 'package:bitnames/widgets/key_tool.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/shell.dart';
 
 /// BitNames II: the BitNames app on slot 3, run on the redesigned node.
 class Bitnames2Module extends BitnamesModule {
@@ -36,6 +38,15 @@ class Bitnames2Module extends BitnamesModule {
     getIt.registerLazySingleton<AddressBook>(AddressBook.new, dispose: (book) => book.dispose());
     getIt.registerLazySingleton<BitNamesChain>(BitNamesChain.new, dispose: (chain) => chain.dispose());
   }
+
+  @override
+  List<ChainTool> get tools => [
+    ChainTool(
+      label: 'Key Tool',
+      icon: SailSVGAsset.key,
+      page: KeyTool(slot: chain.slot),
+    ),
+  ];
 
   @override
   Map<String, String> confPorts(String network) => switch (network) {

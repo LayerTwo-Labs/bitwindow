@@ -780,6 +780,7 @@ List<SailMenuEntity> chainMenuItems(
         model.editHomepage();
       }),
     if (model.module.hasConfEditor) item('Edit Configuration', model.editConf),
+    for (final tool in model.module.tools) item(tool.label, () => unawaited(showChainTool(context, tool))),
     item('View Logs', model.viewLogs),
     item('Debug Window', () => unawaited(model.openDebugWindow(context))),
     item('Node Settings', () => unawaited(model.openNodeSettings(context))),

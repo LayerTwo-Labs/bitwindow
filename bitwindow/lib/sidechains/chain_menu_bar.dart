@@ -87,6 +87,7 @@ List<PlatformMenuItem> chainMenus({
       menus: [
         group([
           item('Hash Calculator', () => unawaited(showHashCalculator(context))),
+          for (final tool in module.tools) item(tool.label, () => unawaited(showChainTool(context, tool))),
           item('Block Explorer', whenRunning(() => open(index.explorer))),
           item('View Logs', model.viewLogs),
         ]),
@@ -192,18 +193,23 @@ class _ChainMenuBarState extends State<ChainMenuBar> {
 }
 
 /// Shows the hash calculator.
-Future<void> showHashCalculator(BuildContext context) => context.sailTheme.isClassic
+Future<void> showHashCalculator(BuildContext context) => _showTool(context, 'Hash Calculator', const HashCalculator());
+
+/// Shows a tool that only one chain has.
+Future<void> showChainTool(BuildContext context, ChainTool tool) => _showTool(context, tool.label, tool.page);
+
+Future<void> _showTool(BuildContext context, String title, Widget page) => context.sailTheme.isClassic
     ? showThemedDialog(
         context: context,
-        builder: (context) => const SailDialog(
-          title: 'Hash Calculator',
+        builder: (context) => SailDialog(
+          title: title,
           maxWidth: 900,
           maxHeight: 720,
           withCloseButton: true,
-          child: HashCalculator(),
+          child: page,
         ),
       )
-    : pushModernTool(context, const HashCalculator());
+    : pushModernTool(context, page);
 
 /// Shows the name, version and source of [chain].
 Future<void> showChainAbout(BuildContext context, Sidechain chain) => !context.sailTheme.isClassic
