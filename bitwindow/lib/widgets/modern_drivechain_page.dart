@@ -1,3 +1,4 @@
+import 'package:bitwindow/models/account_activity.dart';
 import 'package:bitwindow/models/modern_activity.dart';
 import 'package:bitwindow/models/move_model.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
@@ -195,7 +196,7 @@ class _OnTheWay extends StatelessWidget {
         final slot = drivechainFilter.value;
         final moves = [
           for (final move in followReturns(accounts.history))
-            if (move.pending && !move.dropped && (slot == null || move.slot == slot)) move,
+            if (move.pending && !move.dropped && !isWaitingDeposit(move) && (slot == null || move.slot == slot)) move,
         ];
         final error = accounts.readError;
         if (moves.isEmpty && error == null) {
@@ -245,34 +246,42 @@ class _EventsState extends State<_Events> {
   @override
   Widget build(BuildContext context) => ViewModelBuilder<DrivechainActivityViewModel>.reactive(
     viewModelBuilder: () => DrivechainActivityViewModel(),
-    builder: (context, model, _) => ValueListenableBuilder(
-      valueListenable: drivechainFilter,
-      builder: (context, slot, _) => ModernCard(
-        key: const ValueKey('drivechain_events'),
-        title: 'Drivechain Activity',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 4),
-            ModernPillTabs(
-              labels: [for (final tab in DrivechainActivityTab.values) tab.label],
-              selected: _tab.index,
-              onChanged: (i) => setState(() => _tab = DrivechainActivityTab.values[i]),
-            ),
-            const SizedBox(height: 8),
-            DrivechainEventList(
-              model: model,
-              events: [
-                for (final event in drivechainEventsOf(model.events, _tab))
-                  if (slot == null || event.slot == slot) event,
-              ],
-              showChain: slot == null,
-            ),
-          ],
-        ),
-      ),
+    builder: (context, model, _) => ListenableBuilder(
+      listenable: Listenable.merge([drivechainFilter, GetIt.I.get<AccountsProvider>()]),
+      builder: (context, _) => _card(model, drivechainFilter.value),
     ),
   );
+
+  Widget _card(DrivechainActivityViewModel model, int? slot) {
+    final moves = walletMoves();
+    final waiting = drivechainTabShowsDeposits(_tab) ? waitingDeposits(moves, slot) : const <ActivityItem>[];
+    return ModernCard(
+      key: const ValueKey('drivechain_events'),
+      title: 'Drivechain Activity',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 4),
+          ModernPillTabs(
+            labels: [for (final tab in DrivechainActivityTab.values) tab.label],
+            selected: _tab.index,
+            onChanged: (i) => setState(() => _tab = DrivechainActivityTab.values[i]),
+          ),
+          const SizedBox(height: 8),
+          DrivechainEventList(
+            model: model,
+            waiting: waiting,
+            events: [
+              for (final event in eventsBesides(drivechainEventsOf(model.events, _tab), waiting))
+                if (slot == null || event.slot == slot) event,
+            ],
+            showChain: slot == null,
+            own: OwnDrivechain(moves),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The tools for work between the chains.
@@ -280,10 +289,8 @@ class DrivechainTools extends StatelessWidget {
   const DrivechainTools({super.key});
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: GetIt.I.get<SidechainProvider>(),
-    builder: (context, _) => _tools(context),
-  );
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: GetIt.I.get<SidechainProvider>(), builder: (context, _) => _tools(context));
 
   Widget _tools(BuildContext context) {
     final servesFast = moveChains().any(MoveModel.servesFast);
@@ -311,9 +318,7 @@ class DrivechainTools extends StatelessWidget {
                     context,
                     fast: true,
                     chain:
-                        moveChains().firstWhereOrNull(
-                          (chain) => chain.slot == slot() && MoveModel.servesFast(chain),
-                        ) ??
+                        moveChains().firstWhereOrNull((chain) => chain.slot == slot() && MoveModel.servesFast(chain)) ??
                         moveChains().firstWhereOrNull(MoveModel.servesFast),
                   )
                 : null,
@@ -326,16 +331,8 @@ class DrivechainTools extends StatelessWidget {
           ),
           tool('Withdrawal Explorer', SailSVGAsset.search, () => showBundles(context, slot: slot())),
           tool('M4 Explorer', SailSVGAsset.refreshCw, () => openWithdrawalAdmin(slot())),
-          tool(
-            'Sidechain Activation',
-            SailSVGAsset.badgeCheck,
-            openSidechainActivation,
-          ),
-          tool(
-            'Sidechain Withdrawal Admin',
-            SailSVGAsset.shield,
-            () => openWithdrawalAdmin(slot()),
-          ),
+          tool('Sidechain Activation', SailSVGAsset.badgeCheck, openSidechainActivation),
+          tool('Sidechain Withdrawal Admin', SailSVGAsset.shield, () => openWithdrawalAdmin(slot())),
           tool('All Sidechains', SailSVGAsset.boxes, () => showSidechainList(context, slot: slot())),
         ],
       ),

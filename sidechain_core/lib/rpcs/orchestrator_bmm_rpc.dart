@@ -44,7 +44,9 @@ class OrchestratorBmmRPC {
   }
 
   Future<void> clearHistory(BinaryType sidechain) async {
-    await _unaryClient.clearHistory(bmmpb.ClearHistoryRequest(sidechain: sidechain));
+    await _unaryClient.clearHistory(
+      bmmpb.ClearHistoryRequest(sidechain: sidechain),
+    );
   }
 
   /// The round being bid on plus recent finished rounds. Every frame carries
@@ -59,9 +61,32 @@ class OrchestratorBmmRPC {
     required String prevMainHash,
   }) async {
     final resp = await _unaryClient.getRoundBids(
-      bmmpb.GetRoundBidsRequest(sidechain: sidechain, prevMainHash: prevMainHash),
+      bmmpb.GetRoundBidsRequest(
+        sidechain: sidechain,
+        prevMainHash: prevMainHash,
+      ),
     );
     return resp.round;
+  }
+
+  /// The bids for the chain of [sidechain] that build on [prevMainHash], the highest first. An empty hash reads
+  /// the bids for the next block.
+  Future<List<bmmpb.Bid>> listBids({
+    required BinaryType sidechain,
+    String prevMainHash = '',
+  }) async {
+    final resp = await _unaryClient.listBids(
+      bmmpb.ListBidsRequest(sidechain: sidechain, prevMainHash: prevMainHash),
+    );
+    return resp.bids;
+  }
+
+  /// The bids that the mainchain block [blockHash] holds.
+  Future<List<bmmpb.BlockBid>> listBlockBids(String blockHash) async {
+    final resp = await _unaryClient.listBlockBids(
+      bmmpb.ListBlockBidsRequest(blockHash: blockHash),
+    );
+    return resp.bids;
   }
 
   /// One bid, outside the automated loop.

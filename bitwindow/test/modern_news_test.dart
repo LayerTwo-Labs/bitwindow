@@ -267,21 +267,46 @@ void main() {
       await show(tester);
       expect(find.text('All Stories'), findsOneWidget);
       expect(find.text('Last 7 Days'), findsOneWidget);
-      expect(find.text('US Weekly · 1 h ago'), findsOneWidget);
-      expect(find.text('Japan Weekly · Ask · 3 h ago'), findsOneWidget);
+      expect(find.text('US Weekly · 1 h ago · ${formatSatoshis(2100)}'), findsOneWidget);
+      expect(find.text('Japan Weekly · Ask · 3 h ago · ${formatSatoshis(900)}'), findsOneWidget);
       expect(find.text('US Weekly · Pending'), findsOneWidget);
+      expect(
+        find.text('Slot 13 reaches 9 000 votes\nThe proposal needs 13 150 votes to activate.'),
+        findsOneWidget,
+      );
 
       await tapModern(tester, find.byKey(const ValueKey('pill_Japan Weekly')));
       expect(find.text('Which wallet do you use?'), findsOneWidget);
-      expect(find.text('Slot 13 reaches 9 000 votes'), findsNothing);
-      expect(find.text('Ask · 3 h ago'), findsOneWidget);
+      expect(find.textContaining('Slot 13 reaches 9 000 votes'), findsNothing);
+      expect(find.text('Japan Weekly · Ask · 3 h ago · ${formatSatoshis(900)}'), findsOneWidget);
+    });
+
+    testWidgets('a row starts with the topic letter, which a pending story fills', (tester) async {
+      await show(tester);
+      Finder letter(String story) => find.descendant(
+        of: find.byKey(ValueKey('story_${story * 64}:0')),
+        matching: find.text('U'),
+      );
+      expect(letter('a'), findsOneWidget);
+      expect(
+        tester.widget<ModernText>(find.ancestor(of: letter('c'), matching: find.byType(ModernText))).color,
+        SailColorScheme.white,
+      );
+      expect(
+        tester.widget<ModernText>(find.ancestor(of: letter('a'), matching: find.byType(ModernText))).color,
+        isNull,
+      );
+      expect(
+        find.descendant(of: find.byKey(ValueKey('story_${'a' * 64}:0')), matching: find.byType(SailSVG)),
+        findsNothing,
+      );
     });
 
     testWidgets('the search finds a word of the text', (tester) async {
       await show(tester);
       await tapModern(tester, find.byKey(const ValueKey('tool_search')));
       await type(tester, 'tool_query', '13 150');
-      expect(find.text('Slot 13 reaches 9 000 votes'), findsOneWidget);
+      expect(find.textContaining('Slot 13 reaches 9 000 votes'), findsOneWidget);
       expect(find.text('Which wallet do you use?'), findsNothing);
 
       await type(tester, 'tool_query', 'nothing');
@@ -324,24 +349,22 @@ void main() {
   });
 
   group('a story', () {
-    testWidgets('it posts a comment and a reply, and the story turns grey', (tester) async {
-      api.comments = [Comment(itemId: 'c1', parentId: 'itema', body: 'Same here.', feeSats: Int64(300))];
+    testWidgets('it posts a comment and a reply at the fee of the story, and the story turns grey', (tester) async {
+      api.comments = [
+        Comment(itemId: 'c1', parentId: 'itema', body: 'Same here.', feeSats: Int64(300), author: 'ab' * 32),
+      ];
       await show(tester);
-      await tapModern(tester, find.text('Slot 13 reaches 9 000 votes'));
+      await tapModern(tester, find.textContaining('Slot 13 reaches 9 000 votes'));
       expect(find.text('Comments (1)'), findsOneWidget);
-      expect(buttonOf(tester, 'Comment').onPressed, isNull);
+      expect(find.text('Fee ${formatSatoshis(2100)}'), findsOneWidget);
+      expect(find.text(shortId('ab' * 32)), findsOneWidget);
+      expect(find.byKey(const ValueKey('news_fee')), findsNothing);
+      final send = find.byKey(const ValueKey('story_send'));
+      expect(tester.widget<SailTappable>(send).onTap, isNull);
 
       await type(tester, 'story_comment', 'Show the hash.');
-      await type(tester, 'news_fee', '2099');
-      expect(find.text('The fee must be ${formatSatoshis(2100)} or more.'), findsOneWidget);
-      expect(buttonOf(tester, 'Comment').onPressed, isNull);
-      await type(tester, 'news_fee', '3000');
-      expect(
-        find.descendant(of: find.byKey(const ValueKey('news_fee')), matching: find.text(activeTicker.subunit)),
-        findsOneWidget,
-      );
-      await tapModern(tester, button('Comment'));
-      expect(api.posted.single, (parent: 'itema', body: 'Show the hash.', fee: 3000, root: null));
+      await tapModern(tester, send);
+      expect(api.posted.single, (parent: 'itema', body: 'Show the hash.', fee: 2100, root: null));
       expect(find.text('Pending'), findsOneWidget);
 
       await tapModern(tester, find.text('Reply'));
@@ -350,51 +373,106 @@ void main() {
       expect(find.textContaining('Reply to the comment'), findsNothing);
       await tapModern(tester, find.text('Reply'));
       await type(tester, 'story_comment', 'Agreed.');
-      await tapModern(tester, button('Comment'));
-      expect(api.posted.last, (parent: 'c1', body: 'Agreed.', fee: 3000, root: 'itema'));
+      await tapModern(tester, send);
+      expect(api.posted.last, (parent: 'c1', body: 'Agreed.', fee: 2100, root: 'itema'));
 
       expect((await GetIt.I.get<ClientSettings>().getValue(ReadStoriesSetting())).value, ['${'a' * 64}:0']);
       final title = tester.widget<ModernText>(
         find.descendant(
           of: find.byKey(ValueKey('story_${'a' * 64}:0')),
-          matching: find.widgetWithText(ModernText, 'Slot 13 reaches 9 000 votes'),
+          matching: find.widgetWithText(
+            ModernText,
+            'Slot 13 reaches 9 000 votes\nThe proposal needs 13 150 votes to activate.',
+          ),
         ),
       );
       expect(title.color, isNotNull);
     });
 
-    testWidgets('a failed comment keeps the text and shows the reason', (tester) async {
-      api.failure = 'could not comment on news: the node does not answer';
+    testWidgets('a comment pays the fee that a later read of the story gives', (tester) async {
+      api.news = [_story('a', 'Slot 13', fee: 0)];
+      await tester.runAsync(news.fetch);
       await show(tester, story: 'itema');
+      api.news = [_story('a', 'Slot 13', fee: 2100)];
+      await tester.runAsync(news.fetch);
+      await settleModern(tester);
       await type(tester, 'story_comment', 'Show the hash.');
-      await tapModern(tester, button('Comment'));
-      expect(find.text('Could not comment on news: the node does not answer'), findsOneWidget);
-      expect(find.text('Show the hash.'), findsOneWidget);
-
-      await type(tester, 'news_fee', '1');
-      expect(find.text('The fee must be ${formatSatoshis(2100)} or more.'), findsOneWidget);
-      expect(find.text('Could not comment on news: the node does not answer'), findsNothing);
+      await tapModern(tester, find.byKey(const ValueKey('story_send')));
+      expect(api.posted.single.fee, 2100);
     });
 
-    testWidgets('a reaction adds its fee to the total of the emoji', (tester) async {
+    testWidgets('the action pill fits a phone at large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       api.news = [
         _story(
           'a',
           'Slot 13',
-          reactions: [Reaction(emoji: '👎', feeSats: Int64(617))],
+          url: 'https://example.com',
+          reactions: [Reaction(emoji: '👍', feeSats: Int64(100000))],
+        ),
+      ];
+      await tester.runAsync(news.fetch);
+      await show(tester, story: 'itema', size: const Size(390, 844), phone: true);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Open Link'), findsOneWidget);
+    });
+
+    testWidgets('the story reads as an article, with its headline over its body', (tester) async {
+      api.news = [_story('a', 'Slot 13 got 9 000 votes. The proposal needs more.', content: 'It needs 13 150.')];
+      await tester.runAsync(news.fetch);
+      await show(tester, story: 'itema');
+      expect(find.text('Slot 13 got 9 000 votes.'), findsOneWidget);
+      expect(find.text('The proposal needs more.\nIt needs 13 150.'), findsOneWidget);
+      expect(find.text('U'), findsWidgets);
+      expect(find.text('US Weekly'), findsWidgets);
+
+      await tapModern(tester, find.byKey(const ValueKey('story_transaction')));
+      expect(opened.single, contains('a' * 64));
+    });
+
+    testWidgets('a long comment shows the reason, and a failed comment keeps the text', (tester) async {
+      api.failure = 'could not comment on news: the node does not answer';
+      await show(tester, story: 'itema');
+      await type(tester, 'story_comment', 'Show the hash.');
+      await tapModern(tester, find.byKey(const ValueKey('story_send')));
+      expect(find.text('Could not comment on news: the node does not answer'), findsOneWidget);
+      expect(find.text('Show the hash.'), findsOneWidget);
+
+      await type(tester, 'story_comment', 'x' * 201);
+      expect(find.text('The comment is longer than the story.'), findsOneWidget);
+      expect(find.text('Could not comment on news: the node does not answer'), findsNothing);
+    });
+
+    testWidgets('the action pill reacts with the fee alone as the total', (tester) async {
+      api.news = [
+        _story(
+          'a',
+          'Slot 13',
+          reactions: [
+            Reaction(emoji: '👍', feeSats: Int64(100)),
+            Reaction(emoji: '👎', feeSats: Int64(617)),
+          ],
         ),
       ];
       api.comments = [Comment(itemId: 'c1', parentId: 'itema', body: 'Same here.', feeSats: Int64(300))];
       await tester.runAsync(news.fetch);
       await show(tester, story: 'itema');
-      await tapModern(tester, find.textContaining('👎'));
-      expect(find.text('👎 ${formatSatoshis(617)} → ${formatSatoshis(617 + 3549)}'), findsOneWidget);
+      expect(find.text('👎 ${formatSatoshis(717)}'), findsOneWidget);
+      await tapModern(tester, find.byKey(const ValueKey('story_react')));
+      expect(find.text(formatSatoshis(3549)), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('news_fee')), matching: find.text(activeTicker.subunit)),
+        findsOneWidget,
+      );
       await type(tester, 'news_fee', '0');
       await tapModern(tester, button('Send'));
       expect(find.text('The fee must be more than zero.'), findsOneWidget);
       await type(tester, 'news_fee', '8000');
+      expect(find.text(formatSatoshis(8000)), findsOneWidget);
       await tapModern(tester, button('Send'));
-      expect(api.reacted.single, (parent: 'itema', emoji: '👎', fee: 8000));
+      expect(api.reacted.single, (parent: 'itema', emoji: '👍', fee: 8000));
+      expect(find.text('Comments (1)'), findsOneWidget);
 
       await tapModern(tester, find.text('React'));
       await tapModern(tester, find.byKey(const ValueKey('pill_🔥')));
@@ -402,20 +480,29 @@ void main() {
       expect(api.reacted.last, (parent: 'c1', emoji: '🔥', fee: 3549));
     });
 
+    testWidgets('a phone opens React as a sheet over the story, and Close returns to it', (tester) async {
+      await show(tester, story: 'itema', size: const Size(390, 844), phone: true);
+      await tapModern(tester, find.byKey(const ValueKey('story_react')));
+      expect(find.byType(ModernSheet), findsOneWidget);
+      expect(find.text('Story'), findsOneWidget);
+      await tapModern(tester, find.byKey(const ValueKey('modern_panel_close')).last);
+      expect(find.byType(ModernSheet), findsNothing);
+      expect(find.text('Story'), findsOneWidget);
+    });
+
     testWidgets('its link opens after the warning', (tester) async {
       const url = 'https://google.com.login.evil.ru/doc';
       api.news = [_story('a', 'A link', url: url, content: url)];
       await tester.runAsync(news.fetch);
       await show(tester, story: 'itema');
-      expect(find.text(url), findsOneWidget);
 
-      await tapModern(tester, button('Open Link'));
+      await tapModern(tester, find.text('Open Link'));
       expect(find.text('Open Link?'), findsOneWidget);
       expect(find.text('You clicked a link from a random crypto user.'), findsOneWidget);
       await tapModern(tester, button('Cancel'));
       expect(opened, isEmpty);
 
-      await tapModern(tester, button('Open Link'));
+      await tapModern(tester, find.text('Open Link'));
       await tapModern(tester, button('Open Link').hitTestable());
       expect(opened, [url]);
     });
@@ -424,12 +511,12 @@ void main() {
       await show(tester);
       await tapModern(tester, find.text('Thunder raises its block limit'));
       expect(find.text('Comments open when the story is in a block.'), findsOneWidget);
-      expect(button('Comment'), findsNothing);
+      expect(find.byKey(const ValueKey('story_comment')), findsNothing);
 
       api.news = [_story('c', 'Thunder raises its block limit', fee: 420)];
       await tester.runAsync(news.fetch);
       await settleModern(tester);
-      expect(button('Comment'), findsOneWidget);
+      expect(find.byKey(const ValueKey('story_comment')), findsOneWidget);
     });
 
     testWidgets('a story that is not in the list says so', (tester) async {
@@ -688,7 +775,7 @@ void main() {
         await show(tester, size: look.size, phone: look.phone, dark: look.dark);
         await modernShot('news-$name');
         expect(tester.takeException(), isNull);
-        await tapModern(tester, find.text('Slot 13 reaches 9 000 votes'));
+        await tapModern(tester, find.textContaining('Slot 13 reaches 9 000 votes'));
         await modernShot('news-$name-story');
         expect(tester.takeException(), isNull);
       });
@@ -719,7 +806,7 @@ void main() {
     testWidgets('react', (tester) async {
       await tester.runAsync(news.fetch);
       await show(tester, story: 'itema');
-      await tapModern(tester, find.text('Add a Reaction'));
+      await tapModern(tester, find.byKey(const ValueKey('story_react')));
       await modernShot('news-react');
     });
   });

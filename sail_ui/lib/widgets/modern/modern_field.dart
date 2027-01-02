@@ -41,19 +41,29 @@ class _FieldBox extends StatelessWidget {
   final bool onCard;
   final CrossAxisAlignment align;
   final Widget? trailing;
+
+  /// A low box with round ends.
+  final bool round;
   final Widget child;
 
-  const _FieldBox({this.onCard = true, this.align = CrossAxisAlignment.center, this.trailing, required this.child});
+  const _FieldBox({
+    this.onCard = true,
+    this.align = CrossAxisAlignment.center,
+    this.trailing,
+    this.round = false,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
+    final vertical = round ? 11.0 : 14.0;
     return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: EdgeInsets.fromLTRB(16, 14, trailing == null ? 16 : 10, 14),
+      constraints: BoxConstraints(minHeight: round ? 44 : 52),
+      padding: EdgeInsets.fromLTRB(16, vertical, trailing == null ? 16 : 10, vertical),
       decoration: BoxDecoration(
         color: onCard ? colors.background : colors.backgroundSecondary,
-        borderRadius: BorderRadius.circular(_fieldRadius),
+        borderRadius: BorderRadius.circular(round ? 24 : _fieldRadius),
       ),
       child: Row(
         crossAxisAlignment: align,
@@ -86,6 +96,9 @@ class ModernField extends StatelessWidget {
 
   /// The field stands on a card. False is for a field on the page.
   final bool onCard;
+
+  /// A low box with round ends, for a message field beside a send button.
+  final bool round;
   final String? detail;
   final String? error;
 
@@ -109,6 +122,7 @@ class ModernField extends StatelessWidget {
     this.mono = false,
     this.lines = 1,
     this.onCard = true,
+    this.round = false,
     this.detail,
     this.error,
     this.trailing,
@@ -137,6 +151,7 @@ class ModernField extends StatelessWidget {
           onCard: onCard,
           align: lines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           trailing: trailing,
+          round: round,
           child: TextField(
             controller: controller,
             focusNode: focusNode,

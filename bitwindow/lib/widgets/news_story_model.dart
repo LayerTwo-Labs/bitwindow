@@ -226,6 +226,9 @@ class ReactionViewModel extends BaseViewModel {
 
   int get _total => target.reactions.firstWhereOrNull((r) => r.emoji == emoji)?.feeSats.toInt() ?? 0;
 
+  /// The fee of this reaction.
+  String get feeTotal => formatSatoshis(ThousandSpacerInputFormatter.parse(fee.text) ?? 0);
+
   /// The total of the emoji before and after this reaction.
   String get totals =>
       '$emoji ${formatSatoshis(_total)} → '

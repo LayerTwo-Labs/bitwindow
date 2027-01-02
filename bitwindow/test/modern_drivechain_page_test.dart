@@ -610,13 +610,79 @@ void main() {
 
     expect(find.text('Withdrawal from Thunder'), findsOneWidget);
     expect(find.text('1 506 of 6 048 votes'), findsNWidgets(2));
-    expect(find.text('Deposit to BitNames'), findsOneWidget);
+    expect(find.text('Deposit to BitNames'), findsNothing);
     expect(find.byType(DrivechainEventRow), findsNWidgets(5));
 
     await tap(tester, key('pill_Withdrawals'));
     expect(find.byType(DrivechainEventRow), findsNWidgets(2));
     await tap(tester, key('pill_Proposals'));
     expect(find.byType(DrivechainEventRow), findsOneWidget);
+  });
+
+  testWidgets('a waiting deposit of the wallet leads the events of Overview and Deposits', (tester) async {
+    await pumpPage(tester);
+    Finder inEvents(Finder finder) => find.descendant(of: key('drivechain_events'), matching: finder);
+
+    expect(inEvents(find.byType(MempoolDepositRow)), findsOneWidget);
+    expect(inEvents(find.text('BitNames · Pending')), findsOneWidget);
+    expect(inEvents(find.text('2 confirmations')), findsOneWidget);
+    expect(
+      tester.getTopLeft(inEvents(find.byType(MempoolDepositRow))).dy,
+      lessThan(tester.getTopLeft(inEvents(find.byType(DrivechainEventRow)).first).dy),
+    );
+
+    await tap(tester, key('pill_Deposits'));
+    expect(inEvents(find.byType(MempoolDepositRow)), findsOneWidget);
+    await tap(tester, key('pill_Withdrawals'));
+    expect(inEvents(find.byType(MempoolDepositRow)), findsNothing);
+  });
+
+  test('a dropped deposit does not wait', () {
+    final dropped = ActivityItem(
+      id: 'd:2',
+      kind: ActivityKind.deposit,
+      txid: 'e3' * 32,
+      account: bitcoinAccountKey,
+      accountName: 'eCash',
+      amountSats: 1000,
+      time: null,
+      pending: true,
+      status: 'Dropped',
+      tone: SailStatusTone.error,
+      slot: 2,
+      dropped: true,
+    );
+    expect(waitingDeposits([dropped, _deposit], null), [_deposit]);
+  });
+
+  testWidgets('the Home section shows a waiting deposit first, in its three rows', (tester) async {
+    await pumpModern(
+      tester,
+      const SingleChildScrollView(child: DrivechainActivitySection(onSeeAll: null)),
+      size: const Size(1256, 900),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(MempoolDepositRow), findsOneWidget);
+    expect(find.byType(DrivechainEventRow), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.byType(MempoolDepositRow)).dy,
+      lessThan(tester.getTopLeft(find.byType(DrivechainEventRow).first).dy),
+    );
+  });
+
+  testWidgets('the events of the wallet carry a check mark', (tester) async {
+    final activity = (GetIt.I.get<BitwindowRPC>().drivechain as MockDrivechainAPI).activity;
+    activity.events.first.kind = DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED;
+    activity.events.first.m6id = _hash('a1');
+    await pumpPage(tester);
+    await tap(tester, key('pill_Withdrawals'));
+    Finder mark(String title) => find.descendant(
+      of: find.ancestor(of: find.text(title), matching: find.byType(DrivechainEventRow)),
+      matching: key('modern_icon_mark'),
+    );
+    expect(mark('Withdrawal Proposed'), findsOneWidget);
+    expect(mark('Withdrawal Vote'), findsNothing);
+    expect(find.bySemanticsLabel('Yours'), findsOneWidget);
   });
 
   testWidgets('the filter shows one chain, and its cross shows every chain again', (tester) async {
@@ -1275,7 +1341,6 @@ void main() {
     await pumpPage(tester, size: const Size(390, 844), phone: true);
     Finder inYours(String text) => find.descendant(of: key('drivechain_yours'), matching: find.textContaining(text));
     expect(inYours('Thunder · '), findsOneWidget);
-    expect(inYours('BitNames · '), findsOneWidget);
     expect(inYours('Withdrawal from'), findsNothing);
     drivechainFilter.value = 9;
     await tester.pumpAndSettle();

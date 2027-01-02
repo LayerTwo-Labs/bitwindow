@@ -14,6 +14,7 @@ import 'package:bitwindow/soft_forks/soft_forks.dart';
 import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:bitwindow/widgets/mempool_widget.dart';
 import 'package:bitwindow/widgets/modern_activity.dart';
+import 'package:bitwindow/widgets/modern_bmm_bid.dart';
 import 'package:bitwindow/widgets/modern_checks.dart';
 import 'package:bitwindow/widgets/modern_drivechain.dart';
 import 'package:bitwindow/widgets/modern_home_hero.dart';
@@ -193,7 +194,7 @@ class HomeStatCards extends StatelessWidget {
               onTap: () => ModernColumns.show(
                 context,
                 id: 'mempool',
-                (context, close) => MempoolPanel(close: close),
+                (context, close) => ModernPanelStack(home: (_) => MempoolPanel(close: close)),
               ),
             ),
             ModernStatCard(
@@ -301,22 +302,7 @@ class MempoolPanel extends StatelessWidget {
                     '${estimate.feeRate.toStringAsFixed(1)} ${activeTicker.feeRate}',
                   ),
               ],
-              const ModernGroupTitle('Latest Transactions'),
-              if (model.recentError case final error?) ModernCardError(error),
-              if (model.recentTransactions.isEmpty && model.recentError == null)
-                const ModernEmpty('No transactions yet'),
-              for (final tx in model.recentTransactions)
-                ModernRow(
-                  icon: SailSVGAsset.arrowRightLeft,
-                  accent: tx.confirmedInBlock == 0,
-                  title: shortHash(tx.txid),
-                  subtitle: eventTime(tx.time.toDateTime()),
-                  trailing: ModernAmount(
-                    feeText(tx),
-                    tx.confirmedInBlock == 0 ? 'Waits' : 'Block ${formatWithThousandSpacers(tx.confirmedInBlock)}',
-                  ),
-                  onTap: () async => showRecentTransaction(context, tx),
-                ),
+              LatestTransactions(transactions: model.recentTransactions, error: model.recentError),
             ],
           );
         },

@@ -254,6 +254,9 @@ class ModernRow extends StatelessWidget {
   /// False keeps a row with no [onTap] at full strength.
   final bool dim;
 
+  /// Puts the leading and the chevron at the top, for a title of many lines.
+  final bool alignTop;
+
   const ModernRow({
     super.key,
     this.icon,
@@ -269,6 +272,7 @@ class ModernRow extends StatelessWidget {
     this.trailing,
     required this.onTap,
     this.dim = true,
+    this.alignTop = false,
   });
 
   @override
@@ -312,6 +316,7 @@ class ModernRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
+              crossAxisAlignment: alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 if (leading case final leading?) ...[leading, const SizedBox(width: 12)],
                 Expanded(
@@ -451,10 +456,7 @@ class _RenderValueLine extends RenderBox
     final height = max(_text.size.height, _value.size.height);
     double top(Size child) => _alignEnd ? height - child.height : (height - child.height) / 2;
     (_text.parentData! as MultiChildLayoutParentData).offset = Offset(0, top(_text.size));
-    (_value.parentData! as MultiChildLayoutParentData).offset = Offset(
-      width - _value.size.width,
-      top(_value.size),
-    );
+    (_value.parentData! as MultiChildLayoutParentData).offset = Offset(width - _value.size.width, top(_value.size));
     size = constraints.constrain(Size(width, height));
   }
 
@@ -1108,12 +1110,22 @@ class ModernIconCircle extends StatelessWidget {
   final bool accent;
   final double size;
 
-  const ModernIconCircle({super.key, required this.icon, this.color, this.accent = false, this.size = 44});
+  /// Puts a check badge on the bottom right, for a row of the wallet.
+  final bool marked;
+
+  const ModernIconCircle({
+    super.key,
+    required this.icon,
+    this.color,
+    this.accent = false,
+    this.size = 44,
+    this.marked = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
-    return Container(
+    final circle = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -1124,6 +1136,35 @@ class ModernIconCircle extends StatelessWidget {
         height: size * 0.41,
         color: accent ? SailColorScheme.white : iconTint(context, color) ?? colors.text,
       ),
+    );
+    if (!marked) {
+      return circle;
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        circle,
+        Positioned(
+          left: size - 16,
+          top: size - 16,
+          child: Semantics(
+            label: 'Yours',
+            image: true,
+            child: Container(
+              key: const ValueKey('modern_icon_mark'),
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: iconTint(context, chainColor(BinaryType.BINARY_TYPE_THUNDER)),
+                border: Border.all(color: colors.backgroundSecondary, width: 2),
+              ),
+              child: SailSVG.fromAsset(SailSVGAsset.check, width: 10, height: 10, color: SailColorScheme.white),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
