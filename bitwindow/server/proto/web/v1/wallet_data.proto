@@ -39,6 +39,8 @@ message WalletView {
   // Payment accounts that the seed restore found on chain. The origin of each
   // one is its account URN. No site can get them.
   repeated ConnectSite recovered_sites = 12;
+  // Solana address at m/44'/501'/0'/0', 32 bytes, made while the seed was open.
+  bytes solana_address = 13;
 }
 
 // Encrypted with the seed key into Wallet.seed_ciphertext.

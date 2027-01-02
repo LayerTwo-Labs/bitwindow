@@ -461,6 +461,16 @@ export interface TruthcoinVotecoinTransfer {
   amount: bigint;
 }
 
+/** 32-byte Solana address of a wallet seed at m/44'/501'/0'/0'. */
+export function solanaAddress(walletSeed: Uint8Array): Uint8Array {
+  return wasm.solanaAddress(walletSeed);
+}
+
+/** Base58 text of a 32-byte Solana address. */
+export function solanaAddressText(address: Uint8Array): string {
+  return wasm.solanaAddressText(address);
+}
+
 /** 20-byte Truthcoin addresses of key indexes `start..start + count`. Key index 0 is the voter address. */
 export function truthcoinAddresses(walletSeed: Uint8Array, start: number, count: number): Uint8Array[] {
   return wasm.truthcoinAddresses(walletSeed, start, count);

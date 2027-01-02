@@ -46,6 +46,7 @@ import {
   loadWalletCore,
   mnemonicGenerate,
   mnemonicValidate,
+  solanaAddress,
   truthcoinAddresses,
   type WalletNetwork,
   walletViewFromSeed,
@@ -99,6 +100,8 @@ export interface SeedSource {
   addTruthcoinAddresses(walletId: string): Promise<VaultWallet>;
   /** Asks the passkey and adds the Coinshift addresses to the view of a wallet. */
   addCoinshiftAddresses(walletId: string): Promise<VaultWallet>;
+  /** Asks the passkey and adds the Solana address to the view of a wallet made before it. */
+  addSolanaAddress(walletId: string): Promise<VaultWallet>;
   /** Asks the passkey and adds the BitNames addresses and message decrypt keys to the view of a wallet. */
   addBitnamesAddresses(walletId: string): Promise<VaultWallet>;
   /**
@@ -602,6 +605,17 @@ class PasskeyVault implements Vault, SeedSource {
     return this.addViewAddresses(walletId, 'coinshiftAddresses', (seed) => coinshiftAddresses(seed, 0, coinshiftAddressCount));
   }
 
+  async addSolanaAddress(walletId: string): Promise<VaultWallet> {
+    const view = this.wallet(walletId).view;
+    if (view.solanaAddress.length > 0) {
+      return this.wallet(walletId);
+    }
+    await loadWalletCore();
+    const { value, token } = await this.withSeedStepUp(walletId, solanaAddress);
+    view.solanaAddress = value;
+    return this.putView(walletId, view, token);
+  }
+
   async addBitnamesAddresses(walletId: string): Promise<VaultWallet> {
     const view = this.wallet(walletId).view;
     if (view.bitnamesAddresses.length > 0 && view.bitnamesMessageKeys.length > 0) {
@@ -819,6 +833,7 @@ class PasskeyVault implements Vault, SeedSource {
     const seed = toBinary(WalletSeedSchema, create(WalletSeedSchema, { mnemonic, passphrase }));
     try {
       view.truthcoinAddresses = truthcoinAddresses(seed, 0, truthcoinAddressCount);
+      view.solanaAddress = solanaAddress(seed);
       if (wallet.imported && wallet.network !== 'regtest') {
         view.recoveredSites = await recoverSites(this.ctx.deps.transport, { view: viewBytes, walletSeed: seed });
       }

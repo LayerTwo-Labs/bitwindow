@@ -37,8 +37,9 @@ import {
   WalletType,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { type UserDataItem, UserDataItemSchema } from '@/gen/web/v1/user_data_pb';
-import { chainInMode, publicChains, type WebSidechain } from '@/lib/mode';
+import { chainInMode, gatewayUrl, publicChains, type WebSidechain } from '@/lib/mode';
 import { chainOfSlot, sideFeeSats } from '@/lib/sidechains';
+import { forwardBalanceSats } from '@/lib/solana';
 import { nodeSwaps } from '@/lib/wallet/browser-coinshift';
 import { newsNode } from '@/lib/wallet/browser-news';
 import { autoRevealKey, truthcoinNode } from '@/lib/wallet/browser-truthcoin';
@@ -84,6 +85,7 @@ export const browserNodeMethods = {
     'getSidechainDepositTotals',
     'getFaucet',
     'claimFaucet',
+    'getSolanaBalance',
   ]),
   orchestrator: served(OrchestratorService, [
     'getDatadirNetwork',
@@ -598,6 +600,14 @@ export function browserNode(session: PublicSession): BrowserNodeImpl {
       claimFaucet: async (req) => {
         const address = req.destination || (await wallet().receiveAddress('l1'));
         return { txid: (await session.faucet.claimCoins({ address })).txid };
+      },
+      getSolanaBalance: async (req, ctx) => {
+        notActive(req.walletId, open().walletId);
+        const address = wallet().solanaAddress();
+        if (address === undefined) {
+          throw new ConnectError('the wallet has no Solana address yet', Code.FailedPrecondition);
+        }
+        return { balanceSats: await forwardBalanceSats(gatewayUrl, address, ctx.signal) };
       },
       switchWallet: async (req) => {
         await session.switchWallet(req.walletId);
