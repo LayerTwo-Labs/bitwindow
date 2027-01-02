@@ -49,6 +49,12 @@ String slotLabel(int slot) => switch (moveChains().firstWhereOrNull((chain) => c
   null => chainName(slot),
 };
 
+/// A BitNames nickname and the address that holds it.
+typedef NicknamePay = ({String name, String ownerAddress});
+
+/// L1 blocks before BitNames lets a deposit spend.
+const int nicknameDepositMaturity = 50;
+
 /// A move of coins between L1 and a sidechain, before the user sends it.
 class MoveModel extends BaseViewModel {
   static const String defaultPayoutFee = '0.0001';
@@ -116,7 +122,10 @@ class MoveModel extends BaseViewModel {
   /// The transaction of the move that went out, with the sats that the other chain gets, or null.
   ({String txid, int sats, String to, String arrives})? moved;
 
-  MoveModel({MoveChain? chain, this._deposit = false, this._fast = false})
+  /// A nickname that the move pays: a deposit to the BitNames address of its owner.
+  final NicknamePay? nickname;
+
+  MoveModel({MoveChain? chain, this._deposit = false, this._fast = false, this.nickname})
     : _chain = chain ?? moveChains().firstOrNull {
     if (fastWithdrawal.stage == FastWithdrawalStage.error && fastWithdrawal.withdrawalHash == null) {
       fastWithdrawal.reset();
@@ -526,6 +535,12 @@ class MoveModel extends BaseViewModel {
   /// Asks the sidechain for a deposit address. An address the user types in the meantime wins.
   Future<void> readAddress() async {
     final chain = _chain;
+    if ((nickname, chain) case (final pay?, final chain?)) {
+      _filledAddress = formatDepositAddress(pay.ownerAddress, chain.slot);
+      address.text = _filledAddress;
+      notifyListeners();
+      return;
+    }
     final node = rpc;
     if (chain == null || node == null) {
       addressReadError = chain == null ? null : '${chain.name} is not running. Paste a deposit address.';
@@ -577,8 +592,10 @@ class MoveModel extends BaseViewModel {
     moveError = null;
     setBusy(true);
     final sats = amount.sats!;
-    final to = _deposit ? _chain!.name : activeTicker.name;
-    final arrives = !_deposit
+    final to = nickname?.name ?? (_deposit ? _chain!.name : activeTicker.name);
+    final arrives = nickname != null
+        ? 'After $nicknameDepositMaturity ${activeTicker.name} blocks (about 8 hours)'
+        : !_deposit
         ? slowTime
         : _chain!.type == null
         ? 'At once, later, or never'

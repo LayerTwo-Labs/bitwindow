@@ -18,18 +18,44 @@ Future<void> showMove(BuildContext context, {MoveChain? chain, bool deposit = fa
       (context, close) => MovePanel(chain: chain, deposit: deposit, fast: fast, close: close),
     );
 
+/// Opens a deposit from L1 to the BitNames owner of [pay], beside the page.
+Future<void> showNicknamePay(BuildContext context, NicknamePay pay) => ModernColumns.show(
+  context,
+  id: 'pay:${pay.name}',
+  phonePage: true,
+  (context, close) => MovePanel(
+    chain: moveChainOf(BitNamesII().slot, BitNamesII().name),
+    deposit: true,
+    nickname: pay,
+    close: close,
+  ),
+);
+
 class MovePanel extends StatelessWidget {
   final MoveChain? chain;
   final bool deposit;
   final bool fast;
+  final NicknamePay? nickname;
   final Future<void> Function() close;
 
-  const MovePanel({super.key, this.chain, this.deposit = false, this.fast = false, required this.close});
+  const MovePanel({
+    super.key,
+    this.chain,
+    this.deposit = false,
+    this.fast = false,
+    this.nickname,
+    required this.close,
+  });
 
   @override
   Widget build(BuildContext context) => ViewModelBuilder<MoveModel>.reactive(
-    viewModelBuilder: () => MoveModel(chain: chain, deposit: deposit, fast: fast),
+    viewModelBuilder: () => MoveModel(chain: chain, deposit: deposit, fast: fast, nickname: nickname),
     builder: (context, model, _) {
+      if (model.nickname != null) {
+        return model.moved == null
+            ? _NicknamePayForm(model: model, close: close)
+            : _NicknamePaid(model: model, close: close);
+      }
       if (model.moved != null) {
         return _MoveDone(model: model, close: close);
       }
@@ -610,4 +636,110 @@ class _FastStepsState extends State<_FastSteps> {
   }
 
   String? _sats(int? sats) => sats == null ? null : GetIt.I.get<FormatterProvider>().formatSats(sats);
+}
+
+/// A deposit from L1 to the BitNames owner of a nickname.
+class _NicknamePayForm extends StatelessWidget {
+  final MoveModel model;
+  final Future<void> Function() close;
+
+  const _NicknamePayForm({required this.model, required this.close});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: GetIt.I.get<FormatterProvider>(),
+    builder: (context, _) {
+      final formatter = GetIt.I.get<FormatterProvider>();
+      final l1 = activeTicker.name;
+      final pay = model.nickname!;
+      String sats(int? value) => value == null ? '—' : formatter.formatSats(value);
+      SailMenuItem item(String label, VoidCallback run) =>
+          SailMenuItem(onSelected: run, child: SailText.primary13(label));
+      final wallets = GetIt.I.get<WalletReaderProvider>().fundingWallets();
+      final error = model.moveError ?? model.readError;
+      return ModernPanel(
+        title: 'Peg',
+        close: close,
+        locked: model.working,
+        footer: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if ((model.overBalance ? model.blocker : null) ?? error ?? model.blocker case final text?)
+              ModernFormError(text),
+            ModernButton('Send $l1', loading: model.working, onPressed: model.canMove ? model.move : null),
+          ],
+        ),
+        children: [
+          ModernAmountField(controller: model.amount, onMax: model.maxSats == null ? null : model.fillMax),
+          Column(
+            spacing: 8,
+            children: [
+              _MoveBox(
+                key: const ValueKey('move_l1'),
+                icon: SailSVGAsset.layers,
+                title: wallets.length > 1 || model.paidByOther ? '$l1 · ${model.wallet?.name ?? ''}' : l1,
+                subtitle: sats(model.l1Sats),
+                menu: wallets.length > 1
+                    ? () => fundingWalletItems(
+                        wallets,
+                        model.fundingBalances,
+                        selected: model.walletId,
+                        onSelected: model.selectWallet,
+                      )
+                    : null,
+              ),
+              _MoveBox(
+                key: const ValueKey('move_nickname'),
+                icon: SailSVGAsset.atSign,
+                color: chainColor(BinaryType.BINARY_TYPE_BITNAMES),
+                title: model.chain == null ? 'No sidechain' : moveChainLabel(model.chain!),
+                subtitle: '@${pay.name}',
+                menu: null,
+              ),
+            ],
+          ),
+          const SizedBox(height: modernGap),
+          ModernFeeRow('Mainchain Fee', key: const ValueKey('move_mainchain_fee'), controller: model.depositFeeText),
+          if (model.depositFeeError case final error?) ModernCardError(error),
+          Builder(
+            builder: (context) => ModernSumRow(
+              'Fee Target',
+              depositFeeTargetLabel(model.depositFee.confTarget),
+              key: const ValueKey('move_fee_target'),
+              onTap: () => openRowMenu(context, [
+                for (final target in depositFeeTargets)
+                  item(depositFeeTargetLabel(target), () => model.setFeeTarget(target)),
+              ]),
+            ),
+          ),
+          ModernSumRow('Owner Address', shortId(pay.ownerAddress, keep: 6), chevron: false),
+        ],
+      );
+    },
+  );
+}
+
+class _NicknamePaid extends StatelessWidget {
+  final MoveModel model;
+  final Future<void> Function() close;
+
+  const _NicknamePaid({required this.model, required this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final moved = model.moved!;
+    return ModernPanel(
+      close: close,
+      footer: ModernButton('Done', onPressed: close),
+      children: [
+        ModernDone(
+          title: 'Sent ${GetIt.I.get<FormatterProvider>().formatSats(moved.sats)} to ${moved.to}',
+          rows: [
+            ModernValueRow('Arrives', moved.arrives),
+            ModernValueRow('TXID', shortId(moved.txid), onTap: () => copyValue(context, 'TXID', moved.txid)),
+          ],
+        ),
+      ],
+    );
+  }
 }
