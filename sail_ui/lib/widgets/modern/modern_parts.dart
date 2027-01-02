@@ -1289,22 +1289,29 @@ class ModernPageHead extends StatelessWidget {
 class ModernStatCard extends StatelessWidget {
   final String title;
   final SailSVGAsset icon;
-  final String value;
+
+  /// Null leaves out the large value.
+  final String? value;
   final Widget detail;
   final Future<void> Function()? onTap;
+
+  /// A control at the top right in place of the chevron, such as a close button.
+  final Widget? corner;
 
   const ModernStatCard({
     super.key,
     required this.title,
     required this.icon,
-    required this.value,
+    this.value,
     required this.detail,
     required this.onTap,
+    this.corner,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
+    final value = this.value;
     return ModernCard(
       padding: EdgeInsets.zero,
       child: SelectionContainer.disabled(
@@ -1316,16 +1323,27 @@ class ModernStatCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(child: ModernText(title)),
-                    SailSVG.fromAsset(SailSVGAsset.chevronRight, width: 14, height: 14, color: colors.textSecondary),
-                  ],
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: value == null ? 40 : 0),
+                  child: Row(
+                    children: [
+                      Expanded(child: ModernText(title, maxLines: value == null ? 2 : 1)),
+                      corner ??
+                          SailSVG.fromAsset(
+                            SailSVGAsset.chevronRight,
+                            width: 14,
+                            height: 14,
+                            color: colors.textSecondary,
+                          ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
                 SailSVG.fromAsset(icon, width: 24, height: 24, color: colors.orange),
-                const SizedBox(height: 20),
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: ModernText(value, size: 22)),
+                if (value != null) ...[
+                  const SizedBox(height: 20),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: ModernText(value, size: 22)),
+                ],
                 const SizedBox(height: 4),
                 detail,
               ],
