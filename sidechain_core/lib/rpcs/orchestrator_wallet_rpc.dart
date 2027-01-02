@@ -676,6 +676,18 @@ class OrchestratorWalletRPC {
     );
   }
 
+  /// Which wallet the sidechain on [slot] loads.
+  Future<wmpb.GetSidechainWalletResponse> getSidechainWallet(int slot) =>
+      _unaryClient.getSidechainWallet(wmpb.GetSidechainWalletRequest(slot: slot));
+
+  /// Makes the sidechain on [slot] load the wallet of [mnemonic]. The wallet it had is kept aside.
+  Future<void> restoreSidechainWallet(int slot, String mnemonic) =>
+      _unaryClient.restoreSidechainWallet(wmpb.RestoreSidechainWalletRequest(slot: slot, mnemonic: mnemonic));
+
+  /// Makes the sidechain on [slot] load the wallet that BitWindow derives for it again.
+  Future<void> resetSidechainWallet(int slot) =>
+      _unaryClient.resetSidechainWallet(wmpb.ResetSidechainWalletRequest(slot: slot));
+
   /// Whether [mnemonic] is a BIP39 phrase, an Electrum seed, or neither.
   Future<wmpb.MnemonicKind> validateMnemonic(String mnemonic) async {
     final response = await _unaryClient.validateMnemonic(wmpb.ValidateMnemonicRequest(mnemonic: mnemonic));

@@ -6,6 +6,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
 import 'package:bitnames/bitnames2_module.dart';
 import 'package:bitnames/widgets/key_tool.dart';
+import 'package:bitnames/widgets/restore_wallet.dart';
 import 'package:bitwindow/pages/chain_pages.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
@@ -775,6 +776,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(KeyTool), findsOneWidget);
     });
+
+    for (final style in [SailThemeStyle.classic, SailThemeStyle.bitwindowV2]) {
+      testWidgets('a ${style.name} BitNames II window opens Restore Wallet', (tester) async {
+        await pumpWindow(tester, chain: 'bitnames2', style: style);
+        await tester.tap(style == SailThemeStyle.classic ? find.text('Tools') : navPage(ShellPage.more));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Restore Wallet'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RestoreWallet), findsOneWidget);
+      });
+    }
 
     testWidgets('a modern window has a side nav with the pages of the chain, and no big tabs', (tester) async {
       GetIt.I.get<BitAssetsRPC>().connected = true;

@@ -213,7 +213,7 @@ func (f *fakeZSide) serve(t *testing.T) (host string, port int) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
 		}
 		switch req.Method {
-		case "get_new_transparent_address":
+		case "get_new_transparent_address", "get_new_address":
 			if f.next == f.failAt {
 				_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": -1, "message": "node went away"}})
 				return
@@ -283,6 +283,8 @@ func rebuiltZSide(t *testing.T, node *fakeZSide) (*Orchestrator, BinaryConfig, s
 	return o, cfg, filepath.Join(dir, addressGapFile)
 }
 
+func scanErr(_ bool, err error) error { return err }
+
 func TestAddressScanRunsOnlyForARebuiltWallet(t *testing.T) {
 	node := &fakeZSide{failAt: -1}
 	useTempHome(t)
@@ -292,18 +294,18 @@ func TestAddressScanRunsOnlyForARebuiltWallet(t *testing.T) {
 	require.NoError(t, err)
 	cfg.Host, cfg.Port = node.serve(t)
 	require.NoError(t, o.startAddressScan(t.Context(), cfg, NewConnectionMonitor("zside", nil, nil, o.log)))
-	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.NoError(t, scanErr(o.scanAddressGap(t.Context(), cfg)))
 	require.Zero(t, node.next)
 }
 
 func TestAddressScanStopsAfterTheGap(t *testing.T) {
 	node := &fakeZSide{failAt: -1}
 	o, cfg, marker := rebuiltZSide(t, node)
-	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.NoError(t, scanErr(o.scanAddressGap(t.Context(), cfg)))
 	require.Equal(t, addressGap, node.next)
 	require.NoFileExists(t, marker)
 
-	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.NoError(t, scanErr(o.scanAddressGap(t.Context(), cfg)))
 	require.Equal(t, addressGap, node.next, "a finished scan never runs again")
 }
 
@@ -312,7 +314,7 @@ func TestAddressScanStopsAfterTheGap(t *testing.T) {
 func TestAddressScanGoesPastAUsedAddress(t *testing.T) {
 	node := &fakeZSide{failAt: -1, unspent: map[int]bool{3: true}, spent: map[int]bool{30: true}}
 	o, cfg, marker := rebuiltZSide(t, node)
-	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.NoError(t, scanErr(o.scanAddressGap(t.Context(), cfg)))
 	require.Equal(t, 3*addressGap, node.next)
 	require.NoFileExists(t, marker)
 }
@@ -327,7 +329,7 @@ func TestAddressScanWaitsForTheChain(t *testing.T) {
 	o.newestSidechainBlock = func(context.Context, int) (string, error) { return "b7", nil }
 
 	done := make(chan error, 1)
-	go func() { done <- o.scanAddressGap(t.Context(), cfg) }()
+	go func() { done <- scanErr(o.scanAddressGap(t.Context(), cfg)) }()
 	require.Eventually(t, func() bool {
 		node.mu.Lock()
 		defer node.mu.Unlock()
@@ -370,7 +372,7 @@ func TestNetworkSwapStopsTheAddressScan(t *testing.T) {
 func TestAddressScanResumesFromTheMarker(t *testing.T) {
 	node := &fakeZSide{failAt: 25, unspent: map[int]bool{3: true, 30: true}}
 	o, cfg, marker := rebuiltZSide(t, node)
-	require.Error(t, o.scanAddressGap(t.Context(), cfg))
+	require.Error(t, scanErr(o.scanAddressGap(t.Context(), cfg)))
 	scan, err := readAddressScan(marker)
 	require.NoError(t, err)
 	require.Equal(t, []string{"a20", "a21", "a22", "a23", "a24"}, scan.Batch, "the marker keeps the batch it derived")
@@ -378,7 +380,7 @@ func TestAddressScanResumesFromTheMarker(t *testing.T) {
 	node.mu.Lock()
 	node.failAt = -1
 	node.mu.Unlock()
-	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.NoError(t, scanErr(o.scanAddressGap(t.Context(), cfg)))
 	require.Equal(t, 3*addressGap, node.next, "the scan goes on where it stopped and checks index 30")
 	require.NoFileExists(t, marker)
 }
@@ -413,7 +415,7 @@ func TestReloadSelectsTheSidechainsWithAnotherWallet(t *testing.T) {
 	require.True(t, ok)
 
 	staleNames := func() []string {
-		stale, err := o.sidechainsWithAnotherWallet(svc.SidechainWalletID())
+		stale, err := o.sidechainsWithAnotherWallet()
 		require.NoError(t, err)
 		names := make([]string, len(stale))
 		for i, c := range stale {
@@ -638,4 +640,70 @@ func TestLockStartsNoSidechainReload(t *testing.T) {
 	reloaded, err = o.reloadAfterWalletChange(t.Context())
 	require.NoError(t, err)
 	require.False(t, reloaded, "a lock reloads nothing")
+}
+
+// Restored words get a wallet.mdb of their own. The one of the BitWindow wallet
+// is kept aside, and comes back with the reset.
+func TestRestoredWordsKeepTheOldWalletAside(t *testing.T) {
+	useTempHome(t)
+	o := newTestOrchestrator(t)
+	svc := newSeededWalletService(t)
+	o.WalletSvc = svc
+	o.newestSidechainBlock = func(context.Context, int) (string, error) { return "", nil }
+	node := &fakeZSide{failAt: -1, unspent: map[int]bool{5: true}}
+	cfg, err := o.getConfig("bitnames2")
+	require.NoError(t, err)
+	cfg.Host, cfg.Port = node.serve(t)
+	dir, _, ok := o.sidechainWalletDir(cfg)
+	require.True(t, ok)
+	live := filepath.Join(dir, sidechainWalletFile)
+	marker := filepath.Join(dir, addressGapFile)
+	walletID := svc.SidechainWalletID()
+
+	start := func() string {
+		t.Helper()
+		key, err := o.alignSidechainState(cfg)
+		require.NoError(t, err)
+		var opts StartOpts
+		require.NoError(t, o.injectSidechainStarter(cfg, &opts, key))
+		path, ok := strings.CutPrefix(opts.TargetArgs[0], "--mnemonic-seed-phrase-path=")
+		require.True(t, ok)
+		return readState(t, path)
+	}
+
+	own := start()
+	require.NoFileExists(t, marker)
+	writeWallet(t, dir, "own")
+
+	words := "risk scheme quiz bulk brother vivid agree chimney tattoo uniform mass elbow"
+	require.NoError(t, svc.RestoreSidechainWallet(cfg.Slot, cfg.DisplayName, words))
+	o.process.AdoptProcess(cfg, os.Getpid())
+	stale, err := o.sidechainsWithAnotherWallet()
+	require.NoError(t, err)
+	require.Len(t, stale, 1, "a running node restarts with the restored words")
+	o.process.Remove(cfg.Name)
+
+	require.Equal(t, words, start())
+	require.NoFileExists(t, live, "the node makes a wallet.mdb for the restored words")
+	loaded, err := o.LoadedSidechainWallet(cfg)
+	require.NoError(t, err)
+	require.Equal(t, walletID, loaded)
+
+	require.FileExists(t, marker)
+	found, err := o.scanAddressGap(context.Background(), cfg)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, 2*addressGap, node.next, "a coin in the first batch needs a second one")
+	require.NoFileExists(t, marker)
+	writeWallet(t, dir, "restored")
+	require.Equal(t, words, start())
+	require.NoFileExists(t, marker, "the next start does not scan again")
+
+	require.NoError(t, svc.ResetSidechainWallet(cfg.Slot, cfg.DisplayName))
+	require.Equal(t, own, start())
+	require.Equal(t, "own", readState(t, live))
+
+	require.NoError(t, svc.RestoreSidechainWallet(cfg.Slot, cfg.DisplayName, words))
+	require.Equal(t, words, start())
+	require.Equal(t, "restored", readState(t, live))
 }

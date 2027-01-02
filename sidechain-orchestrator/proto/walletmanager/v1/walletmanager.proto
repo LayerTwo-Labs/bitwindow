@@ -175,6 +175,13 @@ service WalletManagerService {
   // show the words while the user is still choosing their entropy.
   rpc PreviewWalletFromEntropy(PreviewWalletFromEntropyRequest) returns (PreviewWalletFromEntropyResponse);
 
+  // Tells which wallet a sidechain loads.
+  rpc GetSidechainWallet(GetSidechainWalletRequest) returns (GetSidechainWalletResponse);
+  // Makes one sidechain load the wallet of a BIP39 mnemonic. The wallet it had is kept aside.
+  rpc RestoreSidechainWallet(RestoreSidechainWalletRequest) returns (RestoreSidechainWalletResponse);
+  // Makes the sidechain load the wallet that BitWindow derives for it again.
+  rpc ResetSidechainWallet(ResetSidechainWalletRequest) returns (ResetSidechainWalletResponse);
+
   // Seed access for cheque engine
   rpc GetWalletSeed(GetWalletSeedRequest) returns (GetWalletSeedResponse);
 
@@ -488,6 +495,30 @@ message SidechainStarter {
   string name = 2;
   string mnemonic = 3;
 }
+
+message GetSidechainWalletRequest {
+  int32 slot = 1;
+}
+
+message GetSidechainWalletResponse {
+  // The BitWindow wallet that the sidechain wallet belongs to. Empty before any exists.
+  string wallet_name = 1;
+  // True when the sidechain loads words that the user restored.
+  bool restored = 2;
+}
+
+message RestoreSidechainWalletRequest {
+  int32 slot = 1;
+  string mnemonic = 2;
+}
+
+message RestoreSidechainWalletResponse {}
+
+message ResetSidechainWalletRequest {
+  int32 slot = 1;
+}
+
+message ResetSidechainWalletResponse {}
 
 message ListWalletsRequest {}
 

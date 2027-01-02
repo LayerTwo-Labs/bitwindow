@@ -915,7 +915,7 @@ func rpcError(err error) error {
 	switch {
 	case errors.Is(err, wallet.ErrIncorrectPassword):
 		return connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
-	case errors.Is(err, wallet.ErrNotEncrypted), errors.Is(err, wallet.ErrLocked), errors.Is(err, wallet.ErrBackupPasswordRequired):
+	case errors.Is(err, wallet.ErrNotEncrypted), errors.Is(err, wallet.ErrLocked), errors.Is(err, wallet.ErrBackupPasswordRequired), errors.Is(err, wallet.ErrAlreadyLoaded):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	case errors.Is(err, wallet.ErrPSBTMismatch), errors.Is(err, wallet.ErrPSBTNotSigned):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
@@ -924,6 +924,56 @@ func rpcError(err error) error {
 	default:
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
+}
+
+// restorableSidechain returns the sidechain on slot, if it can load words that
+// the user restored.
+func (h *WalletHandler) restorableSidechain(slot int32) (orchestrator.BinaryConfig, error) {
+	cfg, ok := orchestrator.BinaryConfigBySlot(int(slot))
+	if !ok || cfg.Name != "bitnames2" {
+		return cfg, connect.Errorf(connect.CodeInvalidArgument, "the sidechain on slot %d can't restore a wallet", slot)
+	}
+	return cfg, nil
+}
+
+func (h *WalletHandler) GetSidechainWallet(_ context.Context, req *pb.GetSidechainWalletRequest) (*pb.GetSidechainWalletResponse, error) {
+	cfg, err := h.restorableSidechain(req.Slot)
+	if err != nil {
+		return nil, err
+	}
+	key := h.svc.SidechainWalletKey(cfg.Slot)
+	resp := &pb.GetSidechainWalletResponse{Restored: wallet.HoldsRestoredWords(key)}
+	if id := wallet.WalletIDOfKey(key); id != "" {
+		if w := h.svc.GetWalletByID(id); w != nil {
+			resp.WalletName = w.Name
+		}
+	}
+	return resp, nil
+}
+
+func (h *WalletHandler) RestoreSidechainWallet(_ context.Context, req *pb.RestoreSidechainWalletRequest) (*pb.RestoreSidechainWalletResponse, error) {
+	cfg, err := h.restorableSidechain(req.Slot)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := wallet.ParseMnemonic(req.Mnemonic); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	if err := h.svc.RestoreSidechainWallet(cfg.Slot, cfg.DisplayName, req.Mnemonic); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.RestoreSidechainWalletResponse{}, nil
+}
+
+func (h *WalletHandler) ResetSidechainWallet(_ context.Context, req *pb.ResetSidechainWalletRequest) (*pb.ResetSidechainWalletResponse, error) {
+	cfg, err := h.restorableSidechain(req.Slot)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.ResetSidechainWallet(cfg.Slot, cfg.DisplayName); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.ResetSidechainWalletResponse{}, nil
 }
 
 func (h *WalletHandler) CreateBitcoinCoreWallet(ctx context.Context, req *pb.CreateBitcoinCoreWalletRequest) (*pb.CreateBitcoinCoreWalletResponse, error) {
@@ -2601,7 +2651,7 @@ func buildWatchWalletDataResponse(wallets []wallet.WalletData, legacyTwins map[s
 				return &pb.SidechainStarter{
 					Slot:     int32(sc.Slot),
 					Name:     sc.Name,
-					Mnemonic: sc.Mnemonic,
+					Mnemonic: sc.Words(),
 				}
 			})
 		}

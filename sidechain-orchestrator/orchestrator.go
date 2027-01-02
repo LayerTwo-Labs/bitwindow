@@ -748,7 +748,7 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 	if err != nil {
 		return 0, err
 	}
-	o.reloadIfWalletChanged(walletID)
+	o.reloadIfWalletChanged(config, walletID)
 	return pid, nil
 }
 
@@ -1184,7 +1184,7 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 				return
 			}
 			o.startTargetOnly(ctx, config, targetOpts, ch, nil)
-			o.reloadIfWalletChanged(walletID)
+			o.reloadIfWalletChanged(config, walletID)
 			return
 		}
 
@@ -1246,7 +1246,7 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 		}
 
 		o.startTargetOnly(ctx, config, targetOpts, ch, targetPrefetch)
-		o.reloadIfWalletChanged(walletID)
+		o.reloadIfWalletChanged(config, walletID)
 	}()
 
 	return ch, nil
@@ -1347,7 +1347,7 @@ func isSecretFlag(name string) bool {
 	return false
 }
 
-func (o *Orchestrator) injectSidechainStarter(config BinaryConfig, opts *StartOpts, walletID string) error {
+func (o *Orchestrator) injectSidechainStarter(config BinaryConfig, opts *StartOpts, key string) error {
 	if config.ChainLayer != 2 || config.Slot <= 0 || o.WalletSvc == nil {
 		return nil
 	}
@@ -1356,13 +1356,13 @@ func (o *Orchestrator) injectSidechainStarter(config BinaryConfig, opts *StartOp
 	if config.IsBitcoinCore {
 		return nil
 	}
-	if walletID == "" {
-		walletID = o.WalletSvc.SidechainWalletID()
+	if key == "" {
+		key = o.WalletSvc.SidechainWalletKey(config.Slot)
 	}
-	if _, err := o.WalletSvc.GetOrDeriveSidechainStarterFor(walletID, config.Slot, config.DisplayName); err != nil {
+	if _, err := o.WalletSvc.GetOrDeriveSidechainStarterFor(wallet.WalletIDOfKey(key), config.Slot, config.DisplayName); err != nil {
 		return fmt.Errorf("derive sidechain starter: %w", err)
 	}
-	scPath, err := o.WalletSvc.WriteSidechainStarterFor(walletID, config.Slot)
+	scPath, err := o.WalletSvc.WriteSidechainStarterFor(key, config.Slot)
 	if err != nil {
 		return fmt.Errorf("write sidechain starter: %w", err)
 	}
@@ -2003,7 +2003,7 @@ func (o *Orchestrator) RestartDaemon(ctx context.Context, name string, options .
 			}
 			// startTargetOnly emits its own "done" event.
 			o.startTargetOnly(ctx, config, opts, ch, nil)
-			o.reloadIfWalletChanged(walletID)
+			o.reloadIfWalletChanged(config, walletID)
 		}
 	}()
 
@@ -2391,11 +2391,11 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 			}
 			// The old arguments name the old seed, and a wallet change while the
 			// daemon was down found it stopped.
-			loaded, err := o.LoadedSidechainWallet(config)
+			loaded, err := o.loadedSidechainKey(config)
 			if err != nil {
 				return err
 			}
-			o.reloadIfWalletChanged(loaded)
+			o.reloadIfWalletChanged(config, loaded)
 			return nil
 		},
 		o.exitedFunc(config.Name),

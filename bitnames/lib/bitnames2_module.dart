@@ -5,6 +5,7 @@ import 'package:bitnames/providers/address_book.dart';
 import 'package:bitnames/providers/bitnames_chain.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitnames/widgets/key_tool.dart';
+import 'package:bitnames/widgets/restore_wallet.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -45,6 +46,11 @@ class Bitnames2Module extends BitnamesModule {
       label: 'Key Tool',
       icon: SailSVGAsset.key,
       page: KeyTool(slot: chain.slot),
+    ),
+    ChainTool(
+      label: 'Restore Wallet',
+      icon: SailSVGAsset.wallet,
+      page: RestoreWallet(slot: chain.slot),
     ),
   ];
 

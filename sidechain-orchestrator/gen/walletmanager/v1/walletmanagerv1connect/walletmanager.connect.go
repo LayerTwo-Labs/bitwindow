@@ -265,6 +265,15 @@ const (
 	// WalletManagerServicePreviewWalletFromEntropyProcedure is the procedure name of the
 	// WalletManagerService's PreviewWalletFromEntropy RPC.
 	WalletManagerServicePreviewWalletFromEntropyProcedure = "/walletmanager.v1.WalletManagerService/PreviewWalletFromEntropy"
+	// WalletManagerServiceGetSidechainWalletProcedure is the procedure name of the
+	// WalletManagerService's GetSidechainWallet RPC.
+	WalletManagerServiceGetSidechainWalletProcedure = "/walletmanager.v1.WalletManagerService/GetSidechainWallet"
+	// WalletManagerServiceRestoreSidechainWalletProcedure is the procedure name of the
+	// WalletManagerService's RestoreSidechainWallet RPC.
+	WalletManagerServiceRestoreSidechainWalletProcedure = "/walletmanager.v1.WalletManagerService/RestoreSidechainWallet"
+	// WalletManagerServiceResetSidechainWalletProcedure is the procedure name of the
+	// WalletManagerService's ResetSidechainWallet RPC.
+	WalletManagerServiceResetSidechainWalletProcedure = "/walletmanager.v1.WalletManagerService/ResetSidechainWallet"
 	// WalletManagerServiceGetWalletSeedProcedure is the procedure name of the WalletManagerService's
 	// GetWalletSeed RPC.
 	WalletManagerServiceGetWalletSeedProcedure = "/walletmanager.v1.WalletManagerService/GetWalletSeed"
@@ -858,6 +867,27 @@ var (
 			Procedure:  WalletManagerServicePreviewWalletFromEntropyProcedure,
 		}
 	})
+	walletManagerServiceGetSidechainWalletSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetSidechainWallet"),
+			Procedure:  WalletManagerServiceGetSidechainWalletProcedure,
+		}
+	})
+	walletManagerServiceRestoreSidechainWalletSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("RestoreSidechainWallet"),
+			Procedure:  WalletManagerServiceRestoreSidechainWalletProcedure,
+		}
+	})
+	walletManagerServiceResetSidechainWalletSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("ResetSidechainWallet"),
+			Procedure:  WalletManagerServiceResetSidechainWalletProcedure,
+		}
+	})
 	walletManagerServiceGetWalletSeedSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1088,6 +1118,12 @@ type WalletManagerServiceClient interface {
 	// PreviewWalletFromEntropy derives a wallet without saving it, so a caller can
 	// show the words while the user is still choosing their entropy.
 	PreviewWalletFromEntropy(context.Context, *v1.PreviewWalletFromEntropyRequest) (*v1.PreviewWalletFromEntropyResponse, error)
+	// Tells which wallet a sidechain loads.
+	GetSidechainWallet(context.Context, *v1.GetSidechainWalletRequest) (*v1.GetSidechainWalletResponse, error)
+	// Makes one sidechain load the wallet of a BIP39 mnemonic. The wallet it had is kept aside.
+	RestoreSidechainWallet(context.Context, *v1.RestoreSidechainWalletRequest) (*v1.RestoreSidechainWalletResponse, error)
+	// Makes the sidechain load the wallet that BitWindow derives for it again.
+	ResetSidechainWallet(context.Context, *v1.ResetSidechainWalletRequest) (*v1.ResetSidechainWalletResponse, error)
 	// Seed access for cheque engine
 	GetWalletSeed(context.Context, *v1.GetWalletSeedRequest) (*v1.GetWalletSeedResponse, error)
 	// Bitcoin Core variant selection (untouched / touched / knots).
@@ -1335,6 +1371,12 @@ type WalletManagerServiceHandler interface {
 	// PreviewWalletFromEntropy derives a wallet without saving it, so a caller can
 	// show the words while the user is still choosing their entropy.
 	PreviewWalletFromEntropy(context.Context, *v1.PreviewWalletFromEntropyRequest) (*v1.PreviewWalletFromEntropyResponse, error)
+	// Tells which wallet a sidechain loads.
+	GetSidechainWallet(context.Context, *v1.GetSidechainWalletRequest) (*v1.GetSidechainWalletResponse, error)
+	// Makes one sidechain load the wallet of a BIP39 mnemonic. The wallet it had is kept aside.
+	RestoreSidechainWallet(context.Context, *v1.RestoreSidechainWalletRequest) (*v1.RestoreSidechainWalletResponse, error)
+	// Makes the sidechain load the wallet that BitWindow derives for it again.
+	ResetSidechainWallet(context.Context, *v1.ResetSidechainWalletRequest) (*v1.ResetSidechainWalletResponse, error)
 	// Seed access for cheque engine
 	GetWalletSeed(context.Context, *v1.GetWalletSeedRequest) (*v1.GetWalletSeedResponse, error)
 	// Bitcoin Core variant selection (untouched / touched / knots).
@@ -1439,6 +1481,9 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceGenerateMnemonicSpec(), Handler: adapter.generateMnemonic},
 		connect.Method{Spec: walletManagerServiceValidateMnemonicSpec(), Handler: adapter.validateMnemonic},
 		connect.Method{Spec: walletManagerServicePreviewWalletFromEntropySpec(), Handler: adapter.previewWalletFromEntropy},
+		connect.Method{Spec: walletManagerServiceGetSidechainWalletSpec(), Handler: adapter.getSidechainWallet},
+		connect.Method{Spec: walletManagerServiceRestoreSidechainWalletSpec(), Handler: adapter.restoreSidechainWallet},
+		connect.Method{Spec: walletManagerServiceResetSidechainWalletSpec(), Handler: adapter.resetSidechainWallet},
 		connect.Method{Spec: walletManagerServiceGetWalletSeedSpec(), Handler: adapter.getWalletSeed},
 		connect.Method{Spec: walletManagerServiceListCoreVariantsSpec(), Handler: adapter.listCoreVariants},
 		connect.Method{Spec: walletManagerServiceGetCoreVariantSpec(), Handler: adapter.getCoreVariant},
@@ -1821,6 +1866,18 @@ func (UnimplementedWalletManagerServiceHandler) ValidateMnemonic(context.Context
 
 func (UnimplementedWalletManagerServiceHandler) PreviewWalletFromEntropy(context.Context, *v1.PreviewWalletFromEntropyRequest) (*v1.PreviewWalletFromEntropyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.PreviewWalletFromEntropy is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetSidechainWallet(context.Context, *v1.GetSidechainWalletRequest) (*v1.GetSidechainWalletResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetSidechainWallet is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) RestoreSidechainWallet(context.Context, *v1.RestoreSidechainWalletRequest) (*v1.RestoreSidechainWalletResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.RestoreSidechainWallet is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) ResetSidechainWallet(context.Context, *v1.ResetSidechainWalletRequest) (*v1.ResetSidechainWalletResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ResetSidechainWallet is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) GetWalletSeed(context.Context, *v1.GetWalletSeedRequest) (*v1.GetWalletSeedResponse, error) {
@@ -2502,6 +2559,30 @@ func (c *walletManagerServiceClient) ValidateMnemonic(ctx context.Context, req *
 func (c *walletManagerServiceClient) PreviewWalletFromEntropy(ctx context.Context, req *v1.PreviewWalletFromEntropyRequest) (*v1.PreviewWalletFromEntropyResponse, error) {
 	var res v1.PreviewWalletFromEntropyResponse
 	if err := c.client.CallUnary(ctx, walletManagerServicePreviewWalletFromEntropySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) GetSidechainWallet(ctx context.Context, req *v1.GetSidechainWalletRequest) (*v1.GetSidechainWalletResponse, error) {
+	var res v1.GetSidechainWalletResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetSidechainWalletSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) RestoreSidechainWallet(ctx context.Context, req *v1.RestoreSidechainWalletRequest) (*v1.RestoreSidechainWalletResponse, error) {
+	var res v1.RestoreSidechainWalletResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceRestoreSidechainWalletSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) ResetSidechainWallet(ctx context.Context, req *v1.ResetSidechainWalletRequest) (*v1.ResetSidechainWalletResponse, error) {
+	var res v1.ResetSidechainWalletResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceResetSidechainWalletSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3539,6 +3620,42 @@ func (h walletManagerServiceHandler) previewWalletFromEntropy(ctx context.Contex
 		return err
 	}
 	res, err := h.svc.PreviewWalletFromEntropy(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) getSidechainWallet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSidechainWalletRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSidechainWallet(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) restoreSidechainWallet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreSidechainWalletRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreSidechainWallet(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) resetSidechainWallet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ResetSidechainWalletRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResetSidechainWallet(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -46,7 +46,7 @@ var lostTipRefusal = regexp.MustCompile(`Wallet task error: .*archive error: no 
 // one from the starter seed and scans the chain it has.
 const lostTipParkKey = "lost-chain"
 
-// addressGapFile marks a rebuilt zSide wallet whose address scan is not done.
+// addressGapFile marks a wallet rebuilt from its seed whose address scan is not done.
 // It holds the batch the scan derived and has not checked.
 const addressGapFile = ".address-gap"
 
@@ -104,9 +104,9 @@ func (o *Orchestrator) prepareSidechainWallet(ctx context.Context, cfg BinaryCon
 }
 
 // alignSidechainState gives a sidechain the chain and the wallet it starts
-// with, and names that wallet. The start must write the starter of that same
-// wallet, or the node refuses the wallet.mdb. Empty for a sidechain that keeps
-// no wallet file.
+// with, and returns the key of that wallet. The start must write the words of
+// that same key, or the node refuses the wallet.mdb. Empty for a sidechain that
+// keeps no wallet file.
 func (o *Orchestrator) alignSidechainState(cfg BinaryConfig) (string, error) {
 	// The refused wallet.mdb is the live one only until a swap moves it.
 	if err := o.parkRefusedWallet(cfg); err != nil {
@@ -117,16 +117,30 @@ func (o *Orchestrator) alignSidechainState(cfg BinaryConfig) (string, error) {
 	if !ok || o.process.IsRunning(cfg.Name) {
 		return "", nil
 	}
-	walletID := o.WalletSvc.SidechainWalletID()
-	if walletID == "" {
+	key := o.WalletSvc.SidechainWalletKey(cfg.Slot)
+	if key == "" {
 		return "", nil
 	}
 	walletAlignMu.Lock()
 	defer walletAlignMu.Unlock()
-	if err := alignWalletState(dir, ecashID, walletID, o.WalletSvc.StarterWalletID()); err != nil {
+	before, err := readWalletStamp(dir)
+	if err != nil {
 		return "", err
 	}
-	return walletID, nil
+	// The node finds only the coins of addresses it derived, so restored words
+	// need a scan. It is marked first, so a start that stops halfway keeps it.
+	if wallet.HoldsRestoredWords(key) && before != key {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", fmt.Errorf("create %s: %w", dir, err)
+		}
+		if err := writeAddressScan(filepath.Join(dir, addressGapFile), addressScan{}); err != nil {
+			return "", err
+		}
+	}
+	if err := alignWalletState(dir, ecashID, key, o.WalletSvc.StarterWalletID()); err != nil {
+		return "", err
+	}
+	return key, nil
 }
 
 // sidechainWalletDir is the directory a sidechain keeps wallet.mdb in. ok is
@@ -201,6 +215,15 @@ func alignWalletState(dir, ecashID, walletID, legacyOwner string) error {
 		return fmt.Errorf("restore %s from %s: %w", live, incoming, err)
 	}
 	return nil
+}
+
+// readWalletStamp returns the key of the wallet.mdb in dir, empty with no stamp.
+func readWalletStamp(dir string) (string, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, walletStampFile))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("read the wallet stamp in %s: %w", dir, err)
+	}
+	return strings.TrimSpace(string(raw)), nil
 }
 
 func parkWallet(live, key string) error {
@@ -339,14 +362,31 @@ func (o *Orchestrator) startAddressScan(ctx context.Context, cfg BinaryConfig, m
 		defer close(scan.done)
 		defer o.addressScans.Delete(cfg.Name)
 		defer cancel()
-		if err := o.scanAddressGap(scanCtx, cfg); err != nil {
+		found, err := o.scanAddressGap(scanCtx, cfg)
+		if err != nil {
 			o.log.Error().Err(err).Str("binary", cfg.Name).Msg("address scan of the rebuilt wallet failed")
 			mon.AddStartupLog(time.Now(), "address scan failed: "+err.Error())
 			return
 		}
 		mon.AddStartupLog(time.Now(), "scanned the addresses of the rebuilt wallet")
+		if found && cfg.Name != "zside" {
+			go o.restartAfterScan(cfg)
+		}
 	}()
 	return nil
+}
+
+// restartAfterScan restarts a sidechain whose scan found used addresses: the
+// node reads the coins of new addresses only at a start or a new block.
+func (o *Orchestrator) restartAfterScan(cfg BinaryConfig) {
+	o.swapNetworkMu.Lock()
+	defer o.swapNetworkMu.Unlock()
+	if !o.process.IsRunning(cfg.Name) {
+		return
+	}
+	if err := o.restartSidechains(context.Background(), []BinaryConfig{cfg}); err != nil {
+		o.log.Error().Err(err).Str("binary", cfg.Name).Msg("could not restart after the address scan")
+	}
 }
 
 // addressScan is the state of the address scan of a rebuilt wallet.
@@ -382,65 +422,75 @@ func writeAddressScan(path string, scan addressScan) error {
 	return nil
 }
 
-// scanAddressGap derives the addresses of a wallet a lost tip rebuilt, in
+// scanAddressGap derives the addresses of a wallet rebuilt from its seed, in
 // batches of addressGap, until a batch holds no used address. The marker keeps
 // the batch, so an interrupted scan goes on at the next start.
-func (o *Orchestrator) scanAddressGap(ctx context.Context, cfg BinaryConfig) error {
+// It reports whether it found a used address.
+func (o *Orchestrator) scanAddressGap(ctx context.Context, cfg BinaryConfig) (bool, error) {
 	dir, _, ok := o.sidechainWalletDir(cfg)
 	if !ok {
-		return nil
+		return false, nil
 	}
 	marker := filepath.Join(dir, addressGapFile)
 	pending, err := pathExists(marker)
 	if err != nil || !pending {
-		return err
+		return false, err
 	}
 	node, err := o.SidechainNode(cfg, config.Network(o.CurrentNetwork()))
 	if err != nil {
-		return err
+		return false, err
 	}
 	scan, err := readAddressScan(marker)
 	if err != nil {
-		return err
+		return false, err
 	}
 	// An empty batch ends the scan, so the node must hold the chain first.
 	if err := o.waitForSidechainSync(ctx, cfg, node); err != nil {
-		return err
+		return false, err
 	}
-	derived := 0
+	derived, found := 0, false
 	for {
 		for len(scan.Batch) < addressGap {
-			raw, err := node.CallRaw(ctx, "get_new_transparent_address", nil)
+			raw, err := node.CallRaw(ctx, newAddressMethod(cfg), nil)
 			if err != nil {
-				return fmt.Errorf("derive an address of %s: %w", cfg.Name, err)
+				return false, fmt.Errorf("derive an address of %s: %w", cfg.Name, err)
 			}
 			var address string
 			if err := json.Unmarshal(raw, &address); err != nil {
-				return fmt.Errorf("read an address of %s: %w", cfg.Name, err)
+				return false, fmt.Errorf("read an address of %s: %w", cfg.Name, err)
 			}
 			scan.Batch = append(scan.Batch, address)
 			derived++
 			if err := writeAddressScan(marker, scan); err != nil {
-				return err
+				return false, err
 			}
 		}
 		used, err := addressesUsed(ctx, node, scan.Batch)
 		if err != nil {
-			return fmt.Errorf("read the coins of %s: %w", cfg.Name, err)
+			return false, fmt.Errorf("read the coins of %s: %w", cfg.Name, err)
 		}
 		if !used {
 			break
 		}
+		found = true
 		scan = addressScan{}
 		if err := writeAddressScan(marker, scan); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if err := os.Remove(marker); err != nil {
-		return fmt.Errorf("record the address scan of %s: %w", cfg.Name, err)
+		return false, fmt.Errorf("record the address scan of %s: %w", cfg.Name, err)
 	}
 	o.log.Info().Str("binary", cfg.Name).Int("addresses", derived).Msg("scanned the addresses of a rebuilt wallet")
-	return nil
+	return found, nil
+}
+
+// newAddressMethod is the RPC that derives the next address of cfg.
+func newAddressMethod(cfg BinaryConfig) string {
+	if cfg.Name == "zside" {
+		return "get_new_transparent_address"
+	}
+	return "get_new_address"
 }
 
 // runningScan is an address scan in the background.
@@ -458,6 +508,15 @@ func (o *Orchestrator) stopAddressScans() {
 		<-scan.done
 		return true
 	})
+}
+
+// stopAddressScan stops the address scan of one sidechain and waits for it.
+func (o *Orchestrator) stopAddressScan(name string) {
+	if value, ok := o.addressScans.Load(name); ok {
+		scan := value.(*runningScan)
+		scan.cancel()
+		<-scan.done
+	}
 }
 
 // sidechainSyncPoll is how often a scan asks whether the node caught up.
@@ -584,6 +643,12 @@ func lostWalletTip(run *ManagedProcess) bool {
 // LoadedSidechainWallet names the wallet whose wallet.mdb or Core wallet a
 // sidechain holds. Empty for a sidechain that never started with a wallet.
 func (o *Orchestrator) LoadedSidechainWallet(cfg BinaryConfig) (string, error) {
+	key, err := o.loadedSidechainKey(cfg)
+	return wallet.WalletIDOfKey(key), err
+}
+
+// loadedSidechainKey is LoadedSidechainWallet with the key of restored words.
+func (o *Orchestrator) loadedSidechainKey(cfg BinaryConfig) (string, error) {
 	if isCoreSidechain(cfg) {
 		loaded, ok := o.loadedCoreSidechainWallet(cfg)
 		if !ok {
@@ -595,12 +660,9 @@ func (o *Orchestrator) LoadedSidechainWallet(cfg BinaryConfig) (string, error) {
 	if !ok {
 		return "", nil
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, walletStampFile))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("read the wallet stamp of %s: %w", cfg.Name, err)
-	}
-	if stamped := strings.TrimSpace(string(raw)); stamped != "" {
-		return stamped, nil
+	stamped, err := readWalletStamp(dir)
+	if err != nil || stamped != "" {
+		return stamped, err
 	}
 	// A wallet.mdb from before the stamp is the starter wallet's.
 	exists, err := pathExists(filepath.Join(dir, sidechainWalletFile))
@@ -635,16 +697,21 @@ func (o *Orchestrator) ReloadSidechainWallets(ctx context.Context) error {
 	if walletID == "" {
 		return nil
 	}
-	return errors.Join(o.restartSidechainsWithAnotherWallet(ctx, walletID), o.reloadCoreSidechainWallets(ctx, walletID))
+	return errors.Join(o.restartSidechainsWithAnotherWallet(ctx), o.reloadCoreSidechainWallets(ctx, walletID))
 }
 
-func (o *Orchestrator) restartSidechainsWithAnotherWallet(ctx context.Context, walletID string) error {
-	stale, err := o.sidechainsWithAnotherWallet(walletID)
+func (o *Orchestrator) restartSidechainsWithAnotherWallet(ctx context.Context) error {
+	stale, err := o.sidechainsWithAnotherWallet()
 	if err != nil {
 		return err
 	}
-	restarts := make(map[string]StartOpts, len(stale))
-	for _, cfg := range stale {
+	return o.restartSidechains(ctx, stale)
+}
+
+// restartSidechains restarts running sidechains with the arguments they have.
+func (o *Orchestrator) restartSidechains(ctx context.Context, cfgs []BinaryConfig) error {
+	restarts := make(map[string]StartOpts, len(cfgs))
+	for _, cfg := range cfgs {
 		if o.process.IsAdopted(cfg.Name) && !o.mayStopAdopted(cfg.Name) {
 			return fmt.Errorf("stop %s in its own launcher before you change the wallet", cfg.Name)
 		}
@@ -675,6 +742,7 @@ func (o *Orchestrator) restartSidechainsWithAnotherWallet(ctx context.Context, w
 			errs = append(errs, fmt.Errorf("%s did not stop for the wallet change", name))
 			break
 		}
+		o.stopAddressScan(name)
 		stopped = append(stopped, name)
 	}
 	for _, name := range stopped {
@@ -695,6 +763,14 @@ func (o *Orchestrator) restartSidechainsWithAnotherWallet(ctx context.Context, w
 	return errors.Join(errs...)
 }
 
+// sidechainKey is the key of the wallet that cfg loads at its next start.
+func (o *Orchestrator) sidechainKey(cfg BinaryConfig) string {
+	if isCoreSidechain(cfg) {
+		return o.WalletSvc.SidechainWalletID()
+	}
+	return o.WalletSvc.SidechainWalletKey(cfg.Slot)
+}
+
 // realignSidechainWallet swaps in the wallet.mdb of the active wallet and
 // writes its starter into opts, for a daemon the swap skipped while it ran.
 func (o *Orchestrator) realignSidechainWallet(cfg BinaryConfig, opts *StartOpts) error {
@@ -706,11 +782,11 @@ func (o *Orchestrator) realignSidechainWallet(cfg BinaryConfig, opts *StartOpts)
 	return o.injectSidechainStarter(cfg, opts, walletID)
 }
 
-// reloadIfWalletChanged restarts a sidechain that booted with walletID after
-// the sidechains moved to another wallet. A wallet change during the boot found
+// reloadIfWalletChanged restarts a sidechain that booted with the wallet of key
+// after it moved to another wallet. A wallet change during the boot found
 // the sidechain stopped, so it did not restart it.
-func (o *Orchestrator) reloadIfWalletChanged(walletID string) {
-	if walletID == "" || o.WalletSvc == nil || o.WalletSvc.SidechainWalletID() == walletID {
+func (o *Orchestrator) reloadIfWalletChanged(cfg BinaryConfig, key string) {
+	if key == "" || o.WalletSvc == nil || o.sidechainKey(cfg) == key {
 		return
 	}
 	go func() {
@@ -721,18 +797,18 @@ func (o *Orchestrator) reloadIfWalletChanged(walletID string) {
 }
 
 // sidechainsWithAnotherWallet lists each running sidechain whose wallet.mdb is
-// not the one of walletID.
-func (o *Orchestrator) sidechainsWithAnotherWallet(walletID string) ([]BinaryConfig, error) {
+// not the one it loads now.
+func (o *Orchestrator) sidechainsWithAnotherWallet() ([]BinaryConfig, error) {
 	var stale []BinaryConfig
 	for _, cfg := range o.Configs() {
 		if _, _, ok := o.sidechainWalletDir(cfg); !ok || !o.process.IsRunning(cfg.Name) {
 			continue
 		}
-		loaded, err := o.LoadedSidechainWallet(cfg)
+		loaded, err := o.loadedSidechainKey(cfg)
 		if err != nil {
 			return nil, err
 		}
-		if loaded != walletID {
+		if loaded != o.sidechainKey(cfg) {
 			stale = append(stale, cfg)
 		}
 	}

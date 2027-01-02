@@ -1447,6 +1447,60 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Tells which wallet a sidechain loads.
+  Future<walletmanagerv1walletmanager.GetSidechainWalletResponse> getSidechainWallet(
+    walletmanagerv1walletmanager.GetSidechainWalletRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getSidechainWallet,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Makes one sidechain load the wallet of a BIP39 mnemonic. The wallet it had is kept aside.
+  Future<walletmanagerv1walletmanager.RestoreSidechainWalletResponse> restoreSidechainWallet(
+    walletmanagerv1walletmanager.RestoreSidechainWalletRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.restoreSidechainWallet,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Makes the sidechain load the wallet that BitWindow derives for it again.
+  Future<walletmanagerv1walletmanager.ResetSidechainWalletResponse> resetSidechainWallet(
+    walletmanagerv1walletmanager.ResetSidechainWalletRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.resetSidechainWallet,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Seed access for cheque engine
   Future<walletmanagerv1walletmanager.GetWalletSeedResponse> getWalletSeed(
     walletmanagerv1walletmanager.GetWalletSeedRequest input, {

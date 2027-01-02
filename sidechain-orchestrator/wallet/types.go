@@ -296,6 +296,17 @@ type SidechainWallet struct {
 	Slot     int    `json:"slot"`
 	Name     string `json:"name"`
 	Mnemonic string `json:"mnemonic"`
+	// RestoredMnemonic holds the words the user restored on this sidechain. The
+	// sidechain loads them in place of Mnemonic.
+	RestoredMnemonic string `json:"restored_mnemonic,omitempty"`
+}
+
+// Words are the words the sidechain loads.
+func (w SidechainWallet) Words() string {
+	if w.RestoredMnemonic != "" {
+		return w.RestoredMnemonic
+	}
+	return w.Mnemonic
 }
 
 // SidechainSlot describes a sidechain for wallet generation.

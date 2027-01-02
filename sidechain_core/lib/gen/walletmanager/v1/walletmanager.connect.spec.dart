@@ -649,6 +649,30 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.PreviewWalletFromEntropyResponse.new,
   );
 
+  /// Tells which wallet a sidechain loads.
+  static const getSidechainWallet = connect.Spec(
+    '/$name/GetSidechainWallet',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetSidechainWalletRequest.new,
+    walletmanagerv1walletmanager.GetSidechainWalletResponse.new,
+  );
+
+  /// Makes one sidechain load the wallet of a BIP39 mnemonic. The wallet it had is kept aside.
+  static const restoreSidechainWallet = connect.Spec(
+    '/$name/RestoreSidechainWallet',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.RestoreSidechainWalletRequest.new,
+    walletmanagerv1walletmanager.RestoreSidechainWalletResponse.new,
+  );
+
+  /// Makes the sidechain load the wallet that BitWindow derives for it again.
+  static const resetSidechainWallet = connect.Spec(
+    '/$name/ResetSidechainWallet',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.ResetSidechainWalletRequest.new,
+    walletmanagerv1walletmanager.ResetSidechainWalletResponse.new,
+  );
+
   /// Seed access for cheque engine
   static const getWalletSeed = connect.Spec(
     '/$name/GetWalletSeed',

@@ -688,7 +688,7 @@ func (o *Orchestrator) restartResetBinary(ctx context.Context, binary ResetBinar
 			break
 		}
 		o.startTargetOnly(ctx, cfg, opts, ch, nil)
-		o.reloadIfWalletChanged(walletID)
+		o.reloadIfWalletChanged(cfg, walletID)
 	}
 
 	close(ch)

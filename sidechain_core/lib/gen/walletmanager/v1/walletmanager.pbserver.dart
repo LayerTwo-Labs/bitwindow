@@ -142,6 +142,12 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.ValidateMnemonicRequest request);
   $async.Future<$3.PreviewWalletFromEntropyResponse> previewWalletFromEntropy(
       $pb.ServerContext ctx, $3.PreviewWalletFromEntropyRequest request);
+  $async.Future<$3.GetSidechainWalletResponse> getSidechainWallet(
+      $pb.ServerContext ctx, $3.GetSidechainWalletRequest request);
+  $async.Future<$3.RestoreSidechainWalletResponse> restoreSidechainWallet(
+      $pb.ServerContext ctx, $3.RestoreSidechainWalletRequest request);
+  $async.Future<$3.ResetSidechainWalletResponse> resetSidechainWallet(
+      $pb.ServerContext ctx, $3.ResetSidechainWalletRequest request);
   $async.Future<$3.GetWalletSeedResponse> getWalletSeed($pb.ServerContext ctx, $3.GetWalletSeedRequest request);
   $async.Future<$3.ListCoreVariantsResponse> listCoreVariants(
       $pb.ServerContext ctx, $3.ListCoreVariantsRequest request);
@@ -318,6 +324,12 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.ValidateMnemonicRequest();
       case 'PreviewWalletFromEntropy':
         return $3.PreviewWalletFromEntropyRequest();
+      case 'GetSidechainWallet':
+        return $3.GetSidechainWalletRequest();
+      case 'RestoreSidechainWallet':
+        return $3.RestoreSidechainWalletRequest();
+      case 'ResetSidechainWallet':
+        return $3.ResetSidechainWalletRequest();
       case 'GetWalletSeed':
         return $3.GetWalletSeedRequest();
       case 'ListCoreVariants':
@@ -506,6 +518,12 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return validateMnemonic(ctx, request as $3.ValidateMnemonicRequest);
       case 'PreviewWalletFromEntropy':
         return previewWalletFromEntropy(ctx, request as $3.PreviewWalletFromEntropyRequest);
+      case 'GetSidechainWallet':
+        return getSidechainWallet(ctx, request as $3.GetSidechainWalletRequest);
+      case 'RestoreSidechainWallet':
+        return restoreSidechainWallet(ctx, request as $3.RestoreSidechainWalletRequest);
+      case 'ResetSidechainWallet':
+        return resetSidechainWallet(ctx, request as $3.ResetSidechainWalletRequest);
       case 'GetWalletSeed':
         return getWalletSeed(ctx, request as $3.GetWalletSeedRequest);
       case 'ListCoreVariants':

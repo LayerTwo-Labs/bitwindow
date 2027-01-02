@@ -2364,6 +2364,324 @@ class SidechainStarter extends $pb.GeneratedMessage {
   void clearMnemonic() => $_clearField(3);
 }
 
+class GetSidechainWalletRequest extends $pb.GeneratedMessage {
+  factory GetSidechainWalletRequest({
+    $core.int? slot,
+  }) {
+    final result = GetSidechainWalletRequest._();
+    if (slot != null) result.slot = slot;
+    return result;
+  }
+
+  GetSidechainWalletRequest._();
+
+  factory GetSidechainWalletRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainWalletRequest()..mergeFromBuffer(data, registry);
+  factory GetSidechainWalletRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainWalletRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSidechainWalletRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetSidechainWalletRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'slot')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainWalletRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainWalletRequest copyWith(void Function(GetSidechainWalletRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSidechainWalletRequest)) as GetSidechainWalletRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSidechainWalletRequest() / GetSidechainWalletRequest.new instead')
+  static GetSidechainWalletRequest create() => GetSidechainWalletRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSidechainWalletRequest._();
+  @$core.override
+  GetSidechainWalletRequest createEmptyInstance() => GetSidechainWalletRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSidechainWalletRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSidechainWalletRequest>(GetSidechainWalletRequest.$_createMessage);
+  static GetSidechainWalletRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get slot => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set slot($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSlot() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSlot() => $_clearField(1);
+}
+
+class GetSidechainWalletResponse extends $pb.GeneratedMessage {
+  factory GetSidechainWalletResponse({
+    $core.String? walletName,
+    $core.bool? restored,
+  }) {
+    final result = GetSidechainWalletResponse._();
+    if (walletName != null) result.walletName = walletName;
+    if (restored != null) result.restored = restored;
+    return result;
+  }
+
+  GetSidechainWalletResponse._();
+
+  factory GetSidechainWalletResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainWalletResponse()..mergeFromBuffer(data, registry);
+  factory GetSidechainWalletResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainWalletResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSidechainWalletResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetSidechainWalletResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletName')
+    ..aOB(2, _omitFieldNames ? '' : 'restored')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainWalletResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainWalletResponse copyWith(void Function(GetSidechainWalletResponse) updates) =>
+      super.copyWith((message) => updates(message as GetSidechainWalletResponse)) as GetSidechainWalletResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSidechainWalletResponse() / GetSidechainWalletResponse.new instead')
+  static GetSidechainWalletResponse create() => GetSidechainWalletResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetSidechainWalletResponse._();
+  @$core.override
+  GetSidechainWalletResponse createEmptyInstance() => GetSidechainWalletResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetSidechainWalletResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSidechainWalletResponse>(GetSidechainWalletResponse.$_createMessage);
+  static GetSidechainWalletResponse? _defaultInstance;
+
+  /// The BitWindow wallet that the sidechain wallet belongs to. Empty before any exists.
+  @$pb.TagNumber(1)
+  $core.String get walletName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletName() => $_clearField(1);
+
+  /// True when the sidechain loads words that the user restored.
+  @$pb.TagNumber(2)
+  $core.bool get restored => $_getBF(1);
+  @$pb.TagNumber(2)
+  set restored($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRestored() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRestored() => $_clearField(2);
+}
+
+class RestoreSidechainWalletRequest extends $pb.GeneratedMessage {
+  factory RestoreSidechainWalletRequest({
+    $core.int? slot,
+    $core.String? mnemonic,
+  }) {
+    final result = RestoreSidechainWalletRequest._();
+    if (slot != null) result.slot = slot;
+    if (mnemonic != null) result.mnemonic = mnemonic;
+    return result;
+  }
+
+  RestoreSidechainWalletRequest._();
+
+  factory RestoreSidechainWalletRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreSidechainWalletRequest()..mergeFromBuffer(data, registry);
+  factory RestoreSidechainWalletRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreSidechainWalletRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'RestoreSidechainWalletRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: RestoreSidechainWalletRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'slot')
+    ..aOS(2, _omitFieldNames ? '' : 'mnemonic')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreSidechainWalletRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreSidechainWalletRequest copyWith(void Function(RestoreSidechainWalletRequest) updates) =>
+      super.copyWith((message) => updates(message as RestoreSidechainWalletRequest)) as RestoreSidechainWalletRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RestoreSidechainWalletRequest() / RestoreSidechainWalletRequest.new instead')
+  static RestoreSidechainWalletRequest create() => RestoreSidechainWalletRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RestoreSidechainWalletRequest._();
+  @$core.override
+  RestoreSidechainWalletRequest createEmptyInstance() => RestoreSidechainWalletRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RestoreSidechainWalletRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RestoreSidechainWalletRequest>(RestoreSidechainWalletRequest.$_createMessage);
+  static RestoreSidechainWalletRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get slot => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set slot($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSlot() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSlot() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get mnemonic => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set mnemonic($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMnemonic() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMnemonic() => $_clearField(2);
+}
+
+class RestoreSidechainWalletResponse extends $pb.GeneratedMessage {
+  factory RestoreSidechainWalletResponse() => RestoreSidechainWalletResponse._();
+
+  RestoreSidechainWalletResponse._();
+
+  factory RestoreSidechainWalletResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreSidechainWalletResponse()..mergeFromBuffer(data, registry);
+  factory RestoreSidechainWalletResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreSidechainWalletResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'RestoreSidechainWalletResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: RestoreSidechainWalletResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreSidechainWalletResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreSidechainWalletResponse copyWith(void Function(RestoreSidechainWalletResponse) updates) =>
+      super.copyWith((message) => updates(message as RestoreSidechainWalletResponse)) as RestoreSidechainWalletResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RestoreSidechainWalletResponse() / RestoreSidechainWalletResponse.new instead')
+  static RestoreSidechainWalletResponse create() => RestoreSidechainWalletResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RestoreSidechainWalletResponse._();
+  @$core.override
+  RestoreSidechainWalletResponse createEmptyInstance() => RestoreSidechainWalletResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RestoreSidechainWalletResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RestoreSidechainWalletResponse>(RestoreSidechainWalletResponse.$_createMessage);
+  static RestoreSidechainWalletResponse? _defaultInstance;
+}
+
+class ResetSidechainWalletRequest extends $pb.GeneratedMessage {
+  factory ResetSidechainWalletRequest({
+    $core.int? slot,
+  }) {
+    final result = ResetSidechainWalletRequest._();
+    if (slot != null) result.slot = slot;
+    return result;
+  }
+
+  ResetSidechainWalletRequest._();
+
+  factory ResetSidechainWalletRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetSidechainWalletRequest()..mergeFromBuffer(data, registry);
+  factory ResetSidechainWalletRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetSidechainWalletRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ResetSidechainWalletRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ResetSidechainWalletRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'slot')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetSidechainWalletRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetSidechainWalletRequest copyWith(void Function(ResetSidechainWalletRequest) updates) =>
+      super.copyWith((message) => updates(message as ResetSidechainWalletRequest)) as ResetSidechainWalletRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ResetSidechainWalletRequest() / ResetSidechainWalletRequest.new instead')
+  static ResetSidechainWalletRequest create() => ResetSidechainWalletRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ResetSidechainWalletRequest._();
+  @$core.override
+  ResetSidechainWalletRequest createEmptyInstance() => ResetSidechainWalletRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ResetSidechainWalletRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResetSidechainWalletRequest>(ResetSidechainWalletRequest.$_createMessage);
+  static ResetSidechainWalletRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get slot => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set slot($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSlot() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSlot() => $_clearField(1);
+}
+
+class ResetSidechainWalletResponse extends $pb.GeneratedMessage {
+  factory ResetSidechainWalletResponse() => ResetSidechainWalletResponse._();
+
+  ResetSidechainWalletResponse._();
+
+  factory ResetSidechainWalletResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetSidechainWalletResponse()..mergeFromBuffer(data, registry);
+  factory ResetSidechainWalletResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetSidechainWalletResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ResetSidechainWalletResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ResetSidechainWalletResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetSidechainWalletResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetSidechainWalletResponse copyWith(void Function(ResetSidechainWalletResponse) updates) =>
+      super.copyWith((message) => updates(message as ResetSidechainWalletResponse)) as ResetSidechainWalletResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ResetSidechainWalletResponse() / ResetSidechainWalletResponse.new instead')
+  static ResetSidechainWalletResponse create() => ResetSidechainWalletResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ResetSidechainWalletResponse._();
+  @$core.override
+  ResetSidechainWalletResponse createEmptyInstance() => ResetSidechainWalletResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ResetSidechainWalletResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResetSidechainWalletResponse>(ResetSidechainWalletResponse.$_createMessage);
+  static ResetSidechainWalletResponse? _defaultInstance;
+}
+
 class ListWalletsRequest extends $pb.GeneratedMessage {
   factory ListWalletsRequest() => ListWalletsRequest._();
 
@@ -16718,6 +17036,24 @@ class WalletManagerServiceApi {
           $pb.ClientContext? ctx, PreviewWalletFromEntropyRequest request) =>
       _client.invoke<PreviewWalletFromEntropyResponse>(
           ctx, 'WalletManagerService', 'PreviewWalletFromEntropy', request, PreviewWalletFromEntropyResponse());
+
+  /// Tells which wallet a sidechain loads.
+  $async.Future<GetSidechainWalletResponse> getSidechainWallet(
+          $pb.ClientContext? ctx, GetSidechainWalletRequest request) =>
+      _client.invoke<GetSidechainWalletResponse>(
+          ctx, 'WalletManagerService', 'GetSidechainWallet', request, GetSidechainWalletResponse());
+
+  /// Makes one sidechain load the wallet of a BIP39 mnemonic. The wallet it had is kept aside.
+  $async.Future<RestoreSidechainWalletResponse> restoreSidechainWallet(
+          $pb.ClientContext? ctx, RestoreSidechainWalletRequest request) =>
+      _client.invoke<RestoreSidechainWalletResponse>(
+          ctx, 'WalletManagerService', 'RestoreSidechainWallet', request, RestoreSidechainWalletResponse());
+
+  /// Makes the sidechain load the wallet that BitWindow derives for it again.
+  $async.Future<ResetSidechainWalletResponse> resetSidechainWallet(
+          $pb.ClientContext? ctx, ResetSidechainWalletRequest request) =>
+      _client.invoke<ResetSidechainWalletResponse>(
+          ctx, 'WalletManagerService', 'ResetSidechainWallet', request, ResetSidechainWalletResponse());
 
   /// Seed access for cheque engine
   $async.Future<GetWalletSeedResponse> getWalletSeed($pb.ClientContext? ctx, GetWalletSeedRequest request) => _client

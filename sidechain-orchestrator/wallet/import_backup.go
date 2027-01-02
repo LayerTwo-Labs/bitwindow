@@ -144,6 +144,9 @@ func takesOver(have, w *WalletData) bool {
 		if sc.Mnemonic != "" && starterOf(have, sc.Slot) != sc.Mnemonic {
 			return false
 		}
+		if sc.RestoredMnemonic != "" && restoredWords(have, sc.Slot) != sc.RestoredMnemonic {
+			return false
+		}
 	}
 	return true
 }

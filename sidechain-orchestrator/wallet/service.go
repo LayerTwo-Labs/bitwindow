@@ -612,7 +612,7 @@ func (s *Service) GetSidechainMnemonic(slot int) string {
 	}
 	for _, sc := range w.Sidechains {
 		if sc.Slot == slot {
-			return sc.Mnemonic
+			return sc.Words()
 		}
 	}
 	return ""
@@ -1832,22 +1832,28 @@ func (s *Service) WriteSidechainStarter(slot int) (string, error) {
 	return s.writeSidechainStarter(starter, slot)
 }
 
-// WriteSidechainStarterFor is WriteSidechainStarter for the wallet walletID.
-func (s *Service) WriteSidechainStarterFor(walletID string, slot int) (string, error) {
+// WriteSidechainStarterFor writes the words of the wallet that key names, as
+// SidechainWalletKey gives it. It fails when the user changed the restored words
+// since.
+func (s *Service) WriteSidechainStarterFor(key string, slot int) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	starter := s.seededWallet(walletID)
+	starter := s.seededWallet(WalletIDOfKey(key))
 	if starter == nil {
-		return "", fmt.Errorf("wallet %s holds no seed for a sidechain starter", walletID)
+		return "", fmt.Errorf("wallet %s holds no seed for a sidechain starter", WalletIDOfKey(key))
 	}
-	return s.writeSidechainStarter(starter, slot)
+	if !HoldsRestoredWords(key) {
+		return s.writeSidechainStarter(starter, slot)
+	}
+	if sidechainKey(starter, slot) != key {
+		return "", fmt.Errorf("the restored wallet of slot %d changed during the start", slot)
+	}
+	return s.writeSidechainWords(key, slot, restoredWords(starter, slot))
 }
 
 // writeSidechainStarter must be called with mu held.
 func (s *Service) writeSidechainStarter(starter *WalletData, slot int) (string, error) {
-	s.log.Info().Int("slot", slot).Str("wallet_id", starter.ID).Msg("writing sidechain starter file")
-
 	var mnemonic string
 	for _, sc := range starter.Sidechains {
 		if sc.Slot == slot {
@@ -1859,9 +1865,12 @@ func (s *Service) writeSidechainStarter(starter *WalletData, slot int) (string, 
 		s.log.Warn().Int("slot", slot).Int("sidechain_count", len(starter.Sidechains)).Msg("sidechain starter: slot not found in starter wallet")
 		return "", fmt.Errorf("sidechain slot %d not found in starter wallet", slot)
 	}
+	return s.writeSidechainWords(starter.ID, slot, mnemonic)
+}
 
+func (s *Service) writeSidechainWords(key string, slot int, mnemonic string) (string, error) {
 	// One file for each wallet, so a start never reads the seed of another wallet.
-	path, err := s.writeStarterFile(fmt.Sprintf("sidechain_%d_%s_starter.txt", slot, starter.ID), mnemonic)
+	path, err := s.writeStarterFile(fmt.Sprintf("sidechain_%d_%s_starter.txt", slot, key), mnemonic)
 	if err != nil {
 		return "", fmt.Errorf("write sidechain starter: %w", err)
 	}
