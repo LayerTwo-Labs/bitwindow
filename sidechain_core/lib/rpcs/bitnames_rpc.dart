@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:connectrpc/protobuf.dart';
 import 'package:sidechain_core/rpcs/keepalive_http_client.dart';
@@ -25,6 +26,15 @@ abstract class BitnamesRPC extends SidechainRPC {
 
   @override
   bool get listsTransactions => false;
+
+  /// A name can commit to data that its server holds, and publishes a key only when asked to.
+  bool get hasCommitments => true;
+
+  /// The form of [name] that the chain hashes.
+  String canonicalName(String name) => name;
+
+  /// The hashes of the BitNames that this wallet owns.
+  Future<Set<String>> ownedNames() async => ownedBitNames(await listUTXOs());
 
   /// Get balance in sats
   Future<BalanceResponse> getBalance();
@@ -734,7 +744,9 @@ class BitNameData {
   final String? socketAddrV4;
   final String? socketAddrV6;
 
-  /// A `host:port` the node resolves by DNS, when no socket address is set.
+  /// Public texts that only BitNames II holds.
+  final String? greeting;
+  final String? contacts;
 
   BitNameData({
     this.commitment,
@@ -742,6 +754,8 @@ class BitNameData {
     this.paymailFeeSats,
     this.socketAddrV4,
     this.socketAddrV6,
+    this.greeting,
+    this.contacts,
   });
 
   Map<String, dynamic> toJson() => {
@@ -845,9 +859,23 @@ class BitnameDetails {
   final String? socketAddrV4;
   final String? socketAddrV6;
 
-  /// The one key of the name, which encrypts and signs ("BNsXPub…").
+  /// The key that encrypts to the name.
   final String? xpubkey;
+
+  /// The key that signs for the name. Null for a BitNames II name that other names hold.
+  final String? signingKey;
   final int? paymailFeeSats;
+
+  /// The names that hold this one, such as `2-of-3: 1739-0329, …`.
+  final String? heldBy;
+
+  /// How far to trust the name, most urgent first.
+  final List<String> states;
+  final String? greeting;
+  final String? contacts;
+
+  /// The destination of a payment to the name, when the node has one that is not an address.
+  final String? payTo;
 
   BitnameDetails({
     required this.seqId,
@@ -857,7 +885,69 @@ class BitnameDetails {
     this.socketAddrV6,
     this.xpubkey,
     this.paymailFeeSats,
-  });
+  }) : signingKey = xpubkey,
+       heldBy = null,
+       states = const [],
+       greeting = null,
+       contacts = null,
+       payTo = null;
+
+  /// Reads a row of the BitNames II node.
+  factory BitnameDetails.fromRow(Map<String, dynamic> json) {
+    final row = json['row'] as Map<String, dynamic>;
+    final payload = json['payload'] as Map<String, dynamic>? ?? const {};
+    final key = json['encryption_key'] as String?;
+    final owner = row['owner'];
+    final id = row['id'] as String;
+    return BitnameDetails._row(
+      seqId: id,
+      payTo: id,
+      socketAddrV4: payload['ipv4'] as String?,
+      socketAddrV6: payload['ipv6'] as String?,
+      greeting: payload['greeting'] as String?,
+      contacts: payload['contacts'] as String?,
+      xpubkey: key,
+      // A message pays at least 1 sat.
+      paymailFeeSats: key == null ? null : max(payload['paymail_fee_sats'] as int? ?? 0, 1),
+      signingKey: switch (owner) {
+        {'Key': final String key} => key,
+        _ => null,
+      },
+      heldBy: switch (owner) {
+        {'Group': {'kind': final String kind, 'members': final List<dynamic> members}} =>
+          '$kind: ${members.join(', ')}',
+        _ => null,
+      },
+      states: [for (final state in json['states'] as List<dynamic>) _stateNames[state] ?? '$state'],
+    );
+  }
+
+  BitnameDetails._row({
+    required this.seqId,
+    required this.payTo,
+    required this.socketAddrV4,
+    required this.socketAddrV6,
+    required this.greeting,
+    required this.contacts,
+    required this.xpubkey,
+    required this.paymailFeeSats,
+    required this.signingKey,
+    required this.heldBy,
+    required this.states,
+  }) : socketAddrHost = null,
+       commitment = null;
+
+  static const _preRegistered = 'Pre-Registered';
+  static const _stateNames = {
+    'PreviousName': 'Previous Name',
+    'PreRegistered': _preRegistered,
+    'RecentChange': 'Recent Change',
+    'IcannFormatted': 'ICANN Formatted',
+    'IcannSuperkey': 'ICANN Superkey',
+  };
+
+  /// The name is set aside for its namesake, and nobody has it yet.
+  bool get preRegistered => states.contains(_preRegistered);
 
   factory BitnameDetails.fromJson(Map<String, dynamic> json) => BitnameDetails(
     seqId: json['seq_id'] as String,
@@ -870,13 +960,126 @@ class BitnameDetails {
   );
 }
 
-/// BitNames II's node: the BitNames service under the orchestrator's `/bitnames2` prefix.
 /// The BitNames client of [type], from any scope. BitNames II's client also stands as [BitnamesRPC] while its pages show.
 BitnamesRPC? bitnamesClient(BinaryType type) => GetIt.I
     .findAll<BitnamesRPC>(inAllScopes: true, instantiateLazySingletons: true)
     .where((rpc) => rpc.binaryType == type)
     .firstOrNull;
 
-class Bitnames2Live extends BitnamesLive {
+/// A message that the BitNames II node found and decrypted.
+class PaymailMessage {
+  final String outpoint;
+
+  /// The ID of the name it is for.
+  final String to;
+  final int sats;
+  final int? height;
+
+  /// Null when this wallet can't decrypt it.
+  final String? text;
+
+  const PaymailMessage({required this.outpoint, required this.to, required this.sats, this.height, this.text});
+
+  factory PaymailMessage.fromJson(Map<String, dynamic> json) => PaymailMessage(
+    outpoint: Outpoint.fromJson(json['outpoint'] as Map<String, dynamic>).id,
+    to: (json['to'] as Map<String, dynamic>)['id'] as String,
+    sats: json['value_sats'] as int,
+    height: json['height'] as int?,
+    text: json['message'] as String?,
+  );
+}
+
+/// A node that encrypts, sends and finds PayMail itself.
+abstract interface class NodePaymail {
+  /// Encrypts [text] to the name [id] and sends it with [sats]. Returns the txid.
+  Future<String> sendPaymail({required String id, required String text, required int sats, required int feeSats});
+
+  /// The messages to the names of this wallet, latest first.
+  Future<List<PaymailMessage>> listPaymail();
+}
+
+/// BitNames II's node, behind the orchestrator's `/bitnames2` prefix. Its names are rows and not coins.
+class Bitnames2Live extends BitnamesLive implements NodePaymail {
+  static const _pageSize = 1000;
+
+  /// The endings that the chain drops from a name.
+  static final _ending = RegExp(r'^([^.]+)\.(p2p|alt|bit|i2p|ecx|ecash|sat|anarchy|punk)$');
+
   Bitnames2Live() : super(binaryType: BinaryType.BINARY_TYPE_BITNAMES2, pathPrefix: '/bitnames2');
+
+  @override
+  bool get hasCommitments => false;
+
+  @override
+  String canonicalName(String name) {
+    final lower = name.toLowerCase();
+    return _ending.firstMatch(lower)?.group(1) ?? lower;
+  }
+
+  @override
+  Future<Set<String>> ownedNames() async => {
+    for (final name in (await callRAW('my_bitnames') as List<dynamic>).cast<Map<String, dynamic>>())
+      if (name['role'] == 'Owner') _hash(name),
+  };
+
+  static String _hash(Map<String, dynamic> name) => (name['row'] as Map<String, dynamic>)['name_hash'] as String;
+
+  @override
+  Future<List<BitnameEntry>> listBitNames() async {
+    final saved = (await HashNameMappingSetting.settings.getValue(HashNameMappingSetting())).value;
+    final entries = <BitnameEntry>[];
+    for (;;) {
+      // A page starts with the last name of the page before.
+      final start = entries.lastOrNull?.details.seqId;
+      final page = await callRAW('bitnames', [
+        {'start': start, 'limit': _pageSize},
+      ]);
+      for (final name in (page as List<dynamic>).cast<Map<String, dynamic>>().skip(start == null ? 0 : 1)) {
+        final hash = _hash(name);
+        entries.add(
+          BitnameEntry(
+            hash: hash,
+            plaintextName: name['plain_name'] as String? ?? saved[hash]?.name,
+            details: BitnameDetails.fromRow(name),
+          ),
+        );
+      }
+      if (page.length < _pageSize) return entries;
+    }
+  }
+
+  /// The node makes the owner key, which also encrypts.
+  @override
+  Future<String> registerBitName(String plainName, BitNameData? data) async {
+    if (data?.commitment != null) {
+      throw const FormatException('BitNames II holds no commitments.');
+    }
+    final payload = {
+      'ipv4': ?data?.socketAddrV4,
+      'ipv6': ?data?.socketAddrV6,
+      'paymail_fee_sats': ?data?.paymailFeeSats,
+      'greeting': ?data?.greeting,
+      'contacts': ?data?.contacts,
+    };
+    final result = await callRAW('register_bitname', [plainName, payload]) as Map<String, dynamic>;
+    final txid = result['txid'];
+    if (txid is! String) {
+      throw StateError('The registration was not sent: ${result['status']}');
+    }
+    return txid;
+  }
+
+  @override
+  Future<String> sendPaymail({
+    required String id,
+    required String text,
+    required int sats,
+    required int feeSats,
+  }) async => await callRAW('send_paymail', [id, text, sats, feeSats]) as String;
+
+  @override
+  Future<List<PaymailMessage>> listPaymail() async => [
+    for (final message in (await callRAW('get_paymail') as List<dynamic>).cast<Map<String, dynamic>>())
+      PaymailMessage.fromJson(message),
+  ];
 }

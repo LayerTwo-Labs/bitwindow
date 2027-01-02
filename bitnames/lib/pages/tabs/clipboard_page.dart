@@ -93,7 +93,7 @@ class _ClipboardTabPageState extends State<ClipboardTabPage> {
       status = null;
       return '';
     }
-    final signer = sign ? provider.myKeys.where((k) => k.name == from).firstOrNull : null;
+    final signer = sign ? provider.signingKeys.where((k) => k.name == from).firstOrNull : null;
     if (sign && signer == null) {
       throw const FormatException('Pick one of your names to sign as.');
     }
@@ -180,7 +180,7 @@ class _ClipboardTabPageState extends State<ClipboardTabPage> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final mine = provider.myKeys;
+    final mine = provider.signingKeys;
     final encode = mode == DecodeMode.encode;
     return QtPage(
       child: SailColumn(

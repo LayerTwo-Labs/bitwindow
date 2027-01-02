@@ -1,12 +1,14 @@
+import 'dart:convert';
+
 import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
-import 'package:bitnames/widgets/modern_bitnames.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/chain_navigator.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:thirds/blake3.dart';
 
 import '../../sail_ui/test/modern_harness.dart';
 import 'mocks/rpc_mock_sidechain.dart';
@@ -15,7 +17,7 @@ import 'test_utils.dart';
 const _json = '{"email":"hi@coffeeshop.com"}';
 
 BitnameEntry _name(String name, {int? postage, String? commitment, String? seqId}) => BitnameEntry(
-  hash: bitnameHash(name),
+  hash: blake3Hex(utf8.encode(name)),
   plaintextName: name,
   details: BitnameDetails(
     seqId: seqId ?? '7',

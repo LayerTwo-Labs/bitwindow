@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:bitnames/pages/tabs/my_names_page.dart';
 import 'package:bitnames/routing/router.dart';
 import 'package:flutter/widgets.dart';
@@ -7,7 +5,6 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/chain_navigator.dart';
 import 'package:sail_ui/shell/publish_key_panel.dart';
-import 'package:thirds/blake3.dart';
 
 /// The BitNames page: the names of the wallet, all names, and the panels to reserve, register and read a name.
 class ModernBitnames extends StatelessWidget {
@@ -51,7 +48,8 @@ class ModernBitnames extends StatelessWidget {
           'All BitNames',
           [
             for (final entry in model.entries)
-              if (!model.provider.ownedHashes.contains(entry.hash)) entry,
+              if (!model.provider.ownedHashes.contains(entry.hash) && (searching || !entry.details.preRegistered))
+                entry,
           ],
           empty: searching ? 'No BitNames match your search' : 'No other BitNames registered yet',
         ),
@@ -164,10 +162,11 @@ class BitnameFormPanel extends StatelessWidget {
     close: close,
     busy: model.registerLoading,
     menuItems: () => [
-      SailMenuItem(
-        onSelected: () => ModernPanelStack.of(context).push((_) => _HelpPanel(close: close)),
-        child: SailText.primary13('Help'),
-      ),
+      if (model.hasCommitments)
+        SailMenuItem(
+          onSelected: () => ModernPanelStack.of(context).push((_) => _HelpPanel(close: close)),
+          child: SailText.primary13('Help'),
+        ),
     ],
     footer: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,35 +179,40 @@ class BitnameFormPanel extends StatelessWidget {
       _tabs(),
       ModernField(controller: model.registerNameController, label: 'Name', hint: 'Enter name to register'),
       _state(model.registerNameController),
-      const ModernGroupTitle('Where Your Record Lives'),
+      ModernGroupTitle(model.hasCommitments ? 'Where Your Record Lives' : 'About You'),
       ModernFields(
         children: [
-          ModernField(
-            controller: model.websiteController,
-            label: 'Domain',
-            hint: 'psztorc.com',
-            error: model.readError,
-            onSubmitted: (_) => model.readCommitmentFromServer(),
-            trailing: model.readLoading
-                ? const SizedBox.square(dimension: 24, child: LoadingIndicator())
-                : ModernFieldButton(
-                    icon: SailSVGAsset.search,
-                    tooltip: 'Get IP Addresses',
-                    onTap: model.readCommitmentFromServer,
-                  ),
-          ),
+          if (!model.hasCommitments) ...[
+            ModernField(controller: model.greetingController, label: 'Greeting', hint: 'Hi, I run a node in Austin'),
+            ModernField(controller: model.contactsController, label: 'Contacts', hint: 'me@example.com'),
+          ] else
+            ModernField(
+              controller: model.websiteController,
+              label: 'Domain',
+              hint: 'psztorc.com',
+              error: model.readError,
+              onSubmitted: (_) => model.readCommitmentFromServer(),
+              trailing: model.readLoading
+                  ? const SizedBox.square(dimension: 24, child: LoadingIndicator())
+                  : ModernFieldButton(
+                      icon: SailSVGAsset.search,
+                      tooltip: 'Get IP Addresses',
+                      onTap: model.readCommitmentFromServer,
+                    ),
+            ),
           ModernField(controller: model.ipv4Controller, label: 'IPv4 Address', hint: '203.0.113.7:6002'),
           ModernField(controller: model.ipv6Controller, label: 'IPv6 Address', hint: '[2606:4700:4700::1111]:6002'),
         ],
       ),
       const SizedBox(height: 4),
-      ModernSumRow(
-        'Commitment',
-        model.commitmentData == null ? '—' : shortId(model.commitmentController.text),
-        onTap: model.commitmentData == null
-            ? null
-            : () async => ModernPanelStack.of(context).push((_) => _CommitmentPanel(model: model, close: close)),
-      ),
+      if (model.hasCommitments)
+        ModernSumRow(
+          'Commitment',
+          model.commitmentData == null ? '—' : shortId(model.commitmentController.text),
+          onTap: model.commitmentData == null
+              ? null
+              : () async => ModernPanelStack.of(context).push((_) => _CommitmentPanel(model: model, close: close)),
+        ),
       const ModernGroupTitle('Messages'),
       ModernField(
         controller: model.paymailFeeController,
@@ -218,24 +222,25 @@ class BitnameFormPanel extends StatelessWidget {
         error: model.postageError,
       ),
       const SizedBox(height: 4),
-      ModernRow(
-        icon: SailSVGAsset.shield,
-        title: 'Private and Signed Messages',
-        subtitle: 'Public key of this wallet',
-        trailing: ModernAmount(model.useXpubkey ? 'On' : 'Off', '', chevron: true),
-        onTap: () async => ModernPanelStack.of(context).push(
-          (_) => PublishKeyPanel(
-            title: 'Private and Signed Messages',
-            icon: SailSVGAsset.shield,
-            help: 'People can send you a message only you can read, and check that a message really comes from you.',
-            value: model.useXpubkey,
-            onChanged: model.setUseXpubkey,
-            keyLabel: 'Public Key',
-            pubkey: model.xpubkey,
-            close: close,
+      if (model.hasCommitments)
+        ModernRow(
+          icon: SailSVGAsset.shield,
+          title: 'Private and Signed Messages',
+          subtitle: 'Public key of this wallet',
+          trailing: ModernAmount(model.useXpubkey ? 'On' : 'Off', '', chevron: true),
+          onTap: () async => ModernPanelStack.of(context).push(
+            (_) => PublishKeyPanel(
+              title: 'Private and Signed Messages',
+              icon: SailSVGAsset.shield,
+              help: 'People can send you a message only you can read, and check that a message really comes from you.',
+              value: model.useXpubkey,
+              onChanged: model.setUseXpubkey,
+              keyLabel: 'Public Key',
+              pubkey: model.xpubkey,
+              close: close,
+            ),
           ),
         ),
-      ),
     ],
   );
 }
@@ -288,6 +293,3 @@ class _HelpPanel extends StatelessWidget {
     ],
   );
 }
-
-/// The hash that the chain keeps for [name].
-String bitnameHash(String name) => blake3Hex(utf8.encode(name));

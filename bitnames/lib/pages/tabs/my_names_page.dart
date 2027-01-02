@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
@@ -10,7 +9,6 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/utils/commitment_validation.dart';
 import 'package:sidechain_core/utils/data_server_address.dart';
-import 'package:thirds/blake3.dart';
 
 @RoutePage()
 class MyNamesTabPage extends StatelessWidget {
@@ -218,7 +216,7 @@ class _BitnamesTable extends StatelessWidget {
           SailTableHeaderCell(name: 'Plaintext Name'),
           SailTableHeaderCell(name: 'Hash'),
           SailTableHeaderCell(name: 'Sequence ID'),
-          SailTableHeaderCell(name: 'Commitment'),
+          SailTableHeaderCell(name: model.hasCommitments ? 'Commitment' : 'Status'),
           SailTableHeaderCell(name: 'Public Key'),
           SailTableHeaderCell(name: 'Paymail Fee', alignment: Alignment.centerRight),
         ],
@@ -228,7 +226,9 @@ class _BitnamesTable extends StatelessWidget {
             SailTableCell(value: entry.plaintextName ?? '<unknown>'),
             SailTableCell(value: '${entry.hash.substring(0, 10)}..', copyValue: entry.hash),
             SailTableCell(value: entry.details.seqId),
-            _shortCell(entry.details.commitment, 21),
+            model.hasCommitments
+                ? _shortCell(entry.details.commitment, 21)
+                : SailTableCell(value: entry.details.states.join(', ')),
             _shortCell(entry.details.xpubkey, 16),
             SailTableCell(
               value: entry.details.paymailFeeSats?.toString() ?? '-',
@@ -330,33 +330,43 @@ class _RegisterForm extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SailTextField(label: 'Name', hintText: 'Enter name to register', controller: model.registerNameController),
-        const _FormHeading(
-          title: 'Where Your Record Lives',
-          subtitle: 'Your server answers with your record. The chain holds the addresses below.',
-        ),
-        const _LabelWithHelp(label: 'Quick Lookup with Domain', message: domainHelp),
-        SailRow(
-          spacing: SailStyleValues.padding08,
-          children: [
-            Expanded(
-              child: SailTextField(
-                hintText: 'psztorc.com',
-                controller: model.websiteController,
-                loading: LoadingDetails(enabled: model.readLoading, description: 'Reading your server...'),
-                onSubmitted: (_) {
-                  model.readCommitmentFromServer();
-                },
+        if (model.hasCommitments) ...[
+          const _FormHeading(
+            title: 'Where Your Record Lives',
+            subtitle: 'Your server answers with your record. The chain holds the addresses below.',
+          ),
+          const _LabelWithHelp(label: 'Quick Lookup with Domain', message: domainHelp),
+          SailRow(
+            spacing: SailStyleValues.padding08,
+            children: [
+              Expanded(
+                child: SailTextField(
+                  hintText: 'psztorc.com',
+                  controller: model.websiteController,
+                  loading: LoadingDetails(enabled: model.readLoading, description: 'Reading your server...'),
+                  onSubmitted: (_) {
+                    model.readCommitmentFromServer();
+                  },
+                ),
               ),
-            ),
-            SailButton(
-              label: 'Get IP Addresses',
-              variant: ButtonVariant.outline,
-              loading: model.readLoading,
-              onPressed: () => model.readCommitmentFromServer(),
-            ),
-          ],
-        ),
-        SailText.secondary12(domainReadHelp),
+              SailButton(
+                label: 'Get IP Addresses',
+                variant: ButtonVariant.outline,
+                loading: model.readLoading,
+                onPressed: () => model.readCommitmentFromServer(),
+              ),
+            ],
+          ),
+          SailText.secondary12(domainReadHelp),
+        ] else ...[
+          const _FormHeading(title: 'About You', subtitle: 'Everyone can read these. All of them are optional.'),
+          SailTextField(
+            label: 'Greeting',
+            hintText: 'Hi, I run a node in Austin',
+            controller: model.greetingController,
+          ),
+          SailTextField(label: 'Contacts', hintText: 'me@example.com', controller: model.contactsController),
+        ],
         SailRow(
           spacing: SailStyleValues.padding08,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,12 +420,13 @@ class _RegisterForm extends StatelessWidget {
           controller: model.paymailFeeController,
           errorText: model.postageError,
         ),
-        _CheckboxWithHelp(
-          label: 'Private and signed',
-          message: 'People can send you a message only you can read, and check that a message really comes from you.',
-          value: model.useXpubkey,
-          onChanged: model.setUseXpubkey,
-        ),
+        if (model.hasCommitments)
+          _CheckboxWithHelp(
+            label: 'Private and signed',
+            message: 'People can send you a message only you can read, and check that a message really comes from you.',
+            value: model.useXpubkey,
+            onChanged: model.setUseXpubkey,
+          ),
         if (model.useXpubkey && model.xpubkey != null)
           SailTextField(
             label: 'Public Key',
@@ -512,6 +523,10 @@ List<Widget> _detailLines(BitnameEntry entry) => [
 List<(String, String)> bitnameFields(BitnameEntry entry, {bool grouped = false}) => [
   ('Hash', entry.hash),
   ('Sequence ID', entry.details.seqId),
+  if (entry.details.states.isNotEmpty) ('Status', entry.details.states.join(', ')),
+  if (entry.details.heldBy case final value?) ('Held By', value),
+  if (entry.details.greeting case final value?) ('Greeting', value),
+  if (entry.details.contacts case final value?) ('Contacts', value),
   if (entry.details.commitment case final value?) ('Commitment', value),
   if (entry.details.socketAddrV4 case final value?) ('Socket Address (IPv4)', value),
   if (entry.details.socketAddrV6 case final value?) ('Socket Address (IPv6)', value),
@@ -723,6 +738,10 @@ class BitnamesViewModel extends BaseViewModel {
   static const int defaultDataPort = 6002;
 
   final TextEditingController websiteController = TextEditingController();
+  final TextEditingController greetingController = TextEditingController();
+  final TextEditingController contactsController = TextEditingController();
+
+  bool get hasCommitments => bitnamesRPC.hasCommitments;
 
   BitnamesViewModel() {
     searchController.addListener(notifyListeners);
@@ -733,7 +752,8 @@ class BitnamesViewModel extends BaseViewModel {
       notifyListeners();
     });
     provider.addListener(notifyListeners);
-    provider.fetch();
+    // The fetch notifies, which a build does not allow.
+    scheduleMicrotask(provider.fetch);
     reserveNameController.addListener(() {
       reserveError = null;
       notifyListeners();
@@ -746,6 +766,7 @@ class BitnamesViewModel extends BaseViewModel {
   }
 
   Future<void> generateKeysWithRetry() async {
+    if (!hasCommitments) return;
     xpubkey = null;
 
     while (xpubkey == null) {
@@ -767,7 +788,7 @@ class BitnamesViewModel extends BaseViewModel {
       return list;
     }
     final searchText = query.toLowerCase();
-    final searchHash = blake3Hex(utf8.encode(query));
+    final searchHash = provider.hashOf(query);
 
     return list.where((entry) {
       if (entry.hash.toLowerCase() == searchHash) {
@@ -811,8 +832,9 @@ class BitnamesViewModel extends BaseViewModel {
     if (name.trim().isEmpty || !provider.initialized) {
       return null;
     }
-    final hash = bitnameHash(name.trim());
-    return provider.entries.any((entry) => entry.hash == hash) ? 'Registered' : 'Not registered';
+    final entry = provider.byHash(provider.hashOf(name.trim()));
+    if (entry == null) return 'Not registered';
+    return entry.details.preRegistered ? 'Pre-Registered' : 'Registered';
   }
 
   void setUseXpubkey(bool value) {
@@ -912,7 +934,7 @@ class BitnamesViewModel extends BaseViewModel {
     }
 
     final address = dataAddress();
-    if (address.isNotEmpty && commitmentAddress != address) {
+    if (hasCommitments && address.isNotEmpty && commitmentAddress != address) {
       await readCommitmentFromServer();
       if (readError != null) {
         registerError = readError;
@@ -930,7 +952,9 @@ class BitnamesViewModel extends BaseViewModel {
     final ipv4 = ipv4Controller.text.trim().isEmpty ? null : ipv4Controller.text.trim();
     final ipv6 = ipv6Controller.text.trim().isEmpty ? null : ipv6Controller.text.trim();
 
-    final commitmentError = validateCommitment(commitment: commitment, website: null, ipv4: ipv4, ipv6: ipv6);
+    final commitmentError = hasCommitments
+        ? validateCommitment(commitment: commitment, website: null, ipv4: ipv4, ipv6: ipv6)
+        : null;
     if (commitmentError != null) {
       registerError = commitmentError;
       notifyListeners();
@@ -957,6 +981,8 @@ class BitnamesViewModel extends BaseViewModel {
           paymailFeeSats: paymailFeeSats,
           socketAddrV4: ipv4,
           socketAddrV6: ipv6,
+          greeting: _text(greetingController),
+          contacts: _text(contactsController),
         ),
       );
       await provider.saveHashNameMapping(name);
@@ -974,6 +1000,8 @@ class BitnamesViewModel extends BaseViewModel {
       ipv4Controller.clear();
       ipv6Controller.clear();
       paymailFeeController.clear();
+      greetingController.clear();
+      contactsController.clear();
       useXpubkey = false;
       commitmentData = null;
       readError = null;
@@ -981,6 +1009,11 @@ class BitnamesViewModel extends BaseViewModel {
       registerError = e.toString();
     }
   }
+
+  static String? _text(TextEditingController controller) => switch (controller.text.trim()) {
+    '' => null,
+    final text => text,
+  };
 
   /// The fields the chain holds, as one value. A digest describes these.
   String addressFields() => '${ipv4Controller.text.trim()}|${ipv6Controller.text.trim()}';
@@ -1074,6 +1107,8 @@ class BitnamesViewModel extends BaseViewModel {
     reserveNameController.dispose();
     registerNameController.dispose();
     websiteController.dispose();
+    greetingController.dispose();
+    contactsController.dispose();
     commitmentController.dispose();
     ipv4Controller.dispose();
     ipv6Controller.dispose();

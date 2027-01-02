@@ -14,18 +14,22 @@ class Paymail {
   final String outpoint;
   final String address;
   final int sats;
-  final int height;
   final DateTime? time;
-  final String memoHex;
+
+  /// The memo in hex, or null when the node decrypted the message.
+  final String? memoHex;
+
+  /// What the node decrypted, if it could.
+  final String? text;
   OpenedLetter? opened;
 
   Paymail({
     required this.outpoint,
     required this.address,
     required this.sats,
-    required this.height,
     required this.time,
-    required this.memoHex,
+    this.memoHex,
+    this.text,
   });
 }
 
@@ -46,6 +50,8 @@ class _PaymailTabPageState extends State<PaymailTabPage> {
   String? selected;
   String? error;
   bool loading = true;
+  bool _reading = false;
+  bool _again = false;
 
   @override
   void initState() {
@@ -63,32 +69,64 @@ class _PaymailTabPageState extends State<PaymailTabPage> {
   }
 
   /// Memo outputs paid to an address holding one of your names, worth at least its fee, as the node defines paymail.
-  Future<void> _load() async {
+  List<Paymail> _fromBlocks() {
     final fees = <String, int>{
       for (final e in provider.myEntries)
         if (provider.owners[e.hash] != null && e.details.paymailFeeSats != null)
           provider.owners[e.hash]!: e.details.paymailFeeSats!,
     };
-    final list = <Paymail>[
+    return [
       for (final e in chain.events)
         if (e.kind == BitNameEventKind.paymail && fees[e.address] != null && (e.sats ?? 0) >= fees[e.address]!)
           Paymail(
             outpoint: '${e.height}:${e.address}:${e.memo.hashCode}',
             address: e.address!,
             sats: e.sats!,
-            height: e.height,
             time: e.time,
             memoHex: e.memo!,
           ),
     ];
+  }
+
+  Future<List<Paymail>> _fromNode(NodePaymail node) async => [
+    for (final m in await node.listPaymail())
+      Paymail(
+        outpoint: m.outpoint,
+        address: m.to,
+        sats: m.sats,
+        time: m.height == null ? null : chain.timeOf(m.height!),
+        text: m.text ?? '(This wallet can\'t decrypt this message.)',
+      ),
+  ];
+
+  Future<OpenedLetter> _open(Paymail p) => p.memoHex == null
+      ? readLetter(rpc: rpc, text: p.text!, mine: provider.myKeys, keyOf: provider.keyOf)
+      : readPaymail(rpc: rpc, memoHex: p.memoHex!, mine: provider.myKeys, keyOf: provider.keyOf);
+
+  /// Reads the inbox. Without the names, a good signature would read as a bad one.
+  Future<void> _load() async {
+    if (!provider.initialized) return;
+    if (_reading) {
+      _again = true;
+      return;
+    }
+    _reading = true;
+    do {
+      _again = false;
+      await _readInbox();
+    } while (_again && mounted);
+    _reading = false;
+  }
+
+  Future<void> _readInbox() async {
+    var list = inbox;
     try {
+      list = switch (rpc) {
+        final NodePaymail node => await _fromNode(node),
+        _ => _fromBlocks(),
+      };
       for (final p in list) {
-        p.opened = _read[p.outpoint] ??= await readPaymail(
-          rpc: rpc,
-          memoHex: p.memoHex,
-          mine: provider.myKeys,
-          keyOf: provider.keyOf,
-        );
+        p.opened = _read[p.outpoint] ??= await _open(p);
       }
       error = null;
     } catch (e) {
@@ -97,7 +135,7 @@ class _PaymailTabPageState extends State<PaymailTabPage> {
     if (!mounted) return;
     setState(() {
       inbox = list;
-      loading = !provider.initialized;
+      loading = false;
     });
   }
 
