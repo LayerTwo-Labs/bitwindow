@@ -11,6 +11,7 @@ mod message;
 mod network;
 pub mod proto;
 mod qr;
+mod solana;
 mod thunder;
 mod truthcoin;
 
@@ -373,6 +374,19 @@ pub fn parse_thunder_address(address: &str) -> Result<Vec<u8>, JsError> {
 
 fn truthcoin_json(tx: &impl Serialize) -> Result<Vec<u8>, JsError> {
     serde_json::to_vec(tx).map_err(|err| js_error(err.into()))
+}
+
+/// 32-byte Solana address of a `WalletSeed` message at m/44'/501'/0'/0'.
+#[wasm_bindgen(js_name = solanaAddress)]
+pub fn solana_address(seed: &[u8]) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    Ok(solana::address(&seed).to_vec())
+}
+
+/// Base58 text of a 32-byte Solana address.
+#[wasm_bindgen(js_name = solanaAddressText)]
+pub fn solana_address_text(address: &[u8]) -> Result<String, JsError> {
+    solana::address_text(address).map_err(js_error)
 }
 
 /// 20-byte Truthcoin addresses of node wallet key indexes `start..start + count`.
