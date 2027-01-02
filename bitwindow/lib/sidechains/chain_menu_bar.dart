@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/main.dart' show SubWindowTypes;
 import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
 import 'package:bitwindow/widgets/open_tool.dart';
@@ -87,7 +89,7 @@ List<PlatformMenuItem> chainMenus({
       menus: [
         group([
           item('Hash Calculator', () => unawaited(showHashCalculator(context))),
-          for (final tool in module.tools) item(tool.label, () => unawaited(showChainTool(context, tool))),
+          for (final tool in module.tools) item(tool.label, () => unawaited(showChainTool(module, tool))),
           item('Block Explorer', whenRunning(() => open(index.explorer))),
           item('View Logs', model.viewLogs),
         ]),
@@ -195,8 +197,27 @@ class _ChainMenuBarState extends State<ChainMenuBar> {
 /// Shows the hash calculator.
 Future<void> showHashCalculator(BuildContext context) => _showTool(context, 'Hash Calculator', const HashCalculator());
 
-/// Shows a tool that only one chain has.
-Future<void> showChainTool(BuildContext context, ChainTool tool) => _showTool(context, tool.label, tool.page);
+/// Opens a tool that only [module] has, in a window of its own.
+Future<void> showChainTool(SidechainModule module, ChainTool tool) => GetIt.I.get<WindowProvider>().open(
+  SubWindowTypes.chainTool(tool.label),
+  arguments: {'chain': module.chain.registryKey, 'tool': tool.label},
+);
+
+/// The page of the window of a chain tool.
+class ChainToolPage extends StatelessWidget {
+  final String chain;
+  final String label;
+
+  const ChainToolPage({super.key, required this.chain, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final page = hostedModuleByKey(chain)!.tools.firstWhere((t) => t.label == label).page;
+    return context.sailTheme.isClassic
+        ? SingleChildScrollView(padding: const EdgeInsets.all(SailStyleValues.padding12), child: page)
+        : page;
+  }
+}
 
 Future<void> _showTool(BuildContext context, String title, Widget page) => context.sailTheme.isClassic
     ? showThemedDialog(

@@ -6,12 +6,17 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
-import 'package:sidechain_core/rpcs/thunder_utxo.dart';
+import 'package:sidechain_core/rpcs/thunder_utxo.dart' show OutpointType;
 import 'package:sidechain_core/settings/client_settings.dart';
 import 'package:sidechain_core/settings/hash_plaintext_settings.dart';
-import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch, SidechainType;
+import 'package:sidechain_core/sidechain_core.dart' show BinaryType, SidechainTipWatch, SidechainType;
 import 'package:sidechain_core/utils/lock.dart';
 import 'package:thirds/blake3.dart';
+
+/// The chain that [rpc] reads, as sync reports name it.
+SidechainType bitnamesChainType(BitnamesRPC rpc) => rpc.binaryType == BinaryType.BINARY_TYPE_BITNAMES2
+    ? SidechainType.SIDECHAIN_TYPE_BITNAMES2
+    : SidechainType.SIDECHAIN_TYPE_BITNAMES;
 
 class BitnamesProvider extends ChangeNotifier {
   BitnamesRPC get rpc => GetIt.I.get<BitnamesRPC>();
@@ -39,14 +44,17 @@ class BitnamesProvider extends ChangeNotifier {
 
   BitnamesProvider() {
     rpc.addListener(fetch);
-    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_BITNAMES, () => unawaited(fetch()));
+    _tipWatch = SidechainTipWatch(bitnamesChainType(rpc), () => unawaited(fetch()));
     fetch();
   }
+
+  /// The hash that the chain keeps for [name].
+  String hashOf(String name) => blake3Hex(utf8.encode(rpc.canonicalName(name)));
 
   /// Save a new hash-name mapping
   Future<void> saveHashNameMapping(String name) async {
     await _nameSaveLock.synchronized(() async {
-      final hash = blake3Hex(utf8.encode(name));
+      final hash = hashOf(name);
       final saved = await nameSettings.mergeValue(
         HashNameMappingSetting(),
         (current) => {...current, hash: HashMapping(name: name)},
@@ -65,14 +73,19 @@ class BitnamesProvider extends ChangeNotifier {
   /// The names this wallet holds.
   List<BitnameEntry> get myEntries => entries.where((e) => ownedHashes.contains(e.hash)).toList();
 
-  /// The names this wallet holds whose plaintext and key are known.
-  List<BitNameKey> get myKeys => [
+  /// The names this wallet holds whose plaintext is known, with the keys that decrypt for them.
+  List<BitNameKey> get myKeys => _keys((d) => d.xpubkey);
+
+  /// The names this wallet can sign for, with the keys that sign.
+  List<BitNameKey> get signingKeys => _keys((d) => d.signingKey);
+
+  List<BitNameKey> _keys(String? Function(BitnameDetails) keyOf) => [
     for (final e in myEntries)
-      if (e.plaintextName != null && e.details.xpubkey != null) (name: e.plaintextName!, xpubkey: e.details.xpubkey!),
+      if ((e.plaintextName, keyOf(e.details)) case (final name?, final key?)) (name: name, xpubkey: key),
   ];
 
   /// The plaintext of [hash], or its first 10 characters.
-  String label(String hash) => getFriendlyName(hash) ?? '${hash.substring(0, 10)}…';
+  String label(String hash) => byHash(hash)?.plaintextName ?? getFriendlyName(hash) ?? '${hash.substring(0, 10)}…';
 
   BitnameEntry? byHash(String hash) => entries.firstWhereOrNull((e) => e.hash == hash.toLowerCase());
 
@@ -81,14 +94,14 @@ class BitnamesProvider extends ChangeNotifier {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return null;
     return byHash(q) ??
-        byHash(blake3Hex(utf8.encode(q))) ??
+        byHash(hashOf(q)) ??
         entries.firstWhereOrNull((e) => e.details.seqId.toLowerCase() == q || e.details.seqId.replaceAll('-', '') == q);
   }
 
-  /// The key [name] holds on the chain.
-  Future<String?> keyOf(String name) async => find(name)?.details.xpubkey;
+  /// The key that signs for [name] on the chain.
+  Future<String?> keyOf(String name) async => find(name)?.details.signingKey;
 
-  /// The address that holds each name, by hash.
+  /// The address that holds each name, or the ID that payments to it go to, by hash.
   final Map<String, String> owners = {};
 
   /// The name an address holds, if any.
@@ -98,7 +111,7 @@ class BitnamesProvider extends ChangeNotifier {
     for (final entry in entries) {
       if (owners.containsKey(entry.hash)) continue;
       try {
-        owners[entry.hash] = await rpc.getBitNameOwner(entry.hash);
+        owners[entry.hash] = entry.details.payTo ?? await rpc.getBitNameOwner(entry.hash);
       } catch (_) {
         // A name in the mempool has no owner yet.
       }
@@ -117,8 +130,9 @@ class BitnamesProvider extends ChangeNotifier {
       hashNameMapping = HashNameMappingSetting(newValue: saved.value);
       final listed = await rpc.listBitNames();
       final utxos = await rpc.listUTXOs();
+      final owned = await rpc.ownedNames();
       entries = listed;
-      ownedHashes = ownedBitNames(utxos);
+      ownedHashes = owned;
       reservations = utxos.where((u) => u.type == OutpointType.bitnameReservation).length;
       balanceSats = utxos.fold(0, (sum, u) => sum + u.valueSats);
       initialized = true;

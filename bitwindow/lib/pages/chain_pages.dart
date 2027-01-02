@@ -75,7 +75,7 @@ class ChainMorePage extends ViewModelWidget<HostedChainViewModel> {
           if (model.module.tools.isNotEmpty)
             'Tools': [
               for (final tool in model.module.tools)
-                MoreItem(tool.label, tool.icon, () => showChainTool(context, tool)),
+                MoreItem(tool.label, tool.icon, () => showChainTool(model.module, tool)),
             ],
           'Parent Chain': [
             tab(ParentChainSubTabs.labels[0], SailSVGAsset.arrowRightLeft, index.parentChain, needsNode: false),

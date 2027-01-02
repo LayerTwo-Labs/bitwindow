@@ -58,7 +58,9 @@ class _LookupTabPageState extends State<LookupTabPage> {
   List<BitnameEntry> rows({bool onlyBook = false}) {
     final q = search.text.trim().toLowerCase();
     final exact = provider.find(q);
-    final list = provider.entries.where((e) => (!onlyBook || book.contains(e.hash)) && _matches(e, q, exact)).toList();
+    // Nobody has a pre-registered name yet, and there are thousands.
+    bool listed(BitnameEntry e) => onlyBook ? book.contains(e.hash) : q.isNotEmpty || !e.details.preRegistered;
+    final list = provider.entries.where((e) => listed(e) && _matches(e, q, exact)).toList();
     int height(BitnameEntry e) => chain.registrations[e.hash]?.height ?? 1 << 30;
     list.sort((a, b) => height(b).compareTo(height(a)));
     return list;
@@ -266,7 +268,9 @@ class _ProfileState extends State<_Profile> {
     final d = widget.entry.details;
     return SailCard(
       title: widget.entry.plaintextName ?? provider.label(widget.entry.hash),
-      subtitle: registered == null
+      subtitle: d.preRegistered
+          ? 'Set aside for its namesake. Nobody has it yet.'
+          : registered == null
           ? 'Registered before the blocks read so far'
           : 'Registered ${shortDate(registered.time)} in block ${registered.height}',
       child: SailColumn(
@@ -280,9 +284,12 @@ class _ProfileState extends State<_Profile> {
                 label: 'PayMail fee',
                 value: d.paymailFeeSats == null ? 'Takes no PayMail' : '${d.paymailFeeSats} sats',
               ),
+              if (d.states.isNotEmpty) SailStackedDetail(label: 'Status', value: d.states.join(', ')),
               SailStackedDetail(label: 'Public key', value: d.xpubkey ?? 'None'),
-              if (provider.owners[widget.entry.hash] != null)
-                SailStackedDetail(label: 'Held by', value: provider.owners[widget.entry.hash]!),
+              if (d.heldBy ?? (d.payTo == null ? provider.owners[widget.entry.hash] : null) case final holder?)
+                SailStackedDetail(label: 'Held by', value: holder),
+              if (d.greeting case final greeting?) SailStackedDetail(label: 'Greeting', value: greeting),
+              if (d.contacts case final contacts?) SailStackedDetail(label: 'Contacts', value: contacts),
               SailStackedDetail(label: 'Hash', value: widget.entry.hash),
             ],
           ),
@@ -299,7 +306,7 @@ class _ProfileState extends State<_Profile> {
                 return _ProfileFields(result: snap.data!);
               },
             )
-          else
+          else if (GetIt.I.get<BitnamesRPC>().hasCommitments)
             SailText.secondary12('No profile: this name commits to no data.'),
         ],
       ),
@@ -385,7 +392,7 @@ class _IntroduceYourselfState extends State<_IntroduceYourself> {
         recipient: widget.entry,
         recipientName: name,
         text: text.text,
-        from: provider.myKeys.where((k) => k.name == from).firstOrNull,
+        from: provider.signingKeys.where((k) => k.name == from).firstOrNull,
       );
       text.clear();
       setState(() => sent = 'Sent $txid. It arrives in the next block.');
@@ -398,7 +405,7 @@ class _IntroduceYourselfState extends State<_IntroduceYourself> {
 
   @override
   Widget build(BuildContext context) {
-    final mine = GetIt.I.get<BitnamesProvider>().myKeys;
+    final mine = GetIt.I.get<BitnamesProvider>().signingKeys;
     final fee = widget.entry.details.paymailFeeSats;
     return SailCard(
       title: 'PayMail: Introduce Yourself!',

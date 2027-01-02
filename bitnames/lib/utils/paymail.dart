@@ -18,6 +18,14 @@ Future<String> sendPaymail({
   if (fee == null) {
     throw const FormatException('This name takes no paymail.');
   }
+  if (rpc case final NodePaymail node) {
+    return node.sendPaymail(
+      id: recipient.details.seqId,
+      text: await sealLetter(rpc: rpc, text: text, signer: from),
+      sats: fee,
+      feeSats: paymailNetworkFeeSats,
+    );
+  }
   final key = recipient.details.xpubkey;
   final letter = await sealLetter(
     rpc: rpc,
@@ -109,6 +117,16 @@ Future<OpenedLetter> readPaymail({
   } catch (_) {
     return OpenedLetter(text: memoHex);
   }
+  return readLetter(rpc: rpc, text: text, mine: mine, keyOf: keyOf);
+}
+
+/// Opens [text], or gives it back with the reason when it does not open.
+Future<OpenedLetter> readLetter({
+  required BitnamesRPC rpc,
+  required String text,
+  required List<BitNameKey> mine,
+  required Future<String?> Function(String name) keyOf,
+}) async {
   try {
     return await openLetter(rpc: rpc, letter: text, mine: mine, keyOf: keyOf);
   } catch (e) {

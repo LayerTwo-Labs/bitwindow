@@ -68,7 +68,10 @@ String _describe(BitNameEvent e, BitnamesProvider provider) {
       final seq = provider.byHash(e.nameHash!)?.details.seqId;
       return '${who(e.nameHash!)} joined${seq == null ? '' : ', phone $seq'}';
     case BitNameEventKind.updated:
-      return 'Someone changed their name\'s data';
+      final id = e.nameId;
+      if (id == null) return 'Someone changed their name\'s data';
+      final entry = provider.find(id);
+      return '${entry == null ? id : who(entry.hash)}: ${e.change}';
     case BitNameEventKind.paymail:
       final hash = e.address == null ? null : provider.nameAt(e.address!);
       return hash == null

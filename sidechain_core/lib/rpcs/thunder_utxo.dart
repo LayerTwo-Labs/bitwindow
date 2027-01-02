@@ -135,7 +135,11 @@ class BitnamesUTXO extends SidechainUTXO {
 
     // Get value from content
     int valueSats = 0;
-    final content = output['content'] as Map<String, dynamic>;
+    // A BitNames II reservation is a bare string.
+    final content = switch (output['content']) {
+      final Map<String, dynamic> content => content,
+      final kind => {'$kind': null},
+    };
     if (content.containsKey('BitcoinSats')) {
       valueSats = content['BitcoinSats'] as int;
     } else if (content.containsKey('BitNameReservation')) {
@@ -150,7 +154,7 @@ class BitnamesUTXO extends SidechainUTXO {
 
     return BitnamesUTXO(
       outpoint: outpointStr,
-      address: output['address'] as String,
+      address: bitnamesOutputOwner(output) ?? '',
       valueSats: valueSats,
       type: type,
       confirmed: json['confirmed'] as bool? ?? true,
@@ -163,6 +167,13 @@ class BitnamesUTXO extends SidechainUTXO {
   String? get bitNameHash =>
       type == OutpointType.bitname ? (jsonDecode(content) as Map<String, dynamic>)['BitName'] as String? : null;
 }
+
+/// The address that holds a BitNames output. An output of a BitNames II name gives the ID of the name.
+String? bitnamesOutputOwner(Map<String, dynamic> output) => switch (output['owner']) {
+  {'Address': final String address} => address,
+  {'Name': {'id': final String id}} => id,
+  _ => output['address'] as String?,
+};
 
 /// The hashes of the BitNames that the coins hold.
 Set<String> ownedBitNames(Iterable<SidechainUTXO> utxos) =>

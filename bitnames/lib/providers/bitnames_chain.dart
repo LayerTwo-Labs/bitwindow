@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -17,7 +18,11 @@ class BitNameEvent {
   /// The name the event is about; a reservation hides its name.
   final String? nameHash;
 
-  /// The address a paymail paid.
+  /// The ID of a BitNames II name that changed, and what changed.
+  final String? nameId;
+  final String? change;
+
+  /// The address a paymail paid, or the ID of a BitNames II name.
   final String? address;
   final int? sats;
   final String? memo;
@@ -27,6 +32,8 @@ class BitNameEvent {
     required this.height,
     this.time,
     this.nameHash,
+    this.nameId,
+    this.change,
     this.address,
     this.sats,
     this.memo,
@@ -42,6 +49,7 @@ class BitNamesChain extends ChangeNotifier {
 
   final Map<int, String> _hashes = {};
   final Map<int, List<BitNameEvent>> _events = {};
+  final Map<int, DateTime> _times = {};
 
   /// The block that registered each name hash.
   final Map<String, BitNameEvent> registrations = {};
@@ -54,7 +62,7 @@ class BitNamesChain extends ChangeNotifier {
   late final SidechainTipWatch _tipWatch;
 
   BitNamesChain() {
-    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_BITNAMES, () => unawaited(scan()));
+    _tipWatch = SidechainTipWatch(bitnamesChainType(_rpc), () => unawaited(scan()));
     unawaited(scan());
   }
 
@@ -63,6 +71,9 @@ class BitNamesChain extends ChangeNotifier {
     final heights = _events.keys.toList()..sort((a, b) => b.compareTo(a));
     return [for (final h in heights) ..._events[h]!.reversed];
   }
+
+  /// The time of a block that is read.
+  DateTime? timeOf(int height) => _times[height];
 
   /// How many blocks are read, out of the chain's height plus genesis.
   int get scanned => _hashes.length;
@@ -91,7 +102,7 @@ class BitNamesChain extends ChangeNotifier {
     int? from;
     for (;;) {
       final page = await _orchestrator.explorer.listBlocks(
-        BitNames().registryKey,
+        _rpc.chain.registryKey,
         beforeHeight: from,
         limit: _pageSize,
       );
@@ -114,6 +125,7 @@ class BitNamesChain extends ChangeNotifier {
     final time = seconds > 0 ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000) : null;
     registrations.removeWhere((_, e) => e.height == height);
     _hashes[height] = hash;
+    if (time != null) _times[height] = time;
     _events[height] = blockEvents(height, time, block);
     for (final event in _events[height]!) {
       if (event.kind == BitNameEventKind.registered) {
@@ -154,6 +166,10 @@ List<BitNameEvent> blockEvents(int height, DateTime? time, Map<String, dynamic>?
       if (update is Map<String, dynamic>) {
         events.add(BitNameEvent(kind: BitNameEventKind.updated, height: height, time: time));
       }
+      final op = data['BitName'];
+      if (op is Map<String, dynamic>) {
+        events.add(_nameOp(op, height, time));
+      }
     }
     for (final output in (tx['outputs'] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>()) {
       final memo = output['memo'];
@@ -165,7 +181,7 @@ List<BitNameEvent> blockEvents(int height, DateTime? time, Map<String, dynamic>?
             kind: BitNameEventKind.paymail,
             height: height,
             time: time,
-            address: output['address'] as String?,
+            address: bitnamesOutputOwner(output),
             sats: sats.toInt(),
             memo: memo,
           ),
@@ -174,4 +190,19 @@ List<BitNameEvent> blockEvents(int height, DateTime? time, Map<String, dynamic>?
     }
   }
   return events;
+}
+
+/// The event of a BitNames II operation, such as `{'SetPayload': {'id': '1739-0129', …}}`.
+BitNameEvent _nameOp(Map<String, dynamic> op, int height, DateTime? time) {
+  final MapEntry(key: kind, value: fields) = op.entries.first;
+  if (fields case {'name': {'name_hash': final String hash}} when kind == 'Register') {
+    return BitNameEvent(kind: BitNameEventKind.registered, height: height, time: time, nameHash: hash);
+  }
+  return BitNameEvent(
+    kind: BitNameEventKind.updated,
+    height: height,
+    time: time,
+    nameId: fields is Map<String, dynamic> ? fields['id'] as String? : null,
+    change: kind.replaceAllMapped(RegExp('(?<!^)[A-Z]'), (m) => ' ${m[0]}').toLowerCase(),
+  );
 }
