@@ -1,5 +1,11 @@
+import 'package:bitwindow/models/account_activity.dart';
+import 'package:bitwindow/models/modern_activity.dart';
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
+import 'package:bitwindow/providers/accounts_provider.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
+import 'package:bitwindow/widgets/modern_moves.dart';
 import 'package:bitwindow/widgets/modern_receipt.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -49,6 +55,88 @@ String drivechainEventName(DrivechainEvent e) => switch (e.kind) {
   _ => e.sidechainName,
 };
 
+/// True for a deposit of the wallet in the mempool, or in a block that the sidechain did not credit yet.
+bool isWaitingDeposit(ActivityItem m) => m.kind == ActivityKind.deposit && m.pending;
+
+/// The waiting deposits of [moves], for the chain in [slot] or every chain.
+List<ActivityItem> waitingDeposits(List<ActivityItem> moves, int? slot) => [
+  for (final m in moves)
+    if (isWaitingDeposit(m) && (slot == null || m.slot == slot)) m,
+];
+
+/// True when [tab] lists deposits.
+bool drivechainTabShowsDeposits(DrivechainActivityTab tab) =>
+    tab == DrivechainActivityTab.overview || tab == DrivechainActivityTab.deposits;
+
+/// The events with no row in [waiting], so that a waiting deposit shows one time.
+List<DrivechainEvent> eventsBesides(Iterable<DrivechainEvent> events, List<ActivityItem> waiting) {
+  final shown = {for (final m in waiting) m.txid};
+  return [
+    for (final e in events)
+      if (e.txid.isEmpty || !shown.contains(e.txid)) e,
+  ];
+}
+
+/// What marks a drivechain event as one of the wallet.
+class OwnDrivechain {
+  final Set<String> depositTxids;
+
+  /// Bundle ids, in txid order, of the withdrawals of the wallet.
+  final Set<String> bundles;
+
+  OwnDrivechain(List<ActivityItem> moves)
+    : depositTxids = {
+        for (final m in moves)
+          if (m.kind == ActivityKind.deposit) m.txid,
+      },
+      bundles = {
+        for (final m in moves) ?m.withdrawal?.bundleId,
+      };
+
+  /// True for a deposit of the wallet, or a bundle that pays a withdrawal of the wallet.
+  bool owns(DrivechainEvent e) => switch (e.kind) {
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => depositTxids.contains(e.txid),
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED ||
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE ||
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID ||
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED =>
+      e.m6id.isNotEmpty && bundles.contains(txidOrder(e.m6id)),
+    _ => false,
+  };
+}
+
+/// The deposits and withdrawals of the active wallet.
+List<ActivityItem> walletMoves() => followReturns(GetIt.I.get<AccountsProvider>().history);
+
+/// A deposit of the wallet that waits, in the parts of a deposit event row. A tap opens its receipt.
+class MempoolDepositRow extends StatelessWidget {
+  final ActivityItem move;
+  final bool showChain;
+
+  const MempoolDepositRow({super.key, required this.move, this.showChain = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final chain = switch (move.slot) {
+      final slot? => Sidechain.fromSlot(slot)?.type ?? BinaryType.BINARY_TYPE_UNSPECIFIED,
+      null => BinaryType.BINARY_TYPE_UNSPECIFIED,
+    };
+    return ModernRow(
+      icon: chainRailIcon(chain),
+      iconColor: chainColor(chain),
+      title: drivechainEventTitle(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT),
+      subtitle: [if (showChain && (move.toAccountName ?? '').isNotEmpty) move.toAccountName!, 'Pending'].join(' · '),
+      trailing: ModernAmount(walletAmountText(move.amountSats), confirmationsText(move.confirmations)),
+      onTap: () => ModernColumns.show(
+        context,
+        id: 'yours:${move.id}',
+        ofWallet: true,
+        (context, close) => LiveMoveReceipt(move: move, close: close),
+      ),
+    );
+  }
+}
+
 /// One event of the drivechain. A tap opens its receipt beside the page.
 class DrivechainEventRow extends StatelessWidget {
   final DrivechainEvent event;
@@ -56,7 +144,10 @@ class DrivechainEventRow extends StatelessWidget {
   /// False leaves out the name of the chain, on a page of one chain.
   final bool showChain;
 
-  const DrivechainEventRow({super.key, required this.event, this.showChain = true});
+  /// True for a deposit or withdrawal of the wallet.
+  final bool mine;
+
+  const DrivechainEventRow({super.key, required this.event, this.showChain = true, this.mine = false});
 
   @override
   Widget build(BuildContext context) {
@@ -64,20 +155,16 @@ class DrivechainEventRow extends StatelessWidget {
     return ListenableBuilder(
       listenable: formatter,
       builder: (context, _) {
-        final (value, detail) = drivechainRowValue(
-          event,
-          formatter,
-          narrow: SailStyleValues.phoneLayout(context),
-        );
+        final (value, detail) = drivechainRowValue(event, formatter, narrow: SailStyleValues.phoneLayout(context));
         final time = _eventTime(event);
         return ModernRow(
-          icon: drivechainEventIcon(event),
-          iconColor: chainColor(drivechainEventChain(event)),
+          leading: ModernIconCircle(
+            icon: drivechainEventIcon(event),
+            color: chainColor(drivechainEventChain(event)),
+            marked: mine,
+          ),
           title: drivechainEventTitle(event.kind),
-          subtitle: [
-            if (showChain) drivechainEventName(event),
-            if (time != null) eventTime(time),
-          ].join(' · '),
+          subtitle: [if (showChain) drivechainEventName(event), if (time != null) eventTime(time)].join(' · '),
           trailing: ModernAmount(value, detail),
           onTap: () => ModernColumns.show(
             context,
@@ -90,7 +177,7 @@ class DrivechainEventRow extends StatelessWidget {
   }
 }
 
-/// The newest drivechain events of every chain, or of the chain in [slot].
+/// The waiting deposits of the wallet, then the newest drivechain events of every chain, or of the chain in [slot].
 class DrivechainActivitySection extends StatelessWidget {
   static const int maxRows = 3;
 
@@ -104,44 +191,61 @@ class DrivechainActivitySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ViewModelBuilder<DrivechainActivityViewModel>.reactive(
     viewModelBuilder: () => DrivechainActivityViewModel(),
-    builder: (context, model, _) {
-      final events = [
-        for (final event in model.events)
-          if (slot == null || event.slot == slot) event,
-      ].take(maxRows);
-      return Column(
-        key: const ValueKey('home_drivechain'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModernSectionHead(
-            'Drivechain Activity',
-            actions: [if (onSeeAll != null) ModernLink.seeAll(onTap: onSeeAll)],
-          ),
-          const SizedBox(height: 12),
-          ModernCard(
-            padding: const EdgeInsets.symmetric(horizontal: modernCardPadding, vertical: 10),
-            child: DrivechainEventList(model: model, events: events.toList(), showChain: slot == null),
-          ),
-        ],
-      );
-    },
+    builder: (context, model, _) => ListenableBuilder(
+      listenable: GetIt.I.get<AccountsProvider>(),
+      builder: (context, _) {
+        final waiting = waitingDeposits(walletMoves(), slot).take(maxRows).toList();
+        final events = [
+          for (final event in eventsBesides(model.events, waiting))
+            if (slot == null || event.slot == slot) event,
+        ].take(maxRows - waiting.length);
+        return Column(
+          key: const ValueKey('home_drivechain'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModernSectionHead(
+              'Drivechain Activity',
+              actions: [if (onSeeAll != null) ModernLink.seeAll(onTap: onSeeAll)],
+            ),
+            const SizedBox(height: 12),
+            ModernCard(
+              padding: const EdgeInsets.symmetric(horizontal: modernCardPadding, vertical: 10),
+              child: DrivechainEventList(
+                model: model,
+                waiting: waiting,
+                events: events.toList(),
+                showChain: slot == null,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
   );
 }
 
-/// The rows of [events], with the loading, empty and error state of [model].
+/// The rows of [waiting] and [events], with the loading, empty and error state of [model].
 class DrivechainEventList extends StatelessWidget {
   final DrivechainActivityViewModel model;
+
+  /// The deposits of the wallet that wait, over the events.
+  final List<ActivityItem> waiting;
   final List<DrivechainEvent> events;
   final bool showChain;
   final String emptyText;
 
+  /// Marks the events of the wallet. Null marks none.
+  final OwnDrivechain? own;
+
   const DrivechainEventList({
     super.key,
     required this.model,
+    this.waiting = const [],
     required this.events,
     this.showChain = true,
     this.emptyText = 'No drivechain events in the last blocks',
+    this.own,
   });
 
   @override
@@ -149,15 +253,21 @@ class DrivechainEventList extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (model.loading)
+      if (model.loading && waiting.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 32),
           child: Center(child: LoadingIndicator()),
         )
-      else if (events.isEmpty && model.readError == null)
+      else if (waiting.isEmpty && events.isEmpty && model.readError == null)
         ModernEmpty(emptyText),
+      for (final move in waiting) MempoolDepositRow(key: ValueKey(move.id), move: move, showChain: showChain),
       for (final event in events)
-        DrivechainEventRow(key: ValueKey(drivechainEventId(event)), event: event, showChain: showChain),
+        DrivechainEventRow(
+          key: ValueKey(drivechainEventId(event)),
+          event: event,
+          showChain: showChain,
+          mine: own?.owns(event) ?? false,
+        ),
       if (model.readError case final error?)
         Padding(padding: const EdgeInsets.only(bottom: 10), child: ModernCardError(error)),
     ],
@@ -236,11 +346,8 @@ class DrivechainEventReceipt extends StatelessWidget {
   Widget _receipt(BuildContext context, FormatterProvider formatter) {
     final e = event;
     final time = _eventTime(e);
-    Widget copy(String label, String value) => ModernValueRow(
-      label,
-      shortId(value),
-      onTap: () => copyValue(context, label, value),
-    );
+    Widget copy(String label, String value) =>
+        ModernValueRow(label, shortId(value), onTap: () => copyValue(context, label, value));
     return ModernReceipt(
       key: const Key('drivechain_event_receipt'),
       close: close,
