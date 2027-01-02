@@ -178,6 +178,23 @@ class _MaturingThunder extends FakeThunder {
   ];
 }
 
+/// A node with two deposits that mature after the given L1 blocks, and one that it lets spend.
+class _TimedThunder extends FakeThunder {
+  @override
+  Future<List<SidechainUTXO>> listUTXOs() async => [
+    for (final (i, blocks) in [46, 1].indexed)
+      SidechainUTXO(
+        outpoint: '${'${7 + i}' * 64}:0',
+        address: 'addr',
+        valueSats: 1000000 * (i + 1),
+        type: OutpointType.deposit,
+        spendable: false,
+        l1BlocksLeft: blocks,
+      ),
+    SidechainUTXO(outpoint: '${'9' * 64}:0', address: 'addr', valueSats: 5000, type: OutpointType.deposit),
+  ];
+}
+
 double pending = 0;
 
 /// A node that has no wallet history.
@@ -1214,5 +1231,57 @@ void main() {
     expect(utxoAmount(coin(OutpointType.ammLpToken, 1)), ('1', 'token'));
     expect(utxoAmount(coin(OutpointType.bitname, 1)), ('', ''));
     expect(utxoAmount(coin(OutpointType.regular, 30000000)), ('0.3000,0000', 'ECX'));
+  });
+
+  testWidgets('each maturing deposit shows the L1 blocks until it is ready, the first first', (tester) async {
+    pending = 0.03;
+    await pumpChain(tester, ThunderModule(), _TimedThunder());
+    expect(find.text('Deposit maturing'), findsNWidgets(2));
+    final soon = tester.getTopLeft(find.text('0.0200,0000 ECX ready in 1 block (about 10 min)'));
+    final later = tester.getTopLeft(find.text('0.0100,0000 ECX ready in 46 blocks (about 8 h)'));
+    expect(soon.dy, lessThan(later.dy));
+    expect(find.textContaining('maturing'), findsNWidgets(2));
+  });
+
+  testWidgets('a maturing deposit opens its receipt, or its coin without one', (tester) async {
+    pending = 0.03;
+    GetIt.I.get<AccountsProvider>().activity = [
+      ActivityItem(
+        id: 'd:1',
+        kind: ActivityKind.deposit,
+        txid: '7' * 64,
+        account: bitcoinAccountKey,
+        accountName: 'eCash',
+        toAccountName: 'Thunder',
+        amountSats: 1000000,
+        time: null,
+        pending: true,
+        status: 'Maturing',
+        tone: SailStatusTone.warning,
+        slot: 9,
+      ),
+    ];
+    await pumpChain(tester, ThunderModule(), _TimedThunder());
+    await tester.tap(find.textContaining('ready in 46 blocks'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Deposit of'), findsOneWidget);
+
+    await tester.tap(find.textContaining('ready in 1 block'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy Output'), findsOneWidget);
+  });
+
+  test('the time of L1 blocks uses the mean block time, else 10 minutes', () {
+    expect(aboutTime(4, null), 'about 40 min');
+    expect(aboutTime(6, null), 'about 1 h');
+    expect(aboutTime(46, 60), 'about 46 min');
+    expect(averageBlockSeconds([(height: 10, time: 1000)]), isNull);
+    expect(
+      averageBlockSeconds([
+        for (var h = 0; h <= 30; h++) (height: h, time: h >= 10 ? h * 300 : h * 900 - 6000),
+      ]),
+      300,
+    );
+    expect(maturingText('1 ECX', 1, null), '1 ECX ready in 1 block (about 10 min)');
   });
 }
