@@ -104,6 +104,7 @@ import {
   signMessage,
   signSiteMessageBip322,
   solanaAddressText,
+  solanaSign,
   type ThunderOutPoint,
   type ThunderUtxo,
   type TruthcoinBallot,
@@ -904,6 +905,10 @@ export class BrowserWallet implements BrowserWalletApi {
 
   async addSolanaAddress(): Promise<void> {
     this.wallet = await this.options.seeds.addSolanaAddress(this.wallet.id);
+  }
+
+  solanaSign(message: Uint8Array): Promise<Uint8Array> {
+    return this.withSeed((seed) => solanaSign(seed, message));
   }
 
   truthcoinAddresses(): string[] {

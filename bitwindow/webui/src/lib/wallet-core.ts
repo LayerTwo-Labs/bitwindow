@@ -466,6 +466,11 @@ export function solanaAddress(walletSeed: Uint8Array): Uint8Array {
   return wasm.solanaAddress(walletSeed);
 }
 
+/** 64-byte ed25519 signature of message by the Solana key of a wallet seed. */
+export function solanaSign(walletSeed: Uint8Array, message: Uint8Array): Uint8Array {
+  return wasm.solanaSign(walletSeed, message);
+}
+
 /** Base58 text of a 32-byte Solana address. */
 export function solanaAddressText(address: Uint8Array): string {
   return wasm.solanaAddressText(address);

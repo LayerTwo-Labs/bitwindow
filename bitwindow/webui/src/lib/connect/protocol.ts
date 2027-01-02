@@ -1,3 +1,5 @@
+import { fromBase64Url } from '@/lib/wallet/bytes';
+
 /** The channel name of every BitWindow Connect message. */
 export const channel = 'bitwindow-connect/1';
 
@@ -39,7 +41,11 @@ export type ConnectRequest =
   | { method: 'getAddress'; params: { chain: ConnectChain } }
   | { method: 'sendTransfer'; params: { chain: ConnectChain; to: string; amountSats: bigint } }
   | { method: 'signIn'; params: { statement: string; nonce: string } }
-  | { method: 'signAddressMessage'; params: { chain: 'l1'; address: string; message: string } };
+  | { method: 'signAddressMessage'; params: { chain: 'l1'; address: string; message: string } }
+  | { method: 'getSolanaAccount'; params: Record<string, never> }
+  | { method: 'signSolanaTransaction'; params: { transaction: Uint8Array } }
+  | { method: 'signAndSendSolanaTransaction'; params: { transaction: Uint8Array } }
+  | { method: 'signSolanaMessage'; params: { message: string } };
 
 export type ConnectMethod = ConnectRequest['method'];
 
@@ -52,6 +58,8 @@ const maxChains = 257;
 const maxAddressLength = 200;
 const maxStatementBytes = 256;
 const maxMessageBytes = 1024;
+const maxTransactionBytes = 1232;
+const base64Format = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const nonceFormat = /^[A-Za-z0-9]{8,64}$/;
 const amountFormat = /^[1-9][0-9]{0,18}$/;
 const maxAmountSats = (1n << 63n) - 1n;
@@ -168,6 +176,28 @@ function parseMessageText(value: unknown): string {
   return message;
 }
 
+function parseBase64(value: unknown, name: string, maxBytes: number): Uint8Array {
+  const encoded = text(value, name);
+  const bytes = encoded.length > 0 && encoded.length <= Math.ceil(maxBytes / 3) * 4 && base64Format.test(encoded) ? fromBase64Url(encoded) : undefined;
+  if (bytes === undefined || bytes.length > maxBytes) {
+    throw invalid(`${name} must be base64 of 1 to ${maxBytes} bytes`);
+  }
+  return bytes;
+}
+
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+
+function parseSolanaMessage(value: unknown): string {
+  const bytes = parseBase64(value, 'message', maxMessageBytes);
+  let message: string;
+  try {
+    message = utf8.decode(bytes);
+  } catch {
+    throw invalid('message must be UTF-8 text');
+  }
+  return parseMessageText(message);
+}
+
 /** The typed request of `method` and `params`. */
 export function parseRequest(method: unknown, params: unknown): ConnectRequest {
   switch (method) {
@@ -197,6 +227,14 @@ export function parseRequest(method: unknown, params: unknown): ConnectRequest {
         params: { chain, address: parseAddress(p.address, 'address'), message: parseMessageText(p.message) },
       };
     }
+    case 'getSolanaAccount':
+      fields(params, []);
+      return { method, params: {} };
+    case 'signSolanaTransaction':
+    case 'signAndSendSolanaTransaction':
+      return { method, params: { transaction: parseBase64(fields(params, ['transaction']).transaction, 'transaction', maxTransactionBytes) } };
+    case 'signSolanaMessage':
+      return { method, params: { message: parseSolanaMessage(fields(params, ['message']).message) } };
     default:
       throw new SiteError(errorCode.unsupportedMethod, 'the wallet does not know this method');
   }
@@ -278,7 +316,8 @@ export type ConnectResult =
   | { address: string }
   | { txid: string }
   | { text: string; signature: string }
-  | { signature: string };
+  | { signature: string }
+  | { transaction: string };
 
 export type WalletMessage =
   | { channel: typeof channel; type: 'ready' }
