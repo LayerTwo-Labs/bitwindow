@@ -8,7 +8,6 @@ import 'package:bitwindow/pages/chat_page.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
 import 'package:bitwindow/services/bitnames_message.dart';
 import 'package:bitwindow/services/bitnames_secure_store.dart';
-import 'package:bitwindow/utils/ed25519_point.dart';
 import 'package:connectrpc/connect.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -58,11 +57,8 @@ class _ChatRPC extends MockBitnamesRPC {
   BitnameEntry addIdentity(String name, int seed, {String? encryptionKey}) {
     final hash = BitnamesMessage.nameHash(name);
     final random = Random(seed);
-    var publicKey = <int>[];
-    do {
-      publicKey = List<int>.generate(32, (_) => random.nextInt(256));
-    } while (!isEd25519Point(publicKey));
-    final key = bytesToBech32('bn-svk', publicKey, Bech32Variant.bech32m);
+    final publicKey = List<int>.generate(32, (_) => random.nextInt(256));
+    final key = hexEncode(publicKey);
     final address = BitnamesMessage.addressForKey(key);
     names[hash] = BitNameData(xpubkey: encryptionKey ?? 'encryption-$name', paymailFeeSats: 1500);
     owners[hash] = address;
@@ -95,7 +91,7 @@ class _ChatRPC extends MockBitnamesRPC {
 
   @override
   Future<Map<String, String>> signArbitraryMsgAsAddr({required String msg, required String address}) async {
-    final key = bytesToBech32('bn-svk', keys[address]!, Bech32Variant.bech32m);
+    final key = hexEncode(keys[address]!);
     final signature = hexEncode(sha512.convert(utf8.encode('$key|$msg')).bytes);
     issued.add('$key|$msg|$signature');
     return {'verifying_key': key, 'signature': signature};
@@ -1165,14 +1161,6 @@ void main() {
     expect(provider.currentConversation.single.read, isTrue);
   });
 
-  test('the owner key uses Bech32m and BLAKE3', () {
-    final bytes = hexDecode('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a');
-    final key = bytesToBech32('bn-svk', bytes, Bech32Variant.bech32m);
-    expect(BitnamesMessage.addressForKey(key), '2WRXAwiHCW7rvEpkN1nPmFY5hiUC');
-    final oldKey = bytesToBech32('bn-svk', bytes, Bech32Variant.bech32);
-    expect(() => BitnamesMessage.addressForKey(oldKey), throwsA(anything));
-  });
-
   test('the saved message keeps its BitName hashes and read state', () async {
     final memo = await signed();
     rpc.pending = {'first:0': await rpc.output(memo.encode(), bob)};
@@ -1464,7 +1452,7 @@ void main() {
     });
   }
 
-  test('a key without an Ed25519 point does not hide valid mail', () async {
+  test('a key in the old Bech32m form does not hide valid mail', () async {
     final memo = await signed();
     final data = jsonDecode(memo.encode().substring(BitnamesMessage.prefix.length)) as Map<String, dynamic>;
     data['key'] = bytesToBech32(

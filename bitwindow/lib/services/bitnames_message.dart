@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:bitwindow/utils/ed25519_point.dart';
 import 'package:connectrpc/connect.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/utils/base58.dart';
-import 'package:sidechain_core/utils/bech32.dart';
+import 'package:sidechain_core/utils/hex.dart';
 import 'package:sidechain_core/utils/uuid.dart';
 import 'package:thirds/blake3.dart';
 
@@ -86,17 +85,12 @@ class BitnamesMessage {
   static String nameHash(String name) =>
       _isHash(name.toLowerCase()) ? name.toLowerCase() : blake3Hex(utf8.encode(name));
 
+  /// The address of a verifying key, as the BitNames node writes the key: the hex of a compressed Ristretto point.
   static String addressForKey(String key) {
-    final List<int> bytes;
-    try {
-      bytes = bech32ToBytes('bn-svk', key, Bech32Variant.bech32m);
-    } on FormatException {
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
       throw const FormatException('Invalid BitNames owner key');
     }
-    if (bytes.length != 32 || !isEd25519Point(bytes) || key != bytesToBech32('bn-svk', bytes, Bech32Variant.bech32m)) {
-      throw const FormatException('Invalid BitNames owner key');
-    }
-    return base58Encode(Uint8List.fromList(blake3(bytes).sublist(0, 20)));
+    return base58Encode(Uint8List.fromList(blake3(hexDecode(key)).sublist(0, 20)));
   }
 
   static Future<BitnamesMessage> sign({
