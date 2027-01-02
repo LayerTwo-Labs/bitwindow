@@ -63,6 +63,10 @@ The wallet can grant fewer chains than you asked for. Read `chains` in the resul
 | `sendTransfer` | `chain`, `to`, `amount` | `txid` |
 | `signIn` | `statement`, `nonce` | `text`, `signature` |
 | `signAddressMessage` | `chain: 'l1'`, `address`, `message` | `signature` |
+| `getSolanaAccount` | none | `address` |
+| `signSolanaTransaction` | `transaction` (base64) | `transaction` (base64) |
+| `signAndSendSolanaTransaction` | `transaction` (base64) | `signature` (base58) |
+| `signSolanaMessage` | `message` (base64 of UTF-8 text) | `signature` (base64) |
 
 - `getAddress` gives a new address for each call. Save the address with its order. Reuse that address for the same order. After five consecutive addresses with no confirmed payment, the wallet answers `-32005`.
 - `amount` is a string of whole sats, such as `'50000'`. Send a payment request only after the user clicks a pay button. Check the payment on the chain before you deliver.
@@ -89,6 +93,25 @@ Each failed request rejects with a `BitWindowConnectError`. Use its `code`.
 | `-32600` | A request is already open. |
 | `-32602` | A param is not valid. |
 | `-32603` | The wallet could not do the request. |
+
+## Solana
+
+On eCash, BitWindow is also a [Wallet Standard](https://github.com/anza-xyz/wallet-standard) wallet for the Solana sidechain.
+
+```ts
+import { registerBitWindowSolana } from './bitwindow-connect.js';
+
+registerBitWindowSolana({ walletOrigin: 'https://wallet.example' });
+```
+
+- The wallet is named `BitWindow`. Its chain is `solana:ecash`.
+- It has `standard:connect`, `standard:events`, `solana:signTransaction`, `solana:signAndSendTransaction` and `solana:signMessage`.
+- `standard:connect` asks for the `solana` chain. The account is the key at `m/44'/501'/0'/0'` of the wallet seed.
+- The wallet simulates each transaction and shows the change of the Solana balance. It refuses to sign when the simulation fails, also for a blockhash of another Solana network.
+- Each sign request must name the account of the open wallet. Another account gets `4100`.
+- `solana:signAndSendTransaction` sends through the wallet server to the Solana RPC of eCash.
+- `solana:signMessage` accepts UTF-8 text of 1 to 1024 bytes only.
+- Call each feature in the handler of a user click. If the popup is closed, the wallet opens it again.
 
 ## Sidepot
 
