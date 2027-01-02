@@ -6157,6 +6157,115 @@ class GetFaucetResponse extends $pb.GeneratedMessage {
   void clearAmountBtc() => $_clearField(2);
 }
 
+class GetSolanaBalanceRequest extends $pb.GeneratedMessage {
+  factory GetSolanaBalanceRequest({
+    $core.String? walletId,
+  }) {
+    final result = GetSolanaBalanceRequest._();
+    if (walletId != null) result.walletId = walletId;
+    return result;
+  }
+
+  GetSolanaBalanceRequest._();
+
+  factory GetSolanaBalanceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSolanaBalanceRequest()..mergeFromBuffer(data, registry);
+  factory GetSolanaBalanceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSolanaBalanceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSolanaBalanceRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetSolanaBalanceRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSolanaBalanceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSolanaBalanceRequest copyWith(void Function(GetSolanaBalanceRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSolanaBalanceRequest)) as GetSolanaBalanceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSolanaBalanceRequest() / GetSolanaBalanceRequest.new instead')
+  static GetSolanaBalanceRequest create() => GetSolanaBalanceRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSolanaBalanceRequest._();
+  @$core.override
+  GetSolanaBalanceRequest createEmptyInstance() => GetSolanaBalanceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSolanaBalanceRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSolanaBalanceRequest>(GetSolanaBalanceRequest.$_createMessage);
+  static GetSolanaBalanceRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get walletId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletId() => $_clearField(1);
+}
+
+class GetSolanaBalanceResponse extends $pb.GeneratedMessage {
+  factory GetSolanaBalanceResponse({
+    $fixnum.Int64? balanceSats,
+  }) {
+    final result = GetSolanaBalanceResponse._();
+    if (balanceSats != null) result.balanceSats = balanceSats;
+    return result;
+  }
+
+  GetSolanaBalanceResponse._();
+
+  factory GetSolanaBalanceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSolanaBalanceResponse()..mergeFromBuffer(data, registry);
+  factory GetSolanaBalanceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSolanaBalanceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSolanaBalanceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetSolanaBalanceResponse.$_createMessage)
+    ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'balanceSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSolanaBalanceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSolanaBalanceResponse copyWith(void Function(GetSolanaBalanceResponse) updates) =>
+      super.copyWith((message) => updates(message as GetSolanaBalanceResponse)) as GetSolanaBalanceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSolanaBalanceResponse() / GetSolanaBalanceResponse.new instead')
+  static GetSolanaBalanceResponse create() => GetSolanaBalanceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetSolanaBalanceResponse._();
+  @$core.override
+  GetSolanaBalanceResponse createEmptyInstance() => GetSolanaBalanceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetSolanaBalanceResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSolanaBalanceResponse>(GetSolanaBalanceResponse.$_createMessage);
+  static GetSolanaBalanceResponse? _defaultInstance;
+
+  /// Confirmed balance, in satoshis: 10 lamports are 1 satoshi.
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get balanceSats => $_getI64(0);
+  @$pb.TagNumber(1)
+  set balanceSats($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasBalanceSats() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearBalanceSats() => $_clearField(1);
+}
+
 class ClaimFaucetRequest extends $pb.GeneratedMessage {
   factory ClaimFaucetRequest({
     $core.String? destination,
@@ -16525,6 +16634,12 @@ class WalletManagerServiceApi {
   /// the txid of the faucet payment.
   $async.Future<ClaimFaucetResponse> claimFaucet($pb.ClientContext? ctx, ClaimFaucetRequest request) =>
       _client.invoke<ClaimFaucetResponse>(ctx, 'WalletManagerService', 'ClaimFaucet', request, ClaimFaucetResponse());
+
+  /// GetSolanaBalance reads the balance of the wallet Solana address from the
+  /// Solana RPC that the network catalog publishes for the running network.
+  $async.Future<GetSolanaBalanceResponse> getSolanaBalance($pb.ClientContext? ctx, GetSolanaBalanceRequest request) =>
+      _client.invoke<GetSolanaBalanceResponse>(
+          ctx, 'WalletManagerService', 'GetSolanaBalance', request, GetSolanaBalanceResponse());
   $async.Future<SendTransactionResponse> sendTransaction($pb.ClientContext? ctx, SendTransactionRequest request) =>
       _client.invoke<SendTransactionResponse>(
           ctx, 'WalletManagerService', 'SendTransaction', request, SendTransactionResponse());

@@ -702,6 +702,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// GetSolanaBalance reads the balance of the wallet Solana address from the
+  /// Solana RPC that the network catalog publishes for the running network.
+  Future<walletmanagerv1walletmanager.GetSolanaBalanceResponse> getSolanaBalance(
+    walletmanagerv1walletmanager.GetSolanaBalanceRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getSolanaBalance,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.SendTransactionResponse> sendTransaction(
     walletmanagerv1walletmanager.SendTransactionRequest input, {
     connect.Headers? headers,

@@ -314,6 +314,15 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.ClaimFaucetResponse.new,
   );
 
+  /// GetSolanaBalance reads the balance of the wallet Solana address from the
+  /// Solana RPC that the network catalog publishes for the running network.
+  static const getSolanaBalance = connect.Spec(
+    '/$name/GetSolanaBalance',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetSolanaBalanceRequest.new,
+    walletmanagerv1walletmanager.GetSolanaBalanceResponse.new,
+  );
+
   static const sendTransaction = connect.Spec(
     '/$name/SendTransaction',
     connect.StreamType.unary,

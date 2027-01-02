@@ -77,6 +77,9 @@ service WalletManagerService {
   // ClaimFaucet asks the network faucet to send coins to the wallet, and returns
   // the txid of the faucet payment.
   rpc ClaimFaucet(ClaimFaucetRequest) returns (ClaimFaucetResponse);
+  // GetSolanaBalance reads the balance of the wallet Solana address from the
+  // Solana RPC that the network catalog publishes for the running network.
+  rpc GetSolanaBalance(GetSolanaBalanceRequest) returns (GetSolanaBalanceResponse);
   rpc SendTransaction(SendTransactionRequest) returns (SendTransactionResponse);
   // PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
   // selection as SendTransaction, and reports its coins, outputs, fee and size.
@@ -856,6 +859,15 @@ message GetFaucetResponse {
   bool available = 1;
   // Coins that one claim asks for, in BTC.
   double amount_btc = 2;
+}
+
+message GetSolanaBalanceRequest {
+  string wallet_id = 1; // empty = active wallet
+}
+
+message GetSolanaBalanceResponse {
+  // Confirmed balance, in satoshis: 10 lamports are 1 satoshi.
+  uint64 balance_sats = 1;
 }
 
 message ClaimFaucetRequest {

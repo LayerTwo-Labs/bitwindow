@@ -532,6 +532,7 @@ var webProcedures = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/GetNodeMode":                        true,
 	"/walletmanager.v1.WalletManagerService/GetRemoteEnforcer":                  true,
 	"/walletmanager.v1.WalletManagerService/GetSidechainDepositTotals":          true,
+	"/walletmanager.v1.WalletManagerService/GetSolanaBalance":                   true,
 	"/walletmanager.v1.WalletManagerService/GetTorConfig":                       true,
 	"/walletmanager.v1.WalletManagerService/GetTransactionDetails":              true,
 	"/walletmanager.v1.WalletManagerService/GetWalletPicture":                   true,
