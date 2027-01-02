@@ -51,26 +51,35 @@ class ModernHome extends StatelessWidget {
       viewModelBuilder: () => OverviewViewModel(),
       builder: (context, model, _) => ListenableBuilder(
         listenable: Listenable.merge([homepage, wallet]),
-        builder: (context, _) => ModernColumns(
-          editing: homepage.editing,
-          side: homepage.editing || wallet.hasNoWallet
-              ? null
-              : ActivityCard(
-                  source: ActivitySource.l1(model),
-                  onSeeAll: () async => openWalletSubtab('Overview'),
+        builder: (context, _) {
+          final activity = ActivitySource.l1(model);
+          return ModernColumns(
+            editing: homepage.editing,
+            side: homepage.editing || wallet.hasNoWallet
+                ? null
+                : ActivityCard(
+                    source: activity,
+                    onSeeAll: () async => openWalletSubtab('Overview'),
+                  ),
+            child: WalletPanelRequests(
+              child: HomepageHidden(
+                ids: homepage.editing ? const {} : const {_quote},
+                child: HomepageView(
+                  provider: homepage,
+                  editButton: false,
+                  header: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const ModernHomeHero(),
+                      if (SailStyleValues.phoneLayout(context) && !homepage.editing) PendingCard(source: activity),
+                    ],
+                  ),
+                  footer: HomeFooter(quote: homepage.widgets.any((widget) => widget.widgetId == _quote)),
                 ),
-          child: WalletPanelRequests(
-            child: HomepageHidden(
-              ids: homepage.editing ? const {} : const {_quote},
-              child: HomepageView(
-                provider: homepage,
-                editButton: false,
-                header: const ModernHomeHero(),
-                footer: HomeFooter(quote: homepage.widgets.any((widget) => widget.widgetId == _quote)),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

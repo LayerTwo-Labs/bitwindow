@@ -561,6 +561,28 @@ void main() {
       expect(arrives.height, matures.height);
     });
 
+    testWidgets('shows in Pending on a phone, where its row opens its receipt', (tester) async {
+      await pumpHome(tester, const Size(1208, 2000));
+      expect(key('home_pending'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(tester, const Size(390, 2000), phone: true);
+      expect(find.descendant(of: key('home_pending'), matching: find.text('Pending')), findsOneWidget);
+      final row = find.descendant(of: key('home_pending'), matching: find.text('Withdrawal from Thunder'));
+      expect(row, findsOneWidget);
+      accounts
+        ..activity = const []
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+      accounts
+        ..activity = [withdrawal(1700)]
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveMoveReceipt), findsOneWidget);
+    });
+
     testWidgets('is a pending row, and its open receipt follows the votes', (tester) async {
       await pumpHome(tester, const Size(1208, 2000));
       final card = find.descendant(of: key('home_activity'), matching: find.text('Withdrawal from Thunder'));
