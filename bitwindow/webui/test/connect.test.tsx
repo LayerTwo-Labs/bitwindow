@@ -198,4 +198,32 @@ describe('Approve', () => {
       expect(screen.getByText(label)).toBeTruthy();
     }
   });
+
+  it('shows the Solana balance change and the fee, and turns Sign on after 500 ms', async () => {
+    const prompt = { kind: 'solanaTransaction', effect: { changeSats: -25_000_010n, feeSats: 10n } } as const;
+    const resolve = vi.fn();
+    render(<Approve asked={{ prompt, busy: false, resolve }} host="seed.ecash.eu.com" walletName="Main" />);
+    screen.getByRole('heading', { name: 'Sign Transaction' });
+    for (const text of ['-0.2500,0010 ECX', 'Solana Balance Change', 'Requested By', 'seed.ecash.eu.com', 'Chain', 'Solana', 'Fee', '0.0000,0010 ECX', 'Reject']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    await act(() => window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign' }).disabled).toBe(false), { timeout: 1500 });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
+    expect(resolve).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps Sign off after a failed simulation, and shows why in place of the amount', async () => {
+    const resolve = vi.fn();
+    render(<Approve asked={{ prompt: { kind: 'solanaTransaction' }, busy: false, resolve }} host="seed.ecash.eu.com" walletName="Main" />);
+    expect(screen.getByText('Could not simulate this transaction, so it cannot be signed.')).toBeTruthy();
+    expect(screen.queryByText('Solana Balance Change')).toBeNull();
+    await act(() => window.dispatchEvent(new Event('focus')));
+    await new Promise((r) => setTimeout(r, 700));
+    const sign = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign' });
+    expect(sign.disabled).toBe(true);
+    fireEvent.click(sign);
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(resolve.mock.calls).toEqual([[false]]);
+  });
 });

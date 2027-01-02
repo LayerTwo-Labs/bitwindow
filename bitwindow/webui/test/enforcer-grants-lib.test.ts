@@ -61,6 +61,10 @@ it.each(['ecash', 'signet'] as const)('grants the active chains of the %s enforc
   const deps: ConnectDeps = {
     origin: 'https://game.example',
     network,
+    solana: {
+      simulate: () => Promise.reject(new Error('no Solana RPC')),
+      send: () => Promise.reject(new Error('no Solana RPC')),
+    },
     walletId,
     wallet,
     grants: indexedDbGrants('grants', new IDBFactory()),

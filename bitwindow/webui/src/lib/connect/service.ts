@@ -10,7 +10,9 @@ import {
   signInText,
 } from '@/lib/connect/protocol';
 import type { SiteStore } from '@/lib/connect/site-addresses';
-import { toHex } from '@/lib/wallet/bytes';
+import { solanaSlot } from '@/lib/solana';
+import { fromBase58, parseTransaction, type SolanaEffect, signerIndex, simulationEffect, withSignature } from '@/lib/solana-tx';
+import { toBase64, toHex } from '@/lib/wallet/bytes';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
 import { PasskeyCancelled } from '@/lib/wallet/webauthn';
 
@@ -19,14 +21,25 @@ export type Prompt =
   | { kind: 'connect'; chains: string[]; sidechains?: Sidechain[] }
   | { kind: 'payment'; chain: ConnectChain; sidechain?: Sidechain; to: string; amountSats: bigint; feeSats: bigint; totalSats: bigint }
   | { kind: 'signIn'; statement: string; text: string }
-  | { kind: 'signMessage'; address: string; message: string };
+  | { kind: 'signMessage'; address: string; message: string }
+  /** `effect` is undefined when the simulation failed. */
+  | { kind: 'solanaTransaction'; effect?: SolanaEffect };
+
+/** The Solana RPC calls of the popup. */
+export interface SolanaRpc {
+  /** The simulateTransaction result of a base64 transaction, with the account of address. */
+  simulate(transaction: string, address: string): Promise<unknown>;
+  /** Sends a signed base64 transaction. Returns its base58 signature. */
+  send(transaction: string): Promise<string>;
+}
 
 export interface ConnectDeps {
   /** The site origin, from the browser. */
   origin: string;
   network: ConnectNetwork;
   walletId: string;
-  wallet: Pick<BrowserWalletApi, 'connect' | 'previewSend' | 'send' | 'feeRate'>;
+  wallet: Pick<BrowserWalletApi, 'connect' | 'previewSend' | 'send' | 'feeRate' | 'solanaAddress' | 'addSolanaAddress' | 'solanaSign'>;
+  solana: SolanaRpc;
   grants: GrantStore;
   sites: SiteStore;
   /** Shows the approve screen. Resolves true when the user approves. */
@@ -57,9 +70,21 @@ function sortNames(names: string[]): string[] {
   return [...unique.filter((n) => n === l1Name), ...unique.filter((n) => n !== l1Name)];
 }
 
-/** The active sidechains by name. It reads no list when `names` has only L1. */
+/** The access name of the Solana sidechain, on eCash slot 8. */
+export const solanaName = 'solana';
+
+/** The active sidechains by name, with Solana by its slot on eCash. It reads no list when `names` has only L1. */
 async function liveSidechains(deps: ConnectDeps, names: string[]): Promise<Map<string, Sidechain>> {
-  return names.some((n) => n !== l1Name) ? sidechainsByName(await deps.wallet.connect.activeSidechains()) : new Map();
+  if (!names.some((n) => n !== l1Name)) {
+    return new Map();
+  }
+  const list = await deps.wallet.connect.activeSidechains();
+  const byName = sidechainsByName(list);
+  byName.delete(solanaName);
+  if (deps.network === 'ecash' && list.some((s) => s.slot === solanaSlot)) {
+    byName.set(solanaName, { title: 'Solana', slot: solanaSlot });
+  }
+  return byName;
 }
 
 /** The active sidechain of `chain`, or undefined for L1. Refuses a chain that is not active. */
@@ -179,6 +204,69 @@ async function signAddressMessage(deps: ConnectDeps, address: string, message: s
   return { signature: await deps.wallet.connect.proveAddress(deps.origin, address, message) };
 }
 
+/** Refuses a site with no Solana grant, and a network where Solana is not active. */
+async function solanaGrant(deps: ConnectDeps): Promise<void> {
+  const grant = await grantFor(deps);
+  if (!grant.chains.includes(solanaName)) {
+    throw noGrant();
+  }
+  if (!(await liveSidechains(deps, [solanaName])).has(solanaName)) {
+    throw inactive();
+  }
+}
+
+/** The Solana address of the wallet. A wallet made before it asks the passkey one time. */
+async function solanaAddress(deps: ConnectDeps): Promise<string> {
+  const known = deps.wallet.solanaAddress();
+  if (known !== undefined) {
+    return known;
+  }
+  await deps.wallet.addSolanaAddress();
+  const added = deps.wallet.solanaAddress();
+  if (added === undefined) {
+    throw new Error('the wallet has no Solana address');
+  }
+  return added;
+}
+
+async function getSolanaAccount(deps: ConnectDeps): Promise<ConnectResult> {
+  await solanaGrant(deps);
+  return { address: await solanaAddress(deps) };
+}
+
+async function signSolanaTransaction(deps: ConnectDeps, bytes: Uint8Array, send: boolean): Promise<ConnectResult> {
+  await solanaGrant(deps);
+  const address = await solanaAddress(deps);
+  let tx: ReturnType<typeof parseTransaction>;
+  try {
+    tx = parseTransaction(bytes);
+  } catch {
+    throw new SiteError(errorCode.invalidParams, 'the transaction is not a Solana transaction');
+  }
+  const index = signerIndex(tx, fromBase58(address));
+  if (index === undefined) {
+    throw new SiteError(errorCode.invalidParams, 'the wallet key does not sign this transaction');
+  }
+  // A failed simulation shows on the approve screen, which then cannot sign.
+  const effect = await deps.solana
+    .simulate(toBase64(bytes), address)
+    .then((result) => simulationEffect(result, index))
+    .catch(() => undefined);
+  await approve(deps, { kind: 'solanaTransaction', effect });
+  if (effect === undefined) {
+    throw rejected();
+  }
+  const signed = toBase64(withSignature(tx, index, await deps.wallet.solanaSign(tx.message)));
+  return send ? { signature: await deps.solana.send(signed) } : { transaction: signed };
+}
+
+async function signSolanaMessage(deps: ConnectDeps, message: string): Promise<ConnectResult> {
+  await solanaGrant(deps);
+  const address = await solanaAddress(deps);
+  await approve(deps, { kind: 'signMessage', address, message });
+  return { signature: toBase64(await deps.wallet.solanaSign(new TextEncoder().encode(message))) };
+}
+
 function dispatch(deps: ConnectDeps, request: ConnectRequest): Promise<ConnectResult> {
   switch (request.method) {
     case 'connect':
@@ -191,6 +279,14 @@ function dispatch(deps: ConnectDeps, request: ConnectRequest): Promise<ConnectRe
       return signIn(deps, request.params.statement, request.params.nonce);
     case 'signAddressMessage':
       return signAddressMessage(deps, request.params.address, request.params.message);
+    case 'getSolanaAccount':
+      return getSolanaAccount(deps);
+    case 'signSolanaTransaction':
+      return signSolanaTransaction(deps, request.params.transaction, false);
+    case 'signAndSendSolanaTransaction':
+      return signSolanaTransaction(deps, request.params.transaction, true);
+    case 'signSolanaMessage':
+      return signSolanaMessage(deps, request.params.message);
   }
 }
 

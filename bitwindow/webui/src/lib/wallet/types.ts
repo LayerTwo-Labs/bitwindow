@@ -230,6 +230,8 @@ export interface BrowserWalletApi extends WatchedWallet, TruthcoinWallet {
   solanaAddress(): string | undefined;
   /** Asks the passkey and adds the Solana address to a wallet made before it. */
   addSolanaAddress(): Promise<void>;
+  /** Asks the passkey. The ed25519 signature of message by the Solana key. */
+  solanaSign(message: Uint8Array): Promise<Uint8Array>;
   /** The fee rate for a confirmation target, from the server estimates, in sat/vB. */
   feeRate(targetBlocks?: number): Promise<number>;
   previewL1(request: L1SendRequest): Promise<L1SendPreview>;

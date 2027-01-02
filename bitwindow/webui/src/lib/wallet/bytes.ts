@@ -1,10 +1,15 @@
-/** Base64url with no padding, as WebAuthn JSON uses. */
-export function toBase64Url(bytes: Uint8Array): string {
+/** Base64 with padding. */
+export function toBase64(bytes: Uint8Array): string {
   let text = '';
   for (const b of bytes) {
     text += String.fromCharCode(b);
   }
-  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(text);
+}
+
+/** Base64url with no padding, as WebAuthn JSON uses. */
+export function toBase64Url(bytes: Uint8Array): string {
+  return toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 /** Reads base64url or base64, with or without padding. */

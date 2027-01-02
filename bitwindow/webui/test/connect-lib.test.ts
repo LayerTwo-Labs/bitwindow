@@ -24,10 +24,11 @@ import {
 } from '@/lib/connect/protocol';
 import { type ConnectDeps, handleRequest, type Prompt } from '@/lib/connect/service';
 import { siteRecords, vaultSiteAddresses } from '@/lib/connect/site-addresses';
+import { fromBase58, parseTransaction } from '@/lib/solana-tx';
 import { indexedDbChatKeys, indexedDbDeviceKeys, signIn, type VaultDeps } from '@/lib/wallet';
 import { bitnamesAddressText } from '@/lib/wallet/browser-bitnames';
 import { BrowserWallet, thunderAddressText, truthcoinAddressText } from '@/lib/wallet/browser-wallet';
-import { toHex } from '@/lib/wallet/bytes';
+import { fromBase64Url, toBase64, toHex } from '@/lib/wallet/bytes';
 import { type BrowserWalletApi, InsufficientFunds, type SiteRecord } from '@/lib/wallet/types';
 import type { SeedSource } from '@/lib/wallet/vault';
 import {
@@ -40,6 +41,7 @@ import {
   l1Addresses,
   loadWalletCore,
   signSiteMessageBip322,
+  solanaSign,
   thunderDepositAddress,
 } from '@/lib/wallet-core';
 import { accountWithWallet, FakeAuthenticator, WebApiDouble } from './web-api-double';
@@ -299,8 +301,29 @@ function pushState(server: WebApiDouble) {
   server.push(create(WatchEventSchema, { event: { case: 'state', value: server.state(last) } }));
 }
 
-async function setup() {
+/** The Solana RPC of the popup: a fixed simulation, and the transactions that it sent. */
+function fakeSolana() {
+  return {
+    simulation: undefined as unknown,
+    simulated: [] as { transaction: string; address: string }[],
+    sent: [] as string[],
+    async simulate(transaction: string, address: string) {
+      this.simulated.push({ transaction, address });
+      if (this.simulation === undefined) {
+        throw new Error('the Solana RPC is not available');
+      }
+      return this.simulation;
+    },
+    async send(transaction: string) {
+      this.sent.push(transaction);
+      return '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
+    },
+  };
+}
+
+async function setup(network: ConnectDeps['network'] = 'signet') {
   const server = new WebApiDouble();
+  const solana = fakeSolana();
   activate(server, startSlot);
   const auth = new FakeAuthenticator();
   const deps: VaultDeps = {
@@ -318,7 +341,8 @@ async function setup() {
   let answer = true;
   const depsFor = (origin: string): ConnectDeps => ({
     origin,
-    network: 'signet',
+    network,
+    solana,
     walletId: view.id,
     wallet,
     grants,
@@ -337,6 +361,7 @@ async function setup() {
     );
   return {
     server,
+    solana,
     auth,
     transport: deps.transport,
     vault,
@@ -1383,5 +1408,116 @@ describe('connect service', () => {
     } finally {
       t.wallet.close();
     }
+  });
+});
+
+describe('connect Solana', () => {
+  const solanaAddress = 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk';
+  const walletKey = fromBase58(solanaAddress);
+
+  /** A legacy transaction with one instruction, which `payer` signs and pays for. It has no signature yet. */
+  const solanaTx = (payer: Uint8Array) =>
+    Uint8Array.from([1, ...new Array(64).fill(0), 1, 0, 1, 2, ...payer, ...new Array(32).fill(0), ...new Array(32).fill(7), 1, 1, 1, 0, 0]);
+
+  /** A simulation in which the wallet pays 2,502,570 lamports and a fee of 10. */
+  const simulation = {
+    context: { apiVersion: '5.1.0-alpha.0', slot: 650 },
+    value: {
+      err: null,
+      fee: 10,
+      accounts: [{ lamports: 7_497_420, owner: '11111111111111111111111111111111', data: ['', 'base64'], executable: false, space: 0 }],
+      preBalances: [10_000_000, 0],
+      postBalances: [7_497_420, 2_502_570],
+      logs: [],
+    },
+  };
+
+  async function solanaSetup(network: ConnectDeps['network'] = 'ecash') {
+    const t = await setup(network);
+    t.server.sidechains = [create(ListSidechainsResponse_SidechainSchema, { slot: 8, title: 'Solana' })];
+    return t;
+  }
+
+  async function granted() {
+    const t = await solanaSetup();
+    await t.call({ method: 'connect', params: { chains: ['solana'] } });
+    return t;
+  }
+
+  it('grants Solana by slot 8 on eCash only, and gives the address of the wallet key', async () => {
+    const t = await granted();
+    expect(t.prompts).toEqual([{ kind: 'connect', chains: ['solana'], sidechains: [{ title: 'Solana', slot: 8 }] }]);
+    expect(await t.call({ method: 'getSolanaAccount', params: {} })).toEqual({ address: solanaAddress });
+    expect(await t.code({ method: 'getSolanaAccount', params: {} }, otherSite)).toBe(errorCode.unauthorized);
+
+    const signet = await solanaSetup('signet');
+    expect(await signet.code({ method: 'connect', params: { chains: ['solana'] } })).toBe(errorCode.chainUnsupported);
+  });
+
+  it('shows the balance change and the fee of the simulation, and signs the message of the transaction after the approval', async () => {
+    const t = await granted();
+    t.solana.simulation = simulation;
+    const tx = solanaTx(walletKey);
+    const { transaction } = (await t.call({ method: 'signSolanaTransaction', params: { transaction: tx } })) as { transaction: string };
+    expect(t.solana.simulated).toEqual([{ transaction: toBase64(tx), address: solanaAddress }]);
+    expect(t.prompts.at(-1)).toEqual({ kind: 'solanaTransaction', effect: { changeSats: -250_258n, feeSats: 1n } });
+    const signed = fromBase64Url(transaction);
+    const parsed = parseTransaction(tx);
+    expect(signed.subarray(1, 65)).toEqual(solanaSign(seed(), parsed.message));
+    expect(signed.subarray(65)).toEqual(tx.subarray(65));
+    expect(t.solana.sent).toEqual([]);
+  });
+
+  it('sends the signed transaction for signAndSend, and returns its signature', async () => {
+    const t = await granted();
+    t.solana.simulation = simulation;
+    const result = await t.call({ method: 'signAndSendSolanaTransaction', params: { transaction: solanaTx(walletKey) } });
+    expect(t.solana.sent).toHaveLength(1);
+    expect(fromBase64Url(t.solana.sent[0]).subarray(1, 65)).toEqual(solanaSign(seed(), parseTransaction(solanaTx(walletKey)).message));
+    expect(result).toEqual({ signature: '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW' });
+  });
+
+  it('shows a failed simulation, and never signs it', async () => {
+    const t = await granted();
+    t.solana.simulation = { ...simulation, value: { ...simulation.value, err: { InstructionError: [0, 'Custom'] } } };
+    expect(await t.code({ method: 'signSolanaTransaction', params: { transaction: solanaTx(walletKey) } })).toBe(errorCode.userRejected);
+    expect(t.prompts.at(-1)).toEqual({ kind: 'solanaTransaction', effect: undefined });
+
+    t.solana.simulation = undefined;
+    expect(await t.code({ method: 'signAndSendSolanaTransaction', params: { transaction: solanaTx(walletKey) } })).toBe(errorCode.userRejected);
+    expect(t.prompts.at(-1)).toEqual({ kind: 'solanaTransaction', effect: undefined });
+    expect(t.solana.sent).toEqual([]);
+  });
+
+  it('refuses a transaction that the wallet key does not sign, with no prompt', async () => {
+    const t = await granted();
+    t.solana.simulation = simulation;
+    const prompts = t.prompts.length;
+    expect(await t.code({ method: 'signSolanaTransaction', params: { transaction: solanaTx(new Uint8Array(32).fill(3)) } })).toBe(
+      errorCode.invalidParams,
+    );
+    expect(await t.code({ method: 'signSolanaTransaction', params: { transaction: Uint8Array.of(1, 2) } })).toBe(errorCode.invalidParams);
+    expect(t.prompts).toHaveLength(prompts);
+  });
+
+  it('signs a text message on the sign-message screen with the Solana key', async () => {
+    const t = await granted();
+    const result = await t.call({ method: 'signSolanaMessage', params: { message: 'Sign in to the DEX' } });
+    expect(t.prompts.at(-1)).toEqual({ kind: 'signMessage', address: solanaAddress, message: 'Sign in to the DEX' });
+    expect(result).toEqual({ signature: toBase64(solanaSign(seed(), new TextEncoder().encode('Sign in to the DEX'))) });
+  });
+
+  it('parses Solana requests from base64, and refuses bad base64 and non-text messages', () => {
+    expect(message('signSolanaTransaction', { transaction: 'AQID' })).toMatchObject({
+      kind: 'request',
+      request: { method: 'signSolanaTransaction', params: { transaction: Uint8Array.of(1, 2, 3) } },
+    });
+    expect(message('signSolanaMessage', { message: 'aGk=' })).toMatchObject({ request: { params: { message: 'hi' } } });
+    expect(message('getSolanaAccount', {})).toMatchObject({ request: { method: 'getSolanaAccount', params: {} } });
+    expect(refusal('signSolanaTransaction', { transaction: 'A-B_' })).toBe(errorCode.invalidParams);
+    expect(refusal('signSolanaTransaction', { transaction: 'A'.repeat(1648) })).toBe(errorCode.invalidParams);
+    expect(refusal('signSolanaMessage', { message: '/w==' })).toBe(errorCode.invalidParams);
+    expect(refusal('signSolanaMessage', { message: 'AA==' })).toBe(errorCode.invalidParams);
+    expect(refusal('getSolanaAccount', { x: 1 })).toBe(errorCode.invalidParams);
   });
 });

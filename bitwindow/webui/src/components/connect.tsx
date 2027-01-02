@@ -12,9 +12,10 @@ import { type ConnectNetwork, type ConnectRequest, type ConnectResult, channel, 
 import { handleRequest, type Prompt } from '@/lib/connect/service';
 import { vaultSiteAddresses } from '@/lib/connect/site-addresses';
 import { shortId } from '@/lib/format';
-import { publicMode } from '@/lib/mode';
+import { gatewayUrl, publicMode } from '@/lib/mode';
 import { useNetwork } from '@/lib/queries';
 import { usePublicSession } from '@/lib/rpc';
+import { forwardSend, forwardSimulate } from '@/lib/solana';
 import { useMoney } from '@/lib/unit';
 import type { PublicSession, PublicSessionState } from '@/lib/wallet/public-session';
 
@@ -105,6 +106,10 @@ function PublicConnect() {
           wallet: open.wallet,
           grants,
           sites: vaultSiteAddresses(open.vault, open.walletId),
+          solana: {
+            simulate: (transaction, address) => forwardSimulate(gatewayUrl, transaction, address),
+            send: (transaction) => forwardSend(gatewayUrl, transaction),
+          },
           ask: (prompt) =>
             new Promise((resolve) => {
               window.focus();
@@ -197,9 +202,9 @@ function Heading({ children }: { children: ReactNode }) {
 export function Approve({ asked, host, walletName }: { asked: Asked; host: string; walletName: string }) {
   const armed = useArmed(asked.prompt);
   const reject = asked.busy ? null : () => asked.resolve(false);
-  const buttons = (approveLabel: string) => (
+  const buttons = (approveLabel: string, allowed = true) => (
     <div className="flex flex-col gap-2 pt-4">
-      <Button label={approveLabel} loading={asked.busy} onClick={armed && !asked.busy ? () => asked.resolve(true) : null} />
+      <Button label={approveLabel} loading={asked.busy} onClick={allowed && armed && !asked.busy ? () => asked.resolve(true) : null} />
       <Button label="Reject" secondary onClick={reject} />
     </div>
   );
@@ -217,6 +222,8 @@ export function Approve({ asked, host, walletName }: { asked: Asked; host: strin
           <InfoRow icon="fileText" title="Text to Sign" subtitle={prompt.text} lines="all" />
         </Panel>
       );
+    case 'solanaTransaction':
+      return <SignSolanaTransaction prompt={prompt} host={host} reject={reject} buttons={buttons('Sign', prompt.effect !== undefined)} />;
     case 'signMessage':
       return (
         <Panel title="Sign Message" onClose={reject} busy={asked.busy} footer={buttons('Sign')}>
@@ -311,6 +318,36 @@ function ApprovePayment({
       <div className="pt-3">
         <SumRow label="Total" value={money.coin(prompt.totalSats)} />
       </div>
+    </Panel>
+  );
+}
+
+function SignSolanaTransaction({
+  prompt,
+  host,
+  reject,
+  buttons,
+}: {
+  prompt: Extract<Prompt, { kind: 'solanaTransaction' }>;
+  host: string;
+  reject: (() => void) | null;
+  buttons: ReactNode;
+}) {
+  const money = useMoney();
+  const { effect } = prompt;
+  return (
+    <Panel title="Sign Transaction" onClose={reject} busy={reject === null} footer={buttons}>
+      {effect === undefined ? (
+        <p className="py-7 text-center text-[16px] leading-[1.25] text-negative">Could not simulate this transaction, so it cannot be signed.</p>
+      ) : (
+        <div className="flex flex-col items-center gap-1 py-7">
+          <div className="max-w-full truncate text-[40px] leading-[1.25] font-medium">{money.coin(effect.changeSats)}</div>
+          <p className="text-[16px] leading-[1.25] text-ink-2">Solana Balance Change</p>
+        </div>
+      )}
+      <InfoRow icon="link" title="Requested By" subtitle={host} />
+      <InfoRow icon="sun" title="Chain" subtitle="Solana" />
+      {effect !== undefined && <InfoRow icon="clock" title="Fee" subtitle={money.coin(effect.feeSats)} />}
     </Panel>
   );
 }
