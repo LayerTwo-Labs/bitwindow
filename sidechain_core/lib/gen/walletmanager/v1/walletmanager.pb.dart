@@ -6404,6 +6404,7 @@ class SendTransactionRequest extends $pb.GeneratedMessage {
     $core.bool? allowReplay,
     UnspentOutput? notificationInput,
     $core.String? subtractFeeFromAddress,
+    $core.Iterable<SendDeposit>? deposits,
   }) {
     final result = SendTransactionRequest._();
     if (walletId != null) result.walletId = walletId;
@@ -6419,6 +6420,7 @@ class SendTransactionRequest extends $pb.GeneratedMessage {
     if (allowReplay != null) result.allowReplay = allowReplay;
     if (notificationInput != null) result.notificationInput = notificationInput;
     if (subtractFeeFromAddress != null) result.subtractFeeFromAddress = subtractFeeFromAddress;
+    if (deposits != null) result.deposits.addAll(deposits);
     return result;
   }
 
@@ -6451,6 +6453,7 @@ class SendTransactionRequest extends $pb.GeneratedMessage {
     ..aOB(12, _omitFieldNames ? '' : 'allowReplay')
     ..aOM<UnspentOutput>(13, _omitFieldNames ? '' : 'notificationInput', subBuilder: UnspentOutput.$_createMessage)
     ..aOS(14, _omitFieldNames ? '' : 'subtractFeeFromAddress')
+    ..pPM<SendDeposit>(15, _omitFieldNames ? '' : 'deposits', subBuilder: SendDeposit.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6584,6 +6587,92 @@ class SendTransactionRequest extends $pb.GeneratedMessage {
   $core.bool hasSubtractFeeFromAddress() => $_has(12);
   @$pb.TagNumber(14)
   void clearSubtractFeeFromAddress() => $_clearField(14);
+
+  /// Sidechain deposits that the transaction pays, after the raw outputs.
+  @$pb.TagNumber(15)
+  $pb.PbList<SendDeposit> get deposits => $_getList(13);
+}
+
+/// SendDeposit is a BIP300 deposit request in a send: a treasury output with
+/// the amount, then an OP_RETURN with the sidechain address.
+class SendDeposit extends $pb.GeneratedMessage {
+  factory SendDeposit({
+    $core.int? slot,
+    $core.String? destination,
+    $fixnum.Int64? amountSats,
+  }) {
+    final result = SendDeposit._();
+    if (slot != null) result.slot = slot;
+    if (destination != null) result.destination = destination;
+    if (amountSats != null) result.amountSats = amountSats;
+    return result;
+  }
+
+  SendDeposit._();
+
+  factory SendDeposit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendDeposit()..mergeFromBuffer(data, registry);
+  factory SendDeposit.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendDeposit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SendDeposit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: SendDeposit.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'slot', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'destination')
+    ..aInt64(3, _omitFieldNames ? '' : 'amountSats')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendDeposit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendDeposit copyWith(void Function(SendDeposit) updates) =>
+      super.copyWith((message) => updates(message as SendDeposit)) as SendDeposit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SendDeposit() / SendDeposit.new instead')
+  static SendDeposit create() => SendDeposit._();
+  static $pb.GeneratedMessage $_createMessage() => SendDeposit._();
+  @$core.override
+  SendDeposit createEmptyInstance() => SendDeposit._();
+  @$core.pragma('dart2js:noInline')
+  static SendDeposit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SendDeposit>(SendDeposit.$_createMessage);
+  static SendDeposit? _defaultInstance;
+
+  /// Sidechain slot to credit, 0-255.
+  @$pb.TagNumber(1)
+  $core.int get slot => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set slot($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSlot() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSlot() => $_clearField(1);
+
+  /// Sidechain address credited with the deposit: an address,
+  /// s<slot>_<address>, or s<slot>_<address>_<checksum>.
+  @$pb.TagNumber(2)
+  $core.String get destination => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set destination($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDestination() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDestination() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get amountSats => $_getI64(2);
+  @$pb.TagNumber(3)
+  set amountSats($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAmountSats() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAmountSats() => $_clearField(3);
 }
 
 class SendTransactionResponse extends $pb.GeneratedMessage {
@@ -6653,6 +6742,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
     CoinOrder? coinOrder,
     $core.String? subtractFeeFromAddress,
     $fixnum.Int64? fixedFeeSats,
+    $core.Iterable<SendDeposit>? deposits,
   }) {
     final result = PreviewSendRequest._();
     if (walletId != null) result.walletId = walletId;
@@ -6666,6 +6756,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
     if (coinOrder != null) result.coinOrder = coinOrder;
     if (subtractFeeFromAddress != null) result.subtractFeeFromAddress = subtractFeeFromAddress;
     if (fixedFeeSats != null) result.fixedFeeSats = fixedFeeSats;
+    if (deposits != null) result.deposits.addAll(deposits);
     return result;
   }
 
@@ -6696,6 +6787,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
     ..aE<CoinOrder>(9, _omitFieldNames ? '' : 'coinOrder', enumValues: CoinOrder.values)
     ..aOS(10, _omitFieldNames ? '' : 'subtractFeeFromAddress')
     ..aInt64(11, _omitFieldNames ? '' : 'fixedFeeSats')
+    ..pPM<SendDeposit>(12, _omitFieldNames ? '' : 'deposits', subBuilder: SendDeposit.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6809,6 +6901,10 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
   $core.bool hasFixedFeeSats() => $_has(10);
   @$pb.TagNumber(11)
   void clearFixedFeeSats() => $_clearField(11);
+
+  /// Sidechain deposits that the transaction pays, as SendTransaction takes them.
+  @$pb.TagNumber(12)
+  $pb.PbList<SendDeposit> get deposits => $_getList(11);
 }
 
 class PreviewSendResponse extends $pb.GeneratedMessage {

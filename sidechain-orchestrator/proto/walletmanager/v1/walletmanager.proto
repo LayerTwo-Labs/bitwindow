@@ -886,7 +886,7 @@ message SendTransactionRequest {
   option (buf.validate.message).cel = {
     id: "send.outputs"
     message: "the request must include at least one output"
-    expression: "size(this.destinations) > 0 || this.op_return_hex != '' || size(this.raw_outputs) > 0"
+    expression: "size(this.destinations) > 0 || this.op_return_hex != '' || size(this.raw_outputs) > 0 || size(this.deposits) > 0"
   };
   option (buf.validate.message).cel = {
     id: "send.fees"
@@ -925,6 +925,19 @@ message SendTransactionRequest {
   bool replaceable = 11;
   // The destination whose amount pays the fee. Setting it subtracts the fee.
   string subtract_fee_from_address = 14;
+  // Sidechain deposits that the transaction pays, after the raw outputs.
+  repeated SendDeposit deposits = 15 [(buf.validate.field).repeated.max_items = 1];
+}
+
+// SendDeposit is a BIP300 deposit request in a send: a treasury output with
+// the amount, then an OP_RETURN with the sidechain address.
+message SendDeposit {
+  // Sidechain slot to credit, 0-255.
+  uint32 slot = 1 [(buf.validate.field).uint32.lte = 255];
+  // Sidechain address credited with the deposit: an address,
+  // s<slot>_<address>, or s<slot>_<address>_<checksum>.
+  string destination = 2 [(buf.validate.field).string.min_len = 1];
+  int64 amount_sats = 3 [(buf.validate.field).int64.gt = 0];
 }
 
 message SendTransactionResponse {
@@ -954,6 +967,8 @@ message PreviewSendRequest {
   // The destination whose amount pays the fee. Setting it subtracts the fee.
   string subtract_fee_from_address = 10;
   int64 fixed_fee_sats = 11;
+  // Sidechain deposits that the transaction pays, as SendTransaction takes them.
+  repeated SendDeposit deposits = 12 [(buf.validate.field).repeated.max_items = 1];
 }
 
 message PreviewSendResponse {

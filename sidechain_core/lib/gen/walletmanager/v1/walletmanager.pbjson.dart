@@ -1544,6 +1544,7 @@ const SendTransactionRequest$json = {
     {'1': 'external_inputs', '3': 10, '4': 3, '5': 11, '6': '.walletmanager.v1.ExternalInput', '10': 'externalInputs'},
     {'1': 'replaceable', '3': 11, '4': 1, '5': 8, '10': 'replaceable'},
     {'1': 'subtract_fee_from_address', '3': 14, '4': 1, '5': 9, '10': 'subtractFeeFromAddress'},
+    {'1': 'deposits', '3': 15, '4': 3, '5': 11, '6': '.walletmanager.v1.SendDeposit', '10': 'deposits'},
   ],
   '3': [SendTransactionRequest_DestinationsEntry$json],
   '9': [
@@ -1576,8 +1577,24 @@ final $typed_data.Uint8List sendTransactionRequestDescriptor =
         'Z2VyLnYxLlJhd091dHB1dFIKcmF3T3V0cHV0cxJICg9leHRlcm5hbF9pbnB1dHMYCiADKAsyHy'
         '53YWxsZXRtYW5hZ2VyLnYxLkV4dGVybmFsSW5wdXRSDmV4dGVybmFsSW5wdXRzEiAKC3JlcGxh'
         'Y2VhYmxlGAsgASgIUgtyZXBsYWNlYWJsZRI5ChlzdWJ0cmFjdF9mZWVfZnJvbV9hZGRyZXNzGA'
-        '4gASgJUhZzdWJ0cmFjdEZlZUZyb21BZGRyZXNzGj8KEURlc3RpbmF0aW9uc0VudHJ5EhAKA2tl'
-        'eRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAFKBAgIEAk=');
+        '4gASgJUhZzdWJ0cmFjdEZlZUZyb21BZGRyZXNzEjkKCGRlcG9zaXRzGA8gAygLMh0ud2FsbGV0'
+        'bWFuYWdlci52MS5TZW5kRGVwb3NpdFIIZGVwb3NpdHMaPwoRRGVzdGluYXRpb25zRW50cnkSEA'
+        'oDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKANSBXZhbHVlOgI4AUoECAgQCQ==');
+
+@$core.Deprecated('Use sendDepositDescriptor instead')
+const SendDeposit$json = {
+  '1': 'SendDeposit',
+  '2': [
+    {'1': 'slot', '3': 1, '4': 1, '5': 13, '10': 'slot'},
+    {'1': 'destination', '3': 2, '4': 1, '5': 9, '10': 'destination'},
+    {'1': 'amount_sats', '3': 3, '4': 1, '5': 3, '10': 'amountSats'},
+  ],
+};
+
+/// Descriptor for `SendDeposit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sendDepositDescriptor =
+    $convert.base64Decode('CgtTZW5kRGVwb3NpdBISCgRzbG90GAEgASgNUgRzbG90EiAKC2Rlc3RpbmF0aW9uGAIgASgJUg'
+        'tkZXN0aW5hdGlvbhIfCgthbW91bnRfc2F0cxgDIAEoA1IKYW1vdW50U2F0cw==');
 
 @$core.Deprecated('Use sendTransactionResponseDescriptor instead')
 const SendTransactionResponse$json = {
@@ -1613,6 +1630,7 @@ const PreviewSendRequest$json = {
     {'1': 'coin_order', '3': 9, '4': 1, '5': 14, '6': '.walletmanager.v1.CoinOrder', '10': 'coinOrder'},
     {'1': 'subtract_fee_from_address', '3': 10, '4': 1, '5': 9, '10': 'subtractFeeFromAddress'},
     {'1': 'fixed_fee_sats', '3': 11, '4': 1, '5': 3, '10': 'fixedFeeSats'},
+    {'1': 'deposits', '3': 12, '4': 3, '5': 11, '6': '.walletmanager.v1.SendDeposit', '10': 'deposits'},
   ],
   '3': [PreviewSendRequest_DestinationsEntry$json],
 };
@@ -1639,8 +1657,10 @@ final $typed_data.Uint8List previewSendRequestDescriptor =
         '5vdGlmaWNhdGlvbk9ubHkSIgoNb3BfcmV0dXJuX2hleBgIIAEoCVILb3BSZXR1cm5IZXgSOgoK'
         'Y29pbl9vcmRlchgJIAEoDjIbLndhbGxldG1hbmFnZXIudjEuQ29pbk9yZGVyUgljb2luT3JkZX'
         'ISOQoZc3VidHJhY3RfZmVlX2Zyb21fYWRkcmVzcxgKIAEoCVIWc3VidHJhY3RGZWVGcm9tQWRk'
-        'cmVzcxIkCg5maXhlZF9mZWVfc2F0cxgLIAEoA1IMZml4ZWRGZWVTYXRzGj8KEURlc3RpbmF0aW'
-        '9uc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAE=');
+        'cmVzcxIkCg5maXhlZF9mZWVfc2F0cxgLIAEoA1IMZml4ZWRGZWVTYXRzEjkKCGRlcG9zaXRzGA'
+        'wgAygLMh0ud2FsbGV0bWFuYWdlci52MS5TZW5kRGVwb3NpdFIIZGVwb3NpdHMaPwoRRGVzdGlu'
+        'YXRpb25zRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKANSBXZhbHVlOgI4AQ'
+        '==');
 
 @$core.Deprecated('Use previewSendResponseDescriptor instead')
 const PreviewSendResponse$json = {
@@ -4039,6 +4059,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> WalletMana
   '.walletmanager.v1.UnspentOutput': UnspentOutput$json,
   '.walletmanager.v1.RawOutput': RawOutput$json,
   '.walletmanager.v1.ExternalInput': ExternalInput$json,
+  '.walletmanager.v1.SendDeposit': SendDeposit$json,
   '.walletmanager.v1.SendTransactionResponse': SendTransactionResponse$json,
   '.walletmanager.v1.PreviewSendRequest': PreviewSendRequest$json,
   '.walletmanager.v1.PreviewSendRequest.DestinationsEntry': PreviewSendRequest_DestinationsEntry$json,
