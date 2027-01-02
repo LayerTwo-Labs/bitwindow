@@ -231,8 +231,18 @@ void main() {
     await GetIt.I.reset();
   });
 
-  Future<BitnamesMessage> signed({BitnameEntry? sender, BitnameEntry? recipient, String text = 'Hello'}) =>
-      BitnamesMessage.sign(rpc: rpc, sender: (sender ?? alice).hash, recipient: (recipient ?? bob).hash, text: text);
+  Future<BitnamesMessage> signed({
+    BitnameEntry? sender,
+    BitnameEntry? recipient,
+    String text = 'Hello',
+    String? name,
+  }) => BitnamesMessage.sign(
+    rpc: rpc,
+    sender: (sender ?? alice).hash,
+    recipient: (recipient ?? bob).hash,
+    text: text,
+    name: name,
+  );
 
   Future<void> waitForChat(String text) async {
     if (provider.messages.any((message) => message.content == text)) {
@@ -637,8 +647,21 @@ void main() {
     expect(payload.sender, bob.hash);
     expect(payload.recipient, alice.hash);
     expect(payload.text, 'Reply');
+    expect(payload.name, 'bob');
     expect(await payload.checkSender(rpc, alice.hash), rpc.owners[bob.hash]);
     expect(provider.currentConversation, hasLength(2));
+  });
+
+  test('a message names its sender by the name in it only when the name hashes to the sender', () async {
+    rpc.pending = {
+      'forged:0': await rpc.output((await signed(name: 'mallory')).encode(), bob),
+    };
+    await provider.fetchPaymail();
+    expect(provider.contacts.single.displayName, alice.hash);
+
+    rpc.pending = {'named:0': await rpc.output((await signed(name: 'alice')).encode(), bob)};
+    await provider.fetchPaymail();
+    expect(provider.contacts.single.displayName, 'alice');
   });
 
   test('a confirmed hex memo creates the same known sender', () async {

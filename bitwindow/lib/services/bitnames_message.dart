@@ -20,6 +20,10 @@ class BitnamesMessage {
   final String key;
   final String signature;
 
+  /// The plaintext name of the sender. It is outside the signed text, so [senderName] trusts it only when it hashes
+  /// to [sender].
+  final String? name;
+
   const BitnamesMessage({
     required this.id,
     required this.sender,
@@ -27,7 +31,11 @@ class BitnamesMessage {
     required this.text,
     required this.key,
     required this.signature,
+    this.name,
   });
+
+  /// [name] when it hashes to [sender], else null.
+  String? get senderName => name != null && blake3Hex(utf8.encode(name!)) == sender ? name : null;
 
   String get storeId => '$prefix$sender:$recipient:$id';
 
@@ -41,7 +49,7 @@ class BitnamesMessage {
     'text': text,
   };
 
-  String encode() => '$prefix${jsonEncode({..._payload, 'key': key, 'signature': signature})}';
+  String encode() => '$prefix${jsonEncode({..._payload, 'key': key, 'signature': signature, 'name': ?name})}';
 
   static BitnamesMessage? decode(String text) {
     if (!text.startsWith(prefix)) {
@@ -66,6 +74,10 @@ class BitnamesMessage {
       text: data['text'] as String,
       key: data['key'] as String,
       signature: data['signature'] as String,
+      name: switch (data['name']) {
+        final String name when name.isNotEmpty => name,
+        _ => null,
+      },
     );
   }
 
@@ -92,6 +104,7 @@ class BitnamesMessage {
     required String sender,
     required String recipient,
     required String text,
+    String? name,
   }) async {
     final message = BitnamesMessage(
       id: uuidV4(),
@@ -115,6 +128,7 @@ class BitnamesMessage {
       text: text,
       key: key,
       signature: signature,
+      name: name,
     );
   }
 
