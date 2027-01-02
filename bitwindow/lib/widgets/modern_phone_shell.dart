@@ -4,12 +4,14 @@ import 'package:bitwindow/models/account_activity.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/modern_top_bar.dart';
 import 'package:bitwindow/widgets/node_panel.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 
 /// The phone layout: the chain picker at the top, the page, and the floating tab bar.
 class ModernPhoneShell extends StatefulWidget {
@@ -78,6 +80,7 @@ class _ModernPhoneShellState extends State<ModernPhoneShell> with WidgetsBinding
   Widget build(BuildContext context) {
     final ModernPhoneShell(:actions, :sidechains, :walletName, :onSearch, :onWallet, :locked, :child) = widget;
     final bars = !locked;
+    final room = MediaQuery.sizeOf(context).width - 2 * modernGap - modernControlHeight;
     return Column(
       children: [
         if (bars)
@@ -101,6 +104,16 @@ class _ModernPhoneShellState extends State<ModernPhoneShell> with WidgetsBinding
                         ),
                       ),
                     ),
+                  ),
+                  ListenableBuilder(
+                    listenable: GetIt.I.get<PriceProvider>(),
+                    builder: (context, _) => switch (pricePillText(GetIt.I.get<PriceProvider>().usdPrice)) {
+                      final text? when PricePill.widthOf(context, text) + 8 <= room - _pickerMin => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: PricePill(text: text),
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
                   ),
                   const ModernBell(),
                 ],
@@ -127,6 +140,9 @@ class _ModernPhoneShellState extends State<ModernPhoneShell> with WidgetsBinding
     );
   }
 }
+
+/// The width that the chain picker keeps before the header shows the price.
+const double _pickerMin = 160;
 
 SidechainModule? _openModule(ChainNavActions actions) {
   final chain = actions.headerChain;

@@ -16,10 +16,19 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 
 import 'modern_harness.dart';
 import 'modern_wallet_fakes.dart';
 import 'test_utils.dart';
+
+class _NoPrice extends ChangeNotifier implements PriceProvider {
+  @override
+  double? get usdPrice => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Host extends Fake implements AppRunHost {
   @override
@@ -157,12 +166,11 @@ void main() {
   testWidgets('Home shows no zero balance before the first read', (tester) async {
     (GetIt.I.get<BalanceProvider>() as FakeBalance).initialized = false;
     await pumpModern(tester, const SingleChildScrollView(child: ModernHomeHero()), size: const Size(700, 600));
-    for (final skeleton in tester.widgetList<SailSkeletonizer>(
-      find.ancestor(of: key('home_unit'), matching: find.byType(SailSkeletonizer)),
-    )) {
-      expect(skeleton.enabled, isTrue);
-    }
-    expect(find.ancestor(of: key('home_unit'), matching: find.byType(SailSkeletonizer)), findsOneWidget);
+    final skeleton = find.ancestor(of: key('home_balance'), matching: find.byType(SailSkeletonizer));
+    expect(skeleton, findsOneWidget);
+    expect(tester.widget<SailSkeletonizer>(skeleton).enabled, isTrue);
+    expect(key('home_flip'), findsNothing);
+    expect(find.text(formatUsd(1.5 * 18.21)), findsNothing);
     await modernShot('home-hero-loading');
   });
 
@@ -334,6 +342,7 @@ void main() {
       final text = find.descendant(of: key('top_bar_node'), matching: find.text('Waiting for BitWindow'));
       expect(text, findsOneWidget);
       expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse);
+      expect(key('top_bar_price'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -571,14 +580,94 @@ void main() {
     expect(key('phone_chain_picker'), findsNothing);
   });
 
-  testWidgets('the Home balance swaps its unit on a tap', (tester) async {
+  testWidgets('the Home balance flips to its USD value on a tap, and back on the next tap', (tester) async {
     await pumpModern(tester, desktop(), size: const Size(1440, 900));
-    expect(find.text(formatBitcoinWithUnit(1.5, BitcoinUnit.btc)), findsOneWidget);
-    expect(find.text(formatBitcoinWithUnit(1.5, BitcoinUnit.sats)), findsOneWidget);
+    final balance = GetIt.I.get<FormatterProvider>().formatBTC(1.5);
+    final usd = formatUsd(1.5 * 18.21);
+    String big() => tester.widget<ModernText>(key('home_balance')).text;
+    expect(big(), balance);
+    expect(find.text(usd), findsOneWidget);
 
-    await tester.tap(key('home_unit'));
+    await tester.tap(key('home_flip'));
     await tester.pumpAndSettle();
-    expect(GetIt.I.get<SettingsProvider>().bitcoinUnit, BitcoinUnit.sats);
+    expect(big(), usd);
+    expect(find.text(balance), findsOneWidget);
+
+    await tester.tap(key('home_flip'));
+    await tester.pumpAndSettle();
+    expect(big(), balance);
+    await modernShot('home-hero-flip');
+  });
+
+  testWidgets('Home shows only the balance, with no flip, while no price is known', (tester) async {
+    await GetIt.I.unregister<PriceProvider>();
+    GetIt.I.registerSingleton<PriceProvider>(_NoPrice());
+    await pumpModern(tester, desktop(), size: const Size(1440, 900));
+    expect(tester.widget<ModernText>(key('home_balance')).text, GetIt.I.get<FormatterProvider>().formatBTC(1.5));
+    expect(key('home_flip'), findsNothing);
+    expect(key('top_bar_price'), findsNothing);
+  });
+
+  testWidgets('the top bar shows the coin price', (tester) async {
+    await pumpModern(tester, desktop(), size: const Size(1440, 900));
+    expect(find.descendant(of: key('top_bar_price'), matching: find.text(pricePillText(18.21)!)), findsOneWidget);
+    expect(pricePillText(18.21), '${activeTicker.symbol} \$18.21');
+    expect(pricePillText(0), isNull);
+    expect(pricePillText(null), isNull);
+  });
+
+  testWidgets('the USD line grows with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpModern(tester, desktop(), size: const Size(1440, 900));
+    expect(tester.getSize(find.text(formatUsd(1.5 * 18.21))).height, 30);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the top bar shows the price only while Search keeps its label', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    (GetIt.I.get<BitwindowRPC>() as FakeBitwindow)
+      ..connected = false
+      ..notifyListeners();
+    var shown = 0;
+    for (final width in [700.0, 760.0, 800.0, 900.0, 1100.0]) {
+      await pumpModern(
+        tester,
+        Align(
+          alignment: Alignment.topCenter,
+          child: ModernTopBar(
+            onSearch: () {},
+            onNode: () {},
+            onSettings: () {},
+            wallet: ModernWalletTrigger(
+              wallet: WalletMetadata(
+                id: 'w9',
+                name: 'Savings for the family holiday',
+                gradient: testWallet.gradient,
+                createdAt: DateTime(2026),
+                lastUsed: DateTime(2026),
+              ),
+              toggle: () {},
+            ),
+          ),
+        ),
+        size: Size(width + 2 * modernPageMargin, 200),
+      );
+      expect(tester.takeException(), isNull, reason: '$width');
+      if (tester.any(key('top_bar_price'))) {
+        shown++;
+        final label = find.descendant(of: key('top_bar_search'), matching: find.text('Search'));
+        expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse, reason: '$width');
+      }
+    }
+    expect(shown, greaterThan(0));
+  });
+
+  testWidgets('the phone header shows the coin price', (tester) async {
+    await pumpModern(tester, phone(), size: const Size(390, 844), phone: true);
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: key('top_bar_price'), matching: find.text(pricePillText(18.21)!)), findsOneWidget);
   });
 
   test('Classic keeps its tabs: no More tab', () {

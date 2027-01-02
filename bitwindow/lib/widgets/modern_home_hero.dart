@@ -106,10 +106,10 @@ class ModernHomeHero extends StatelessWidget {
         ).fold(0, (sum, move) => sum + move.amountSats);
         return ModernHero(
           balance: shown && balance.initialized ? balance.balance : null,
+          usd: shown && balance.initialized && price != null ? formatUsd(balance.balance * price) : null,
           placeholder: noWallet ? 'No wallet' : '-',
           loading: !noWallet && !balance.initialized && error == null,
           error: error,
-          price: price == null ? null : '${activeTicker.symbol} ${formatUsd(price)}',
           notes: [
             if (shown && pending > 0) '${formatter.formatBTC(pending)} unconfirmed',
             if (shown && maturing > 0) '${formatter.formatBTC(maturing)} maturing',
