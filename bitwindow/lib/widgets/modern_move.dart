@@ -65,7 +65,15 @@ class _MoveForm extends StatelessWidget {
         color: chain?.type == null ? null : chainColor(chain!.type!),
         title: chain == null ? 'No sidechain' : moveChainLabel(chain),
         subtitle: sats(model.chainSats),
-        menu: () => [for (final other in moveChains()) item(moveChainLabel(other), () => model.selectChain(other))],
+        menu: () => [
+          for (final other in moveChains())
+            _ChainMenuItem(
+              chain: other,
+              selected: other.slot == chain?.slot,
+              onSelected: () => model.selectChain(other),
+            ),
+        ],
+        largeMenu: true,
       );
       final wallets = GetIt.I.get<WalletReaderProvider>().fundingWallets();
       final l1Box = _MoveBox(
@@ -290,6 +298,9 @@ class _MoveBox extends StatelessWidget {
   /// The other choices for this end. Null leaves out the chevron.
   final List<SailMenuEntity> Function()? menu;
 
+  /// True rounds the menu for rows of [_ChainMenuItem].
+  final bool largeMenu;
+
   const _MoveBox({
     super.key,
     required this.icon,
@@ -297,13 +308,16 @@ class _MoveBox extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.menu,
+    this.largeMenu = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
     return SailTappable(
-      onTap: menu == null ? null : () => openRowMenu(context, menu!()),
+      onTap: menu == null
+          ? null
+          : () => openRowMenu(context, menu!(), radius: largeMenu ? BorderRadius.circular(24) : null),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -331,6 +345,57 @@ class _MoveBox extends StatelessWidget {
               SailSVG.fromAsset(SailSVGAsset.chevronRight, width: 14, height: 14, color: colors.textSecondary),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A 56 px row of the chain menu: the chain icon, the name and a check on the selected chain.
+class _ChainMenuItem extends StatelessWidget implements SailMenuEntity {
+  final MoveChain chain;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  const _ChainMenuItem({required this.chain, required this.selected, required this.onSelected});
+
+  @override
+  double get height => 56;
+  @override
+  double get width => 280;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final type = chain.type;
+    return SailMenuItem(
+      height: height,
+      width: width,
+      onSelected: onSelected,
+      child: Row(
+        spacing: 12,
+        children: [
+          ChainTile(
+            selected: true,
+            size: 32,
+            iconSize: 14,
+            icon: SailSVG.icon(
+              type == null ? SailSVGAsset.layers : chainRailIcon(type),
+              width: 14,
+              height: 14,
+              color: iconTint(context, type == null ? null : chainColor(type)) ?? colors.text,
+            ),
+          ),
+          Expanded(child: ModernText(moveChainLabel(chain), size: 17)),
+          SizedBox.square(
+            dimension: 20,
+            child: selected
+                ? KeyedSubtree(
+                    key: const ValueKey('move_chain_check'),
+                    child: SailSVG.fromAsset(SailSVGAsset.check, color: colors.text),
+                  )
+                : null,
+          ),
+        ],
       ),
     );
   }

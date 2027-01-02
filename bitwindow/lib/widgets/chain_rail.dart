@@ -368,17 +368,28 @@ class SolanaIcon extends StatelessWidget {
   );
 }
 
-/// A chain icon on a 40 px tile, with the status dot on its corner.
+/// A chain icon on a tile, 40 px by default, with the status dot on its corner.
 class ChainTile extends StatelessWidget {
   final Widget icon;
   final bool selected;
   final SailStatusTone? tone;
+  final double size;
+  final double iconSize;
 
-  const ChainTile({super.key, required this.icon, required this.selected, this.tone});
+  const ChainTile({
+    super.key,
+    required this.icon,
+    required this.selected,
+    this.tone,
+    this.size = 40,
+    this.iconSize = 18,
+  });
 
   /// The tile of L1.
   ChainTile.l1({super.key, required this.selected, SailStatusTone this.tone = SailStatusTone.success})
-    : icon = SailSVG.fromAsset(
+    : size = 40,
+      iconSize = 18,
+      icon = SailSVG.fromAsset(
         activeTicker == Ticker.bitcoin ? SailSVGAsset.bitcoin : SailSVGAsset.ecashLogo,
         width: 18,
         height: 18,
@@ -386,7 +397,9 @@ class ChainTile extends StatelessWidget {
 
   /// The tile of [module]. A [muted] tile, for a chain that is not installed, shows a grey icon and no status dot.
   ChainTile.of(SidechainModule module, {super.key, required this.selected, bool muted = false})
-    : icon = Builder(
+    : size = 40,
+      iconSize = 18,
+      icon = Builder(
         builder: (context) => SailSVG.icon(
           chainRailIcon(module.chain.type),
           width: 18,
@@ -402,8 +415,8 @@ class ChainTile extends StatelessWidget {
     final tone = this.tone;
     return Container(
       key: const ValueKey('chain_rail_tile'),
-      width: 40,
-      height: 40,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: selected ? theme.colors.backgroundSecondary : null,
         border: selected ? Border.all(color: theme.colors.border) : null,
@@ -411,7 +424,9 @@ class ChainTile extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          Center(child: SizedBox.square(dimension: 18, child: icon)),
+          Center(
+            child: SizedBox.square(dimension: iconSize, child: icon),
+          ),
           if (tone != null)
             Positioned(
               top: 4,

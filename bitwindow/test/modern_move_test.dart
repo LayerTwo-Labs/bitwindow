@@ -8,6 +8,7 @@ import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/modern_move.dart';
 import 'package:fixnum/fixnum.dart';
@@ -840,6 +841,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('move_address'), findsNothing);
       expect(find.text('Mystery is not running. Paste a deposit address.'), findsOneWidget);
+    });
+
+    testWidgets('the chain menu has large rows with the chain icon and a check on the open chain', (tester) async {
+      await open(tester, chain: thunderChain, deposit: true);
+      await tester.tap(key('move_chain'));
+      await tester.pumpAndSettle();
+      final menu = find.byType(SailMenu);
+      final row = find.ancestor(
+        of: find.descendant(of: menu, matching: find.text('Thunder')),
+        matching: find.byType(SailMenuItem),
+      );
+      expect(tester.getSize(row).height, 56);
+      expect(find.descendant(of: row, matching: find.byType(ChainTile)), findsOneWidget);
+      expect(find.descendant(of: row, matching: key('move_chain_check')), findsOneWidget);
+      final other = find.ancestor(of: find.text('Mystery · Slot 77'), matching: find.byType(SailMenuItem));
+      expect(find.descendant(of: other, matching: key('move_chain_check')), findsNothing);
     });
 
     testWidgets('an answer after the form closed does nothing', (tester) async {
