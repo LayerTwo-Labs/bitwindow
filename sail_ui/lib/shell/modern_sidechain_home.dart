@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 
 const String _positions = 'positions_summary';
 
@@ -53,9 +54,10 @@ class ChainHero extends StatelessWidget {
     final balance = GetIt.I.get<SidechainBalanceProvider>();
     final transactions = GetIt.I.get<SidechainTransactionsProvider>();
     final formatter = GetIt.I.get<FormatterProvider>();
+    final prices = GetIt.I.isRegistered<PriceProvider>() ? GetIt.I.get<PriceProvider>() : null;
     final chain = module.chain;
     return ListenableBuilder(
-      listenable: Listenable.merge([balance, transactions, formatter]),
+      listenable: Listenable.merge([balance, transactions, formatter, prices]),
       builder: (context, _) {
         final deposits = moves.depositSats;
         final utxos = transactions.utxosOfActiveWallet ? transactions.utxos : const <SidechainUTXO>[];
@@ -66,8 +68,11 @@ class ChainHero extends StatelessWidget {
             .where((u) => !moves.outputs.contains(u.outpoint))
             .fold(0, (sum, u) => sum + u.lockedSats);
         final leaving = moves.withdrawalSats + unlisted;
+        final shown = balance.initialized && balance.error == null;
+        final price = prices?.usdPrice;
         return ModernHero(
-          balance: balance.initialized && balance.error == null ? balance.balance : null,
+          balance: shown ? balance.balance : null,
+          usd: shown && price != null ? formatUsd(balance.balance * price) : null,
           loading: !balance.initialized && balance.error == null,
           error: balance.error,
           loadingText: 'Waiting for ${chain.name}',
