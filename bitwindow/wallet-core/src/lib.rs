@@ -383,6 +383,13 @@ pub fn solana_address(seed: &[u8]) -> Result<Vec<u8>, JsError> {
     Ok(solana::address(&seed).to_vec())
 }
 
+/// 64-byte ed25519 signature of `message` by the Solana key of a `WalletSeed` message.
+#[wasm_bindgen(js_name = solanaSign)]
+pub fn solana_sign(seed: &[u8], message: &[u8]) -> Result<Vec<u8>, JsError> {
+    let seed = keys::seed_from_wallet_seed(seed).map_err(js_error)?;
+    Ok(solana::sign(&seed, message).to_vec())
+}
+
 /// Base58 text of a 32-byte Solana address.
 #[wasm_bindgen(js_name = solanaAddressText)]
 pub fn solana_address_text(address: &[u8]) -> Result<String, JsError> {
