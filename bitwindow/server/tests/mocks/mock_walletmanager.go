@@ -658,6 +658,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetSidechainDepositTotals(
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSidechainDepositTotals", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetSidechainDepositTotals), arg0, arg1)
 }
 
+// GetSolanaBalance mocks base method.
+func (m *MockWalletManagerServiceClient) GetSolanaBalance(arg0 context.Context, arg1 *walletmanagerv1.GetSolanaBalanceRequest) (*walletmanagerv1.GetSolanaBalanceResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetSolanaBalance", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetSolanaBalanceResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetSolanaBalance indicates an expected call of GetSolanaBalance.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetSolanaBalance(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSolanaBalance", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetSolanaBalance), arg0, arg1)
+}
+
 // GetTorConfig mocks base method.
 func (m *MockWalletManagerServiceClient) GetTorConfig(arg0 context.Context, arg1 *walletmanagerv1.GetTorConfigRequest) (*walletmanagerv1.GetTorConfigResponse, error) {
 	m.ctrl.T.Helper()
@@ -2030,6 +2045,21 @@ func (m *MockWalletManagerServiceHandler) GetSidechainDepositTotals(arg0 context
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetSidechainDepositTotals(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSidechainDepositTotals", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetSidechainDepositTotals), arg0, arg1)
+}
+
+// GetSolanaBalance mocks base method.
+func (m *MockWalletManagerServiceHandler) GetSolanaBalance(arg0 context.Context, arg1 *walletmanagerv1.GetSolanaBalanceRequest) (*walletmanagerv1.GetSolanaBalanceResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetSolanaBalance", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetSolanaBalanceResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetSolanaBalance indicates an expected call of GetSolanaBalance.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetSolanaBalance(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSolanaBalance", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetSolanaBalance), arg0, arg1)
 }
 
 // GetTorConfig mocks base method.

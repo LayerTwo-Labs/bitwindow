@@ -345,6 +345,11 @@ class OrchestratorWalletRPC {
     return _unaryClient.getBalance(wmpb.GetBalanceRequest(walletId: walletId));
   }
 
+  Future<int> getSolanaBalance(String walletId) async {
+    final response = await _unaryClient.getSolanaBalance(wmpb.GetSolanaBalanceRequest(walletId: walletId));
+    return response.balanceSats.toInt();
+  }
+
   /// The receive address the Receive tab shows. A payment of the wallet to itself takes [issueAddress].
   Future<wmpb.GetNewAddressResponse> getNewAddress(
     String walletId, {
