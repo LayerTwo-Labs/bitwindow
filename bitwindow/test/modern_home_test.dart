@@ -17,6 +17,7 @@ import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/modern_activity.dart';
 import 'package:bitwindow/widgets/modern_drivechain.dart';
 import 'package:bitwindow/widgets/modern_home.dart';
+import 'package:bitwindow/widgets/modern_home_hero.dart';
 import 'package:bitwindow/widgets/modern_moves.dart';
 import 'package:bitwindow/widgets/modern_news.dart';
 import 'package:bitwindow/widgets/modern_story.dart';
@@ -71,6 +72,9 @@ class _Transactions extends ChangeNotifier implements TransactionProvider {
 
   @override
   String address = '';
+
+  @override
+  String? addressError;
 
   @override
   bool historyRead = true;
@@ -248,6 +252,7 @@ void main() {
     api = MockAPI(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD);
     (api.drivechain as MockDrivechainAPI).activity = ListDrivechainActivityResponse(events: _events);
     transactions = _Transactions()
+      ..address = 'bc1qxyz'
       ..walletTransactions = [
         _tx('p1', received: 5000000, confirmations: 0),
         _tx('t1', sent: 2500226, min: 1),
@@ -595,6 +600,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pumpHome(tester, const Size(1208, 2000));
     expect(icons(), findsOneWidget);
+  });
+
+  test('the Buy link puts the address in the SideShift link', () {
+    expect(buyUrl('bc1qxyz').toString(), 'https://sideshift.ai/btc/ecx?settleAddress=bc1qxyz');
+  });
+
+  testWidgets('Buy on the eCash home opens SideShift with the address of the wallet', (tester) async {
+    final opened = <String>[];
+    openUrlProcessRunner = (executable, arguments) async {
+      opened.addAll(arguments);
+      return ProcessResult(0, 0, '', '');
+    };
+    addTearDown(() => openUrlProcessRunner = Process.run);
+    await pumpHome(tester, const Size(1208, 2000));
+    await tester.tap(find.widgetWithText(ModernAction, 'Buy'));
+    await tester.pump();
+    expect(opened, contains('https://sideshift.ai/btc/ecx?settleAddress=bc1qxyz'));
+  });
+
+  testWidgets('Buy waits for the address, and is only on eCash', (tester) async {
+    transactions.address = '';
+    await pumpHome(tester, const Size(1208, 2000));
+    expect(tester.widget<ModernAction>(find.widgetWithText(ModernAction, 'Buy')).loading, isTrue);
+    transactions
+      ..address = 'bc1qxyz'
+      ..notifyListeners();
+    await tester.pump();
+    expect(tester.widget<ModernAction>(find.widgetWithText(ModernAction, 'Buy')).loading, isFalse);
+    GetIt.I.get<BitcoinConfProvider>().network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
+    await tester.pumpWidget(const SizedBox());
+    await pumpHome(tester, const Size(1208, 2000));
+    expect(find.widgetWithText(ModernAction, 'Buy'), findsNothing);
   });
 
   testWidgets('Edit Home Page opens the editor without the hero and the Activity card', (tester) async {

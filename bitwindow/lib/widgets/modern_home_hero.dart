@@ -116,17 +116,47 @@ class ModernHomeHero extends StatelessWidget {
             if (shown && arriving > 0) '${formatter.formatSats(arriving)} on the way in',
           ],
           footer: const AllChainsCard(),
-          actions: _Actions(sidechains: conf.drivechainFeaturesAvailable),
+          actions: _Actions(
+            sidechains: conf.drivechainFeaturesAvailable,
+            ecash: conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH,
+          ),
         );
       },
     );
   }
 }
 
+/// Opens a swap from BTC to ECX that pays to the L1 address of the wallet.
+class _BuyAction extends StatelessWidget {
+  const _BuyAction();
+
+  @override
+  Widget build(BuildContext context) {
+    final transactions = GetIt.I.get<TransactionProvider>();
+    return ListenableBuilder(
+      listenable: transactions,
+      builder: (context, _) {
+        final address = transactions.address;
+        return ModernAction(
+          icon: SailSVGAsset.plus,
+          label: 'Buy',
+          loading: address.isEmpty && transactions.addressError == null,
+          onTap: address.isEmpty ? () async => openWalletSubtab('Receive') : () => openUrl(buyUrl(address)),
+        );
+      },
+    );
+  }
+}
+
+/// The SideShift page that swaps BTC to ECX and pays to [address].
+Uri buyUrl(String address) =>
+    Uri.parse('https://sideshift.ai/btc/ecx').replace(queryParameters: {'settleAddress': address});
+
 class _Actions extends StatelessWidget {
   final bool sidechains;
+  final bool ecash;
 
-  const _Actions({required this.sidechains});
+  const _Actions({required this.sidechains, required this.ecash});
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +165,7 @@ class _Actions extends StatelessWidget {
       children: [
         ModernAction(icon: SailSVGAsset.arrowUp, label: 'Send', onTap: () async => openWalletSubtab('Send')),
         ModernAction(icon: SailSVGAsset.arrowDown, label: 'Receive', onTap: () async => openWalletSubtab('Receive')),
+        if (ecash) const _BuyAction(),
         if (sidechains)
           ModernAction(icon: SailSVGAsset.arrowRightLeft, label: 'Peg', onTap: () => showMove(context, deposit: true)),
         if (GetCoinsButton.visible)
