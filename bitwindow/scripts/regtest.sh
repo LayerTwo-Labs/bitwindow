@@ -173,6 +173,10 @@ cmd_start() {
         sleep 2
     done
     echo "regtest: ready at block $(bitcoin_cli getblockcount)"
+    # The dock shows a grey gear for an app with no desktop entry.
+    if [[ "$(uname -s)" == Linux ]]; then
+        BITWINDOW_REGTEST_DIR="$D" "$script_dir/install-desktop-entry.sh" || true
+    fi
     if [[ -n "$guest_on" ]]; then
         deadline=$((SECONDS + 60))
         until guest_cli getblockcount >/dev/null 2>&1; do
