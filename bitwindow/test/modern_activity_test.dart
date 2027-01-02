@@ -112,6 +112,11 @@ void main() {
     expect(paidSats(7000, 0), 7000);
   });
 
+  test('a pending transaction waits for confirmation', () {
+    final entry = l1Entries([WalletTransaction(txid: 'p1', receivedSatoshi: Int64(5000))], const []).single;
+    expect(entry.detail(DateTime.now()), 'Waiting for confirmation');
+  });
+
   test('one L1 transaction pays the sum of the withdrawals of a bundle', () {
     final entries = l1Entries(
       [_tx('a', received: 30000), _tx('b', received: 20000)],
