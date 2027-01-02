@@ -284,6 +284,7 @@ dependencies = [
  "bitcoinconsensus",
  "blake3",
  "coinshift_types",
+ "curve25519-dalek 5.1.1",
  "getrandom 0.4.4",
  "js-sys",
  "miniscript",

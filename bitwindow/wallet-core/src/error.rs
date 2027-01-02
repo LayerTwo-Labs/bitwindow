@@ -172,6 +172,8 @@ pub enum Error {
     SiteChange { index: u32 },
     #[error("seed does not match the wallet view")]
     SeedMismatch,
+    #[error("Solana address must be 32 bytes, got {0}")]
+    SolanaAddressLength(usize),
     #[error("invalid JavaScript value")]
     Serde(#[from] serde_wasm_bindgen::Error),
     #[error("failed to authorize the Thunder transaction")]
