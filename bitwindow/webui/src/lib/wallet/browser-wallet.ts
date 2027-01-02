@@ -74,7 +74,6 @@ import {
   bitnamesTransferWithKeys,
   bitnamesUpdate,
   bitnamesWithdrawal,
-  buildDeposit,
   buildL1Data,
   buildL1Send,
   connectL1Addresses,
@@ -91,6 +90,7 @@ import {
   connectSignIn,
   connectSiteKey,
   type DepositCtip,
+  type L1Deposit,
   type L1Built,
   type L1Utxo,
   l1Addresses,
@@ -1102,11 +1102,11 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   async previewL1(request: L1SendRequest): Promise<L1SendPreview> {
-    return sendPreview(this.buildRequest(request));
+    return sendPreview(this.buildRequest(request, await this.depositsOf(request)));
   }
 
   async sendL1(request: L1SendRequest): Promise<string> {
-    return this.signAndBroadcast(this.buildRequest(request));
+    return this.signAndBroadcast(this.buildRequest(request, await this.depositsOf(request)));
   }
 
   async previewL1Data(data: L1Data, fee: L1Fee): Promise<L1SendPreview> {
@@ -2076,11 +2076,23 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private async buildSend(to: string, amountSats: bigint, feeRateSatVb?: number): Promise<L1Built> {
-    return this.buildRequest({ recipients: [{ address: to, valueSats: amountSats }], feeRateSatVb: await this.rate(feeRateSatVb) });
+    return this.buildRequest({ recipients: [{ address: to, valueSats: amountSats }], feeRateSatVb: await this.rate(feeRateSatVb) }, []);
+  }
+
+  /** The deposits of `request`, each with the CTIP of its slot. */
+  private depositsOf(request: L1SendRequest): Promise<L1Deposit[]> {
+    return Promise.all(
+      (request.deposits ?? []).map(async (d) => ({
+        slot: d.slot,
+        ctip: await this.ctip(d.slot),
+        destination: d.destination.trim(),
+        amountSats: d.amountSats,
+      })),
+    );
   }
 
   /** Builds from the coins of `request.inputs`, or picks from all coins when it has none. */
-  private buildRequest(request: L1SendRequest): L1Built {
+  private buildRequest(request: L1SendRequest, deposits: L1Deposit[]): L1Built {
     let coins = this.l1Coins();
     if (request.inputs && request.inputs.length > 0) {
       const wanted = new Set(request.inputs.map((i) => `${i.txid}:${i.vout}`));
@@ -2094,6 +2106,7 @@ export class BrowserWallet implements BrowserWalletApi {
         buildL1Send(
           this.wallet.viewBytes,
           from,
+          deposits,
           recipients.map((r) => ({ address: r.address.trim(), valueSats: r.valueSats })),
           request.feeRateSatVb,
           this.firstUnused('change').index,
@@ -2172,17 +2185,12 @@ export class BrowserWallet implements BrowserWalletApi {
   }
 
   private async buildDeposit(slot: number, destination: string, amountSats: bigint, feeRateSatVb?: number): Promise<L1Built> {
-    const ctip = await this.ctip(slot);
-    return buildDeposit(
-      this.wallet.viewBytes,
-      this.l1Coins(),
-      slot,
-      ctip,
-      destination.trim(),
-      amountSats,
-      await this.rate(feeRateSatVb),
-      this.firstUnused('change').index,
-    );
+    const request: L1SendRequest = {
+      recipients: [],
+      deposits: [{ slot, destination, amountSats }],
+      feeRateSatVb: await this.rate(feeRateSatVb),
+    };
+    return this.buildRequest(request, await this.depositsOf(request));
   }
 
   /** Gets the raw previous transactions, asks the passkey, signs, drops the seed, then broadcasts. */

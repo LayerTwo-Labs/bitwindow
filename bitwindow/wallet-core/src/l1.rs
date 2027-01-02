@@ -404,22 +404,14 @@ pub fn build(
     })
 }
 
-/// Pay `recipients`, then add an OP_RETURN with `op_return` data if it is set.
-pub fn build_send(
-    account: &Account,
-    utxos: &[Utxo],
+pub(crate) fn recipient_outputs(
+    network: Network,
     recipients: &[Recipient],
-    fee_rate_sat_vb: f64,
-    change_index: u32,
-    op_return: Option<&[u8]>,
-) -> Result<Built, Error> {
-    if recipients.is_empty() {
-        return Err(Error::NoRecipients);
-    }
-    let mut outputs = recipients
+) -> Result<Vec<TxOut>, Error> {
+    recipients
         .iter()
         .map(|recipient| {
-            let script_pubkey = parse_address(account.network, &recipient.address)?.script_pubkey();
+            let script_pubkey = parse_address(network, &recipient.address)?.script_pubkey();
             let dust_sats = script_pubkey.minimal_non_dust().to_sat();
             if recipient.value_sats < dust_sats {
                 return Err(Error::Dust {
@@ -432,17 +424,7 @@ pub fn build_send(
                 script_pubkey,
             })
         })
-        .collect::<Result<Vec<_>, Error>>()?;
-    if let Some(data) = op_return {
-        outputs.push(op_return_output(data)?);
-    }
-    build(
-        account,
-        utxos,
-        outputs,
-        Fee::RateSatVb(fee_rate_sat_vb),
-        change_index,
-    )
+        .collect()
 }
 
 /// Put `data` in an OP_RETURN, with change as the only other output.
@@ -462,7 +444,7 @@ pub fn build_data(
     )
 }
 
-fn op_return_output(data: &[u8]) -> Result<TxOut, Error> {
+pub(crate) fn op_return_output(data: &[u8]) -> Result<TxOut, Error> {
     if data.len() > MAX_OP_RETURN_LEN {
         return Err(Error::OpReturnLength {
             len: data.len(),

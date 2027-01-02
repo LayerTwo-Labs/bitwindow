@@ -192,18 +192,20 @@ export function coinNewsSignComment(walletSeed: Uint8Array, parent: Uint8Array, 
 }
 
 /**
- * Unsigned send. `opReturn` adds a 0-value OP_RETURN output with that data after the recipients.
+ * Unsigned send. Each deposit pays its treasury output and its address OP_RETURN first, then the recipients.
+ * `opReturn` adds a 0-value OP_RETURN output with that data after the recipients.
  * Change goes to change address `changeIndex`, as the last output.
  */
 export function buildL1Send(
   view: Uint8Array,
   utxos: L1Utxo[],
+  deposits: L1Deposit[],
   recipients: L1Recipient[],
   feeRateSatVb: number,
   changeIndex: number,
   opReturn?: Uint8Array,
 ): L1Built {
-  return withFunds(() => wasm.buildL1Send(view, utxos, recipients, feeRateSatVb, changeIndex, opReturn));
+  return withFunds(() => wasm.buildL1Send(view, utxos, deposits, recipients, feeRateSatVb, changeIndex, opReturn));
 }
 
 /** The current treasury output (CTIP) of a sidechain. */
@@ -215,23 +217,12 @@ export interface DepositCtip {
   raw: Uint8Array;
 }
 
-/**
- * Unsigned BIP300 deposit: the treasury output, the OP_RETURN with the address, then change.
- * The treasury output uses the OP_DRIVECHAIN opcode of `ctip`. Throws if `ctip` is not a treasury output of `slot`.
- */
-export function buildDeposit(
-  view: Uint8Array,
-  utxos: L1Utxo[],
-  slot: number,
-  ctip: DepositCtip,
-  destination: string,
-  amountSats: bigint,
-  feeRateSatVb: number,
-  changeIndex: number,
-): L1Built {
-  return withFunds(() =>
-    wasm.buildDeposit(view, utxos, slot, ctip, destination, amountSats, feeRateSatVb, changeIndex),
-  );
+/** A BIP300 deposit of an L1 send. The treasury output uses the OP_DRIVECHAIN opcode of `ctip`. */
+export interface L1Deposit {
+  slot: number;
+  ctip: DepositCtip;
+  destination: string;
+  amountSats: bigint;
 }
 
 /** Raw signed transaction. Throws if an input does not match its raw previous transaction in `prevTxs`. */

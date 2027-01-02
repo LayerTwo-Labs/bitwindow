@@ -145,6 +145,16 @@ export interface L1SendRequest {
   feeFrom?: string;
   /** The data of one OP_RETURN output. */
   opReturn?: Uint8Array;
+  /** The sidechain deposits of the send, paid before the recipients. */
+  deposits?: L1SendDeposit[];
+}
+
+/** A sidechain deposit of an L1 send. */
+export interface L1SendDeposit {
+  slot: number;
+  /** The sidechain address, bare or in deposit form. */
+  destination: string;
+  amountSats: bigint;
 }
 
 /** The miner fee of an L1 send: a rate, or an exact fee. */

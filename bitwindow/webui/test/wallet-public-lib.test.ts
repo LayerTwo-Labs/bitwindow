@@ -732,6 +732,44 @@ describe('browser node', () => {
     });
   });
 
+  it('sends a payment and a deposit in one transaction', async () => {
+    const { server, session } = setup();
+    const s = session();
+    await s.createPasskey();
+    await s.addWallet({ name: 'Main', mnemonic });
+    await fund(server, s, 0, 100_000n);
+    await s.switchWallet(s.open().walletId);
+    const { walletId } = s.open();
+    await setCtip(server);
+    const clients = nodeClients(s);
+    const request = {
+      walletId,
+      destinations: { [otherL1]: 30_000n },
+      deposits: [{ slot: 9, destination: 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', amountSats: 40_000n }],
+      feeRateSatPerVbyte: 1,
+    };
+    const preview = await clients.walletManager.previewSend(request);
+    expect(preview.outputs.map((o) => [o.address, o.amountSats, o.isChange])).toEqual([
+      ['', 40_000n, false],
+      ['', 0n, false],
+      [otherL1, 30_000n, false],
+      [expect.any(String), 100_000n - 70_000n - preview.feeSats, true],
+    ]);
+    await expect(
+      clients.walletManager.sendTransaction({ ...request, deposits: [...request.deposits, { ...request.deposits[0], slot: 2 }] }),
+    ).rejects.toMatchObject({ code: Code.InvalidArgument });
+
+    const { txid } = await clients.walletManager.sendTransaction(request);
+    const raw = toHex(server.broadcasts.at(-1)?.raw ?? new Uint8Array());
+    expect(raw).toContain(`409c000000000000${'04b4010951'}00000000000000001e6a1c${toHex(new TextEncoder().encode('2oc4iJyBmMLn9max1ceg3Qdjdm1g'))}`);
+    server.rawTransactions.set(toHex(fromHex(txid).reverse()), server.broadcasts[0].raw);
+    server.transactions = [
+      create(WalletTransactionSchema, { chain: Chain.L1, txid: fromHex(txid).reverse(), height: 95, netSats: -70_000n - preview.feeSats, feeSats: preview.feeSats }),
+    ];
+    const listed = (await clients.walletManager.listTransactions({ walletId })).transactions;
+    expect(listed.find((t) => t.txid === txid)?.sidechainDeposit).toMatchObject({ slot: 9, amountSats: 40_000n });
+  });
+
   it('gives InsufficientFunds when the coins do not pay the send', async () => {
     const { server, session } = setup();
     const s = session();

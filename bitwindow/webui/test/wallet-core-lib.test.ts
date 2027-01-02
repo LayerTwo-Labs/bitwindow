@@ -2,7 +2,6 @@
 import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  buildDeposit,
   buildL1Data,
   buildL1Send,
   l1Addresses,
@@ -84,6 +83,7 @@ describe('wallet-core', () => {
     const send = buildL1Send(
       view,
       utxos,
+      [],
       [{ address: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', valueSats: 25_000n }],
       1,
       0,
@@ -100,15 +100,32 @@ describe('wallet-core', () => {
     ]) {
       const raw = fundingTx(Uint8Array.from(treasury));
       const ctip = { txid: await txid(raw), vout: 0, raw };
-      const deposit = buildDeposit(view, utxos, 9, ctip, 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf', 40_000n, 1, 0);
+      const destination = 's9_2oc4iJyBmMLn9max1ceg3Qdjdm1g_322ddf';
+      const deposit = buildL1Send(view, utxos, [{ slot: 9, ctip, destination, amountSats: 40_000n }], [], 1, 0);
       expect(Array.from(deposit.preview.outputs[0].scriptPubkey)).toEqual(treasury);
       expect(deposit.preview.outputs[1].address).toBeUndefined();
       expect(signL1(deposit.psbt, walletSeed, [prev]).length).toBeGreaterThan(0);
+
+      const payment = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
+      const both = buildL1Send(
+        view,
+        utxos,
+        [{ slot: 9, ctip, destination, amountSats: 40_000n }],
+        [{ address: payment, valueSats: 25_000n }],
+        1,
+        0,
+      );
+      expect(Array.from(both.preview.outputs[0].scriptPubkey)).toEqual(treasury);
+      expect(both.preview.outputs[0].valueSats).toBe(40_000n);
+      expect(both.preview.outputs[1].scriptPubkey[0]).toBe(0x6a);
+      expect(both.preview.outputs[2]).toMatchObject({ address: payment, valueSats: 25_000n });
+      expect(both.preview.outputs[3].change).toBe(true);
+      expect(both.preview.feeSats).toBe(both.preview.vsize);
+      expect(signL1(both.psbt, walletSeed, [prev]).length).toBeGreaterThan(0);
     }
     const notTreasury = { txid: utxos[0].txid, vout: 0, raw: prev };
-    expect(() => buildDeposit(view, utxos, 9, notTreasury, '2oc4iJyBmMLn9max1ceg3Qdjdm1g', 40_000n, 1, 0)).toThrow(
-      /not a treasury script/,
-    );
+    const bad = [{ slot: 9, ctip: notTreasury, destination: '2oc4iJyBmMLn9max1ceg3Qdjdm1g', amountSats: 40_000n }];
+    expect(() => buildL1Send(view, utxos, bad, [], 1, 0)).toThrow(/not a treasury script/);
   });
 
   it('signs a Thunder transfer', () => {

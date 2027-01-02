@@ -102,6 +102,8 @@ pub enum Error {
     CtipVout { vout: u32, outputs: usize },
     #[error("deposit destination is not valid: {reason}")]
     DepositDestination { reason: String },
+    #[error("a transaction can hold one deposit to slot {slot}")]
+    DepositSlotTwice { slot: u8 },
     #[error("a payment of {value_sats} sats is below the relay limit of {dust_sats} sats")]
     Dust { value_sats: u64, dust_sats: u64 },
     #[error("failed to derive an address")]

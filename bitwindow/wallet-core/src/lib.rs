@@ -18,7 +18,7 @@ mod truthcoin;
 use std::error::Error as _;
 
 use prost::Message as _;
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use wasm_bindgen::prelude::*;
 
 pub use error::Error;
@@ -98,14 +98,28 @@ pub fn l1_output_script(script_pubkey: &[u8], network: &str) -> Result<JsValue, 
     to_js(&l1::output_script(network, script_pubkey))
 }
 
+/// A deposit of `buildL1Send`. `ctip` is `{ txid, vout, raw }` of the slot's current treasury output;
+/// the deposit uses its OP_DRIVECHAIN opcode.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DepositRequest {
+    slot: u8,
+    ctip: deposit::Ctip,
+    destination: String,
+    amount_sats: u64,
+}
+
 /// Unsigned L1 send. `utxos` is `{ txid, vout, valueSats, change, index, site? }[]`,
 /// where `site` is the `{ origin, account }` of a site coin.
-/// `recipients` is `{ address, valueSats }[]`. `op_return` adds a 0-value OP_RETURN
+/// `deposits` is `{ slot, ctip, destination, amountSats }[]`; each pays a treasury output and its address
+/// OP_RETURN first. `recipients` is `{ address, valueSats }[]`. `op_return` adds a 0-value OP_RETURN
 /// output after the recipients. Returns `{ psbt, preview }`.
 #[wasm_bindgen(js_name = buildL1Send)]
+#[allow(clippy::too_many_arguments)]
 pub fn build_l1_send(
     view: &[u8],
     utxos: JsValue,
+    deposits: JsValue,
     recipients: JsValue,
     fee_rate_sat_vb: f64,
     change_index: u32,
@@ -113,10 +127,23 @@ pub fn build_l1_send(
 ) -> Result<JsValue, JsError> {
     let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
     let utxos: Vec<l1::Utxo> = from_js(utxos)?;
+    let requests: Vec<DepositRequest> = from_js(deposits)?;
     let recipients: Vec<l1::Recipient> = from_js(recipients)?;
-    let built = l1::build_send(
+    let deposits = requests
+        .iter()
+        .map(|r| {
+            Ok(deposit::Deposit {
+                treasury: deposit::Treasury::from_ctip(r.slot, &r.ctip)?,
+                destination: &r.destination,
+                amount_sats: r.amount_sats,
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()
+        .map_err(js_error)?;
+    let built = deposit::build_send(
         &account,
         &utxos,
+        &deposits,
         &recipients,
         fee_rate_sat_vb,
         change_index,
@@ -140,37 +167,6 @@ pub fn build_l1_data(
     let utxos: Vec<l1::Utxo> = from_js(utxos)?;
     let fee: l1::Fee = from_js(fee)?;
     let built = l1::build_data(&account, &utxos, data, fee, change_index).map_err(js_error)?;
-    to_js(&built)
-}
-
-/// Unsigned BIP300 deposit to sidechain `slot`. `ctip` is `{ txid, vout, raw }` of the slot's current
-/// treasury output; the deposit uses its OP_DRIVECHAIN opcode. Returns `{ psbt, preview }`.
-#[wasm_bindgen(js_name = buildDeposit)]
-#[allow(clippy::too_many_arguments)]
-pub fn build_deposit(
-    view: &[u8],
-    utxos: JsValue,
-    slot: u8,
-    ctip: JsValue,
-    destination: &str,
-    amount_sats: u64,
-    fee_rate_sat_vb: f64,
-    change_index: u32,
-) -> Result<JsValue, JsError> {
-    let account = keys::Account::from_view_bytes(view).map_err(js_error)?;
-    let utxos: Vec<l1::Utxo> = from_js(utxos)?;
-    let ctip: deposit::Ctip = from_js(ctip)?;
-    let treasury = deposit::Treasury::from_ctip(slot, &ctip).map_err(js_error)?;
-    let built = deposit::build(
-        &account,
-        &utxos,
-        treasury,
-        destination,
-        amount_sats,
-        fee_rate_sat_vb,
-        change_index,
-    )
-    .map_err(js_error)?;
     to_js(&built)
 }
 
