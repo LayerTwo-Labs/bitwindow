@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/bump_fee_choices.dart';
 import 'package:bitwindow/pages/wallet/fee_bump_model.dart';
+import 'package:bitwindow/widgets/modern_txid_row.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -12,8 +13,7 @@ String _sats(num sats) => GetIt.I.get<FormatterProvider>().formatSats(sats.toInt
 
 String _rateText(double rate) => '${rate.toStringAsFixed(1)} ${activeTicker.feeRate}';
 
-Widget _txidRow(BuildContext context, String txid) =>
-    ModernValueRow('Transaction ID', shortId(txid), onTap: () => copyValue(context, 'TXID', txid));
+Widget _txidRow(BuildContext context, String txid) => ModernTxidRow(txid, label: 'Transaction ID');
 
 /// Opens the panel that replaces [txid] with a transaction that pays a higher fee, or cancels it.
 Future<void> showBumpFee(BuildContext context, String txid) => ModernColumns.show(

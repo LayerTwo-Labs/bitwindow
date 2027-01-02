@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bitwindow/models/move_model.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
@@ -11,8 +12,10 @@ import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/modern_move.dart';
+import 'package:bitwindow/widgets/modern_txid_row.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
@@ -404,6 +407,24 @@ void main() {
       expect(enabled(tester, 'Peg'), isTrue);
     });
 
+    testWidgets('its TXID copies, because the block explorer does not know a sidechain transaction', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await open(tester, chain: thunderChain);
+      await type(tester, '0.15');
+      await press(tester, 'Peg');
+      await tester.tap(find.widgetWithText(ModernTxidRow, 'TXID'));
+      await tester.pump();
+      expect(copied, ['e' * 64]);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('the user can type another address and another mainchain fee', (tester) async {
       await open(tester, chain: thunderChain);
       await type(tester, '0.1');
@@ -556,6 +577,22 @@ void main() {
       expect(address, formatDepositAddress('3xWk7dEoLfqPbR9hTqUuYv8dJp2Nc', 9));
       expect(fee, greaterThan(0));
       expect(find.text('0.2500,0000 ECX is on the way to Thunder'), findsOneWidget);
+    });
+
+    testWidgets('its TXID opens in the block explorer', (tester) async {
+      final opened = <String>[];
+      openUrlProcessRunner = (executable, arguments) async {
+        opened.addAll(arguments);
+        return ProcessResult(0, 0, '', '');
+      };
+      addTearDown(() => openUrlProcessRunner = Process.run);
+      await open(tester, chain: thunderChain, deposit: true);
+      await type(tester, '0.25');
+      await press(tester, 'Peg');
+      final txid = tester.widget<ModernTxidRow>(find.byType(ModernTxidRow)).txid;
+      await tester.tap(find.byType(ModernTxidRow));
+      await tester.pump();
+      expect(opened, contains('https://explorer.ecash.ninja/tx/$txid'));
     });
 
     testWidgets('another wallet pays, and the fee target changes the fee', (tester) async {

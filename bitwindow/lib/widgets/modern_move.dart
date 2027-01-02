@@ -3,6 +3,7 @@ import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/modern_txid_row.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -483,7 +484,7 @@ class _MoveDone extends StatelessWidget {
           title: '${formatter.formatSats(moved.sats)} is on the way to ${moved.to}',
           rows: [
             ModernValueRow('Arrives', moved.arrives),
-            ModernValueRow('TXID', shortId(moved.txid), onTap: () => copyValue(context, 'TXID', moved.txid)),
+            ModernTxidRow(moved.txid, sidechain: !model.deposit),
           ],
         ),
       ],
@@ -516,8 +517,7 @@ class _FastStepsState extends State<_FastSteps> {
     final provider = widget.model.fastWithdrawal;
     final formatter = GetIt.I.get<FormatterProvider>();
     final l1 = activeTicker.name;
-    ModernValueRow txid(String label, String value) =>
-        ModernValueRow(label, shortId(value), onTap: () => copyValue(context, 'TXID', value));
+    Widget txid(String label, String value) => ModernTxidRow(value, label: label, sidechain: label == 'L2 TXID');
     if (provider.stage == FastWithdrawalStage.done) {
       Future<void> finish() async {
         await widget.close();
