@@ -301,6 +301,7 @@ class _ChainPicker extends StatelessWidget {
         final groups = chainGroups();
         final selected = actions.headerChain;
         final wallet = GetIt.I.get<WalletReaderProvider>().activeWallet;
+        final solana = solanaRow();
 
         String? balance(String key) {
           final account = accounts?.ownAccounts.firstWhereOrNull((a) => a.key == key);
@@ -340,9 +341,26 @@ class _ChainPicker extends StatelessWidget {
                 value: balance(bitcoinAccountKey),
                 onTap: () => onChain(null),
               ),
-              if (sidechains && groups.yours.isNotEmpty) ...[
+              if (sidechains && (groups.yours.isNotEmpty || solana != null)) ...[
                 divider,
                 for (final module in groups.yours) chain(module, muted: false),
+                if (solana != null)
+                  _PickerRow(
+                    key: const ValueKey('picker_solana'),
+                    leading: const ChainTile(selected: false, icon: SolanaIcon()),
+                    title: 'Solana',
+                    value: switch (solana.balanceSats) {
+                      final sats? => formatter.formatSats(sats).replaceAll(' ${formatter.currentUnit.symbol}', ''),
+                      null => null,
+                    },
+                    icon: SailSVGAsset.externalLink,
+                    onTap: () => unawaited(() async {
+                      await openSolana(context, solana);
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    }()),
+                  ),
               ],
               if (sidechains && groups.available.isNotEmpty) ...[
                 divider,
@@ -392,6 +410,9 @@ class _PickerRow extends StatelessWidget {
   final bool selected;
   final bool muted;
   final bool chevron;
+
+  /// The icon at the right, in place of the check mark.
+  final SailSVGAsset? icon;
   final VoidCallback onTap;
 
   const _PickerRow({
@@ -403,6 +424,7 @@ class _PickerRow extends StatelessWidget {
     this.selected = false,
     this.muted = false,
     this.chevron = false,
+    this.icon,
     required this.onTap,
   });
 
@@ -442,7 +464,12 @@ class _PickerRow extends StatelessWidget {
             else
               SizedBox(
                 width: 28,
-                child: selected
+                child: icon != null
+                    ? Align(
+                        alignment: Alignment.centerRight,
+                        child: SailSVG.fromAsset(icon!, width: 14, height: 14, color: theme.colors.textSecondary),
+                      )
+                    : selected
                     ? Align(
                         alignment: Alignment.centerRight,
                         child: SailSVG.fromAsset(SailSVGAsset.check, width: 14, height: 14, color: theme.colors.text),

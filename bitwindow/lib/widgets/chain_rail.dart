@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/solana_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
@@ -212,6 +213,7 @@ Listenable chainListSources(ChainRail rail) => Listenable.merge([
   if (GetIt.I.isRegistered<BackendStateProvider>()) GetIt.I.get<BackendStateProvider>(),
   if (GetIt.I.isRegistered<DownloadProvider>()) GetIt.I.get<DownloadProvider>(),
   if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
+  if (GetIt.I.isRegistered<SolanaProvider>()) GetIt.I.get<SolanaProvider>(),
 ]);
 
 /// The side nav at the left of the main window, with [child] to its right.
@@ -238,13 +240,13 @@ class ChainRailLayout extends StatelessWidget {
     listenable: chainListSources(actions.rail),
     builder: (context, child) => ModernSideNav(
       locked: locked,
-      items: _items(),
+      items: _items(context),
       child: child!,
     ),
     child: child,
   );
 
-  List<Widget> _items() {
+  List<Widget> _items(BuildContext context) {
     final selected = actions.rail.chain;
     final onDrivechain = actions.onDrivechain;
     final groups = chainGroups();
@@ -286,9 +288,33 @@ class ChainRailLayout extends StatelessWidget {
           },
         ),
         ...chains(groups.yours, muted: false),
+        if (solanaRow() case final solana?) ...[
+          if (groups.yours.isEmpty) const ModernNavDivider(),
+          ChainRailItem.solana(onTap: () => unawaited(openSolana(context, solana))),
+        ],
         ...chains(groups.available, muted: true),
       ],
     ];
+  }
+}
+
+/// The Solana row source, or null when the row does not show.
+SolanaProvider? solanaRow() {
+  if (!GetIt.I.isRegistered<SolanaProvider>()) {
+    return null;
+  }
+  final solana = GetIt.I.get<SolanaProvider>();
+  return solana.shown ? solana : null;
+}
+
+/// Opens the Solana web site, and shows why when it cannot.
+Future<void> openSolana(BuildContext context, SolanaProvider solana) async {
+  try {
+    await solana.open();
+  } on OpenUrlException catch (e) {
+    if (context.mounted) {
+      showSailToast(context, e.message, variant: SailToastVariant.destructive);
+    }
   }
 }
 
@@ -328,6 +354,19 @@ SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
 /// The status of a chain as one line, with its detail after the label.
 String chainStatusText(SidechainStatus status) =>
     status.detail == null ? status.label : '${status.label} · ${status.detail}';
+
+/// The sun icon of Solana.
+class SolanaIcon extends StatelessWidget {
+  const SolanaIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) => SailSVG.icon(
+    SailSVGAsset.lightMode,
+    width: 18,
+    height: 18,
+    color: iconTint(context, chainColor(BinaryType.BINARY_TYPE_THUNDER)),
+  );
+}
 
 /// A chain icon on a 40 px tile, with the status dot on its corner.
 class ChainTile extends StatelessWidget {
@@ -396,6 +435,9 @@ class ChainRailItem extends StatelessWidget {
 
   final VoidCallback onTap;
 
+  /// The icon at the right of the label, or null for none.
+  final SailSVGAsset? trailing;
+
   const ChainRailItem({
     super.key,
     required this.tile,
@@ -403,12 +445,14 @@ class ChainRailItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.tooltip,
+    this.trailing,
   });
 
   ChainRailItem.l1({required this.selected, required this.onTap})
     : tile = ChainTile.l1(selected: selected),
       label = activeTicker.name,
       tooltip = null,
+      trailing = null,
       super(key: const ValueKey('chain_rail_l1'));
 
   ChainRailItem.drivechain({required this.selected, required this.onTap})
@@ -418,12 +462,22 @@ class ChainRailItem extends StatelessWidget {
       ),
       label = 'Drivechain',
       tooltip = null,
+      trailing = null,
       super(key: const ValueKey('chain_rail_drivechain'));
+
+  const ChainRailItem.solana({required this.onTap})
+    : tile = const ChainTile(selected: false, icon: SolanaIcon()),
+      label = 'Solana',
+      selected = false,
+      tooltip = null,
+      trailing = SailSVGAsset.externalLink,
+      super(key: const ValueKey('chain_rail_solana'));
 
   ChainRailItem.of(SidechainModule module, {required bool muted, required this.selected, required this.onTap})
     : tile = ChainTile.of(module, selected: selected, muted: muted),
       label = module.appName,
       tooltip = muted ? null : chainStatusText(sidechainNodeStatus(railBinary(module))),
+      trailing = null,
       super(key: ValueKey('chain_rail_${module.chain.registryKey}'));
 
   @override
@@ -447,6 +501,8 @@ class ChainRailItem extends StatelessWidget {
                   color: selected ? theme.colors.text : theme.colors.textSecondary,
                 ),
               ),
+              if (trailing case final trailing?)
+                SailSVG.fromAsset(trailing, width: 16, height: 16, color: theme.colors.textSecondary),
             ],
           ),
         ),

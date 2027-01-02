@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/solana_provider.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/open_tool.dart';
 import 'package:flutter/material.dart';
@@ -86,6 +87,19 @@ class _Sidechains extends ChangeNotifier implements SidechainProvider {
   bool loaded = false;
 
   void activate(int slot) => sidechains[slot] = SidechainOverview(ListSidechainsResponse_Sidechain(slot: slot), [], []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Solana extends ChangeNotifier implements SolanaProvider {
+  int opened = 0;
+
+  @override
+  bool get shown => true;
+
+  @override
+  Future<void> open() async => opened++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -509,5 +523,58 @@ void main() {
 
     expect(changes, 2);
     expect(rail.chain, isNull);
+  });
+
+  group('Solana', () {
+    late _Solana solana;
+
+    setUp(() {
+      solana = _Solana();
+      GetIt.I.registerSingleton<SolanaProvider>(solana);
+    });
+
+    testWidgets('the Solana row comes after the installed chains, and before the chains that are not installed', (
+      tester,
+    ) async {
+      await pumpRail(tester);
+
+      double top(String key) => tester.getTopLeft(item(key)).dy;
+      expect(top('solana'), greaterThan(top(BitNamesII().registryKey)));
+      expect(top('solana'), lessThan(top(BitAssets().registryKey)));
+      expect(label('solana', 'Solana'), findsOneWidget);
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets('the Solana row has a sun with the Thunder tint, no status dot, and a grey open-in-new-tab icon, '
+          '${dark ? 'dark' : 'light'}', (tester) async {
+        await pumpRail(tester, dark: dark);
+        final colors = _theme(SailThemeStyle.bitwindowV2, dark: dark).colors;
+
+        final pictures = tester
+            .widgetList(
+              find.descendant(
+                of: item('solana'),
+                matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
+              ),
+            )
+            .map((p) => (p as dynamic).colorFilter as ColorFilter?)
+            .toList();
+        final context = tester.element(item('solana'));
+        expect(pictures, [
+          ColorFilter.mode(iconTint(context, chainColor(BinaryType.BINARY_TYPE_THUNDER))!, BlendMode.srcIn),
+          ColorFilter.mode(colors.textSecondary, BlendMode.srcIn),
+        ]);
+        expect(find.descendant(of: item('solana'), matching: find.byType(SailStatusDot)), findsNothing);
+      });
+    }
+
+    testWidgets('a tap on the Solana row opens the site', (tester) async {
+      await pumpRail(tester);
+
+      await tester.tap(item('solana'));
+      await tester.pump();
+
+      expect(solana.opened, 1);
+    });
   });
 }

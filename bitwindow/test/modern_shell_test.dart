@@ -2,6 +2,7 @@ import 'package:bitwindow/models/account_activity.dart';
 import 'package:bitwindow/pages/root_page.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
+import 'package:bitwindow/providers/solana_provider.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/modern_home_hero.dart';
 import 'package:bitwindow/widgets/modern_phone_shell.dart';
@@ -512,6 +513,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the picker shows the Solana balance after the own chains, and a tap opens the site', (tester) async {
+    final solana = _Solana();
+    GetIt.I.registerSingleton<SolanaProvider>(solana);
+    await pumpModern(tester, phone(), size: const Size(390, 900), phone: true);
+    await tester.tap(key('phone_chain_picker'));
+    await tester.pumpAndSettle();
+    await modernShot('phone-picker-solana');
+
+    final row = key('picker_solana');
+    expect(find.descendant(of: row, matching: find.text('Solana')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining('2.5')), findsOneWidget);
+    expect(tester.getTopLeft(row).dy, greaterThan(tester.getTopLeft(key('picker_${Thunder().registryKey}')).dy));
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(solana.opened, 1);
+    expect(row, findsNothing);
+  });
+
   testWidgets('the picker opens the wallet menu and the node panel', (tester) async {
     var wallets = 0;
     await pumpModern(tester, phone(onWallet: () => wallets++), size: const Size(390, 900), phone: true);
@@ -570,4 +590,20 @@ void main() {
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     expect(phoneShellShown(seen), isFalse);
   });
+}
+
+class _Solana extends ChangeNotifier implements SolanaProvider {
+  int opened = 0;
+
+  @override
+  bool get shown => true;
+
+  @override
+  int? get balanceSats => 250000000;
+
+  @override
+  Future<void> open() async => opened++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
