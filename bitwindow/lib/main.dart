@@ -42,6 +42,7 @@ import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/providers/regtest_scripts_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/solana_provider.dart';
 import 'package:bitwindow/providers/timestamp_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/routing/router.dart';
@@ -757,6 +758,7 @@ Future<void> runMainWindow(
   GetIt.I.get<SidechainWindows>().serve();
 
   GetIt.I.registerLazySingleton<AccountsProvider>(AccountsProvider.new);
+  GetIt.I.registerLazySingleton<SolanaProvider>(SolanaProvider.new);
 
   if (truthcoinLinksServe(Platform.operatingSystem)) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
