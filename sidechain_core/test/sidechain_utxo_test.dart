@@ -48,6 +48,23 @@ void main() {
     expect(utxo.outpoint, 'abcd:0');
   });
 
+  test('an immature deposit reads the L1 blocks until it spends', () {
+    for (final read in [SidechainUTXO.fromJson, BitnamesUTXO.fromJson]) {
+      final utxo = read({
+        'outpoint': {'Deposit': 'abcd:0'},
+        'output': {
+          'address': 'mine',
+          'content': {'Value': 500, 'BitcoinSats': 500},
+        },
+        'spendable': false,
+        'l1_blocks_left': 46,
+      });
+
+      expect(utxo.spendable, isFalse);
+      expect(utxo.l1BlocksLeft, 46);
+    }
+  });
+
   test('a block pays a miner through a coinbase outpoint', () {
     final utxo = SidechainUTXO.fromJson({
       'outpoint': {
