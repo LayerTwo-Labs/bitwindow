@@ -1,7 +1,11 @@
 import 'dart:convert';
 
 import 'package:bitnames/pages/tabs/my_names_page.dart';
+import 'package:bitnames/providers/bitnames_provider.dart';
+import 'package:bitnames/providers/nickname_claims.dart';
 import 'package:bitnames/routing/router.dart';
+import 'package:bitnames/utils/nickname.dart';
+import 'package:bitnames/widgets/modern_nickname.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -16,15 +20,38 @@ class ModernBitnames extends StatelessWidget {
   const ModernBitnames({super.key, required this.model});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: GetIt.I.get<NicknameClaims>(),
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final query = model.searchController.text;
     final searching = query.trim().isNotEmpty;
+    final claims = GetIt.I.get<NicknameClaims>();
+    final pending = [
+      for (final claim in claims.claims)
+        if (claims.stateOf(claim) is ClaimConfirming || claims.stateOf(claim) is ClaimLost)
+          if (claim.name.contains(query.trim().toLowerCase())) claim,
+    ];
     return ModernToolPage(
       title: 'BitNames',
       search: ModernSearch(model.searchController, 'Search bitnames...'),
       children: (context) => [
         ModernActionRow(
           children: [
+            ModernAction(
+              icon: SailSVGAsset.atSign,
+              label: 'Get nickname',
+              onTap: () => ModernColumns.show(
+                context,
+                id: 'nickname',
+                phonePage: true,
+                (_, close) => ModernPanelStack(
+                  home: (_) => NicknameFindPanel(page: context, close: close, openName: openBitname),
+                ),
+              ),
+            ),
             ModernAction(
               icon: SailSVGAsset.atSign,
               label: 'Register',
@@ -42,9 +69,11 @@ class ModernBitnames extends StatelessWidget {
             ),
           ],
         ),
+        if (claims.error case final error?) ModernCardError(error),
         _list(
           'Your BitNames',
           model.ownedEntries(query),
+          pending: pending,
           empty: searching ? 'No BitNames match your search' : 'You have no BitNames',
         ),
         _list(
@@ -59,15 +88,72 @@ class ModernBitnames extends StatelessWidget {
     );
   }
 
-  Widget _list(String title, List<BitnameEntry> entries, {required String empty}) => ModernListSliver(
+  Widget _list(
+    String title,
+    List<BitnameEntry> entries, {
+    List<NicknameClaim> pending = const [],
+    required String empty,
+  }) => ModernListSliver(
     title: title,
     trailing: model.loadError == null ? null : ModernLink('Retry', onTap: model.provider.fetch),
     error: model.loadError,
     loadingText: model.isLoading ? 'Loading bitnames...' : null,
     emptyText: empty,
-    itemCount: entries.length,
-    itemBuilder: (context, i) => _BitnameRow(entries[i]),
+    itemCount: pending.length + entries.length,
+    itemBuilder: (context, i) => i < pending.length ? _ClaimRow(pending[i]) : _BitnameRow(entries[i - pending.length]),
   );
+}
+
+/// Opens the panel of the name [hash] beside [page].
+Future<void> openBitname(BuildContext page, String hash) async {
+  final entry = GetIt.I.get<BitnamesProvider>().byHash(hash);
+  if (entry == null) {
+    return;
+  }
+  return ModernColumns.show(
+    page,
+    id: entry.hash,
+    phonePage: true,
+    (context, close) => ModernBitnamePanel(entry: entry, close: close),
+  );
+}
+
+/// A claim of the wallet that no block registered yet, or that an older claim took.
+class _ClaimRow extends StatelessWidget {
+  final NicknameClaim claim;
+
+  const _ClaimRow(this.claim);
+
+  @override
+  Widget build(BuildContext context) {
+    final state = GetIt.I.get<NicknameClaims>().stateOf(claim);
+    Future<void> open() => ModernColumns.show(
+      context,
+      id: 'claim:${claim.reservationTxid}',
+      phonePage: true,
+      (_, close) => ModernPanelStack(
+        home: (_) => NicknameClaimReceipt(claim: claim, page: context, close: close, openName: openBitname),
+      ),
+    );
+    return switch (state) {
+      ClaimConfirming(:final confirmations) => ModernRow(
+        key: ValueKey('claim_${claim.name}'),
+        icon: SailSVGAsset.hourglass,
+        accent: true,
+        title: claim.name,
+        subtitle: 'Confirming',
+        trailing: ModernAmount('$confirmations/2', '', chevron: true),
+        onTap: open,
+      ),
+      _ => ModernRow(
+        key: ValueKey('claim_${claim.name}'),
+        leading: ModernIconCircle(icon: SailSVGAsset.x, color: SailTheme.of(context).colors.error),
+        title: claim.name,
+        subtitle: 'Claim lost',
+        onTap: open,
+      ),
+    };
+  }
 }
 
 class _BitnameRow extends StatelessWidget {
@@ -78,10 +164,18 @@ class _BitnameRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final postage = entry.details.paymailFeeSats;
+    final claims = GetIt.I.get<NicknameClaims>();
+    final state = switch (claims.claimOf(entry.hash)) {
+      final claim? => claims.stateOf(claim),
+      null => null,
+    };
     return ModernRow(
       icon: SailSVGAsset.atSign,
       title: entry.plaintextName ?? '<unknown>',
-      subtitle: shortId(entry.hash),
+      subtitle: switch (state) {
+        ClaimNotFinal(:final daysLeft) => 'Final in ~${daysText(daysLeft)}',
+        _ => shortId(entry.hash),
+      },
       trailing: postage == null ? null : ModernAmount(formatSatoshis(postage), 'postage', chevron: true),
       onTap: () => ModernColumns.show(
         context,
@@ -101,15 +195,50 @@ class ModernBitnamePanel extends StatelessWidget {
   const ModernBitnamePanel({super.key, required this.entry, required this.close});
 
   @override
-  Widget build(BuildContext context) => ModernPanel(
-    title: entry.plaintextName ?? 'BitName Details',
-    close: close,
-    children: [
-      for (final (label, value) in bitnameFields(entry, grouped: true))
-        ModernValueRow(label, value, onTap: () => copyValue(context, label, value)),
-      if (entry.details.commitment != null) ResolvedCommitment(bitname: entry.hash),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final names = GetIt.I.get<BitnamesProvider>();
+    final claims = GetIt.I.get<NicknameClaims>();
+    final mine = names.ownedHashes.contains(entry.hash);
+    final name = entry.plaintextName;
+    final owner = names.owners[entry.hash];
+    final state = switch (claims.claimOf(entry.hash)) {
+      final claim? when mine => claims.stateOf(claim),
+      _ => null,
+    };
+    final pay = name == null || owner == null || mine ? null : payNickname(context, name, owner);
+    return ModernPanel(
+      title: name ?? 'BitName Details',
+      close: close,
+      children: [
+        if (name != null && !mine)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: ModernButton(
+                    'Send message',
+                    onPressed: () => GetIt.I.get<ChainNavigator>().openTab(const PaymailTabRoute()),
+                  ),
+                ),
+                if (pay != null)
+                  Expanded(child: ModernButton('Pay with ${activeTicker.name}', secondary: true, onPressed: pay)),
+              ],
+            ),
+          ),
+        if (state case ClaimNotFinal(:final daysLeft))
+          ModernFactRow(
+            icon: SailSVGAsset.clock,
+            title: 'Final in ~${daysText(daysLeft)}',
+            subtitle: 'An older claim can still take it, and you cannot send it yet.',
+          ),
+        for (final (label, value) in bitnameFields(entry, grouped: true))
+          ModernValueRow(label, value, onTap: () => copyValue(context, label, value)),
+        if (entry.details.commitment != null) ResolvedCommitment(bitname: entry.hash),
+      ],
+    );
+  }
 }
 
 /// The forms that reserve and register a BitName.

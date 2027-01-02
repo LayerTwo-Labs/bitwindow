@@ -25,6 +25,15 @@ class BitnamesProvider extends ChangeNotifier {
 
   /// Spendable sats in this wallet.
   int balanceSats = 0;
+
+  /// The sats that the wallet can spend now.
+  int availableSats = 0;
+
+  /// The transactions of the reservations that a block holds.
+  Set<String> reservationTxids = {};
+
+  /// The addresses of this wallet.
+  Set<String> walletAddresses = {};
   bool initialized = false;
   bool _isFetching = false;
   final _nameSaveLock = Lock();
@@ -117,7 +126,15 @@ class BitnamesProvider extends ChangeNotifier {
       hashNameMapping = HashNameMappingSetting(newValue: saved.value);
       final listed = await rpc.listBitNames();
       final utxos = await rpc.listUTXOs();
+      final balance = await rpc.getBalance();
+      final addresses = await rpc.getWalletAddresses();
       entries = listed;
+      availableSats = balance.availableSats;
+      walletAddresses = addresses.toSet();
+      reservationTxids = {
+        for (final u in utxos)
+          if (u.type == OutpointType.bitnameReservation) u.outpoint.split(':').first,
+      };
       ownedHashes = ownedBitNames(utxos);
       reservations = utxos.where((u) => u.type == OutpointType.bitnameReservation).length;
       balanceSats = utxos.fold(0, (sum, u) => sum + u.valueSats);

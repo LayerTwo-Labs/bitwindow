@@ -26,6 +26,7 @@ dependencies:
   auto_route: ^11.2.0
   get_it: ^9.3.0
   collection: ^1.19.1
+  intl: ^0.20.3
   path: ^1.9.1
   auto_updater: ^1.0.0
 
