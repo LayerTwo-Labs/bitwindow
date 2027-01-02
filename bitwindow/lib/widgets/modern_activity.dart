@@ -240,7 +240,7 @@ class ActivityCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ModernSectionHead('Activity', actions: [ModernLink.seeAll(onTap: onSeeAll)]),
+            ModernSectionHead('Your Activity', actions: [ModernLink.seeAll(onTap: onSeeAll)]),
             if (error != null) ModernCardError(error),
             SailSkeletonizer(
               enabled: source.loading(),
