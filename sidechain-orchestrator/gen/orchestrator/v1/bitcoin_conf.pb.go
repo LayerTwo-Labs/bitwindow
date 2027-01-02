@@ -445,7 +445,9 @@ type NetworkOption struct {
 	// True for the network this install runs right now.
 	IsCurrent bool `protobuf:"varint,4,opt,name=is_current,json=isCurrent,proto3" json:"is_current,omitempty"`
 	// Host of the block explorer of this network, empty when the catalog names none.
-	ExplorerHost  string `protobuf:"bytes,5,opt,name=explorer_host,json=explorerHost,proto3" json:"explorer_host,omitempty"`
+	ExplorerHost string `protobuf:"bytes,5,opt,name=explorer_host,json=explorerHost,proto3" json:"explorer_host,omitempty"`
+	// Web site of the Solana sidechain of this network, empty when the catalog names none.
+	SolanaSiteUrl string `protobuf:"bytes,6,opt,name=solana_site_url,json=solanaSiteUrl,proto3" json:"solana_site_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -511,6 +513,13 @@ func (x *NetworkOption) GetIsCurrent() bool {
 func (x *NetworkOption) GetExplorerHost() string {
 	if x != nil {
 		return x.ExplorerHost
+	}
+	return ""
+}
+
+func (x *NetworkOption) GetSolanaSiteUrl() string {
+	if x != nil {
+		return x.SolanaSiteUrl
 	}
 	return ""
 }
@@ -1318,14 +1327,15 @@ const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\x10signet_challenge\x18\x03 \x01(\tR\x0fsignetChallenge\x12\x1a\n" +
 	"\baddnodes\x18\x04 \x03(\tR\baddnodes\x12#\n" +
 	"\rconnect_peers\x18\x05 \x03(\tR\fconnectPeers\"\x15\n" +
-	"\x13ListNetworksRequest\"\xa0\x01\n" +
+	"\x13ListNetworksRequest\"\xc8\x01\n" +
 	"\rNetworkOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\anetwork\x18\x03 \x01(\tR\anetwork\x12\x1d\n" +
 	"\n" +
 	"is_current\x18\x04 \x01(\bR\tisCurrent\x12#\n" +
-	"\rexplorer_host\x18\x05 \x01(\tR\fexplorerHost\"R\n" +
+	"\rexplorer_host\x18\x05 \x01(\tR\fexplorerHost\x12&\n" +
+	"\x0fsolana_site_url\x18\x06 \x01(\tR\rsolanaSiteUrl\"R\n" +
 	"\x14ListNetworksResponse\x12:\n" +
 	"\bnetworks\x18\x01 \x03(\v2\x1e.orchestrator.v1.NetworkOptionR\bnetworks\"\x1b\n" +
 	"\x19WatchBitcoinConfigRequest\"\xb9\x01\n" +

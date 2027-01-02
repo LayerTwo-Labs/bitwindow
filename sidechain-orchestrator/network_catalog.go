@@ -174,6 +174,8 @@ type NetworkOption struct {
 	Network      config.Network
 	IsCurrent    bool
 	ExplorerHost string
+	// SolanaSiteURL is the web site of the Solana sidechain, empty for none.
+	SolanaSiteURL string
 }
 
 // regtestOption is the local-only row. The published catalog never lists
@@ -199,11 +201,12 @@ func (o *Orchestrator) ListNetworks() []NetworkOption {
 			continue
 		}
 		options = append(options, NetworkOption{
-			ID:           n.ID,
-			DisplayName:  n.DisplayName,
-			Network:      slot,
-			IsCurrent:    slot == active,
-			ExplorerHost: n.ExplorerHost(),
+			ID:            n.ID,
+			DisplayName:   n.DisplayName,
+			Network:       slot,
+			IsCurrent:     slot == active,
+			ExplorerHost:  n.ExplorerHost(),
+			SolanaSiteURL: n.Services.Solana.SiteURL,
 		})
 	}
 	regtest := regtestOption

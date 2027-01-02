@@ -481,6 +481,7 @@ class NetworkOption extends $pb.GeneratedMessage {
     $core.String? network,
     $core.bool? isCurrent,
     $core.String? explorerHost,
+    $core.String? solanaSiteUrl,
   }) {
     final result = NetworkOption._();
     if (id != null) result.id = id;
@@ -488,6 +489,7 @@ class NetworkOption extends $pb.GeneratedMessage {
     if (network != null) result.network = network;
     if (isCurrent != null) result.isCurrent = isCurrent;
     if (explorerHost != null) result.explorerHost = explorerHost;
+    if (solanaSiteUrl != null) result.solanaSiteUrl = solanaSiteUrl;
     return result;
   }
 
@@ -507,6 +509,7 @@ class NetworkOption extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'network')
     ..aOB(4, _omitFieldNames ? '' : 'isCurrent')
     ..aOS(5, _omitFieldNames ? '' : 'explorerHost')
+    ..aOS(6, _omitFieldNames ? '' : 'solanaSiteUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -578,6 +581,16 @@ class NetworkOption extends $pb.GeneratedMessage {
   $core.bool hasExplorerHost() => $_has(4);
   @$pb.TagNumber(5)
   void clearExplorerHost() => $_clearField(5);
+
+  /// Web site of the Solana sidechain of this network, empty when the catalog names none.
+  @$pb.TagNumber(6)
+  $core.String get solanaSiteUrl => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set solanaSiteUrl($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSolanaSiteUrl() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSolanaSiteUrl() => $_clearField(6);
 }
 
 class ListNetworksResponse extends $pb.GeneratedMessage {

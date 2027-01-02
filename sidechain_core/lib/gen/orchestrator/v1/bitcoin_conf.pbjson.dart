@@ -130,6 +130,7 @@ const NetworkOption$json = {
     {'1': 'network', '3': 3, '4': 1, '5': 9, '10': 'network'},
     {'1': 'is_current', '3': 4, '4': 1, '5': 8, '10': 'isCurrent'},
     {'1': 'explorer_host', '3': 5, '4': 1, '5': 9, '10': 'explorerHost'},
+    {'1': 'solana_site_url', '3': 6, '4': 1, '5': 9, '10': 'solanaSiteUrl'},
   ],
 };
 
@@ -137,7 +138,8 @@ const NetworkOption$json = {
 final $typed_data.Uint8List networkOptionDescriptor =
     $convert.base64Decode('Cg1OZXR3b3JrT3B0aW9uEg4KAmlkGAEgASgJUgJpZBIhCgxkaXNwbGF5X25hbWUYAiABKAlSC2'
         'Rpc3BsYXlOYW1lEhgKB25ldHdvcmsYAyABKAlSB25ldHdvcmsSHQoKaXNfY3VycmVudBgEIAEo'
-        'CFIJaXNDdXJyZW50EiMKDWV4cGxvcmVyX2hvc3QYBSABKAlSDGV4cGxvcmVySG9zdA==');
+        'CFIJaXNDdXJyZW50EiMKDWV4cGxvcmVyX2hvc3QYBSABKAlSDGV4cGxvcmVySG9zdBImCg9zb2'
+        'xhbmFfc2l0ZV91cmwYBiABKAlSDXNvbGFuYVNpdGVVcmw=');
 
 @$core.Deprecated('Use listNetworksResponseDescriptor instead')
 const ListNetworksResponse$json = {

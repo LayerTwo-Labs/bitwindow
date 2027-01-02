@@ -125,6 +125,28 @@ func TestFillFromEmbeddedKeepsThePublishedForkParentHash(t *testing.T) {
 	require.Equal(t, "aa", embedded.Networks[0].ForkParentHash, "fillFromEmbedded wrote through to the source catalog")
 }
 
+// The published document can lack the Solana sidechain, so the compiled-in one
+// fills the gap, and a published one wins.
+func TestFillFromEmbeddedFillsTheSolanaSidechain(t *testing.T) {
+	embedded := Catalog{Networks: []Network{{ID: ECashID, Family: "ecash"}}}
+	embedded.Networks[0].Services.Solana = Solana{RPCURL: "https://a/sol/", SiteURL: "https://a/dex/"}
+
+	blank := Catalog{Networks: []Network{{ID: ECashID, Family: "ecash"}}}
+	entry, _ := mustFill(t, blank, embedded).ByID(ECashID)
+	require.Equal(t, embedded.Networks[0].Services.Solana, entry.Services.Solana)
+
+	published := Catalog{Networks: []Network{{ID: ECashID, Family: "ecash"}}}
+	published.Networks[0].Services.Solana = Solana{RPCURL: "https://b/sol/", SiteURL: "https://b/dex/"}
+	entry, _ = mustFill(t, published, embedded).ByID(ECashID)
+	require.Equal(t, "https://b/sol/", entry.Services.Solana.RPCURL)
+}
+
+func TestEmbeddedECashPublishesTheSolanaSidechain(t *testing.T) {
+	solana := EmbeddedECash().Services.Solana
+	require.NotEmpty(t, solana.RPCURL)
+	require.NotEmpty(t, solana.SiteURL)
+}
+
 // The blocks on disk name the chain, so a magic reads back its network.
 func TestByMagicNamesTheNetwork(t *testing.T) {
 	c := Embedded()
