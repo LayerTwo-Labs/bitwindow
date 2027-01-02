@@ -100,7 +100,7 @@ class ChainHero extends StatelessWidget {
                   (context, close) => ChainReceivePanel(chain: chain, close: close),
                 ),
               ),
-              ModernAction(icon: SailSVGAsset.arrowRightLeft, label: 'Move', onTap: onMove),
+              ModernAction(icon: SailSVGAsset.arrowRightLeft, label: 'Peg', onTap: onMove),
               for (final action in module.homeActions)
                 ModernAction(icon: action.icon, label: action.label, onTap: () async => openTab(action.chainTab)),
             ],

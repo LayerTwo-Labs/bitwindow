@@ -101,7 +101,7 @@ class _MoveForm extends StatelessWidget {
         null => null,
       };
       return ModernPanel(
-        title: 'Move',
+        title: 'Peg',
         close: close,
         locked: model.working,
         footer: Column(
@@ -111,7 +111,7 @@ class _MoveForm extends StatelessWidget {
             const SizedBox(height: 12),
             if ((model.overBalance ? blocker : null) ?? error ?? blocker case final text?) ModernFormError(text),
             if (step == null || model.fast)
-              ModernButton('Move', loading: model.working, onPressed: model.canMove ? model.move : null),
+              ModernButton('Peg', loading: model.working, onPressed: model.canMove ? model.move : null),
             if (step != null) ...[
               if (model.fast) const SizedBox(height: 8),
               ModernButton(step.label, secondary: model.fast, onPressed: step.run),
@@ -478,7 +478,7 @@ class _FastStepsState extends State<_FastSteps> {
     if (provider.stage == FastWithdrawalStage.error) {
       final paid = provider.withdrawalHash != null;
       return ModernPanel(
-        title: 'Move',
+        title: 'Peg',
         close: widget.close,
         footer: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,7 +510,7 @@ class _FastStepsState extends State<_FastSteps> {
     final sent = provider.l2Txid != null;
     final manual = _manual = !sent && (_manual || !paysHere || error != null || provider.userPaid);
     return ModernPanel(
-      title: 'Move',
+      title: 'Peg',
       close: widget.close,
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

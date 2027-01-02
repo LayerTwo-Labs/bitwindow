@@ -424,7 +424,7 @@ void main() {
       final index = ShellTabIndex.of(BitnamesModule());
       Finder action(String label) => find.byWidgetPredicate((w) => w is ModernAction && w.label == label);
 
-      await tester.tap(action('Move'));
+      await tester.tap(action('Peg'));
       await tester.tap(action('Messaging'));
       expect(opened, [index.parentChain, index.chainTab(1)]);
       await tester.tap(action('Send'));

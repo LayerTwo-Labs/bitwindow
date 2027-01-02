@@ -136,7 +136,7 @@ class _Actions extends StatelessWidget {
         ModernAction(icon: SailSVGAsset.arrowUp, label: 'Send', onTap: () async => openWalletSubtab('Send')),
         ModernAction(icon: SailSVGAsset.arrowDown, label: 'Receive', onTap: () async => openWalletSubtab('Receive')),
         if (sidechains)
-          ModernAction(icon: SailSVGAsset.arrowRightLeft, label: 'Move', onTap: () => showMove(context, deposit: true)),
+          ModernAction(icon: SailSVGAsset.arrowRightLeft, label: 'Peg', onTap: () => showMove(context, deposit: true)),
         if (GetCoinsButton.visible)
           GetCoinsButton(
             builder: (context, onTap, error) => SailTooltip(
