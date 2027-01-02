@@ -29,6 +29,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1/walletmanagerv1connect"
 	zpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/zside/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/zside/v1/zsidev1connect"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -295,6 +296,66 @@ func TestZSideStartsAfterChainDataLoss(t *testing.T) {
 	parked, err := filepath.Glob(filepath.Join(zsideDir, "wallet.mdb.network-*"))
 	require.NoError(t, err)
 	require.NotEmpty(t, parked, "the old wallet.mdb stays on disk")
+}
+
+// TestZSideCreditsADepositSentWithAPayment sends a payment and a deposit in
+// one transaction. The enforcer takes the deposit as an M5 and zSide credits it.
+//
+// Run: ZSIDE_BIN=... ZSIDE_MAINCHAIN_BITCOIND=... BIP300301_ENFORCER=... \
+//
+//	go test -tags integration -run TestZSideCreditsADepositSentWithAPayment -v -timeout 15m .
+func TestZSideCreditsADepositSentWithAPayment(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	defer cancel()
+	stack := startZSideStack(ctx, t, false)
+	blindMergeMine := func(t *testing.T) {
+		t.Helper()
+		var err error
+		waitFor(t, 3*time.Minute, "a zSide block", func() bool {
+			err = stack.blindMergeMine(ctx)
+			return err == nil || !strings.Contains(err.Error(), "still syncing") && !strings.Contains(err.Error(), "never connected")
+		})
+		require.NoError(t, err)
+	}
+	blindMergeMine(t)
+
+	addr, err := stack.zside.GetNewTransparentAddress(ctx, &zpb.GetNewTransparentAddressRequest{})
+	require.NoError(t, err)
+	payTo, err := stack.wallets.GetNewAddress(ctx, &wmpb.GetNewAddressRequest{})
+	require.NoError(t, err)
+	sent, err := stack.wallets.SendTransaction(ctx, &wmpb.SendTransactionRequest{
+		Destinations: map[string]int64{payTo.Address: 20_000_000},
+		Deposits: []*wmpb.SendDeposit{{
+			Slot:        zsideSlot,
+			Destination: formatDepositAddress(addr.Address, zsideSlot),
+			AmountSats:  100_000_000,
+		}},
+		FeeRateSatPerVbyte: 2,
+	})
+	require.NoError(t, err, "send the payment and the deposit")
+
+	var tx struct {
+		Vout []struct {
+			Value        float64 `json:"value"`
+			ScriptPubKey struct {
+				Hex     string `json:"hex"`
+				Address string `json:"address"`
+			} `json:"scriptPubKey"`
+		} `json:"vout"`
+	}
+	require.NoError(t, stack.mainchain.call(ctx, "getrawtransaction", []any{sent.Txid, true}, &tx))
+	require.GreaterOrEqual(t, len(tx.Vout), 3)
+	assert.EqualValues(t, 1, tx.Vout[0].Value, "the treasury output holds the deposit")
+	assert.True(t, strings.HasPrefix(tx.Vout[1].ScriptPubKey.Hex, "6a"), "the address OP_RETURN follows the treasury output")
+	assert.Equal(t, payTo.Address, tx.Vout[2].ScriptPubKey.Address)
+	assert.EqualValues(t, 0.2, tx.Vout[2].Value)
+
+	mineMainchain(ctx, t, stack.enforcer, 1, stack.mainAddr)
+	blindMergeMine(t)
+	waitFor(t, time.Minute, "the credited deposit", func() bool {
+		resp, err := stack.zside.GetBalance(ctx, &zpb.GetBalanceRequest{})
+		return err == nil && resp.TotalTransparentSats == 100_000_000
+	})
 }
 
 // TestZSideRebuildFindsTransparentCoins rebuilds a zSide wallet over a chain

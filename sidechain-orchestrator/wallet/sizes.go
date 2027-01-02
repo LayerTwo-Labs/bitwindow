@@ -97,6 +97,13 @@ func p2shMultisigInputVsize(threshold, nKeys int) int {
 
 // outputVsize is the serialized vbytes of one output.
 func outputVsize(o TxOutSpec, net *chaincfg.Params) (int, error) {
+	if o.RawScriptHex != "" {
+		script, err := hex.DecodeString(o.RawScriptHex)
+		if err != nil {
+			return 0, fmt.Errorf("decode raw output script: %w", err)
+		}
+		return wire.NewTxOut(o.AmountSats, script).SerializeSize(), nil
+	}
 	if o.OpReturnHex != "" {
 		data, err := hex.DecodeString(o.OpReturnHex)
 		if err != nil {

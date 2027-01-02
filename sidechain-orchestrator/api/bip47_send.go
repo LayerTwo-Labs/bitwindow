@@ -202,7 +202,7 @@ func (h *WalletHandler) checkFixedBip47Funds(
 		return err
 	}
 	available := lo.SumBy(coins, func(coin wallet.UTXO) int64 { return int64(math.Round(coin.Amount * 1e8)) }) - notificationCostSats
-	need := lo.Sum(lo.Values(req.DestinationsSats))
+	need := lo.Sum(lo.Values(req.DestinationsSats)) + rawOutputsSats(req.RawOutputs)
 	if !req.SubtractFeeFromAmount {
 		need += req.FixedFeeSats
 	}
@@ -210,6 +210,10 @@ func (h *WalletHandler) checkFixedBip47Funds(
 		return h.svc.ExplainShortfall(ctx, h.engine.Backend(), walletID, nil, wallet.NewInsufficientFundsError(need, available))
 	}
 	return nil
+}
+
+func rawOutputsSats(outputs []wallet.TxOutSpec) int64 {
+	return lo.SumBy(outputs, func(out wallet.TxOutSpec) int64 { return out.AmountSats })
 }
 
 // releaseBip47Index gives back the per-payment index reserved for a send that

@@ -86,7 +86,7 @@ func refuseExcludedRequiredInputs(req SendRequest) error {
 // requireSendPreviewFee refuses a payment preview with no rate and no fixed
 // fee. A send with only an OP_RETURN output can take the send default.
 func requireSendPreviewFee(req SendRequest) error {
-	if req.FeeRateSatPerVB <= 0 && req.FixedFeeSats <= 0 && len(req.DestinationsSats) > 0 {
+	if req.FeeRateSatPerVB <= 0 && req.FixedFeeSats <= 0 && (len(req.DestinationsSats) > 0 || len(req.RawOutputs) > 0) {
 		return connect.NewError(connect.CodeInvalidArgument, "a send preview needs a fee rate or a fixed fee")
 	}
 	return nil

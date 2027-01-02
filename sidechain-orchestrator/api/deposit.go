@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -28,71 +29,110 @@ import (
 func (h *WalletHandler) CreateDeposit(
 	ctx context.Context, req *wpb.CreateDepositRequest,
 ) (*wpb.CreateDepositResponse, error) {
-	if req.AmountSats <= 0 {
-		return nil, connect.Errorf(connect.CodeInvalidArgument, "amount_sats must be positive")
-	}
 	if req.FeeSats <= 0 {
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "fee_sats must be positive")
-	}
-	if req.Destination == "" {
-		return nil, connect.Errorf(connect.CodeInvalidArgument, "destination must be set")
 	}
 	if req.Slot < 0 || req.Slot > 255 {
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "slot must be 0-255")
 	}
-	slot := uint8(req.Slot)
-
-	destination, err := depositDestination(slot, req.Destination)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-	if err := h.requireEngine(); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	}
-	walletID, err := h.engine.ResolveWalletID(req.WalletId)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-	if err := h.requireActiveSlot(ctx, uint32(slot)); err != nil {
-		return nil, err
-	}
-	network, known := config.LookupNetwork(h.svc.Network())
-	if !known {
-		return nil, connect.Errorf(connect.CodeFailedPrecondition, "unknown network %q", h.svc.Network())
-	}
-	treasury := orchestrator.M8TreasuryScript(h.opDrivechain(ctx, network), slot)
-
-	h.svc.Log().Info().Uint8("slot", slot).Str("destination", destination).
-		Int64("amount_sats", req.AmountSats).Int64("fee_sats", req.FeeSats).
-		Msg("building the deposit request")
-
 	send, err := h.SendTransaction(ctx, &wpb.SendTransactionRequest{
-		WalletId:     req.WalletId,
-		RawOutputs:   []*wpb.RawOutput{{ValueSats: req.AmountSats, ScriptHex: hex.EncodeToString(treasury)}},
-		OpReturnHex:  hex.EncodeToString([]byte(destination)),
+		WalletId: req.WalletId,
+		Deposits: []*wpb.SendDeposit{{
+			Slot:        uint32(req.Slot),
+			Destination: req.Destination,
+			AmountSats:  req.AmountSats,
+		}},
 		FixedFeeSats: req.FeeSats,
 	})
 	if err != nil {
 		return nil, err
 	}
-
-	h.svc.Log().Info().Str("txid", send.Txid).Uint8("slot", slot).
-		Int64("amount_sats", req.AmountSats).Msg("broadcast the deposit request")
-
-	// The broadcast already happened, so a failed record must not fail the call.
-	if err := h.recordDeposit(ctx, wallet.SidechainDeposit{
-		Txid:        send.Txid,
-		WalletID:    walletID,
-		Slot:        uint32(slot),
-		Destination: destination,
-		AmountSats:  req.AmountSats,
-		FeeSats:     req.FeeSats,
-	}); err != nil {
-		h.svc.Log().Error().Err(err).Str("txid", send.Txid).Uint8("slot", slot).
-			Msg("could not record the deposit request")
-	}
-
 	return &wpb.CreateDepositResponse{Txid: send.Txid}, nil
+}
+
+// sendDeposits is the deposits of one send: the outputs that pay them and the
+// records to store after the broadcast.
+type sendDeposits struct {
+	outputs []wallet.TxOutSpec
+	records []wallet.SidechainDeposit
+}
+
+// resolveDeposits checks each deposit of a send and builds its outputs.
+func (h *WalletHandler) resolveDeposits(ctx context.Context, walletID string, deposits []*wpb.SendDeposit) (sendDeposits, error) {
+	var out sendDeposits
+	if len(deposits) == 0 {
+		return out, nil
+	}
+	network, known := config.LookupNetwork(h.svc.Network())
+	if !known {
+		return out, connect.Errorf(connect.CodeFailedPrecondition, "unknown network %q", h.svc.Network())
+	}
+	opDrivechain := h.opDrivechain(ctx, network)
+	slots := map[uint32]bool{}
+	for _, d := range deposits {
+		if d.Slot > 255 {
+			return out, connect.Errorf(connect.CodeInvalidArgument, "slot must be 0-255")
+		}
+		if d.AmountSats <= 0 {
+			return out, connect.Errorf(connect.CodeInvalidArgument, "amount_sats must be positive")
+		}
+		if slots[d.Slot] {
+			return out, connect.Errorf(connect.CodeInvalidArgument, "a transaction can hold one deposit to slot %d", d.Slot)
+		}
+		slots[d.Slot] = true
+		slot := uint8(d.Slot)
+		address, err := depositDestination(slot, d.Destination)
+		if err != nil {
+			return out, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		}
+		if err := h.requireActiveSlot(ctx, d.Slot); err != nil {
+			return out, err
+		}
+		out.outputs = append(out.outputs, depositRequestOutputs(opDrivechain, slot, address, d.AmountSats)...)
+		out.records = append(out.records, wallet.SidechainDeposit{
+			WalletID:    walletID,
+			Slot:        d.Slot,
+			Destination: address,
+			AmountSats:  d.AmountSats,
+		})
+	}
+	return out, nil
+}
+
+// depositRequestOutputs are the treasury output of a deposit request and the
+// address OP_RETURN. The enforcer reads the address at the next index.
+func depositRequestOutputs(opDrivechain byte, slot uint8, address string, amountSats int64) []wallet.TxOutSpec {
+	return []wallet.TxOutSpec{
+		{RawScriptHex: hex.EncodeToString(orchestrator.M8TreasuryScript(opDrivechain, slot)), AmountSats: amountSats},
+		{OpReturnHex: hex.EncodeToString([]byte(address))},
+	}
+}
+
+// recordDeposits stores the deposits of a send that is on the wire. The
+// broadcast cannot be undone, so a failure only goes to the log.
+func (h *WalletHandler) recordDeposits(ctx context.Context, txid string, fixedFeeSats int64, deposits sendDeposits) {
+	if len(deposits.records) == 0 {
+		return
+	}
+	feeSats := fixedFeeSats
+	if feeSats <= 0 {
+		tx, err := h.engine.Backend().GetWalletTransaction(ctx, deposits.records[0].WalletID, txid)
+		if err != nil {
+			h.svc.Log().Error().Err(err).Str("txid", txid).Msg("could not read the fee of the deposit")
+		} else {
+			feeSats = int64(math.Round(math.Abs(tx.Fee) * 1e8))
+		}
+	}
+	for _, d := range deposits.records {
+		d.Txid = txid
+		d.FeeSats = feeSats
+		h.svc.Log().Info().Str("txid", txid).Uint32("slot", d.Slot).Str("destination", d.Destination).
+			Int64("amount_sats", d.AmountSats).Msg("broadcast the deposit request")
+		if err := h.recordDeposit(ctx, d); err != nil {
+			h.svc.Log().Error().Err(err).Str("txid", txid).Uint32("slot", d.Slot).
+				Msg("could not record the deposit request")
+		}
+	}
 }
 
 // opDrivechain is the treasury opcode of the local node's fork, or of network when the node does not answer.
