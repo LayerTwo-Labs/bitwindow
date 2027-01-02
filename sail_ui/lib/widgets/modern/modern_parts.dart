@@ -1106,23 +1106,34 @@ class ModernIconCircle extends StatelessWidget {
 
   /// Fills the circle with the accent colour, for a row that waits.
   final bool accent;
+
+  /// Fills the circle with the positive colour, for a row that succeeded.
+  final bool positive;
   final double size;
 
-  const ModernIconCircle({super.key, required this.icon, this.color, this.accent = false, this.size = 44});
+  const ModernIconCircle({
+    super.key,
+    required this.icon,
+    this.color,
+    this.accent = false,
+    this.positive = false,
+    this.size = 44,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
+    final fill = accent ? colors.orange : (positive ? colors.success : null);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: accent ? colors.orange : colors.background),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: fill ?? colors.background),
       child: SailSVG.fromAsset(
         icon,
         width: size * 0.41,
         height: size * 0.41,
-        color: accent ? SailColorScheme.white : iconTint(context, color) ?? colors.text,
+        color: fill != null ? SailColorScheme.white : iconTint(context, color) ?? colors.text,
       ),
     );
   }
@@ -1663,6 +1674,9 @@ class ModernFactRow extends StatelessWidget {
   /// Fills the circle with the accent colour, for a row that waits.
   final bool accent;
 
+  /// Fills the circle with the positive colour, for a row that succeeded.
+  final bool positive;
+
   const ModernFactRow({
     super.key,
     required this.icon,
@@ -1673,6 +1687,7 @@ class ModernFactRow extends StatelessWidget {
     this.detail,
     this.trailing,
     this.accent = false,
+    this.positive = false,
   });
 
   @override
@@ -1680,7 +1695,7 @@ class ModernFactRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(
       children: [
-        ModernIconCircle(icon: icon, accent: accent),
+        ModernIconCircle(icon: icon, accent: accent, positive: positive),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

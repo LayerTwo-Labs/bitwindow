@@ -153,6 +153,9 @@ class ModernReceipt extends StatelessWidget {
   final String? error;
   final List<Widget> buttons;
 
+  /// Shows under the history.
+  final List<Widget> more;
+
   const ModernReceipt({
     super.key,
     required this.close,
@@ -167,6 +170,7 @@ class ModernReceipt extends StatelessWidget {
     this.note,
     this.error,
     this.buttons = const [],
+    this.more = const [],
   });
 
   @override
@@ -222,6 +226,7 @@ class ModernReceipt extends StatelessWidget {
           const SizedBox(height: 12),
           ModernText(plainError(error), size: 14, maxLines: 8, color: colors.error),
         ],
+        ...more,
       ],
     );
   }
