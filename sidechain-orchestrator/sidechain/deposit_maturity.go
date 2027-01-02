@@ -24,7 +24,7 @@ type DepositMaturity struct {
 	blocks    func() uint32
 	mu        sync.Mutex
 	tip       string
-	immature  map[string]bool
+	immature  map[string]uint32
 }
 
 // NewDepositMaturity reads deposits through the enforcer validator. blocks
@@ -33,8 +33,9 @@ func NewDepositMaturity(validator func() (enforcerrpc.ValidatorServiceClient, er
 	return &DepositMaturity{validator: validator, slot: slot, blocks: blocks}
 }
 
-// Immature returns each immature deposit outpoint as "txid:vout".
-func (m *DepositMaturity) Immature(ctx context.Context) (map[string]bool, error) {
+// Immature returns the mainchain blocks until each immature deposit becomes
+// spendable, by its outpoint as "txid:vout".
+func (m *DepositMaturity) Immature(ctx context.Context) (map[string]uint32, error) {
 	if m == nil || m.validator == nil {
 		return nil, fmt.Errorf("read deposit maturity: no validator")
 	}
@@ -57,7 +58,7 @@ func (m *DepositMaturity) Immature(ctx context.Context) (map[string]bool, error)
 		return m.immature, nil
 	}
 	blocks := m.blocks()
-	immature := make(map[string]bool)
+	immature := make(map[string]uint32)
 	from := tip
 	remaining := blocks
 	for remaining > 0 {
@@ -84,7 +85,7 @@ func (m *DepositMaturity) Immature(ctx context.Context) (map[string]bool, error)
 			for _, event := range info.GetBlockInfo().GetEvents() {
 				if deposit := event.GetDeposit(); deposit != nil {
 					point := deposit.GetOutpoint()
-					immature[fmt.Sprintf("%s:%d", point.GetTxid().GetHex().GetValue(), point.GetVout().GetValue())] = true
+					immature[fmt.Sprintf("%s:%d", point.GetTxid().GetHex().GetValue(), point.GetVout().GetValue())] = header.GetHeight() + blocks - tipHeight
 				}
 			}
 		}
@@ -113,7 +114,7 @@ func (m *DepositMaturity) WalletCoins(ctx context.Context, coins json.RawMessage
 	if err := json.Unmarshal(coins, &rows); err != nil {
 		return 0, 0, fmt.Errorf("read the wallet coins: %w", err)
 	}
-	var pending map[string]bool
+	var pending map[string]uint32
 	for _, row := range rows {
 		if IsWithdrawal(row.Output.Content) {
 			continue
@@ -125,7 +126,7 @@ func (m *DepositMaturity) WalletCoins(ctx context.Context, coins json.RawMessage
 					return 0, 0, err
 				}
 			}
-			if pending[*row.Outpoint.Deposit] {
+			if _, ok := pending[*row.Outpoint.Deposit]; ok {
 				immature += value
 				continue
 			}
@@ -133,4 +134,41 @@ func (m *DepositMaturity) WalletCoins(ctx context.Context, coins json.RawMessage
 		spendable += value
 	}
 	return spendable, immature, nil
+}
+
+// MarkWalletCoins marks each immature deposit in coins, in get_wallet_utxos
+// form, with "spendable": false and its "l1_blocks_left".
+func (m *DepositMaturity) MarkWalletCoins(ctx context.Context, coins json.RawMessage) (json.RawMessage, error) {
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(coins, &rows); err != nil {
+		return nil, fmt.Errorf("read the wallet coins: %w", err)
+	}
+	var immature map[string]uint32
+	for _, row := range rows {
+		var point struct {
+			Deposit *string `json:"Deposit"`
+		}
+		if err := json.Unmarshal(row["outpoint"], &point); err != nil {
+			return nil, fmt.Errorf("read the wallet coins: %w", err)
+		}
+		if point.Deposit == nil {
+			continue
+		}
+		if immature == nil {
+			var err error
+			if immature, err = m.Immature(ctx); err != nil {
+				return nil, err
+			}
+		}
+		blocks, ok := immature[*point.Deposit]
+		if !ok {
+			continue
+		}
+		row["spendable"] = json.RawMessage("false")
+		row["l1_blocks_left"] = json.RawMessage(fmt.Sprintf("%d", blocks))
+	}
+	if immature == nil {
+		return coins, nil
+	}
+	return json.Marshal(rows)
 }

@@ -72,6 +72,9 @@ class SidechainUTXO {
 
   final bool spendable;
 
+  /// The L1 blocks until the sidechain lets a deposit spend. Null for a spendable deposit and any other coin.
+  final int? l1BlocksLeft;
+
   /// The output content kind.
   final UtxoKind kind;
 
@@ -83,6 +86,7 @@ class SidechainUTXO {
     this.confirmed = true,
     this.withdrawal = false,
     this.spendable = true,
+    this.l1BlocksLeft,
     this.kind = UtxoKind.value,
   });
 
@@ -101,6 +105,7 @@ class SidechainUTXO {
       confirmed: json['confirmed'] as bool? ?? true,
       withdrawal: kind == UtxoKind.withdrawal,
       spendable: (kind == UtxoKind.value || kind == UtxoKind.withdrawal) && (json['spendable'] as bool? ?? true),
+      l1BlocksLeft: json['l1_blocks_left'] as int?,
       kind: kind,
     );
   }
@@ -121,6 +126,8 @@ class BitnamesUTXO extends SidechainUTXO {
     required super.type,
     required super.confirmed,
     super.withdrawal,
+    super.spendable,
+    super.l1BlocksLeft,
     required this.content,
   });
 
@@ -155,6 +162,8 @@ class BitnamesUTXO extends SidechainUTXO {
       type: type,
       confirmed: json['confirmed'] as bool? ?? true,
       withdrawal: withdrawalContent(content) != null,
+      spendable: json['spendable'] as bool? ?? true,
+      l1BlocksLeft: json['l1_blocks_left'] as int?,
       content: jsonEncode(content),
     );
   }

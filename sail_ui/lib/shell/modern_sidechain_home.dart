@@ -39,6 +39,12 @@ class ChainHero extends StatelessWidget {
   final Future<void> Function() onMove;
   final Widget? footer;
 
+  /// The mean seconds between L1 blocks. Null uses the mainchain block time.
+  final double? l1BlockSeconds;
+
+  /// Opens a maturing deposit. Null opens its coin.
+  final Future<void> Function(BuildContext context, SidechainUTXO deposit)? openDeposit;
+
   const ChainHero({
     super.key,
     required this.module,
@@ -46,6 +52,8 @@ class ChainHero extends StatelessWidget {
     required this.openTab,
     required this.onMove,
     this.footer,
+    this.l1BlockSeconds,
+    this.openDeposit,
   });
 
   @override
@@ -61,6 +69,8 @@ class ChainHero extends StatelessWidget {
         final utxos = transactions.utxosOfActiveWallet ? transactions.utxos : const <SidechainUTXO>[];
         final locked = utxos.fold(0, (sum, u) => sum + u.lockedSats);
         final maturing = utxos.where(utxoMatures).fold(0, (sum, u) => sum + u.valueSats);
+        final cards = maturingDeposits(utxos);
+        final footer = this.footer;
         final unconfirmed = btcToSatoshi(balance.pendingBalance) - locked - maturing - deposits;
         final unlisted = utxos
             .where((u) => !moves.outputs.contains(u.outpoint))
@@ -73,11 +83,30 @@ class ChainHero extends StatelessWidget {
           loadingText: 'Waiting for ${chain.name}',
           notes: [
             if (unconfirmed > 0) '${formatter.formatSats(unconfirmed)} pending',
-            if (maturing > 0) '${formatter.formatSats(maturing)} maturing',
+            if (maturing > 0 && cards.isEmpty) '${formatter.formatSats(maturing)} maturing',
             if (deposits > 0) '${formatter.formatSats(deposits)} on the way in',
             if (leaving > 0) '${formatter.formatSats(leaving)} on the way out',
           ],
-          footer: footer,
+          footer: cards.isEmpty
+              ? footer
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: modernGap,
+                  children: [
+                    for (final card in cards)
+                      MaturingDepositCard(
+                        key: ValueKey('maturing:${card.utxo.outpoint}'),
+                        amount: formatter.formatSats(card.utxo.valueSats),
+                        blocks: card.blocks,
+                        blockSeconds: l1BlockSeconds,
+                        onOpen: () => switch (openDeposit) {
+                          final open? => open(context, card.utxo),
+                          null => openUtxo(context, card.utxo, utxoTitle(card.utxo, null)),
+                        },
+                      ),
+                    ?footer,
+                  ],
+                ),
           actions: ModernActionRow(
             children: [
               ModernAction(

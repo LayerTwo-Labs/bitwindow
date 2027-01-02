@@ -257,6 +257,51 @@ class ActivityCard extends StatelessWidget {
   );
 }
 
+/// The pending rows of [source], for Home on a phone. Empty while nothing waits.
+class PendingCard extends StatelessWidget {
+  final ActivitySource source;
+
+  const PendingCard({super.key, required this.source});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: source.changes,
+    builder: (context, _) {
+      final pending = source.read().where((e) => e.pending).toList();
+      if (pending.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      final now = DateTime.now();
+      return Padding(
+        key: const ValueKey('home_pending'),
+        padding: const EdgeInsets.only(top: 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: modernGap,
+          children: [
+            const ModernSectionHead('Pending', size: 18),
+            ModernCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final entry in pending)
+                    ActivityRow(
+                      key: ValueKey(entry.id),
+                      entry: entry,
+                      now: now,
+                      onTap: () => source.open(context, entry),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 /// The Activity page of a chain: every row under day headings, with a search, filters and a CSV export.
 class ActivityView extends StatefulWidget {
   final ActivitySource source;

@@ -63,3 +63,36 @@ func TestWalletCoinsWithADepositNeedsAValidator(t *testing.T) {
 		json.RawMessage(`[{"outpoint":{"Deposit":"dd:0"},"output":{"content":{"Value":5000}}}]`))
 	require.ErrorContains(t, err, "no validator")
 }
+
+func TestMarkWalletCoinsSetsTheL1BlocksLeftOfImmatureDeposits(t *testing.T) {
+	coins := json.RawMessage(`[
+		{"outpoint":{"Deposit":"young:0"},"output":{"content":{"Value":100000}}},
+		{"outpoint":{"Deposit":"old:1"},"output":{"content":{"Value":30000}}},
+		{"outpoint":{"Regular":{"txid":"aa","vout":0}},"output":{"content":{"Value":5000}}}]`)
+	mainchain := &sidechaintest.Mainchain{Slot: 2, Tip: 149, Deposits: map[string]uint32{"young:0": 100, "old:1": 99}}
+	maturity := mainchain.DepositMaturity(sidechain.DepositMaturityBlocks)
+
+	marked, err := maturity.MarkWalletCoins(context.Background(), coins)
+	require.NoError(t, err)
+	var rows []struct {
+		Spendable    *bool   `json:"spendable"`
+		L1BlocksLeft *uint32 `json:"l1_blocks_left"`
+	}
+	require.NoError(t, json.Unmarshal(marked, &rows))
+	require.Len(t, rows, 3)
+	require.NotNil(t, rows[0].Spendable)
+	assert.False(t, *rows[0].Spendable)
+	require.NotNil(t, rows[0].L1BlocksLeft)
+	assert.Equal(t, uint32(1), *rows[0].L1BlocksLeft)
+	assert.Nil(t, rows[1].Spendable)
+	assert.Nil(t, rows[1].L1BlocksLeft)
+	assert.Nil(t, rows[2].L1BlocksLeft)
+}
+
+func TestMarkWalletCoinsWithNoDepositNeedsNoValidator(t *testing.T) {
+	var maturity *sidechain.DepositMaturity
+	coins := json.RawMessage(`[{"outpoint":{"Regular":{"txid":"aa","vout":0}},"output":{"content":{"Value":5000}}}]`)
+	marked, err := maturity.MarkWalletCoins(context.Background(), coins)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(coins), string(marked))
+}

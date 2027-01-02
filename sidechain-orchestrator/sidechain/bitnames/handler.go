@@ -128,6 +128,10 @@ func (h *Handler) GetWalletUtxos(ctx context.Context, req *pb.GetWalletUtxosRequ
 	if err != nil {
 		return nil, err
 	}
+	raw, err = h.deposits.MarkWalletCoins(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
 	return &pb.GetWalletUtxosResponse{UtxosJson: string(raw)}, nil
 }
 

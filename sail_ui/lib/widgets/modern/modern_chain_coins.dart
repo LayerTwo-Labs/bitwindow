@@ -6,6 +6,76 @@ import 'package:sail_ui/sail_ui.dart';
 /// True for a coin in a block that the chain does not let the wallet spend yet.
 bool utxoMatures(SidechainUTXO utxo) => utxo.confirmed && !utxo.spendable && utxo.kind == UtxoKind.value;
 
+/// The minutes that one mainchain block takes.
+const int l1BlockMinutes = 10;
+
+/// The mean seconds between L1 blocks, from the newest [count] intervals of [blocks]. Null with fewer than two blocks.
+double? averageBlockSeconds(Iterable<({int height, int time})> blocks, {int count = 20}) {
+  final newest = blocks.sorted((a, b) => b.height.compareTo(a.height)).take(count + 1).toList();
+  if (newest.length < 2) {
+    return null;
+  }
+  final seconds = (newest.first.time - newest.last.time) / (newest.first.height - newest.last.height);
+  return seconds > 0 ? seconds : null;
+}
+
+/// The time that [blocks] L1 blocks take: "about 40 min", or "about 3 h" at 60 minutes or more. Null [blockSeconds]
+/// uses the mainchain block time.
+String aboutTime(int blocks, double? blockSeconds) {
+  final minutes = (blocks * (blockSeconds ?? l1BlockMinutes * 60) / 60).round();
+  return minutes < 60 ? 'about $minutes min' : 'about ${(minutes / 60).round()} h';
+}
+
+/// "1.0000,0000 ECX ready in 46 blocks (about 3 h)".
+String maturingText(String amount, int blocks, double? blockSeconds) {
+  final time = aboutTime(blocks, blockSeconds);
+  return blocks == 1 ? '$amount ready in 1 block ($time)' : '$amount ready in $blocks blocks ($time)';
+}
+
+/// The deposits in [utxos] that still mature, with their L1 blocks left, the first to mature first.
+List<({SidechainUTXO utxo, int blocks})> maturingDeposits(Iterable<SidechainUTXO> utxos) => [
+  for (final utxo in utxos)
+    if ((utxo.type, utxo.l1BlocksLeft) case (OutpointType.deposit, final blocks?) when blocks > 0)
+      (utxo: utxo, blocks: blocks),
+]..sort((a, b) => a.blocks.compareTo(b.blocks));
+
+/// The Home card of a deposit that the sidechain does not let spend yet.
+class MaturingDepositCard extends StatelessWidget {
+  final String amount;
+  final int blocks;
+
+  /// The mean seconds between L1 blocks. Null uses the mainchain block time.
+  final double? blockSeconds;
+  final Future<void> Function() onOpen;
+
+  const MaturingDepositCard({
+    super.key,
+    required this.amount,
+    required this.blocks,
+    required this.blockSeconds,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) => ModernCard(
+    padding: const EdgeInsets.symmetric(horizontal: modernCardPadding, vertical: 6),
+    child: ModernRow(
+      icon: SailSVGAsset.hourglass,
+      title: 'Deposit maturing',
+      subtitle: maturingText(amount, blocks, blockSeconds),
+      onTap: onOpen,
+    ),
+  );
+}
+
+/// Opens the details of [utxo] beside the page.
+Future<void> openUtxo(BuildContext context, SidechainUTXO utxo, String title) => ModernColumns.show(
+  context,
+  id: 'utxo:${utxo.outpoint}',
+  ofWallet: true,
+  (context, close) => UtxoPanel(utxo: utxo, title: title, close: close),
+);
+
 /// What the coin [utxo] is. [sent] holds the transactions that this wallet sent, or null when the chain lists none.
 /// The first output of a sent transaction is the payment, or change with [changeFirst].
 String utxoTitle(SidechainUTXO utxo, Set<String>? sent, {bool changeFirst = false}) => switch (utxo.type) {
@@ -120,12 +190,7 @@ class UtxoRow extends StatelessWidget {
     title: _title,
     subtitle: [shortOutput(utxo.outpoint), ?_utxoState(utxo)].join(' · '),
     trailing: ModernAmount(utxoAmount(utxo).$1, utxoAmount(utxo).$2),
-    onTap: () => ModernColumns.show(
-      context,
-      id: 'utxo:${utxo.outpoint}',
-      ofWallet: true,
-      (context, close) => UtxoPanel(utxo: utxo, title: _title, close: close),
-    ),
+    onTap: () => openUtxo(context, utxo, _title),
   );
 }
 
