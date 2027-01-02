@@ -71,6 +71,9 @@ class _StoryState extends State<_Story> {
   void didUpdateWidget(_Story old) {
     super.didUpdateWidget(old);
     _model.story = widget.story;
+    if (widget.story.feeSats != old.story.feeSats) {
+      _model.fee.text = formatWithThousandSpacers(widget.story.feeSats);
+    }
   }
 
   @override
@@ -403,9 +406,11 @@ class _ActionPill extends StatelessWidget {
         key: const ValueKey('story_actions'),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         decoration: BoxDecoration(color: colors.background, borderRadius: BorderRadius.circular(24)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 20,
+          runSpacing: 8,
           children: [
             tap(
               onReact,
@@ -554,7 +559,7 @@ class _ReactPanel extends StatelessWidget {
   });
 
   Future<void> _send(ReactionViewModel model) async {
-    if (await model.send()) {
+    if (await model.send() && !model.disposed) {
       await back();
       await onSent();
     }

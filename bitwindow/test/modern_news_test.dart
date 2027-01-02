@@ -389,6 +389,35 @@ void main() {
       expect(title.color, isNotNull);
     });
 
+    testWidgets('a comment pays the fee that a later read of the story gives', (tester) async {
+      api.news = [_story('a', 'Slot 13', fee: 0)];
+      await tester.runAsync(news.fetch);
+      await show(tester, story: 'itema');
+      api.news = [_story('a', 'Slot 13', fee: 2100)];
+      await tester.runAsync(news.fetch);
+      await settleModern(tester);
+      await type(tester, 'story_comment', 'Show the hash.');
+      await tapModern(tester, find.byKey(const ValueKey('story_send')));
+      expect(api.posted.single.fee, 2100);
+    });
+
+    testWidgets('the action pill fits a phone at large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      api.news = [
+        _story(
+          'a',
+          'Slot 13',
+          url: 'https://example.com',
+          reactions: [Reaction(emoji: '👍', feeSats: Int64(100000))],
+        ),
+      ];
+      await tester.runAsync(news.fetch);
+      await show(tester, story: 'itema', size: const Size(390, 844), phone: true);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Open Link'), findsOneWidget);
+    });
+
     testWidgets('the story reads as an article, with its headline over its body', (tester) async {
       api.news = [_story('a', 'Slot 13 got 9 000 votes. The proposal needs more.', content: 'It needs 13 150.')];
       await tester.runAsync(news.fetch);
