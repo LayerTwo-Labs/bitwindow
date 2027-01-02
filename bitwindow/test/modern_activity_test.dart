@@ -112,6 +112,11 @@ void main() {
     expect(paidSats(7000, 0), 7000);
   });
 
+  test('a pending transaction waits for confirmation', () {
+    final entry = l1Entries([WalletTransaction(txid: 'p1', receivedSatoshi: Int64(5000))], const []).single;
+    expect(entry.detail(DateTime.now()), 'Waiting for confirmation');
+  });
+
   test('one L1 transaction pays the sum of the withdrawals of a bundle', () {
     final entries = l1Entries(
       [_tx('a', received: 30000), _tx('b', received: 20000)],
@@ -1199,7 +1204,7 @@ void main() {
     expect(find.text('half typed'), findsOneWidget);
   });
 
-  testWidgets('a tap on the address of a receipt copies it with no spaces', (tester) async {
+  testWidgets('a tap on the address of a receipt copies it with no spaces, and shows Copied', (tester) async {
     final copied = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') {
@@ -1215,6 +1220,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('receipt_address')));
     await tester.pump();
     expect(copied, [ownAddress]);
+    expect(find.text('Copied'), findsOneWidget, reason: 'the address shows Copied in its place');
+    expect(find.text('Address copied to clipboard'), findsNothing);
+    await tester.pump(copiedTime);
+    expect(find.text('Copied'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });

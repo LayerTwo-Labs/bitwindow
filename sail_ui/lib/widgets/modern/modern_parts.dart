@@ -1750,11 +1750,93 @@ String shortOutput(String outpoint) {
   return cut < 0 ? shortId(outpoint) : '${shortId(outpoint.substring(0, cut))}${outpoint.substring(cut)}';
 }
 
-/// Copies [text], and says so. [what] names it. A [secret] leaves the clipboard after a minute.
-Future<void> copyValue(BuildContext context, String what, String text, {bool secret = false}) async {
+/// How long a copy part shows that it copied.
+const copiedTime = Duration(seconds: 2);
+
+/// Copies [text], and says so. [what] names it. A [secret] leaves the clipboard after a minute. False [toast] leaves
+/// out the toast, for a part that shows "Copied" itself.
+Future<void> copyValue(BuildContext context, String what, String text, {bool secret = false, bool toast = true}) async {
   await (secret ? copySecretToClipboard(text) : Clipboard.setData(ClipboardData(text: text)));
-  if (context.mounted) {
+  if (toast && context.mounted) {
     showSailToast(context, '$what copied to clipboard');
+  }
+}
+
+/// True for [copiedTime] after [copy] ends.
+mixin CopiedState<T extends StatefulWidget> on State<T> {
+  bool copied = false;
+  Timer? _copiedTimer;
+
+  Future<void> copy(Future<void> Function() write) async {
+    await write();
+    if (!mounted) {
+      return;
+    }
+    _copiedTimer?.cancel();
+    setState(() => copied = true);
+    _copiedTimer = Timer(copiedTime, () {
+      if (mounted) {
+        setState(() => copied = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _copiedTimer?.cancel();
+    super.dispose();
+  }
+}
+
+/// An address that copies itself on a tap, and shows "Copied" with a check in its place for a moment.
+class ModernCopyAddress extends StatefulWidget {
+  final String address;
+  final TextAlign align;
+
+  /// Names the address in the clipboard error.
+  final String label;
+
+  /// True takes the address off the clipboard after a minute.
+  final bool secret;
+
+  const ModernCopyAddress(
+    this.address, {
+    super.key,
+    this.align = TextAlign.start,
+    this.label = 'Address',
+    this.secret = false,
+  });
+
+  @override
+  State<ModernCopyAddress> createState() => _ModernCopyAddressState();
+}
+
+class _ModernCopyAddressState extends State<ModernCopyAddress> with CopiedState {
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final center = widget.align == TextAlign.center;
+    return SailTappable(
+      onTap: () => copy(() => copyValue(context, widget.label, widget.address, secret: widget.secret, toast: false)),
+      child: Stack(
+        alignment: center ? Alignment.center : AlignmentDirectional.centerStart,
+        children: [
+          Visibility.maintain(
+            visible: !copied,
+            child: ModernAddress(widget.address, align: widget.align),
+          ),
+          if (copied)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                SailSVG.fromAsset(SailSVGAsset.check, width: 20, height: 20, color: colors.success),
+                ModernText('Copied', bold: true, color: colors.success),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 }
 

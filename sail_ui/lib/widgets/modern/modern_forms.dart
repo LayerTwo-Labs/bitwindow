@@ -680,10 +680,12 @@ class ModernQr extends StatelessWidget {
           ),
         const SizedBox(height: 28 - field),
         if (address case final address? when data != null) ...[
-          SailTappable(
+          ModernCopyAddress(
+            address,
             key: const ValueKey('qr_address'),
-            onTap: () => copyValue(context, label, address, secret: secret),
-            child: ModernAddress(address, align: TextAlign.center),
+            align: TextAlign.center,
+            label: label,
+            secret: secret,
           ),
           const SizedBox(height: 16),
         ],

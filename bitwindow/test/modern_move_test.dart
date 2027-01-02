@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bitwindow/models/move_model.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
@@ -8,10 +9,13 @@ import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/modern_move.dart';
+import 'package:bitwindow/widgets/modern_txid_row.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
@@ -318,7 +322,7 @@ void main() {
     await open(tester, chain: thunderChain, size: const Size(390, 844), phone: true);
     expect(find.byType(ModernPage), findsOneWidget);
     expect(tester.getSize(find.byType(ModernPanel)), const Size(390, 844));
-    expect(tester.getBottomLeft(button('Move')).dy, greaterThan(780), reason: 'the button is at the bottom');
+    expect(tester.getBottomLeft(button('Peg')).dy, greaterThan(780), reason: 'the button is at the bottom');
     await tester.tap(key('modern_panel_close'));
     await tester.pumpAndSettle();
     expect(find.byType(ModernPanel), findsNothing);
@@ -330,10 +334,10 @@ void main() {
       expect(find.text('In 6 to 12 weeks'), findsOneWidget);
       expect(find.text('Fee 0.0001,1000 ECX'), findsOneWidget);
       expect(find.text('You cannot cancel a slow withdrawal.'), findsOneWidget);
-      expect(enabled(tester, 'Move'), isFalse, reason: 'no amount yet');
+      expect(enabled(tester, 'Peg'), isFalse, reason: 'no amount yet');
 
       await type(tester, '0.15');
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(orchestrator.checked, ['validateaddress ["$_l1Address"]']);
       expect(thunder.withdrawals, [(_l1Address, 15000000, 1000, 10000)]);
       expect(find.text('0.1500,0000 ECX is on the way to eCash'), findsOneWidget);
@@ -346,7 +350,7 @@ void main() {
       orchestrator.hold = Completer<void>();
       await open(tester, chain: thunderChain);
       await type(tester, '0.15');
-      await tester.tap(button('Move'));
+      await tester.tap(button('Peg'));
       await tester.pump();
       await tester.tap(key('modern_panel_close'));
       await tester.pumpAndSettle();
@@ -367,11 +371,11 @@ void main() {
     testWidgets('Max leaves both fees, and more than Max does not go out', (tester) async {
       await open(tester, chain: thunderChain);
       await type(tester, '0.5');
-      expect(enabled(tester, 'Move'), isFalse);
+      expect(enabled(tester, 'Peg'), isFalse);
       expect(find.text('You can move 0.4998,9000 ECX at most.'), findsOneWidget);
       await tester.tap(key('amount_max'));
       await tester.pumpAndSettle();
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(thunder.withdrawals.single.$2, 50000000 - 11000);
     });
 
@@ -397,10 +401,28 @@ void main() {
       orchestrator.valid = false;
       await open(tester, chain: thunderChain);
       await type(tester, '0.1');
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(thunder.withdrawals, isEmpty);
       expect(find.byType(ModernFormError), findsOneWidget);
-      expect(enabled(tester, 'Move'), isTrue);
+      expect(enabled(tester, 'Peg'), isTrue);
+    });
+
+    testWidgets('its TXID copies, because the block explorer does not know a sidechain transaction', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await open(tester, chain: thunderChain);
+      await type(tester, '0.15');
+      await press(tester, 'Peg');
+      await tester.tap(find.widgetWithText(ModernTxidRow, 'TXID'));
+      await tester.pump();
+      expect(copied, ['e' * 64]);
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets('the user can type another address and another mainchain fee', (tester) async {
@@ -419,7 +441,7 @@ void main() {
         '0.0002',
       );
       await tester.pumpAndSettle();
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(thunder.withdrawals, [('bc1qother', 10000000, 1000, 20000)]);
     });
 
@@ -428,17 +450,17 @@ void main() {
       replace<ThunderRPC>(slow);
       await open(tester, chain: thunderChain);
       await type(tester, '0.1');
-      expect(enabled(tester, 'Move'), isFalse);
+      expect(enabled(tester, 'Peg'), isFalse);
       slow.fee.complete(0.00001);
       await tester.pumpAndSettle();
-      expect(enabled(tester, 'Move'), isTrue);
+      expect(enabled(tester, 'Peg'), isTrue);
 
       slow.connected = false;
       final binaries = (GetIt.I.get<BinaryProvider>() as _BothRun)..stopped.add(Thunder().type);
       binaries.notifyListeners();
       await tester.pumpAndSettle();
       expect(find.text('Thunder must run before you can move coins out of it.'), findsOneWidget);
-      expect(button('Move'), findsNothing);
+      expect(button('Peg'), findsNothing);
       await modernShot('move-stopped');
       await press(tester, 'Start Thunder');
       expect(binaries.started, ['Thunder']);
@@ -449,7 +471,7 @@ void main() {
         ..connected = true
         ..notifyListeners();
       await tester.pumpAndSettle();
-      expect(enabled(tester, 'Move'), isTrue, reason: 'the node gave its fee again');
+      expect(enabled(tester, 'Peg'), isTrue, reason: 'the node gave its fee again');
     });
   });
 
@@ -462,7 +484,7 @@ void main() {
       orchestrator.hold = Completer();
       await open(tester, chain: thunderChain);
       await type(tester, '0.1');
-      await tester.tap(button('Move'));
+      await tester.tap(button('Peg'));
       await tester.pump();
       await tester.tap(key('amount_max'), warnIfMissed: false);
       await tester.pump();
@@ -475,7 +497,7 @@ void main() {
       orchestrator.hold = Completer();
       await open(tester, chain: thunderChain);
       await type(tester, '0.1');
-      await tester.tap(button('Move'));
+      await tester.tap(button('Peg'));
       await tester.pump();
       openWallet('w2');
       orchestrator.hold!.complete();
@@ -489,7 +511,7 @@ void main() {
     orchestrator.hold = Completer();
     await open(tester, chain: thunderChain);
     await type(tester, '0.1');
-    await tester.tap(button('Move'));
+    await tester.tap(button('Peg'));
     await tester.pump();
     fast
       ..layer2Chain = 'BitNames'
@@ -514,7 +536,7 @@ void main() {
       ..notifyListeners();
     await tester.pumpAndSettle();
     await type(tester, '0.1');
-    await press(tester, 'Move');
+    await press(tester, 'Peg');
     expect(thunder.withdrawals.single.$1, transactions.address);
   });
 
@@ -523,7 +545,7 @@ void main() {
     await open(tester, chain: thunderChain);
     await type(tester, '0.1');
     expect(find.textContaining('Vault has no seed on this computer'), findsOneWidget);
-    expect(enabled(tester, 'Move'), isFalse);
+    expect(enabled(tester, 'Peg'), isFalse);
     await tester.tap(key('move_turn'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Or paste a deposit address.'), findsOneWidget);
@@ -547,14 +569,31 @@ void main() {
     testWidgets('goes from the wallet to the address of the sidechain', (tester) async {
       await open(tester, chain: thunderChain, deposit: true);
       expect(key('move_fast'), findsNothing);
+      expect(find.text('Your deposit is credited to Thunder after 2 blocks.'), findsOneWidget);
       expect(find.text('1.5000,0000 ECX'), findsOneWidget, reason: 'the balance of the paying wallet');
       await type(tester, '0.25');
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       final (wallet, slot, address, amount, fee) = api.deposits.sent.single;
       expect((wallet, slot, amount), ('w1', 9, 0.25));
       expect(address, formatDepositAddress('3xWk7dEoLfqPbR9hTqUuYv8dJp2Nc', 9));
       expect(fee, greaterThan(0));
       expect(find.text('0.2500,0000 ECX is on the way to Thunder'), findsOneWidget);
+    });
+
+    testWidgets('its TXID opens in the block explorer', (tester) async {
+      final opened = <String>[];
+      openUrlProcessRunner = (executable, arguments) async {
+        opened.addAll(arguments);
+        return ProcessResult(0, 0, '', '');
+      };
+      addTearDown(() => openUrlProcessRunner = Process.run);
+      await open(tester, chain: thunderChain, deposit: true);
+      await type(tester, '0.25');
+      await press(tester, 'Peg');
+      final txid = tester.widget<ModernTxidRow>(find.byType(ModernTxidRow)).txid;
+      await tester.tap(find.byType(ModernTxidRow));
+      await tester.pump();
+      expect(opened, contains('https://explorer.ecash.ninja/tx/$txid'));
     });
 
     testWidgets('another wallet pays, and the fee target changes the fee', (tester) async {
@@ -573,7 +612,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(double.parse(fee.text), lessThan(before));
       await type(tester, '0.1');
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(api.deposits.sent.single.$1, 'w2');
     });
 
@@ -657,7 +696,7 @@ void main() {
     testWidgets('its receipt stays when another page asks for a fast withdrawal', (tester) async {
       await open(tester, chain: thunderChain, deposit: true);
       await type(tester, '0.25');
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       fast
         ..withdrawalHash = 'hash'
         ..l2Amount = '0.15200000'
@@ -686,10 +725,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('6 Blocks'));
       await tester.pumpAndSettle();
-      expect(enabled(tester, 'Move'), isFalse);
+      expect(enabled(tester, 'Peg'), isFalse);
       rate.complete(2);
       await tester.pumpAndSettle();
-      expect(enabled(tester, 'Move'), isTrue);
+      expect(enabled(tester, 'Peg'), isTrue);
     });
 
     testWidgets('an address of another sidechain does not go out, and a node error shows', (tester) async {
@@ -700,7 +739,7 @@ void main() {
       final field = find.descendant(of: key('move_address_field'), matching: find.byType(TextField));
       await tester.enterText(field, formatDepositAddress('4Ty7mJq3Ldw8XWZ1nVuFgxe5KpRcH2aB', 2));
       await tester.pumpAndSettle();
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(api.deposits.sent, isEmpty);
       expect(find.byType(ModernFormError), findsOneWidget);
 
@@ -711,7 +750,7 @@ void main() {
       api.deposits.error = 'not enough coins';
       await tester.enterText(field, formatDepositAddress('4Ty7mJq3Ldw8XWZ1nVuFgxe5KpRcH2aB', 9));
       await tester.pumpAndSettle();
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(find.textContaining('Not enough coins'), findsOneWidget);
     });
 
@@ -731,7 +770,7 @@ void main() {
     testWidgets('to an unknown chain says that the coins can stay away', (tester) async {
       await open(tester, chain: moveChainOf(77, 'Mystery'), deposit: true);
       expect(find.textContaining('later, or never'), findsOneWidget);
-      expect(find.textContaining('after about 2 blocks'), findsNothing);
+      expect(find.textContaining('is credited to'), findsNothing);
       await modernShot('move-unknown-chain');
     });
 
@@ -752,7 +791,7 @@ void main() {
     testWidgets('an amount over the balance shows its limit in place of the error before', (tester) async {
       await open(tester, chain: thunderChain, deposit: true);
       await type(tester, '0.00000100');
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       final before = tester.widget<ModernFormError>(find.byType(ModernFormError)).text;
       await tester.tap(key('amount_shown'));
       await tester.pumpAndSettle();
@@ -769,12 +808,12 @@ void main() {
       await type(tester, '0.1');
       node.run(false);
       await tester.pumpAndSettle();
-      expect(enabled(tester, 'Move'), isFalse);
+      expect(enabled(tester, 'Peg'), isFalse);
       node
         ..wallet = 'B'
         ..run(true);
       await tester.pumpAndSettle();
-      await press(tester, 'Move');
+      await press(tester, 'Peg');
       expect(api.deposits.sent.single.$3, formatDepositAddress('walletB', 9));
     });
 
@@ -842,6 +881,22 @@ void main() {
       expect(find.text('Mystery is not running. Paste a deposit address.'), findsOneWidget);
     });
 
+    testWidgets('the chain menu has large rows with the chain icon and a check on the open chain', (tester) async {
+      await open(tester, chain: thunderChain, deposit: true);
+      await tester.tap(key('move_chain'));
+      await tester.pumpAndSettle();
+      final menu = find.byType(SailMenu);
+      final row = find.ancestor(
+        of: find.descendant(of: menu, matching: find.text('Thunder')),
+        matching: find.byType(SailMenuItem),
+      );
+      expect(tester.getSize(row).height, 56);
+      expect(find.descendant(of: row, matching: find.byType(ChainTile)), findsOneWidget);
+      expect(find.descendant(of: row, matching: key('move_chain_check')), findsOneWidget);
+      final other = find.ancestor(of: find.text('Mystery · Slot 77'), matching: find.byType(SailMenuItem));
+      expect(find.descendant(of: other, matching: key('move_chain_check')), findsNothing);
+    });
+
     testWidgets('an answer after the form closed does nothing', (tester) async {
       final slow = _SlowThunder();
       replace<ThunderRPC>(slow);
@@ -871,7 +926,7 @@ void main() {
           await open(tester, chain: thunderChain, startFast: true);
           expect(find.text('fw1.drivechain.info'), findsOneWidget);
           await type(tester, '0.15');
-          await press(tester, 'Move');
+          await press(tester, 'Peg');
           expect(find.text('0.0020,0000 ECX'), findsOneWidget);
           expect(find.text('Send 0.1520,0000 ECX'), findsOneWidget);
           expect(find.text('Thunder Fee'), findsOneWidget);
@@ -1203,7 +1258,7 @@ void main() {
       await tester.tap(find.byType(ModernLink));
       await tester.pumpAndSettle();
       expect(fast.stage, FastWithdrawalStage.idle);
-      expect(button('Move'), findsOneWidget);
+      expect(button('Peg'), findsOneWidget);
     });
 
     testWidgets('the user can pay from another wallet, and sees whom the withdrawal pays', (tester) async {
@@ -1244,7 +1299,7 @@ void main() {
       final binaries = (GetIt.I.get<BinaryProvider>() as _BothRun)..stopped.add(Thunder().type);
       binaries.notifyListeners();
       await tester.pumpAndSettle();
-      expect(enabled(tester, 'Move'), isTrue);
+      expect(enabled(tester, 'Peg'), isTrue);
       expect(button('Start Thunder'), findsOneWidget);
       await modernShot('move-fast-stopped');
     });
@@ -1253,7 +1308,7 @@ void main() {
       await http.runWithClient(() async {
         await open(tester, chain: thunderChain, startFast: true);
         await type(tester, '0.499');
-        await press(tester, 'Move');
+        await press(tester, 'Peg');
       }, () => MockClient((_) async => ok(quote)));
       expect(fast.stage, FastWithdrawalStage.awaitingPayment);
       expect(

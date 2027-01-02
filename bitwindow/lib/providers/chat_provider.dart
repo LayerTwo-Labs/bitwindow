@@ -803,6 +803,7 @@ class ChatProvider extends ChangeNotifier {
         id: memoMessage.sender,
         name: memoMessage.sender,
         plaintextName:
+            memoMessage.senderName ??
             oldContact?.plaintextName ??
             _allBitNames.firstWhereOrNull((b) => b.hash == memoMessage.sender)?.plaintextName,
         encryptionPubkey: sender!.xpubkey!,
@@ -900,6 +901,7 @@ class ChatProvider extends ChangeNotifier {
         sender: identity.hash,
         recipient: recipientHash,
         text: content,
+        name: identity.plaintextName,
       );
       final ciphertext = await bitnamesRPC.encryptMsg(
         msg: memoMessage.encode(),

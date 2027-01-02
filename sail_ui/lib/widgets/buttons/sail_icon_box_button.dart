@@ -38,8 +38,8 @@ class SailIconBoxButton extends StatelessWidget {
   }
 }
 
-/// Opens [entries] as a menu under the right edge of the widget of [context].
-Future<void> openRowMenu(BuildContext context, List<SailMenuEntity> entries) async {
+/// Opens [entries] as a menu under the right edge of the widget of [context]. [radius] replaces the radius of the theme.
+Future<void> openRowMenu(BuildContext context, List<SailMenuEntity> entries, {BorderRadius? radius}) async {
   if (entries.isEmpty) {
     return;
   }
@@ -50,7 +50,7 @@ Future<void> openRowMenu(BuildContext context, List<SailMenuEntity> entries) asy
     context: context,
     preferredAnchorPoint: anchor,
     alignment: Alignment.topRight,
-    menu: SailMenu(items: entries),
+    menu: SailMenu(items: entries, radius: radius),
   );
 }
 

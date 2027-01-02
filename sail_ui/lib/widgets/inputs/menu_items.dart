@@ -15,10 +15,13 @@ const _menuPaddingWindows = EdgeInsets.symmetric(vertical: 4);
 class SailMenu extends StatelessWidget {
   final String? title;
 
-  const SailMenu({required this.items, this.title, this.width, super.key});
+  const SailMenu({required this.items, this.title, this.width, this.radius, super.key});
 
   final List<SailMenuEntity> items;
   final double? width;
+
+  /// The radius of the menu. Null uses the radius of the theme.
+  final BorderRadius? radius;
 
   double get height => items.fold(_menuPadding.vertical * 2, (prev, e) => prev + e.height);
   double get maxItemWidth => items.fold(0.0, (m, e) => max(m, e.width));
@@ -45,7 +48,7 @@ class SailMenu extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.sailTheme.colors.background,
-        borderRadius: context.sailTheme.chrome.radius,
+        borderRadius: radius ?? context.sailTheme.chrome.radius,
         border: Border.all(color: context.sailTheme.colors.border, width: 1),
       ),
       child: context.sailTheme.isClassic ? list : SingleChildScrollView(primary: false, child: list),

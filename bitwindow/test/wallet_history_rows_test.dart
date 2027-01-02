@@ -63,7 +63,7 @@ void main() {
 
     expect(transactionStatus(maturing), 'Maturing (7/100)');
     expect(transactionStatus(_tx('bcrt1qown', confirmations: 0)), 'Unconfirmed');
-    expect(canBumpFee(_tx('bcrt1qown', confirmations: 0), walletSigns: true), isTrue);
+    expect(canBumpFee(_tx('bcrt1qown', confirmations: 0), walletSigns: true), isFalse, reason: 'an incoming payment');
     expect(canBumpFee(_tx('bcrt1qown'), walletSigns: true), isFalse);
   });
 
@@ -108,13 +108,18 @@ void main() {
       expect(transactionStatusDetail(tx), 'Not in balance');
       expect(transactionTone(tx), SailStatusTone.error);
       expect(transactionHint(tx), notInMempoolHint);
-      expect(canBumpFee(tx, walletSigns: true), isTrue);
+      expect(canBumpFee(tx, walletSigns: true), tx == dropped);
       expect(canAccelerate(tx, walletSigns: true), isFalse);
       expect(transactionPrimary(tx, walletSigns: true), TransactionPrimary.sendAgain);
     }
     expect(canSendAgain(dropped..abandoned = true), isFalse);
     expect(
-      transactionPrimary(_tx('bcrt1qext', confirmations: 0)..sentSatoshi = Int64(5), walletSigns: true),
+      transactionPrimary(
+        _tx('bcrt1qext', confirmations: 0)
+          ..receivedSatoshi = Int64.ZERO
+          ..sentSatoshi = Int64(5),
+        walletSigns: true,
+      ),
       TransactionPrimary.bumpFee,
     );
   });

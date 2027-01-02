@@ -9,6 +9,7 @@ import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/grouped_address.dart';
 import 'package:bitwindow/widgets/hardware_device_picker.dart';
+import 'package:bitwindow/widgets/modern_txid_row.dart';
 import 'package:bitwindow/widgets/send_panel_parts.dart';
 import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:collection/collection.dart';
@@ -595,8 +596,7 @@ class _DraftPanelState extends State<DraftPanel> {
           onSubmitted: (_) => _saveName(),
           trailing: const SizedBox.shrink(),
         ),
-        if (draft.txid.isNotEmpty)
-          ModernValueRow('TXID', shortId(draft.txid), onTap: () => copyValue(context, 'TXID', draft.txid)),
+        if (draft.txid.isNotEmpty) ModernTxidRow(draft.txid),
         if (multisig != null) ...[
           const ModernGroupTitle('Keys'),
           ModernText(

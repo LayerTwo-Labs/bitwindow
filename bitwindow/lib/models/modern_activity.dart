@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:bitwindow/models/account_activity.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
-import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/utils/transaction_search.dart';
 import 'package:bitwindow/utils/wallet_amount.dart';
 import 'package:collection/collection.dart';
@@ -177,7 +176,7 @@ String? _txState(WalletTransaction tx) {
   if (tx.confirmations > 0) {
     return null;
   }
-  return tx.hasBmmBid() ? transactionStatus(tx) : confirmationsText(0);
+  return tx.hasBmmBid() ? transactionStatus(tx) : 'Waiting for confirmation';
 }
 
 /// [history] with one row for a withdrawal that a failed bundle gave back. The chain lists the returned coin as a

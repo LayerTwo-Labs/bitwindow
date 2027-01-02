@@ -3,6 +3,7 @@ import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/modern_txid_row.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -65,7 +66,15 @@ class _MoveForm extends StatelessWidget {
         color: chain?.type == null ? null : chainColor(chain!.type!),
         title: chain == null ? 'No sidechain' : moveChainLabel(chain),
         subtitle: sats(model.chainSats),
-        menu: () => [for (final other in moveChains()) item(moveChainLabel(other), () => model.selectChain(other))],
+        menu: () => [
+          for (final other in moveChains())
+            _ChainMenuItem(
+              chain: other,
+              selected: other.slot == chain?.slot,
+              onSelected: () => model.selectChain(other),
+            ),
+        ],
+        largeMenu: true,
       );
       final wallets = GetIt.I.get<WalletReaderProvider>().fundingWallets();
       final l1Box = _MoveBox(
@@ -90,7 +99,7 @@ class _MoveForm extends StatelessWidget {
           ? '${chain.name} runs its own software, which BitWindow does not control. Your coins may show up there at '
                 'once, later, or never.'
           : model.deposit
-          ? '${chain?.name ?? 'The sidechain'} adds the coins after about 2 blocks.'
+          ? 'Your deposit is credited to ${chain?.name ?? 'the sidechain'} after 2 blocks.'
           : model.fast
           ? 'You send your coins to the server first. Then the server pays you on $l1.'
           : 'You cannot cancel a slow withdrawal.';
@@ -101,7 +110,7 @@ class _MoveForm extends StatelessWidget {
         null => null,
       };
       return ModernPanel(
-        title: 'Move',
+        title: 'Peg',
         close: close,
         locked: model.working,
         footer: Column(
@@ -111,7 +120,7 @@ class _MoveForm extends StatelessWidget {
             const SizedBox(height: 12),
             if ((model.overBalance ? blocker : null) ?? error ?? blocker case final text?) ModernFormError(text),
             if (step == null || model.fast)
-              ModernButton('Move', loading: model.working, onPressed: model.canMove ? model.move : null),
+              ModernButton('Peg', loading: model.working, onPressed: model.canMove ? model.move : null),
             if (step != null) ...[
               if (model.fast) const SizedBox(height: 8),
               ModernButton(step.label, secondary: model.fast, onPressed: step.run),
@@ -290,6 +299,9 @@ class _MoveBox extends StatelessWidget {
   /// The other choices for this end. Null leaves out the chevron.
   final List<SailMenuEntity> Function()? menu;
 
+  /// True rounds the menu for rows of [_ChainMenuItem].
+  final bool largeMenu;
+
   const _MoveBox({
     super.key,
     required this.icon,
@@ -297,13 +309,16 @@ class _MoveBox extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.menu,
+    this.largeMenu = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
     return SailTappable(
-      onTap: menu == null ? null : () => openRowMenu(context, menu!()),
+      onTap: menu == null
+          ? null
+          : () => openRowMenu(context, menu!(), radius: largeMenu ? BorderRadius.circular(24) : null),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -331,6 +346,57 @@ class _MoveBox extends StatelessWidget {
               SailSVG.fromAsset(SailSVGAsset.chevronRight, width: 14, height: 14, color: colors.textSecondary),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A 56 px row of the chain menu: the chain icon, the name and a check on the selected chain.
+class _ChainMenuItem extends StatelessWidget implements SailMenuEntity {
+  final MoveChain chain;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  const _ChainMenuItem({required this.chain, required this.selected, required this.onSelected});
+
+  @override
+  double get height => 56;
+  @override
+  double get width => 280;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final type = chain.type;
+    return SailMenuItem(
+      height: height,
+      width: width,
+      onSelected: onSelected,
+      child: Row(
+        spacing: 12,
+        children: [
+          ChainTile(
+            selected: true,
+            size: 32,
+            iconSize: 14,
+            icon: SailSVG.icon(
+              type == null ? SailSVGAsset.layers : chainRailIcon(type),
+              width: 14,
+              height: 14,
+              color: iconTint(context, type == null ? null : chainColor(type)) ?? colors.text,
+            ),
+          ),
+          Expanded(child: ModernText(moveChainLabel(chain), size: 17)),
+          SizedBox.square(
+            dimension: 20,
+            child: selected
+                ? KeyedSubtree(
+                    key: const ValueKey('move_chain_check'),
+                    child: SailSVG.fromAsset(SailSVGAsset.check, color: colors.text),
+                  )
+                : null,
+          ),
+        ],
       ),
     );
   }
@@ -418,7 +484,7 @@ class _MoveDone extends StatelessWidget {
           title: '${formatter.formatSats(moved.sats)} is on the way to ${moved.to}',
           rows: [
             ModernValueRow('Arrives', moved.arrives),
-            ModernValueRow('TXID', shortId(moved.txid), onTap: () => copyValue(context, 'TXID', moved.txid)),
+            ModernTxidRow(moved.txid, sidechain: !model.deposit),
           ],
         ),
       ],
@@ -451,8 +517,7 @@ class _FastStepsState extends State<_FastSteps> {
     final provider = widget.model.fastWithdrawal;
     final formatter = GetIt.I.get<FormatterProvider>();
     final l1 = activeTicker.name;
-    ModernValueRow txid(String label, String value) =>
-        ModernValueRow(label, shortId(value), onTap: () => copyValue(context, 'TXID', value));
+    Widget txid(String label, String value) => ModernTxidRow(value, label: label, sidechain: label == 'L2 TXID');
     if (provider.stage == FastWithdrawalStage.done) {
       Future<void> finish() async {
         await widget.close();
@@ -478,7 +543,7 @@ class _FastStepsState extends State<_FastSteps> {
     if (provider.stage == FastWithdrawalStage.error) {
       final paid = provider.withdrawalHash != null;
       return ModernPanel(
-        title: 'Move',
+        title: 'Peg',
         close: widget.close,
         footer: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,7 +575,7 @@ class _FastStepsState extends State<_FastSteps> {
     final sent = provider.l2Txid != null;
     final manual = _manual = !sent && (_manual || !paysHere || error != null || provider.userPaid);
     return ModernPanel(
-      title: 'Move',
+      title: 'Peg',
       close: widget.close,
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
