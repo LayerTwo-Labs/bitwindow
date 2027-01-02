@@ -52,23 +52,31 @@ class ModernText extends StatelessWidget {
     this.maxLines = 1,
   });
 
+  /// The text style of a [ModernText] with these values.
+  static TextStyle styleOf(BuildContext context, {double size = 16, bool bold = false, Color? color}) {
+    final theme = SailTheme.of(context);
+    return TextStyle(
+      fontSize: size,
+      height: 1.25,
+      fontWeight: bold ? SailStyleValues.boldWeight : SailStyleValues.regularWeight,
+      color: color ?? theme.colors.text,
+      fontFamily: theme.chrome.textFamily(),
+      fontFeatures: theme.chrome.tableFontFeatures,
+    );
+  }
+
+  /// The text scaler of a [ModernText].
+  static TextScaler scalerOf(BuildContext context) => MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2);
+
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     return (maxLines > 1 && keepWhole(text) != text ? _WholeText.new : Text.new)(
       text,
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       textAlign: align,
-      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2),
-      style: TextStyle(
-        fontSize: size,
-        height: 1.25,
-        fontWeight: bold ? SailStyleValues.boldWeight : SailStyleValues.regularWeight,
-        color: color ?? theme.colors.text,
-        fontFamily: theme.chrome.textFamily(),
-        fontFeatures: theme.chrome.tableFontFeatures,
-      ),
+      textScaler: scalerOf(context),
+      style: styleOf(context, size: size, bold: bold, color: color),
     );
   }
 }

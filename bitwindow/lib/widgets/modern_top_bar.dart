@@ -1,11 +1,16 @@
 import 'package:bitwindow/widgets/node_panel.dart';
 import 'package:flutter/widgets.dart';
+import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 
-/// The bar over the page: Search at the left; the node, notifications, settings and the wallet at the right.
+/// The bar over the page: Search at the left; the node, the price, notifications, settings and the wallet at the right.
 class ModernTopBar extends StatelessWidget {
   /// Under this width Search is a round button.
   static const double _wide = 700;
+
+  /// The maximum width of the node pill and of the wallet.
+  static const double _pillMax = 220;
 
   /// The width of the bell, Settings, the wallet picture and their gaps. The node pill gets the rest first.
   static const double _fixedNarrow = 2 * modernControlHeight + 8 + 8 + modernGap + 64;
@@ -29,6 +34,14 @@ class ModernTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final prices = GetIt.I.get<PriceProvider>();
+    return ListenableBuilder(
+      listenable: prices,
+      builder: (context, _) => _bar(context, pricePillText(prices.usdPrice)),
+    );
+  }
+
+  Widget _bar(BuildContext context, String? price) {
     return IgnorePointer(
       ignoring: locked,
       child: Opacity(
@@ -41,8 +54,13 @@ class ModernTopBar extends StatelessWidget {
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= _wide;
                 final pillMax = wide
-                    ? 220.0
-                    : (constraints.maxWidth - modernControlHeight - modernGap - _fixedNarrow).clamp(0.0, 220.0);
+                    ? _pillMax
+                    : (constraints.maxWidth - modernControlHeight - modernGap - _fixedNarrow).clamp(0.0, _pillMax);
+                // The price shows only when Search, the node pill and the wallet keep their full width.
+                final taken = wide
+                    ? _SearchField.widthOf(context) + modernGap + _fixedNarrow - 64 + 2 * _pillMax
+                    : modernControlHeight + modernGap + _fixedNarrow + _pillMax;
+                final shown = price != null && constraints.maxWidth - taken >= PricePill.widthOf(context, price) + 8;
                 final right = Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
@@ -51,6 +69,7 @@ class ModernTopBar extends StatelessWidget {
                       constraints: BoxConstraints(maxWidth: pillMax),
                       child: NodePill(onTap: onNode),
                     ),
+                    if (shown) ...[const SizedBox(width: 8), PricePill(text: price)],
                     const SizedBox(width: 8),
                     const ModernBell(),
                     const SizedBox(width: 8),
@@ -62,7 +81,10 @@ class ModernTopBar extends StatelessWidget {
                     ),
                     const SizedBox(width: modernGap),
                     Flexible(
-                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: wallet),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: _pillMax),
+                        child: wallet,
+                      ),
                     ),
                   ],
                 );
@@ -103,10 +125,53 @@ class ModernTopBar extends StatelessWidget {
   }
 }
 
+double _textWidth(BuildContext context, String text) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: ModernText.styleOf(context)),
+    textDirection: TextDirection.ltr,
+    textScaler: ModernText.scalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width.ceilToDouble();
+  painter.dispose();
+  return width;
+}
+
+/// The price pill text, such as "ECX $15.62". Null while no price is known.
+String? pricePillText(double? usd) => usd != null && usd > 0 ? '${activeTicker.symbol} ${formatUsd(usd)}' : null;
+
+/// The coin price in the top bar, such as "ECX $15.62".
+class PricePill extends StatelessWidget {
+  static const double _padding = 16;
+
+  final String text;
+
+  const PricePill({super.key, required this.text});
+
+  /// The width of the pill with [text].
+  static double widthOf(BuildContext context, String text) => _textWidth(context, text) + 2 * _padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('top_bar_price'),
+    height: modernControlHeight,
+    padding: const EdgeInsets.symmetric(horizontal: _padding),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: SailTheme.of(context).colors.backgroundSecondary,
+      borderRadius: BorderRadius.circular(modernControlHeight / 2),
+    ),
+    child: ModernText(text),
+  );
+}
+
 class _SearchField extends StatelessWidget {
   final VoidCallback onTap;
 
   const _SearchField({required this.onTap});
+
+  /// The width of the field with its whole label.
+  static double widthOf(BuildContext context) => 18 + 16 + 12 + _textWidth(context, 'Search') + 18;
 
   @override
   Widget build(BuildContext context) {
