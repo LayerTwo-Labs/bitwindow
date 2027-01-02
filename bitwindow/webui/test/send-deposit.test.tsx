@@ -94,6 +94,16 @@ describe('SendPanel with a deposit address', () => {
     expect(screen.queryByTestId('peg')).toBeNull();
   });
 
+  it('shows the error for a deposit address among more recipients', () => {
+    renderSend();
+    paste('bcrt1qpay');
+    fireEvent.click(within(send()).getByRole('button', { name: 'Add Recipient' }));
+    const recipient = screen.getByRole('region', { name: 'Recipient' });
+    fireEvent.change(within(recipient).getByLabelText('To'), { target: { value: solana } });
+    expect(within(recipient).getByText('Send a sidechain deposit to one address only.')).toBeTruthy();
+    expect(screen.queryByTestId('peg')).toBeNull();
+  });
+
   it('keeps a plain address in Send', () => {
     renderSend();
     paste('bcrt1qpay');

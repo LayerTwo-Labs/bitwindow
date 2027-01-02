@@ -145,6 +145,9 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     if (r.address && (addressCounts.get(r.address) ?? 0) > 1) {
       return 'Each address can appear one time.';
     }
+    if (!single && slots.data && sendDeposit(r.address, new Set(slots.data.keys())) !== null) {
+      return 'Send a sidechain deposit to one address only.';
+    }
     return null;
   };
   const amountError = (r: (typeof parsed)[number]) =>
