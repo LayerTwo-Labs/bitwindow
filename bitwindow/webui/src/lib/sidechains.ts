@@ -55,6 +55,23 @@ export function parseDepositAddress(text: string): { slot: number | null; addres
   return { slot, address };
 }
 
+const invalidDepositAddress = 'Invalid sidechain deposit address';
+
+/** A deposit address in a Send field: the slot to peg to, or the error. Null for an address with no slot. */
+export type SendDeposit = { slot: number } | { error: string } | null;
+
+/** Reads text as a deposit address for one of slots. */
+export function sendDeposit(text: string, slots: ReadonlySet<number>): SendDeposit {
+  if (!text.includes('_')) {
+    return null;
+  }
+  const parsed = parseDepositAddress(text);
+  if (!depositAddressPattern.test(text) || parsed === null || parsed.slot === null || !slots.has(parsed.slot)) {
+    return { error: invalidDepositAddress };
+  }
+  return { slot: parsed.slot };
+}
+
 /** The error of a deposit address for the slot of a chain, or null when it is fine. */
 export function depositAddressError({ address, slot, name }: { address: string; slot: number; name: string }): string | null {
   if (address === '') {
@@ -65,7 +82,7 @@ export function depositAddressError({ address, slot, name }: { address: string; 
   }
   const parsed = parseDepositAddress(address);
   if (!parsed) {
-    return 'Invalid sidechain deposit address';
+    return invalidDepositAddress;
   }
   if (parsed.slot !== null && parsed.slot !== slot) {
     return `This address is for sidechain ${parsed.slot}, not ${name} (slot ${slot})`;

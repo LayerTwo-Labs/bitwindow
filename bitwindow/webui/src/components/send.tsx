@@ -21,6 +21,7 @@ import {
 import { CoinAmountField } from '@/components/modern/unit';
 import { useNotifyTx } from '@/components/notifications';
 import { PayFromPanel } from '@/components/pay-from';
+import { MovePanel } from '@/components/sidechain-move';
 import { TxidRow } from '@/components/txid-row';
 import { cx } from '@/components/ui';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -30,7 +31,7 @@ import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
 import { coinInputText, parseCoin, shortAddress, shortId } from '@/lib/format';
 import { coinLabel, useCoinLabels } from '@/lib/labels';
 import { useRouter, useSearchParams } from '@/lib/navigation';
-import { keys, useFeeRate, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
+import { keys, useFeeRate, useFrozenCoins, useNetwork, useSlots, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
   bip47NotificationDustSats,
@@ -41,6 +42,7 @@ import {
   sendFeeTargets,
   sendTotals,
 } from '@/lib/send';
+import { sendDeposit } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
@@ -49,6 +51,9 @@ type Recipient = { id: number; address: string; amount: string; requestError: st
 
 let nextId = 1;
 const newRecipient = (): Recipient => ({ id: nextId++, address: '', amount: '', requestError: null });
+
+/** A deposit address in the form, with the amount to peg. */
+type Peg = { slot: number; to: string; amount: string };
 
 /** A payment that went out. */
 type Sent = { txid: string; sats: bigint; address: string | null; recipients: number };
@@ -80,6 +85,8 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   const utxos = useUtxos();
   const strategy = useCoinSelectionStrategy();
   const frozen = useFrozenCoins();
+  const slots = useSlots();
+  const [peg, setPeg] = useState<Peg | null>(null);
   const [recipients, setRecipients] = useState<Recipient[]>(() => [newRecipient()]);
   const [subtractFee, setSubtractFee] = useState(false);
   const [maxId, setMaxId] = useState<number | null>(null);
@@ -220,8 +227,18 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     }
   };
 
-  /** Splits a payment request in the address field into the address and the amount. */
+  /** Opens Peg for a deposit address. Splits a payment request in the address field into the address and the amount. */
   const openRequest = (id: number, text: string) => {
+    const to = text.trim();
+    const deposit = slots.data ? sendDeposit(to, new Set(slots.data.keys())) : null;
+    if (deposit !== null) {
+      if ('error' in deposit) {
+        update(id, { requestError: deposit.error });
+      } else if (single) {
+        setPeg({ slot: deposit.slot, to, amount: recipients.find((r) => r.id === id)?.amount ?? '' });
+      }
+      return;
+    }
     if (!hasBitcoinScheme(text)) {
       return;
     }
@@ -337,6 +354,10 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
       void latestSend.current();
     }
   }, [queued, request, preview.data, preview.error, coinsError]);
+
+  if (peg) {
+    return <MovePanel slot={peg.slot} withdraw={false} to={peg.to} amount={peg.amount} onClose={onClose} />;
+  }
 
   if (sent) {
     return <SentPanel sent={sent} amount={coin(sent.sats)} onClose={onClose} />;
