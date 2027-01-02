@@ -21,7 +21,6 @@ import {
   SkeletonRows,
   SumRow,
 } from '@/components/modern/parts';
-import { useFeeRate } from '@/components/send';
 import { cx } from '@/components/ui';
 import type { Swap } from '@/gen/coinshift/v1/coinshift_pb';
 import {
@@ -61,7 +60,7 @@ import {
 } from '@/lib/coinshift-queries';
 import { groupThousands, parseCoin } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
-import { useNetwork, useWallets } from '@/lib/queries';
+import { useFeeRate, useNetwork, useWallets } from '@/lib/queries';
 import { defaultFeeTarget } from '@/lib/wallet';
 import { useWalletBalance } from '@/lib/wallet-hooks';
 

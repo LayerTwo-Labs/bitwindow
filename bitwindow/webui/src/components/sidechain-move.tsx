@@ -10,7 +10,6 @@ import { DonePanel, Panel } from '@/components/modern/page';
 import { Button, Done, FormError, Link, SumRow, ValueRow } from '@/components/modern/parts';
 import { CoinAmountField } from '@/components/modern/unit';
 import { ChainTile } from '@/components/modern-shell';
-import { useFeeRate } from '@/components/send';
 import { TxidRow } from '@/components/txid-row';
 import { Menu } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -23,7 +22,7 @@ import { depositFeeSats, depositTxVBytes } from '@/lib/deposit';
 import { coinInputText, parseCoin, shortId } from '@/lib/format';
 import { slotInMode } from '@/lib/mode';
 import { slowWithdrawalTime } from '@/lib/moves';
-import { keys, useBalance, useBinaries, useNetwork, useSlots, useWallets } from '@/lib/queries';
+import { keys, useBalance, useBinaries, useFeeRate, useNetwork, useSlots, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
   binaryTypeOf,
