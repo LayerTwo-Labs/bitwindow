@@ -27,7 +27,7 @@ func (h *Handler) setSpendable(ctx context.Context, rows []map[string]json.RawMe
 		deposits = deposits || point.Deposit != nil
 		coinbases = coinbases || point.Coinbase != nil
 	}
-	var immatureDeposits map[string]bool
+	var immatureDeposits map[string]uint32
 	if deposits {
 		var err error
 		if immatureDeposits, err = h.deposits.Immature(ctx); err != nil {
@@ -52,7 +52,8 @@ func (h *Handler) setSpendable(ctx context.Context, rows []map[string]json.RawMe
 		}
 		spendable := string(row["confirmed"]) != "false" && value.Content.Withdrawal == nil
 		if point.Deposit != nil {
-			spendable = spendable && !immatureDeposits[*point.Deposit]
+			_, immature := immatureDeposits[*point.Deposit]
+			spendable = spendable && !immature
 		}
 		if point.Coinbase != nil {
 			spendable = spendable && !h.coinbases.coins[point.Coinbase.Txid]
