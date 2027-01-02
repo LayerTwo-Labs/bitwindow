@@ -8,6 +8,7 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
+import 'package:bitwindow/widgets/headline_highlight_text_field.dart';
 import 'package:bitwindow/widgets/modern_story.dart';
 import 'package:bitwindow/widgets/pagination.dart';
 import 'package:collection/collection.dart';
@@ -29,6 +30,36 @@ String storyMeta(CoinNews news, {required String? topicName, required String dat
     if (news.nsfw) 'NSFW',
     date,
   ].join(separator);
+}
+
+/// The meta line of a story row: [storyMeta], then the fee when it is more than zero. A pending story has no fee.
+String storyLine(CoinNews news, {required String topicName, required String age}) {
+  final meta = storyMeta(news, topicName: topicName, date: age);
+  return !news.pending && news.feeSats > 0 ? '$meta · ${formatSatoshis(news.feeSats.toInt())}' : meta;
+}
+
+/// The text that the author typed: the headline, then the content. A headline that [headlineEndIndex] cut at
+/// [headlineMaxBytes] runs on without a line break.
+String storyText(CoinNews news) {
+  final content = news.content.trim() == news.url.trim() ? '' : news.content;
+  if (content.isEmpty) {
+    return news.headline;
+  }
+  final first = String.fromCharCode(content.runes.first);
+  final cut = utf8.encode(news.headline).length + utf8.encode(first).length > headlineMaxBytes;
+  return cut ? '${news.headline}$content' : '${news.headline}\n$content';
+}
+
+final _sentenceEnd = RegExp(r'[.!?](\s|$)');
+
+/// [text] split after its first sentence. Text with no sentence end is all headline.
+({String headline, String body}) splitHeadline(String text) {
+  final end = _sentenceEnd.firstMatch(text);
+  if (end == null) {
+    return (headline: text.trim(), body: '');
+  }
+  final at = end.start + 1;
+  return (headline: text.substring(0, at).trim(), body: text.substring(at).trim());
 }
 
 /// The time of a story by [format], or "Pending" for a story in the mempool.

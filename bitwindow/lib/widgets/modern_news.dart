@@ -5,14 +5,12 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/pages/root_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
-import 'package:bitwindow/utils/web_link.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:bitwindow/widgets/modern_broadcast.dart';
 import 'package:bitwindow/widgets/modern_receipt.dart';
 import 'package:bitwindow/widgets/modern_story.dart';
-import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -28,6 +26,9 @@ String storyAge(CoinNews news, {DateTime? now}) => storyTime(news, (time) {
     _ => eventTime(time, now: now),
   };
 });
+
+/// The most lines of a story text, which shows in full.
+const storyMaxLines = 1000;
 
 /// The heading and the newest stories of the topics of the user.
 class CoinNewsSection extends StatelessWidget {
@@ -91,19 +92,29 @@ class CoinNewsSection extends StatelessWidget {
   );
 }
 
+/// The first letter of a topic in a grey circle. [pending] fills it with the accent colour.
 class _TopicLetter extends StatelessWidget {
   final String topic;
+  final bool pending;
 
-  const _TopicLetter(this.topic);
+  const _TopicLetter(this.topic, {this.pending = false});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 36,
-    height: 36,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(shape: BoxShape.circle, color: SailTheme.of(context).colors.background),
-    child: ModernText(topic.isEmpty ? '' : topic.characters.first.toUpperCase(), size: 14, bold: true),
-  );
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: pending ? colors.orange : colors.background),
+      child: ModernText(
+        topic.isEmpty ? '' : topic.characters.first.toUpperCase(),
+        size: 15,
+        bold: true,
+        color: pending ? SailColorScheme.white : null,
+      ),
+    );
+  }
 }
 
 /// One story: its topic, its age and its headline.
@@ -123,19 +134,20 @@ class StoryCard extends StatelessWidget {
           onTap: () async => showCoinNewsArticle(context, story),
           borderRadius: BorderRadius.circular(modernCardRadius),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
               children: [
                 Row(
                   spacing: 10,
                   children: [
-                    _TopicLetter(topic),
+                    _TopicLetter(topic, pending: story.pending),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ModernText(topic, size: 14, bold: true),
+                          ModernText(topic, size: 15, bold: true),
                           EachMinute(
                             builder: (_) => ModernText(storyAge(story), size: 13, color: colors.textSecondary),
                           ),
@@ -144,8 +156,7 @@ class StoryCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                ModernText(story.headline, bold: true, maxLines: 2),
+                ModernText(storyText(story), maxLines: storyMaxLines),
               ],
             ),
           ),
@@ -295,7 +306,7 @@ class _CoinNewsPageState extends State<CoinNewsPage> {
                 itemCount: stories.length,
                 itemBuilder: (context, i) => _StoryRow(
                   story: stories[i],
-                  topic: topic == null ? _model.topicLabel(stories[i].topic) : null,
+                  topic: _model.topicLabel(stories[i].topic),
                   read: _read.contains(stories[i]),
                   onTap: () async => _open(context, storyKey(stories[i])),
                 ),
@@ -309,9 +320,7 @@ class _CoinNewsPageState extends State<CoinNewsPage> {
 
 class _StoryRow extends StatelessWidget {
   final CoinNews story;
-
-  /// Null on the tab of one topic.
-  final String? topic;
+  final String topic;
 
   /// The user opened the story before.
   final bool read;
@@ -320,22 +329,17 @@ class _StoryRow extends StatelessWidget {
   const _StoryRow({required this.story, required this.topic, required this.read, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    final (fee, unit) = splitAmountUnit(GetIt.I.get<FormatterProvider>().formatSats(story.feeSats.toInt()));
-    return EachMinute(
-      builder: (_) => ModernRow(
-        key: ValueKey('story_${storyKey(story)}'),
-        icon: SailSVGAsset.bookOpen,
-        accent: story.pending,
-        title: story.headline,
-        titleColor: read ? SailTheme.of(context).colors.textSecondary : null,
-        subtitle: [
-          storyMeta(story, topicName: topic, date: storyAge(story)),
-          ?webLink(story.url)?.host,
-        ].join(' · '),
-        trailing: ModernAmount(fee, unit ?? '', chevron: true),
-        onTap: onTap,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EachMinute(
+    builder: (_) => ModernRow(
+      key: ValueKey('story_${storyKey(story)}'),
+      leading: _TopicLetter(topic, pending: story.pending),
+      alignTop: true,
+      title: storyText(story),
+      titleLines: storyMaxLines,
+      titleColor: read ? SailTheme.of(context).colors.textSecondary : null,
+      subtitle: storyLine(story, topicName: topic, age: storyAge(story)),
+      trailing: const SizedBox.shrink(),
+      onTap: onTap,
+    ),
+  );
 }
